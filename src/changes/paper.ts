@@ -5,21 +5,10 @@ import { withInput } from '../inspect/inspect.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
 import type { ImageSource } from '../source.ts'
 import { pageGrid } from '../view/page-grid.ts'
+import { around, type Line, type Word } from './lines.ts'
 import type { Box } from './places.ts'
 import { type Planes, Shrinker } from './planes.ts'
 import type { Picture } from './read.ts'
-
-/** A word with its place on the page. */
-export interface Word {
-  readonly text: string
-  readonly box: Box
-}
-export interface Line {
-  readonly words: readonly Word[]
-  readonly box: Box
-  /** The first words of the caption that this line belongs to. */
-  readonly caption?: string
-}
 
 /** A picture on a page. */
 export interface Figure {
@@ -50,17 +39,13 @@ export interface Paper {
   close(): void
 }
 
-export function around(boxes: readonly Box[]): Box {
-  const left = Math.min(...boxes.map(([x]) => x))
-  const top = Math.min(...boxes.map(([, y]) => y))
-  const right = Math.max(...boxes.map(([x, , w]) => x + w))
-  const bottom = Math.max(...boxes.map(([, y, , h]) => y + h))
-  return [left, top, right - left, bottom - top]
-}
-
 /** Smaller pictures are lines, bullets and parts of a drawing. */
 const least = 16
 const mostPixels = 16_000_000
+/** Finer pictures are compared at about 450 pixels for each inch of the page. */
+const mostDetail = 4
+/** A small icon is drawn at least this large. */
+const leastSide = 100
 
 /** With such a note a part of the page is missing, so nothing can be said about what changed. */
 const incomplete = /^(?:Picture skipped|Damaged data|Incomplete PDF|The contents of this page)/u
@@ -80,7 +65,13 @@ async function facts(source: ImageSource, platform: FormatPlatform, abort: Abort
           {
             page,
             box: [region.x, region.y, region.width, region.height],
-            detail: Math.sqrt((width * height) / (region.width * region.height)),
+            detail: Math.min(
+              mostDetail,
+              Math.max(
+                leastSide / Math.max(region.width, region.height),
+                Math.sqrt((width * height) / (region.width * region.height)),
+              ),
+            ),
             stored: pdf.firstOf(i) ?? i,
           },
         ]
@@ -136,7 +127,7 @@ function partOf(
   abort: AbortOptions,
 ): Picture {
   const most = Math.sqrt(mostPixels / (wide * high))
-  const width = Math.round(wide * Math.min(most, Math.max(1, detail)))
+  const width = Math.max(1, Math.round(wide * Math.min(most, detail)))
   const height = Math.max(1, Math.round((high * width) / wide))
   return {
     width,

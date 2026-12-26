@@ -86,7 +86,7 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
           remarks: {},
           changes: [],
         }
-  const { fit, cells, result } = on
+  const { fit, result } = on
   // From the grid to each picture at its own size.
   const [small, large] = oldGrid ? [old, next] : [next, old]
   const toSmall: Matrix = {
@@ -144,7 +144,7 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       verdict: 'other',
       reason: `Both show a part of the same scene, with ${Math.round(100 * kept)}% of the old picture in common.`,
     }
-  const brighter = oldGrid ? -cells.brighter : cells.brighter
+  const brighter = oldGrid ? -on.brighter : on.brighter
   if (Math.abs(brighter) >= 3) remarks.brighter = Math.round(brighter)
   const known = { ...facts, remarks }
   const said = places.filter(isCertain)

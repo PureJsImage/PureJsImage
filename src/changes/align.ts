@@ -124,7 +124,49 @@ export function align(a: Int32Array, b: Int32Array) {
     while (j < end && toOld[j] !== alone) j++
     j = Math.max(j, end)
   }
+  dropScraps(toNew, toOld)
   return { toNew, toOld }
+}
+
+const longestScrap = 16
+/** Words between two runs of one scrap. */
+const nearRuns = 3
+
+/**
+ * Two different sentences often share words, such as "must be checked every 3 months, and the". When
+ * more other words stand on both sides of a few shared ones, they belong to different sentences.
+ */
+function dropScraps(toNew: Int32Array, toOld: Int32Array) {
+  for (let again = true; again; ) {
+    again = false
+    for (let j = 0; j < toOld.length; ) {
+      const i = toOld[j] ?? alone
+      if (i === alone) {
+        j++
+        continue
+      }
+      // Follow the text as long as only a few words changed.
+      let [end, last, size] = [j + 1, i + 1, 1]
+      for (let k = end; k < toOld.length && k - end <= nearRuns; k++) {
+        const m = toOld[k] ?? alone
+        if (m === alone) continue
+        if (m < last || m - last > nearRuns) break
+        ;[end, last] = [k + 1, m + 1]
+        size++
+      }
+      const before = Math.max(j - freeBefore(toOld, j), i - freeBefore(toNew, i))
+      const after = Math.max(freeAfter(toOld, end) - end, freeAfter(toNew, last) - last)
+      if (size <= longestScrap && size < Math.min(before, after)) {
+        for (let k = j; k < end; k++) {
+          const m = toOld[k] ?? alone
+          if (m !== alone) toNew[m] = alone
+        }
+        toOld.fill(alone, j, end)
+        again = true
+      }
+      j = end
+    }
+  }
 }
 
 /** Free parts of the old text at the place of the free part `from` to `end` of the new one. */

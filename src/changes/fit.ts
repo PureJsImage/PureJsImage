@@ -216,7 +216,7 @@ function improve(grid: Gray, source: Gray, start: Matrix, rounds: number, way: W
 export function fitTogether(grid: Gray, source: Gray, start: Matrix): Fit {
   const longest = Math.max(grid.width, grid.height)
   const zoom = Math.max(source.width, source.height) / longest
-  const views = [200, 700, longest]
+  const views = [longest < 300 ? Math.max(32, longest / 3) : 200, 700, longest]
     .filter((side) => side === longest || side < longest * 0.7)
     .map((side) => {
       const [g, s] = [reduce(grid, side), reduce(source, side * zoom)]

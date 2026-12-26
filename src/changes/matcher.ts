@@ -207,7 +207,13 @@ export class Matcher<T extends Item> {
         continue
       }
       if (!match) {
-        if (!result) results.set(next, { verdict: 'new', new: next })
+        if (partner?.failed)
+          results.set(next, {
+            verdict: 'unclear',
+            reason: 'The old picture that belongs to this one cannot be read.',
+            new: next,
+          })
+        else if (!result) results.set(next, { verdict: 'new', new: next })
         continue
       }
       const { item, found } = match

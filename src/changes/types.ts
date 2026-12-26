@@ -2,7 +2,6 @@ import type { AbortOptions } from '../abort.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
 import type { Change, Remarks } from './judge.ts'
 import type { Box } from './places.ts'
-import type { WordChange } from './wording.ts'
 
 /**
  * What happened to a picture. `same` also covers a copy that was saved again, made smaller, lost a
@@ -107,6 +106,30 @@ export interface FigureChange extends Found {
   readonly new?: FigurePlace
   /** The new picture stood here in the old file. */
   readonly was?: FigurePlace & { readonly name: string }
+}
+
+/** A place on a page, in pixels of the page grid. */
+export interface TextPlace {
+  readonly page: number
+  readonly box: Box
+  readonly text: string
+}
+
+/** One change of the words. */
+export interface WordChange {
+  /**
+   * `value`: a number changed. `words`: other words in a line. `new` and `gone`: lines or parts of
+   * them. `running`: a line at the top or bottom of the pages, such as a date or a title.
+   */
+  readonly kind: 'value' | 'words' | 'new' | 'gone' | 'running'
+  readonly old?: TextPlace
+  readonly new?: TextPlace
+  /** What the value belongs to: the first cell of its row and the head of its column, or the words around it. */
+  readonly near?: string
+  /** This many places changed in the same way. The places are those of the first one. */
+  readonly times?: number
+  /** Number of lines, when it is more than one. */
+  readonly lines?: number
 }
 
 export interface DocumentChanges extends Report {

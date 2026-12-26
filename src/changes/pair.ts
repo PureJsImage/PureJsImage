@@ -2,7 +2,7 @@ import { type Gray, normalize, reduce } from '../locate/features.ts'
 import type { Matrix } from '../locate/fit.ts'
 import { match } from '../locate/match.ts'
 import { rescale } from '../locate/verify.ts'
-import { type Cells, cellsOf } from './cells.ts'
+import { cellsOf } from './cells.ts'
 import { type Fit, fitTogether } from './fit.ts'
 import { type Found, placesOf } from './places.ts'
 import type { Planes } from './planes.ts'
@@ -25,7 +25,12 @@ export interface Lined {
   /** True when the grid is the old picture. */
   readonly oldGrid: boolean
   /** Left out when the pictures have no place in common. */
-  readonly on?: { readonly fit: Fit; readonly cells: Cells; readonly result: Found }
+  readonly on?: {
+    readonly fit: Fit
+    readonly result: Found
+    /** Mean change of the brightness from the source to the grid. */
+    readonly brighter: number
+  }
   /** How much the shapes of the two pictures agree, from 0 to 1. */
   readonly alike: number
   /** False when only small views led to this position. */
@@ -71,7 +76,20 @@ function placeOf(grid: Planes, source: Planes): { matrix?: Matrix; alike: number
     : { alike: close.score, known: false }
 }
 
+function equal(one: Planes, two: Planes) {
+  for (const name of ['data', 'blue', 'red'] as const) {
+    const [a, b] = [one[name], two[name]]
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
 const whole: Matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }
+
+const quarters: readonly Matrix[] = [
+  { a: 0, b: -1, c: 1, d: 0, tx: 1, ty: 0 },
+  { a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 1 },
+]
 
 /** Puts two pictures on each other, at the size of the smaller one, and looks for differences. */
 export async function lineUp(old: View, next: View): Promise<Lined> {
@@ -88,6 +106,11 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
     ? [width, height]
     : [Math.round(large.width * size), Math.round(large.height * size)]
   let source = await large.read(wide, high)
+  if (sameShape && equal(grid, source)) {
+    const fit: Fit = { matrix: whole, sharp: 0, miss: 0 }
+    const result: Found = { places: [], noise: [1, 1], changed: 0, elsewhere: 0, covered: 1 }
+    return { grid, source, oldGrid, alike: 1, known: true, on: { fit, result, brighter: 0 } }
+  }
   const attempt = (matrix: Matrix) =>
     fitTogether(grid, source, rescale(matrix, grid.width, grid.height, source.width, source.height))
   let fit = sameShape ? attempt(whole) : undefined
@@ -118,7 +141,18 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
       if (!fit || other.miss < fit.miss) fit = other
     }
   }
+  // A page that a program turned can be almost empty, so that its shapes say little.
+  if (
+    (!fit || fit.miss > 0.25) &&
+    Math.abs((width * large.width) / (height * large.height) - 1) < 0.015
+  )
+    for (const turn of quarters) {
+      const other = attempt(turn)
+      if (!fit || other.miss < fit.miss) fit = other
+    }
   if (!fit) return { grid, source, oldGrid, alike, known }
   const cells = cellsOf(grid, source, fit)
-  return { grid, source, oldGrid, alike, known, on: { fit, cells, result: placesOf(grid, cells) } }
+  const { brighter } = cells
+  const result = placesOf(grid, cells)
+  return { grid, source, oldGrid, alike, known, on: { fit, result, brighter } }
 }

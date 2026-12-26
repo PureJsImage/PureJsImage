@@ -1,11 +1,6 @@
-import { around, type Figure, type Line, type Word } from './paper.ts'
+import { around, type Line, type Phrase, phrases, textOf, type Word } from './lines.ts'
+import type { Figure } from './paper.ts'
 import type { Box } from './places.ts'
-
-/** Words that stand together, such as one line of a caption or a cell of a table. */
-export interface Phrase {
-  readonly words: readonly Word[]
-  readonly box: Box
-}
 
 /** Where the words of a figure stand. */
 const sides = ['below', 'above', 'right', 'left'] as const
@@ -14,24 +9,6 @@ type Side = (typeof sides)[number]
 /** Farther away, words belong to something else. */
 const reach = 70
 const mostLines = 4
-
-export function phrases(lines: readonly Line[]): Phrase[] {
-  const all: Phrase[] = []
-  for (const { words } of lines) {
-    let part: Word[] = []
-    const close = () => {
-      if (part.length) all.push({ words: part, box: around(part.map((word) => word.box)) })
-      part = []
-    }
-    for (const word of words) {
-      const last = part.at(-1)
-      if (last && word.box[0] - (last.box[0] + last.box[2]) > 1.2 * word.box[3]) close()
-      part.push(word)
-    }
-    close()
-  }
-  return all
-}
 
 const overlap = (a: number, b: number, c: number, d: number) =>
   Math.min(a + b, c + d) - Math.max(a, c)
@@ -74,16 +51,25 @@ function beside(figure: Figure, side: Side, all: readonly Phrase[]) {
 
 /** A caption with a number, such as `Figure 2.`, `Abb. 3:`, `P-205 Salt ponds` or `图 4`. */
 const numbered =
-  /^[\p{Lu}\p{Lo}][\p{L}]*\.?\s?(?:[A-Z]?[-.\d]*\d[a-z]?)(?:[.:)]|$|\s*[\p{Lu}\p{Lo}\p{Pd}|])/u
+  /^([\p{Lu}\p{Lo}][\p{L}]*\.?\s?[A-Z]?[-.\d]*\d[a-z]?)(?:[.:)]|$|\s*[\p{Lu}\p{Lo}\p{Pd}|])/u
+
+/** True for two captions with another number and other words, such as two products of a catalog. */
+export function otherCaption(one: string, two: string) {
+  const [a, b] = [numbered.exec(one)?.[1], numbered.exec(two)?.[1]]
+  return !!a && !!b && a !== b && one.slice(a.length) !== two.slice(b.length)
+}
 
 /** Lines at the top or bottom that stand on most pages in the same place name no figure. */
 function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
-  const count = new Map<string, number>()
-  const keyOf = ({ words, box }: Line) =>
-    `${Math.round(box[1] / 4)} ${textOf(words).replace(/\d+/gu, '#')}`
-  for (const lines of pages.values())
-    for (const key of new Set(lines.map(keyOf))) count.set(key, (count.get(key) ?? 0) + 1)
-  return (line: Line) => (count.get(keyOf(line)) ?? 0) > Math.max(1, 0.6 * pages.size)
+  const found = new Map<string, Line[]>()
+  for (const [page, lines] of pages)
+    for (const line of lines) {
+      const text = textOf(line.words.filter(({ text }) => text !== String(page)))
+      const key = `${Math.round(line.box[1] / 4)} ${text}`
+      found.set(key, [...(found.get(key) ?? []), line])
+    }
+  const enough = Math.max(2, 0.6 * pages.size)
+  return new Set([...found.values()].filter((lines) => lines.length >= enough).flat())
 }
 
 /** A line with more cells than two for each figure above or below it belongs to a table. */
@@ -105,11 +91,11 @@ function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[]) 
  */
 export function captions(figures: readonly Figure[], pages: ReadonlyMap<number, readonly Line[]>) {
   const known = new Map<number, Phrase[]>()
-  const repeated = pages.size > 2 ? repeatedLines(pages) : () => false
+  const repeated = repeatedLines(pages)
   const all = figures.map((figure) => {
     let words = known.get(figure.page)
     if (!words) {
-      const lines = (pages.get(figure.page) ?? []).filter((line) => !repeated(line))
+      const lines = (pages.get(figure.page) ?? []).filter((line) => !repeated.has(line))
       const here = figures.filter(({ page }) => page === figure.page)
       words = cellsOutsideTables(lines, here)
       known.set(figure.page, words)
@@ -133,8 +119,6 @@ export function captions(figures: readonly Figure[], pages: ReadonlyMap<number, 
     return blocks.find((block) => block.length) ?? []
   })
 }
-
-const textOf = (words: readonly Word[]) => words.map((word) => word.text).join(' ')
 
 /**
  * Puts the lines of each caption together. In a catalog with two columns, one line of the page has
@@ -170,10 +154,59 @@ export function byCaption(lines: readonly Line[], captions: readonly (readonly P
   return out
 }
 
-/** Pairs figures whose captions have the most rare words in common. */
+const isNumber = (words: readonly Word[]) =>
+  words.every((word) => /^[-+±]?\d[\d.,]*%?$/u.test(word.text))
+
+/**
+ * Joins the lines of a table head whose cells have more than one line. One program breaks "Voltage
+ * (V)" into two lines and another one does not, and both have to read the same.
+ */
+export function joinHeads(lines: readonly Line[]): readonly Line[] {
+  const out: Line[] = []
+  const text = new Set<Line>()
+  for (const line of lines) {
+    const cells = phrases([line])
+    const row = cells.length > 2 && cells.some(({ words }) => isNumber(words))
+    if (row) {
+      let from = out.length
+      while (from > 0 && text.has(out[from - 1] ?? line) && isLow(out.slice(from - 1))) from--
+      const joined = joinedHead(phrases(out.slice(from)))
+      if (joined) out.splice(from, out.length, joined)
+    } else if (!line.caption) text.add(line)
+    out.push(line)
+  }
+  return out
+}
+
+/** Not higher than three lines. */
+function isLow(lines: readonly Line[]) {
+  const [, , , high] = around(lines.map((line) => line.box))
+  return high < 3.6 * Math.max(...lines.map((line) => line.box[3]))
+}
+
+function joinedHead(cells: readonly Phrase[]): Line | undefined {
+  const columns: Phrase[][] = []
+  for (const cell of cells.toSorted((a, b) => a.box[0] - b.box[0])) {
+    const column = columns.find((other) =>
+      other.some(({ box }) => overlap(box[0], box[2], cell.box[0], cell.box[2]) > 0),
+    )
+    if (column) column.push(cell)
+    else columns.push([cell])
+  }
+  if (columns.length < 3 || columns.every((column) => column.length < 2)) return
+  for (const column of columns) column.sort((a, b) => a.box[1] - b.box[1])
+  const words = columns.flatMap((column) => column.flatMap((cell) => cell.words))
+  return { words, box: around(words.map((word) => word.box)) }
+}
+
+/**
+ * Pairs figures whose captions have the most rare words in common. When several figures have equal
+ * captions, `near` from 0 to 1 decides.
+ */
 export function sameCaptions<T extends { readonly caption: readonly Phrase[] }>(
   old: readonly T[],
   next: readonly T[],
+  near: (old: T, next: T) => number,
 ) {
   const count = new Map<string, number>()
   const tokens = new Map<T, Set<string>>()
@@ -210,7 +243,7 @@ export function sameCaptions<T extends { readonly caption: readonly Phrase[] }>(
       let total = 0
       for (const word of new Set([...own, ...(tokens.get(other) ?? [])])) total += weight(word)
       const score = sum / total
-      if (score > 0.3) scored.push({ one: item, other, score })
+      if (score > 0.3) scored.push({ one: item, other, score: score + near(other, item) / 10 })
     }
   }
   scored.sort((a, b) => b.score - a.score)

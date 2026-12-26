@@ -3,25 +3,41 @@ import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import type { ImageSource } from '../source.ts'
-import { byCaption, captions, type Phrase, sameCaptions } from './captions.ts'
+import { byCaption, captions, joinHeads, sameCaptions } from './captions.ts'
 import { comparePictures } from './judge.ts'
+import { type Line, type PageLines, type Phrase, textOf } from './lines.ts'
 import { type Item, Matcher, type Outcome } from './matcher.ts'
-import { type Line, openPaper, type PageFacts, type Paper } from './paper.ts'
+import { openPaper, type Paper } from './paper.ts'
 import type { Box } from './places.ts'
 import type { Picture } from './read.ts'
 import { counted, type Failure } from './report.ts'
-import type { ChangeOptions, DocumentChanges, FigureChange, FigurePlace } from './types.ts'
-import { compareWords, type PageLines, type WordChange, type Wording } from './wording.ts'
+import type {
+  ChangeOptions,
+  DocumentChanges,
+  FigureChange,
+  FigurePlace,
+  Verdict,
+  WordChange,
+} from './types.ts'
+import { compareWords, unknownLetter, type Wording } from './wording.ts'
 
 /** A picture on a page. A page without stored words is one picture. */
 interface FigureItem extends Item {
   readonly page: number
   readonly box: Box
+  /** The compared part. The outer pixels of a figure can show the page around it. */
+  readonly inner: Box
   readonly caption: readonly Phrase[]
   readonly detail: number
   readonly paper: Paper
   readonly whole: boolean
 }
+
+/**
+ * Pages come from fonts and lines without any noise, but two programs place these a part of a pixel
+ * apart. In our pairs all real changes are stronger than 7, and what programs do stays below 6.4.
+ */
+const leastStrength = 6.8
 
 /** Pixels of a compared page for one pixel of the page grid: enough for the small print. */
 const pageDetail = 1.7
@@ -32,33 +48,41 @@ interface Version {
   readonly items: readonly FigureItem[]
 }
 
-const itemOf = (paper: Paper, facts: Omit<FigureItem, 'open' | 'paper'>): FigureItem => ({
-  ...facts,
-  paper,
-  open: <T>(use: (picture: Picture) => Promise<T>) =>
-    use(paper.part(facts.page, facts.box, facts.detail)),
-})
+function itemOf(paper: Paper, facts: Omit<FigureItem, 'open' | 'paper' | 'inner'>): FigureItem {
+  const [x, y, w, h] = facts.box
+  const inner: Box = facts.whole || Math.min(w, h) < 40 ? facts.box : [x + 2, y + 2, w - 4, h - 4]
+  return {
+    ...facts,
+    inner,
+    paper,
+    open: <T>(use: (picture: Picture) => Promise<T>) =>
+      use(paper.part(facts.page, inner, facts.detail)),
+  }
+}
 
-async function versionOf(paper: Paper, side: string, failed: Failure[], abort: AbortOptions) {
+/** The words of each page. A page without them, or with a font that cannot be read, is left out. */
+async function wordsOf(paper: Paper, side: string, failed: Failure[], abort: AbortOptions) {
   const lines = new Map<number, readonly Line[]>()
-  const pictures: PageFacts[] = []
-  for (const facts of paper.pages) {
+  for (const { page, words } of paper.pages) {
     await nextTurn()
     throwIfAborted(abort.signal)
-    if (!facts.words) {
-      pictures.push(facts)
-      continue
-    }
+    if (!words) continue
     try {
-      const words = await paper.lines(facts.page)
-      if (words.length) lines.set(facts.page, words)
-      else pictures.push(facts)
+      const found = await paper.lines(page)
+      const all = found.flatMap((line) => line.words)
+      const unread = all.filter(({ text }) => text.includes(unknownLetter)).length
+      if (all.length && unread < 0.3 * all.length) lines.set(page, found)
     } catch (error) {
       throwIfAborted(abort.signal)
       const message = error instanceof Error ? error.message : 'Its words cannot be read.'
-      failed.push({ file: `${side}, page ${facts.page}`, message })
+      failed.push({ file: `${side}, page ${page}`, message })
     }
   }
+  return lines
+}
+
+function versionOf(paper: Paper, lines: Map<number, readonly Line[]>): Version {
+  const pictures = paper.pages.filter(({ page }) => !lines.has(page))
   const alone = new Set(pictures.map(({ page }) => page))
   const figures = paper.figures.filter(({ page }) => !alone.has(page))
   const words = captions(figures, lines)
@@ -66,17 +90,19 @@ async function versionOf(paper: Paper, side: string, failed: Failure[], abort: A
   const seen = new Set<string>()
   const items = figures.flatMap((figure, i) => {
     const caption = words[i] ?? []
-    const texts = caption.map((phrase) => phrase.words.map((word) => word.text).join(' '))
+    const texts = caption.map((phrase) => textOf(phrase.words))
     const key = `${figure.stored} ${texts.join(' ')}`
     if (seen.has(key)) return []
     seen.add(key)
     const { page, box, detail } = figure
-    const name = texts[0]?.slice(0, 80) || `picture on page ${page}`
+    const [first = ''] = texts
+    const name =
+      first && !first.includes(unknownLetter) ? first.slice(0, 80) : `picture on page ${page}`
     return [itemOf(paper, { name, page, box, caption, detail, whole: false })]
   })
   for (const [page, all] of lines) {
     const own = figures.flatMap((figure, i) => (figure.page === page ? [words[i] ?? []] : []))
-    if (own.length) lines.set(page, byCaption(all, own))
+    lines.set(page, joinHeads(own.length ? byCaption(all, own) : all))
   }
   for (const { page, grid } of pictures)
     items.push(
@@ -100,8 +126,9 @@ const pageLines = ({ paper, lines }: Version): PageLines[] =>
   }))
 
 /** From pixels of a picture to the page grid. */
-function onPage({ box: [x, y, wide, high], detail, paper, page }: FigureItem, box: Box): Box {
-  const { width, height } = paper.part(page, [x, y, wide, high], detail)
+function onPage({ inner, detail, paper, page }: FigureItem, box: Box): Box {
+  const [x, y, wide, high] = inner
+  const { width, height } = paper.part(page, inner, detail)
   const [sx, sy] = [wide / width, high / height]
   const left = Math.floor(x + box[0] * sx)
   const top = Math.floor(y + box[1] * sy)
@@ -115,12 +142,32 @@ function onPage({ box: [x, y, wide, high], detail, paper, page }: FigureItem, bo
 
 const placeOf = ({ page, box }: FigureItem): FigurePlace => ({ page, box })
 
+/** Smaller figures are icons, and many of them look alike. */
+const icon = 64
+const unsure = new Set<Verdict>(['edited', 'other', 'mirrored', 'turned'])
+
+const smallDifference =
+  'A small place looks different. It can be a change or a trace of how the program saved the page.'
+
 /** A new place this far away counts as moved. */
 const far = 40
 
-function changeOf(outcome: Outcome<FigureItem>, words: Version['lines']): FigureChange {
+/** Two figures can lie on each other. A copy of the one below or above is no other picture. */
+const inOnePlace = (a: FigureItem, b: FigureItem) =>
+  a.page === b.page && a.box.every((v, i) => Math.abs(v - (b.box[i] ?? 0)) < 8)
+
+function changeOf(result: Outcome<FigureItem>, words: Version['lines']): FigureChange {
+  const { was: twin } = result
+  const outcome: Outcome<FigureItem> =
+    result.verdict === 'other' && result.old && result.new && twin && inOnePlace(twin, result.old)
+      ? { verdict: 'same', old: twin, new: result.new }
+      : result
   const { old, new: next, was, changes, formats: _formats, scale: _scale, ...found } = outcome
   const place = next ?? old
+  const tiny =
+    place && !place.whole && Math.max(...place.box.slice(2)) < icon && unsure.has(outcome.verdict)
+  const weak =
+    outcome.verdict === 'edited' && changes?.every(({ strength }) => strength < leastStrength)
   const moved =
     outcome.verdict === 'same' &&
     old &&
@@ -134,6 +181,8 @@ function changeOf(outcome: Outcome<FigureItem>, words: Version['lines']): Figure
     name: place?.name ?? '',
     ...found,
     ...(moved ? { verdict: 'moved' } : {}),
+    ...(weak ? { verdict: 'unclear', reason: smallDifference } : {}),
+    ...(tiny ? { verdict: 'unclear', reason: 'This picture is too small to be sure.' } : {}),
     ...(left
       ? { reason: `Page ${left} still has the words of this picture, but no picture beside them.` }
       : {}),
@@ -153,7 +202,7 @@ function changeOf(outcome: Outcome<FigureItem>, words: Version['lines']): Figure
 }
 
 function captionPage({ caption }: FigureItem, pages: Version['lines']) {
-  const wanted = caption[0]?.words.map((word) => word.text).join(' ')
+  const wanted = textOf(caption[0]?.words ?? [])
   if (!wanted) return
   for (const [page, lines] of pages)
     if (
@@ -225,7 +274,9 @@ async function drawings(
     if (judged.verdict === 'edited' && changes.length)
       figures.push({
         name: `drawing on page ${page}`,
-        verdict: 'edited',
+        ...(changes.some(({ strength }) => strength >= leastStrength)
+          ? { verdict: 'edited' }
+          : { verdict: 'unclear', reason: smallDifference }),
         old: placeOf(a),
         new: placeOf(b),
         changes,
@@ -276,6 +327,27 @@ export async function compareDocuments(
   }
 }
 
+/** Pairs the figures by their captions, and the others by their place on the page. */
+function partnersOf(one: Version, two: Version, { origin }: Wording) {
+  const figures = ({ items }: Version) => items.filter((item) => !item.whole)
+  const near = (old: FigureItem, next: FigureItem) => {
+    if (old.page !== (origin.get(next.page)?.page ?? next.page)) return 0
+    const apart = Math.max(...old.box.map((v, i) => Math.abs(v - (next.box[i] ?? 0))))
+    return Math.max(0, 1 - apart / 300)
+  }
+  const [olds, news] = [figures(one), figures(two)]
+  const partners = sameCaptions(olds, news, near)
+  const taken = new Set(partners.values())
+  for (const next of news) {
+    if (partners.has(next)) continue
+    const old = olds.find((item) => !taken.has(item) && near(item, next) > 0.98)
+    if (!old) continue
+    partners.set(next, old)
+    taken.add(old)
+  }
+  return partners
+}
+
 async function compared(
   before: Paper,
   after: Paper,
@@ -283,13 +355,18 @@ async function compared(
   abort: AbortOptions,
 ): Promise<DocumentChanges> {
   const failed: Failure[] = []
-  const one = await versionOf(before, 'old', failed, abort)
-  const two = await versionOf(after, 'new', failed, abort)
+  const oldLines = await wordsOf(before, 'old', failed, abort)
+  const newLines = await wordsOf(after, 'new', failed, abort)
+  // A page with words in one file and a scan in the other one is compared as a picture.
+  if (before.pages.length === after.pages.length)
+    for (const { page } of after.pages)
+      if (oldLines.has(page) !== newLines.has(page)) {
+        oldLines.delete(page)
+        newLines.delete(page)
+      }
+  const [one, two] = [versionOf(before, oldLines), versionOf(after, newLines)]
   const wording = compareWords(pageLines(one), pageLines(two))
-  const partners = sameCaptions(
-    one.items.filter((item) => !item.whole),
-    two.items.filter((item) => !item.whole),
-  )
+  const partners = partnersOf(one, two, wording)
   const pages = (version: Version) => version.items.filter((item) => item.whole)
   const [oldPages, newPages] = [pages(one), pages(two)]
   if (oldPages.length === newPages.length)
@@ -314,6 +391,10 @@ async function compared(
   if (newPages.length)
     notes.push(
       `${listed(newPages.map(({ page }) => page))} of the new file ${newPages.length > 1 ? 'have' : 'has'} no stored words, or a scan. Such a page was compared as a picture.`,
+    )
+  if (wording.unread.length)
+    notes.push(
+      `${listed(wording.unread)} of the new file: some letters cannot be read, because a font does not say what they are. Words with these letters were not compared.`,
     )
   if (drawn.skipped.length)
     notes.push(
