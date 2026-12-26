@@ -6,6 +6,7 @@ import { PNG } from 'pngjs'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { selectDirectory } from './directory-input.ts'
 
 const files = 'docs-astro/public/demo-data/app'
 async function ready(page: Page) {
@@ -208,9 +209,7 @@ test('folder picker keeps paths and a new collection lists layers and TIFF pages
   }
   const event = page.waitForEvent('filechooser')
   await page.locator('#directory').press('Enter')
-  // With a folder, setFiles sometimes never returns in WebKit on a busy computer, although the page
-  // has the files. The answer on the page shows that they arrived.
-  void (await event).setFiles(album).catch(() => {})
+  await selectDirectory((await event).element(), album)
   await listed()
   const psb = await readFile('tests/fixtures/psd/32bit5x5.psb')
   const tiff = new Uint8ArraySink()

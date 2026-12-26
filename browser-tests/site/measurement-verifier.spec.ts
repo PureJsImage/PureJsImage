@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { expect, type Page, type TestInfo, test } from '@playwright/test'
 import { readZip, storeZip } from '../../docs-astro/src/scripts/measurements/archive.ts'
+import { selectDirectory } from '../directory-input.ts'
 
 const route = '/scientific/reproducibility/'
 const golden = resolve('tests/fixtures/measurement-v1')
@@ -288,9 +289,9 @@ test('open historical CLI files for EDS, NDVI and a reference-only Raman result'
   await verified(page, 'subset')
   const folder = page.locator('#mv-folder')
   if (await folder.isVisible()) {
-    await page.locator('#mv-original-input').setInputFiles(resolve('tests/fixtures/optical'))
+    await selectDirectory(page.locator('#mv-original-input'), resolve('tests/fixtures/optical'))
     await verified(page, 'original')
-    await page.locator('#mv-directory').setInputFiles(join(golden, 'raman-reference'))
+    await selectDirectory(page.locator('#mv-directory'), join(golden, 'raman-reference'))
   } else await upload(page, 'raman-reference')
   await expect(page.locator('#mv-subset')).toHaveText('Unavailable')
   await expect(page.locator('#mv-original')).toHaveText('Unchecked')
@@ -413,7 +414,7 @@ test('replay a calibrated ENVI CLI result from its original pair or nested folde
   if (await page.locator('#mv-envi-folder').isVisible()) {
     const folder = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Choose ENVI folder' }).click()
-    await (await folder).setFiles(source)
+    await selectDirectory((await folder).element(), source)
   } else await original.setInputFiles([header, binary])
   await verified(page, 'original')
 })
