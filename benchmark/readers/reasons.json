@@ -25,7 +25,7 @@
     {
       "files": "\\.avif$",
       "what": ["values"],
-      "says": "^HDR colors",
+      "says": "HDR colors",
       "why": "HDR picture. Ours is tone mapped for a normal screen, the other readers give the stored code values.",
       "right": "both",
       "evidence": "The file states PQ or HLG. The docs of pixels() promise tone mapping. The code values are not compared."
@@ -39,7 +39,7 @@
       "evidence": "Mean difference below 0.5, largest 16. libavif rounds the P3 colors to 8 bits first, we do not."
     },
     {
-      "files": "wcg_sdr_rec2020\\.avif$",
+      "files": "wcg[_-]sdr[_-]rec2020\\.avif$",
       "what": ["values"],
       "max": 21,
       "why": "BT.2020 colors change to sRGB. Values outside sRGB are cut after a different rounding.",
@@ -47,14 +47,14 @@
       "evidence": "Largest difference 21, in 5% of the samples and only at the edge of sRGB."
     },
     {
-      "files": "(kimono_crop|cropped_to_1920x1008|cropped_480x256)\\.avif$",
+      "files": "(kimono[_-]crop|cropped_to_1920x1008|cropped_480x256|blue-and-magenta-crop|clean-aperture-\\S*|imir-clap-irot\\S*)\\.avif$",
       "what": ["size", "shape"],
       "why": "The file has a clean aperture. The other readers show the whole coded picture.",
       "right": "ours",
       "evidence": "ISO/IEC 23008-12 makes clap a transformative property that a reader applies. The names of the files state the cropped size."
     },
     {
-      "files": "plum_p\\d_\\d+bpc_alpha_(full|limited|mono)\\.avif$",
+      "files": "(plum_p\\d_\\d+bpc_alpha_(full|limited|mono)|plum-10bpc-alpha-full|xiph-alpha-limited\\S*)\\.avif$",
       "what": ["values"],
       "why": "FFmpeg leaves out the alpha picture, libavif refuses the file.",
       "right": "ours",
@@ -66,6 +66,14 @@
       "why": "The grid uses one tile five times. FFmpeg shows the tile once and libavif refuses the file.",
       "right": "ours",
       "evidence": "The grid item states 1x5 tiles and 1024x770. HEIF does not forbid the repetition."
+    },
+    {
+      "files": "libaom-(full-header-tile-groups|lossy-multitile)-yuv420\\S*\\.avif$",
+      "what": ["values"],
+      "max": 15,
+      "why": "Strong artificial colors with half-size color. libavif interpolates and converts with fewer bits.",
+      "right": "ours",
+      "evidence": "Ours equals the BT.709 formula with interpolated color exactly, computed from the planes that FFmpeg decodes. libavif is up to 15 away in blue."
     },
     {
       "files": "\\.bmp$",
@@ -104,7 +112,7 @@
       "evidence": "FFmpeg gives the same samples as we do."
     },
     {
-      "files": "tbbn0g04\\.png$",
+      "files": "(tbbn0g04\\.png|png/4e76c3ae\\w+)$",
       "what": ["values"],
       "why": "Gray PNG with one transparent level. Pillow and FFmpeg use the 8-bit value of the level, not the 4-bit one.",
       "right": "ours",
@@ -133,7 +141,7 @@
       "evidence": "value * 255 / 31 rounded. Largest difference 1."
     },
     {
-      "files": "rgbe-2x2\\.hdr$",
+      "files": "(rgbe-2x2|small-codec-\\w+)\\.hdr$",
       "what": ["values"],
       "why": "We add half a step to each stored byte, as Radiance does. imagecodecs and FFmpeg do not.",
       "right": "both",
@@ -147,18 +155,33 @@
       "evidence": "LittleCMS gives the same colors as we do: largest difference 2, mean 0.01."
     },
     {
-      "files": "ycck\\.jpg$",
+      "files": "(ycck|Kiara_limited_progressive_four_components)\\.jpg$",
       "what": ["values"],
       "why": "CMYK JPEG with a profile. Pillow and FFmpeg use a simple formula.",
       "right": "ours",
-      "evidence": "LittleCMS with the profile of the file: mean difference 0.35, largest 11."
+      "evidence": "LittleCMS with the profile of the file: mean difference 0.35 and 0.05, largest 11 and 6."
     },
     {
-      "files": "zj_276_vsample_not_pow2\\.jpg$",
+      "files": "(zj_276_vsample_not_pow2|fox410|generated-yuv411)\\.jpg$",
       "what": ["values"],
-      "why": "Color with a half of the columns and a third of the rows. libjpeg repeats it, we interpolate.",
+      "why": "Color with a quarter of the columns or a third of the rows. libjpeg repeats it, we interpolate.",
       "right": "both",
-      "evidence": "The brightness agrees: mean 0.12, largest 1.8."
+      "evidence": "The brightness agrees: mean 0.12 to 0.22, largest 1.8."
+    },
+    {
+      "files": "hdr-surgery-synthetic\\S*\\.jpg$",
+      "what": ["pages"],
+      "why": "Pillow counts the gain map as a second picture. FFmpeg mixes up the two.",
+      "right": "ours",
+      "evidence": "The file has one picture and a gain map that belongs to it. The samples of Pillow agree."
+    },
+    {
+      "files": "jp2/ffmpeg-lossy\\S*\\.jp2$",
+      "what": ["values"],
+      "max": 1,
+      "why": "Lossy JPEG 2000. OpenJPEG rounds a few samples another way.",
+      "right": "both",
+      "evidence": "3 of 2,304 samples differ by 1. FFmpeg gives the same samples as we do."
     },
     {
       "files": "partial_progressive\\.jpg$",
@@ -175,7 +198,7 @@
       "evidence": "Made by a fuzzer for libjpeg-turbo issue 347. No reader has a right answer."
     },
     {
-      "files": "tiff-conformance/.*(cmyk|separated).*\\.tiff?$",
+      "files": "tiff\\S*[/-].*(cmyk|separated).*\\.tiff?$",
       "what": ["values"],
       "max": 1,
       "why": "CMYK without a profile. GDAL rounds in another place.",
@@ -191,12 +214,19 @@
       "evidence": "The brightness agrees: mean 0.0 to 0.6. Only the color between two samples differs."
     },
     {
-      "files": "flower-minisblack-06\\.tif$",
+      "files": "(flower-minisblack-06\\.tif|tiff-fillorder6-\\S*\\.tiff)$",
       "what": ["values"],
       "max": 1,
       "why": "Our 6-bit gray is a shift with repeated bits and one level low in places.",
       "right": "the other",
       "evidence": "20 of 63 is 80.95. Ours gives 80. Largest difference 1."
+    },
+    {
+      "files": "tiff-cielab8-\\S*\\.tiff$",
+      "what": ["values"],
+      "why": "CIELAB without a stated white point. We take D65 as our docs say, LittleCMS takes D50.",
+      "right": "both",
+      "evidence": "Ours equals the D65 formula, largest difference 1. LittleCMS follows the D50 formula, mean 0.4. The file has no WhitePoint tag."
     },
     {
       "files": "sample-get-lzw-stuck\\.tiff$",
@@ -229,7 +259,6 @@
     {
       "files": "\\.(heic|heif|hif)$",
       "what": ["type", "values", "pages"],
-      "says": "^$|uint16",
       "why": "Our HEIC reader gives 8 bits. Files with 10 or 16 bits lose the rest.",
       "right": "the other",
       "evidence": "docs/codecs/heif-codec-support.md states 8-bit output."

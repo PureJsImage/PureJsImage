@@ -770,7 +770,9 @@ def surface(path, out):
         # The heights without a scale factor are what the file stores. Its first axis is x.
         found = channel.topography()
         heights = np.ma.filled(np.ma.asarray(found.heights(), dtype=float), np.nan)
-        out.put(heights.T, "yx", channel.name or str(number), unit=str(found.unit), sizes=[float(size) for size in found.physical_sizes], physical=True)
+        # Two units are those of the axes and of the values.
+        unit = found.unit[1] if isinstance(found.unit, tuple) else found.unit
+        out.put(heights.T, "yx", channel.name or str(number), unit=str(unit) if unit else None, sizes=[float(size) for size in found.physical_sizes], physical=True)
 
 
 def igor(path, out):

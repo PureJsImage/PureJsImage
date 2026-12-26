@@ -826,7 +826,7 @@ async function tryWindow(
   const offset = single(theirs.offset, 0)
   // One side gives the marker of a missing sample and the other NaN.
   const marked = [dataset.noData, dataset.otherNoData].flat().map(Number)
-  if (marked.length && other instanceof Float64Array)
+  if (!theirs.physical && marked.length && other instanceof Float64Array)
     for (let i = 0; i < other.length; i++)
       if (Number.isNaN(other[i]) && marked.includes(Number(ours[i]))) other[i] = Number(ours[i])
   if (theirs.physical) {
@@ -1045,11 +1045,15 @@ async function measured(
     let candidates = layouts(theirs)
     // Both sides name the arrays of an HDF5, NetCDF or Zarr file. Otherwise the shape decides.
     if (byName) candidates = candidates.filter(({ index }) => names[index] === plainName(image))
-    // Datasets that were not used before come first.
-    candidates.sort((a, b) => Number(used.has(a.index)) - Number(used.has(b.index)))
+    // Datasets that were not used before come first, then those with a similar name.
+    const word = plainName(image).split(/[^a-z0-9]/i)[0] ?? ''
+    const order = ({ index }: Candidate) =>
+      Number(used.has(index)) * 2 +
+      Number(!(document?.datasets[index]?.name ?? '').startsWith(word))
+    candidates.sort((a, b) => order(a) - order(b))
     let best: { candidate: Candidate; tried: Awaited<ReturnType<typeof tryWindow>> } | undefined
     let failure: unknown
-    for (const candidate of candidates.slice(0, 40)) {
+    for (const candidate of candidates.slice(0, 200)) {
       try {
         const tried = await tryWindow(session, document, theirs, dump, candidate, part)
         // A dataset that belongs to an earlier array is no counterpart, unless it is equal.
