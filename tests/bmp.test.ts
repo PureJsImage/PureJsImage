@@ -244,6 +244,17 @@ describe('BMP codec', () => {
     expect(pixel(roundTrip, 1, 0)).toEqual([70, 80, 90, 0])
   })
 
+  it.each([0, 40, 57, 1_000_000])('opens a file whose size field says %d', async (size) => {
+    const input = bmpFixture({
+      width: 1,
+      height: 1,
+      bitDepth: 24,
+      data: Uint8Array.from([30, 20, 10, 0]),
+    })
+    new DataView(input.buffer).setUint32(2, size, true)
+    expect(pixel(await decodedPng(input), 0, 0)).toEqual([10, 20, 30, 255])
+  })
+
   it('rejects truncated pixels, invalid planes, masks, and RLE overruns', async () => {
     const valid = bmpFixture({
       width: 1,
