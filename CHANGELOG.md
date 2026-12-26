@@ -56,6 +56,9 @@ All notable changes to PureJsImage are documented in this file.
 - JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,
   splines, hidden frames and Modular trees that ask for far more work than their frame size allows fail with
   `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
+- The experimental HEIF decoder reads uncompressed pictures with padded pixels, rows or samples, half-size color, or one component
+  of all tiles before the next. Before, such pictures were scrambled without an error. Little-endian samples and sample blocks
+  now fail with `UNSUPPORTED_OPERATION`.
 - Synthetic noise in JPEG XL frames of the Modular mode with groups other than 256 pixels is the same as in libjxl. Before,
   samples were up to 65 of 255 levels off in a file with such a frame, without an error.
 - JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the

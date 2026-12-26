@@ -89,12 +89,15 @@ export const parseUncC = (
     if (bitDepth < 1 || bitDepth > 16) {
       throw unsupportedOperation(`Unsupported HEIF uncompressed bit depth ${bitDepth}`)
     }
+    if (alignSize > 0 && alignSize * 8 < bitDepth)
+      throw invalidInput('HEIF uncompressed component is wider than its aligned size')
     components.push({ index: componentIndex, bitDepth, format, alignSize, type })
   }
   if (offset + 24 > data.byteLength) throw invalidInput('HEIF uncC tiling fields are truncated')
   const sampling = data[offset] ?? 0
   const interleave = data[offset + 1] ?? 0
   const blockSize = data[offset + 2] ?? 0
+  const littleEndian = ((data[offset + 3] ?? 0) & 128) !== 0
   offset += 4
   const pixelSize = uint32(data, offset)
   const rowAlignSize = uint32(data, offset + 4)
@@ -102,8 +105,11 @@ export const parseUncC = (
   const tileColumns = uint32(data, offset + 12) + 1
   const tileRows = uint32(data, offset + 16) + 1
   if (sampling > 2) throw unsupportedOperation(`Unsupported HEIF uncompressed sampling ${sampling}`)
-  if (interleave > 5)
+  if (interleave > 4 || (interleave === 4 && sampling !== 0))
     throw unsupportedOperation(`Unsupported HEIF uncompressed interleave ${interleave}`)
+  if (blockSize !== 0) throw unsupportedOperation('HEIF uncompressed sample blocks are unsupported')
+  if (littleEndian && components.some((item) => Math.max(item.alignSize * 8, item.bitDepth) > 8))
+    throw unsupportedOperation('HEIF uncompressed little-endian samples are unsupported')
   if (tileColumns > 64 || tileRows > 64)
     throw invalidInput('HEIF uncompressed tile grid is unreasonably large')
   return {
@@ -180,10 +186,12 @@ const sampleHeight = (height: number, type: number, sampling: number): number =>
   return height
 }
 
-const toByte = (value: number, bitDepth: number): number => {
-  if (bitDepth <= 8) return Math.max(0, Math.min(255, value << (8 - bitDepth)))
-  return Math.max(0, Math.min(255, value >> (bitDepth - 8)))
-}
+const toByte = (value: number, bitDepth: number): number =>
+  bitDepth <= 8 ? value << (8 - bitDepth) : value >> (bitDepth - 8)
+
+/** The largest value of a color becomes 255. */
+const colorToByte = (value: number, bitDepth: number): number =>
+  bitDepth < 8 ? Math.round((value * 255) / (2 ** bitDepth - 1)) : toByte(value, bitDepth)
 
 const readSample = (
   data: Uint8Array,
@@ -195,8 +203,8 @@ const readSample = (
   if (offset + bytes > data.byteLength) throw invalidInput('HEIF uncompressed payload is truncated')
   let value = 0
   for (let index = 0; index < bytes; index += 1) value = (value << 8) | (data[offset + index] ?? 0)
-  if (bitDepth < bytes * 8) value >>>= bytes * 8 - bitDepth
-  return { offset: offset + bytes, value }
+  // The padding of an aligned sample comes before its bits.
+  return { offset: offset + bytes, value: value & (2 ** bitDepth - 1) }
 }
 
 interface SampleCursor {
@@ -204,12 +212,13 @@ interface SampleCursor {
   offset: number
 }
 
-const alignCursor = (cursor: SampleCursor, size: number): void => {
+/** Go to the next whole byte, and fill the row or tile that began at `start` up to a multiple of `size`. */
+const alignCursor = (cursor: SampleCursor, size: number, start: number): void => {
   if (cursor.bit !== 0) {
     cursor.bit = 0
     cursor.offset += 1
   }
-  cursor.offset = align(cursor.offset, size)
+  cursor.offset = start + align(cursor.offset - start, size)
 }
 
 const readCursorSample = (
@@ -220,7 +229,7 @@ const readCursorSample = (
 ): number => {
   const packed = alignSize === 0 && bitDepth % 8 !== 0
   if (!packed) {
-    alignCursor(cursor, 1)
+    alignCursor(cursor, 1, 0)
     const read = readSample(data, cursor.offset, bitDepth, alignSize)
     cursor.offset = read.offset
     return read.value
@@ -276,23 +285,24 @@ const writePixel = (
     components.find((component) => component.type === type)?.bitDepth ?? 8
   const sample = (type: number, fallback: number): number =>
     toByte(samples.get(type) ?? fallback, depthFor(type))
+  const color = (type: number): number => colorToByte(samples.get(type) ?? 0, depthFor(type))
   const target = (y * width + x) * 4
   if (samples.has(4) || samples.has(5) || samples.has(6)) {
-    output[target] = sample(4, 0)
-    output[target + 1] = sample(5, 0)
-    output[target + 2] = sample(6, 0)
+    output[target] = color(4)
+    output[target + 1] = color(5)
+    output[target + 2] = color(6)
   } else if (samples.has(1) || samples.has(2) || samples.has(3)) {
     const rgb = yuvToRgb(sample(1, 0), sample(2, 128), sample(3, 128), fullRange)
     output[target] = rgb[0]
     output[target + 1] = rgb[1]
     output[target + 2] = rgb[2]
   } else {
-    const gray = sample(0, 0)
+    const gray = color(0)
     output[target] = gray
     output[target + 1] = gray
     output[target + 2] = gray
   }
-  output[target + 3] = samples.has(7) ? sample(7, 255) : 255
+  output[target + 3] = samples.has(7) ? color(7) : 255
 }
 
 const inflate = async (data: Uint8Array, encoding: 'deflate' | 'zlib'): Promise<Uint8Array> => {
@@ -347,6 +357,7 @@ const inflate = async (data: Uint8Array, encoding: 'deflate' | 'zlib'): Promise<
 const decodeTile = (
   data: Uint8Array,
   start: number,
+  componentStarts: readonly number[] | undefined,
   config: UncompressedConfig,
   tileX: number,
   tileY: number,
@@ -363,6 +374,7 @@ const decodeTile = (
     for (let y = 0; y < tileHeight; y += 1) {
       const rowStart = cursor.offset
       for (let x = 0; x < tileWidth; x += 1) {
+        const pixelStart = cursor.offset
         const samples = new Map<number, number>()
         for (const component of components) {
           samples.set(
@@ -371,24 +383,30 @@ const decodeTile = (
           )
         }
         writePixel(output, tileX + x, tileY + y, imageWidth, samples, components, fullRange)
+        if (config.pixelSize > 0) {
+          alignCursor(cursor, 1, 0)
+          if (cursor.offset > pixelStart + config.pixelSize)
+            throw invalidInput('HEIF uncompressed pixel is longer than its pixel size')
+          cursor.offset = pixelStart + config.pixelSize
+        }
       }
-      alignCursor(cursor, config.rowAlignSize)
-      if (config.pixelSize > 0) {
-        const rowBytes = config.pixelSize * tileWidth
-        cursor.offset = Math.max(cursor.offset, rowStart + rowBytes)
-        cursor.bit = 0
-      }
+      alignCursor(cursor, config.rowAlignSize, rowStart)
     }
-    alignCursor(cursor, config.tileAlignSize)
+    alignCursor(cursor, config.tileAlignSize, start)
     return cursor.offset
   }
   if (config.interleave === 0 || config.interleave === 4) {
     const planes = new Map<number, Uint16Array>()
-    for (const component of components) {
+    for (const [index, component] of components.entries()) {
+      if (componentStarts) {
+        cursor.offset = componentStarts[index] ?? data.byteLength
+        cursor.bit = 0
+      }
       const width = sampleWidth(tileWidth, component.type, config.sampling)
       const height = sampleHeight(tileHeight, component.type, config.sampling)
       const plane = new Uint16Array(width * height)
       for (let y = 0; y < height; y += 1) {
+        const rowStart = cursor.offset
         for (let x = 0; x < width; x += 1) {
           plane[y * width + x] = readCursorSample(
             data,
@@ -397,7 +415,7 @@ const decodeTile = (
             component.alignSize,
           )
         }
-        alignCursor(cursor, config.rowAlignSize)
+        alignCursor(cursor, config.rowAlignSize, rowStart)
       }
       planes.set(component.type, plane)
     }
@@ -407,18 +425,15 @@ const decodeTile = (
         for (const component of components) {
           const width = sampleWidth(tileWidth, component.type, config.sampling)
           const height = sampleHeight(tileHeight, component.type, config.sampling)
-          const sx = Math.min(width - 1, config.sampling === 0 ? x : x >> 1)
-          const sy = Math.min(
-            height - 1,
-            config.sampling === 2 && (component.type === 2 || component.type === 3) ? y >> 1 : y,
-          )
+          const sx = width < tileWidth ? x >> 1 : x
+          const sy = height < tileHeight ? y >> 1 : y
           const plane = planes.get(component.type)
           samples.set(component.type, plane?.[sy * width + sx] ?? 0)
         }
         writePixel(output, tileX + x, tileY + y, imageWidth, samples, components, fullRange)
       }
     }
-    alignCursor(cursor, config.tileAlignSize)
+    alignCursor(cursor, config.tileAlignSize, start)
     return cursor.offset
   }
   if (config.interleave === 3) {
@@ -427,23 +442,24 @@ const decodeTile = (
       for (const component of components) {
         const width = sampleWidth(tileWidth, component.type, config.sampling)
         const row = new Uint16Array(width)
+        const rowStart = cursor.offset
         for (let x = 0; x < width; x += 1) {
           row[x] = readCursorSample(data, cursor, component.bitDepth, component.alignSize)
         }
         rowSamples.set(component.type, row)
-        alignCursor(cursor, config.rowAlignSize)
+        alignCursor(cursor, config.rowAlignSize, rowStart)
       }
       for (let x = 0; x < tileWidth; x += 1) {
         const samples = new Map<number, number>()
         for (const component of components) {
           const width = sampleWidth(tileWidth, component.type, config.sampling)
-          const sx = Math.min(width - 1, config.sampling === 0 ? x : x >> 1)
+          const sx = width < tileWidth ? x >> 1 : x
           samples.set(component.type, rowSamples.get(component.type)?.[sx] ?? 0)
         }
         writePixel(output, tileX + x, tileY + y, imageWidth, samples, components, fullRange)
       }
     }
-    alignCursor(cursor, config.tileAlignSize)
+    alignCursor(cursor, config.tileAlignSize, start)
     return cursor.offset
   }
   if (config.interleave === 2) {
@@ -452,18 +468,25 @@ const decodeTile = (
     if (!luma || chroma.length !== 2) {
       throw unsupportedOperation('HEIF mixed uncompressed interleave requires YCbCr')
     }
-    const yPlane = new Uint16Array(tileWidth * tileHeight)
-    for (let y = 0; y < tileHeight; y += 1) {
-      for (let x = 0; x < tileWidth; x += 1) {
-        yPlane[y * tileWidth + x] = readCursorSample(data, cursor, luma.bitDepth, luma.alignSize)
-      }
-      alignCursor(cursor, config.rowAlignSize)
-    }
     const chromaWidth = sampleWidth(tileWidth, 2, config.sampling)
     const chromaHeight = sampleHeight(tileHeight, 2, config.sampling)
     const cb = new Uint16Array(chromaWidth * chromaHeight)
     const cr = new Uint16Array(chromaWidth * chromaHeight)
+    const yPlane = new Uint16Array(tileWidth * tileHeight)
+    const readLuma = (): void => {
+      for (let y = 0; y < tileHeight; y += 1) {
+        const rowStart = cursor.offset
+        for (let x = 0; x < tileWidth; x += 1) {
+          yPlane[y * tileWidth + x] = readCursorSample(data, cursor, luma.bitDepth, luma.alignSize)
+        }
+        alignCursor(cursor, config.rowAlignSize, rowStart)
+      }
+    }
+    // The planes come in the order of the component list.
+    const lumaFirst = components[0] === luma
+    if (lumaFirst) readLuma()
     for (let y = 0; y < chromaHeight; y += 1) {
+      const rowStart = cursor.offset
       for (let x = 0; x < chromaWidth; x += 1) {
         const first = readCursorSample(
           data,
@@ -486,8 +509,9 @@ const decodeTile = (
           cb[dest] = second
         }
       }
-      alignCursor(cursor, config.rowAlignSize)
+      alignCursor(cursor, config.rowAlignSize, rowStart)
     }
+    if (!lumaFirst) readLuma()
     for (let y = 0; y < tileHeight; y += 1) {
       for (let x = 0; x < tileWidth; x += 1) {
         const sx = Math.min(chromaWidth - 1, config.sampling === 0 ? x : x >> 1)
@@ -507,28 +531,7 @@ const decodeTile = (
         )
       }
     }
-    alignCursor(cursor, config.tileAlignSize)
-    return cursor.offset
-  }
-  if (config.interleave === 5) {
-    for (let y = 0; y < tileHeight; y += 1) {
-      for (let x = 0; x < tileWidth; x += 1) {
-        if (cursor.offset + 2 > data.byteLength)
-          throw invalidInput('HEIF uncompressed packed pixel is truncated')
-        const packed = uint16(data, cursor.offset)
-        cursor.offset += 2
-        const red = (packed >> 11) & 0x1f
-        const green = (packed >> 5) & 0x3f
-        const blue = packed & 0x1f
-        const target = ((tileY + y) * imageWidth + (tileX + x)) * 4
-        output[target] = Math.round((red * 255) / 31)
-        output[target + 1] = Math.round((green * 255) / 63)
-        output[target + 2] = Math.round((blue * 255) / 31)
-        output[target + 3] = 255
-      }
-      alignCursor(cursor, config.rowAlignSize)
-    }
-    alignCursor(cursor, config.tileAlignSize)
+    alignCursor(cursor, config.tileAlignSize, start)
     return cursor.offset
   }
   throw unsupportedOperation(`Unsupported HEIF uncompressed interleave ${config.interleave}`)
@@ -581,27 +584,40 @@ export const decodeUncompressedRgba = async (
   const baseTileHeight = Math.floor(height / tileRows)
   if (baseTileWidth < 1 || baseTileHeight < 1)
     throw invalidInput('HEIF uncompressed tiles are empty')
+  const tiles: { x: number; y: number; width: number; height: number }[] = []
+  for (let row = 0; row < tileRows; row += 1)
+    for (let column = 0; column < tileColumns; column += 1)
+      tiles.push({
+        x: column * baseTileWidth,
+        y: row * baseTileHeight,
+        width:
+          column + 1 === tileColumns ? width - baseTileWidth * (tileColumns - 1) : baseTileWidth,
+        height: row + 1 === tileRows ? height - baseTileHeight * (tileRows - 1) : baseTileHeight,
+      })
+  // Interleave 4 stores the first component of all tiles, then the second one.
+  const componentStarts = config.interleave === 4 ? tiles.map((): number[] => []) : undefined
   let offset = 0
-  for (let tileRow = 0; tileRow < tileRows; tileRow += 1) {
-    const tileHeight =
-      tileRow + 1 === tileRows ? height - baseTileHeight * (tileRows - 1) : baseTileHeight
-    for (let tileColumn = 0; tileColumn < tileColumns; tileColumn += 1) {
-      const tileWidth =
-        tileColumn + 1 === tileColumns ? width - baseTileWidth * (tileColumns - 1) : baseTileWidth
-      offset = decodeTile(
-        data,
-        offset,
-        config,
-        tileColumn * baseTileWidth,
-        tileRow * baseTileHeight,
-        tileWidth,
-        tileHeight,
-        width,
-        height,
-        output,
-        fullRange,
-      )
-    }
-  }
+  if (componentStarts)
+    for (const { bitDepth, alignSize } of config.components)
+      for (const [index, tile] of tiles.entries()) {
+        componentStarts[index]?.push(offset)
+        const row = Math.ceil((tile.width * (alignSize * 8 || bitDepth)) / 8)
+        offset += align(align(row, config.rowAlignSize) * tile.height, config.tileAlignSize)
+      }
+  for (const [index, tile] of tiles.entries())
+    offset = decodeTile(
+      data,
+      offset,
+      componentStarts?.[index],
+      config,
+      tile.x,
+      tile.y,
+      tile.width,
+      tile.height,
+      width,
+      height,
+      output,
+      fullRange,
+    )
   return output
 }
