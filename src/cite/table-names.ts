@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
-import { type Cell, cellOf, type Line, sameLine } from './cells.ts'
+import { type Cell, cellOf, hasNumber, type Line, sameLine } from './cells.ts'
 import { holds } from './columns.ts'
 import { goesOn } from './headings.ts'
 import { namesIn } from './labels.ts'
@@ -32,12 +32,11 @@ export function rowOf(table: Table, place: Area, body: number): readonly Cell[] 
     if (several) [first, last] = [at, at]
     else {
       // Lines at the top and the bottom only hold all rows of a table. Each of them starts anew.
-      const starts = band.flatMap((line, i) => (startsRow(line, band[i - 1], table) ? [i] : []))
-      if (starts.length > 1 && starts[0] === 0) {
-        const mine = starts.findLast((i) => first + i <= at) ?? 0
-        const next = starts.find((i) => first + i > at)
-        last = next === undefined ? last : first + next - 1
-        first += mine
+      const starts = band.filter((line, i) => startsRow(line, band[i - 1], table))
+      if (starts.length > 1) {
+        const mine = band.map((line) => startOf(line, starts))
+        const row = mine[at - first]
+        ;[first, last] = [first + mine.indexOf(row), first + mine.lastIndexOf(row)]
       }
     }
   }
@@ -50,6 +49,15 @@ export function rowOf(table: Table, place: Area, body: number): readonly Cell[] 
     if (cells.length) parts.push(cellOf(cells.flatMap(({ words }) => words)))
   }
   return parts
+}
+
+/** The line in which the row of another line starts. Names can begin above their values. */
+function startOf(line: Line, starts: readonly Line[]) {
+  if (starts.includes(line)) return line
+  const before = starts.findLast(({ y }) => y <= line.y)
+  const after = starts.find(({ y }) => y > line.y)
+  if (!before || !after || /^\p{Ll}/u.test(line.cells[0]?.text ?? '')) return before ?? after
+  return line.y - before.y - before.height < after.y - line.y - line.height ? before : after
 }
 
 /** Whether no cell of a line goes on from the line above, as wrapped words do. */
@@ -90,8 +98,25 @@ export function labelOf(
     lines.slice(body).some((one) => table.cellIn(one, column)),
   )
   if (used === own) return none
+  /** Whether the phrases of a column differ in their numbers only, as in "About 1500 sheets". */
+  const isOfValues = (column: number) => {
+    const cells = lines.slice(body).flatMap((one) => table.cellIn(one, column) ?? [])
+    const starts = cells.map(({ text }) =>
+      text
+        .replace(/\d[\d.,]*/gu, '0')
+        .split(' ', 2)
+        .join(' '),
+    )
+    const usual = Math.max(...starts.map((text) => starts.filter((one) => one === text).length))
+    return cells.filter(hasNumber).length > 0.5 * cells.length && usual > 0.5 * cells.length
+  }
   if (!numeric.size) {
-    const cells = row.filter((cell) => table.columnAt(middleX(cell)) < own).slice(0, 2)
+    const cells = row
+      .filter((cell, i) => {
+        const column = table.columnAt(middleX(cell))
+        return column < own && i < 2 && (column === used || !isOfValues(column))
+      })
+      .slice(0, 2)
     return { ...none, cells, missing: !cells.length }
   }
   const index = table.rows(body).indexOf(line)
@@ -99,6 +124,7 @@ export function labelOf(
   let unsure = false
   let several = false
   for (let column = used; column < own && cells.length < 3; column++) {
+    if (column > used && isOfValues(column)) break
     if (column > used && numeric.has(column)) {
       // A name of several rows leaves open which one is meant. A column of "Yes" and "No" tells it.
       const own = several ? table.cellIn(line, column) : undefined
@@ -113,7 +139,9 @@ export function labelOf(
     if (!name) continue
     cells.push(name.cell)
     several = name.rows.length > 1
-    if (!name.sure) unsure = true
+    // "5150 to 5250" beside a name can name the row or be its first value.
+    if (!name.sure || (column > used && hasNumber(name.cell) && /^\d/u.test(name.cell.text)))
+      unsure = true
   }
   return { cells, missing: !cells.length, unsure: unsure || several }
 }
@@ -185,6 +213,57 @@ export function sectionOf(table: Table, label: readonly Cell[], body: number): C
     if (!only.words.some((word) => words.has(word))) return only
   }
   return
+}
+
+/**
+ * Further cells that tell a row from others with the same name, as in "7.0 | 20" and "7.0 | 30".
+ * `alike` says that other rows still have all of these names.
+ */
+export function furtherOf(
+  table: Table,
+  label: readonly Cell[],
+  body: number,
+  own: number,
+): { readonly cells: readonly Cell[]; readonly alike: boolean } {
+  const { lines, at } = table
+  const line = lines[at]
+  const names = label.filter((cell) => cell.y < bottomOf(line ?? cell))
+  if (!line || !names.length) return { cells: [], alike: false }
+  const isBorder = ({ cells }: Line) => cells.length === 1
+  const from = lines.slice(0, at).findLastIndex(isBorder)
+  const to = lines.findIndex((one, i) => i > at && isBorder(one))
+  const textIn = (one: Line, column: number) => table.cellIn(one, column)?.text ?? ''
+  const columns = names.map((cell) => table.columnAt(middleX(cell)))
+  let same = lines
+    .slice(Math.max(body, from + 1), to < 0 ? lines.length : to)
+    .filter(
+      (one) =>
+        one !== line && columns.every((column) => textIn(one, column) === textIn(line, column)),
+    )
+  // A name of several rows stands beside only one of them.
+  if (columns.some((column) => !textIn(line, column))) return { cells: [], alike: false }
+  const cells: Cell[] = []
+  for (let column = Math.max(...columns) + 1; column < own && same.length; column++) {
+    const cell = table.cellIn(line, column)
+    const fewer = same.filter((one) => textIn(one, column) === cell?.text)
+    if (!cell || cell.words.length > mostName || fewer.length === same.length) continue
+    cells.push(cell)
+    same = fewer
+  }
+  if (cells.length || same.length) return { cells, alike: same.length > 0 }
+  // A single row of a name needs the second name too when other names have several rows.
+  const next = Math.max(...columns) + 1
+  const cell = next < own ? table.cellIn(line, next) : undefined
+  const rows = table.rows(body)
+  const first = columns[0] ?? 0
+  const pairs = rows.slice(1).filter((one, i) => {
+    const before = rows[i]
+    return before && textIn(one, first) && textIn(before, first) === textIn(one, first)
+  })
+  const isKey =
+    pairs.length > 0.2 * rows.length &&
+    pairs.every((one) => textIn(one, next) !== textIn(rows[rows.indexOf(one) - 1] ?? one, next))
+  return { cells: cell && isKey && cell.words.length <= mostName ? [cell] : [], alike: false }
 }
 
 /**

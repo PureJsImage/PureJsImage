@@ -51,6 +51,10 @@ export const isYear = (text: string) =>
     text.normalize('NFKC').replace(/\s/gu, ''),
   )
 
+/** Whether a cell has a number among its words, as in "About 1500 sheets" and "3 to 5". */
+export const hasNumber = ({ words, text }: Cell) =>
+  words.length > 2 && !/^\(/u.test(text) && words.some((word) => /^[<>≤≥~±+−-]?\d/u.test(word.text))
+
 const middle = ({ y, height }: Area) => y + height / 2
 
 export function cellOf(words: readonly Placed[]): Cell {

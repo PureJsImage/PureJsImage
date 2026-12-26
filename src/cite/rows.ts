@@ -51,7 +51,7 @@ export class Table {
       if (body.has(line)) return line
       const below = all.slice(i + 1, i + 4).filter((other) => !body.has(other))
       const cells = line.cells.flatMap((cell) =>
-        split(cell, below, { held, letters: look.letters, space: look.space }),
+        split(cell, below, { held, letters: look.letters, space: look.space, rules: look.rules }),
       )
       return { ...line, cells }
     })

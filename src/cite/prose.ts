@@ -1,5 +1,7 @@
 import type { Area } from '../engine/types.ts'
+import { rightOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
+import { holds } from './columns.ts'
 import type { Look } from './table.ts'
 
 /** Lines before and after the one with the place. A longer sentence is cut. */
@@ -10,14 +12,37 @@ const ends = /[.!?。！？]["'”’)\]]*$/u
 const short =
   /^(?:\p{L}|e\.g|i\.e|no|nos|fig|figs|eq|eqs|sec|ref|refs|vol|approx|ca|cf|vs|al|etc|mr|mrs|dr|prof|st)\.$/iu
 
+const mostName = 8
+
+/**
+ * Whether short words stand below each other on the left of a place, as the names of the rows of a
+ * table do. Two columns of running text have long lines there.
+ */
+export function hasNames({ lines, letters }: Look, place: Area) {
+  const cells = lines.flatMap((line) => line.cells)
+  const own = cells.find((cell) => holds(cell, place))
+  if (!own) return false
+  const near = cells.filter(({ y }) => Math.abs(y - own.y) < 12 * letters)
+  const beside = near
+    .filter((cell) => rightOf(cell) < own.x - letters && Math.abs(cell.y - own.y) < letters)
+    .sort((a, b) => b.x - a.x)
+  const isAt = (a: Cell, b: Cell) =>
+    Math.abs(a.x - b.x) < 0.6 * letters || Math.abs(rightOf(a) - rightOf(b)) < 0.6 * letters
+  return beside.some((name) => {
+    const names = near.filter((cell) => isAt(cell, name))
+    const short = names.filter(({ words, text }) => words.length <= mostName && /\p{L}/u.test(text))
+    return names.length > 2 && short.length > 0.7 * names.length
+  })
+}
+
 /** The lines of the sentence around a place in running text. */
 export function sentenceAt({ lines, letters }: Look, place: Area): Cell | undefined {
-  const holds = (cell: Cell) =>
+  const isOwn = (cell: Cell) =>
     place.x + place.width / 2 >= cell.x - 1 &&
     place.x + place.width / 2 <= cell.x + cell.width + 1 &&
     sameLine(cell, place)
-  const at = lines.findIndex(({ cells }) => cells.some(holds))
-  const own = lines[at]?.cells.find(holds)
+  const at = lines.findIndex(({ cells }) => cells.some(isOwn))
+  const own = lines[at]?.cells.find(isOwn)
   if (!own) return
   const text: Cell[] = [own]
   /** The next line of the same paragraph above or below. */

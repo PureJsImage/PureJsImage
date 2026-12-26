@@ -1,4 +1,4 @@
-import { isYear } from './cells.ts'
+import { hasNumber, isYear } from './cells.ts'
 import { type Box, type Grid, rowOf, widthOf as width } from './drawn.ts'
 
 /** Rows on each side of a cell that show how thick the letters of a row are here. */
@@ -66,6 +66,11 @@ export function headsOf(
     )
   }
   if (isCounted(top)) return { ...none, boxes: [top] }
+  /** Words such as "About 1500 sheets" have more ink than the numbers below them. */
+  const isPhrase = (box: Box) => {
+    const cell = grid.cell(box)
+    return !!cell && hasNumber(cell)
+  }
   const isRow = (box: Box) =>
     box !== top && rowOf(grid, box).filter((one) => isWhole(textOf(one))).length > 1
   const columns = rowOf(grid, top)
@@ -74,7 +79,9 @@ export function headsOf(
     !isValue(box) &&
     !isRow(box) &&
     (box.bottom <= depth ||
-      (shaded ? grid.isShaded(box, own) && !grid.isShaded(box, top) : isBolder(box)))
+      (shaded
+        ? grid.isShaded(box, own) && !grid.isShaded(box, top)
+        : isBolder(box) && (box === top || !isPhrase(box))))
   /** A wide heading stands over the headings of its columns. */
   const isOver = (over: Box | undefined, box: Box | undefined) =>
     !!over && !!box && width(over) > 1.3 * width(box)
@@ -116,7 +123,11 @@ export function headsOf(
   // The first row of a form is a row like the others. Numbers below each other have a heading.
   if (columns.length < 3 && boxes.length < 2) {
     const others = [own, ...column.slice(0, -1), ...below].flatMap((box) => grid.cell(box) ?? [])
-    const isColumn = others.length > 2 && others.every(({ text }) => /^\P{L}*\d\P{L}*$/u.test(text))
+    const isNumber = ({ text }: { readonly text: string }) => /\d/u.test(text)
+    const isColumn =
+      others.length > 2 &&
+      !/\d/u.test(textOf(top)) &&
+      others.filter(isNumber).length > 0.8 * others.length
     return isColumn ? { ...none, boxes: [top], guess: true } : none
   }
   const [corner] = columns

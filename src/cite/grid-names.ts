@@ -258,6 +258,15 @@ function holdsValues(grid: Grid, own: Box, box: Box, column: readonly Box[]) {
   return grid.cell(box) !== undefined && isBound && wide.length > 1
 }
 
+/** Whether another row around a cell has all of its names too. */
+export function hasTwin(grid: Grid, own: Box, names: readonly Box[], heads: readonly Box[]) {
+  const same = names.reduce(
+    (rows, name) => rowsWith(grid, name, rows, heads),
+    sectionAround(grid, own, heads),
+  )
+  return names.length > 0 && same.some((row) => row !== own && !!grid.cell(row))
+}
+
 /** Whether a cell behind the names of a row can be a further name: a code that some rows lack. */
 export function mayName(
   grid: Grid,

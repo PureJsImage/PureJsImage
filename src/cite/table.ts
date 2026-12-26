@@ -15,7 +15,16 @@ import type { Grid } from './paper.ts'
 import { Table } from './rows.ts'
 import type { Plane, Rules } from './rules.ts'
 import { areTied, headingLines, isRest, namesTable } from './table-heads.ts'
-import { hasMore, labelOf, ledFrom, named, namesBeside, rowOf, sectionOf } from './table-names.ts'
+import {
+  furtherOf,
+  hasMore,
+  labelOf,
+  ledFrom,
+  named,
+  namesBeside,
+  rowOf,
+  sectionOf,
+} from './table-names.ts'
 import { titleOf } from './title.ts'
 import { turnedOver } from './turned.ts'
 import { boxOf, extentOf, isSection, isSentence, within, zoneOf } from './zone.ts'
@@ -237,12 +246,15 @@ function partsOf(table: Table, place: Area): Parts {
   const only = lines.filter((line) => table.kind(line) === 'body').length === 1
   // The first of a single row of numbers is a value like the others.
   const {
-    cells: label,
+    cells: first,
     missing,
     unsure,
   } = only && own?.cells.every(({ value }) => value)
     ? { cells: [], missing: false, unsure: false }
     : named(labelOf(table, row, place, body))
+  const further = furtherOf(table, first, body, column)
+  const label = [...first, ...further.cells]
+  if (further.alike) notes.push('Another row has the same name as this row. Look at the page.')
   const isForm = label.some(({ text }) => /[:=]$/u.test(text))
   // Forms and the entries of a contents page have no headings.
   const led = own?.cells.findIndex((cell) => cell.led && holds(cell, place)) ?? -1

@@ -7,7 +7,7 @@ import type { Look, TableParts } from './table.ts'
 interface Pair {
   readonly name: Cell
   readonly value: Cell
-  /** Set when another cell stands behind the value. */
+  /** Set when another cell stands before the name or behind the value. */
   readonly more: boolean
 }
 
@@ -33,7 +33,7 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
   const pairs = block.flatMap(({ cells }): readonly Pair[] => {
     const i = cells.findIndex((cell) => isAt(cell, own))
     const [name, value, next] = [cells[i - 1], cells[i], cells[i + 1]]
-    return name && value ? [{ name, value, more: !!next }] : []
+    return name && value ? [{ name, value, more: !!next || i > 1 }] : []
   })
   const name = row[index - 1] ?? nameAbove(pairs, block, own, letters)
   if (!name) return
@@ -61,6 +61,11 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
     ({ at, from, to }) => at > top && at < bottom && from < rightOf(name) && to > own.x,
   )
   if (between.length > 1) return
+  // "Part | Weight" over numbers is no row like the others.
+  const [first, ...rest] = list
+  const isNumber = ({ value }: Pair) => /^(?:\P{L}|about |ca\. ?)*\d/iu.test(value.text)
+  if (first && !/\d/u.test(first.value.text) && rest.filter(isNumber).length > 0.8 * rest.length)
+    return
   return {
     row: [name, own],
     rest: [],

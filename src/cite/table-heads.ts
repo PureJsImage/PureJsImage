@@ -1,5 +1,5 @@
 import { bottomOf, holdsX, middleX, middleY, ranked, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, isYear, type Line } from './cells.ts'
+import { type Cell, hasNumber, isYear, type Line } from './cells.ts'
 import { goesOn } from './headings.ts'
 import type { Table } from './rows.ts'
 
@@ -55,8 +55,9 @@ export function headingLines(table: Table): Heads {
         // In a list of names and values, words such as "Passive" are values too.
         const second =
           !later(i) ||
-          (table.stands(i) && line.cells.length > 1 && table.columns.length > 2) ||
-          (!plain && (again(line) || (words > 2 && words === line.cells.length)))
+          (!line.cells.some(hasNumber) &&
+            ((table.stands(i) && line.cells.length > 1 && table.columns.length > 2) ||
+              (!plain && (again(line) || (words > 2 && words === line.cells.length)))))
         if (second) last = i
       } else if (kind === 'body' && values(line) > 1 && standsFirst(i)) last = i
     }
@@ -101,8 +102,28 @@ export function headingLines(table: Table): Heads {
       break
     first--
   }
+  // Phrases such as "About 1500 sheets" below a full line of headings are the first row.
+  const full = lines.findIndex(
+    ({ cells }, i) =>
+      i >= first &&
+      i < last &&
+      cells.length >= table.columns.length &&
+      !cells.some(({ text }) => /\d/u.test(text)),
+  )
+  if (full >= 0) {
+    // A heading that goes on, such as "at 3 m", starts with a small letter and has no name before it.
+    const next = lines.findIndex(
+      (line, i) =>
+        i > full &&
+        !!table.cellIn(line, table.columnAt(middleX(lines[full]?.cells[0] ?? noArea))) &&
+        line.cells.some((cell) => hasNumber(cell) && !/^\p{Ll}/u.test(cell.text)),
+    )
+    if (next > 0 && next <= last) last = next - 1
+  }
   return { lines: lines.slice(first, last + 1), first, guess }
 }
+
+const noArea = { x: 0, y: 0, width: 0, height: 0 }
 
 /** Whether a line is a row of a form, as in "Color: | Blue". */
 const isPair = ({ cells: [name, ...others] }: Line) =>

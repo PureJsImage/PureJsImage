@@ -4,7 +4,7 @@ import type { Placed } from './direction.ts'
 import type { Part } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import type { Rgb } from './pixels.ts'
-import { sentenceAt } from './prose.ts'
+import { hasNames, sentenceAt } from './prose.ts'
 import { type Plane, rulesOf } from './rules.ts'
 import { type Look, type OtherName, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
@@ -155,7 +155,9 @@ export class Surroundings {
       return {
         parts: [...places, ...(sentence ? [part('row', sentence)] : [])],
         turn,
-        notes: [],
+        notes: hasNames(look, first)
+          ? ['Names can stand beside this line, so a name can be missing. Look at the page.']
+          : [],
         label: '',
         row: sentence ? others(sentence) : '',
         beside: '',
