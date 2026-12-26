@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
-import { floatToHalf, halfFloat } from '../float16.ts'
+import { halfFloat } from '../float16.ts'
+import { floatToHalf } from '../float16-encode.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 
 export const readRasterSample = (

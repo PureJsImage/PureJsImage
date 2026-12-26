@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { openZipArchive } from '../src/archive/zip.ts'
 import { MemorySource } from '../src/source.ts'
 import { cancelReader } from '../src/stream-cancel.ts'
-import { drainStream } from '../src/stream-inflate.ts'
+import { drainStream, inflateBytes } from '../src/stream-inflate.ts'
 import { streamSource } from '../src/streams.ts'
 
 const packed = deflateSync(new Uint8Array(3_000_000))
@@ -45,6 +45,27 @@ it('stops a decompression stream early without an error outside of the call', as
     })
   }
   await new Promise((resolve) => setTimeout(resolve, 20))
+})
+
+it('stops at once when the source does not answer', async () => {
+  const stop = new Error('stop')
+  const controller = new AbortController()
+  const silent = new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) })
+  setTimeout(() => controller.abort(stop), 10)
+  await expect(drainStream(silent, () => {}, controller.signal)).rejects.toBe(stop)
+})
+
+it('inflates the same bytes whether the expected size is right, too small or too large', async () => {
+  const data = Uint8Array.from({ length: 300_000 }, (_, index) => (index * index) >>> 7)
+  const encoded = deflateSync(data)
+  for (const expected of [undefined, 0, 1, 100_000, data.length, 400_000]) {
+    const output = await inflateBytes(encoded, 'deflate', 400_000, 'Test', undefined, expected)
+    expect(output.length).toBe(data.length)
+    expect(Buffer.compare(output, data)).toBe(0)
+  }
+  await expect(inflateBytes(encoded, 'deflate', 299_999, 'Test')).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+  })
 })
 
 it('lets waiting output through before it cancels, and keeps the first error', async () => {

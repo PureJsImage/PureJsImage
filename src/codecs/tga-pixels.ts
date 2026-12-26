@@ -203,8 +203,13 @@ const convertTgaPixel = (
   const grayscale =
     description.imageType === uncompressedGrayscale || description.imageType === rleGrayscale
   if (grayscale) {
-    output.fill(row[source] ?? 0, target, target + (description.pixelFormat === 'rgba8' ? 3 : 1))
-    if (description.pixelFormat === 'rgba8') output[target + 3] = row[source + 1] ?? 0
+    const gray = row[source] ?? 0
+    output[target] = gray
+    if (description.pixelFormat === 'rgba8') {
+      output[target + 1] = gray
+      output[target + 2] = gray
+      output[target + 3] = row[source + 1] ?? 0
+    }
     return
   }
   if (colorMapped) {

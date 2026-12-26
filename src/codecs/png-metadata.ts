@@ -87,21 +87,12 @@ const checkProfileSize = (bytes: number) => {
 const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
   // PNG allows at most 79 bytes before the profile name's NUL terminator.
   const separator = data.subarray(0, 80).indexOf(0)
-  if (separator < 1 || separator + 2 > data.byteLength) {
+  // Printable Latin-1 characters, with single spaces between them.
+  if (
+    separator + 2 > data.length ||
+    !/^[!-~\xa1-\xff]+( [!-~\xa1-\xff]+)*$/.test(ascii(data, 0, separator))
+  )
     throw invalidInput('PNG iCCP is invalid')
-  }
-  let previousSpace = false
-  for (let index = 0; index < separator; index += 1) {
-    const value = data[index] ?? 0
-    const space = value === 0x20
-    if (
-      !((value >= 0x20 && value <= 0x7e) || value >= 0xa1) ||
-      (space && (index === 0 || index === separator - 1 || previousSpace))
-    ) {
-      throw invalidInput('PNG iCCP is invalid')
-    }
-    previousSpace = space
-  }
   if (data[separator + 1] !== 0) {
     throw unsupportedOperation('PNG iCCP compression method is unsupported')
   }

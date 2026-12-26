@@ -16,13 +16,14 @@ import {
 } from '../compression/ccitt.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import {
-  type ImageError,
+  ImageError,
   invalidInput,
   limitExceeded,
   truncatedInput,
   unsupportedOperation,
 } from '../errors.ts'
-import { floatToHalf, halfFloat } from '../float16.ts'
+import { halfFloat } from '../float16.ts'
+import { floatToHalf } from '../float16-encode.ts'
 import {
   type ImageLimits,
   resolveDeclaredLimits,
@@ -830,7 +831,11 @@ const missingSampleText = async (
   entry: IfdEntry,
   littleEndian: boolean,
 ): Promise<string> => {
-  const bytes = await entryBytes(source, entry, littleEndian, 42113, entry.count)
+  const bytes = await entryBytes(source, entry, littleEndian, 42113, entry.count).catch((error) => {
+    // A damaged tag matters only for missing segments, so it is no reason to refuse the file.
+    if (error instanceof ImageError) return new Uint8Array()
+    throw error
+  })
   const text = new TextDecoder().decode(bytes).split('\0', 1)[0]?.trim()
   return text && (/^nan$/i.test(text) || !Number.isNaN(Number(text))) ? text : '0'
 }
@@ -2355,7 +2360,14 @@ const decodeDeflate = async (
   expectedBytes: number,
   maximumBytes: number,
 ): Promise<Uint8Array> => {
-  const output = await inflateBytes(encoded, 'deflate', maximumBytes, 'TIFF Deflate')
+  const output = await inflateBytes(
+    encoded,
+    'deflate',
+    maximumBytes,
+    'TIFF Deflate',
+    undefined,
+    expectedBytes,
+  )
   if (output.byteLength < expectedBytes) {
     throw truncatedInput(
       `TIFF Deflate produced ${output.byteLength} of at least ${expectedBytes} bytes`,
@@ -5301,8 +5313,8 @@ const displayDecoder = (
     deep ? { ...description, pixelFormat: 'rgb8' } : description,
     limits,
     webpCodec,
-    // A display window maps the stored gray samples itself.
-    keep || (options.displayWindow && description.pixelFormat?.startsWith('gray')),
+    // A display window maps the stored gray samples itself, also when they are expanded to RGB.
+    keep || options.displayWindow,
   )
   return rgb ? new ColorManagedDecoder(decoder, rgb) : decoder
 }

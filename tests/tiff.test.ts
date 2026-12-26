@@ -1076,10 +1076,26 @@ describe('TIFF codec', () => {
     expect(Array.from(samples, (_, pixel) => kept.data[pixel * 4])).toEqual([...samples])
     const window = await (await Image.open(gray)).window({ center: 127.5, width: 255 }).toRaw()
     expect([...window.data]).toEqual([...samples])
-    const table = await openImage(new Blob([Uint8Array.from(gray)]))
-      .statistics()
-      .table()
-    expect(table.column('mean')[0]).toBeCloseTo(775 / 6, 6)
+    const mean = async (bytes: Uint8Array) => {
+      const table = await openImage(new Blob([Uint8Array.from(bytes)]))
+        .statistics()
+        .table()
+      return table.column('mean')[0]
+    }
+    expect(await mean(gray)).toBeCloseTo(775 / 6, 6)
+    expect(await mean(file([8, 8], alpha, { extraSamples: [2] }))).toBeCloseTo(775 / 6, 6)
+    // A JPEG strip is decoded to RGB, but its numbers count too.
+    const jpegPage = (iccProfile?: Uint8Array) =>
+      tiffFixture({
+        width: 17,
+        height: 13,
+        bitsPerSample: [8],
+        compression: 7,
+        photometric: 1,
+        strips: [Buffer.from(baselineJpegFixtures.grayscale, 'base64')],
+        ...(iccProfile && { iccProfile }),
+      })
+    expect(await mean(jpegPage(grayGammaProfile('XYZ ', 2)))).toBe(await mean(jpegPage()))
 
     // An RGB profile does not describe gray samples.
     const other = await (
@@ -1132,6 +1148,20 @@ describe('TIFF codec', () => {
         expect([...decoded.data]).toEqual([bits >> 8, bits & 255, bits >> 8, bits & 255])
       }
     }
+  })
+
+  it('opens a file whose nodata tag points outside of it', async () => {
+    const input = tiffFixture({
+      width: 2,
+      height: 1,
+      bitsPerSample: [8],
+      compression: 1,
+      photometric: 1,
+      strips: [Uint8Array.of(7, 9)],
+      extraEntries: [{ tag: 42113, type: 2, values: [...Buffer.from('-32768'), 0] }],
+    })
+    setClassicTiffLongEntry(input, 42113, 7, 0x7fff_0000)
+    expect([...(await decodeDirect(input)).data]).toEqual([7, 9])
   })
 
   it('rejects corrupt and non-UNDEFINED TIFF ICC profile tags', async () => {

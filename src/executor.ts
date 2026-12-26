@@ -539,7 +539,8 @@ const applyRowFilter = (
 ): AsyncIterable<PixelBlock> => {
   const drawing = drawingPixelFormat(operation, format)
   if (drawing !== format) {
-    blocks = convertPixelBlocks(blocks, 'gray8', { format: 'rgb8' }, options)
+    // These are full-range bytes, so take the direct copy.
+    blocks = convertPixelBlocks(blocks, 'gray8', { format: 'rgb8' }, options, undefined, true)
     format = drawing
   }
   if ('render' in operation) {
