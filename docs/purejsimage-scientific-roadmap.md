@@ -1,5 +1,7 @@
 # PureJsImage | A browser library for scientific images across disciplines
 
+[59 of 60 targets have an initial reader and an external check](scientific-roadmap-progress.md#checks-by-target). The [roadmap](../ROADMAP.md#scientific-and-geographic-files) tracks DE5 and further checks.
+
 Engineering roadmap · 17 December 2026 · [PR #97](https://github.com/PureJsImage/PureJsImage/pull/97) at [a702435](https://github.com/PureJsImage/PureJsImage/tree/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd)
 
 **The promise** is that a developer can build a scientific image tool once. A new instrument arrives, the developer updates the library, and the same tool can open the file, locate a measurement in physical coordinates, extract the underlying values and save the result.

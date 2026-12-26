@@ -6,6 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.
+
 - Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
   it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray
   output. PNG output that keeps a grayscale profile with `keepIcc()` needs that call too.

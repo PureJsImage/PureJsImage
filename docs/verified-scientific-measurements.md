@@ -1,5 +1,7 @@
 # Verified scientific measurements at bounded cost
 
+Milestones 1 to 6 shipped in 0.28.0. This is the record of the checks.
+
 PureJsImage 0.28.0 includes the [measurement APIs](https://purejsimage.com/scientific/measurements/)
 and [CLI](https://purejsimage.com/cli/#install-from-npm). See
 [registered scientific measurements](registered-scientific-measurements.md) for milestones 7 to 9.
@@ -11,9 +13,7 @@ for use with an independent OME-Zarr reader. Raw samples must stay accessible
 when a physical measurement cannot be justified.
 
 This is an engineering checklist for the [application platform](architecture/application-platform.md#verified-scientific-measurements-at-bounded-cost).
-New interfaces are opt-in and provisional. A checked item means verified for
-the stated inputs. Open items are planned unless marked implemented, partially
-verified, deferred or blocked. The [reader manifest](../capabilities/manifest.json)
+The interfaces are opt-in. A checked item means verified for the stated inputs. The [reader manifest](../capabilities/manifest.json)
 defines the supported input profiles.
 
 ## Starting point

@@ -1,14 +1,16 @@
 # Which PureJsImage integration should come next?
 
+This is the December 2026 comparison. The [roadmap](../ROADMAP.md#integrations) tracks the remaining proposals.
+
 The [webpack](../packages/webpack/) and [Vite](../packages/vite/) plugins
 and the [Astro image service](../packages/astro/) make up the second group of packages.
 [Try them](https://purejsimage.com/integrations/) with your own photos.
 Both build plugins limit each emitted JPEG to 150,000 bytes by default.
 The Astro service generates thumbnails for a list of local photos on demand.
 
-The other ten entries are proposals. None of the 13 names below returned a
-public package when checked with `npm view` on December 15, 2026.
-Recheck before release.
+The original list included a separate CLI. The core package now provides the [command](measurement-cli.md).
+On December 15, 2026, `npm view` found no public packages for the 13 names below.
+Check again before choosing a new package name.
 
 ## What people can use today
 

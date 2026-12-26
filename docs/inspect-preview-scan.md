@@ -1,5 +1,7 @@
 # Inspect, preview and scan images and scientific datasets
 
+Milestones 10 to 12 shipped in 0.29.0. The [roadmap](../ROADMAP.md#integrations) lists the separate Lab Viewer check.
+
 Milestones 10, 11 and 12 build on [registered scientific measurements](registered-scientific-measurements.md).
 The goal is to open an unfamiliar file, explain what can be read, make a preview
 and reproduce an exact native selection from JavaScript or the CLI. A missing
