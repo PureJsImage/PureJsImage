@@ -1,0 +1,47 @@
+benchmark/changes/score.ts
+  s_d4ca00bc3d30aa::t_336e4e0143e13c 8
+src/changes/align.ts
+  s_d4ca00bc3d30aa::t_f87e404cbb336d 127,129-169
+src/changes/captions.ts
+  s_d4ca00bc3d30aa::t_8d35d622329f1b 1-2,54-60,64-72,94,98,157-205,209,246
+src/changes/documents.ts
+  s_d4ca00bc3d30aa::t_6b674c3664e72f 6,8,10,14-22,28-29,36-41,51-61,63-64,66,69,71-74,78,81-85,93,98-100,105,129-131,145-151,155-164,167-170,184-185,205,277-279,330-350,358-367,369,395-398
+src/changes/fit.ts
+  s_d4ca00bc3d30aa::t_7e29ca11d6cb2c 219
+src/changes/hunks.ts
+  s_d4ca00bc3d30aa::t_ae8a54c00bfb41 1-97
+src/changes/judge.ts
+  s_d4ca00bc3d30aa::t_baa15471e65d47 89,147
+src/changes/lines.ts
+  s_d4ca00bc3d30aa::t_0e3410de4cbb79 1-63
+src/changes/matcher.ts
+  s_d4ca00bc3d30aa::t_20c003bf200abf 210-216
+src/changes/near.ts
+  s_d4ca00bc3d30aa::t_77d8721f65eea7 1-38
+src/changes/pair.ts
+  s_d4ca00bc3d30aa::t_64bb8b89d73bc4 5,28-33,79-86,89-93,109-113,144-152,155-157
+src/changes/paper.ts
+  s_d4ca00bc3d30aa::t_043a30705cd95b 8,45-48,68-74,130
+src/changes/running.ts
+  s_d4ca00bc3d30aa::t_1c2cd82a0ac4f6 1-107
+src/changes/types.ts
+  s_d4ca00bc3d30aa::t_ad22887eab97ff 111-134
+src/changes/wording.ts
+  s_d4ca00bc3d30aa::t_6bfb0f941793d9 1-5,7-8,87-89,137-138,141-144,170-243,257-268,273-278,280-301,303,306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "286ff8fb882f2bab392cfe861608e6b03608aae0",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
