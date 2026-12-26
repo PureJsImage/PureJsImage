@@ -1,0 +1,23 @@
+docs-astro/src/scripts/jpegxl-workbench-preview.ts
+  s_d4ca00bc3d30aa::t_b804d54e5d2409 4,28,45,55,84-95,97-113,115-125,127,130-135,137-163,165-232,234
+docs-astro/src/scripts/jpegxl-workbench-worker.ts
+  s_d4ca00bc3d30aa::t_3a77e389810c37 21,125-126,129-130,140,148
+tests/jpegxl-workbench-preview.test.ts
+  s_d4ca00bc3d30aa::t_3abb932a43c718 8-9,13,30-39,69,86,105,125,161,179,190,212,230-312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5ae7717cfe8b6205cfd121999b1f9244fd8fcbe6",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
