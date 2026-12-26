@@ -76,9 +76,9 @@ row or a heading. The place of the value itself does not depend on it.
 | New tables of these designs, after fixes | 720 | 707 | 0 | 8 | 5 |
 | Public reports, posters and maps, first try | 59 | 7 | 8 | 37 | 7 |
 
-These counts are from 0.31.0. Posters, maps and tables inside of tables are hard.
+These counts are from 0.31.0. Posters and maps are hard.
 
-- A row with a name and a code gives both. An entry of a contents list has its number. Lists have no heading.
+- A row with a name and a code gives both. Contents entries keep their number. Lists have no heading.
 - A note with `Look at the page` means that a name can be wrong, incomplete or missing.
 - For a number with more than eight places, `reason` gives the count. Choose one with `near`.
 
