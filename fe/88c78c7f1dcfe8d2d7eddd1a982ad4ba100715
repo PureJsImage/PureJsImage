@@ -1,0 +1,25 @@
+browser-tests/directory-input.pw.ts
+  s_d4ca00bc3d30aa::t_43ff522416e633 1-26
+browser-tests/directory-input.ts
+  s_d4ca00bc3d30aa::t_48f137aa6eb29d 1,3-25,27-31
+browser-tests/find-copies-tool.pw.ts
+  s_d4ca00bc3d30aa::t_c4e9e23b4bfa8e 9,212
+browser-tests/site/measurement-verifier.spec.ts
+  s_d4ca00bc3d30aa::t_05aa44a5e18ced 7,292,294,417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe88c78c7f1dcfe8d2d7eddd1a982ad4ba100715",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
