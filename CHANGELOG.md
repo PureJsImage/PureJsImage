@@ -58,7 +58,8 @@ All notable changes to PureJsImage are documented in this file.
   `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
 - The experimental HEIF decoder reads uncompressed pictures with padded pixels, rows or samples, half-size color, or one component
   of all tiles before the next. Before, such pictures were scrambled without an error. Little-endian samples and sample blocks
-  now fail with `UNSUPPORTED_OPERATION`.
+  now fail with `UNSUPPORTED_OPERATION`. A derived picture whose input has a crop or a turn of its own fails too. That turn was
+  left out.
 - Synthetic noise in JPEG XL frames of the Modular mode with groups other than 256 pixels is the same as in libjxl. Before,
   samples were up to 65 of 255 levels off in a file with such a frame, without an error.
 - JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the

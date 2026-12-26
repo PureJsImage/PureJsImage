@@ -1104,6 +1104,7 @@ const heifStillContainer = ({
   exifOrientation,
   identity = false,
   identityLoop = false,
+  inputTurned = false,
   rotation,
   xmp,
   xmpEncoding,
@@ -1112,6 +1113,8 @@ const heifStillContainer = ({
   exifOrientation?: number
   identity?: boolean
   identityLoop?: boolean
+  /** The input of the identity item has the same rotation. */
+  inputTurned?: boolean
   rotation?: 0 | 1 | 2 | 3
   xmp?: string
   xmpEncoding?: string
@@ -1220,11 +1223,7 @@ const heifStillContainer = ({
             ...primaryPropertyIndexes,
             0,
             codedItemId,
-            4,
-            1,
-            2,
-            3,
-            4,
+            ...(inputTurned ? [5, 1, 2, 3, 4, 5] : [4, 1, 2, 3, 4]),
           ]
         : [0, 1, primaryPropertyIndexes.length, ...primaryPropertyIndexes]),
   ])
@@ -1685,6 +1684,18 @@ describe('HEIF container completeness', () => {
       .png()
       .toBuffer()
     expect(identity).toEqual(direct)
+  })
+
+  it('refuses an identity-derived image whose input has a rotation of its own', async () => {
+    const input = heifStillContainer({
+      decoded: true,
+      identity: true,
+      inputTurned: true,
+      rotation: 1,
+    })
+    await expect((await Image.open(input)).metadata()).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
   })
 
   it('rejects identity-derived images that loop', async () => {
