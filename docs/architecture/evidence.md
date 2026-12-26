@@ -285,6 +285,11 @@ passes no function does not grow.
 
 Done when: 20 pairs of public documents with known changes give each change once, and an unchanged pair gives none.
 
+Built: `purejsimage compare OLD NEW` and `findChanges` from `purejsimage/changes`. The pairs come from
+[benchmark/changes](../../benchmark/changes/README.md). The last hidden set has 20 PDF pairs from four programs, 20 pairs of
+folders and 202 unchanged photos. No change was called `same`, and no unchanged picture was called `edited`. The PDF pairs are made
+for the test, with real photos. Pairs of public documents are still missing.
+
 ## 3. Be there when the agent starts
 
 One line in the notes of a project changed the use from 12 to 39 of 40 attempts. No change of the code did as much.
