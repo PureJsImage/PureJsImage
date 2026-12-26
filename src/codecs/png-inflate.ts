@@ -9,9 +9,14 @@ export const inflateWebPng = async function* (
   const writer = decompressor.writable.getWriter()
   const reader = decompressor.readable.getReader()
   let feedError: unknown
+  let open = true
   const feeding = (async () => {
     try {
-      for await (const chunk of compressed) await writer.write(chunk)
+      for await (const chunk of compressed) {
+        await writer.write(chunk)
+        // Do not fetch more of the file when the caller already stopped.
+        if (!open) return
+      }
       await writer.close()
     } catch (error) {
       feedError = error
@@ -20,7 +25,6 @@ export const inflateWebPng = async function* (
     }
   })()
   let readError: unknown
-  let open = true
   let left = maximumDecodedBytes
   try {
     for (;;) {
@@ -29,7 +33,7 @@ export const inflateWebPng = async function* (
         open = false
         break
       }
-      left -= next.value.byteLength
+      left -= next.value.length
       if (left < 0)
         throw limitExceeded(`PNG decompressed data exceeds maxDecodedBytes ${maximumDecodedBytes}`)
       yield next.value
@@ -37,13 +41,14 @@ export const inflateWebPng = async function* (
   } catch (error) {
     readError = error
   } finally {
-    if (open) await cancelReader(reader, readError)
+    if (open) {
+      open = false
+      await cancelReader(reader, readError)
+    }
     // Do not release the lock of the reader. Safari can freeze in that call, and nobody else reads.
     await feeding
   }
   const error = readError instanceof ImageError ? readError : (feedError ?? readError)
-  if (error !== undefined)
-    throw error instanceof ImageError
-      ? error
-      : invalidInput('PNG image data could not be decompressed')
+  if (error instanceof ImageError) throw error
+  if (error !== undefined) throw invalidInput('PNG image data could not be decompressed')
 }
