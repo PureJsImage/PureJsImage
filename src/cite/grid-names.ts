@@ -82,8 +82,8 @@ export function goesOnBelow(grid: Grid, own: Box, heads: readonly Box[]) {
 
 /**
  * The name right before a value in a table with several pairs beside each other, such as
- * "Voltage | 230 V | Weight | 4.4 kg". `at` is the place of the value in its row. It is not sure when
- * the columns have other headings, as in "Part | Price | Tool | Cost".
+ * "Voltage | 230 V | Weight | 4.4 kg". `at` is the place of the value in its row. Columns
+ * with other headings, as in "Part | Price | Tool | Cost", are no pairs.
  */
 export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: readonly Box[]) {
   const name = row[at - 1]
@@ -108,15 +108,14 @@ export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: read
   if (!isWords(textsOf(name)) || !isWords(textsOf(first)) || !isNumbers(textsOf(value))) return
   // With headings the same ones come again, as in "Name | Price | Name | Price".
   const [head] = heads.toReversed()
-  if (!head) return { name, sure: true }
+  if (!head) return name
   const x = (box: Box) => (box.left + box.right) / 2
   const over = rowOf(grid, head)
   const textOver = (box: Box) => {
     const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
     return found && grid.cell(found)?.text
   }
-  const sure = !!textOver(name) && textOver(name) === textOver(first)
-  return sure || before ? { name, sure } : undefined
+  return textOver(name) && textOver(name) === textOver(first) ? name : undefined
 }
 
 /** Whether a cell is a name or a description, and no measured value. */

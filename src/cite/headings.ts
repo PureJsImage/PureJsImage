@@ -471,12 +471,10 @@ export function headingsOver(
   readonly cells: readonly Cell[]
   /** Set when a wide heading is left out. */
   readonly unsure: boolean
-  /** Wide headings at an edge of their columns. Nothing shows how far they reach. */
-  readonly open: readonly Cell[]
 } {
   const { held, numeric, letters } = columns
   const own = held[column]
-  if (!own || held.length > 80) return { cells: [], unsure: false, open: [] }
+  if (!own || held.length > 80) return { cells: [], unsure: false }
   const { wide, guessed } = wideLines(lines, columns)
   const all = joined(lines, columns, wide)
   const isAbove = (upper: Heading, lower: Heading) =>
@@ -516,7 +514,6 @@ export function headingsOver(
   )
   let unsure = false
   const found: Cell[] = []
-  const reaching: Cell[] = []
   for (const level of levelsOf(upper)) {
     const x = leaf ? middleX(leaf.cell) : middleOf(own)
     const drawn = level.find(
@@ -559,14 +556,6 @@ export function headingsOver(
       const [run, cell] = [runs[i], cells[i]]
       if (!run || !cell) continue
       found.push(cell)
-      // The names below start again with each heading, or all headings have as many columns.
-      const firsts = new Set(runs.map(({ from }) => result[from]?.cell.text))
-      const lengths = new Set(runs.map(({ from, to }) => to - from))
-      const known =
-        runs.length > 1 &&
-        !cell.words.some((word) => guessed.has(word)) &&
-        (firsts.size === 1 || lengths.size === 1)
-      if (!known && column !== run.edge) reaching.push(cell)
       continue
     }
     const at = best.runs.findIndex(({ from, to }) => column >= from && column < to)
@@ -600,17 +589,6 @@ export function headingsOver(
     if (clear && known && best.distance(at, run.from, run.to - 1) < 0.6) found.push(cell)
     else unsure = true
   }
-  // "Gain Loss" over "(dB)" and "(%)" can be one name or two.
-  const last = found.at(-1)
-  const under = result.filter((one) => !!one && !!last && over(one.cell, last))
-  if (last && leaf && last.words.length === 2 && under.length === 2) {
-    const names = new Set(under.map((one) => one?.cell))
-    const each = last.words.every((word, i) => {
-      const own = [...names][i]
-      return own && over(own, word) && /^(?:\(|\p{Ll}{2})/u.test(own.text)
-    })
-    if (each && !reaching.includes(last)) reaching.push(last)
-  }
   if (leaf) found.push(leaf.cell)
-  return { cells: found, unsure, open: reaching }
+  return { cells: found, unsure }
 }

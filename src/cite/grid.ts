@@ -64,8 +64,7 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const all = [...before.toReversed(), own, ...after]
   const half = halfOf(grid, all, before.length, heads.boxes)
   const isHalf = half.to - half.from < all.length
-  const pairs = isHalf ? undefined : pairsOf(grid, all, before.length, heads.boxes)
-  const pair = pairs?.sure ? pairs.name : undefined
+  const pair = isHalf ? undefined : pairsOf(grid, all, before.length, heads.boxes)
   const mine = before.slice(0, before.length - half.from)
   // Days of a month and lists of codes go on from row to row, so the first number names nothing.
   const labels = pair
