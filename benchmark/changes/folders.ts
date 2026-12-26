@@ -7,6 +7,7 @@ import {
   drawing,
   type Edited,
   gone,
+  leastVisible,
   letter,
   png,
   type Raw,
@@ -246,7 +247,7 @@ export async function makeFolders(
       const place = await boxAfter(before, how, box, bytes)
       const visible = visibleIn(await rawOf(sharp(bytes)), await rawOf(sharp(twin)), place)
       // Nobody could see a smaller change in the finished file.
-      if (visible < 24) continue
+      if (visible < leastVisible) continue
       const old = await put(before)
       const file = renamed ? `renamed/${nextName()}.${how.ending}` : `${old.name}.${how.ending}`
       write('new', file, bytes)

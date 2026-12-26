@@ -61,6 +61,9 @@ export function boxOf(a: Raw, b: Raw, least = 8): Box | undefined {
   return right < 0 ? undefined : [left, top, right - left + 1, bottom - top + 1]
 }
 
+/** An edit counts from this mean difference of some 5 by 5 pixels. */
+export const leastVisible = 24
+
 /** The largest mean difference of 5 by 5 pixels in the box, in the channel that shows it most. */
 export function visibleIn(a: Raw, b: Raw, [left, top, width, height]: Box): number {
   let most = 0

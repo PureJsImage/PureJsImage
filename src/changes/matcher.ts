@@ -78,17 +78,19 @@ export class Matcher<T extends Item> {
     }
   }
 
-  async #compare(old: T, next: T): Promise<Found> {
+  /** `placed` is true when the pictures lie on each other. */
+  async #compare(old: T, next: T): Promise<{ found: Found; placed: boolean }> {
     return old.open((before) =>
       next.open(async (after) => {
         const judged = await comparePictures(keeping(before, old), keeping(after, next))
-        return {
+        const found: Found = {
           verdict: verdictOf(judged),
           ...(judged.reason ? { reason: judged.reason } : {}),
           ...judged.remarks,
           ...(before.format !== after.format ? { formats: [before.format, after.format] } : {}),
           ...(judged.changes.length ? { changes: judged.changes } : {}),
         }
+        return { found, placed: !!judged.matrix }
       }),
     )
   }
@@ -131,17 +133,20 @@ export class Matcher<T extends Item> {
       if (Math.max(0, ...best.values()) > 0.97) break
     }
     const ranked = [...best].sort(([, a], [, b]) => b - a).slice(0, mostLooks)
-    let second: { item: T; found: Found } | undefined
+    let edited: { item: T; found: Found } | undefined
+    let unclear: typeof edited
     for (const [item] of ranked) {
       throwIfAborted(this.#options.signal)
-      const found = await this.#compare(item, next).catch((error) => {
+      const compared = await this.#compare(item, next).catch((error) => {
         this.#fail(next, error)
       })
-      if (!found) return
+      if (!compared) return
+      const { found, placed } = compared
       if (settled.has(found.verdict)) return { item, found }
-      if (found.verdict === 'edited') second ??= { item, found }
+      if (found.verdict === 'edited') edited ??= { item, found }
+      if (found.verdict === 'unclear' && placed) unclear ??= { item, found }
     }
-    return second
+    return edited ?? unclear
   }
 
   async run(
@@ -166,7 +171,7 @@ export class Matcher<T extends Item> {
         continue
       }
       try {
-        results.set(next, { ...(await this.#compare(old, next)), old, new: next })
+        results.set(next, { ...(await this.#compare(old, next)).found, old, new: next })
       } catch (error) {
         throwIfAborted(this.#options.signal)
         // Tell which of the two files is the bad one.
@@ -194,6 +199,8 @@ export class Matcher<T extends Item> {
     tell: (item: T) => void,
   ) {
     const present = new Set<T | undefined>()
+    // A certain match takes the old picture before an uncertain one.
+    const uncertain: { next: T; item: T; found: Found }[] = []
     for (const [next, { verdict }] of results)
       if (verdict !== 'other') present.add(partners.get(next))
     for (const next of news) {
@@ -219,9 +226,10 @@ export class Matcher<T extends Item> {
       const { item, found } = match
       if (partner) {
         // An edited copy of a third picture says less than the pair with the same name.
-        if (found.verdict !== 'edited')
+        if (settled.has(found.verdict))
           results.set(next, { verdict: 'other', old: partner, new: next, was: item })
-      } else if (present.has(item)) {
+      } else if (!settled.has(found.verdict)) uncertain.push({ next, item, found })
+      else if (present.has(item)) {
         results.set(next, { ...found, verdict: 'new', new: next, was: item })
       } else {
         results.set(next, {
@@ -232,6 +240,13 @@ export class Matcher<T extends Item> {
         })
         present.add(item)
       }
+    }
+    for (const { next, item, found } of uncertain) {
+      if (!present.has(item)) results.set(next, { ...found, old: item, new: next })
+      else if (found.verdict === 'edited')
+        results.set(next, { ...found, verdict: 'new', new: next, was: item })
+      else results.set(next, { verdict: 'new', new: next })
+      present.add(item)
     }
   }
 }

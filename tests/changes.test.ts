@@ -159,6 +159,14 @@ describe('evidence that is not enough', () => {
       changes: [{ old: [120, 80, 16, 8] }],
     })
     expect(await verdict(plain, await marked(60, 1))).toMatchObject({ verdict: 'edited' })
+    // Under another name it is not new, and the old one is not gone.
+    const renamed = await findChanges(
+      [new File([plain], 'IMG_1.png')],
+      [new File([await marked(10, 8)], 'harbor.png')],
+    )
+    expect(pictures(renamed).pictures).toMatchObject([
+      { verdict: 'unclear', old: 'IMG_1.png', new: 'harbor.png' },
+    ])
   })
 
   it('does not take a darker copy of a photo with lost light for an edit', async () => {

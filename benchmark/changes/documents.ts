@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import sharp, { type Sharp } from 'sharp'
-import { boxOf, gone, png, rawOf } from './edit.ts'
+import { boxOf, gone, leastVisible, png, rawOf, visibleIn } from './edit.ts'
 import { type Half, pool } from './pool.ts'
 import type { Random } from './random.ts'
 import type { TrueDocument, TrueFigure, TrueWords } from './truth.ts'
@@ -506,12 +506,14 @@ export async function makeDocuments(
       const dpi = random.whole(100, 150)
       const before = await scan(old, dpi, 80, scratch)
       const after = await scan(next, dpi, 70, scratch)
-      // Every page is one picture now. The ones whose pixels differ have changed.
+      // Every page is one picture now. The ones that look different have changed. A photo that was
+      // written again has single pixels that differ.
       words.length = 0
       figures.length = 0
       for (const [i, page] of before.entries()) {
-        const box = boxOf(await rawOf(sharp(page)), await rawOf(sharp(after[i] ?? page)), 60)
-        if (box)
+        const [one, two] = [await rawOf(sharp(page)), await rawOf(sharp(after[i] ?? page))]
+        const box = boxOf(one, two, 60)
+        if (box && visibleIn(one, two, box) >= leastVisible)
           figures.push({
             caption: `page ${i + 1}`,
             verdict: ['edited'],
