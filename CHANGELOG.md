@@ -9,6 +9,9 @@ All notable changes to PureJsImage are documented in this file.
 - Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
   it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray
   output. PNG output that keeps a grayscale profile with `keepIcc()` needs that call too.
+- A crop of a Merlin MIB frame reads neighboring rows together. A crop of 150 rows takes 6 reads for each frame instead of 151.
+  Virtual detector maps for 4D-STEM add up the samples faster. The results are the same. In Firefox, the
+  [4D-STEM page](https://purejsimage.com/4d-stem/) shows its first map after about 0.5 seconds instead of 2.
 
 ### Fixed
 
@@ -52,6 +55,10 @@ All notable changes to PureJsImage are documented in this file.
   protected. Gray pictures with an RGB profile draw.
 - A transparent PDF line no longer mixes with the fill of the same command, as in many charts.
 - `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
+- On the website, a sample that loads slowly no longer replaces the file you opened in the meantime. This happened in HDR Surgery,
+  Raster X-Ray and the demo. HDR Surgery and the JPEG XL tools no longer show the last result next to the next file, and say when
+  the browser cannot read a file. The JPEG XL converter opens a 12 MP photo in about 2 seconds instead of 7 in WebKit,
+  the engine of Safari.
 
 ## [0.31.0] - 2026-12-24
 
