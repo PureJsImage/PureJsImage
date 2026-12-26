@@ -36,6 +36,11 @@ All notable changes to PureJsImage are documented in this file.
   When the page does not make the names clear, such as in a table without lines, a note gives the reasons and asks you to
   look at the page. Many right names have this note too. Before, more names were wrong without a note.
 - `cite` needs about a third of the time on PDF pages with very many drawn lines and letters. The pixels are the same.
+- `cite` is faster on scans and large maps. A map that took about 40 seconds takes about 10, and most scanned pages take a third
+  to two thirds of the time. It uses up to 48 MB for decoded pictures and the same again for the commands of a large map.
+  Drawings are the same. A whole map now fits into the usual memory limit, so its cited picture can show other parts.
+- `purejsimage/pdf-pages` draws a map with millions of short lines in less memory, and reads the words of such a page faster. A
+  small part of a page with a large picture takes less time.
 
 ### Fixed
 
