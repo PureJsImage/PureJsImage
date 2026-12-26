@@ -39,6 +39,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
+  width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
+  44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.
 - JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
   browsers follow it. Before, a white picture became pink without an error.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored

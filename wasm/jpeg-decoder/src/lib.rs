@@ -2179,6 +2179,39 @@ pub extern "C" fn jpeg_decoder_needs_x_map() -> u32 {
     (sampling(scratch()) == Sampling::Mapped) as u32
 }
 
+// A picture can end inside its last block. The samples after that edge are not part of the
+// picture. Repeat the last sample so that chroma interpolation cannot reach them.
+fn repeat_edges(scratch: &mut Scratch, row_start: usize) {
+    let maximum_horizontal = scratch.horizontal_sampling.iter().copied().max();
+    let maximum_horizontal = usize::from(maximum_horizontal.unwrap_or(1));
+    let maximum_vertical = scratch.state.maximum_vertical_sampling;
+    let buffer = scratch.state.pending_buffer;
+    for component in 0..COMPONENTS {
+        let horizontal = usize::from(scratch.horizontal_sampling[component]);
+        let vertical = usize::from(scratch.vertical_sampling[component]);
+        let stride = scratch.state.plane_widths[component];
+        let core_height = scratch.state.plane_core_heights[component];
+        let width = (scratch.state.width * horizontal).div_ceil(maximum_horizontal);
+        let base = scratch.state.planes_pointer
+            + buffer * scratch.state.plane_buffer_bytes
+            + scratch.state.plane_offsets[component];
+        if horizontal < maximum_horizontal && width < stride {
+            for row in 0..core_height + 2 {
+                let last = (base + row * stride + width - 1) as *mut u8;
+                // SAFETY: start validates the plane, and both samples are in this row of it.
+                unsafe { *last.add(1) = *last };
+            }
+        }
+        let height = (scratch.state.height * vertical).div_ceil(maximum_vertical)
+            - row_start * vertical / maximum_vertical;
+        if vertical < maximum_vertical && height < core_height {
+            let last = (base + height * stride) as *mut u8;
+            // SAFETY: the plane has a row before and after its core, so both rows are in it.
+            unsafe { core::ptr::copy_nonoverlapping(last, last.add(stride), stride) };
+        }
+    }
+}
+
 fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
     let row_start = scratch
         .state
@@ -2200,6 +2233,10 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
         return Err(ERROR_CAPACITY);
     }
     let sampling = sampling(scratch);
+    // A reduced picture keeps the samples of the last block, as in the TypeScript codec.
+    if sampling != Sampling::Yuv444 && scratch.state.block_size == 8 {
+        repeat_edges(scratch, row_start);
+    }
     if sampling == Sampling::Yuv420 {
         render_420(scratch, height, stride);
         scratch.state.output_y = row_start;

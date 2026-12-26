@@ -188,8 +188,18 @@ interface RenderComponent {
 
 export type JpegColorTransform = 'cmyk' | 'components' | 'gray' | 'rgb' | 'ycbcr' | 'ycck'
 
+interface ChromaBounds {
+  readonly width: number
+  readonly height: number
+  /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
+  readonly fullSizeOnly?: boolean
+}
+
+const chromaBoundsAt = (jpeg: RenderJpeg, blockSize: number): ChromaBounds | undefined =>
+  jpeg.chromaBounds?.fullSizeOnly && blockSize !== 8 ? undefined : jpeg.chromaBounds
+
 interface RenderJpeg {
-  readonly chromaBounds?: { width: number; height: number }
+  readonly chromaBounds?: ChromaBounds
   readonly components: readonly RenderComponent[]
   readonly colorTransform: JpegColorTransform
   readonly iccTransform?: JpegIccTransform
@@ -216,7 +226,7 @@ export type ThumbnailDecoder = (
 
 export interface BaselineJpeg {
   readonly fullSizeTransform?: InverseDct
-  readonly chromaBounds?: { width: number; height: number }
+  readonly chromaBounds?: ChromaBounds
   readonly thumbnail?: ThumbnailDecoder
   readonly data?: Uint8Array
   readonly memoryReader?: (tolerant: boolean) => EntropyReader
@@ -479,9 +489,12 @@ const colorTransform = (
   frame: ParsedFrame,
   adobeTransform: number | undefined,
   nativeComponents = false,
+  jfif = false,
 ): JpegColorTransform => {
   if (frame.components.length === 1) return 'gray'
   if (frame.components.length === 3) {
+    // JFIF allows only YCbCr. libjpeg and the browsers follow it when an Adobe segment says RGB.
+    if (jfif) return 'ycbcr'
     if (adobeTransform === 0) return 'rgb'
     if (adobeTransform === undefined) {
       const [red, green, blue] = frame.components
@@ -489,12 +502,9 @@ const colorTransform = (
       return 'ycbcr'
     }
     if (adobeTransform === 1) return 'ycbcr'
-  jfif = false,
     throw invalidInput(`Adobe transform ${adobeTransform} is invalid for a three-component JPEG`)
   }
   if (nativeComponents) return 'components'
-    // JFIF allows only YCbCr. libjpeg and the browsers follow it when an Adobe segment says RGB.
-    if (jfif) return 'ycbcr'
   if (adobeTransform === 0) return 'cmyk'
   if (adobeTransform === 2) return 'ycck'
   if (adobeTransform === undefined) {
@@ -509,6 +519,7 @@ function sourceTransform(
   adobe: number | undefined,
   transform: 0 | 1 | undefined,
   pdf: boolean,
+  jfif: boolean,
 ) {
   const n = frame.components.length
   if (pdf && (n === 2 || n > 4)) {
@@ -519,7 +530,6 @@ function sourceTransform(
   return colorTransform(frame, adobe ?? fallback, false, jfif && !pdf && transform === undefined)
 }
 
-  jfif: boolean,
 export interface JpegIccChunk {
   readonly sequence: number
   readonly count: number
@@ -608,6 +618,7 @@ export const parseBaselineJpeg = (
   const acTables = new Map<number, HuffmanTable>()
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let restartInterval = 0
   let motionJpeg = false
@@ -618,7 +629,6 @@ export const parseBaselineJpeg = (
     if (offset >= data.byteLength) throw truncatedInput('JPEG marker is truncated')
     const marker = byte(data, offset)
     offset += 1
-  let jfif = false
     if (marker === 0xd9) throw invalidInput('JPEG ended before image data')
     if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd8))
       throw invalidInput('JPEG contains an unexpected standalone marker')
@@ -766,6 +776,7 @@ export const parseBaselineJpegSource = async (
   const acTables = new Map<number, HuffmanTable>()
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let restartInterval = 0
   let motionJpeg = false
@@ -776,7 +787,6 @@ export const parseBaselineJpegSource = async (
     const payload = await sourceSegment(reader)
     const start = 0
     const end = payload.byteLength
-  let jfif = false
     if (marker === 0xdb) parseQuantizationTables(payload, start, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(payload, start, end, dcTables, acTables)
     else if (marker === 0xe0) {
@@ -1818,6 +1828,7 @@ const createRenderPlan = (jpeg: RenderJpeg, region: JpegRegion, blockSize: numbe
   const componentRightX: Int32Array[] = []
   const componentXWeights: Uint16Array[] = []
   const componentWidths = new Int32Array(jpeg.components.length)
+  const bounds = chromaBoundsAt(jpeg, blockSize)
   for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
     const component = jpeg.components[componentIndex]
     if (!component) throw invalidInput('JPEG component metadata is missing')
@@ -1825,9 +1836,9 @@ const createRenderPlan = (jpeg: RenderJpeg, region: JpegRegion, blockSize: numbe
     const indices = new Int32Array(region.width)
     const rightIndices = new Int32Array(region.width)
     const weights = new Uint16Array(region.width)
-    const maximumX = jpeg.chromaBounds
+    const maximumX = bounds
       ? Math.ceil(
-          (jpeg.chromaBounds.width * blockSize * component.horizontalSampling) /
+          (bounds.width * blockSize * component.horizontalSampling) /
             (8 * jpeg.maximumHorizontalSampling),
         ) - 1
       : (componentWidths[componentIndex] ?? 1) - 1
@@ -1885,6 +1896,25 @@ const renderGrayRows = (
   }
 }
 
+// The last block can hold samples below the picture. Do not mix them into the last rows.
+const verticalWeight = (
+  jpeg: RenderJpeg,
+  { haloRows }: RenderPlan,
+  { verticalSampling }: { readonly verticalSampling: number },
+  outputY: number,
+  position: number,
+): number => {
+  const bounds = chromaBoundsAt(jpeg, haloRows)
+  const { maximumVerticalSampling } = jpeg
+  if (bounds) {
+    const below =
+      Math.floor(((outputY + 0.5) * verticalSampling) / maximumVerticalSampling - 0.5) + 1
+    const rows = (bounds.height * haloRows * verticalSampling) / (8 * maximumVerticalSampling)
+    if (below >= Math.ceil(rows)) return 0
+  }
+  return Math.round((position - Math.floor(position)) * 256)
+}
+
 // Write one output row of one component to every `step`th byte. Interpolate a component
 // that has fewer samples than the picture. libjpeg rounds a half by column where the
 // width is halved and by row where only the height is. Both choices average out.
@@ -1926,12 +1956,7 @@ const writeComponentRow = (
     0.5 +
     plan.haloRows
   const y = Math.floor(position)
-  const bottom =
-    jpeg.chromaBounds && outputY + 1 === Math.ceil((jpeg.chromaBounds.height * plan.haloRows) / 8)
-  const yWeight =
-    bottom && ((outputY + 1) * component.verticalSampling) % jpeg.maximumVerticalSampling === 0
-      ? 0
-      : Math.round((position - y) * 256)
+  const yWeight = verticalWeight(jpeg, plan, component, outputY, position)
   const evenRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 0 : 1)
   const oddRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 1 : 0)
   for (let x = 0; x < region.width; x += 1) {
@@ -2058,7 +2083,7 @@ const renderHalfWidthChromaRows = (
     // 4:2:2 has one chroma row per luma row. Both interpolation taps use that row.
     const chromaY = halfHeight ? Math.floor((localY - 1) / 2) : localY
     const topRow = (haloRows + chromaY) * chromaWidth
-    // PDF extraction repeats edge samples. The last block can contain unrelated padding.
+    // Edge samples repeat. The last block can contain rows that are not part of the picture.
     const bottomRow = topRow + (localY + 1 === visibleHeight && localY & 1 ? 0 : chromaRowStep)
     const bottomWeight = (localY & 1) === 0 ? 3 : 1
     const topWeight = 4 - bottomWeight
@@ -2311,8 +2336,8 @@ const renderYcbcrRows = (
         plan.haloRows
       const blueChromaY = Math.floor(blueChromaPosition)
       const redChromaY = Math.floor(redChromaPosition)
-      const blueChromaYWeight = Math.round((blueChromaPosition - blueChromaY) * 256)
-      const redChromaYWeight = Math.round((redChromaPosition - redChromaY) * 256)
+      const blueChromaYWeight = verticalWeight(jpeg, plan, blueChroma, outputY, blueChromaPosition)
+      const redChromaYWeight = verticalWeight(jpeg, plan, redChroma, outputY, redChromaPosition)
       for (let x = 0; x < region.width; x += 1) {
         const y = byte(luminancePlane, lumaRow + (luminanceX[x] ?? 0))
         const cb = interpolateSample(
@@ -2362,9 +2387,9 @@ const renderYcbcrRows = (
     const luminanceY = Math.floor(luminancePosition)
     const blueChromaY = Math.floor(blueChromaPosition)
     const redChromaY = Math.floor(redChromaPosition)
-    const luminanceYWeight = Math.round((luminancePosition - luminanceY) * 256)
-    const blueChromaYWeight = Math.round((blueChromaPosition - blueChromaY) * 256)
-    const redChromaYWeight = Math.round((redChromaPosition - redChromaY) * 256)
+    const luminanceYWeight = verticalWeight(jpeg, plan, luminance, outputY, luminancePosition)
+    const blueChromaYWeight = verticalWeight(jpeg, plan, blueChroma, outputY, blueChromaPosition)
+    const redChromaYWeight = verticalWeight(jpeg, plan, redChroma, outputY, redChromaPosition)
     for (let x = 0; x < region.width; x += 1) {
       const y = interpolateSample(
         luminancePlane,
@@ -2480,6 +2505,7 @@ const renderRows = (
   const stride = region.width * bytesPerPixel
 
   if ('chromaWidth' in plan) {
+    const bounds = chromaBoundsAt(jpeg, blockSize)
     renderHalfWidthChromaRows(
       planes,
       region.x,
@@ -2489,12 +2515,8 @@ const renderRows = (
       data,
       plan.luminanceWidth,
       plan.chromaWidth,
-      jpeg.chromaBounds
-        ? Math.ceil((jpeg.chromaBounds.width * blockSize) / 8)
-        : plan.chromaWidth * 2,
-      jpeg.chromaBounds
-        ? Math.ceil((jpeg.chromaBounds.height * blockSize) / 8) - rowStart
-        : Infinity,
+      bounds ? Math.ceil((bounds.width * blockSize) / 8) : plan.chromaWidth * 2,
+      bounds ? Math.ceil((bounds.height * blockSize) / 8) - rowStart : Infinity,
       plan.halfHeight,
       plan.haloRows,
     )
@@ -2836,9 +2858,10 @@ export const decodeBaselineJpeg = async function* (
 }
 
 export const decodeJpegNative = async (
-  jpeg: BaselineJpeg | ProgressiveJpeg,
+  parsed: BaselineJpeg | ProgressiveJpeg,
   region: JpegRegion,
 ): Promise<Uint8Array> => {
+  const jpeg = { ...parsed, chromaBounds: parsed }
   const channels = jpeg.components.length
   if (channels < 1) throw invalidInput('JPEG native decode requires at least one component')
   const output = new Uint8Array(region.width * region.height * channels)
@@ -3410,6 +3433,7 @@ export const parseProgressiveJpeg = (
   const acTables = new Map<number, HuffmanTable>()
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let components: ProgressiveFrameComponent[] | undefined
   let maximumHorizontalSampling = 1
@@ -3433,7 +3457,6 @@ export const parseProgressiveJpeg = (
         const quantization = quantizationTables.get(component.quantizationId)
         if (!quantization)
           throw invalidInput('Progressive JPEG component references a missing quantization table')
-  let jfif = false
         return { ...component, quantization }
       })
       const jpegColorTransform = colorTransform(frame, adobeTransform, false, jfif)
@@ -3460,6 +3483,7 @@ export const parseProgressiveJpeg = (
 
     if (marker === 0xdb) parseQuantizationTables(data, start, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(data, start, end, dcTables, acTables)
+    else if (marker === 0xe0) jfif ||= isJfifSegment(data, start, end)
     else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(data, start, end)
       if (chunk) iccChunks.push(chunk)
@@ -3483,7 +3507,6 @@ export const parseProgressiveJpeg = (
       mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
       components = progressiveFrameComponents(
         frame,
-    else if (marker === 0xe0) jfif ||= isJfifSegment(data, start, end)
         maximumHorizontalSampling,
         maximumVerticalSampling,
         mcusPerLine,
@@ -3771,6 +3794,7 @@ export const parseCoefficientJpegSource = async (
   let frame: ParsedFrame | undefined
   let progressive = false
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let components: ProgressiveFrameComponent[] | undefined
   let maximumHorizontalSampling = 1
@@ -3794,7 +3818,6 @@ export const parseCoefficientJpegSource = async (
         throw invalidInput('Sequential JPEG is missing component scans')
       }
       if (pdf && progressive && components.some((c) => c.successiveBits[0] === -1))
-  let jfif = false
         throw invalidPdfComponents()
       const outputComponents: ProgressiveComponent[] = components.map((component) => {
         const quantization = quantizationTables.get(component.quantizationId)
@@ -3842,6 +3865,7 @@ export const parseCoefficientJpegSource = async (
     const end = payload.byteLength
     if (marker === 0xdb) parseQuantizationTables(payload, 0, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
+    else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
     else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(payload, 0, end, !!budget)
       if (chunk) iccChunks.push(chunk)
@@ -3865,7 +3889,6 @@ export const parseCoefficientJpegSource = async (
       mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
       if (budget) {
         budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
-    else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
         if (budget.inspectOnly) return undefined
       }
       components = progressiveFrameComponents(
