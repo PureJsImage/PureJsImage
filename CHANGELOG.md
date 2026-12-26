@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [24 tasks for coding agents](benchmark/evidence/README.md) that ask for values together with the page and box, or the sample, that
+  each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
+
 ### Changed
 
 - Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
