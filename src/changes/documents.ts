@@ -386,8 +386,10 @@ async function drawings(
       const painted = news.some(
         ({ box }) => apart(one, box, two, box) >= leastTone && standStill(news, olds, box),
       )
-      if (follows || !(painted || besides(one, two, known) >= leastBlocks)) skipped.push(page)
-      else figures.push({ ...places, verdict: 'unclear', reason: otherLook })
+      if (!follows && (painted || besides(one, two, known) >= leastBlocks))
+        figures.push({ ...places, verdict: 'unclear', reason: otherLook })
+      // All places of an edited page belong to words and figures that have their own entry.
+      else if (judged.verdict !== 'edited') skipped.push(page)
     }
   }
   return { figures, skipped }

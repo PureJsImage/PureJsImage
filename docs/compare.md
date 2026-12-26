@@ -102,5 +102,6 @@ similarity and the changed places. A smaller copy is lined up first. [More about
 - Of a file with several frames, only the first is compared. Put PDF files next to each other as `compare OLD.pdf NEW.pdf`.
 - Files with measured values, such as FITS, are `same` only with equal bytes. When they look the same but were saved again, the
   answer is `unclear`. Compare the two files alone for numbers.
-- Lines and shapes on a page are compared only where the words stay in place. A note names the other pages.
+- Lines and shapes on a page are compared only where the words stay in place. A note names the other pages. Another color or line at
+  words that stayed the same gives `unclear` with the name `drawing on page 3`.
 - Words in a font that does not say which letters it has are left out, and a note names the pages.
