@@ -1,17 +1,18 @@
 import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
-import { bottomOf, median, middleX, rightOf, shared, spanOf } from './boxes.ts'
+import { bottomOf, median, middleX, middleY, rightOf, type Span, shared, spanOf } from './boxes.ts'
 import { aboutNumbers, type Cell, cellOf, hasNumber, type Line, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { holds, sides } from './columns.ts'
 import type { Placed } from './direction.ts'
+import { Grid } from './drawn.ts'
 import { entryOf } from './entries.ts'
 import { formAt } from './form.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver } from './headings.ts'
 import { listAt } from './list.ts'
-import type { Grid } from './paper.ts'
+import type { Grid as Paper } from './paper.ts'
 import { Table } from './rows.ts'
 import type { Plane, Rules } from './rules.ts'
 import { areTied, headingLines, isRest, namesTable } from './table-heads.ts'
@@ -30,7 +31,7 @@ import { turnedOver } from './turned.ts'
 import { boxOf, extentOf, isSection, isSentence, within, zoneOf } from './zone.ts'
 
 /** An upright page: its lines of cells, and what is drawn around them. */
-export interface Look extends Grid {
+export interface Look extends Paper {
   readonly plane: Plane
   readonly rules: Rules
   readonly lines: readonly Line[]
@@ -169,7 +170,7 @@ function columnsAt(look: Look, place: Area): Parts | undefined {
     (look.lines[line]?.cells ?? []).flatMap(({ words }) => words.map((word) => word.height)),
   )
   const tall = { ...look, letters: Math.max(look.letters, height ?? 0) }
-  const zone = zoneOf(look, line, place)
+  const zone = frameOf(look, place) ?? zoneOf(look, line, place)
   const lines = within(look.lines, zone)
   const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
   const own = lines[at]
@@ -224,6 +225,27 @@ function isTable({ label, headings, guess }: Parts, { lines, at, zone, look }: T
       )
     }),
   )
+}
+
+/** The outer sides of a table with drawn cells, which can hold several rows each. */
+function frameOf(look: Look, place: Area): Span | undefined {
+  const grid = new Grid(look)
+  const own = grid.at(middleX(place), middleY(place))
+  if (!own) return
+  const y = middleY(place)
+  const row = [...grid.walk(own, 'left', y), own, ...grid.walk(own, 'right', y)]
+  const [from, to] = [
+    Math.min(...row.map(({ left }) => left)),
+    Math.max(...row.map(({ right }) => right)),
+  ]
+  return row.length > 2 &&
+    !look.rules.across.some(
+      (rule) =>
+        Math.abs(rule.at - own.top) < grid.near &&
+        (rule.from < from - grid.near || rule.to > to + grid.near),
+    )
+    ? { from, to }
+    : undefined
 }
 
 interface Parts extends TableParts {
