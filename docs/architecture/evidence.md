@@ -149,7 +149,8 @@ tries do not count.
 - Eight tasks were unclear or had a wrong answer, and are corrected. Three did not say which values they want. Three did not
   say how large a picture must be. In two of them a "different" photo was a crop of the old one, and `findCopies` found that. A third
   task had the same flaw, and no agent had stumbled over it.
-- The library draws photos of a PDF page about 1 pixel beside their place, and Poppler does too. Two equal pages then look changed.
+- The library drew photos of a PDF page up to 1 pixel beside their place. Two equal pages then looked changed. This is corrected: the
+  shift is below 0.01 pixels.
 - `inspect` gives the place of a PDF figure as a matrix and does not say that it counts from the top of the page. An agent
   turned it around.
 - Agents write `view --out`, and the flag is `--output`. They call `copies` with two files, and it takes one folder.
@@ -171,7 +172,7 @@ median tokens:
 - The tasks are too easy to tell the groups apart. The reports are made by one program each, have their words stored and are short.
   The next tasks have to use real reports, scanned pages and whole folders.
 - One miss came from the library. `inspect` counted the place of a PDF figure from the top of the page and did not say so, and the
-  agent turned it around.
+  agent turned it around. It now gives the region of each figure in the pixels that `cite` and `view` take.
 - In the other miss the agent compared 24 photos by eye and took an unchanged one for edited. In all three attempts at that task it
   looked at every photo, though `copies` and `compare` can tell them apart. No command takes two folders or two files and lists what
   changed. Part 2.7 has to do that for pictures too.
@@ -231,8 +232,8 @@ First round, 26 December 2026. Table values with headings, each template once:
 
 - The open pages looked solved, and the pages that were set aside are not. The new rules fit about 125 templates too
   closely. Neither goal is reached.
-- The change is kept, because it adds no silent mistakes to the pages that were set aside and answers slow pages
-  in a third of the time.
+- The change is kept. On 88 new pages, each with a layout that no older set has, it brings exact answers from 40% to 54% and silent
+  mistakes from 19% to 12% of 164 table values. It also answers slow pages in a third of the time.
 - The next round uses several hundred more templates in three batches. Code is written against the first batch. The
   second and third are opened only after a count. The pages that were set aside here stay closed.
 - A note has to come from how well the page supports a name, measured on many pages. A rule for each known mistake does not
