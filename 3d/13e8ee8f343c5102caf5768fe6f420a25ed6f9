@@ -1,0 +1,75 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_8a80882b1b2617 7-11
+browser-tests/inspect-url.pw.ts
+  s_d4ca00bc3d30aa::t_44383bef51c1f9 1,5,60-70
+docs/inspect-preview-scan.md
+  s_d4ca00bc3d30aa::t_2dbf317ec6c103 5-26
+docs/measurement-raman.md
+  s_d4ca00bc3d30aa::t_f0e1ae1f300194 7-14
+docs/measurement-workflow.md
+  s_d4ca00bc3d30aa::t_3716140df8998e 25-37,48
+npm/AGENTS.md
+  s_d4ca00bc3d30aa::t_32406d6f328a03 3,5-6,41
+src/analysis/measurements/answer.ts
+  s_d4ca00bc3d30aa::t_f5a089ac3c5576 1-58
+src/analysis/measurements/build-id.generated.ts
+  s_d4ca00bc3d30aa::t_df058bcd75e41a 5
+src/analysis/measurements/cli.ts
+  s_d4ca00bc3d30aa::t_4427b1a676a71f 4
+src/analysis/measurements/command.ts
+  s_d4ca00bc3d30aa::t_e9411d3b7c37e8 1-229
+src/analysis/measurements/inline.ts
+  s_d4ca00bc3d30aa::t_57c3a3dd7c35de 1-53
+src/analysis/measurements/inspect.ts
+  s_d4ca00bc3d30aa::t_140f05b32b3748 135,138-139,144,146,149-160,168
+src/analysis/measurements/question.ts
+  s_d4ca00bc3d30aa::t_7a86e8a698ac84 1-78
+src/analysis/measurements/request.ts
+  s_d4ca00bc3d30aa::t_5b9aa11ae563a4 96,106-109,121-123,146-147,152,154
+src/analysis/measurements/session.ts
+  s_d4ca00bc3d30aa::t_a027eae25a8291 19,77,255-260
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_4c47475403b5bf 110-111,122
+src/inspect/address.ts
+  s_d4ca00bc3d30aa::t_0c7e1c5f4ac4ce 16,23-24,34-35,88-106
+src/inspect/cli.ts
+  s_d4ca00bc3d30aa::t_e5cbd87ba6d178 36-71
+src/inspect/commands.ts
+  s_d4ca00bc3d30aa::t_87e1860bf9801b 1-63
+src/inspect/index.ts
+  s_d4ca00bc3d30aa::t_ab562e5dd24ea8 36-37
+src/inspect/measurement.ts
+  s_d4ca00bc3d30aa::t_ecc1fad4340afe 1-114
+src/inspect/node.ts
+  s_d4ca00bc3d30aa::t_5bf43171fa7901 37-38
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_64ec039505a966 1-190
+src/inspect/pictures.ts
+  s_d4ca00bc3d30aa::t_9cc362199dad34 22,24-27,29-33,66
+src/inspect/types.ts
+  s_d4ca00bc3d30aa::t_e77e5a898971e6 194-195
+tests/inspect.test.ts
+  s_d4ca00bc3d30aa::t_b06eea3d6dba75 54-60
+tests/measurement-direct.test.ts
+  s_d4ca00bc3d30aa::t_6e0ec14f455df3 1-33
+tests/tools.test.ts
+  s_d4ca00bc3d30aa::t_f4dc02ee2c4e12 115,117,352
+tests/inspect-commands.test.ts
+  s_d4ca00bc3d30aa::t_875bfbf9d01cfc 1-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d13e8ee8f343c5102caf5768fe6f420a25ed6f9",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
