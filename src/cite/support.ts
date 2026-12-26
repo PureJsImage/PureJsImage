@@ -11,7 +11,7 @@ export const moreName = 'its name can have more words'
 const noLines = 'no lines are drawn around its cells'
 const moreWords = 'more words stand right above the headings'
 const secondName = 'the cell beside the name can name the row too'
-const otherName = 'other words stand right before the value'
+const otherName = 'other words stand between the name and the value'
 const turnedWords = 'words that run up or down stand above the value'
 
 /** Words that the names do not explain, or names that are a guess. One of these is enough for a note. */
@@ -62,7 +62,6 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
     )
     .sort((a, b) => a.x - b.x)
   const [second] = between
-  const nearest = between.at(-1)
   const isTurned = look.sideways.some(
     (word) =>
       lap(word, own) > 0 && bottomOf(word) < place.y && (!lowest || word.y > top - 6 * size),
@@ -96,7 +95,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
       secondName,
     ],
     [
-      !!nearest && nearest !== second && !nearest.value && /\p{L}{2}/u.test(nearest.text),
+      !list && between.slice(1).some((cell) => !cell.value && /\p{L}{2}/u.test(cell.text)),
       otherName,
     ],
     [isTurned, turnedWords],

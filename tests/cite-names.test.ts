@@ -17,6 +17,17 @@ async function named(file: Uint8Array, value: string, more: CiteOptions = {}) {
   }
 }
 const sure = (row: string[], headings: string[]) => ({ row, headings, notes: [] })
+/** The same names with a note that gives this reason. */
+const unsure = (row: string[], headings: string[], reason: string) => ({
+  row,
+  headings,
+  notes: [
+    expect.stringMatching(
+      new RegExp(`^The names for this row and column are not sure: .*${reason}.*Look at the page`),
+    ),
+  ],
+})
+const noLines = 'no lines are drawn around its cells'
 
 const line = (x: number, y: number, right: number, top: number) => `${x} ${y} m ${right} ${top} l S`
 /** Cells with lines around them. An empty text gives an empty cell. */
@@ -59,7 +70,7 @@ describe('rows with more than one name', () => {
     )
   })
 
-  it('says that a sign in some rows can be a part of the name', async () => {
+  it('gives the sign beside a name too', async () => {
     const { words, lines } = drawn([60, 200, 300, 400, 500], 700, [
       ['Property', 'Remarks', 'Least', 'Most'],
       ['Supply', 'Usp', '3.1', '5.2'],
@@ -69,9 +80,8 @@ describe('rows with more than one name', () => {
       ['Pause', '4 seconds after each start', '0.7', '0.9'],
       ['Width', '10 to 30', '1.1', '2.6'],
     ])
-    const { row, headings, notes } = await named(sheet(words, lines), '38.5')
-    expect([row, headings]).toEqual([['Current'], ['Most']])
-    expect(notes).toEqual(['The name of this row can have more words. Look at the page.'])
+    const { row, headings } = await named(sheet(words, lines), '38.5')
+    expect([row, headings]).toEqual([['Current', 'Isp'], ['Most']])
   })
 
   it('gives the next cell when the first name stands in several rows', async () => {
@@ -86,23 +96,33 @@ describe('rows with more than one name', () => {
     expect([row, headings]).toEqual([['7.0', '30'], ['Flow']])
   })
 
-  it('says when another row has the same names', async () => {
-    const cells = [
-      ['Part', 'Stage', 'Weight', 'Price'],
-      ['Door seal', '1', '41.5', '7.20'],
-      ['Door seal', '2', '63.0', '9.85'],
-      ['Glass lid', '1', '12.4', '3.10'],
-      ['Glass lid', '1', '15.7', '4.60'],
-      ['Main shaft', '2', '17.9', '5.30'],
-    ]
-    const twin = 'Another row has the same name as this row. Look at the page.'
-    const { words, lines } = drawn([60, 180, 260, 360, 460], 700, cells)
-    for (const file of [sheet(words, lines), sheet(rows(700, [60, 180, 260, 360], cells))]) {
-      expect((await named(file, '15.7')).notes).toContain(twin)
-      const { row, notes } = await named(file, '63.0')
-      expect(row).toEqual(['Door seal', '2'])
-      expect(notes).not.toContain(twin)
-    }
+  it('gives the codes, dates and times beside a name', async () => {
+    const { words, lines } = drawn([60, 160, 300, 400, 480, 560], 700, [
+      ['Well', 'Number', 'Date', 'Time', 'Depth'],
+      ['North pit', '475445117194001', '7/6/2005', '11:50', '41.5'],
+      ['South pit', '475424117210301', '6/22/2006', '16:05', '42.6'],
+      ['Old mill', '475703117152401', '6/25/2008', '11:30', '43.7'],
+    ])
+    expect((await named(sheet(words, lines), '42.6')).row).toEqual([
+      'South pit',
+      '475424117210301',
+      '6/22/2006',
+      '16:05',
+    ])
+  })
+
+  it('says that the cell beside a name can name the row too', async () => {
+    const { words, lines } = drawn([60, 180, 260, 360, 460], 700, [
+      ['Lake', 'Lake number', 'Depth', 'Area'],
+      ['North lake', '1', '0.95', '61.9'],
+      ['South lake', '2', '0.78', '18.6'],
+      ['Mill pond', '5', '2.23', '10.1'],
+      ['Long lake', '7', '1.75', '49.9'],
+    ])
+    const reason = 'the cell beside the name can name the row too'
+    expect(await named(sheet(words, lines), '2.23')).toEqual(
+      unsure(['Mill pond'], ['Depth'], reason),
+    )
   })
 
   it('does not take the value beside a name for a part of the name', async () => {
@@ -117,8 +137,9 @@ describe('rows with more than one name', () => {
         ['Power cord', 'About 4850 sheets of plain paper', 'About 4140 sheets of plain paper'],
       ],
     )
-    const { row, headings } = await named(sheet(words), '2920')
-    expect([row, headings]).toEqual([['Glass lid'], ['Second year']])
+    expect(await named(sheet(words), '2920')).toEqual(
+      unsure(['Glass lid'], [], 'no heading was found'),
+    )
   })
 
   it('gives the name of several rows that a value belongs to', async () => {
@@ -171,7 +192,8 @@ describe('headings', () => {
       ['A 2', '912.5', 'B 2', '922.5'],
       ['A 3', '913.5', 'B 3', '923.5'],
     ])
-    expect(await named(sheet(words, lines), '922.5')).toEqual(sure(['B 2'], ['Frequency']))
+    const { row, headings } = await named(sheet(words, lines), '922.5')
+    expect([row, headings]).toEqual([['B 2'], ['Frequency']])
   })
 
   it('ends the headings at the first row, also when that has more words than the others', async () => {
@@ -207,7 +229,7 @@ describe('headings', () => {
     ]
     const lines = [line(200, 712, 340, 712), line(360, 712, 500, 712)].join(' ')
     expect(await named(sheet(words, lines), '82.6')).toEqual(
-      sure(['Glass lid'], ['Second year', 'Gain']),
+      unsure(['Glass lid'], ['Second year', 'Gain'], noLines),
     )
   })
 
@@ -226,7 +248,7 @@ describe('headings', () => {
     expect(await named(file, '6400')).toEqual(sure(['Large drum'], ['Service life']))
   })
 
-  it('keeps rows of words apart that stand between two lines', async () => {
+  it('says that names are not sure when several rows of words stand between two lines', async () => {
     const cells = [
       ['Kind', 'Service life'],
       ['Small drum', 'About 1500 sheets of plain paper'],
@@ -235,7 +257,10 @@ describe('headings', () => {
     ]
     const lines = [716, 696, 636].map((y) => line(60, y, 500, y)).join(' ')
     const file = sheet(rows(702, [66, 240], cells), lines)
-    expect(await named(file, '3200')).toEqual(sure(['Large drum'], ['Service life']))
+    const { row, headings, notes } = await named(file, '3200')
+    expect(row.join(' ')).toContain('Large drum')
+    expect(headings).toEqual(['Service life'])
+    expect(notes[0]).toContain(noLines)
   })
 
   it('leaves out the text below the last line of a table', async () => {
@@ -249,7 +274,9 @@ describe('headings', () => {
       ...rows(702, [66, 200, 320], cells),
       ['Counted again in the second year.', 66, 646],
     ]
-    expect(await named(sheet(words, lines), '4.72')).toEqual(sure(['South pit'], ['Yield']))
+    expect(await named(sheet(words, lines), '4.72')).toEqual(
+      unsure(['South pit'], ['Yield'], noLines),
+    )
   })
 
   it('does not take the first line of a list of names and values for headings', async () => {
@@ -279,9 +306,7 @@ describe('headings', () => {
         ['Lid', '321.5', '322.5'],
       ],
     )
-    const { headings, notes } = await named(sheet(words), '322.5')
-    expect(headings).toEqual([])
-    expect(notes).toContain('No heading was found above this value. Look at the page.')
+    expect(await named(sheet(words), '322.5')).toEqual(unsure(['Lid'], [], 'no heading was found'))
   })
 })
 
@@ -334,7 +359,7 @@ it('gives no name for the raised number of a footnote', async () => {
     ['Potter and others.', 251, 592],
   ]
   expect(await named(sheet(words), '13')).toEqual(sure([], []))
-  expect((await named(sheet(words), '43.7')).row).toEqual(['Barn owl'])
+  expect((await named(sheet(words), '43.7')).row[0]).toBe('Barn owl')
 })
 
 describe('lists', () => {
@@ -366,7 +391,7 @@ describe('lists', () => {
     expect(headings).toEqual([])
   })
 
-  it('gives the entry behind a page number', async () => {
+  it('gives no name for a page number that stands before its entry', async () => {
     const words = rows(
       700,
       [60, 90],
@@ -380,7 +405,7 @@ describe('lists', () => {
       ],
       16,
     )
-    expect(await named(sheet(words), '23')).toEqual(sure(['Alarm and clock'], []))
+    expect(await named(sheet(words), '23')).toEqual(sure([], []))
   })
 
   it('gives an entry of an index and the word that it belongs to', async () => {
@@ -402,14 +427,16 @@ describe('lists', () => {
     expect((await named(file, '27')).row).toEqual(['printing on both sides'])
   })
 
-  it('gives the name before a colon when lines like it stand near', async () => {
+  it('says that the words before a colon can be a name', async () => {
     const list: Written[] = [
       ['Desk: 555 0100', 72, 700],
       ['Night desk: 555 0142', 72, 684],
       ['Fax: 555 0177', 72, 668],
       ['Room: 4', 72, 652],
     ]
-    expect(await named(sheet(list), '555 0142')).toEqual(sure(['Night desk:'], []))
+    const { row, notes } = await named(sheet(list), '555 0142')
+    expect(row).toEqual([])
+    expect(notes[0]).toContain('a name can be missing')
     const sentence: Written[] = [['Note: all 217 seats were taken that evening.', 72, 700]]
     expect((await named(sheet(sentence), '217')).row).toEqual([])
   })

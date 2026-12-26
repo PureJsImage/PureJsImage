@@ -122,6 +122,10 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
   const isBetter = ({ doubts, headings }: TableParts) =>
     !gaps || (doubts.length <= gaps.doubts.length && headings.length >= gaps.headings.length)
   if (rows && isBetter(rows)) return rows
+  // The first line can stand below the headings. The rows are sure when both ways name them alike.
+  const nameOf = ({ label }: TableParts) => label.map(({ text }) => text).join(' ')
+  if (table && rows && !rows.headings.length && nameOf(rows) && nameOf(rows) === nameOf(table))
+    return withDoubts(table, true)
   // A list of contents has no headings, and a part of an index has only its letter.
   const isLetter = table?.headings.every(({ text }) => /^(?:\p{L}|\d+)$/u.test(text)) ?? true
   const entry = isLetter ? entryOf(look, place) : undefined
