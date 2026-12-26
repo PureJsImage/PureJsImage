@@ -10,7 +10,7 @@ export { photoGeometry } from './geometry.ts'
 
 // Do not forward arbitrary channel names, dataset paths, CRS text, or embedded labels.
 export function unitField(value: string | undefined) {
-  return value && /^[\p{L}\d%°Åµ⁰¹²³⁴⁻+*·^./()_-]{1,24}$/u.test(value) && !value.startsWith('/')
+  return value && /^[\p{L}\p{N}%°⁻+*·^./()_-]{1,24}$/u.test(value) && !value.startsWith('/')
     ? { unit: value }
     : {}
 }

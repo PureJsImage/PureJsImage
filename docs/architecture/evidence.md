@@ -68,14 +68,13 @@ Three conclusions follow.
       says 8. `inspect` and `convert` read the same file right.
 - [x] `inspect` left out the unit `cm⁻¹` of Raman files, because its list of allowed characters had `²` and `³` and not
       `¹`. The thermal radiance bands of Landsat lost their unit too. Both are given now.
-- [ ] The PDF skill explains `cite`.
+- [x] The PDF skill explains `cite`, on a local branch of the skills repository. It is published after the release.
 - [ ] Browser tests that fail now and then. On 26 December three different ones failed because a page was still empty or
       showed the file before: `jpegxl-workbench.pw.ts` in WebKit in the nightly run, `four-d-stem.pw.ts` in Firefox on
       `main`, and `measurement-verifier.spec.ts` in WebKit in the corpus. The Firefox test had passed on the same code
       before the merge. Find out whether the pages or the tests are too slow. Do not only raise the time limits.
-- [ ] One roadmap. `ROADMAP.md` keeps the direction and the open work. Finished plans are marked as finished at their top.
-      `PUREJSIMAGE_CORE_FORMAT_ROADMAP.md`, `integration-roadmap.md`, `purejsimage-scientific-roadmap.md` and
-      `scientific-dicom-roadmap.md` each lose what is done or move into it.
+- [x] One roadmap. [`ROADMAP.md`](../../ROADMAP.md) went from 808 to 201 lines after a check of 179 items against the code:
+      117 were done, 53 are open and 9 were dropped. Each older plan says at its top what became of it.
 
 ## 1. The file says what you can do with it
 
