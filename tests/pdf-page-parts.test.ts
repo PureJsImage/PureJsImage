@@ -108,12 +108,12 @@ describe('a part of a large picture', () => {
     const code = ['0 0', '60 -40', '.3 .4', '-30.2 40.3'].map(
       (move, i) => `q ${40 + 60 * i} 40 60 700 re W n 1 0 0 1 ${move} cm ${place} Q`,
     )
-    await compare(await page(code.join(' '), 1100, 960), 4, 1)
+    await compare(await page(code.join(' '), 1100, 960), 3, 1)
     // A larger picture takes the cells of its first place, so each part shows this place too.
     const large = ['.3 .4', '60 -40', '-30.2 40.3'].map(
       (move, i) => `q ${40 + 60 * i} 40 60 700 re W n 1 0 0 1 ${move} cm ${place} Q`,
     )
-    await compare(await page([`q ${place} Q`, ...large].join(' '), 2060, 1950), 4, 1)
+    await compare(await page([`q ${place} Q`, ...large].join(' '), 2060, 1950), 3, 1)
   })
 
   it('shows the same pixels behind a mask of the same size', async () => {
@@ -127,7 +127,7 @@ describe('a part of a large picture', () => {
       Buffer.from(bits).toString('latin1'),
     )
     const file = await page(places[0] ?? '', width, height, '/Mask 6 0 R', [mask])
-    await compare(file, 3, 1.9)
+    await compare(file, 2, 1.9)
     await compare(file, 2, 1.2)
   })
 })

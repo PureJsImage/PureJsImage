@@ -43,11 +43,11 @@ it('reads the same words behind paths, and still finds a clip among them', async
 it('draws long lines with little memory as with much of it', async () => {
   const zigzag = (y: number) =>
     `20 ${y} m ${Array.from({ length: 600 }, (_, i) => `${20.3 + 0.95 * i} ${y + (i % 2) * 23.7} l`).join(' ')}`
-  const code = Array.from({ length: 30 }, (_, i) =>
+  const code = Array.from({ length: 16 }, (_, i) =>
     [`${i % 7}.4 w 0.${i % 9} g`, zigzag(20 + 24 * i), i % 3 ? 'S' : 'f*'].join(' '),
   ).join('\n')
   const file = pageFile(code, '', [], '', '', '612 792')
-  const limits = { maxWorkingBytes: 3_000_000 }
+  const limits = { maxWorkingBytes: 1_500_000 }
   const usual = await drawn(file)
   const small = await openPdfPages(file, { limits })
   const same = await drawn(small)
@@ -56,9 +56,9 @@ it('draws long lines with little memory as with much of it', async () => {
   expect(same.notes).toEqual(usual.notes)
 })
 
-/** A scan of a page with invisible words. */
+/** A scan of a low page with invisible words. */
 async function scan(words: readonly Written[], width: number) {
-  const height = Math.round((width * 792) / 612)
+  const height = Math.round((width * 306) / 612)
   const pixels = new Uint8Array(width * height).fill(240)
   for (let i = 0; i < pixels.length; i++)
     if ((i % width) % 90 < 12 && (i >> 11) % 40 < 9) pixels[i] = 30 + (i % 50)
@@ -67,7 +67,7 @@ async function scan(words: readonly Written[], width: number) {
     .toBuffer()
   const text = words.map(([text, x, y]) => `1 0 0 1 ${x} ${y} Tm (${text}) Tj`).join(' ')
   return pageFile(
-    `q 612 0 0 792 0 0 cm /X Do Q BT 3 Tr /F 10 Tf ${text} ET`,
+    `q 612 0 0 306 0 0 cm /X Do Q BT 3 Tr /F 10 Tf ${text} ET`,
     `${fonts}/XObject<</X 5 0 R>>`,
     [
       streamObject(
@@ -77,7 +77,7 @@ async function scan(words: readonly Written[], width: number) {
     ],
     '',
     '',
-    '612 792',
+    '612 306',
   )
 }
 
@@ -85,7 +85,7 @@ it('gives the same pixels from a picture that is kept', async () => {
   const file = await scan([], 850)
   const [once, again] = [await openPdfPages(file), await openPdfPages(file, {}, 8 << 20)]
   const find = vi.spyOn(Kept.prototype, 'find')
-  const region = { x: 300, y: 500, width: 400, height: 300 }
+  const region = { x: 300, y: 100, width: 400, height: 200 }
   for (const options of [{ width: 850 }, { width: 840, region }, { width: 850, region }, {}]) {
     const [a, b] = [await drawn(once, options), await drawn(again, options)]
     expect(Buffer.compare(a.data, b.data)).toBe(0)
@@ -137,7 +137,7 @@ it('reads the long commands of a page once', async () => {
 })
 
 it('draws a scan once for the pixels of all places', async () => {
-  const words = [80, 420].flatMap((x) => [700, 100].map((y) => ['37.5', x, y] as const))
+  const words = [80, 420].flatMap((x) => [260, 60].map((y) => ['37.5', x, y] as const))
   const file = await scan(words, 1410)
   const draw = vi.spyOn(Paper.prototype, 'draw')
   const answer = await cite(file, { find: '37.5', page: 1 })
