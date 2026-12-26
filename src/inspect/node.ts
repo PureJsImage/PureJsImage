@@ -34,7 +34,8 @@ export async function inspect(
   checkOptions('inspect', address.options)
   const local = await localInput(address.file, address.options)
   const { inspect: inspectSource } = await import('./address.ts')
-  return inspectSource(local.input, local.options, discover)
+  const { operations } = await import('./operations.ts')
+  return inspectSource(local.input, local.options, discover, operations)
 }
 
 export type { ExtractResult, PointOptions, PointResult } from './native.ts'

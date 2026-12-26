@@ -33,5 +33,40 @@ export async function inspectCommand(
   signal: AbortSignal,
 ) {
   const { inspect } = await import('./node.ts')
-  return cliReport(await inspect(commandInput(path), await inspectionOptions(values, signal)))
+  const { commands, fileArgument } = await import('./commands.ts')
+  const input = commandInput(path)
+  const options = await inspectionOptions(values, signal)
+  const { isFolder } = await import('../blocks/many/folder.ts')
+  if (await isFolder(input)) {
+    const { quoted } = await import('./pdf-hint.ts')
+    const folder = quoted(fileArgument(path))
+    return {
+      schemaVersion: 1,
+      status: 'open',
+      format: 'folder',
+      can: [
+        {
+          name: 'scan',
+          about: 'List the files and datasets.',
+          command: `purejsimage scan ${folder}`,
+        },
+        {
+          name: 'copies',
+          about: 'Find matching pictures.',
+          command: `purejsimage copies ${folder}`,
+        },
+      ],
+    }
+  }
+  const report = cliReport(await inspect(input, options))
+  if (!report.can) return report
+  const can = commands(report.can, path)
+  // For a long photo path, print it only once.
+  if (
+    report.format === 'JPEG' &&
+    can.length === 2 &&
+    Buffer.byteLength(JSON.stringify({ can })) > 300
+  )
+    can.pop()
+  return { ...report, can }
 }

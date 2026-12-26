@@ -191,6 +191,8 @@ export interface InspectedLayers {
 }
 
 export interface Inspection {
+  /** Calls for this file. The caller supplies the input separately. */
+  readonly can?: readonly import('./operations.ts').Operation[]
   /** The plane chosen by an address with a channel or other position. */
   readonly selection?: import('./selection.ts').Selection
   readonly dng?: import('../scientific/formats/dng/header.ts').Dng['info']

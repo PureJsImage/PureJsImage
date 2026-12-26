@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import { inspect } from '../src/inspect/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 
 test('loads HTTP ranges only for a URL and reads a remote grid in a browser', async ({ page }) => {
@@ -55,6 +57,17 @@ test('loads HTTP ranges only for a URL and reads a remote grid in a browser', as
     await api.inspect(new Uint8Array(16))
   }, modulePath)
   expect(loaded.some((name) => name.startsWith('http-range-'))).toBe(false)
+  const map = await readFile('tests/fixtures/scientific-containers/raman.wdf')
+  const calls = await page.evaluate(
+    async ({ path, bytes }) => {
+      const api: typeof import('purejsimage/inspect') = await import(path)
+      return (await api.inspect(new File([Uint8Array.from(bytes)], 'private.wdf'))).can
+    },
+    { path: modulePath, bytes: Array.from(map) },
+  )
+  expect(calls).toEqual((await inspect(map)).can)
+  expect(calls?.[0]).toMatchObject({ name: 'peak-ratio', request: { unit: 'cm⁻¹' } })
+  expect(JSON.stringify(calls)).not.toContain('private')
   const result = await page.evaluate(async (path) => {
     const api: typeof import('purejsimage/inspect') = await import(path)
     const url = new URL('/sample.gsf?token=secret', location.href)

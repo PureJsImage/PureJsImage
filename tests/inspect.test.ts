@@ -51,6 +51,13 @@ describe('portable file inspection', () => {
     expect(JSON.stringify(report)).not.toContain('private')
     expect(await inspect(new Blob([Uint8Array.from(encoded)]), { reader: 'gsf' })).toEqual({
       ...report,
+      can: report.can?.map((op) =>
+        'options' in op
+          ? { ...op, options: { ...op.options, reader: 'gsf' } }
+          : 'program' in op
+            ? { ...op, program: { ...op.program, open: { reader: 'gsf' } } }
+            : op,
+      ),
       message: 'Use preview(file, { reader: "gsf" }) for a small picture.',
       next: ['preview', 'INPUT', '--reader', 'gsf', '--output', 'preview.png'],
     })

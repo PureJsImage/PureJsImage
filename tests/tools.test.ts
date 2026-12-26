@@ -112,8 +112,9 @@ describe('createTools', () => {
     const paper = await open('demo-data/app/copies/paper.pdf', 'paper.pdf')
     for (const file of [photo, paper]) {
       // The next step is a command of the whole package, so an app of its own does not name one.
-      const { next: _next, message: _message, reader, ...facts } = await inspect(file)
+      const { next: _next, can: _can, message: _message, reader, ...facts } = await inspect(file)
       const made = await createInspect(formats)(file)
+      expect(made.can).toBeUndefined()
       expect(made).toMatchObject(facts)
       expect(made.reader?.id).toBe(file === paper ? reader?.id : 'purejsimage/codecs/jpeg')
     }
@@ -348,7 +349,7 @@ for (const { paths, codecs, readers } of cases) {
           : {}
     const input = { file, ...choice }
     // The CLI suggestions are available only in the full library.
-    const { next: _next, message, ...facts } = await inspect(input)
+    const { next: _next, can: _can, message, ...facts } = await inspect(input)
     const { message: note, ...local } = await createInspect(formats)(input)
     expect(local).toEqual(facts)
     expect(local.status).toBe('open')

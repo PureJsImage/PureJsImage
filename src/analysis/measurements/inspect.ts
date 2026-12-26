@@ -132,6 +132,23 @@ function enviRefusal(document: ScientificDocument) {
   return null
 }
 
+export function peakProfile(document: ScientificDocument) {
+  const bcf = document.reader.id === bcfReaderDescriptor.id ? inspectBcf(document) : undefined
+  const envi = document.reader.id === enviReaderDescriptor.id
+  const map = document.datasets.find((d) => d.id === 'image')?.descriptor
+  const plane = map && map.capabilities.planeReads.kind !== 'none'
+  const reason = envi
+    ? enviRefusal(document)
+    : bcf
+      ? bcf.reason
+      : plane && map.axes.some((a) => a.id === 'shift' && a.unit)
+        ? null
+        : plane
+          ? 'The Raman map has no calibrated shift unit. Read counts by channel index.'
+          : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
+  return { bcf, envi, reason, datasetId: envi ? 'raster' : bcf ? 'map/0' : 'image' }
+}
+
 export function inspectDocument(
   document: ScientificDocument,
   sourceBytes: number,
@@ -140,18 +157,7 @@ export function inspectDocument(
   verbose: boolean,
 ): MeasurementInspection {
   const datasets = document.datasets.map((d) => describeDataset(d, verbose))
-  const bcf = document.reader.id === bcfReaderDescriptor.id ? inspectBcf(document) : undefined
-  const envi = document.reader.id === enviReaderDescriptor.id
-  const map = datasets.find((d) => d.id === 'image')
-  const reason = envi
-    ? enviRefusal(document)
-    : bcf
-      ? bcf.reason
-      : map?.rawReads.includes('plane') && map.axes.some((a) => a.id === 'shift' && a.unit)
-        ? null
-        : map?.rawReads.includes('plane')
-          ? 'The Raman map has no calibrated shift unit. Read counts by channel index.'
-          : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
+  const { bcf, envi, datasetId, reason } = peakProfile(document)
   const inspection: MeasurementInspection = Object.freeze({
     schemaVersion: 1,
     reader: document.reader,
@@ -159,7 +165,7 @@ export function inspectDocument(
     operations: Object.freeze([
       Object.freeze({
         operation: 'peak-ratio' as const,
-        datasetId: envi ? 'raster' : bcf ? 'map/0' : 'image',
+        datasetId,
         available: reason === null,
         reason,
       }),

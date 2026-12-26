@@ -19,21 +19,18 @@ export interface Pictures {
 }
 
 /** The picture that the caller chose. */
-export function pictureAt(photo: Photo, dataset = 0): Photo {
+export function pictureAt(photo: Photo, dataset = 0): Photo & Pick<Picture, 'role'> {
   if (!dataset) return photo
-  const { pictures } = photo.metadata
-  if (!pictures && photo.codec[sourceFacts]?.pageSizes && (photo.metadata.frames ?? 1) > 1)
-    throw invalidInput(
-      `Choose a page with "frame" from 0 to ${(photo.metadata.frames ?? 1) - 1}. Leave out "dataset".`,
-    )
-  if (!pictures)
+  const { pictures, frames = 1 } = photo.metadata
+  if (!pictures) {
+    if (photo.codec[sourceFacts]?.pageSizes && frames > 1)
+      throw invalidInput(`Choose a page with "frame" from 0 to ${frames - 1}. Leave out "dataset".`)
     throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
-  if (dataset >= pictures.count && pictures.layers)
-    throw invalidInput(
-      `This drawing has no picture at "dataset" ${dataset}. Use 0 to ${pictures.count - 1}. Read the layers from inspect(file) to find their numbers.`,
-    )
-  if (dataset >= pictures.count)
-    throw invalidInput(`"dataset" is ${dataset}. Use 0 to ${pictures.count - 1}.`)
+  }
+  if (dataset >= pictures.count) {
+    const hint = pictures.layers ? ' See (await inspect(file)).layers for layer numbers.' : ''
+    throw invalidInput(`"dataset" is ${dataset}. Use 0 to ${pictures.count - 1}.${hint}`)
+  }
   return { kind: 'image', ...pictures.open(dataset) }
 }
 
@@ -66,11 +63,7 @@ export async function describePictures(
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
     const picture = pictureAt(photo, index)
-    const role = index
-      ? pictures.open(index).role
-      : pictureIssue(photo, limits)
-        ? undefined
-        : 'main'
+    const role = index ? picture.role : pictureIssue(photo, limits) ? undefined : 'main'
     const [entry] = describe(picture).datasets
     if (entry) datasets.push({ ...entry, index, ...(role ? { role } : {}) })
   }
