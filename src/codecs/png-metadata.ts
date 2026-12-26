@@ -85,13 +85,8 @@ const checkProfileSize = (bytes: number) => {
 }
 
 const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
-  let separator = -1
-  for (let index = 0; index < Math.min(data.byteLength, 80); index += 1) {
-    if (data[index] === 0) {
-      separator = index
-      break
-    }
-  }
+  // PNG allows at most 79 bytes before the profile name's NUL terminator.
+  const separator = data.subarray(0, 80).indexOf(0)
   if (separator < 1 || separator + 2 > data.byteLength) {
     throw invalidInput('PNG iCCP is invalid')
   }
@@ -141,7 +136,7 @@ type PngEffectiveColorSignal =
   | { readonly kind: 'gamma'; readonly encoded: number }
   | { readonly kind: 'unspecified' }
 
-const parseCicp = (data: Uint8Array): PngCicp => {
+const parseCicp = (data: Uint8Array): PngCicp | undefined => {
   if (data.byteLength !== 4) throw invalidInput('PNG cICP chunk must contain four bytes')
   const primaries = data[0] ?? 0
   const transfer = data[1] ?? 0
@@ -151,6 +146,9 @@ const parseCicp = (data: Uint8Array): PngCicp => {
   if (fullRange !== 0 && fullRange !== 1) {
     throw invalidInput('PNG cICP full-range flag must be zero or one')
   }
+  // H.273 value 2 means unspecified. A full-range chunk with both fields unspecified
+  // leaves color signaling to the other chunks.
+  if (primaries === 2 && transfer === 2 && fullRange === 1) return undefined
   return [primaries, transfer, matrix, fullRange]
 }
 
@@ -427,8 +425,15 @@ export const parsePng = async (
         MAX_ICC_PROFILE_BYTES,
         'PNG iCCP',
       )
-      validatedProfile(profile)
-      if (ascii(profile, 16, 4) === (rawColorType & 2 ? 'RGB ' : 'GRAY')) iccProfile = profile
+      if (ascii(profile, 16, 4) === (rawColorType & 2 ? 'RGB ' : 'GRAY')) {
+        // Transform parsing checks the tag contents too. Only retain the profile on success.
+        if (cicp) validatedProfile(profile)
+        else if (rawColorType & 2)
+          colorTransform = ownRgbIccTransform(parseRgbIccTransform(profile))
+        else if (hasAlpha) colorTransform = parseGrayIccAsRgbTransform(profile)
+        else grayTransform = parseGrayIccTransform(profile)
+        iccProfile = profile
+      }
     } catch (error) {
       if (
         !(error instanceof ImageError) ||
@@ -437,27 +442,19 @@ export const parsePng = async (
         throw error
     }
   }
-  // H.273 value 2 means unspecified. A full-range cICP with unspecified primaries and transfer
-  // signals nothing, so the other chunks apply; partly specified values keep their explicit checks.
-  const signaledCicp = cicp && !(cicp[0] === 2 && cicp[1] === 2 && cicp[3] === 1) ? cicp : undefined
   // 16-bit samples keep their gAMA value for PNG output.
   const srgbGamma =
     bitDepth < 16 && chromaticities === undefined && gamma !== undefined && isSrgbGamma(gamma)
   const colorSignal = effectivePngColorSignal(
-    signaledCicp,
+    cicp,
     iccProfile,
     srgbIntent ?? (srgbGamma ? 0 : undefined),
     chromaticities,
     encodedGamma,
   )
-  if (signaledCicp) {
-    colorTransform = cicpColorTransform(signaledCicp, rawColorType)
-  } else if (iccProfile) {
-    if (rawColorType & 2) colorTransform = ownRgbIccTransform(parseRgbIccTransform(iccProfile))
-    // Gray with alpha or tRNS decodes to RGBA with equal color samples.
-    else if (hasAlpha) colorTransform = parseGrayIccAsRgbTransform(iccProfile)
-    else grayTransform = parseGrayIccTransform(iccProfile)
-  } else if (srgbIntent === undefined && !srgbGamma && gamma !== undefined) {
+  if (cicp) {
+    colorTransform = cicpColorTransform(cicp, rawColorType)
+  } else if (!iccProfile && srgbIntent === undefined && !srgbGamma && gamma !== undefined) {
     if (rawColorType === 0 && !hasAlpha) {
       grayTransform = createPngGrayTransform(gamma)
     } else {

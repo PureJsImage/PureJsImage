@@ -904,6 +904,26 @@ describe('PNG pixel pipeline', () => {
     )
   })
 
+  it('falls back to gamma and drops an ICC profile with damaged curve data', async () => {
+    const gamma = pngChunk('gAMA', Uint8Array.of(0, 1, 134, 160))
+    for (const type of [0, 2, 4] as const) {
+      const profile = Buffer.from(type === 2 ? adobeRgbProfile() : grayGammaProfile('XYZ ', 2))
+      // Keep the header and tag table valid, but declare more samples than the curve holds.
+      profile.writeUInt32BE(1000, profile.indexOf('curv') + 8)
+      const icc = pngChunk(
+        'iCCP',
+        Buffer.concat([Buffer.from('profile\0\0'), deflateSync(profile)]),
+      )
+      const row = Uint8Array.of(0, 100, 120, 140).slice(0, type === 0 ? 2 : type === 4 ? 3 : 4)
+      const file = (chunks: Buffer[]) => specializedPng(1, 1, 8, type, row, undefined, chunks)
+      const reference = await (await Image.open(file([gamma]))).toRaw()
+      const image = await Image.open(file([gamma, icc]))
+      expect((await image.metadata()).colorProfile).toBeUndefined()
+      expect((await image.toRaw()).data).toEqual(reference.data)
+      expect((await image.keepIcc().png().toBuffer()).includes(Buffer.from('iCCP'))).toBe(false)
+    }
+  })
+
   it('ignores corrupt ICC data and color-manages common full-range cICP signaling', async () => {
     const corruptIcc = [
       Buffer.from([1, 2, 3]),

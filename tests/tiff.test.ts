@@ -5,6 +5,7 @@ import { fromArrayBuffer as openGeoTiffOracle } from 'geotiff'
 import jpeg from 'jpeg-js'
 import * as Lerc from 'lerc'
 import { PNG } from 'pngjs'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { openImage } from '../src/blocks/node.ts'
 import type { DecodeRequest, DecoderOptions, ImageCodec } from '../src/codec.ts'
@@ -37,6 +38,7 @@ import {
   channelSwappingRgbProfile,
   constantGrayCmykProfile,
   grayGammaProfile,
+  proPhotoRgbProfile,
 } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
 import { baselineJpegFixtures } from './jpeg-compatibility-fixtures.ts'
@@ -1084,6 +1086,52 @@ describe('TIFF codec', () => {
       await Image.open(file([8], samples, {}, channelSwappingRgbProfile()))
     ).toRaw()
     expect([...other.data]).toEqual([...samples])
+  })
+
+  it('matches the profile to stored gray samples even when JPEG expands them to RGB', async () => {
+    const file = (iccProfile?: Uint8Array) =>
+      tiffFixture({
+        width: 17,
+        height: 13,
+        bitsPerSample: [8],
+        compression: 7,
+        photometric: 1,
+        strips: [Buffer.from(baselineJpegFixtures.grayscale, 'base64')],
+        ...(iccProfile && { iccProfile }),
+      })
+    const reference = await decodeDirect(file())
+    for (const profile of [proPhotoRgbProfile(), constantGrayCmykProfile()]) {
+      expect((await decodeDirect(file(profile))).data).toEqual(reference.data)
+    }
+    expect((await decodeDirect(file(grayGammaProfile('XYZ ', 2)))).data).not.toEqual(reference.data)
+  })
+
+  it('fills sparse float16 strips with binary16 nodata in either byte order', async () => {
+    for (const littleEndian of [true, false]) {
+      for (const [text, bits] of [
+        ['1', 0x3c00],
+        ['-2.5', 0xc100],
+        ['nan', 0x7e00],
+      ] as const) {
+        const input = tiffFixture({
+          width: 2,
+          height: 1,
+          littleEndian,
+          bitsPerSample: [16],
+          compression: 1,
+          photometric: 1,
+          strips: [new Uint8Array()],
+          extraEntries: [
+            { tag: 339, type: 3, values: [3] },
+            { tag: 42113, type: 2, values: [...Buffer.from(text), 0] },
+          ],
+        })
+        setClassicTiffLongEntry(input, 273, 1, 0)
+        const decoded = await decodeDirect(input)
+        expect(decoded.format).toBe('grayf16')
+        expect([...decoded.data]).toEqual([bits >> 8, bits & 255, bits >> 8, bits & 255])
+      }
+    }
   })
 
   it('rejects corrupt and non-UNDEFINED TIFF ICC profile tags', async () => {
@@ -2213,7 +2261,7 @@ describe('TIFF codec', () => {
     const plain = new Uint8Array(adobe.byteLength - 16)
     plain.set(adobe.subarray(0, 2))
     plain.set(adobe.subarray(18), 2)
-    const inks = await decodeTiffJpegRaster(plain, 32, 24, 4)
+    const inks = await decodeTiffJpegRaster(plain, 32, 24, 4, defaultImageLimits)
     const expected = Array.from({ length: 32 * 24 * 3 }, (_, index) => {
       const pixel = Math.floor(index / 3) * 4
       return Math.round(
@@ -2243,6 +2291,63 @@ describe('TIFF codec', () => {
       }),
     )
     expect(profiled.data.every((value) => value >= 187 && value <= 189)).toBe(true)
+  })
+
+  it('keeps black separate when applying a TIFF profile to Adobe YCCK', async () => {
+    const strip = Buffer.from(baselineJpegFixtures.ycck, 'base64')
+    const inks = await sharp(strip)
+      .pipelineColourspace('cmyk')
+      .toColourspace('cmyk')
+      .raw()
+      .toBuffer()
+    // Make the fixture's 2x2x2x2 lookup table darken only with black ink.
+    const profile = constantGrayCmykProfile()
+    const table =
+      new DataView(profile.buffer, profile.byteOffset, profile.length).getUint32(136) + 52 + 16
+    for (let corner = 1; corner < 16; corner += 2)
+      profile.fill(0, table + corner * 6, table + (corner + 1) * 6)
+    const decode = (compression: number, data: Uint8Array) =>
+      decodeDirect(
+        tiffFixture({
+          width: 32,
+          height: 24,
+          bitsPerSample: [8, 8, 8, 8],
+          compression,
+          photometric: 5,
+          iccProfile: profile,
+          strips: [data],
+        }),
+      )
+    const expected = await decode(1, inks)
+    expect(new Set(expected.data).size).toBeGreaterThan(1)
+    expect((await decode(7, strip)).data).toEqual(expected.data)
+  })
+
+  it('reads progressive CMYK JPEG strips with and without APP14 like baseline strips', async () => {
+    const encode = (progressive: boolean) =>
+      sharp(Buffer.from(baselineJpegFixtures.cmyk, 'base64'))
+        .pipelineColourspace('cmyk')
+        .toColourspace('cmyk')
+        .jpeg({ progressive })
+        .toBuffer()
+    const decode = (strip: Uint8Array) =>
+      decodeDirect(
+        tiffFixture({
+          width: 32,
+          height: 24,
+          bitsPerSample: [8, 8, 8, 8],
+          compression: 7,
+          photometric: 5,
+          strips: [strip],
+        }),
+      )
+    const baseline = await decode(await encode(false))
+    const progressive = await encode(true)
+    expect(progressive.includes(Buffer.from([0xff, 0xc2]))).toBe(true)
+    expect(progressive.subarray(6, 11).toString()).toBe('Adobe')
+    const plain = Buffer.concat([progressive.subarray(0, 2), progressive.subarray(18)])
+    for (const strip of [progressive, plain])
+      expect((await decode(strip)).data).toEqual(baseline.data)
   })
 
   it('preserves unsigned 24-bit and 32-bit RGB with native Predictor 2 reversal', async () => {

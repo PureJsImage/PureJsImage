@@ -22,7 +22,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../errors.ts'
-import { halfFloat } from '../float16.ts'
+import { floatToHalf, halfFloat } from '../float16.ts'
 import {
   type ImageLimits,
   resolveDeclaredLimits,
@@ -2014,10 +2014,11 @@ const describeTiffIfd = async (
       )
     }
     iccProfile = Uint8Array.from(await undefinedEntryBytes(source, iccEntry, littleEndian, 34675))
-    grayProfile =
-      (photometric === photometricWhiteIsZero || photometric === photometricBlackIsZero) &&
-      String.fromCharCode(...iccProfile.subarray(16, 20)) === 'GRAY'
-    if (
+    if (photometric === photometricWhiteIsZero || photometric === photometricBlackIsZero) {
+      // A JPEG decoder can expand gray to RGB, but the profile describes the stored samples.
+      grayProfile = String.fromCharCode(...iccProfile.subarray(16, 20)) === 'GRAY'
+      if (!grayProfile) iccProfile = undefined
+    } else if (
       photometric === photometricSeparated &&
       (!jpegCompression || compression === compressionJpeg)
     ) {
@@ -2030,18 +2031,15 @@ const describeTiffIfd = async (
     } else if (
       photometric === photometricRgb ||
       photometric === photometricPalette ||
-      (jpegCompression && !grayProfile)
+      jpegCompression
     ) {
       colorTransform = parseRgbIccTransform(iccProfile)
     } else if (photometric === photometricCieLab) {
       throw unsupportedOperation('TIFF CIELab ICC transforms are not implemented')
-    } else if (photometric !== photometricWhiteIsZero && photometric !== photometricBlackIsZero) {
+    } else {
       throw unsupportedOperation(
         'TIFF ICC color management is not implemented for this color space',
       )
-    } else if (!grayProfile) {
-      // An RGB or CMYK profile says nothing about gray samples. Other readers skip it too.
-      iccProfile = undefined
     }
   }
   const jpegTablesEntry =
@@ -2966,6 +2964,7 @@ const missingSegment = (
   const sample = new DataView(new ArrayBuffer(8))
   if (format === sampleFormatFloat) {
     if (bits === 64) sample.setFloat64(0, value, littleEndian)
+    else if (bits === 16) sample.setUint16(0, floatToHalf(value), littleEndian)
     else sample.setFloat32(0, value, littleEndian)
   } else if (Number.isFinite(value)) {
     const low = format === sampleFormatSigned ? -(1n << BigInt(bits - 1)) : 0n
@@ -3143,52 +3142,50 @@ const decodeSegment = async (
 const hasJpegBoundary = (data: Uint8Array, first: number, second: number): boolean =>
   data[0] === first && data[1] === second
 
-const jpegEntropyData = (data: Uint8Array): Uint8Array | undefined => {
-  if (!hasJpegBoundary(data, 0xff, 0xd8)) return undefined
-  let offset = 2
-  while (offset + 1 < data.byteLength) {
-    if (data[offset] !== 0xff) throw invalidInput('TIFF JPEG interchange marker is invalid')
-    while (data[offset] === 0xff) offset += 1
-    const marker = data[offset]
-    offset += 1
-    if (marker === undefined || marker === 0xd9) return undefined
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
-    const high = data[offset]
-    const low = data[offset + 1]
-    if (high === undefined || low === undefined) {
-      throw truncatedInput('TIFF JPEG interchange marker is truncated')
-    }
-    const length = (high << 8) | low
-    if (length < 2 || offset + length > data.byteLength) {
-      throw truncatedInput('TIFF JPEG interchange marker is truncated')
-    }
-    offset += length
-    if (marker === 0xda) {
-      const end =
-        data[data.byteLength - 2] === 0xff && data[data.byteLength - 1] === 0xd9
-          ? data.byteLength - 2
-          : data.byteLength
-      return data.subarray(offset, end)
-    }
-  }
-  return undefined
+const jpegMarkerEnd = (data: Uint8Array, offset: number): number => {
+  const length = uint16(data, offset, false)
+  const end = offset + length
+  if (length < 2 || end > data.length) throw truncatedInput('TIFF JPEG marker is truncated')
+  return end
 }
 
-const oldJpegStripEntropy = (data: Uint8Array): Uint8Array => {
-  if (!hasJpegBoundary(data, 0xff, 0xda)) return data
-  const high = data[2]
-  const low = data[3]
-  if (high === undefined || low === undefined) {
-    throw truncatedInput('TIFF old-style JPEG scan header is truncated')
+/** Both modern JPEG strips and old interchange streams can carry a header. */
+const jpegHeader = (data: Uint8Array) => {
+  let transform: number | undefined
+  let entropy: Uint8Array | undefined
+  if (hasJpegBoundary(data, 0xff, 0xd8)) {
+    let offset = 2
+    while (offset < data.length) {
+      if (data[offset] !== 0xff) throw invalidInput('TIFF JPEG interchange marker is invalid')
+      while (data[offset] === 0xff) offset++
+      const marker = data[offset++]
+      if (marker === undefined || marker === 0xd9) break
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
+      const end = jpegMarkerEnd(data, offset)
+      if (marker === 0xda) {
+        const eoi = data.at(-2) === 0xff && data.at(-1) === 0xd9
+        entropy = data.subarray(end, eoi ? -2 : undefined)
+        break
+      }
+      if (
+        marker === 0xee &&
+        end - offset >= 14 &&
+        String.fromCharCode(...data.subarray(offset + 2, offset + 8)) === 'Adobe\0'
+      )
+        transform = offset + 13
+      offset = end
+    }
   }
-  const length = (high << 8) | low
-  if (length < 2 || length + 2 > data.byteLength) {
-    throw truncatedInput('TIFF old-style JPEG scan header is truncated')
-  }
-  return data.subarray(length + 2)
+  return { transform, entropy }
 }
 
-const jpegWithTables = (tables: Uint8Array, segment: Uint8Array): Uint8Array => {
+const oldJpegStripEntropy = (data: Uint8Array): Uint8Array =>
+  hasJpegBoundary(data, 0xff, 0xda) ? data.subarray(jpegMarkerEnd(data, 2)) : data
+
+const jpegWithTables = (tables: Uint8Array | undefined, segment: Uint8Array): Uint8Array => {
+  if (!hasJpegBoundary(segment, 0xff, 0xd8))
+    throw invalidInput('TIFF JPEG segment is missing its SOI marker')
+  if (!tables) return segment
   if (
     !hasJpegBoundary(tables, 0xff, 0xd8) ||
     tables[tables.byteLength - 2] !== 0xff ||
@@ -3196,58 +3193,14 @@ const jpegWithTables = (tables: Uint8Array, segment: Uint8Array): Uint8Array => 
   ) {
     throw invalidInput('TIFF JPEGTables must be bounded by SOI and EOI markers')
   }
-  if (!hasJpegBoundary(segment, 0xff, 0xd8)) {
-    throw invalidInput('TIFF JPEG segment is missing its SOI marker')
-  }
   const output = new Uint8Array(tables.byteLength + segment.byteLength - 4)
   output.set(tables.subarray(0, tables.byteLength - 2))
   output.set(segment.subarray(2), tables.byteLength - 2)
   return output
 }
 
-const jpegAdobeTransformOffset = (input: Uint8Array): number | undefined => {
-  if (!hasJpegBoundary(input, 0xff, 0xd8)) {
-    throw invalidInput('TIFF JPEG segment is missing its SOI marker')
-  }
-
-  let offset = 2
-  let adobeTransformOffset: number | undefined
-  while (offset < input.byteLength) {
-    while (input[offset] === 0xff) offset += 1
-    const marker = input[offset]
-    if (marker === undefined || marker === 0xda || marker === 0xd9) break
-    offset += 1
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue
-    const high = input[offset]
-    const low = input[offset + 1]
-    if (high === undefined || low === undefined) {
-      throw truncatedInput('TIFF JPEG marker is truncated')
-    }
-    const length = (high << 8) | low
-    const start = offset + 2
-    const end = offset + length
-    if (length < 2 || end > input.byteLength) {
-      throw truncatedInput('TIFF JPEG marker is truncated')
-    }
-    if (
-      marker === 0xee &&
-      end - start >= 12 &&
-      input[start] === 0x41 &&
-      input[start + 1] === 0x64 &&
-      input[start + 2] === 0x6f &&
-      input[start + 3] === 0x62 &&
-      input[start + 4] === 0x65 &&
-      input[start + 5] === 0
-    ) {
-      adobeTransformOffset = start + 11
-    }
-    offset = end
-  }
-  return adobeTransformOffset
-}
-
 const jpegWithAdobeRgbTransform = (input: Uint8Array): Uint8Array => {
-  const adobeTransformOffset = jpegAdobeTransformOffset(input)
+  const adobeTransformOffset = jpegHeader(input).transform
   if (adobeTransformOffset !== undefined) {
     const output = Uint8Array.from(input)
     output[adobeTransformOffset] = 0
@@ -3414,17 +3367,16 @@ const decodeJpegSegment = async (
   ) {
     const interchangeEntropy =
       description.segments.length === 1 && description.jpegInterchange
-        ? jpegEntropyData(description.jpegInterchange)
+        ? jpegHeader(description.jpegInterchange).entropy
         : undefined
     encoded = oldJpegStream(description, oldJpegStripEntropy(interchangeEntropy ?? encoded), rows)
   } else if (!hasJpegBoundary(encoded, 0xff, 0xd8) && description.jpegInterchange) {
     encoded = description.jpegInterchange
   }
-  if (description.compression === compressionJpeg && description.jpegTables) {
-    encoded = jpegWithTables(description.jpegTables, encoded)
-  } else if (!hasJpegBoundary(encoded, 0xff, 0xd8)) {
-    throw invalidInput('TIFF JPEG segment is missing its SOI marker')
-  }
+  encoded = jpegWithTables(
+    description.compression === compressionJpeg ? description.jpegTables : undefined,
+    encoded,
+  )
   if (description.photometric === photometricRgb) {
     // TIFF's PhotometricInterpretation is authoritative for JPEG component semantics.
     encoded = jpegWithAdobeRgbTransform(encoded)
@@ -3451,28 +3403,20 @@ const decodeJpegRasterSegment = async (
     description.segmentWidth * rows * description.samplesPerPixel,
   )
   if (missing) return missing
-  let encoded = await readEncodedSegment(source, description, limits, physicalSegment)
-  if (description.jpegTables) {
-    encoded = jpegWithTables(description.jpegTables, encoded)
-  } else if (!hasJpegBoundary(encoded, 0xff, 0xd8)) {
-    throw invalidInput('TIFF JPEG segment is missing its SOI marker')
-  }
-  if (jpegCmykSamples(description)) {
-    const transformOffset = jpegAdobeTransformOffset(encoded)
-    if (transformOffset !== undefined && encoded[transformOffset] === 2) {
-      // YCCK is only defined by the marker. Its RGB result equals inks without black.
-      const rgb = await decodeJpegSegment(source, description, limits, physicalSegment, rows)
-      const inks = new Uint8Array(description.segmentWidth * rows * 4)
-      for (let pixel = 0; pixel < description.segmentWidth * rows; pixel += 1) {
-        for (let ink = 0; ink < 3; ink += 1) {
-          inks[pixel * 4 + ink] = 255 - (rgb[pixel * 3 + ink] ?? 0)
-        }
-      }
-      return inks
-    }
-  }
+  const encoded = jpegWithTables(
+    description.jpegTables,
+    await readEncodedSegment(source, description, limits, physicalSegment),
+  )
+  const transform = jpegCmykSamples(description) ? jpegHeader(encoded).transform : undefined
   const { decodeTiffJpegRaster } = await import('./tiff-jpeg-raster.ts')
-  return decodeTiffJpegRaster(encoded, description.segmentWidth, rows, description.samplesPerPixel)
+  return decodeTiffJpegRaster(
+    encoded,
+    description.segmentWidth,
+    rows,
+    description.samplesPerPixel,
+    limits,
+    transform !== undefined && encoded[transform] === 2,
+  )
 }
 
 const decodeJpeg2000Segment = async (
