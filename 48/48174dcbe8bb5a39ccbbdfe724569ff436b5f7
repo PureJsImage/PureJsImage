@@ -1,0 +1,26 @@
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_d6180ebd9433da 1-310
+  s_d4ca00bc3d30aa::t_a9af491666cc04 311
+ROADMAP.md
+  s_d4ca00bc3d30aa::t_b86a0bef821497 482-484,512-514
+docs/architecture/cite-and-agents.md
+  s_d4ca00bc3d30aa::t_c356bd5e6a3326 3
+docs/architecture/find-compare-read.md
+  s_d4ca00bc3d30aa::t_63e2a55e30562a 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4848174dcbe8bb5a39ccbbdfe724569ff436b5f7",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
