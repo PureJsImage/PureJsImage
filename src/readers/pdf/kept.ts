@@ -1,22 +1,20 @@
-import type { Dict, Stream, Value } from './syntax.ts'
+import type { Stream } from './syntax.ts'
 
 interface Entry {
-  readonly resources: Dict
-  readonly space: Value | undefined
-  readonly scale: number
-  readonly pixels: Uint8Array
+  readonly bytes: Uint8Array
+  readonly key: readonly unknown[]
 }
 
-/** Smaller pictures are quick to read again. */
+/** Smaller data is quick to read again. */
 const leastBytes = 1 << 20
 
 /**
- * The colors of large JPEG and JPEG 2000 pictures, for the next drawing of the same page. A citation
- * draws a scan at three sizes, and most of that time goes into decoding.
+ * Decoded streams of a file, for the next time that the same page is read or drawn. The memory has a
+ * fixed limit, and the oldest ones make room for others. `key` holds all else that they depend on.
  */
-export class KeptPictures {
+export class Kept {
   readonly #most: number
-  /** Each picture by its place in the file. */
+  /** Each one by its place in the file. */
   readonly #entries = new Map<number, Entry>()
   #used = 0
 
@@ -24,40 +22,35 @@ export class KeptPictures {
     this.#most = most
   }
 
-  find({ start, dict }: Stream, resources: Dict, scale: number): Uint8Array | undefined {
+  find({ start }: Stream, ...key: readonly unknown[]): Uint8Array | undefined {
     const entry = this.#entries.get(start)
-    const same =
-      entry?.resources === resources &&
-      entry.space === dict.get('ColorSpace') &&
-      entry.scale === scale
-    return same ? entry.pixels : undefined
+    return entry?.key.every((value, i) => value === key[i]) ? entry.bytes : undefined
   }
 
-  /** Memory for a picture that is read now, if it is worth it. Older pictures make room for it. */
-  claim({ inline, start }: Stream, bytes: number): Uint8Array | undefined {
-    if (inline || bytes < leastBytes || bytes > this.#most) return
+  /** Whether data of this size is worth it and fits. Then there is room for it. */
+  claim({ inline, start }: Stream, size: number): boolean {
+    if (inline || size < leastBytes || size > this.#most) return false
     this.#drop(start)
     for (const [other] of this.#entries) {
-      if (this.#used + bytes <= this.#most) break
+      if (this.#used + size <= this.#most) break
       this.#drop(other)
     }
-    return new Uint8Array(bytes)
+    return true
   }
 
-  add({ start, dict }: Stream, resources: Dict, scale: number, pixels: Uint8Array) {
+  add({ start }: Stream, bytes: Uint8Array, ...key: readonly unknown[]) {
     this.#drop(start)
-    this.#entries.set(start, { resources, space: dict.get('ColorSpace'), scale, pixels })
-    this.#used += pixels.length
+    this.#entries.set(start, { bytes, key })
+    this.#used += bytes.length
   }
 
-  /** What was read from damaged data needs its warning again. */
   clear() {
     this.#entries.clear()
     this.#used = 0
   }
 
   #drop(start: number) {
-    this.#used -= this.#entries.get(start)?.pixels.length ?? 0
+    this.#used -= this.#entries.get(start)?.bytes.length ?? 0
     this.#entries.delete(start)
   }
 }

@@ -96,7 +96,8 @@ export function pictures(file: File, room: Room) {
       const [loaded, damage] = await file.damages(() =>
         loadPicture(file, source, resources, fit, room),
       )
-      if (damage.length) file.kept?.clear()
+      // What comes from damaged data needs its warning again.
+      if (damage.length) file.kept?.pictures.clear()
       return { ...loaded, ...(damage.length && { damage }) }
     }
     const first = parts.get(size)

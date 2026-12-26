@@ -608,10 +608,7 @@ export async function program(
         lex.skip()
         while (lex.p >= lex.b.length && index < sources.length) {
           const obj = sources[index++] ?? bad()
-          lex = new Lexer(
-            await commands((max) => file.data(obj, false, undefined, max, {})),
-            budget,
-          )
+          lex = new Lexer(await commands((max) => file.program(obj, max)), budget)
           lex.room = mostOperands
           lex.skip()
           slowly = 0

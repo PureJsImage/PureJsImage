@@ -1,10 +1,11 @@
+import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cite, openCitation } from '../src/cite/node.ts'
 import { Paper } from '../src/cite/paper.ts'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
-import { KeptPictures } from '../src/readers/pdf/kept.ts'
+import { Kept } from '../src/readers/pdf/kept.ts'
 import { sheet, type Written } from './helpers/cite.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
@@ -83,7 +84,7 @@ async function scan(words: readonly Written[], width: number) {
 it('gives the same pixels from a picture that is kept', async () => {
   const file = await scan([], 850)
   const [once, again] = [await openPdfPages(file), await openPdfPages(file, {}, 8 << 20)]
-  const find = vi.spyOn(KeptPictures.prototype, 'find')
+  const find = vi.spyOn(Kept.prototype, 'find')
   const region = { x: 300, y: 500, width: 400, height: 300 }
   for (const options of [{ width: 850 }, { width: 840, region }, { width: 850, region }, {}]) {
     const [a, b] = [await drawn(once, options), await drawn(again, options)]
@@ -95,27 +96,44 @@ it('gives the same pixels from a picture that is kept', async () => {
   again.close()
 })
 
-it('keeps no more pictures than its memory holds', () => {
-  const resources = new Map()
+it('keeps no more than its memory holds', () => {
+  const resources = {}
   const stream = (start: number) => ({ dict: new Map(), start, length: 0, id: start, gen: 0 })
-  const kept = new KeptPictures(5 << 20)
-  const keep = (start: number, bytes: number) => {
-    const memory = kept.claim(stream(start), bytes)
-    if (memory) kept.add(stream(start), resources, 1, memory)
-    return memory?.length
+  const kept = new Kept(5 << 20)
+  const keep = (start: number, size: number) => {
+    const fits = kept.claim(stream(start), size)
+    if (fits) kept.add(stream(start), new Uint8Array(size), resources, 1)
+    return fits
   }
-  expect(keep(1, 2 << 20)).toBe(2 << 20)
-  expect(keep(2, 2 << 20)).toBe(2 << 20)
-  expect([keep(3, 1000), keep(4, 6 << 20)]).toEqual([undefined, undefined])
+  expect([keep(1, 2 << 20), keep(2, 2 << 20)]).toEqual([true, true])
+  expect([keep(3, 1000), keep(4, 6 << 20)]).toEqual([false, false])
   const known = () => [1, 2, 5].filter((start) => kept.find(stream(start), resources, 1))
   expect(known()).toEqual([1, 2])
   keep(5, 3 << 20)
   expect(known()).toEqual([2, 5])
   // Another size or other resources can give other colors.
   expect(kept.find(stream(2), resources, 2)).toBeUndefined()
-  expect(kept.find(stream(2), new Map(), 1)).toBeUndefined()
+  expect(kept.find(stream(2), {}, 1)).toBeUndefined()
   kept.clear()
   expect(known()).toEqual([])
+})
+
+it('reads the long commands of a page once', async () => {
+  const code = `0.2 w ${lines(60_000)} BT /F 10 Tf 60 700 Td (inside) Tj ET`
+  const packed = deflateSync(code).toString('latin1')
+  const file = pageFile('', fonts, [streamObject('/Filter/FlateDecode', packed)], '/Contents 5 0 R')
+  const doc = await openPdfPages(file, {}, 8 << 20)
+  const add = vi.spyOn(Kept.prototype, 'add')
+  const region = { x: 10, y: 10, width: 40, height: 30 }
+  const first = await doc.text(1)
+  const part = await drawn(doc, { region })
+  expect(await doc.text(1)).toEqual(first)
+  expect(add).toHaveBeenCalledTimes(1)
+  doc.close()
+  const plain = await openPdfPages(file)
+  expect(await plain.text(1)).toEqual(first)
+  expect(Buffer.compare((await drawn(plain, { region })).data, part.data)).toBe(0)
+  plain.close()
 })
 
 it('draws a scan once for the pixels of all places', async () => {

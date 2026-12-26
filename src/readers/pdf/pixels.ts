@@ -101,8 +101,9 @@ export async function* compressedRgb(
   colorKey?: ColorKey,
 ) {
   const { source, resources } = fig
-  const kept = region || colorKey ? undefined : file.kept
-  const known = kept?.find(source, resources, scale)
+  const kept = region || colorKey ? undefined : file.kept?.pictures
+  const key = [resources, source.dict.get('ColorSpace'), scale] as const
+  const known = kept?.find(source, ...key)
   const row = 3 * Math.ceil(fig.width / scale)
   if (known) {
     // The caller can change a whole picture, but only reads its strips.
@@ -112,13 +113,14 @@ export async function* compressedRgb(
         yield known.subarray(at, at + row * stripHeight)
     return
   }
-  const copy = kept?.claim(source, row * Math.ceil(fig.height / scale))
+  const size = row * Math.ceil(fig.height / scale)
+  const copy = kept?.claim(source, size) ? new Uint8Array(size) : undefined
   let at = 0
   for await (const pixels of freshRgb(file, fig, scale, region, stripHeight, colorKey)) {
     if (copy && at + pixels.length <= copy.length) copy.set(pixels, at)
     at += pixels.length
     // The caller can stop after the last strip.
-    if (at === copy?.length) kept?.add(source, resources, scale, copy)
+    if (at === copy?.length) kept?.add(source, copy, ...key)
     yield pixels
   }
 }

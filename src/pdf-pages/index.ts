@@ -4,7 +4,7 @@ import { inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
 import { File } from '../readers/pdf/file.ts'
-import { KeptPictures } from '../readers/pdf/kept.ts'
+import { Kept } from '../readers/pdf/kept.ts'
 import { multiply, visitPages } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { type Budget, bad, bound, type Dict, dict } from '../readers/pdf/syntax.ts'
@@ -40,7 +40,10 @@ function recover(error: unknown, signal?: AbortSignal, room?: Room, budget?: Bud
   if (error instanceof ImageError) throw error
   return bad()
 }
-/** `kept` is the memory for decoded pictures between drawings, for callers that draw a page again. */
+/**
+ * `kept` is for callers that read and draw a page several times: the memory for decoded pictures
+ * between drawings, and the same again for long commands.
+ */
 export async function openPdfPages(input: ImageInput, options: OpenOptions = {}, kept = 0) {
   const limits = inspectionLimits(options.limits)
   const source = await createImageSource(
@@ -62,7 +65,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       options.signal,
     )
     const pdf = file
-    if (kept) pdf.kept = new KeptPictures(kept)
+    if (kept) pdf.kept = { pictures: new Kept(kept), commands: new Kept(kept) }
     root = await pdf.open()
     await visitPages(pdf, root, async (node, attrs, matrix, w, h, rotation) => {
       throwIfAborted(options.signal)
