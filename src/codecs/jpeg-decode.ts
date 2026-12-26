@@ -226,10 +226,10 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   }
 }
 
-const fullSizeEdge = ({ width, height }: { width: number; height: number }) => ({
-  width,
-  height,
-  fullSizeOnly: true,
+const withEdge = <T extends { width: number; height: number }>(image: T) => ({
+  ...image,
+  chromaBounds: image,
+  boundsAtFullSize: true,
 })
 
 export const createJpegDecoder = async (
@@ -255,8 +255,7 @@ export const createJpegDecoder = async (
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
     if (budget) budget.check({ ...baseline, storage: 'bands' })
     const input = {
-      ...baseline,
-      chromaBounds: fullSizeEdge(baseline),
+      ...withEdge(baseline),
       ...(options.fullSizeTransform && { fullSizeTransform: options.fullSizeTransform }),
       ...(thumbnail && !budget && { thumbnail }),
     }
@@ -268,11 +267,7 @@ export const createJpegDecoder = async (
       const image = await acceleration.progressiveCoefficients(source, limits, options)
       if (image) {
         validateImageDimensions(image.width, image.height, 1, limits)
-        return new ProgressiveJpegDecoder(
-          { ...image, chromaBounds: fullSizeEdge(image) },
-          true,
-          acceleration,
-        )
+        return new ProgressiveJpegDecoder(withEdge(image), true, acceleration)
       }
     } catch {
       // No rows have been emitted. The reference parser owns error reporting.
@@ -293,8 +288,5 @@ export const createJpegDecoder = async (
   const header = budget?.header
   if (header) return header
   if (!progressive) throw invalidInput('JPEG coding process is unsupported')
-  return new ProgressiveJpegDecoder(
-    { ...progressive, chromaBounds: fullSizeEdge(progressive) },
-    progressive.progressive,
-  )
+  return new ProgressiveJpegDecoder(withEdge(progressive), progressive.progressive)
 }

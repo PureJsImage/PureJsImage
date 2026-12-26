@@ -35,7 +35,7 @@ import {
   luminanceDcCounts,
   luminanceDcValues,
 } from './jpeg-huffman-tables.ts'
-import { isJfifSegment } from './jpeg-metadata.ts'
+import { isJfifSegment, jpegAdobeTransform, segmentHasName } from './jpeg-metadata.ts'
 import {
   finishRestartPadding,
   indexJpegEntropy,
@@ -191,15 +191,15 @@ export type JpegColorTransform = 'cmyk' | 'components' | 'gray' | 'rgb' | 'ycbcr
 interface ChromaBounds {
   readonly width: number
   readonly height: number
-  /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
-  readonly fullSizeOnly?: boolean
 }
 
 const chromaBoundsAt = (jpeg: RenderJpeg, blockSize: number): ChromaBounds | undefined =>
-  jpeg.chromaBounds?.fullSizeOnly && blockSize !== 8 ? undefined : jpeg.chromaBounds
+  jpeg.boundsAtFullSize && blockSize !== 8 ? undefined : jpeg.chromaBounds
 
 interface RenderJpeg {
   readonly chromaBounds?: ChromaBounds
+  /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
+  readonly boundsAtFullSize?: boolean
   readonly components: readonly RenderComponent[]
   readonly colorTransform: JpegColorTransform
   readonly iccTransform?: JpegIccTransform
@@ -227,6 +227,8 @@ export type ThumbnailDecoder = (
 export interface BaselineJpeg {
   readonly fullSizeTransform?: InverseDct
   readonly chromaBounds?: ChromaBounds
+  /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
+  readonly boundsAtFullSize?: boolean
   readonly thumbnail?: ThumbnailDecoder
   readonly data?: Uint8Array
   readonly memoryReader?: (tolerant: boolean) => EntropyReader
@@ -282,11 +284,7 @@ const isArithmeticFrameMarker = (marker: number): boolean =>
   marker === 0xcf
 
 const isAvi1Segment = (data: Uint8Array, start: number, end: number): boolean =>
-  end - start >= 4 &&
-  byte(data, start) === 0x41 &&
-  byte(data, start + 1) === 0x56 &&
-  byte(data, start + 2) === 0x49 &&
-  byte(data, start + 3) === 0x31
+  end - start >= 4 && segmentHasName(data, 'AVI1', start)
 
 const emptyAcPrefixes = new Int32Array(0)
 
@@ -470,21 +468,6 @@ const parseFrame = (data: Uint8Array, start: number, end: number, pdf = false): 
   return { width, height, components }
 }
 
-const parseAdobeTransform = (data: Uint8Array, start: number, end: number): number | undefined => {
-  if (
-    end - start < 12 ||
-    byte(data, start) !== 0x41 ||
-    byte(data, start + 1) !== 0x64 ||
-    byte(data, start + 2) !== 0x6f ||
-    byte(data, start + 3) !== 0x62 ||
-    byte(data, start + 4) !== 0x65 ||
-    byte(data, start + 5) !== 0
-  ) {
-    return undefined
-  }
-  return byte(data, start + 11)
-}
-
 const colorTransform = (
   frame: ParsedFrame,
   adobeTransform: number | undefined,
@@ -542,11 +525,7 @@ export const parseJpegIccChunk = (
   end: number,
   budgeted = false,
 ): JpegIccChunk | undefined => {
-  const name = 'ICC_PROFILE\0'
-  if (end - start < 14) return undefined
-  for (let index = 0; index < name.length; index += 1) {
-    if (byte(data, start + index) !== name.charCodeAt(index)) return undefined
-  }
+  if (end - start < 14 || !segmentHasName(data, 'ICC_PROFILE\0', start)) return undefined
   if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
   const sequence = byte(data, start + 12)
   const count = byte(data, start + 13)
@@ -644,7 +623,7 @@ export const parseBaselineJpeg = (
       const chunk = parseJpegIccChunk(data, start, end)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(data, start, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(data, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
     } else if (marker === 0xc0) frame = parseFrame(data, start, end)
@@ -796,7 +775,7 @@ export const parseBaselineJpegSource = async (
       const chunk = parseJpegIccChunk(payload, start, end, !!budgeted)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(payload, start, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(payload, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
     } else if (marker === 0xc0 || marker === 0xc1) {
@@ -3488,7 +3467,7 @@ export const parseProgressiveJpeg = (
       const chunk = parseJpegIccChunk(data, start, end)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(data, start, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(data, start, end) ?? adobeTransform
     } else if (marker === 0xc0 || marker === 0xc1) return undefined
     else if (isArithmeticFrameMarker(marker))
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
@@ -3870,7 +3849,7 @@ export const parseCoefficientJpegSource = async (
       const chunk = parseJpegIccChunk(payload, 0, end, !!budget)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(payload, 0, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(payload, 0, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
     } else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {

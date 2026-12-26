@@ -8,8 +8,10 @@ import { decodeJpeg } from './jpeg-decoder-entry.ts'
 import {
   isJfifSegment,
   isJpegExif,
+  jpegAdobeTransform,
   jpegXmpPacket,
   parseJpegExifOrientation,
+  segmentHasName,
 } from './jpeg-metadata.ts'
 
 const startOfFrameMarkers = new Set([
@@ -21,21 +23,6 @@ export const standaloneMarkers = new Set([
 
 const isJpeg = (header: Uint8Array): boolean =>
   header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff
-
-const adobeTransform = (segment: Uint8Array): number | undefined => {
-  if (
-    segment.byteLength < 12 ||
-    segment[0] !== 0x41 ||
-    segment[1] !== 0x64 ||
-    segment[2] !== 0x6f ||
-    segment[3] !== 0x62 ||
-    segment[4] !== 0x65 ||
-    segment[5] !== 0
-  ) {
-    return undefined
-  }
-  return segment[11]
-}
 
 const jpegColorSpace = (
   components: number,
@@ -69,13 +56,7 @@ const jpegChromaSubsampling = (frame: Uint8Array): ChromaSubsampling | undefined
 }
 
 const mpfImageCount = (segment: Uint8Array): number | undefined => {
-  if (
-    segment.byteLength < 18 ||
-    segment[0] !== 0x4d ||
-    segment[1] !== 0x50 ||
-    segment[2] !== 0x46 ||
-    segment[3] !== 0
-  ) {
+  if (segment.byteLength < 18 || !segmentHasName(segment, 'MPF\0')) {
     return undefined
   }
   const tiff = 4
@@ -172,7 +153,7 @@ export const jpegRasterInput: ImageCodec = {
         continue
       }
       if (marker === 0xee && transform === undefined) {
-        transform = adobeTransform(await reader.read(payloadLength))
+        transform = jpegAdobeTransform(await reader.read(payloadLength))
         continue
       }
       if (startOfFrameMarkers.has(marker)) {
