@@ -1,0 +1,59 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_334fd416b334bc 13-15,32-35
+benchmark/pdf-pages/compare.ts
+  s_d4ca00bc3d30aa::t_c5de6c9cc54e27 4-6
+docs-astro/src/data/docs/start.ts
+  s_d4ca00bc3d30aa::t_cbe05ccd54db8a 512,545
+docs/architecture/pdf-pages.md
+  s_d4ca00bc3d30aa::t_88e30ca17022e3 89,145-185
+docs/find-copies.md
+  s_d4ca00bc3d30aa::t_985a5098ea2326 52-53
+docs/inspect.md
+  s_d4ca00bc3d30aa::t_4bdd2c89c904b3 88-89
+docs/pdf.md
+  s_d4ca00bc3d30aa::t_39dffad698a344 62-63,73-83
+src/copies/cache.ts
+  s_d4ca00bc3d30aa::t_4cb08eabbb6bc7 86-94,99,120
+src/copies/catalog.ts
+  s_d4ca00bc3d30aa::t_68296d1f615da3 101
+src/copies/picture.ts
+  s_d4ca00bc3d30aa::t_c768a285f93e79 444-447,501
+src/copies/question.ts
+  s_d4ca00bc3d30aa::t_6f5e11627a2190 95,101
+src/copies/types.ts
+  s_d4ca00bc3d30aa::t_1097dbc280ac78 5,42-43,107-108
+src/inspect/pdf-hint.ts
+  s_d4ca00bc3d30aa::t_ca3358347d92a0 1-3,12-13
+src/inspect/suggest.ts
+  s_d4ca00bc3d30aa::t_648d80847f3be3 151
+src/pdf-pages/detail.ts
+  s_d4ca00bc3d30aa::t_172354bc885b4c 4,8-9,24-25
+src/readers/pdf.ts
+  s_d4ca00bc3d30aa::t_e316f458186770 2,10,21,50-68,72,392,396
+src/readers/pdf/pages.ts
+  s_d4ca00bc3d30aa::t_fcd89c5d1ce1cb 2,22-30
+src/view/page-grid.ts
+  s_d4ca00bc3d30aa::t_55cdc6fc56e491 1-21
+tests/copies.test.ts
+  s_d4ca00bc3d30aa::t_ed07f8a007f265 512,1618-1621
+tests/docs-reference.test.ts
+  s_d4ca00bc3d30aa::t_b614d68b6a37c1 119,125
+tests/pdf-figure-region.test.ts
+  s_d4ca00bc3d30aa::t_3c0a64e4f53393 1-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be25e9bc7d6b5809f9a391337e65d19ec05fa5cc",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
