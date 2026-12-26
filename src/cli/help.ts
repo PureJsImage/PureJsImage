@@ -150,16 +150,19 @@ const usage = {
       'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions. The sheet shows PART, the same place in WHOLE, turned and scaled to match, and the difference. For a page or a figure of a PDF, save it with convert first, or search a folder with copies FOLDER --of PART.',
   },
   compare: {
-    line: 'compare BEFORE AFTER: how much of an image changed, and where',
+    line: 'compare OLD NEW: what changed between two folders, PDF files or pictures',
     commands: [
+      'compare OLD_FOLDER NEW_FOLDER [--sheet NEW.png] [--pictures FOLDER] [--all]',
+      'compare OLD.pdf NEW.pdf [--sheet NEW.png] [--pictures FOLDER] [--all]',
       `compare BEFORE AFTER [--fonts DIR|none] [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
     ],
     examples: [
+      'purejsimage compare photos-2025 photos-2026 --sheet changes.png',
+      'purejsimage compare manual-1.pdf manual-2.pdf',
       'purejsimage compare before.png after.png --output difference.png',
-      'purejsimage compare original.png small.jpg --align auto --sheet places.png',
     ],
     result:
-      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
+      'For two folders or PDF files, say for each picture whether it is same, edited, other, moved, mirrored, turned, new, gone or unclear, with the box of each change, and list the values and words that changed in a PDF. --pictures saves the changed parts, old and new. For two pictures, print the same verdict and then the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. A copy of another size is lined up. Use --align auto for a cropped or turned copy of the same size. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',

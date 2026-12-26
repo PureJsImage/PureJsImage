@@ -6,6 +6,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
+  edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
+  values and words that changed. In code it is `findChanges` from
+  `purejsimage/changes`. [The guide](docs/compare.md) explains the words.
 - `inspect` lists commands for the file in `can`. In JavaScript it gives the arguments for each call.
 - A citation can hold a number, its unit and the way to calculate it. `cite` takes `point` for a stored sample, and `measure` for
   the mean, minimum or maximum of a part, a peak ratio, an NDVI or a number of an object table. `openCitation` calculates the
@@ -21,6 +25,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
 - `copies` also takes several files, such as two editions of a catalog. Commands that write with `--output` accept `--out`.
 - The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.
 - Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,

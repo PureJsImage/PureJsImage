@@ -16,7 +16,7 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [docs/pdf-pages.md](docs/pdf-pages.md) |
 | Cite a value of a PDF or image | `cite` from `purejsimage/cite` | [docs/cite.md](docs/cite.md) |
 | Find a picture, also resized, cropped or turned, in a picture, folder, PDF, PSD | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
-| See what changed between two pictures | `openImage(a).compare({ with: b })` | [docs/locate.md](docs/locate.md) |
+| What changed in folders, PDFs, pictures | `findChanges` from `purejsimage/changes` | [docs/compare.md](docs/compare.md) |
 | Resize or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Count, measure and outline objects | `openImage` from `purejsimage` | [docs/blocks.md](docs/blocks.md) |
@@ -39,7 +39,7 @@ await writeFile('steps.png', steps.bytes)
 ```
 
 Shell: `npx purejsimage view FILE`, `text PDF`, `cite PDF --find TEXT`, `convert FILE NEW.webp --width 480`,
-`copies FOLDER --of PICTURE`, `compare A B --align auto`,
+`copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
 - Results asked for together read the file once. `runMany` takes a folder.

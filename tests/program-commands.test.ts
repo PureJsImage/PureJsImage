@@ -407,9 +407,9 @@ describe('compare command', () => {
     const small = join(folder, 'small.png')
     const photo = 'docs-astro/public/demo-data/app/harbor.png'
     await convertCommand([photo, small, '--width', '480'], signal)
-    await expect(run(photo, small)).rejects.toThrow('align')
-    const facts = await run(photo, small, '--align', 'auto')
-    expect(facts).toMatchObject({ similarity: expect.closeTo(1, 1) })
+    const facts = await run(photo, small)
+    expect(facts).toMatchObject({ verdict: 'same', similarity: expect.closeTo(1, 1) })
+    expect(await run(photo, small, '--align', 'auto')).toEqual(facts)
     expect(facts).not.toHaveProperty('changes')
     const loose = await run(before, after, '--tolerance', '255')
     expect(loose).toMatchObject({ different: 0 })

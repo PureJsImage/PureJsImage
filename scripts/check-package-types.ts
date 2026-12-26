@@ -466,6 +466,7 @@ try {
     './filters',
     './rgba',
     './svg',
+    './changes',
     './cite',
     './command',
     './pdf-pages',
@@ -792,6 +793,12 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
+import { findChanges } from 'purejsimage/changes'
+export async function changedNames(old: string | File, next: string | File) {
+  const report = await findChanges(old, next, { sheet: true })
+  if (report.kind === 'documents') return report.words.map(({ near }) => near)
+  return report.pictures.filter(({ verdict }) => verdict !== 'same').map(({ new: name }) => name)
+}
 import { cite, openCitation, type Citation } from 'purejsimage/cite'
 export async function citeValue(file: string | File): Promise<Citation | undefined> {
   const { citations: [first] } = await cite(file, { find: '23.41', near: 'power' })

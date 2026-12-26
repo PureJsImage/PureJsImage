@@ -440,6 +440,64 @@ if (found.answer === 'yes') {
     guide: { href: packageGuide('locate'), label: 'Read the position and compare after alignment' },
   },
   {
+    id: 'find-changes',
+    name: 'findChanges',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature:
+      'findChanges(old: string | ImageInput | Iterable<ImageInput>, next: string | ImageInput | Iterable<ImageInput>, options?: FindChangesOptions): Promise<FindChangesReport>',
+    summary:
+      'Say what changed between two folders of pictures, two PDF files or two pictures: same, edited, another picture, moved, new, gone or unclear.',
+    parameters: [
+      {
+        name: 'old, next',
+        type: 'string | ImageInput | Iterable<ImageInput | NamedInput>',
+        description:
+          'The two versions: a folder, a list of files, one PDF file or one picture. Both have to be of the same kind. A browser takes `File` objects, bytes and lists of them.',
+      },
+      {
+        name: 'options.sheet',
+        type: 'boolean',
+        default: 'false',
+        description: 'Also draw a PNG with old and new next to each other, for up to 40 places.',
+      },
+      {
+        name: 'options.pictures',
+        type: 'boolean',
+        default: 'false',
+        description:
+          'Also give each changed part as two PNG files in `parts`. Their names end in `-old.png` and `-new.png`.',
+      },
+      {
+        name: 'options.onProgress',
+        type: '(event) => void',
+        default: 'undefined',
+        description: 'Called with `completed`, `total` and `file` before each picture.',
+      },
+      signal,
+    ],
+    returns:
+      'A promise for an object with `summary`, `counts`, `failed` and `notes`. For folders `kind` is `pictures`, and `pictures` has one entry for each picture. For PDF files `kind` is `documents`, with `words`, `figures`, `moved` and `pages`.',
+    example: `import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+import { findChanges } from 'purejsimage/changes'
+
+const old = await convert('galaxy.jpg', { format: 'jpeg', width: 800 })
+const next = await convert('galaxy.jpg', { format: 'webp', width: 400 })
+await writeFile('old.jpg', old.bytes)
+await writeFile('new.webp', next.bytes)
+
+const report = await findChanges('old.jpg', 'new.webp')
+console.log(report.summary)`,
+    expected: `${galaxy} The code prints \`1 picture: 1 same\`.`,
+    pitfall:
+      '`unclear` is no change and no proof of a copy. Read `reason` and look at both pictures. Files that cannot be read are in `failed`.',
+    memory: 'Holds one pair of pictures at a time, and a view of 64 pixels of each other one.',
+    related: ['compare', 'find-copies', 'locate'],
+    source: 'src/changes/node.ts',
+    guide: { href: packageGuide('compare'), label: 'Read the words for each change' },
+  },
+  {
     id: 'find-copies',
     name: 'findCopies',
     runtime: 'Node.js',

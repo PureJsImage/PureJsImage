@@ -9,6 +9,8 @@ import { changesOf, checkOptions, inputOf, isList, type Listed } from './input.t
 import type { Failure } from './report.ts'
 import type { ChangeOptions, ChangeReport } from './types.ts'
 
+export type * from './types.ts'
+
 interface Version {
   readonly folder: boolean
   readonly inputs: readonly Input[]
@@ -82,6 +84,7 @@ async function versionOf(
   return { folder: true, inputs, failed: [] }
 }
 
+/** Say what changed between two folders of pictures, two PDF files or two pictures. */
 export async function findChanges(
   old: string | Listed | Iterable<string | Listed>,
   next: string | Listed | Iterable<string | Listed>,
