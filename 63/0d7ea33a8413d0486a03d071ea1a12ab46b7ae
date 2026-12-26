@@ -1,0 +1,23 @@
+benchmark/readers/other.py
+  s_d4ca00bc3d30aa::t_532b1c093eb1a1 773-775
+benchmark/readers/ours.ts
+  s_d4ca00bc3d30aa::t_c3cad8b80f5ef1 829,1048-1053,1056
+benchmark/readers/reasons.json
+  s_d4ca00bc3d30aa::t_4eabd9a1493d5b 28,42,50,57,70-77,115,144,158,162,165,167,169-184,201,217,224-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "630d7ea33a8413d0486a03d071ea1a12ab46b7ae",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
