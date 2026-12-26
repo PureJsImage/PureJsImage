@@ -3,6 +3,7 @@ import { pdfStart } from '../../input-format.ts'
 import { defaultImageLimits } from '../../limits.ts'
 import type { Profile, Space } from './colors.ts'
 import { damagedData, damageNote, decodeFilter, filterName } from './filters.ts'
+import type { KeptPictures } from './kept.ts'
 import { type Security, security } from './security.ts'
 import {
   ascii,
@@ -49,6 +50,8 @@ export class File {
   /** Color spaces of one read, and the room for their tables. */
   spaces = new WeakMap<Value[], Space>()
   spaceRoom = mostProfiles
+  /** Decoded pictures for several drawings of one page. */
+  kept?: KeptPictures
   /** One read uses its own limits, and the same objects. */
   private shared = {
     found: undefined as Map<number, { offset: number; gen: number }> | undefined,
