@@ -163,18 +163,8 @@ A citation of a part of a Raman map stores the hash of the gray picture and the 
 does not store a value. A finished measurement stores its values, its calculation and hashes of its source, and
 `verify` repeats it. A citation should be able to point at both.
 
-```ts
-interface CitedValue {
-  /** What the number is, such as `sample`, `mean`, `peak-ratio` or `words`. */
-  readonly kind: string
-  readonly value: number | string
-  readonly unit?: string
-  /** The stored samples behind it: which ones, how many, and the hash of their bytes. */
-  readonly samples?: { readonly selection: PictureChoice; readonly count: number; readonly sha256: string }
-  /** The plan that calculates the value from the samples again. */
-  readonly plan?: MeasurementPlan
-}
-```
+Built on 26 December 2026. [The guide](../cite.md) has the format. A citation keeps the request or the steps, and not
+a whole plan, because these are what a person can read and run.
 
 - `openCitation` calculates the value again from the file that you pass. It believes none of the JSON, as today.
 - It works for a point, for the statistics of a region, for one position of a peak ratio, and for a row of an object
