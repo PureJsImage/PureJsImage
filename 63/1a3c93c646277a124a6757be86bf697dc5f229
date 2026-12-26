@@ -1,0 +1,28 @@
+docs/verified-scientific-measurements.md
+  s_c634fb5f63303b::t_bf0c1b369a4387 16
+  s_c634fb5f63303b::t_95c7cd211ae057 3-4
+docs/registered-scientific-measurements.md
+  s_c634fb5f63303b::t_95c7cd211ae057 3-4
+docs/inspect-preview-scan.md
+  s_c634fb5f63303b::t_95c7cd211ae057 3-4
+docs/scientific-roadmap-progress.md
+  s_c634fb5f63303b::t_95c7cd211ae057 3-4
+docs/purejsimage-scientific-roadmap.md
+  s_c634fb5f63303b::t_95c7cd211ae057 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "631a3c93c646277a124a6757be86bf697dc5f229",
+  "prompts": {},
+  "sessions": {
+    "s_c634fb5f63303b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b2e9-1d7d-7121-b633-60cbc1e30db8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
