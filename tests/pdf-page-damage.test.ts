@@ -218,6 +218,10 @@ it('draws a JPEG with wrong restart markers like the correct one, with a note', 
   }
   // Without restart intervals there is nothing to hold on to.
   const plain = await createTerminalRestartFixture(0)
+  // Only the end marker is lost, so every pixel is known.
+  const unended = await drawn(file(plain.subarray(0, -2)))
+  expect(unended.data).toEqual((await drawn(file(plain))).data)
+  expect(unended.notes).toHaveLength(1)
   const cut = plain.slice()
   cut.set([255, 0xd0], plain.length - 40)
   await expect(drawn(file(cut))).rejects.toThrow(/JPEG/)
