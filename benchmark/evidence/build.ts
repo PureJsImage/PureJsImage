@@ -129,7 +129,12 @@ export async function build(id: TaskId, otherVersions = false): Promise<Built> {
       const truth = await makers[id]({ browser, python, scratch }, join(fresh, 'files'))
       checkUnits(id, truth)
       writeFileSync(join(fresh, 'truth.json'), JSON.stringify(truth))
-      renameSync(fresh, target)
+      try {
+        renameSync(fresh, target)
+      } catch (error) {
+        // Another process made the same files in the meantime. The hashes below check them.
+        if (!existsSync(target)) throw error
+      }
     } finally {
       rmSync(fresh, { recursive: true, force: true })
       rmSync(scratch, { recursive: true, force: true })
