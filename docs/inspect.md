@@ -85,7 +85,8 @@ The report leaves out names that the file gives to its channels, because they ca
 | `hiddenText` | It has invisible words, such as those OCR adds to a scan. `purejsimage text` reads them. |
 | `count`, `firstDataset` | Number of figures, and the `dataset` of the first |
 
-`datasets[].pdf.page` is the page of a figure. If `nextDataset` is 8, add `--dataset 8` for more.
+`datasets[].pdf.page` is the page of a figure, and `region` its place there, from the top left. Pass both to
+`cite`, or run `view paper.pdf --page 3 --zoom X,Y,W,H` with the four numbers of `region`. If `nextDataset` is 8, add `--dataset 8` for more.
 
 ## Choose a plane
 

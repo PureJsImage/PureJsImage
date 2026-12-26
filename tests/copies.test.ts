@@ -509,7 +509,7 @@ it('rebuilds an index of an earlier version', async () => {
   const data = smallTiff({ width: 4, height: 3, bytesPerSample: 1 })
   const files = ['a.tif', 'b.tif'].map((name) => new File([data.slice()], name))
   const { index } = await browserCopies(files)
-  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY7')
+  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY8')
   index[3] = 53
   const result = await browserCopies(files, { index })
   expect(result.reused).toBe(0)
@@ -1615,7 +1615,10 @@ it('checks a saved figure without reopening the PDF or dropping its pixel digest
   const file = new File([Uint8Array.from(bytes)], 'paper.pdf')
   const of = Buffer.concat([Buffer.from('P5\n512 96\n255\n'), data])
   const first = await browserCopies([file], { of })
-  expect(first.places).toMatchObject([{ picture: { dataset: 0 }, same: 1 }])
+  // The page has 2 x 1 units and 1568 x 784 pixels. The figure is its left half.
+  expect(first.places).toMatchObject([
+    { picture: { dataset: 0 }, page: 1, region: { x: 0, y: 0, width: 784, height: 784 }, same: 1 },
+  ])
   const read = vi.spyOn(file, 'slice')
   const again = await browserCopies([file], { of, index: first.index })
   expect(again.places).toEqual(first.places)

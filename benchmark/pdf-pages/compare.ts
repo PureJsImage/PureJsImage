@@ -1,8 +1,9 @@
 // node benchmark/pdf-pages/compare.ts OUT [FILE.pdf ...]
 // With no files, compare the synthetic examples. FIRST and COUNT select a page range.
 // PDF tools run only here. Use GS=1 for a second opinion on a disputed page.
-// Poppler starts interpolation at the first sample and omits a dash starting
-// exactly at the endpoint. Ghostscript centers that sample and draws a final dot.
+// Poppler draws a photo up to one pixel beside its place, so a page with photos can fail here. It also
+// omits a dash starting exactly at the endpoint. We agree with Ghostscript on the first point, see
+// "The place of a picture" in docs/architecture/pdf-pages.md. Ghostscript draws a final dot.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'

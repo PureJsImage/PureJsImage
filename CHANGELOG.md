@@ -10,6 +10,9 @@ All notable changes to PureJsImage are documented in this file.
 - A citation can hold a number, its unit and the way to calculate it. `cite` takes `point` for a stored sample, and `measure` for
   the mean, minimum or maximum of a part, a peak ratio, an NDVI or a number of an object table. `openCitation` calculates the
   number again from the file and names each field that differs. Words of a PDF give their number when it is certain.
+- For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
+  Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
+  earlier version is built again.
 - `run --request` reports a region's mean ratio or NDVI, valid count and unit. A peak can name the nearest channel by position.
 - [24 tasks for coding agents](benchmark/evidence/README.md) that ask for values together with the page and box, or the sample, that
   each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
@@ -26,6 +29,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
+  photo was beside it on the other side, and turned strips of a scan had light lines between them. `compare` reported changes
+  between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.
+- `inspect` names the right width for a page that is not US Letter in the call that draws it, such as 924 for A4.
 - `openCitation` answers `no` when the same file has no such page, plane or part. Before, it threw an error for pictures.
 - `inspect` gives the unit of Raman shifts, `cm⁻¹`. It was left out. The thermal radiance bands of Landsat keep their unit too, now
   written `W/(m²·sr·µm)`.

@@ -441,6 +441,10 @@ export async function describe(
           original.opened.kind === 'native' && original.opened.pdf
             ? pageOf(original.opened.pdf.report.pages, choice)
             : 0
+        const region =
+          original.opened.kind === 'native' && choice.dataset !== undefined
+            ? original.opened.pdf?.pictures[choice.dataset]?.region
+            : undefined
         let picked: Described
         try {
           const { inspection, opened } = original
@@ -494,6 +498,7 @@ export async function describe(
             name,
             picture,
             ...(page ? { page } : {}),
+            ...(region && { region }),
             width,
             height,
             byteLength: source.size,

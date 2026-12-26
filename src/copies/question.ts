@@ -92,12 +92,13 @@ function kindOf(a: Entry, b: Entry, { kind, corners, same, turn, mirrored }: Cop
 export function place(a: Entry, b: Entry, found: CopyLink): Place {
   const { from: _, to: __, ...link } = found
   const kind = kindOf(a, b, found)
-  const { picture, page } = b.facts
+  const { picture, page, region } = b.facts
   return {
     ...link,
     kind,
     picture,
     ...(page ? { page } : {}),
+    ...(region && { region }),
     box: around(link.corners, 0, b.facts),
   }
 }

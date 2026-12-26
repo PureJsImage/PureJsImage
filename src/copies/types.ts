@@ -2,6 +2,7 @@ import type { AbortOptions } from '../abort.ts'
 import type { Gray } from '../locate/features.ts'
 
 import type { PictureAddress } from '../picture.ts'
+import type { CropOptions } from '../pipeline.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
 export type Address = PictureAddress<string>
 export interface CopyOptions extends AbortOptions {
@@ -38,6 +39,8 @@ export interface CopyFile<T = string> {
   name: string
   /** The page of a PDF that shows this picture, from 1. */
   page?: number
+  /** Where a figure shows on its page. Pass `page` and `region` to `cite`. */
+  region?: CropOptions
   /** Pixels of the displayed picture. */
   width: number
   height: number
@@ -101,6 +104,8 @@ export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to' | 'kind'
   picture: PictureAddress<T>
   /** The page of a PDF that shows `picture`, from 1. */
   page?: number
+  /** Where all of `picture` shows on its page, if it is a figure. Pass `page` and `region` to `cite`. */
+  region?: CropOptions
   /** Whole pixels of `picture` around the corners, cut at its edges. */
   box: { x: number; y: number; width: number; height: number }
 }

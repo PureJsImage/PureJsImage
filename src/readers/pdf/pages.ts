@@ -1,4 +1,5 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
+import type { CropOptions } from '../../pipeline.ts'
 import { type File, mostCommands } from './file.ts'
 import {
   bad,
@@ -18,6 +19,15 @@ export type Matrix = readonly [number, number, number, number, number, number]
 type Box = readonly [number, number, number, number]
 export interface Picture {
   page: number
+  /**
+   * The part of the page where the figure shows, from the top left, in the pixels of `view` with
+   * this `page`. `view`, `text` and `cite` count in the same pixels. Left out when none of it shows.
+   */
+  region?: CropOptions
+  /**
+   * Puts the unit square of the figure on the page as a viewer shows it, in PDF units from the top
+   * left. The square runs up, so an upright figure has a negative fourth number.
+   */
   matrix: Matrix
   width: number
   height: number
