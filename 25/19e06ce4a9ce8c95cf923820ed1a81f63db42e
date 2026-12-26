@@ -1,0 +1,27 @@
+browser-tests/changes.pw.ts
+  s_d4ca00bc3d30aa::t_c94ad8c6a240dc 28
+src/changes/cells.ts
+  s_d4ca00bc3d30aa::t_65272154eceea7 193-195,197,200-220,223-226,228-229,244-250,271,273-274,304-309,311-320,322-323,325
+src/changes/planes.ts
+  s_d4ca00bc3d30aa::t_8e94a8d9bef218 40-41,54,67-71,77,79-93,99,105-111,113,138
+tests/changes.test.ts
+  s_d4ca00bc3d30aa::t_e4d9e34af7b040 38,40,116-118,120-121
+tests/helpers/changes.ts
+  s_d4ca00bc3d30aa::t_329a07f505f75d 4,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2519e06ce4a9ce8c95cf923820ed1a81f63db42e",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
