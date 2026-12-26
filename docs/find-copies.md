@@ -7,7 +7,7 @@ a small part of another one. It reads photos, PDF scans and figures, PSD layers 
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
 The command prints JSON and draws the groups in `groups.png`. `1.2` marks the second name of the
-first group. In code, set `sheet: true` and write `report.sheet.bytes` to a PNG file.
+first group. In code, set `sheet: true` and save `report.sheet.bytes`.
 
 This needs version 0.30.0 or newer. In Node.js, put two copies of a photo in
 `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
@@ -44,7 +44,7 @@ for (const { picture, box, kind, share } of places) {
 console.log(truncated, failed, unchecked)
 ```
 
-For JSON, run `purejsimage copies photos --of detail.jpg --index photos.index`.
+In a shell, run `purejsimage copies photos --of detail.jpg`, or `copies a.pdf b.pdf` for two files.
 With `--sheet NEW.png` or `sheet: true` it draws up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).

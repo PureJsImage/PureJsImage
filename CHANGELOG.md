@@ -16,6 +16,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `copies` also takes several files, such as two editions of a catalog. Commands that write with `--output` accept `--out`.
 - The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.
 - Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
   it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray

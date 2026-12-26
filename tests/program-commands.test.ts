@@ -133,7 +133,7 @@ describe('commands for programs', () => {
     let made = 0
     const picture = () => at(`limits-${made++}.png`)
     const view = () =>
-      viewCommand([at('drawn.pdf'), '--page', '1', '--output', picture(), ...limits], signal)
+      viewCommand([at('drawn.pdf'), '--page', '1', '--out', picture(), ...limits], signal)
     const commands = {
       view,
       look: () => lookCommand([at('gray.json'), at('two.pgm'), picture(), ...limits], signal),

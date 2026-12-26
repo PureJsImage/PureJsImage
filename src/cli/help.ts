@@ -130,6 +130,7 @@ const usage = {
     commands: [
       'copies FOLDER [--index FILE] [--sheet NEW.png] [--max-entries N]',
       'copies FOLDER --of PICTURE [--index FILE] [--sheet NEW.png] [--max-checks N] [--max-entries N]',
+      'copies FILE... [the same flags]',
     ],
     examples: [
       'purejsimage copies photos --index photos.index --sheet groups.png',

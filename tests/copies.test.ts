@@ -172,6 +172,14 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
       [{ file: path('out.png') }, 'inside'],
     ])
     expect(asked.places[2]?.reason).toContain('Several places')
+    const files = (...paths: string[]) => copiesCommand(paths, new AbortController().signal)
+    expect((await files(path('a.png'), path('c.png'))).groups[0]?.names).toEqual([
+      path('a.png'),
+      path('c.png'),
+    ])
+    expect((await files(path('a.png'))).groups).toEqual([])
+    await expect(files(folder, path('a.png'))).rejects.toThrow('Pass one folder, or only files')
+    await expect(files(path('a.png'), path('gone.png'))).rejects.toThrow('is not a file')
     expect(asked.groups).toEqual([])
     expect(asked.notes.at(-1)).toContain('Use --sheet NEW.png to see each place')
     const seen = await ask('--of', path('a.png'), '--sheet', path('b.png'))
