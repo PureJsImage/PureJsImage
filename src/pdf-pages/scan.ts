@@ -1,4 +1,5 @@
 import type { Area } from '../readers/pdf/pixels.ts'
+import { unpack } from './cover.ts'
 import { type Edges, tooManySteps } from './path.ts'
 
 export type Extent = Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>
@@ -110,6 +111,11 @@ export class Scanner {
     const { x, y, width, height } = box
     const { data, length, odd } = shape
     const n = length / 5
+    // The steps of these pixels counted when they were made.
+    if (shape.cover) {
+      unpack(shape.cover, box, mask, this.from, this.to)
+      return box
+    }
     // Each pixel of the box costs one step at most: 1/8 here, 3/8 if it is between the edges and 1/2
     // for its color. The edges come on top.
     this.spend(n + (width * height) / 8)

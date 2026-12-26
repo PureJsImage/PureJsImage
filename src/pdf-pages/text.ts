@@ -2,9 +2,10 @@ import { throwIfAborted } from '../abort.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
-import { bad, bound, type Dict, name, type Value } from '../readers/pdf/syntax.ts'
+import { bad, bound, type Dict, type Lexer, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { insides } from './fonts/index.ts'
+import { passPaths } from './pass.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
@@ -21,6 +22,15 @@ interface View {
   settings: PageFontOptions
 }
 export type TextReader = ReturnType<typeof reader>
+
+/** Commands that no word depends on. A path can still become a clip. */
+const silent = new Map<string, 'path' | 'paint' | 'color'>([
+  ...'m l c v y h re'.split(' ').map((op) => [op, 'path'] as const),
+  ...'n f F f* S s b b* B B*'.split(' ').map((op) => [op, 'paint'] as const),
+  ...'sh d w i j J M g G k K rg RG cs CS sc scn SC SCN'
+    .split(' ')
+    .map((op) => [op, 'color'] as const),
+])
 
 function reader({ file, region, room }: View) {
   const letters: Letter[] = []
@@ -65,8 +75,9 @@ function reader({ file, region, room }: View) {
         textClip = undefined
         warn('Text clips use letter boxes. Check the drawing.')
       }
+      const kind = silent.get(op)
       // Keep just the bounds until a path ends. Most paths never become clips.
-      if (op === 're' || /^[mlcvyh]$/u.test(op)) {
+      if (kind === 'path') {
         path.add(op, args, s.matrix)
         return true
       }
@@ -75,7 +86,7 @@ function reader({ file, region, room }: View) {
         pending = true
         return true
       }
-      if (/^(?:[nfFSs]|[bBf]\*?)$/u.test(op)) {
+      if (kind === 'paint') {
         if (pending) {
           path.finish(s.matrix, room)
           clip(s, path)
@@ -84,7 +95,18 @@ function reader({ file, region, room }: View) {
         pending = false
         return true
       }
-      return /^(?:sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
+      return kind !== undefined
+    }
+    /**
+     * After a step of a path, pass over the next steps and paths. The result is the place where
+     * they stop. Until there each command counts.
+     */
+    function pass(lex: Lexer, op: string, matrix: Matrix, dense: boolean) {
+      if (pending || silent.get(op) !== 'path') return lex.p
+      const from = lex.p
+      const stop = passPaths(lex, matrix, room, dense)
+      if (lex.p > from) path.clear()
+      return stop
     }
     function glyph(s: State, tm: Matrix, g: PageGlyph) {
       const font = s.font ?? bad()
@@ -202,6 +224,7 @@ function reader({ file, region, room }: View) {
     }
     return {
       skip,
+      pass,
       glyph,
       close() {
         if (depth !== -1) actual = undefined

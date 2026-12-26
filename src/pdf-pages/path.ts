@@ -4,6 +4,7 @@ import type { Matrix } from '../readers/pdf/pages.ts'
 import { type Budget, bad, bound } from '../readers/pdf/syntax.ts'
 import type { PathPoint } from '../svg/path.ts'
 import { type StrokeStyle, strokeContours } from '../svg/stroke.ts'
+import type { Cover } from './cover.ts'
 
 export const identity: Matrix = [1, 0, 0, 1, 0, 0]
 export function inverse([a, b, c, d, x, y]: Matrix): Matrix | undefined {
@@ -68,6 +69,8 @@ export class Room {
   lines: number
   /** Work for painting cached pattern cells. A gradient in a cell can cost 200 steps per pixel. */
   cells: number
+  /** Steps of painting that are done before the first row is read. */
+  painted = 0
   constructor(steps = 600 * million, bytes = 128 << 20) {
     this.steps = steps
     this.bytes = this.left = bytes
@@ -98,6 +101,8 @@ export class Room {
 // Edges run from top to bottom. Keep their original direction for the winding rule.
 export class Edges {
   mask: Uint8Array | undefined
+  /** The covered pixels of a long shape, in place of its lines. */
+  cover: Cover | undefined
   data: Float64Array
   length = 0
   /** Bytes that the lines took from the page's room. */
