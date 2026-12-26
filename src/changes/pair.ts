@@ -3,6 +3,7 @@ import type { Matrix } from '../locate/fit.ts'
 import { match } from '../locate/match.ts'
 import { rescale } from '../locate/verify.ts'
 import { cellsOf } from './cells.ts'
+import { type ExactPlace, exactPlaces } from './exact.ts'
 import { type Fit, fitTogether } from './fit.ts'
 import { type Found, placesOf } from './places.ts'
 import type { Planes } from './planes.ts'
@@ -13,6 +14,8 @@ import { Part, thumbOf } from './thumb.ts'
 export interface View {
   readonly width: number
   readonly height: number
+  /** The file holds measured values, and the picture shows them from the lowest to the highest. */
+  readonly measured?: boolean
   read(width: number, height: number): Promise<Planes>
 }
 /** The most pixels that are compared. Larger pictures are made smaller first. */
@@ -35,6 +38,8 @@ export interface Lined {
   readonly alike: number
   /** False when only small views led to this position. */
   readonly known: boolean
+  /** The only places that differ, when the other pixels are equal to the last bit. */
+  readonly exact?: readonly ExactPlace[]
 }
 
 /** Below this two pictures have nothing in common, also when one is a part of the other. */
@@ -76,14 +81,6 @@ function placeOf(grid: Planes, source: Planes): { matrix?: Matrix; alike: number
     : { alike: close.score, known: false }
 }
 
-function equal(one: Planes, two: Planes) {
-  for (const name of ['data', 'blue', 'red'] as const) {
-    const [a, b] = [one[name], two[name]]
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
-  }
-  return true
-}
-
 const whole: Matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }
 
 const quarters: readonly Matrix[] = [
@@ -106,10 +103,11 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
     ? [width, height]
     : [Math.round(large.width * size), Math.round(large.height * size)]
   let source = await large.read(wide, high)
-  if (sameShape && equal(grid, source)) {
+  const exact = sameShape ? exactPlaces(grid, source) : undefined
+  if (exact) {
     const fit: Fit = { matrix: whole, sharp: 0, miss: 0 }
     const result: Found = { places: [], noise: [1, 1], changed: 0, elsewhere: 0, covered: 1 }
-    return { grid, source, oldGrid, alike: 1, known: true, on: { fit, result, brighter: 0 } }
+    return { grid, source, oldGrid, alike: 1, known: true, on: { fit, result, brighter: 0 }, exact }
   }
   const attempt = (matrix: Matrix) =>
     fitTogether(grid, source, rescale(matrix, grid.width, grid.height, source.width, source.height))

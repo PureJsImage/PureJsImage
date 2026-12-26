@@ -30,7 +30,7 @@ const mostLooks = 3
 const similar = 0.8
 
 /** The verdict for two pictures that belong together, with mirrored and turned ones apart. */
-function verdictOf({ verdict, remarks }: Judgement): Verdict {
+export function verdictOf({ verdict, remarks }: Judgement): Verdict {
   if (verdict !== 'same') return verdict
   return remarks.mirrored ? 'mirrored' : remarks.turned ? 'turned' : 'same'
 }
@@ -161,7 +161,8 @@ export class Matcher<T extends Item> {
       if (!old) continue
       tell(next)
       if (await next.identical?.(old)) {
-        if (await this.#readable(next)) results.set(next, { verdict: 'same', old, new: next })
+        if (await this.#readable(next))
+          results.set(next, { verdict: 'same', identical: true, old, new: next })
         else old.failed = true
         continue
       }

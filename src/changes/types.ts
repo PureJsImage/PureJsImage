@@ -30,11 +30,24 @@ export const verdicts: readonly Verdict[] = [
   'unclear',
 ]
 
+/** The order for a reader: first what needs a look. Pictures that stayed the same are left out. */
+export const important: readonly Verdict[] = [
+  'edited',
+  'other',
+  'mirrored',
+  'turned',
+  'unclear',
+  'gone',
+  'new',
+]
+
 /** What was found out about a picture. */
 export interface Found extends Remarks {
   readonly verdict: Verdict
   /** Why the answer is not certain, or what a person would say about it. */
   readonly reason?: string
+  /** Both files have the same bytes. */
+  readonly identical?: true
   /** Formats of the old and the new file, when they differ. */
   readonly formats?: readonly string[]
   /** Parts that changed, with the box in each picture. */
@@ -87,7 +100,7 @@ interface Report {
 }
 
 export interface FolderChanges extends Report {
-  readonly kind: 'folders'
+  readonly kind: 'pictures'
   /** Every picture, also the ones that are the same. */
   readonly pictures: readonly PictureChange[]
 }

@@ -4,15 +4,26 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import type { ImageSource } from '../source.ts'
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
-import { type Item, Matcher } from './matcher.ts'
+import { type Item, Matcher, type Outcome } from './matcher.ts'
 import { type Picture, pictureOf } from './read.ts'
-import { type Failure, reportOf } from './report.ts'
-import type { ChangeOptions, FolderChanges, PictureChange } from './types.ts'
+import { type Failure, reportOf, withPictures } from './report.ts'
+import type { Scene, Shoot } from './shots.ts'
+import { type ChangeOptions, type FolderChanges, important, type PictureChange } from './types.ts'
 
 /** A file of one version. */
 export interface Input {
   readonly file: string
   readonly source: ImageSource
+}
+
+/** The files of both versions. */
+export interface Versions {
+  readonly old: readonly Input[]
+  readonly next: readonly Input[]
+  /** The caller chose two single pictures. They belong together, whatever their names are. */
+  readonly pair?: boolean
+  /** Files that were left out before. */
+  readonly failed?: readonly Failure[]
 }
 
 /** The name without its ending, and without a difference between large and small letters. */
@@ -75,13 +86,25 @@ function itemOf(input: Input, platform: FormatPlatform, options: ChangeOptions):
   }
 }
 
+function sceneOf({ old, new: next, verdict, changes = [] }: Outcome<FileItem>): Scene {
+  const shoot =
+    (item: FileItem): Shoot =>
+    (boxes, room) =>
+      item.open(async (picture) => (await import('./shots.ts')).shootPicture(picture, boxes, room))
+  return {
+    name: (next ?? old)?.name ?? '',
+    what: verdict,
+    ...(old ? { old: shoot(old) } : {}),
+    ...(next ? { new: shoot(next) } : {}),
+    places: changes,
+  }
+}
+
 /** Compares the pictures of two folders, or of two lists of files. */
 export async function compareFiles(
-  old: readonly Input[],
-  next: readonly Input[],
+  { old, next, pair, failed = [] }: Versions,
   platform: FormatPlatform,
   options: ChangeOptions,
-  failed: readonly Failure[] = [],
 ): Promise<FolderChanges> {
   const items = (inputs: readonly Input[], side: string) => {
     if (!inputs.length) throw invalidInput(`The ${side} version has no files.`)
@@ -91,7 +114,10 @@ export async function compareFiles(
   }
   const [olds, news] = [items(old, 'old'), items(next, 'new')]
   const matcher = new Matcher<FileItem>(options)
-  const outcomes = await matcher.run(olds, news, sameNames(olds, news))
+  const partners = sameNames(olds, news)
+  const [one, two] = [olds[0], news[0]]
+  if (pair && one && two) partners.set(two, one)
+  const outcomes = await matcher.run(olds, news, partners)
   const pictures = outcomes
     .map(
       ({ old, new: next, was, ...found }): PictureChange => ({
@@ -103,7 +129,7 @@ export async function compareFiles(
     )
     .sort((a, b) => compareNames(a.new ?? a.old ?? '', b.new ?? b.old ?? ''))
   const several = news.filter(({ frames }) => frames > 1).length
-  return reportOf(
+  const report = reportOf(
     pictures,
     [
       ...failed,
@@ -114,8 +140,13 @@ export async function compareFiles(
     ],
     several
       ? [
-          `${several} new files have several pictures or frames. Only the first of each was compared.`,
+          `${several === 1 ? '1 new file has' : `${several} new files have`} several pictures or frames. Only the first of each was compared.`,
         ]
       : [],
   )
+  const scenes = () =>
+    important.flatMap((verdict) =>
+      outcomes.filter((outcome) => outcome.verdict === verdict).map(sceneOf),
+    )
+  return withPictures(report, scenes, platform, options)
 }

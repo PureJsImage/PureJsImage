@@ -61,13 +61,13 @@ export async function pictureOf(
   options: SelectionOptions = {},
 ): Promise<Picture> {
   const { opened } = session
-  if (session.inspection.pdf && options.dataset === undefined)
+  if (session.inspection.pdf && options.dataset === undefined && options.page === undefined)
     throw invalidInput('This is a PDF file. Compare it with one other PDF file.')
   let size: { width: number; height: number }
   let [reduces, frames] = [false, 1]
   if (opened.kind === 'image') {
     const photo = pictureAt(opened, options.dataset)
-    size = photoGeometry(photo.metadata)
+    size = options.region ?? photoGeometry(photo.metadata)
     frames = photo.metadata.frames ?? 1
     reduces = !!photo.codec[sourceFacts]?.decodesEighth
   } else {
@@ -110,5 +110,8 @@ export async function pictureOf(
     if (!planes) throw invalidInput('The decoder returned no pixels.')
     return planes
   }
-  return { width, height, format: session.inspection.format ?? 'unknown', frames, read }
+  const measured =
+    opened.kind !== 'image' && session.inspection.reader?.id !== 'purejsimage/pdf-pages'
+  const format = session.inspection.format ?? 'unknown'
+  return { width, height, format, frames, ...(measured ? { measured } : {}), read }
 }

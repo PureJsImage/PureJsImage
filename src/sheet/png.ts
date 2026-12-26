@@ -1,4 +1,4 @@
-import type { Canvas } from '../blocks/results/canvas.ts'
+import type { Colors } from '../blocks/results/canvas.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
@@ -14,7 +14,7 @@ export async function pngOf({ formats }: FormatPlatform): Promise<ImageCodec> {
 
 /** The finished sheet as a file. */
 export async function sheetPng(
-  { data, width, height }: Canvas,
+  { data, width, height }: Colors,
   codec: ImageCodec,
   platform: PreviewPlatform,
 ): Promise<Uint8Array> {

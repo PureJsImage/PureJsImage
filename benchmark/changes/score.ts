@@ -3,11 +3,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { compareDocuments } from '../../src/changes/documents.ts'
-import { compareFolders } from '../../src/changes/node.ts'
+import { findChanges } from '../../src/changes/node.ts'
 import type { FigureChange, PictureChange, WordChange } from '../../src/changes/types.ts'
-import { nodeFormats } from '../../src/inspect/node-formats.ts'
-import { FileSource } from '../../src/node-source.ts'
 import type { Box, TrueDocument, TrueFolder, TruePicture, TrueWords } from './truth.ts'
 
 const { values, positionals } = parseArgs({
@@ -70,7 +67,7 @@ async function folders() {
   const names = readdirSync(root).filter((name) => name.startsWith('folder-'))
   for (const name of names.sort().filter((_, i) => i % shards === shard)) {
     const truth: TrueFolder = JSON.parse(readFileSync(join(root, name, 'truth.json'), 'utf8'))
-    const report = await compareFolders(join(root, name, 'old'), join(root, name, 'new'))
+    const report = await findChanges(join(root, name, 'old'), join(root, name, 'new'))
     show(name, report.summary, ...report.notes)
     for (const picture of truth.pictures) {
       const answer = report.pictures.find((p) =>
@@ -84,7 +81,7 @@ async function folders() {
 }
 
 async function unchanged() {
-  const report = await compareFolders(join(root, 'unchanged/old'), join(root, 'unchanged/new'))
+  const report = await findChanges(join(root, 'unchanged/old'), join(root, 'unchanged/new'))
   for (const picture of report.pictures) {
     count(`unchanged ${picture.verdict}`)
     if (picture.verdict !== 'same') show(picture)

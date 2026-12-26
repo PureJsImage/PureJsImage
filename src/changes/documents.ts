@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
+import type { Colors } from '../blocks/results/canvas.ts'
 import { nextTurn } from '../engine/turn.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import type { ImageSource } from '../source.ts'
@@ -10,14 +11,16 @@ import { type Item, Matcher, type Outcome } from './matcher.ts'
 import { openPaper, type Paper } from './paper.ts'
 import type { Box } from './places.ts'
 import type { Picture } from './read.ts'
-import { counted, type Failure } from './report.ts'
-import type {
-  ChangeOptions,
-  DocumentChanges,
-  FigureChange,
-  FigurePlace,
-  Verdict,
-  WordChange,
+import { counted, type Failure, withPictures } from './report.ts'
+import type { Scene, Shoot } from './shots.ts'
+import {
+  type ChangeOptions,
+  type DocumentChanges,
+  type FigureChange,
+  type FigurePlace,
+  important,
+  type Verdict,
+  type WordChange,
 } from './types.ts'
 import { compareWords, unknownLetter, type Wording } from './wording.ts'
 
@@ -318,7 +321,7 @@ export async function compareDocuments(
   try {
     const after = await openPaper(next, platform, abort)
     try {
-      return await compared(before, after, options, abort)
+      return await compared(before, after, platform, options, abort)
     } finally {
       after.close()
     }
@@ -351,6 +354,7 @@ function partnersOf(one: Version, two: Version, { origin }: Wording) {
 async function compared(
   before: Paper,
   after: Paper,
+  platform: FormatPlatform,
   options: ChangeOptions,
   abort: AbortOptions,
 ): Promise<DocumentChanges> {
@@ -400,7 +404,7 @@ async function compared(
     notes.push(
       `${listed(drawn.skipped)} of the new file ${drawn.skipped.length > 1 ? 'have' : 'has'} lines or shapes that were not compared, because the words around them moved.`,
     )
-  return {
+  const report: DocumentChanges = {
     kind: 'documents',
     summary: [figures.length || failed.length ? summary : '', words].filter(Boolean).join('. '),
     counts,
@@ -410,5 +414,66 @@ async function compared(
     figures,
     failed,
     notes,
+  }
+  const scenes = () => [
+    ...important.flatMap((verdict) =>
+      figures
+        .filter((figure) => figure.verdict === verdict)
+        .map((figure) => sceneOf(figure, one, two)),
+    ),
+    ...wording.changes.map((change) => wordScene(change, one, two)),
+  ]
+  return withPictures(report, scenes, platform, options)
+}
+
+/** Shows places of one page, with some of what is around them. */
+const shootPage =
+  ({ paper }: Version, page: number, box: Box, least: number): Shoot =>
+  async (boxes, room) => {
+    const { shootPicture, smaller, wider } = await import('./shots.ts')
+    const [width, height] = paper.pages[page - 1]?.grid ?? [1, 1]
+    const shown: Colors[] = []
+    for (const place of boxes) {
+      const part = place ? wider(place, width, height, least) : box
+      const detail = Math.min(3, room.width / part[2], room.height / part[3])
+      const [colors] = await shootPicture(paper.part(page, part, detail), [undefined], room)
+      if (colors) shown.push(smaller(colors, room))
+    }
+    return shown
+  }
+
+const sceneOf = (
+  { name, verdict, old, new: next, changes = [] }: FigureChange,
+  one: Version,
+  two: Version,
+): Scene => ({
+  name,
+  what: verdict,
+  ...(old ? { old: shootPage(one, old.page, old.box, 30) } : {}),
+  ...(next ? { new: shootPage(two, next.page, next.box, 30) } : {}),
+  places: changes,
+})
+
+/** Shows a changed word with its line. */
+function wordScene({ kind, old, new: next }: WordChange, one: Version, two: Version): Scene {
+  const place = (version: Version, { page, box }: FigurePlace) => {
+    const [width, height] = version.paper.pages[page - 1]?.grid ?? [1, 1]
+    const [x, y, w, h] = box
+    const left = Math.max(0, x - 120)
+    const top = Math.max(0, y - 30)
+    const part: Box = [
+      left,
+      top,
+      Math.min(width, x + w + 120) - left,
+      Math.min(height, y + h + 30) - top,
+    ]
+    return shootPage(version, page, part, 0)
+  }
+  return {
+    name: `page ${(next ?? old)?.page ?? 0} ${(next ?? old)?.text.slice(0, 24) ?? ''}`,
+    what: kind,
+    ...(old ? { old: place(one, old) } : {}),
+    ...(next ? { new: place(two, next) } : {}),
+    places: [],
   }
 }

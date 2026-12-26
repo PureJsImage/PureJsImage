@@ -43,6 +43,9 @@ const [certainUnlike, certain] = [3.2, 4.2]
 /** Below this a difference counts as noise from compression and scaling. */
 const doubtful = 2.8
 
+/** Levels of 255 between equal pixels: less is not worth a word, and more is a change. */
+const [faint, visible] = [10, 18]
+
 const round = (v: number, by = 100) => Math.round(v * by) / by
 
 function boxIn(m: Matrix, [x, y, width, height]: Box, [w, h]: readonly [number, number]): Box {
@@ -72,11 +75,18 @@ const isCertain = ({ peak, unlike, cells }: Place) =>
 
 /** Says what happened to a picture between two versions. */
 export async function comparePictures(old: View, next: View): Promise<Judgement> {
-  return judge(old, next, await lineUp(old, next))
+  const judged = judge(old, next, await lineUp(old, next))
+  if (judged.verdict !== 'same' || !(old.measured || next.measured)) return judged
+  return {
+    ...judged,
+    verdict: 'unclear',
+    reason:
+      'These are measured values. They look the same, but the values can differ. Compare the two files alone to get numbers.',
+  }
 }
 
 export function judge(old: View, next: View, lined: Lined): Judgement {
-  const { grid, source, oldGrid, alike, known: found, on } = lined
+  const { grid, source, oldGrid, alike, known: found, on, exact } = lined
   if (!on)
     return alike < stranger
       ? { verdict: 'other', remarks: {}, changes: [] }
@@ -150,6 +160,22 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
   const said = places.filter(isCertain)
   const loud = Math.max(...noise)
   const noisy = (loud > 1.6 && (miss > 0.1 || elsewhere > 0.005)) || miss > 0.3
+  if (exact) {
+    const differ = exact.filter(({ levels }) => levels >= faint)
+    if (!differ.length) return { ...known, verdict: 'same' }
+    const sure = (exact[0]?.levels ?? 0) >= visible
+    return {
+      ...known,
+      verdict: sure ? 'edited' : 'unclear',
+      ...(sure ? {} : { reason: 'The pictures are equal but for a faint difference.' }),
+      changes: differ.slice(0, 100).map(({ box, levels }) => ({
+        old: boxIn(toOld, box, [old.width, old.height]),
+        new: boxIn(toNew, box, [next.width, next.height]),
+        kind: 'detail',
+        strength: levels >= visible ? 10 : 3,
+      })),
+    }
+  }
   const slanted = Math.abs(slant) > 0.08
   // In a pair with much noise a real change stands out less.
   const clear = ({ peak, unlike, color }: Place) => {
