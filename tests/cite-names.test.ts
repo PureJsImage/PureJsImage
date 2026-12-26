@@ -85,6 +85,41 @@ describe('rows with more than one name', () => {
     expect([row, headings]).toEqual([['7.0', '30'], ['Flow']])
   })
 
+  it('says when another row has the same names', async () => {
+    const cells = [
+      ['Part', 'Stage', 'Weight', 'Price'],
+      ['Door seal', '1', '41.5', '7.20'],
+      ['Door seal', '2', '63.0', '9.85'],
+      ['Glass lid', '1', '12.4', '3.10'],
+      ['Glass lid', '1', '15.7', '4.60'],
+      ['Main shaft', '2', '17.9', '5.30'],
+    ]
+    const twin = 'Another row has the same name as this row. Look at the page.'
+    const { words, lines } = drawn([60, 180, 260, 360, 460], 700, cells)
+    for (const file of [sheet(words, lines), sheet(rows(700, [60, 180, 260, 360], cells))]) {
+      expect((await named(file, '15.7')).notes).toContain(twin)
+      const { row, notes } = await named(file, '63.0')
+      expect(row).toEqual(['Door seal', '2'])
+      expect(notes).not.toContain(twin)
+    }
+  })
+
+  it('does not take the value beside a name for a part of the name', async () => {
+    const words = rows(
+      700,
+      [60, 180, 370],
+      [
+        ['Part', 'First year', 'Second year'],
+        ['Door seal', 'About 1520 sheets of thick paper', 'About 1810 sheets of thick paper'],
+        ['Glass lid', 'About 2630 sheets of thick paper', 'About 2920 sheets of thick paper'],
+        ['Main shaft', 'About 3740 sheets of plain paper', 'About 3030 sheets of plain paper'],
+        ['Power cord', 'About 4850 sheets of plain paper', 'About 4140 sheets of plain paper'],
+      ],
+    )
+    const { row, headings } = await named(sheet(words), '2920')
+    expect([row, headings]).toEqual([['Glass lid'], ['Second year']])
+  })
+
   it('gives the name of several rows that a value belongs to', async () => {
     // Each range and each value stands for three steps, apart from the single one in the middle.
     const steps = ['710', '745', '780', '1010', '1720', '1845', '1970']
@@ -136,6 +171,43 @@ describe('headings', () => {
       ['A 3', '913.5', 'B 3', '923.5'],
     ])
     expect(await named(sheet(words, lines), '922.5')).toEqual(sure(['B 2'], ['Frequency']))
+  })
+
+  it('ends the headings at the first row, also when that has more words than the others', async () => {
+    const words = rows(
+      700,
+      [60, 180, 370],
+      [
+        ['Part', 'Load', 'Yield'],
+        ['Door seal', 'About 1520 sheets of thick paper', 'About 1810 sheets of thick paper'],
+        ['Glass lid', '26.3 kg', '29.2 kg'],
+        ['Main shaft', '37.4 kg', '30.3 kg'],
+        ['Power cord', '48.5 kg', '41.4 kg'],
+      ],
+    )
+    const { row, headings } = await named(sheet(words), '30.3')
+    expect([row, headings]).toEqual([['Main shaft'], ['Yield']])
+  })
+
+  it('keeps a heading whole that a line under it ties to two columns', async () => {
+    const words: Written[] = [
+      ['First year', 232, 716],
+      ['Second year', 388, 716],
+      ...rows(
+        700,
+        [60, 200, 280, 360, 440],
+        [
+          ['Part', 'Load', 'Gain', 'Load', 'Gain'],
+          ['Door seal', '41.5 to 41.9', '61.5 to 61.9', '71.5 to 71.9', '81.5 to 81.9'],
+          ['Glass lid', '42.6 to 42.9', '62.6 to 62.9', '72.6 to 72.9', '82.6 to 82.9'],
+          ['Main shaft', '43.7 to 43.9', '63.7 to 63.9', '73.7 to 73.9', '83.7 to 83.9'],
+        ],
+      ),
+    ]
+    const lines = [line(200, 712, 340, 712), line(360, 712, 500, 712)].join(' ')
+    expect(await named(sheet(words, lines), '82.6')).toEqual(
+      sure(['Glass lid'], ['Second year', 'Gain']),
+    )
   })
 
   it('reads a table that has lines between its rows only', async () => {
@@ -210,6 +282,33 @@ describe('headings', () => {
     expect(headings).toEqual([])
     expect(notes).toContain('No heading was found above this value. Look at the page.')
   })
+})
+
+it('says when names can stand beside a line that is in no table', async () => {
+  // The names stand on the right of their column, and each answer has a line of its own.
+  const words: Written[] = [
+    ['Door seal', 72, 700],
+    ['Glass lid', 72, 676],
+    ['Main shaft', 72, 652],
+    [
+      'It was changed after 1520 days, because the old one had become too hard for the cold.',
+      190,
+      700,
+    ],
+    [
+      'It was cleaned twice, and it was found to be good for a further 2630 days of work here.',
+      190,
+      676,
+    ],
+    [
+      'It was not touched, and nobody saw a need for it during all of the 3740 days of work.',
+      190,
+      652,
+    ],
+  ]
+  expect((await named(sheet(words), '2630')).notes).toEqual([
+    'Names can stand beside this line, so a name can be missing. Look at the page.',
+  ])
 })
 
 describe('lists', () => {
