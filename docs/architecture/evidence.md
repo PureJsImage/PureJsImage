@@ -146,13 +146,14 @@ labels too, 341 private and 119 public values, and are not counted yet. Each tem
 The [24 tasks](../../benchmark/evidence/README.md) were tried once in each group before the first run, to find unclear tasks. These
 tries do not count.
 
-- Seven tasks were unclear or had a wrong answer, and are corrected. Two did not say which values they want. Three did not
+- Eight tasks were unclear or had a wrong answer, and are corrected. Three did not say which values they want. Three did not
   say how large a picture must be. In two of them a "different" photo was a crop of the old one, and `findCopies` found that. A third
   task had the same flaw, and no agent had stumbled over it.
 - The library draws photos of a PDF page about 1 pixel beside their place, and Poppler does too. Two equal pages then look changed.
 - `inspect` gives the place of a PDF figure as a matrix and does not say that it counts from the top of the page. An agent
   turned it around.
 - Agents write `view --out`, and the flag is `--output`. They call `copies` with two files, and it takes one folder.
+  One saved the sheet of `look()` as its proof, because the name does not say that it shows every step.
 - Common tools solve most of these tasks as well as the library does. The first run has to show where it helps.
 
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
