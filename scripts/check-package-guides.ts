@@ -24,6 +24,10 @@ const samples = {
   'scans/hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'photos/first.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'photos/second.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'photos-2025/A-104.jpg': 'docs-astro/public/demo-data/app/before.png',
+  'photos-2026/A-104.jpg': 'docs-astro/public/demo-data/app/after.png',
+  'manual-1.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
+  'manual-2.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
   'report.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
   'papers/paper.pdf': 'docs-astro/public/demo-data/app/copies/paper.pdf',
 }

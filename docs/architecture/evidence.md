@@ -309,6 +309,15 @@ passes no function does not grow.
 
 Done when: 20 pairs of public documents with known changes give each change once, and an unchanged pair gives none.
 
+Built: `purejsimage compare OLD NEW` and `findChanges` from `purejsimage/changes`. The pairs come from
+[benchmark/changes](../../benchmark/changes/README.md). The last hidden set has 20 PDF pairs from four programs, 20 pairs of
+folders and 202 unchanged photos. No change was called `same`, and no unchanged picture was called `edited`. The PDF pairs are made
+for the test, with real photos. Pairs of public documents are still missing.
+
+A second test, made with other photos and another program, has 169 pairs in one folder. All 73 edits were found at the right place, no
+unchanged picture was called edited, and 7 answers were `unclear`. Real reports are harder. Of 53 public reports that `pdftocairo` saved
+again without a change, only 11 gave no entry, and 5 stopped at a limit. A second round works on this.
+
 ## 3. Be there when the agent starts
 
 One line in the notes of a project changed the use from 12 to 39 of 40 attempts. No change of the code did as much.

@@ -61,6 +61,17 @@ async function* baselineBlocks(
   }
 }
 
+/** Some programs cut the end marker off when they copy a JPEG into a PDF. No pixel is lost then. */
+function withEnd(file: File, data: Uint8Array) {
+  for (let i = data.length - 2; i >= Math.max(0, data.length - 64); i--)
+    if (data[i] === 0xff && data[i + 1] === 0xd9) return data
+  file.damage?.('Damaged JPEG data repaired. Check the picture.')
+  const whole = new Uint8Array(data.length + 2)
+  whole.set(data)
+  whole.set([0xff, 0xd9], data.length)
+  return whole
+}
+
 /** Read a PDF JPEG in RGB bands. Regions use coordinates at the chosen scale. */
 export async function* jpegRgb(
   file: File,
@@ -78,7 +89,7 @@ export async function* jpegRgb(
   if (transform !== undefined && transform !== 0 && transform !== 1)
     throw unsupportedOperation('Use a PDF program for this JPEG color transform.')
   bound(fig.width * fig.height <= file.maxPixels)
-  const source = new MemorySource(await file.data(fig.source, true))
+  const source = new MemorySource(withEnd(file, await file.data(fig.source, true)))
   const { channels, kind } = space
   const area = region ?? {
     x: 0,

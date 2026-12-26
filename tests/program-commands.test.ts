@@ -15,6 +15,7 @@ import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
 import { viewCommand } from '../src/view/cli.ts'
+import { comparePair } from './helpers/compare-pair.ts'
 import { twoPages } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { pixels } from './helpers/second-image.ts'
@@ -326,7 +327,7 @@ describe('compare command', () => {
     folder = await mkdtemp(join(tmpdir(), 'purejsimage-compare-'))
   })
   afterAll(() => rm(folder, { recursive: true, force: true }))
-  const run = (...args: string[]) => compareCommand(args, new AbortController().signal)
+  const run = (...args: string[]) => comparePair(args, new AbortController().signal)
 
   it('prints the numbers and writes one picture', async () => {
     const output = join(folder, 'difference.png')
@@ -407,9 +408,9 @@ describe('compare command', () => {
     const small = join(folder, 'small.png')
     const photo = 'docs-astro/public/demo-data/app/harbor.png'
     await convertCommand([photo, small, '--width', '480'], signal)
-    await expect(run(photo, small)).rejects.toThrow('align')
-    const facts = await run(photo, small, '--align', 'auto')
-    expect(facts).toMatchObject({ similarity: expect.closeTo(1, 1) })
+    const facts = await run(photo, small)
+    expect(facts).toMatchObject({ verdict: 'same', similarity: expect.closeTo(1, 1) })
+    expect(await run(photo, small, '--align', 'auto')).toEqual(facts)
     expect(facts).not.toHaveProperty('changes')
     const loose = await run(before, after, '--tolerance', '255')
     expect(loose).toMatchObject({ different: 0 })

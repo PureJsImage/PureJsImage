@@ -39,6 +39,7 @@ describe('packed guides', () => {
       'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
       'docs/cite.md': 10,
+      'docs/compare.md': 6,
       'docs/convert.md': 10,
       'docs/find-copies.md': 11,
       'docs/index.md': 13,

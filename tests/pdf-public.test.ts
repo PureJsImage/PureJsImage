@@ -231,7 +231,7 @@ it('tells the shell user what each file needs next', async () => {
       status: 2,
       stdout: expect.stringContaining(choice),
     })
-    expect(run('compare', scan, scan).stderr).toContain(choice)
+    expect(run('compare', picture, scan).stderr).toContain(choice)
 
     const located = run('locate', picture, scan)
     expect(located.status).toBe(1)

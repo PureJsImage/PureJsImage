@@ -69,13 +69,14 @@ From `purejsimage`, for a model that looks at pictures. See [view.md](view.md).
 
 ## Find and compare
 
-From `purejsimage`. See [find-copies.md](find-copies.md) and [locate.md](locate.md).
+From `purejsimage`. See [compare](compare.md), [copies](find-copies.md), [locate](locate.md).
 
 - To [draw PDF pages](pdf-pages.md), import `openPdfPages` from `purejsimage/pdf-pages`. Pass `await paper.draw(3)` to convert or openView. Read word boxes with `await paper.text(3)`. Check notes.
 - cite(file, find near region point measure maxTokens): Find a value in a PDF, or cite a measured number. Gives its row and headings as a small picture and a [citation](cite.md) in JSON. openCitation(citation, file) checks the place again. From `purejsimage/cite`.
 - locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
 - findCopies(folder or files, of index sheet maxChecks maxEntriesPerFile onProgress signal): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With `of`, every place of one picture. Nothing found counts only when truncated and failed are empty and unchecked is 0.
-- openImage(a).compare(with align tolerance): What changed between two pictures, and where. `align: 'auto'` for another size, crop or turn.
+- findChanges(old, new, sheet pictures signal): Changes in folders, PDFs or pictures. From `purejsimage/changes`.
+- openImage(a).compare(with align tolerance): Where two images differ. `align: 'auto'` for a resize or turn.
 - { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
 
 ## Convert

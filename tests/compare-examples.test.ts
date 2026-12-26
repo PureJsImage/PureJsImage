@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import examples from '../docs-astro/src/data/compare-examples.json' with { type: 'json' }
-import { compareCommand } from '../src/blocks/compare/cli.ts'
+import { comparePair } from './helpers/compare-pair.ts'
 
 const site = 'docs-astro/public'
 
@@ -11,7 +11,7 @@ it.each(examples)('gives the published numbers for the $id sheet', async (exampl
   const { command, files, sheet, noise, changes } = example
   const paths = new Map(files.map(({ name, href }) => [name, site + href]))
   const [args = ''] = command.replace('npx purejsimage compare ', '').split(' --sheet ')
-  const found = await compareCommand(
+  const found = await comparePair(
     args.split(' ').map((arg) => paths.get(arg) ?? arg),
     AbortSignal.timeout(60_000),
   )

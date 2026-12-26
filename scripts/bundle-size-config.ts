@@ -361,6 +361,14 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'entry',
   }),
   sourceTarget({
+    id: 'changes',
+    implementation: 'package-core',
+    name: 'Changes between two versions, initial chunk',
+    packageExport: 'purejsimage/changes',
+    sourceEntries: ['./src/changes/index.ts'],
+    splitOutput: 'entry',
+  }),
+  sourceTarget({
     id: 'cite',
     implementation: 'package-core',
     name: 'Citations of pictures and pages, initial chunk',
