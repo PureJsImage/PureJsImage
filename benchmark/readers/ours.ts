@@ -1175,15 +1175,24 @@ async function run(tools: Tools, { path, dump: dumpPath, other }: OurRequest): P
       })
     if (!other.images) {
       // Nothing to compare with. Read one plane, because an open header says little.
+      const [only] = first.axes
       if (first.sampleType === undefined) await tools.library.openImage(path).pixels()
+      else if (document && only && first.axes.length === 1)
+        await series(document, first.index, [0, Math.min(only.length, 512)])
       else {
-        const { width = 1, height = 1 } = first
+        // Without a plane of its own, take the last two axes.
+        const [down, across] = first.axes.slice(-2)
+        const made: [string, string] | undefined =
+          first.plane || !down || !across ? undefined : [across.id, down.id]
+        const plane: readonly string[] = first.plane ?? made ?? []
+        const { width = across?.length ?? 1, height = down?.length ?? 1 } = first
         const at = Object.fromEntries(
-          first.axes.filter(({ id }) => !first.plane?.includes(id)).map(({ id }) => [id, 0]),
+          first.axes.filter(({ id }) => !plane.includes(id)).map(({ id }) => [id, 0]),
         )
         await session.extract({
           dataset: first.index,
           at,
+          ...(made ? { axes: made } : {}),
           region: { x: 0, y: 0, width: Math.min(width, 512), height: Math.min(height, 512) },
         })
       }

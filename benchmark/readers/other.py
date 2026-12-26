@@ -529,7 +529,8 @@ def netcdf(path, out):
 def zarr_store(path, out):
     import zarr
 
-    root = zarr.open(path, mode="r")
+    # A ZSpy file can be a zip archive.
+    root = zarr.open(zarr.storage.ZipStore(path, mode="r") if os.path.isfile(path) else path, mode="r")
     arrays = [("", root)] if isinstance(root, zarr.Array) else sorted(root.members(max_depth=None))
     for name, item in arrays:
         if isinstance(item, zarr.Array) and item.dtype.kind in "iufb" and item.ndim:
@@ -854,6 +855,8 @@ for name, module in dict(dm="digitalmicrograph", emd="emd", ser="tia", blo="bloc
                          streak="hamamatsu", prz="pantarhei", semper="semper", msa="msa", ripple="ripple", elid="phenom",
                          edax="edax", empad="empad", mla="mla_xpoints", delmic="delmic", arina="arina", tofwerk="tofwerk").items():
     FORMATS[name] = dict(readers=[rosetta(module)])
+# The ZSpy reader of rosettasciio needs an older zarr.
+FORMATS["zspy"]["readers"].insert(0, zarr_store)
 for name in ("emd", "hspy", "delmic", "arina", "tofwerk"):
     FORMATS[name]["readers"].append(hdf5)
 

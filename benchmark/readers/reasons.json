@@ -68,6 +68,14 @@
       "evidence": "The grid item states 1x5 tiles and 1024x770. HEIF does not forbid the repetition."
     },
     {
+      "files": "linku_(hato_p0_8bpc_yuv420|icc_profile_8bpc)\\.avif$",
+      "what": ["values"],
+      "max": 13,
+      "why": "Half-size color in strong edges. libavif interpolates and converts with fewer bits.",
+      "right": "ours",
+      "evidence": "FFmpeg agrees with ours: largest difference 1, mean 0.003. libavif is up to 13 away."
+    },
+    {
       "files": "libaom-(full-header-tile-groups|lossy-multitile)-yuv420\\S*\\.avif$",
       "what": ["values"],
       "max": 15,
@@ -167,6 +175,13 @@
       "why": "Color with a quarter of the columns or a third of the rows. libjpeg repeats it, we interpolate.",
       "right": "both",
       "evidence": "The brightness agrees: mean 0.12 to 0.22, largest 1.8."
+    },
+    {
+      "files": "zj_246_unknown_marker\\.jpg$",
+      "what": ["pages"],
+      "why": "Pillow counts a stored thumbnail as a second picture.",
+      "right": "ours",
+      "evidence": "The index of the file calls it \"Large Thumbnail\". FFmpeg gives one picture as we do."
     },
     {
       "files": "hdr-surgery-synthetic\\S*\\.jpg$",
