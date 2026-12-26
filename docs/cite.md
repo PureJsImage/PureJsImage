@@ -77,7 +77,29 @@ row or a heading. The place of the value itself does not depend on it.
 | Public reports, posters and maps, first try | 59 | 7 | 8 | 37 | 7 |
 
 The middle row is two sets of 120 pages. One gave 354 of 360 values, the other 353. Wrong names are mostly
-incomplete ones. Posters, maps, forms, lists in two columns and tables inside of tables are hard.
+incomplete ones. These counts are from 0.31.0. The rules in the next table are newer.
+
+| Where the value stands | What `label` and `heading` give |
+| --- | --- |
+| A table with drawn cells, or with lines between its rows only | The name of the row, and all headings above the column |
+| A row with a name and a code, or with a name that comes several times | Both cells, such as `Wall bracket` and `WB-118` |
+| A list of names and values, or a form with `Name: value` | The name. There is no heading |
+| A list of contents | The entry with its number, also when it has two lines |
+| An index | The entry, and the word that it belongs to |
+| A sentence or a footnote | No name and no heading. `row` is the sentence |
+
+Read `notes` before you use a name. These notes ask you to look at the page:
+
+- `The name of this row can have more words.` A code or a sign beside the name can belong to it.
+- `Another row has the same name as this row.` The name alone does not tell which row it is.
+- `Which rows a name holds for is not clear here.` The name can belong to the row above or below.
+- `Nothing marks the headings of this table. The first row is taken for them.`
+- `Names can stand beside this line, so a name can be missing.` No table was found, but short words stand on the left.
+
+A number that stands more than eight times on a page gives eight places. `reason` says how many there are. Set
+`near` to words of the row or the heading to choose one.
+
+Posters, maps, and tables inside of tables are hard. Expect missing names and notes there.
 
 ## The size of the picture
 

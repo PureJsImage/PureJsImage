@@ -17,9 +17,10 @@ All notable changes to PureJsImage are documented in this file.
   it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray
   output. PNG output that keeps a grayscale profile with `keepIcc()` needs that call too.
 - [`cite`](docs/cite.md#the-row-and-the-headings-are-experimental) names rows and headings better. A row with a name and a code
-  gets both. Tables with lines between their rows only, lists of names and values, lists of contents and indexes have their own
-  rules now. When a name is not clear, a note asks you to look at the page. Before, some of these names were wrong without a note.
-- `cite` is faster on PDF pages with very many drawn lines, such as circuit plans. One page took 11 seconds and now takes 3 to 4.
+  gets both. It also reads tables with lines between their rows only, lists of names and values, lists of contents and indexes.
+  A name that is not clear comes with a note that asks you to look at the page. Before, more of these names were wrong
+  without a note.
+- `cite` needs about a third of the time on PDF pages with very many drawn lines and letters. The pixels are the same.
 
 ### Fixed
 
