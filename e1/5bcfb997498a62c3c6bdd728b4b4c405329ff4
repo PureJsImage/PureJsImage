@@ -1,0 +1,35 @@
+src/analysis/measurements/answer.ts
+  s_dd4278aa1a376a::t_8ad7aee8a45ac2 1-19,21-25,27,29-33,35-37,39-47,49-58
+  s_dd4278aa1a376a::t_74f4df6f2b2a32 20,26,28,34,38,48
+src/analysis/measurements/cli.ts
+  s_dd4278aa1a376a::t_8ad7aee8a45ac2 113,115-117,134-136,172-177,179-180,182-184,187-188,195,203-208,210-215
+  s_dd4278aa1a376a::t_3cecfcf4d9c7a5 33,178,209
+src/analysis/measurements/question.ts
+  s_dd4278aa1a376a::t_8ad7aee8a45ac2 1-8,11-14,16-21,27-53,55-57,59-72,74-75,77-78
+  s_dd4278aa1a376a::t_4915e4e7e5fe45 9-10,15,22-26,54,58,73,76
+src/analysis/measurements/session.ts
+  s_dd4278aa1a376a::t_8ad7aee8a45ac2 77,255-257,260
+  s_dd4278aa1a376a::t_d01bf14add3f54 19,258-259
+src/cli/help.ts
+  s_dd4278aa1a376a::t_8ad7aee8a45ac2 110,121
+src/analysis/measurements/request.ts
+  s_dd4278aa1a376a::t_180973b18179eb 96,106-109,121-123,146-147,152,154
+tests/measurement-direct.test.ts
+  s_dd4278aa1a376a::t_f05cb7616ac3a5 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e15bcfb997498a62c3c6bdd728b4b4c405329ff4",
+  "prompts": {},
+  "sessions": {
+    "s_dd4278aa1a376a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b2e9-1d7d-7cb0-bdb1-922a91bb7b84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
