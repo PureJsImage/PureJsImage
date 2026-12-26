@@ -1,0 +1,47 @@
+benchmark/changes/score.ts
+  s_d4ca00bc3d30aa::t_fd40f77b9f917d 1-95
+src/changes/cells.ts
+  s_d4ca00bc3d30aa::t_4091b60e229237 1-269
+src/changes/fit.ts
+  s_d4ca00bc3d30aa::t_b9298491cecd03 1-252
+src/changes/folders.ts
+  s_d4ca00bc3d30aa::t_7c245ec95ee185 1-310
+src/changes/judge.ts
+  s_d4ca00bc3d30aa::t_96c6402bb4cf3f 1-211
+src/changes/node.ts
+  s_d4ca00bc3d30aa::t_5997a671b2f045 1-45
+src/changes/pair.ts
+  s_d4ca00bc3d30aa::t_96010865c10aee 1-121
+src/changes/places.ts
+  s_d4ca00bc3d30aa::t_67656f84baf5e5 1-217
+src/changes/planes.ts
+  s_d4ca00bc3d30aa::t_e5b7d8daf5f48b 1-132
+src/changes/read.ts
+  s_d4ca00bc3d30aa::t_a482ee7a79a760 1-114
+src/changes/report.ts
+  s_d4ca00bc3d30aa::t_623992af88bcbc 1-37
+src/changes/thumb.ts
+  s_d4ca00bc3d30aa::t_fe27fce37c0b2d 1-173
+src/changes/tone.ts
+  s_d4ca00bc3d30aa::t_25ea7a043f7dab 1-185
+src/changes/types.ts
+  s_d4ca00bc3d30aa::t_4a987a960aeb4c 1-84
+src/changes/warp.ts
+  s_d4ca00bc3d30aa::t_112a55661718d5 1-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3693a93e0ecd578c720ea3b29eebd193e1aabb8",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
