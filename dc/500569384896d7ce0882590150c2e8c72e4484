@@ -1,0 +1,21 @@
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_3c92adc8b7701f 71,76-77
+src/inspect/describe.ts
+  s_d4ca00bc3d30aa::t_f6614da578fc91 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc500569384896d7ce0882590150c2e8c72e4484",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
