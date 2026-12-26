@@ -47,6 +47,8 @@ export interface WholePage {
 
 /** A page is drawn in at most this width. A scan is made smaller for it. */
 const mostWhole = 1400
+/** A page with more words than that is drawn in parts. */
+const mostAtOnce = 12_000
 /** Whole pages that stay in memory, with up to 8 MB each. */
 const keptPages = 4
 /** Word boxes come from a larger drawing, so that a place between two columns stays clear. */
@@ -240,14 +242,31 @@ export class Paper {
     const width = Math.min(full, mostWhole)
     const points = this.points(page)
     const height = Math.max(1, Math.ceil((points.height * width) / points.width - 1e-9))
-    const all = { x: 0, y: 0, width, height }
-    const drawn = await this.#tryDraw(page, width, all)
-    if (!drawn) return
-    return {
-      rgb: await readRgb(drawn, all, this.#signal),
-      scale: width / full,
-      notes: textsOf(drawn),
+    const { words } = await this.text(page)
+    // The letters of a very dense page do not fit into memory at once. They do in two or four parts.
+    for (const count of words.length > mostAtOnce ? [2, 4] : [1, 2, 4]) {
+      const drawn = await this.#drawStrips(page, { width, height }, count)
+      if (drawn) return { ...drawn, scale: width / full }
     }
+    return
+  }
+
+  /** The whole page from some drawings below each other. */
+  async #drawStrips(page: number, { width, height }: Grid, count: number) {
+    const data = new Uint8Array(3 * width * height)
+    const notes: string[] = []
+    for (let i = 0; i < count; i++) {
+      const y = Math.floor((i * height) / count)
+      const strip = { x: 0, y, width, height: Math.floor(((i + 1) * height) / count) - y }
+      if (!strip.height) continue
+      const drawn = await this.#tryDraw(page, width, strip)
+      if (!drawn) return
+      const rgb = await readRgb(drawn, { ...strip, y: 0 }, this.#signal)
+      if (count === 1) return { rgb, notes: textsOf(drawn) }
+      data.set(rgb.data, 3 * width * y)
+      notes.push(...textsOf(drawn))
+    }
+    return { rgb: { data, width, height }, notes }
   }
 
   /** A part of the page at some width of the whole page. */
