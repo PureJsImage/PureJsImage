@@ -86,7 +86,7 @@ function openPageFont(file: File, font: Dict, options?: PageFontOptions, room?: 
 **Drawing** (`src/pdf-pages/`): the content stream with all operators, graphics state, paths, clips, strokes, pictures,
 forms, patterns, shadings, transparency, annotations with an appearance. It makes a list of things to draw, and then draws
 the page in bands from top to bottom. A band holds at most 4 MiB. A picture on the page is decoded once at the smallest
-size that is large enough. A group with transparency gets its own buffer, only as large as its box within the band.
+size that is large enough. See [the place of a picture](#the-place-of-a-picture). A group with transparency gets its own buffer, only as large as its box within the band.
 
 **Fonts** (`src/pdf-pages/fonts/`): Type 1 with its encrypted part, Type 1C, TrueType, CID fonts of both kinds, Type 3,
 encodings, `Differences`, CMaps with `cidrange` and `bfrange`, `ToUnicode`, the metrics of the 14 standard fonts.
@@ -141,6 +141,47 @@ bytes. A caller that keeps all bands pays for the entire output.
   Strokes and clipping paths keep the original coordinates. A Type 3 glyph reuses parsed
   instructions. Each use pays for all the operands, including those inside arrays.
 - Inner loops work on typed arrays, one function for each kind of paint.
+
+## The place of a picture
+
+The matrix of a picture says where each sample lies. We draw it there, to a small part of a pixel, in any orientation:
+
+- **Smaller**: a pixel shows the mean of the samples under it. A sample on the edge of a pixel counts for both pixels, with
+  its part in each. The samples of a reduced JPEG are means of squares. Those of JPEG 2000 lie at the corner of a square, so
+  their grid begins (1 - 1 / scale) / 2 of a sample later.
+- **Larger**: a pixel mixes the four samples whose centers are nearest. From four pixels for a sample on, it shows the one
+  sample under its center.
+- **Tilted**: a pixel shows the nearest cell of a copy of about the size on the page.
+
+A picture can end within a pixel. Its samples stay where they are, and this rule decides which pixels it covers:
+
+| Picture | Covers |
+| --- | --- |
+| Photo or scan | Each pixel that it touches by more than 1/16. So strips of one scan meet without a gap |
+| Stencil, which paints one color through a mask | Each pixel whose center it reaches. Ghostscript does the same |
+| Stencil with an ink that one can see through | The same, and two strips with a common edge never cover the same pixel |
+| Letter of a scanned font | Its exact rectangle, with part of the ink at the edges, like the outline of a letter |
+
+A rectangular clip around an upright picture follows the rule of the picture, because many programs clip each strip.
+Two strips with a gap below 1/64 pixel touch. The last pixel of a page that ends within it counts as covered.
+
+Small pictures, such as letters and map signs, keep one copy with four samples for each pixel. Each place takes the mean
+from it, so a picture that occurs a thousand times is read once. A picture of more than 4 million samples that occurs again
+at another part of a pixel is not read again. Its cells are mixed instead.
+
+Until 0.31 we drew photos as Poppler does: with one cell more than the picture has pixels, cells that began at a whole
+sample, and larger pictures that began at the center of the first sample. A least squares fit against the stored
+photo of a catalog page gives these shifts in pixels (photo of 640 x 480 samples on 460 x 345 pixels, 2026-12-26):
+
+| Drawing | Right | Down | Mean difference of 255 |
+| --- | ---: | ---: | ---: |
+| Before, and Poppler | 0.97 | 0.79 | 3.9 |
+| Before, stored and drawn mirrored | -0.36 | 0.80 | 2.8 |
+| Ghostscript, both | 0.00 | 0.00 | 0.3 |
+| Now, both | 0.00 | 0.00 | 0.2 |
+
+`tests/pdf-picture-place.test.ts` calculates the right pixels from known samples. A comparison with Poppler now fails for some pages
+with photos. Check such a page against Ghostscript with `-dInterpolateControl=1`, or against the samples.
 
 ## Milestones
 

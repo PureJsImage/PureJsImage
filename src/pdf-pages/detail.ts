@@ -1,27 +1,17 @@
 import type { Area } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { fits, modelSize, type SizeOptions } from '../view/model-sizes.ts'
+import { pageGrid, pageHeight } from '../view/page-grid.ts'
 import { partOf } from '../view/part.ts'
 import type { PdfPages } from './index.ts'
 
-/**
- * The largest width at which the default model gets the whole page without a resize: 952 pixels for
- * US Letter and 924 for A4. The commands use it as the grid for word boxes and zoom.
- */
-export function pageWidth(paper: PdfPages, number: number) {
-  const page = pageOf(paper, number)
-  const size = modelSize({})
-  let width = size.maxEdge
-  while (width > 1 && !fits(width, pageHeight(page, width), size)) width--
-  return width
-}
+/** The commands use this width as the grid for word boxes and zoom. */
+export const pageWidth = (paper: PdfPages, number: number) => pageGrid(pageOf(paper, number)).width
 function pageOf({ pages }: PdfPages, number: number) {
   const page = pages[number - 1]
   if (!page) throw invalidInput(`Choose a PDF page from 1 through ${pages.length}.`)
   return page
 }
-const pageHeight = (page: { width: number; height: number }, width: number) =>
-  Math.ceil(page.height * (width / page.width) - 1e-9)
 
 /** Use whole multiples of the text coordinates so a zoom starts at the exact requested pixel. */
 export async function drawDetail(
@@ -31,8 +21,8 @@ export async function drawDetail(
   options: SizeOptions,
 ) {
   const page = pageOf(paper, number)
-  const width = pageWidth(paper, number)
-  const grid = { width, height: pageHeight(page, width) }
+  const grid = pageGrid(page)
+  const { width } = grid
   const area = partOf(zoom, grid)
   const size = modelSize(options)
   let times = 1

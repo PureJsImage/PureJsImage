@@ -59,7 +59,8 @@ Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
   the page has a scan, visible text or drawings. `hiddenText` means invisible
   words, such as those that OCR adds to a scan. `purejsimage text` reads them. `firstDataset` and
   `count` give its range of figures. Pass `{ page: 3 }` to inspect one page.
-- `datasetCount` counts placements. Repeated pictures count each time.
+- `datasetCount` counts placements. A picture that a file draws three times is three datasets, each
+  with its own `pdf.page` and `pdf.region`.
   A mask attached to a picture stays with it. A stencil drawn separately
   gets its own index.
 - For a scan, `preview` reports the page number in `selection.page`.
@@ -69,10 +70,18 @@ Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
   others. Pass `{ dataset: report.nextDataset }` to `inspect` when
   `nextDataset` is present. All indices work for conversion.
 - Each dataset has a `pdf` field. It gives the page, source dimensions,
-  encoding, bits per component, stencil flag, mask encoding and matrix.
-  For `[a,b,c,d,e,f]`, the position of a point `(u,v)` in the unit image
-  square is `(a*u+c*v+e, b*u+d*v+f)`. The image starts at its bottom
-  left. The displayed page starts at its top left, after cropping and rotation.
+  encoding, bits per component, stencil flag, mask encoding, region and matrix.
+- `pdf.region` is the place of the figure on its page: `{ x, y, width, height }` from the top left
+  corner of the page as a viewer shows it, after cropping and rotation. It counts in the pixels
+  of `view --page`, `text` and `cite`, where a US Letter page is 952 pixels wide and an A4 page 924.
+  On a page that is a scan, these are the pixels of the scan.
+  Pass it on as it is: `purejsimage view paper.pdf --page 3 --zoom 94,144,357,268`, or
+  `cite('paper.pdf', { page: 3, region })`. It is the part that a clip leaves visible.
+  A figure without `region` does not show on the page.
+- `pdf.matrix` gives the exact place in PDF units, also for a turned figure. It counts down from the
+  top of the displayed page, while the numbers in a PDF count up from the bottom. For
+  `[a,b,c,d,e,f]`, the position of a point `(u,v)` in the unit image square is
+  `(a*u+c*v+e, b*u+d*v+f)`. The image starts at its bottom left, so `d` is negative for an upright one.
 - `pdf.permissions` is the signed permission word from a protected PDF.
   The reader checks the empty user password. For a file that needs a password,
   open it with a PDF program and save a copy you can read. AES needs Web Crypto.

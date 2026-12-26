@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import type { Area } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { pdfStart, recognizeInputFormat } from '../input-format.ts'
 import type { FileOpener } from '../inspect/formats.ts'
@@ -16,6 +17,7 @@ import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.
 import { searchView } from '../search-view.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { Turns } from '../turns.ts'
+import { pageGrid } from '../view/page-grid.ts'
 import { noInk, sameOnEachPage } from './pdf/colors.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
@@ -44,10 +46,35 @@ export interface PdfReport {
   /** Figures that the list in `datasets` leaves out. */
   omittedDatasets: number
 }
-function picture(fig: Figure): Picture {
+/** The pixels of a drawn page or of a scan that show a figure. */
+function regionOf(fig: Figure, page: Page, grid: Pick<Area, 'width' | 'height'>) {
+  const [left, top, right, bottom] = bounds(fig)
+  if (left >= right || top >= bottom) return
+  const across = grid.width / page.width,
+    down = page.scan ? grid.height / page.height : across
+  // The same rule as for a drawn page: each pixel that a picture touches by more than 1/16.
+  const x = Math.min(grid.width - 1, Math.floor(left * across + 1 / 16)),
+    y = Math.min(grid.height - 1, Math.floor(top * down + 1 / 16))
+  return {
+    x,
+    y,
+    width: Math.max(1, Math.min(grid.width, Math.ceil(right * across - 1 / 16)) - x),
+    height: Math.max(1, Math.min(grid.height, Math.ceil(bottom * down - 1 / 16)) - y),
+  }
+}
+function pictures(figures: readonly Figure[], pages: readonly Page[]) {
+  let last: { page: Page; grid: Pick<Area, 'width' | 'height'> } | undefined
+  return figures.map((fig) => {
+    const page = pages[fig.page - 1] ?? bad()
+    if (last?.page !== page) last = { page, grid: page.scan ? pageSize(page) : pageGrid(page) }
+    return picture(fig, regionOf(fig, page, last.grid))
+  })
+}
+function picture(fig: Figure, region: Picture['region']): Picture {
   const { page, width, height, bits, encoding, matrix, stencil } = fig
   return {
     page,
+    ...(region && { region }),
     width,
     height,
     bits,
@@ -367,11 +394,12 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
       omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
-    const hint = (page: number) => pdfHint(page, context.primary.name)
+    const hint = (page: number) =>
+      pdfHint(pages[page - 1] ?? { page, width: 612, height: 792 }, context.primary.name)
     let repeated: Map<number, number> | undefined
     const pdf = {
       report,
-      pictures: figures.map(picture),
+      pictures: pictures(figures, pages),
       /** A figure that is all of its scanned page, or a layer under or over all of it. */
       fillsPage(index: number) {
         const fig = figures[index]

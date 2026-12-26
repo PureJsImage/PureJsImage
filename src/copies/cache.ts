@@ -83,10 +83,20 @@ export function save(batch: Entry[], views: Uint8Array[]) {
 function bad(): never {
   throw invalidInput('Rebuild the copies index.')
 }
+function area(value: unknown) {
+  const { x, y, width, height } = recordValue(value, 'region')
+  return {
+    x: index(x),
+    y: index(y),
+    width: index(width),
+    height: index(height),
+  }
+}
 function facts(value: unknown): CopyFile {
   const {
     name,
     page,
+    region,
     width,
     height,
     byteLength,
@@ -107,6 +117,7 @@ function facts(value: unknown): CopyFile {
     ...(details.reduced === true ? { reduced: true } : {}),
     name: requiredString(name, 'name'),
     ...(page !== undefined ? { page: positiveInteger(page, 'page') } : {}),
+    ...(region !== undefined ? { region: area(region) } : {}),
     width: positiveInteger(width, 'width'),
     height: positiveInteger(height, 'height'),
     byteLength: positiveInteger(byteLength, 'size'),

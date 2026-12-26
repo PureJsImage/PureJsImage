@@ -34,6 +34,7 @@ export function procedures(
       node: new Map([['Contents', glyph.content]]),
       res: glyph.resources ?? page,
       matrix: multiply(to, glyph.matrix),
+      size: [width, height] as const,
     }
     try {
       const { marks, notes } = await program(file, root, leaf, region, room, options)

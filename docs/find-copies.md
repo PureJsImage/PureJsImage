@@ -10,7 +10,7 @@ The command prints JSON and draws the groups in `groups.png`. `1.2` marks the se
 first group. In code, set `sheet: true` and save `report.sheet.bytes`.
 
 This needs version 0.30.0 or newer. In Node.js, put two copies of a photo in
-`photos`. Save this as `copies.mjs` and run `node copies.mjs`.
+`photos`, save this as `copies.mjs` and run it.
 
 ```js
 import { findCopies } from 'purejsimage'
@@ -20,7 +20,7 @@ console.log(report.groups, report.failed, report.notes)
 console.log('Reused', report.reused)
 ```
 
-The two names should be in one group with a `bytes` link. A list can contain paths or named paths such as
+Both names should be in one group with a `bytes` link. A list can contain paths or named paths such as
 `{ name: 'a.jpg', input: '/photos/a.jpg' }`.
 Pass an `AbortSignal` as `signal` to stop.
 
@@ -48,8 +48,8 @@ In a shell, run `purejsimage copies photos --of detail.jpg`, or `copies a.pdf b.
 With `--sheet NEW.png` or `sheet: true` it draws up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
-A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
-`page` is the page of a PDF.
+A folder gives absolute paths, and a list what you passed.
+`page` is the page of a PDF, and `region` the place of a figure on it, for `cite` or `view --zoom`.
 The `corners` trace the query in pixels from the top left. The integer `box`
 stops at the picture edges. Check [`kind`](#read-the-links) before acting.
 
@@ -72,9 +72,8 @@ of one object with `of`.
 
 ## Zoom into a figure in a PDF
 
-Put the PDFs in `papers` and a crop of a figure in `crop.png`. The box uses
-pixels of the figure when the address selects a figure. A page address uses
-pixels of the page.
+Put the PDFs in `papers` and a crop of a figure in `crop.png`. The box counts in
+pixels of the figure, or of the page for a page address.
 
 ```js
 import { writeFile } from 'node:fs/promises'

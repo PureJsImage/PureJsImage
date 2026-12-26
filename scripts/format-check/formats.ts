@@ -230,7 +230,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: '132621c992ef2c4d593ac4bc5b15221c3f5c04a8b174ddc8fe17d7a94b33f419',
+    claims: 'bffb7e9a01ae741a6d7ceb70d9737f486c8d8b4874492a2d19b08e678b42152c',
     review: cleared,
     async *read(file) {
       const pdf = await openPdf(file)
@@ -272,6 +272,9 @@ export const formats: Record<string, Format> = {
         CCITT: 'reads Group 3 fax rows with and without line markers',
         color: 'converts calibrated colors and solid inks and rejects an invalid white point',
         JBIG2: 'uses shared JBIG2 symbols in figures and packed page masks',
+      },
+      'pdf-figure-region': {
+        place: 'counts from the top left corner of the page as a viewer shows it',
       },
       'pdf-levels': {
         mean: 'gives the mean of the full page at each smaller size',

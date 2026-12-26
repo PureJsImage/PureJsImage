@@ -1,7 +1,6 @@
 import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { MeasurementInput } from '../analysis/measurements/session.ts'
 import type { Program } from '../programs/types.ts'
-import type { PdfReport } from '../readers/pdf.ts'
 import type { Session } from './inspect.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { InspectionOptions } from './types.ts'
@@ -35,7 +34,10 @@ export type Operation = { readonly about: string } & (
     }
 )
 
-function documentPages({ pages }: PdfReport, datasetPage?: number): Operation[] {
+function documentPages(
+  { pages }: import('../readers/pdf.ts').PdfReport,
+  datasetPage?: number,
+): Operation[] {
   const first =
     datasetPage === undefined
       ? pages.find((p) => !p.unsupported)
