@@ -2394,9 +2394,10 @@ const applyNoise = (
     new Float32Array(width * height),
   ] as const
   const batch = new Float32Array(16)
-  // Each 256-pixel noise tile has its own coordinate-derived random stream.
-  for (let top = 0; top < height; top += 256) {
-    for (let left = 0; left < width; left += 256) {
+  // Each group has its own random stream, made from its position. Modular frames choose the group size.
+  const size = frame.groupDimension
+  for (let top = 0; top < height; top += size) {
+    for (let left = 0; left < width; left += size) {
       const random = new JpegXlNoiseRandom(
         frame.visibleFrameIndex ?? 1,
         frame.nonvisibleFrameIndex ?? 0,
@@ -2410,8 +2411,8 @@ const applyNoise = (
           width,
           left,
           top,
-          Math.min(256, width - left),
-          Math.min(256, height - top),
+          Math.min(size, width - left),
+          Math.min(size, height - top),
           batch,
         )
     }

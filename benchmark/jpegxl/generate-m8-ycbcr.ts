@@ -129,8 +129,9 @@ const frameHeader = (
   return writer.finish()
 }
 
-const width = 16,
-  height = 12
+// With the argument "wide": one flat picture in a group of 512 pixels. Its noise must not start again at x = 256.
+const wide = process.argv[2] === 'wide'
+const [width, height] = wide ? [300, 8] : [16, 12]
 const options: EncodeJpegXlAnimationOptions = {
   width,
   height,
@@ -169,7 +170,8 @@ for await (const header of iterateJpegXlFrameStructures(
 ))
   parsed = header
 if (!parsed) throw new Error('Missing seed frame')
-for (const sampling of ['444', '422', '420', 'noise', 'splines'] as const) {
+const names = wide ? (['noise'] as const) : (['444', '422', '420', 'noise', 'splines'] as const)
+for (const sampling of names) {
   const section = new JpegXlBitWriter()
   if (sampling === 'splines') {
     const features = [0, 2, 3, 0, 1, packSigned(11), packSigned(5)]
@@ -196,7 +198,9 @@ for (const sampling of ['444', '422', '420', 'noise', 'splines'] as const) {
       h = c === 1 || sampling !== '420' ? height : height / 2
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++)
-        values.push(packSigned(c === 1 ? y * 8 - 48 : c === 0 ? x * 4 - 24 : x * 2 + y * 3 - 20))
+        values.push(
+          wide ? 0 : packSigned(c === 1 ? y * 8 - 48 : c === 0 ? x * 4 - 24 : x * 2 + y * 3 - 20),
+        )
   }
   const counts = new Uint32Array(280)
   for (const value of values) {
@@ -209,6 +213,7 @@ for (const sampling of ['444', '422', '420', 'noise', 'splines'] as const) {
   const header = frameHeader(
     {
       ...parsed,
+      ...(wide ? { groupDimension: 512 } : {}),
       frameFlags: sampling === 'noise' ? 1 : sampling === 'splines' ? 16 : 0,
       colorTransform: 'ycbcr',
       chromaSubsampling: [
@@ -227,7 +232,7 @@ for (const sampling of ['444', '422', '420', 'noise', 'splines'] as const) {
     true,
   )
   await writeFile(
-    `tests/fixtures/jpegxl/m8-static/modular-ycbcr-${sampling}.jxl`,
+    `tests/fixtures/jpegxl/m8-static/modular-ycbcr-${sampling}${wide ? '-wide' : ''}.jxl`,
     Buffer.concat([original.subarray(0, parsed.frameHeaderOffset), header, payload]),
   )
 }

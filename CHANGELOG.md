@@ -56,6 +56,8 @@ All notable changes to PureJsImage are documented in this file.
 - JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,
   splines, hidden frames and Modular trees that ask for far more work than their frame size allows fail with
   `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
+- Synthetic noise in JPEG XL frames of the Modular mode with groups other than 256 pixels is the same as in libjxl. Before,
+  samples were up to 65 of 255 levels off in a file with such a frame, without an error.
 - JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the
   built-in Brotli word list still fails with `UNSUPPORTED_OPERATION`.
 - Indexed TIFF files whose color map holds 8-bit values no longer decode to black.

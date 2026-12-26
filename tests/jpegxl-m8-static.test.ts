@@ -20,6 +20,14 @@ it.each([
     'rgb8',
     '37c9702c19c87ef5254b5a52fbeb95adeda467878693e4cf2dec833d53f626bc',
   ],
+  // One group of 512 pixels has one stream of noise. It does not start again at x = 256.
+  [
+    'modular-ycbcr-noise-wide',
+    300,
+    8,
+    'rgb8',
+    '270df4b803d3d0b98c1203a36bef3e3b6ad9973c02807b33f8066b4cac35b775',
+  ],
   ['noise', 500, 606, 'rgb8', '50b76ffd2232cfa321d5c64bdee5d8a19dd7b8f8aaa26498825c00fa23ef69a1'],
   [
     'opsin-inverse',
