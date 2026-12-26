@@ -61,7 +61,11 @@ Three conclusions follow.
       correct wrong pixels that came without an error, in HDF5, TIFF and WebP. They go out with this release.
 - [x] The corpus cases that were collected for 0.29 to 0.31 are merged
       ([corpus pull request 9](https://github.com/PureJsImage/PureJsImage-corpus/pull/9)).
-- [ ] Run `check:pictures` of the corpus with the current build.
+- [x] `check:pictures` of the corpus with the current build: 211 of 217 pictures match the other decoders. Three 12-bit
+      JPEG 2000 files differ by less than half a step, because `toRaw()` gives 8 bits. One JPEG XL file with a spot color is
+      refused. Two maps differ in the next point.
+- [ ] `metadata().frames` counts the smaller copies in a TIFF as frames. A map with one picture and seven smaller copies
+      says 8. `inspect` and `convert` read the same file right.
 - [x] `inspect` left out the unit `cm⁻¹` of Raman files, because its list of allowed characters had `²` and `³` and not
       `¹`. The thermal radiance bands of Landsat lost their unit too. Both are given now.
 - [ ] The PDF skill explains `cite`.
