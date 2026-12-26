@@ -30,6 +30,7 @@ const flags = {
   page: string,
   input: string,
   request: string,
+  example: { type: 'boolean' },
   plan: string,
   limits: string,
   output: string,
@@ -109,10 +110,11 @@ async function command(args: string[], signal: AbortSignal) {
   const { isRegisteredMeasurement, verifyRegisteredMeasurement } = await import(
     '../registered/bundle.ts'
   )
-  const { openMeasurementBundle } = await import('./bundle.ts')
+  const { openMeasurementBundle, parseMeasurementJson } = await import('./bundle.ts')
   const { readJobJson } = await import('./directory.ts')
-  const { createMeasurementBundle, measurementCosts, parseMeasurementRequest, verifyMeasurement } =
-    await import('./index.ts')
+  const { createMeasurementBundle, measurementCosts, verifyMeasurement } = await import(
+    './index.ts'
+  )
   const { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } = await import(
     './node.ts'
   )
@@ -129,7 +131,9 @@ async function command(args: string[], signal: AbortSignal) {
   const parameters = {
     inspect: ['verbose'],
     plan: ['request'],
-    run: ['plan', 'output', 'embed-subset'],
+    run: registered
+      ? ['plan', 'output', 'embed-subset']
+      : ['plan', 'output', 'embed-subset', 'request', 'example'],
     verify: ['mode', 'bundle'],
   }
   for (const key of parameters[action]) allowed.add(key)
@@ -165,22 +169,30 @@ async function command(args: string[], signal: AbortSignal) {
   )
     throw invalidInput('Choose --reader wdf, bcf, envi or sentinel2')
   const path = required(values.input, 'input')
+  const direct = action === 'run' && values.request !== undefined
+  if (
+    direct &&
+    (values.plan !== undefined || values.output !== undefined || values['embed-subset'])
+  )
+    throw invalidInput(
+      'Use --request alone for numbers, or save a plan and use --plan with --output.',
+    )
+  if (values.example && !direct) throw invalidInput('Use --example with --request.')
   const plan =
-    action === 'run' ? await readJobJson(required(values.plan, 'plan'), { signal }) : undefined
+    action === 'run' && !direct
+      ? await readJobJson(required(values.plan, 'plan'), { signal })
+      : undefined
   const saved = files ? await openMeasurementBundle(files, { signal }) : undefined
   if (saved?.replayIssue) throw unsupportedOperation(saved.replayIssue)
-  const recorded = action === 'run' || saved ? savedLimits(saved?.job ?? plan) : undefined
+  const recorded =
+    (action === 'run' && !direct) || saved ? savedLimits(saved?.job ?? plan) : undefined
   const limits =
     values.limits === undefined
       ? (recorded ?? resolveMeasurementLimits(undefined))
       : resolveMeasurementLimits(await readJobJson(values.limits, { signal }))
   if (recorded && measurementJson(limits) !== measurementJson(recorded))
     throw invalidInput('Limits differ from the saved job. Plan again to change the budgets.')
-  const request =
-    action === 'plan'
-      ? parseMeasurementRequest(await readJobJson(required(values.request, 'request'), { signal }))
-      : undefined
-  const output = action === 'run' ? required(values.output, 'output') : undefined
+  const output = action === 'run' && !direct ? required(values.output, 'output') : undefined
   const session: MeasurementSession = await openMeasurementFile(values.reader, path, {
     limits,
     verbose: values.verbose === true,
@@ -188,7 +200,19 @@ async function command(args: string[], signal: AbortSignal) {
   })
   try {
     if (action === 'inspect') return session.inspection
-    if (request) return await session.plan(request, { signal })
+    if (action === 'plan' || direct) {
+      const text = required(values.request, 'request')
+      const { parseQuestion } = await import('./question.ts')
+      const request = parseQuestion(
+        text.trimStart().startsWith('{')
+          ? parseMeasurementJson(new TextEncoder().encode(text))
+          : await readJobJson(text, { signal }),
+      )
+      const job = await session.plan(request, { signal })
+      if (!direct) return job
+      const { measurementAnswer } = await import('./answer.ts')
+      return measurementAnswer(await session.run(job, { signal }), values.example === true)
+    }
     if (saved)
       return await verifyOpenedMeasurement(saved, { mode: 'original', source: session, signal })
     if (!output) throw invalidInput('Missing --output')
