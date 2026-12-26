@@ -1,0 +1,69 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_086b07f572a435 38-44
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_dde542de281198 59-61,84-92,103-104,121-122,224,263-283,287-308,310-313,321-343,358-361,363-368,376,382
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_71d9fcbd88c545 187-200
+src/pdf-pages/bands.ts
+  s_d4ca00bc3d30aa::t_1c21229b3aafdf 70,107
+src/pdf-pages/cover.ts
+  s_d4ca00bc3d30aa::t_889ace59246d5b 1-63
+src/pdf-pages/index.ts
+  s_d4ca00bc3d30aa::t_094762e48144cf 7,43-47,68
+src/pdf-pages/packer.ts
+  s_d4ca00bc3d30aa::t_d96c9fa5993bae 1-107
+src/pdf-pages/pass.ts
+  s_d4ca00bc3d30aa::t_643f0190368e52 1-201
+src/pdf-pages/path.ts
+  s_d4ca00bc3d30aa::t_9cba1eade12350 7,72-73,104-105
+src/pdf-pages/picture-cache.ts
+  s_d4ca00bc3d30aa::t_66dc3e68561656 1,7-18,28-58,61-62,65,72,74-76,86-119,123,125-148,155
+src/pdf-pages/pictures.ts
+  s_d4ca00bc3d30aa::t_c46bca31350f0a 1,18,28-29,43-44,58-94,146-147,176-213,235-241,249,272,306,325,342-347,357
+src/pdf-pages/placement.ts
+  s_d4ca00bc3d30aa::t_59462f2a280be4 142-161
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_aa4b67711c23ae 24-25,190-198,277,603-604,611,614,649,706-720,772,777
+src/pdf-pages/sampler.ts
+  s_d4ca00bc3d30aa::t_c9199c594a420b 58-62,81
+src/pdf-pages/scan.ts
+  s_d4ca00bc3d30aa::t_6eb16436b38484 2,114-118
+src/pdf-pages/shrink.ts
+  s_d4ca00bc3d30aa::t_69974f6ef99a43 12-13,28,35
+src/pdf-pages/text.ts
+  s_d4ca00bc3d30aa::t_6865b4a8a095bf 5,8,26-34,78,80,89,98-109,227
+src/readers/pdf/file.ts
+  s_d4ca00bc3d30aa::t_ed677dd1162313 6,53-54,405-406,416-420
+src/readers/pdf/kept.ts
+  s_d4ca00bc3d30aa::t_a92c03334eaf7e 1-56
+src/readers/pdf/pixels.ts
+  s_d4ca00bc3d30aa::t_c42998821920b9 93-94,101-133
+tests/pdf-page-heavy.test.ts
+  s_d4ca00bc3d30aa::t_fcea196e260f3f 1-188
+tests/pdf-page-parts.test.ts
+  s_d4ca00bc3d30aa::t_f7833e3a5b68b9 1-2,4,52-142
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_096589b771784d 190,1739,1745,1754,1757,1760,1769,1775,1784,1787,1790,1805
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_4d834e995c5eb7 190,1739,1745,1754,1757,1760,1769,1775,1784,1787,1790,1805
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_7b414b1bf1ccd6 251
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_6e5ed1d63b8d60 144-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96185c217b500a6b025025e13b8813c6ad823741",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
