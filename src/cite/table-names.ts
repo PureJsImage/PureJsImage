@@ -117,7 +117,11 @@ export function labelOf(
         return column < own && i < 2 && (column === used || !isOfValues(column))
       })
       .slice(0, 2)
-    return { ...none, cells, missing: !cells.length }
+    // "About 1500 sheets" beside a name can be the first value of the row.
+    const unsure = cells.some(
+      (cell, i) => (i > 0 && hasNumber(cell)) || isJoined(table, cell, body),
+    )
+    return { cells, missing: !cells.length, unsure }
   }
   const index = table.rows(body).indexOf(line)
   const cells: Cell[] = []
@@ -139,11 +143,27 @@ export function labelOf(
     if (!name) continue
     cells.push(name.cell)
     several = name.rows.length > 1
-    // "5150 to 5250" beside a name can name the row or be its first value.
-    if (!name.sure || (column > used && hasNumber(name.cell) && /^\d/u.test(name.cell.text)))
-      unsure = true
+    if (!name.sure) unsure = true
+    // "5150 to 5250" beside a name is its first value, unless names of several rows need it.
+    const isGroup = namesIn(table, used, body).some(({ rows }) => rows.length > 1)
+    if (column > used && !isGroup && /^\d/u.test(name.cell.text)) unsure = true
+    if (!several && isJoined(table, name.cell, body)) unsure = true
   }
   return { cells, missing: !cells.length, unsure: unsure || several }
+}
+
+/** Whether a name has words in the line of its row and in that of another one. */
+function isJoined(table: Table, { words }: Cell, body: number) {
+  const own = table.lines[table.at]
+  const isIn = (word: Area, { cells }: Line) =>
+    cells.some((cell) => cell.words.some((one) => sameLine(one, word)))
+  const others = table.rows(body).filter((line) => line !== own)
+  const further = own ? words.filter((word) => !isIn(word, own)) : []
+  return (
+    further.length > 0 &&
+    further.length < words.length &&
+    further.some((word) => others.some((line) => isIn(word, line)))
+  )
 }
 
 /** The name before the dots that lead to a value, with its number and the lines above that it began in. */
@@ -242,8 +262,15 @@ export function furtherOf(
     )
   // A name of several rows stands beside only one of them.
   if (columns.some((column) => !textIn(line, column))) return { cells: [], alike: false }
+  const rows = table.rows(body)
+  /** Steps such as "20" and "30" come again for each name. Values that all differ are no names. */
+  const isStep = (column: number) => {
+    const texts = rows.map((one) => textIn(one, column)).filter((text) => text)
+    return !table.numeric.has(column) || new Set(texts).size <= 0.6 * texts.length
+  }
   const cells: Cell[] = []
   for (let column = Math.max(...columns) + 1; column < own && same.length; column++) {
+    if (!isStep(column)) continue
     const cell = table.cellIn(line, column)
     const fewer = same.filter((one) => textIn(one, column) === cell?.text)
     if (!cell || cell.words.length > mostName || fewer.length === same.length) continue
@@ -253,8 +280,7 @@ export function furtherOf(
   if (cells.length || same.length) return { cells, alike: same.length > 0 }
   // A single row of a name needs the second name too when other names have several rows.
   const next = Math.max(...columns) + 1
-  const cell = next < own ? table.cellIn(line, next) : undefined
-  const rows = table.rows(body)
+  const cell = next < own && isStep(next) ? table.cellIn(line, next) : undefined
   const first = columns[0] ?? 0
   const pairs = rows.slice(1).filter((one, i) => {
     const before = rows[i]

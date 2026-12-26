@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, rightOf } from './boxes.ts'
-import type { Cell, Line } from './cells.ts'
+import { type Cell, hasNumber, type Line } from './cells.ts'
 import { holds } from './columns.ts'
 import type { Look, TableParts } from './table.ts'
 
@@ -50,6 +50,7 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
     spread < 2 * letters ||
     !isName(name) ||
     !few(names.filter((one) => !isName(one)).length, 0.2) ||
+    !few(names.filter(hasNumber).length, 0.5) ||
     !few(list.filter(({ more }) => more).length, 0.25) ||
     !few(list.filter(({ value }) => value.value).length, 0.6) ||
     new Set(names.map(({ text }) => text)).size < 0.8 * list.length
@@ -64,6 +65,13 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
   // "Part | Weight" over numbers is no row like the others.
   const [first, ...rest] = list
   const isNumber = ({ value }: Pair) => /^(?:\P{L}|about |ca\. ?)*\d/iu.test(value.text)
+  const line = lines.findIndex(({ cells }) => cells.some((cell) => cell === first?.value))
+  const above = lines[line - 1]?.cells ?? []
+  const isHeading =
+    above.length > 1 &&
+    above.some((cell) => cell.x < rightOf(own) && rightOf(cell) > own.x) &&
+    !above.some(({ text }) => /\d/u.test(text))
+  if (isHeading && list.filter(isNumber).length > 0.8 * list.length) return
   if (first && !/\d/u.test(first.value.text) && rest.filter(isNumber).length > 0.8 * rest.length)
     return
   return {

@@ -112,12 +112,11 @@ export function headingLines(table: Table): Heads {
   )
   if (full >= 0) {
     // A heading that goes on, such as "at 3 m", starts with a small letter and has no name before it.
-    const next = lines.findIndex(
-      (line, i) =>
-        i > full &&
-        !!table.cellIn(line, table.columnAt(middleX(lines[full]?.cells[0] ?? noArea))) &&
-        line.cells.some((cell) => hasNumber(cell) && !/^\p{Ll}/u.test(cell.text)),
-    )
+    const next = lines.findIndex((line, i) => {
+      const phrases = line.cells.filter((cell) => hasNumber(cell) && !/^\p{Ll}/u.test(cell.text))
+      const name = table.cellIn(line, table.columnAt(middleX(lines[full]?.cells[0] ?? noArea)))
+      return i > full && phrases.length > (name ? 0 : 1)
+    })
     if (next > 0 && next <= last) last = next - 1
   }
   return { lines: lines.slice(first, last + 1), first, guess }
