@@ -110,8 +110,8 @@ export async function pictureOf(
     if (!planes) throw invalidInput('The decoder returned no pixels.')
     return planes
   }
-  const measured =
-    opened.kind !== 'image' && session.inspection.reader?.id !== 'purejsimage/pdf-pages'
+  const drawn = session.inspection.reader?.id === 'purejsimage/pdf-pages'
+  const measured = opened.kind !== 'image' && !drawn
   const format = session.inspection.format ?? 'unknown'
-  return { width, height, format, frames, ...(measured ? { measured } : {}), read }
+  return { width, height, format, frames, drawn, ...(measured ? { measured } : {}), read }
 }

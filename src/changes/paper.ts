@@ -134,6 +134,7 @@ function partOf(
     height,
     format: 'PDF',
     frames: 1,
+    drawn: true,
     async read(w, h): Promise<Planes> {
       // Draw the page at least at this size, so that the part has a whole number of pixels.
       const across = Math.ceil((grid * Math.min(w, width)) / wide)

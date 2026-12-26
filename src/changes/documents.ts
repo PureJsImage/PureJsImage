@@ -167,8 +167,12 @@ function changeOf(result: Outcome<FigureItem>, words: Version['lines']): FigureC
       : result
   const { old, new: next, was, changes, formats: _formats, scale: _scale, ...found } = outcome
   const place = next ?? old
+  const [, , wide = 0, high = 0] = place?.box ?? []
   const tiny =
-    place && !place.whole && Math.max(...place.box.slice(2)) < icon && unsure.has(outcome.verdict)
+    place &&
+    !place.whole &&
+    (Math.max(wide, high) < icon || Math.min(wide, high) < icon / 2) &&
+    unsure.has(outcome.verdict)
   const weak =
     outcome.verdict === 'edited' && changes?.every(({ strength }) => strength < leastStrength)
   const moved =

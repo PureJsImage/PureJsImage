@@ -248,6 +248,19 @@ describe('two PDF files', () => {
     })
   })
 
+  it('does not take a letter that a program moved by a hair for an edit', async () => {
+    const lines = (by: number) =>
+      Array.from(
+        { length: 14 },
+        (_, i) => [72 + (i ? 0 : by), 80 + 20 * i, 'Open the valve'] as const,
+      )
+    const paths = [join(folder, 'one.pdf'), join(folder, 'two.pdf')]
+    for (const [i, path] of paths.entries())
+      await writeFile(path, paper([{ lines: lines(0.15 * i) }]))
+    const answer = await compareCommand([...paths, '--page', '1'], signal)
+    expect(answer).toMatchObject({ verdict: 'same' })
+  })
+
   it('wants two PDF files', async () => {
     const picture = await scene(1).png().toBuffer()
     await expect(findChanges(files[0], picture)).rejects.toThrow('another PDF file')

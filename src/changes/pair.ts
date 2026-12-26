@@ -16,6 +16,8 @@ export interface View {
   readonly height: number
   /** The file holds measured values, and the picture shows them from the lowest to the highest. */
   readonly measured?: boolean
+  /** A part of a page. A letter that moves by a hundredth of a pixel changes the pixels of its edge. */
+  readonly drawn?: boolean
   read(width: number, height: number): Promise<Planes>
 }
 /** The most pixels that are compared. Larger pictures are made smaller first. */
@@ -104,7 +106,7 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
     : [Math.round(large.width * size), Math.round(large.height * size)]
   let source = await large.read(wide, high)
   const sameSize = small.width === large.width && small.height === large.height
-  const exact = sameSize ? exactPlaces(grid, source) : undefined
+  const exact = sameSize && !old.drawn && !next.drawn ? exactPlaces(grid, source) : undefined
   if (exact) {
     const fit: Fit = { matrix: whole, sharp: 0, miss: 0 }
     const result: Found = { places: [], noise: [1, 1], changed: 0, elsewhere: 0, covered: 1 }
