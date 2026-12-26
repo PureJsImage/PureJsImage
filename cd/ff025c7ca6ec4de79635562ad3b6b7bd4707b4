@@ -1,0 +1,27 @@
+benchmark/evidence/hashes.json
+  s_d4ca00bc3d30aa::t_017966e048a155 149,159,217
+benchmark/evidence/make/catalogs.ts
+  s_d4ca00bc3d30aa::t_8815e33af0d9a4 70,100,408
+benchmark/evidence/make/photos.ts
+  s_d4ca00bc3d30aa::t_dc71396afea165 30-33
+benchmark/evidence/tasks.ts
+  s_d4ca00bc3d30aa::t_909d95bb48c80c 148-149,244-246,425
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_f26a76c81a0ff5 146-157,352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cdff025c7ca6ec4de79635562ad3b6b7bd4707b4",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
