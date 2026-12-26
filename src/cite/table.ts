@@ -81,8 +81,18 @@ export interface TableParts {
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
   const table = partsAt(look, place)
-  if (!table?.label.length || table.headings.length || !isCounter(look, place)) return table
-  return { ...table, label: [], notes: [] }
+  if (!table) return
+  const own = look.lines.flatMap(({ cells }) => cells).find((cell) => holds(cell, place))
+  const [name] = table.label
+  // "4 = 0100" has the name of its value in the same cell.
+  const sign = own?.words.findIndex(({ text }) => text === '=') ?? -1
+  if (own && sign > 0 && (own.words[sign]?.x ?? Infinity) < place.x)
+    return { ...table, label: [cellOf(own.words.slice(0, sign))], notes: [] }
+  // A row of "2412 MHz | 5180 MHz" has values only.
+  const unit = ({ text }: Cell) => /^[\d.,]+ ?(\p{L}+)$/u.exec(text)?.[1]
+  const isAlike = !!own && !!name && !!unit(own) && unit(own) === unit(name)
+  const isEntry = !!name && !table.headings.length && isCounter(look, place)
+  return isAlike || isEntry ? { ...table, label: [], notes: [] } : table
 }
 
 /** Whether a place has the number of an entry, as "12" in "11 Flash | 12 Speaker | 13 Strap". */
@@ -119,7 +129,7 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
     !table || (notes.length <= table.notes.length && headings.length >= table.headings.length)
   if (rows && isBetter(rows)) return rows
   // A list of contents has no headings, and a part of an index has only its letter.
-  const isLetter = table?.headings.every(({ text }) => /^\p{L}$/u.test(text)) ?? true
+  const isLetter = table?.headings.every(({ text }) => /^(?:\p{L}|\d+)$/u.test(text)) ?? true
   const entry = isLetter || table?.guess ? entryOf(look, place) : undefined
   if (entry && (entry.title || !table?.headings.length || table.guess)) return entry
   const list = table?.marked ? undefined : listAt(look, place)

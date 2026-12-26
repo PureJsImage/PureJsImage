@@ -120,11 +120,17 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
   const words = name.flatMap((cell) => cell.words)
   if (words.length) label.push(cellOf(words))
   if (!label.length) return
+  // A page before its name has nothing on its left. The title of the part stands over it.
+  const part = own.isFirst
+    ? column
+        .slice(0, index)
+        .findLast(({ name, x }) => name && x < own.x + 0.5 * letters && name.x === x)
+    : undefined
   return {
     row: [...label, cellOf(own.pages)],
     rest: [],
-    label,
-    headings: [],
+    label: own.isFirst ? [] : label,
+    headings: part?.name && !part.pages.length ? [part.name] : [],
     title: isContents ? undefined : letterOver(look, own),
     context: undefined,
     corner: [],
