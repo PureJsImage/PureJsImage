@@ -42,8 +42,8 @@ export interface Judgement {
 const [certainUnlike, certain] = [3.2, 4.2]
 /** Below this a difference counts as noise from compression and scaling. */
 const doubtful = 2
-/** The same for a page, whose letters can move a little. Also the least for the list of an edit. */
-const worthListing = 2.8
+/** The same for colors, which another white balance changes, and for a page, whose letters can move. */
+const doubtfulColor = 2.8
 
 /** Levels of 255 between equal pixels: less is not worth a word, and more is a change. */
 const [faint, visible] = [10, 18]
@@ -179,15 +179,15 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
     }
   }
   const slanted = Math.abs(slant) > 0.08
-  const least = old.drawn || next.drawn ? worthListing : doubtful
   // In a pair with much noise a real change stands out less.
   const clear = ({ peak, unlike, color }: Place) => {
     const usual = noise[color ? 1 : 0]
     return peak * Math.sqrt(usual) * (usual > 1.1 && unlike >= 0.3 ? 1.2 : 1)
   }
-  const listed = (from: number, most: number) =>
+  const drawn = old.drawn || next.drawn
+  const listed = (most: number, from = doubtfulColor) =>
     places
-      .filter((place) => clear(place) >= from)
+      .filter((place) => clear(place) >= (place.color || drawn ? doubtfulColor : from))
       .slice(0, most)
       .map(
         (place): Change => ({
@@ -202,7 +202,7 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       ...known,
       verdict: 'unclear',
       reason: `The new picture is turned by ${round(Math.abs(slant), 10)} degrees. It may be another photo or scan of the same thing.`,
-      changes: listed(least, 5),
+      changes: listed(5, doubtful),
     }
   if (noisy && (said.length > 5 || loud > 2.5 || elsewhere > 0.1))
     return {
@@ -210,9 +210,9 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       verdict: 'unclear',
       reason:
         'The pictures differ a little in many places. Coarse scaling does this, and so does a second photo of the same thing.',
-      changes: listed(least, 5),
+      changes: listed(5, doubtful),
     }
-  if (said.length) return { ...known, verdict: 'edited', changes: listed(worthListing, 100) }
+  if (said.length) return { ...known, verdict: 'edited', changes: listed(100) }
   if (kept < 0.6)
     return {
       ...known,
@@ -231,7 +231,7 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       verdict: 'edited',
       reason: `The whole picture is much ${brighter > 0 ? 'brighter' : 'darker'}.`,
     }
-  const weak = listed(least, 5)
+  const weak = listed(5, doubtful)
   if (weak.length)
     return {
       ...known,
