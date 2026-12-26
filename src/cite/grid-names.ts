@@ -34,6 +34,25 @@ export function halfOf(grid: Grid, row: readonly Box[], at: number, heads: reado
   return { from, to: from + size }
 }
 
+/** The first cell of a row when all others are empty. It names the rows below it. */
+export function sectionIn(grid: Grid, box: Box): Box | undefined {
+  const row = rowOf(grid, box)
+  const [name, ...others] = row
+  return name && others.length && grid.cell(name) && !others.some((one) => grid.cell(one))
+    ? name
+    : undefined
+}
+
+/** The cells of a column in the rows around a cell that have the same name above them. */
+function sectionAround(grid: Grid, own: Box, heads: readonly Box[]): readonly Box[] {
+  const column = rowsOf(grid, own, heads)
+  const at = column.indexOf(own)
+  const isBorder = (box: Box) => box !== own && !!sectionIn(grid, box)
+  const from = column.slice(0, at).findLastIndex(isBorder) + 1
+  const to = column.findIndex((box, i) => i > at && isBorder(box))
+  return column.slice(from, to < 0 ? column.length : to)
+}
+
 /** Rows on each side of a cell that show whether the numbers go on from one row to the next. */
 const nearRows = 6
 
@@ -193,7 +212,7 @@ function furtherOf(
   const found: Box[] = []
   let same = names.reduce(
     (rows, name) => rowsWith(grid, name, rows, heads),
-    rowsOf(grid, own, heads),
+    sectionAround(grid, own, heads),
   )
   for (const box of rest) {
     if (box.left < last.right - grid.near || names.length + found.length > 3) continue

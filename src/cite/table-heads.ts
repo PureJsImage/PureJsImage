@@ -33,12 +33,16 @@ export function headingLines(table: Table): Heads {
   const plain = top >= 0 && table.kind(lines[top] ?? { y: 0, height: 0, cells: [] }) === 'body'
   // A single number in thick letters is a value, as in the first entry of a contents page.
   const values = ({ cells }: Line) => cells.filter(({ value }) => value).length
+  /** The first lines of a table can be numbers with a line below them, as in "Hours | 1 | 2 | 4". */
+  const standsFirst = (index: number) =>
+    index >= top && lines.slice(top, index + 1).every((_, i) => table.stands(top + i))
   let last = -1
   let guess = false
   if (numeric.size) {
     for (let i = at - 1; i >= 0 && last < 0; i--) {
       const line = lines[i]
       if (!line || table.runsAcross(line) || line.cells.some(({ led }) => led)) continue
+      if (countsOn(line, lines[i + 1])) continue
       const kind = table.kind(line)
       if (kind === 'heading') {
         // Words in a column of numbers can be a remark in a row. A second heading looks like one.
@@ -48,7 +52,7 @@ export function headingLines(table: Table): Heads {
           (table.stands(i) && line.cells.length > 1) ||
           (!plain && (again(line) || (words > 2 && words === line.cells.length)))
         if (second) last = i
-      } else if (kind === 'body' && i === top && values(line) > 1 && table.stands(i)) last = i
+      } else if (kind === 'body' && values(line) > 1 && standsFirst(i)) last = i
     }
   }
   const isEntry = !!lines[top]?.cells.some(({ led }) => led)
@@ -62,6 +66,15 @@ export function headingLines(table: Table): Heads {
       guess = true
     }
   }
+  // A name in a line of its own below the headings of all columns starts a group of rows.
+  const over = lines[last - 1]
+  if (
+    lines[last]?.cells.length === 1 &&
+    over &&
+    over.cells.length === table.columns.length &&
+    table.ruleBelow(last - 1)
+  )
+    last--
   if (last < 0) return none
   let first = last
   while (first > 0) {
@@ -71,7 +84,8 @@ export function headingLines(table: Table): Heads {
     if (
       table.kind(line) === 'body' &&
       !endsHeading(line, above.at(-1), table) &&
-      !marksHeading(line, above, table)
+      !marksHeading(line, above, table) &&
+      !(values(line) > 1 && standsFirst(first - 1))
     )
       break
     if (!numeric.size && (guess || !table.stands(first - 1))) break
@@ -82,6 +96,13 @@ export function headingLines(table: Table): Heads {
     first--
   }
   return { lines: lines.slice(first, last + 1), first, guess }
+}
+
+/** Whether the first cells of two lines count the rows, as in "2.1" and "2.2". */
+function countsOn(line: Line, next: Line | undefined) {
+  const [, before, number] = /^(\D*(?:\d+\.)*)(\d+)\.?$/u.exec(line.cells[0]?.text ?? '') ?? []
+  const [, same, after] = /^(\D*(?:\d+\.)*)(\d+)\.?$/u.exec(next?.cells[0]?.text ?? '') ?? []
+  return !!number && before === same && Number(after) === Number(number) + 1
 }
 
 /** Whether the only numbers of a line are years and those of wrapped names, as in "Phase" over "2". */

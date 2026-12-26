@@ -6,6 +6,10 @@ import { split } from './headings.ts'
 import { styleOf } from './rules.ts'
 import type { Look } from './table.ts'
 
+/** A number with a remark behind it, such as "225 (near road)". */
+const isRemarked = (text: string) =>
+  /^[<>≤≥~±+-]?\s?\d[\d.,]*\s*\([^()]*\)$/u.test(text) && !isYear(text.split(' ')[0] ?? '')
+
 type Kind = 'body' | 'heading' | 'other'
 
 export class Table {
@@ -154,7 +158,7 @@ export class Table {
     for (const column of this.numeric) {
       const cell = this.cellIn(line, column)
       if (!cell) continue
-      if (cell.value) values++
+      if (cell.value || isRemarked(cell.text)) values++
       else texts++
       if (isYear(cell.text)) years++
     }

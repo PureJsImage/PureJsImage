@@ -1,5 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
+import { banded } from './bands.ts'
 import { bottomOf, median, middleX, rightOf, shared, spanOf } from './boxes.ts'
 import { aboutNumbers, type Cell, type Line } from './cells.ts'
 import { quoted } from './choose.ts'
@@ -66,7 +67,22 @@ export interface TableParts {
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
-  return gridAt(look, place) ?? columnsAt(look, place) ?? entryAt(look, place)
+  return (
+    gridAt(look, place) ?? bandsAt(look, place) ?? columnsAt(look, place) ?? entryAt(look, place)
+  )
+}
+
+/** The same for a table that has lines between its rows and none between its columns. */
+function bandsAt(look: Look, place: Area): TableParts | undefined {
+  const drawn = banded(look, place)
+  const parts = drawn && gridAt(drawn, place, true)
+  if (!parts) return
+  // The names of a scale beside a chart with lines are no table.
+  const own = parts.row.find((cell) => holds(cell, place))
+  const isNamed = parts.label.some(({ text }) => /\p{L}{2}/u.test(text))
+  return !isNamed && [own, ...parts.label].some((one) => one && isScale(one, look))
+    ? undefined
+    : parts
 }
 
 /** A single entry of a contents page. */

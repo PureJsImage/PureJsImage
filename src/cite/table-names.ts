@@ -80,7 +80,7 @@ export function labelOf(
       // A name of several rows leaves open which one is meant. A column of "Yes" and "No" tells it.
       const own = several ? table.cellIn(line, column) : undefined
       const names = lines.slice(body).flatMap((one) => table.cellIn(one, column) ?? [])
-      if (own && names.some(({ text }) => /\p{L}{2}|^[<>≤≥]/u.test(text))) {
+      if (own && names.some(({ text }) => /\p{L}{2}/u.test(text))) {
         cells.push(own)
         several = false
       }

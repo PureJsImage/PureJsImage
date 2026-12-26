@@ -61,6 +61,14 @@ export function columnsOf(
     ...rows.map(({ cells }) => cells.find(({ value }, i) => value && i > 0)?.x ?? Infinity),
   )
   const few = Math.floor(0.1 * rows.length)
+  // The names of a second table beside this one can start below each other in a gap of the values.
+  const single = lines.filter((line) => !rows.some(({ cells }) => cells === line.cells))
+  const starts = single.flatMap(({ cells }) => cells.slice(1).map(({ x }) => x))
+  const known = cover.slice()
+  const isBetween = (cell: Cell) =>
+    !cell.value &&
+    starts.filter((x) => Math.abs(x - cell.x) < 0.3 * letters).length > 1 &&
+    !known.subarray(Math.max(0, Math.floor(cell.x)), Math.ceil(rightOf(cell))).some((x) => x > few)
   // Text above and below the table says nothing about its columns.
   const from = lines.findIndex(hasValues)
   if (values.length > 1)
@@ -68,8 +76,8 @@ export function columnsOf(
       for (const cell of cells)
         if (
           !rows.some((row) => row.cells === cells) &&
-          rightOf(cell) < start &&
-          cell.words.length < 7
+          cell.words.length < 7 &&
+          (rightOf(cell) < start || isBetween(cell))
         )
           for (let x = Math.max(0, Math.floor(cell.x)); x < rightOf(cell); x++) cover[x] = few + 1
   // A vertical line always is a border. Between two of them there can be several columns.

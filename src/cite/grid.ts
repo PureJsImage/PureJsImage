@@ -4,7 +4,7 @@ import { aboutNumbers, type Cell, type Line, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
-import { goesOnBelow, halfOf, labelsOf, pairsOf } from './grid-names.ts'
+import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
 
@@ -17,8 +17,11 @@ const goesOn = (upper: string, lower: string) =>
 const holds = (cell: Cell, place: Area) =>
   sameLine(cell, place) && middleX(place) >= cell.x - 1 && middleX(place) <= cell.x + cell.width + 1
 
-/** Parts of a table with drawn cells around a place, or nothing when its cells are not drawn. */
-export function gridAt(look: Look, place: Area): TableParts | undefined {
+/**
+ * Parts of a table with drawn cells around a place, or nothing when its cells are not drawn. `single`
+ * says that no cell holds several rows.
+ */
+export function gridAt(look: Look, place: Area, single = false): TableParts | undefined {
   const grid = new Grid(look)
   const [x, y] = [middleX(place), middleY(place)]
   const own = grid.at(x, y)
@@ -47,8 +50,8 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
     box.right >= own.right - grid.near &&
     rowOf(grid, box).every((other) => other === box || other.bottom >= own.bottom)
   if (
-    rowsInside(grid, own, before.length ? before : after) ||
-    namesInside(grid, own, before, after)
+    !single &&
+    (rowsInside(grid, own, before.length ? before : after) || namesInside(grid, own, before, after))
   )
     return
 
@@ -222,12 +225,9 @@ function sectionOf(
       if (cell && box !== above.at(-1)) return cell
       continue
     }
-    if (cell || !first) continue
-    const name = grid.at((first.left + first.right) / 2, (box.top + box.bottom) / 2)
-    const row = rowOf(grid, box)
-    if (!name || name.bottom > own.top + grid.near || !row.includes(name)) continue
-    const only = grid.cell(name)
-    if (only && row.every((other) => other === name || !grid.cell(other))) return only
+    const name = first && sectionIn(grid, box)
+    if (name && name.left < first.right && name.bottom <= own.top + grid.near)
+      return grid.cell(name)
   }
   return
 }
