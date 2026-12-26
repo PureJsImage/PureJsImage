@@ -2835,6 +2835,8 @@ const decodeJpegXlVarDctDcGroups = (
     if (!groupSection) throw invalidJpegXlInput('VarDCT LF group section is missing')
     let externalGroupPlanes: readonly [Float64Array, Float64Array, Float64Array] | undefined
     if (externalDcPlanes) {
+      if (externalDcPlanes.some((plane) => plane.length !== blockWidth * blockHeight))
+        throw invalidJpegXlInput('external DC frame has another size')
       const slices = externalDcPlanes.map((plane) => {
         const output = new Float64Array(groupWidth * groupHeight)
         for (let y = 0; y < groupHeight; y += 1) {

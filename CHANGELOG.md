@@ -62,6 +62,8 @@ All notable changes to PureJsImage are documented in this file.
   left out.
 - TIFF pictures with old-style JPEG use the black and white levels that the file states. Such pictures were pale. The levels may
   also be whole numbers, as older files store them.
+- Animated JPEG XL files with progressive DC and frames smaller than the canvas show the right colors. Such frames had wrong
+  colors in parts or failed with the message that a value exceeds the 32-bit range.
 - BMP files with a wrong file size field now open. They were refused, one with the message that the file is cut off. Files
   without all their pixels still fail.
 - Partly transparent pixels of an animated WebP frame keep their exact colors when nothing lies under them. They were up to

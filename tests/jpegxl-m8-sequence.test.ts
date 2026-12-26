@@ -112,6 +112,32 @@ describe('M8 animation sequence', () => {
     },
     120000,
   )
+  it('takes the rows of a small frame from a DC frame of the whole canvas', async () => {
+    // cjxl 0.12.0 -p --progressive_dc=1 made this from a gray 64x48 picture and a 24x32 frame at 16, 8
+    // with four bands of eight rows.
+    const file = Buffer.from(
+      '/wrLBAPICQooGAFACQC8AAAAAAAAAAAAMABQAFBKKLBt+KUDenE0wNCEBhhwBEh45gYIYDB/MrueBQAAAAAAAAAAAAAAAODDpGAEyQQClACUAAIcAAAAAABnEygBAFChMsq4wcu5ni8/dFhM27jO0FbbFpYkQimQAgfE4GAk75ywtwCA7AGVJChJUJIACigYAUAJABwBAAAAAAAAAAAwAFAAUEoosG34pQN6cTTA0IQGGHAESHhmkG06iKyw6/gHUifFzIYCeEP5puGS1iOWTQYlGclEppJVkPiMQ1+QkPRlg0kI4MOkYBQQIMAAhCQLAUoAjIABHAAAAAAAZxMoAQBQoTLKuMHLuZ4vP3RYTNu4ztBW2xaWJEIpJHGUgAo7AMAACACVJChJUJIA',
+      'base64',
+    )
+    const sequence = await openJpegXlSequence(new MemorySource(file))
+    const shown: Uint8Array[] = []
+    for await (const frame of sequence.frames())
+      shown.push(rgba(frame.planes, frame.width, frame.height))
+    expect(shown).toHaveLength(2)
+    const bands = [
+      [200, 40, 40],
+      [40, 160, 60],
+      [50, 70, 200],
+      [220, 200, 60],
+    ]
+    bands.forEach((color, band) => {
+      const at = ((12 + band * 8) * 64 + 28) * 4
+      color.forEach((value, channel) => {
+        expect(Math.abs((shown[1]?.[at + channel] ?? 0) - value)).toBeLessThanOrEqual(1)
+      })
+    })
+  })
+
   it('replays frame dependencies and isolates caller-owned output from reference slots', async () => {
     const sequence = await openJpegXlSequence(await fixture('newtons-cradle'))
     const iterator = sequence.frames()[Symbol.asyncIterator]()
