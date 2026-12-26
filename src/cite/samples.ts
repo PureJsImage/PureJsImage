@@ -141,7 +141,7 @@ export async function statisticOf(
   }
 }
 
-const listed = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ')
+const listed = (names: readonly string[]) => names.join(', ')
 
 /** A number from the table of a program, with the place that its row describes. */
 export async function tableNumber(

@@ -1,6 +1,6 @@
 import { cancellable } from '../abort.ts'
 import type { Area } from '../engine/types.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { readCitation } from './check.ts'
 import { quoted, whereOf } from './choose.ts'
@@ -253,11 +253,12 @@ async function reopenPicture(
     now = await (number?.look ?? lookAt)(file, picture, place, options, same ? undefined : range)
   } catch (error) {
     options.signal?.throwIfAborted()
-    // Another file can lack the figure, the plane or the part.
-    if (same || !(error instanceof Error)) throw error
+    // Another file can lack the figure, the plane or the part. So does this one after a change.
+    const isMissing = same ? error instanceof ImageError && error.code === 'INVALID_INPUT' : true
+    if (!isMissing || !(error instanceof Error)) throw error
     return missing(
       same,
-      `This is another file, and it has no such place. ${error.message}`,
+      `${same ? 'The file is the same, but' : 'This is another file, and'} it has no such place. ${error.message}`,
       overview(size, options),
     )
   }
@@ -303,7 +304,8 @@ async function reopenPicture(
         ...(range || !now.range
           ? []
           : ['It does not say which measured values are black and white.']),
-        ...compareNotes(citation.notes, notes),
+        // A calculation that failed says nothing about the notes that it gave before.
+        ...(again && !again.notes ? [] : compareNotes(citation.notes, notes)),
       ],
     },
   )

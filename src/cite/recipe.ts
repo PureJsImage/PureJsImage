@@ -37,7 +37,9 @@ function stepsIn(value: unknown): number {
 const namesFile = (value: unknown): boolean =>
   Array.isArray(value)
     ? value.some(namesFile)
-    : isRecord(value) && (value.file !== undefined || Object.values(value).some(namesFile))
+    : isRecord(value) &&
+      ((value.file !== undefined && value.file !== 'source') ||
+        Object.values(value).some(namesFile))
 
 const isProgram = (value: object): value is Program =>
   'steps' in value && Array.isArray(value.steps) && 'version' in value && value.version === 1

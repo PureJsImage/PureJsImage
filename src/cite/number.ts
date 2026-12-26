@@ -172,13 +172,10 @@ export async function calculateAgain(
     if (clock.aborted)
       return unsure(`The calculation of "value" takes longer than ${mostSeconds} seconds.`)
     if (!(error instanceof ImageError)) throw error
-    return error.code === 'LIMIT_EXCEEDED' || error.code === 'UNSUPPORTED_OPERATION'
-      ? unsure(`"value" could not be calculated. ${error.message}`)
-      : { wrong: [`This file does not give "value". ${error.message}`], doubts: [] }
+    return unsure(`"value" could not be calculated again. ${error.message}`)
   }
   const { found, choice, notes, region = { x: 0, y: 0, ...size } } = now
-  if ('why' in found)
-    return { wrong: [`This file does not give "value". ${found.why}`], doubts: [] }
+  if ('why' in found) return { wrong: [`"value" is not there. ${found.why}`], doubts: [] }
   const { value } = found
   const { wrong, doubts } = compareValues(then, value)
   return {

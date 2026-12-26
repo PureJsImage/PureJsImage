@@ -14,7 +14,7 @@ export const isNoNumber = (note: string) => note.startsWith(start)
 
 /** Units that are clear anywhere. The case counts, because mW is not MW. */
 const units =
-  /^(?:[%‰°]|°[CF]|[kMGTmµμnp]?(?:Hz|W|V|A|Ω|J|Pa|F)|[kMG]?bit\/s|[kMG]bps|[kMGT]i?B|[kMGT]?Wh|dB(?:m|i|c|d|µV|μV|A)?|[kcmµμn]m[²³]?|[kmµμ]?g|[mµμ]?[lL]|[mµμn]s|mmol|kcal|psi|pp[mb]|rpm|kg|lbs?|oz|USD|EUR|GBP|[kcmµμ]?[mg]?\/[kcmµμ]?(?:m[²³]?|[lLgsh])|W\/m[²³]?|W\/kg|V\/m|A\/m|dBm\/[kM]?Hz)$/u
+  /^(?:[%‰°℃℉]|°[CF]|[kKMG]H[zZ]|[mµμnp]C|[kMGTmµμnp]?(?:Hz|W|V|A|Ω|J|Pa|F)|[kMG]?bit\/s|[kMG]bps|[kMGT]i?B|[kMGT]?Wh|dB(?:m|i|c|d|µV|μV|A|C)?|V[AD]C|(?:kilo|centi|milli)?met(?:er|re)s?|inch(?:es)?|feet|miles|hours|minutes|seconds|days|months|years|[kcmµμn]m[²³]?|[kmµμ]?g|[mµμ]?[lL]|[mµμn]s|mmol|kcal|psi|pp[mb]|rpm|kg|lbs?|oz|USD|EUR|GBP|[kcmµμn]?[mg]?\/[kcmµμ]?(?:m[²³]?|[lLgsh])|W\/m[²³]?|W\/kg|V\/m|A\/m|dBm\/[kM]?Hz)$/u
 /** Other uses of these are common, so they count only in some places. */
 const letters = /^(?:m[²³]?|[shKNTHS]|min|in|ft|yd|mi|cal|bar|mol|[$€£¥])$/u
 const isUnit = (text: string) => units.test(text) || letters.test(text)
@@ -32,7 +32,8 @@ const plain = (text: string) =>
 /** Someone looks for a number, and not for a name or a sentence that has one. */
 function isNumeric(find: string) {
   const text = plain(find)
-  return /\d/u.test(text) && (!/\p{L}/u.test(text) || isUnit(parts.exec(text)?.[7] ?? '?'))
+  const rest = (parts.exec(text) ?? [])[7]
+  return /^[^\p{L}]*\d[^\p{L}]*$/u.test(text) || (parts.test(text) && (!rest || isUnit(rest)))
 }
 
 /** The heading says that its column holds thousands or a power of ten of the value. */
@@ -52,11 +53,14 @@ function digitsOf(text: string): { readonly digits: string } | { readonly why: s
   return { why: 'is not one plain number' }
 }
 
-/** The unit of a heading: in brackets or behind a comma at its end, or its last word. */
+/** The unit of a heading: the only one in brackets, or behind a comma at its end, or its last word. */
 function unitOf(heading: string) {
-  const inside = /[([]([^()[\]]{1,16})[)\]]\s*$/u.exec(heading)?.[1]?.trim()
+  const inside = [...heading.matchAll(/[([]\s*([^()[\]]{1,16}?)\s*[)\]]/gu)].map(
+    ([, text = '']) => text,
+  )
   // "(min)" can say that these are the minimum values.
-  if (inside !== undefined) return isUnit(inside) && inside !== 'min' ? inside : undefined
+  const [unit, ...others] = inside.filter((text) => isUnit(text) && text !== 'min')
+  if (inside.length) return others.length ? undefined : unit
   const [, comma, word = ''] = /(,?)\s*(\S+)\s*$/u.exec(heading) ?? []
   return units.test(word) && (comma || !/^\p{Lu}$/u.test(word)) ? word : undefined
 }
@@ -90,6 +94,8 @@ export function printed(
   const isName = !gap && /^[A-Z]$/u.test(rest) && !/^[VW]$/u.test(rest)
   if (!amount || (sign && inner) || (rest && (currency || isName || !isUnit(rest))))
     return no('is not one plain number')
+  const before = beside(words, indexes[0], -1)
+  if (sign && /\d$/u.test(before)) return no('can be the end of a range')
   const read = digitsOf(amount)
   if ('why' in read) return no(read.why)
   const { digits } = read
@@ -107,7 +113,6 @@ export function printed(
   if (times !== undefined)
     return { why: `${start}${quoted(times)} says that this is only a part of the value.` }
   const after = beside(words, indexes.at(-1), 1)
-  const before = beside(words, indexes[0], -1)
   const [above, ...others] = new Set(headings.flatMap((heading) => unitOf(heading) ?? []))
   const unit =
     rest ||

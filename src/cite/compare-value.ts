@@ -37,7 +37,9 @@ export function compareValues(then: CitedValue, now: CitedValue) {
       !isSame(before.get(path), after.get(path), path === 'value' && calculated.has(now.kind)),
   )
   const text = (path: string) =>
-    `"${path}" is ${shown(before.get(path))} in the citation, and this file gives ${after.has(path) ? shown(after.get(path)) : 'none'}.`
+    /sha256$/u.test(path) && before.has(path)
+      ? `"${path}" is another hash than this check finds.`
+      : `"${path}" is ${shown(before.get(path))} in the citation, and this file gives ${after.has(path) ? shown(after.get(path)) : 'none'}.`
   // A citation without its unit says less than the file, and nothing wrong.
   const isWrong = (path: string) => before.has(path) && !isSource(path)
   return {
@@ -74,8 +76,8 @@ export function withNumber(again: Again | undefined, answer: Compared): Compared
   const start =
     wrong.length && answer.same !== 'no'
       ? checks.file
-        ? 'The file is the same, but it gives another number.'
-        : 'This is another file, and it gives another number.'
+        ? 'The file is the same, but it does not give this number.'
+        : 'This is another file, and it does not give this number.'
       : answer.reason
   return {
     same: wrong.length ? 'no' : doubts.length && base === 'yes' ? 'unclear' : base,
