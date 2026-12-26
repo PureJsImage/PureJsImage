@@ -123,6 +123,23 @@ The order is part of the plan. Each step gives the next one something to check i
   filings. Only counts of it are published.
 - Run the tasks with 0.31.0 before any code is written. That is the number to beat.
 
+First count with 0.31.0 on the open half of the private set, on 26 December 2026. The held half is not counted yet.
+
+| Table values with headings | All 139 | Each template counts once |
+| --- | --- | --- |
+| Exactly right | 66% | 56% |
+| Right, with more words than needed | 9% | 11% |
+| Not right, with a note | 16% | 21% |
+| Wrong without a note | 8% | 10% |
+| Not found | 1% | 2% |
+
+- 15 of the 114 pages come from one template that the library reads well. The second column is the number to beat.
+- Two GPT-6.1 Terra readers agreed on 321 of 339 values. A check of 19 agreed table labels against the pictures found
+  no mistake. The other 18 values wait for a third reader, so hard cases are still missing.
+- In forms, 4 of 17 values got no name and 3 got a wrong name or heading, all without a note. 7 were not found. Names that
+  stand next to their value need work first.
+- [ ] A page with a large vector drawing takes 11 to 21 seconds for one citation. The time goes into drawing the page.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
