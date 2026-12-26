@@ -196,6 +196,26 @@ This is the hardest part, and it serves 2.3 and the present `cite`.
 - Posters, maps, forms, indexes in columns, and tables inside of tables caused most mistakes. Each gets a group of its
   own in the report, so that one of them can stay weak and say so.
 
+First round, 26 December 2026. Table values with headings, each template once:
+
+| | Open pages, 0.31.0 | Open pages, new | Set aside, 0.31.0 | Set aside, new |
+| --- | --- | --- | --- | --- |
+| Private: exactly right | 52% | 77% | 52% | 58% |
+| Private: right with more words | 14% | 14% | 4% | 6% |
+| Private: wrong without a note | 10% | 0% | 22% | 17% |
+| Public: exactly right | 68% | 82% | 52% | 47% |
+| Public: right with more words | 4% | 2% | 4% | 10% |
+| Public: wrong without a note | 11% | 4% | 7% | 7% |
+
+- The open pages looked solved, and the pages that were set aside are not. The new rules fit about 125 templates too
+  closely. Neither goal is reached.
+- The change is kept, because it adds no silent mistakes to the pages that were set aside and answers slow pages
+  in a third of the time.
+- The next round uses several hundred more templates in three batches. Code is written against the first batch. The
+  second and third are opened only after a count. The pages that were set aside here stay closed.
+- A note has to come from how well the page supports a name, measured on many pages. A rule for each known mistake does not
+  reach the next page.
+
 Done when: both goals hold on the documents that were set aside, counted once at the end.
 
 ### 2.5 A folder of files
