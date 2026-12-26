@@ -1,0 +1,28 @@
+docs/inspect-preview-scan.md
+  s_dd4278aa1a376a::t_176e98d5042a0c 3-24
+npm/AGENTS.md
+  s_dd4278aa1a376a::t_176e98d5042a0c 10-11
+CHANGELOG.md
+  s_dd4278aa1a376a::t_176e98d5042a0c 7-11
+docs/measurement-raman.md
+  s_dd4278aa1a376a::t_176e98d5042a0c 7-14
+docs/measurement-workflow.md
+  s_dd4278aa1a376a::t_176e98d5042a0c 25-35
+  s_dd4278aa1a376a::t_3bb8d5742822ea 36-37,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f58547028cee33bb9b95a1d6ffff06828a57ae21",
+  "prompts": {},
+  "sessions": {
+    "s_dd4278aa1a376a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b2e9-1d7d-7cb0-bdb1-922a91bb7b84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
