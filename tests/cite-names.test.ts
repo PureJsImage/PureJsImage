@@ -396,6 +396,24 @@ describe('the note about names', () => {
     )
   })
 
+  it('comes when the words beside a value are too many for a name', async () => {
+    const text = 'the pump runs for some time before each count and then stops again'
+    const lines = [line(60, 700, 560, 700), line(60, 680, 560, 680), line(60, 580, 560, 580)]
+    const file = sheet(
+      [
+        title,
+        ['Step', 66, 686],
+        ['Flow', 466, 686],
+        ...[0, 1, 2, 3, 4, 5].map((i): Written => [text, 66, 664 - 14 * i]),
+        ['72.5', 466, 636],
+      ],
+      [...lines, ...[60, 460, 560].map((x) => line(x, 580, x, 700))].join(' '),
+    )
+    expect(await named(file, '72.5')).toEqual(
+      unsure([], ['Flow'], 'the words beside the value are not taken for its name'),
+    )
+  })
+
   it('trusts lines between the rows for the row, but not for wide headings above it', async () => {
     const x = [60, 200, 280, 360]
     const cells = [

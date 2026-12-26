@@ -252,6 +252,8 @@ private pages and 62 pages of 50 public reports, 230 table values.
 | Not found | 6% | 6% | 6% |
 
 - Silent mistakes: 5% on the private pages and 1% on the public ones. The first goal is close and not reached.
+- After this count one more doubt was added: words stand beside the value and are not taken for its name. It brings the private pages to 3%.
+  They are no longer unseen, so only the pages that are still closed can confirm that.
 - The price is notes on right answers. 53% of the right names have one, 17% had one before. On public pages it is 78%, because many of
   their tables have no lines around the cells.
 - `benchmark/cite` lost exact answers, 70 to 55 of 88 on its open tables. The first round was tuned on them. On unseen pages exact answers

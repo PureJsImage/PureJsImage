@@ -13,6 +13,7 @@ const moreWords = 'more words stand right above the headings'
 const secondName = 'the cell beside the name can name the row too'
 const otherName = 'other words stand between the name and the value'
 const turnedWords = 'words that run up or down stand above the value'
+const noName = 'the words beside the value are not taken for its name'
 
 /** Words that the names do not explain, or names that are a guess. One of these is enough for a note. */
 const strong = new Set([
@@ -25,6 +26,7 @@ const strong = new Set([
   secondName,
   otherName,
   turnedWords,
+  noName,
 ])
 
 const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x)
@@ -76,6 +78,10 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
       cell.x < name.x &&
       name.x - rightOf(cell) < 3 * size,
   )
+  // A value in the first column has nothing before it.
+  const isNamed = cells.some(
+    (cell) => rightOf(cell) <= own.x && sameLine(cell, place) && /\p{L}{2}/u.test(cell.text),
+  )
   const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
   const found: readonly (readonly [boolean, string])[] = [
     [!drawn && !list, noLines],
@@ -100,6 +106,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
       otherName,
     ],
     [isTurned, turnedWords],
+    [!label.length && isNamed, noName],
     [isBeside, 'the heading does not stand right over the value'],
   ]
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
