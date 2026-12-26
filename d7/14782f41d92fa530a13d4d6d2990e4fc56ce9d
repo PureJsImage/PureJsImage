@@ -1,0 +1,37 @@
+docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md
+  s_c634fb5f63303b::t_65f7f3be8358c3 3
+  s_c634fb5f63303b::t_95c7cd211ae057 4
+docs/integration-roadmap.md
+  s_c634fb5f63303b::t_95c7cd211ae057 3-4,11
+  s_c634fb5f63303b::t_56a69d8747a103 12-13
+docs/application-platform.md
+  s_c634fb5f63303b::t_95c7cd211ae057 4
+  s_c634fb5f63303b::t_bf0c1b369a4387 3
+  s_c634fb5f63303b::t_65f7f3be8358c3 10-11
+docs/architecture/application-platform.md
+  s_c634fb5f63303b::t_65f7f3be8358c3 2095
+  s_c634fb5f63303b::t_95c7cd211ae057 1563-1564,2109
+  s_c634fb5f63303b::t_bf0c1b369a4387 3-5,2094,2108
+docs/scientific-dicom-roadmap.md
+  s_c634fb5f63303b::t_95c7cd211ae057 1118
+  s_c634fb5f63303b::t_56a69d8747a103 7
+  s_c634fb5f63303b::t_65f7f3be8358c3 8-12
+  s_c634fb5f63303b::t_bf0c1b369a4387 3
+  s_c634fb5f63303b::t_0f3ab72bb6e840 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d714782f41d92fa530a13d4d6d2990e4fc56ce9d",
+  "prompts": {},
+  "sessions": {
+    "s_c634fb5f63303b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b2e9-1d7d-7121-b633-60cbc1e30db8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
