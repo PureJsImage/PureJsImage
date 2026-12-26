@@ -41,6 +41,11 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const gapTo = (cell: Cell) => Math.max(cell.x - rightOf(place), place.x - rightOf(cell))
   const isNumber = (cell: Cell) => cell.value || /^\S*\d\S*$/u.test(cell.text)
   if (line.cells.some((cell) => isNumber(cell) && gapTo(cell) > look.letters)) return
+  // Nor are lines that all part at the same place, as in "A4 | 210 x 297" over "A5 | 148 x 210".
+  const starts = grid.lines(own).map(({ cells }) => cells.map((cell) => cell.x))
+  const isParted = (x: number) =>
+    starts.every((xs) => xs.length > 1 && xs.some((one) => Math.abs(one - x) < 0.5 * look.letters))
+  if (!single && starts.length > 1 && line.cells.slice(1).some((cell) => isParted(cell.x))) return
   const middle = (own.top + own.bottom) / 2
   const before = grid.walk(own, 'left', middle)
   const after = grid.walk(own, 'right', middle)

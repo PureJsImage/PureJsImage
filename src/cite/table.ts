@@ -2,7 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
 import { bottomOf, median, middleX, rightOf, shared, spanOf } from './boxes.ts'
-import { aboutNumbers, type Cell, cellOf, type Line } from './cells.ts'
+import { aboutNumbers, type Cell, cellOf, hasNumber, type Line, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { holds, sides } from './columns.ts'
 import type { Placed } from './direction.ts'
@@ -79,6 +79,36 @@ export interface TableParts {
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
+  const table = partsAt(look, place)
+  if (!table?.label.length || table.headings.length || !isCounter(look, place)) return table
+  return { ...table, label: [], notes: [] }
+}
+
+/** Whether a place has the number of an entry, as "12" in "11 Flash | 12 Speaker | 13 Strap". */
+function isCounter({ lines, letters }: Look, place: Area) {
+  const cells = lines.flatMap((line) => line.cells)
+  const own = cells.find((cell) => holds(cell, place))
+  const number = ({ text }: Cell) => Number(/^(\d{1,3})[.)]?(?= |$)/u.exec(text)?.[1])
+  if (!own || own.led) return false
+  const isEntry = (cell: Cell) =>
+    Math.min(Math.abs(cell.x - own.x), Math.abs(rightOf(cell) - rightOf(own))) < 0.6 * letters &&
+    ((cell.words.length > 1 && !hasNumber(cell)) ||
+      cells.some((name) => {
+        const gap = name.x - rightOf(cell)
+        return (
+          /^\P{N}*\p{L}{2}/u.test(name.text) && sameLine(name, cell) && gap > 0 && gap < 2 * letters
+        )
+      }))
+  const entries = cells.filter((cell) => number(cell) > 0 && isEntry(cell))
+  const at = entries.indexOf(own)
+  // The page numbers of a list of contents come again, or leave some out.
+  const counts = entries.slice(Math.max(0, at - 2), at + 3).map(number)
+  return (
+    at >= 0 && counts.length > 2 && counts.every((n, i) => !i || n === (counts[i - 1] ?? 0) + 1)
+  )
+}
+
+function partsAt(look: Look, place: Area): TableParts | undefined {
   const drawn = gridAt(look, place)
   if (drawn) return drawn
   const table = columnsAt(look, place)

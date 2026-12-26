@@ -136,11 +136,16 @@ export function headsOf(
     return (
       !!name &&
       !holdsNumber(name) &&
-      texts.length > (columns.length < 3 ? 2 : 1) &&
+      texts.length > 1 &&
       texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
     )
   }
-  if (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed)) return none
+  // The empty cell over the names of the rows marks a first row of words too.
+  const [name, ...others] = rowOf(grid, last)
+  const isOpen =
+    !!name && !grid.cell(name) && others.every((box) => grid.cell(box) && !isValue(box))
+  if (others.length < 2 && !isOpen) return none
+  if (!isOpen && (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed))) return none
   const [corner] = columns
   if (corner && isValue(corner)) return { ...none, missing: true }
   const row = columns.flatMap((box) => grid.cell(box) ?? [])

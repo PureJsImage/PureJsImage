@@ -27,7 +27,9 @@ export function halfOf(grid: Grid, row: readonly Box[], at: number, heads: reado
   const texts = row.map((box) =>
     grid
       .walk(box, 'up', (box.left + box.right) / 2)
-      .filter((one) => middleOf(one) < lowest && one.right - one.left < 1.5 * (box.right - box.left))
+      .filter(
+        (one) => middleOf(one) < lowest && one.right - one.left < 1.5 * (box.right - box.left),
+      )
       .map((one) => textIn(grid, one).toLowerCase())
       .toReversed()
       .join(' ')
@@ -163,15 +165,18 @@ export function labelsOf(
   // Numbers below the same wide heading as the value stand beside it and name nothing.
   const wide = heads.find((head) => head.right - head.left > own.right - own.left + grid.near)
   const isBeside = (box: Box) => !!wide && box.left > wide.left - grid.near
+  // The words of "50 | 32 | Keyboard" name the row, and not its number.
+  const hasLetters = (box: Box) => /^\P{N}*\p{L}{2}/u.test(textIn(grid, box))
+  const words = names.some(hasLetters) ? -1 : rest.findIndex(hasLetters)
   let last = first
-  for (const box of rest) {
+  for (const [i, box] of rest.entries()) {
     const cell = grid.cell(box)
     if (!cell) continue
     if (!/\p{L}/u.test(cell.text) && isBeside(box)) break
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows.
     const isKey = same.length > 1 && fewer.length < same.length && cell.words.length <= mostWords
-    if (!isTall(last) && !isWords(cell) && !isKey) break
+    if (i > words && !isTall(last) && !isWords(cell) && !isKey) break
     names.push(box)
     same = fewer
     last = box
