@@ -57,6 +57,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
     [!title && !list, 'the table has no title'],
     [cells.some(isAbove), moreWords],
     [isNumber, 'the name of the row is a number'],
+    [list && !!second?.value, 'another number stands between the name and the value'],
     [
       !!second &&
         !list &&
