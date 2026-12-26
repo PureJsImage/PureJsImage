@@ -98,7 +98,7 @@ similarity and the changed places. A smaller copy is lined up first. [More about
 
 - Both pictures are compared at the size of the smaller one, up to 8 million pixels. What a small copy cannot show is not compared,
   and a note says when a new picture has less than half of the width.
-- A mark of fewer than 10 of 255 levels is not reported.
+- A mark of fewer than 10 of 255 levels is not reported. Strong compression can hide a clearer one.
 - Of a file with several frames, only the first is compared. Put PDF files next to each other as `compare OLD.pdf NEW.pdf`.
 - Files with measured values, such as FITS, are `same` only with equal bytes. When they look the same but were saved again, the
   answer is `unclear`. Compare the two files alone for numbers.
