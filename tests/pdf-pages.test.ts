@@ -79,7 +79,13 @@ it('draws individual features at page coordinates', async () => {
       [26, 65, 0],
       [63, 50, 0x444444],
     ],
-    smooth: [[29, 50, 0x797979]],
+    // The middle of the first sample is at 30 and that of the second at 70. The middle of column 49
+    // is 0.4875 of the way: 255 * 0.4875 = 124.
+    smooth: [
+      [29, 50, 0],
+      [49, 50, 0x7c7c7c],
+      [70, 50, white],
+    ],
     key: [
       [60, 50, 0xff0000],
       [20, 50, 0],
@@ -444,11 +450,9 @@ it('rounds both edges of an axis-aligned rule to pixels', async () => {
   const p = await read(pageFile('1.4 w 0 50 m 90 50 l S'))
   expect([p.at(10, 48), p.at(10, 49), p.at(10, 50), p.at(10, 51)]).toEqual([white, 0, 0, white])
 })
-it('starts interpolation at the first sample and truncates a reduced pixel mean', async () => {
-  const smooth = await read(examples.smooth)
-  expect(smooth.at(10, 50)).toBe(0)
+it('rounds the mean of two samples in one pixel', async () => {
   const tiny = await read(pageFile('1 0 0 1 0 0 cm BI /W 2 /H 1 /CS /G /BPC 8 ID \0\xff EI'))
-  expect(tiny.at(0, 99)).toBe(0x7f7f7f)
+  expect(tiny.at(0, 99)).toBe(0x808080)
 })
 it('distinguishes substitute digits and letters at the same origin', async () => {
   const seen = new Set<string>()
@@ -575,11 +579,12 @@ it('keeps a baseline on its pixel through a decimal transform', async () => {
   const p = await read(pageFile('BT /A 16 Tf 10 40.0000000000001 Td (A) Tj ET', fonts, boxes))
   expect(p.at(11, 59)).toBe(0)
 })
-it('includes the right edge in a scan reduction and retains the last source cell', async () => {
+it('divides the samples of a scan by their part in each pixel', async () => {
   const p = await read(
     pageFile('3 0 0 1 0 0 cm BI /W 5 /H 1 /CS /G /BPC 8 ID \0\x0a\x14\x1e\x28 EI'),
   )
-  expect([p.at(0, 99), p.at(1, 99), p.at(2, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
+  // Each pixel shows one sample and two thirds of the next: (0 + 10 * 2 / 3) / (5 / 3) = 4.
+  expect([p.at(0, 99), p.at(1, 99), p.at(2, 99)]).toEqual([0x040404, 0x141414, 0x242424])
 })
 it('reports an uncertain character map even when an embedded glyph exists', async () => {
   const resource = `/Font<</A<</Subtype/Type0/BaseFont/Asia/Encoding/UniJIS-UTF16-H/DescendantFonts[<<${descriptor}>>]>>>>`
@@ -610,11 +615,11 @@ it('charges CID width tables against the page working limit', async () => {
     }),
   ).rejects.toBeInstanceOf(ImageError)
 })
-it('uses the same reduction for an image ending on a horizontal edge', async () => {
+it('divides the rows of a scan in the same way', async () => {
   const p = await read(
     pageFile('1 0 0 3 0 0 cm BI /W 1 /H 5 /CS /G /BPC 8 ID \0\x0a\x14\x1e\x28 EI'),
   )
-  expect([p.at(0, 97), p.at(0, 98), p.at(0, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
+  expect([p.at(0, 97), p.at(0, 98), p.at(0, 99)]).toEqual([0x040404, 0x141414, 0x242424])
 })
 it('counts array entries on each use of a Type 3 glyph', async () => {
   const input = pageFile(`BT /A 10 Tf (${'A'.repeat(101)}) Tj ET`, type3, [
@@ -859,7 +864,7 @@ it('reduces even a whole scan to one pixel within a row budget', async () => {
     '\xff'.repeat(800000) + '\0'.repeat(800000),
   )
   const p = await read(pdf('1 0 0 1 0 0 cm /X Do', image), { limits: { maxWorkingBytes: 1 << 20 } })
-  expect(p.at(0, 0)).toBe(0x7f7f7f)
+  expect(p.at(0, 0)).toBe(0x808080)
 })
 
 it('reports a damaged picture at its own position and rejects it if it is the only mark', async () => {

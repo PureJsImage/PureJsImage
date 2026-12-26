@@ -70,6 +70,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
         node,
         res: dict(attrs.get('Resources') ?? new Map()),
         matrix: multiply([unit, 0, 0, unit, 0, 0], matrix),
+        size: [w * unit, h * unit],
       })
     })
   } catch (e) {
@@ -124,10 +125,11 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
     const memory = draw.limits?.maxWorkingBytes ?? options.limits?.maxWorkingBytes
     const room = new Room(max.maxPageSteps, memory)
     const matrix = multiply([scale, 0, 0, scale, 0, 0], leaf.matrix)
+    const size = [leaf.size[0] * scale, leaf.size[1] * scale] as const
     return {
       file: file.forRead(signal),
       root,
-      leaf: { ...leaf, matrix },
+      leaf: { ...leaf, matrix, size },
       region: { ...region },
       room,
       settings: { ...options, ...(signal && { signal }) },

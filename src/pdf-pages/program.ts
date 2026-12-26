@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
-import { noInk } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { damagedData, isDamage } from '../readers/pdf/filters.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
@@ -23,8 +22,10 @@ import { openPageFont } from './fonts/index.ts'
 import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
 import { Contour } from './map.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
-import { loadPicture, type Picture, place, prepare } from './pictures.ts'
-import { extent, type Mark } from './scan.ts'
+import { pictures } from './picture-cache.ts'
+import type { Picture } from './pictures.ts'
+import { box, placement, window } from './placement.ts'
+import { extent, intersect, type Mark } from './scan.ts'
 import { segments } from './segments.ts'
 import {
   graphics,
@@ -34,7 +35,6 @@ import {
   lineStyle,
   list,
   numeric,
-  pageColors,
   resource,
   type State,
   setInk,
@@ -46,6 +46,8 @@ export interface Leaf {
   node: Dict
   res: Dict
   matrix: Matrix
+  /** The size of the page in pixels. It can end within a pixel. */
+  size: readonly [number, number]
 }
 export interface Note {
   kind: string
@@ -65,7 +67,7 @@ const colors = new Set('g G rg RG k K cs CS sc SC scn SCN ri'.split(' '))
 export async function program(
   file: File,
   root: Dict,
-  { node, res, matrix }: Leaf,
+  { node, res, matrix, size }: Leaf,
   region: Area,
   room: Room,
   options: PageFontOptions,
@@ -86,7 +88,7 @@ export async function program(
     damaged = false
   file.damage = (why) => note(why)
   const fonts = new Map<Dict, PageFont>()
-  const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
+  const findPicture = pictures(file, room)
   const active = new Set<Stream>()
   const { budget } = file
   function note(
@@ -220,64 +222,49 @@ export async function program(
       ...(picture ? { picture } : {}),
     })
   }
-  async function image(obj: Stream, s: State, resources: Dict) {
-    let m = s.matrix
+  async function image(obj: Stream, s: State, resources: Dict, letter: boolean) {
+    const m = s.matrix
     if (!inverse(m)) return
-    // A picture on the device axes covers whole samples up to its outer edge.
-    const [a, b, c, d, e, f] = m
-    if (!b && !c && Math.abs(a) >= 1 / 255 && Math.abs(d) >= 1 / 255) {
-      const x = a > 0 ? Math.floor(e + 1e-8) : Math.ceil(e - 1e-8),
-        y = d > 0 ? Math.floor(f + 1e-8) : Math.ceil(f - 1e-8)
-      m = [
-        (a > 0 ? Math.ceil(e + a - 1e-8) : Math.floor(e + a + 1e-8)) - x,
-        0,
-        0,
-        (d > 0 ? Math.ceil(f + d - 1e-8) : Math.floor(f + d + 1e-8)) - y,
-        x,
-        y,
-      ]
-    }
-    const shape = rectangle(m, 0, 0, 1, 1).fill(room)
-    if (
-      shape.right <= region.x ||
-      shape.left >= region.x + region.width ||
-      shape.bottom <= region.y ||
-      shape.top >= region.y + region.height
-    )
-      return
-    const entries = images.get(obj) ?? new Map<Dict, Map<string, Picture>>()
-    const cache = entries.get(resources) ?? new Map<string, Picture>()
-    // A reduction that ends on a pixel boundary includes that endpoint.
-    const edges =
-      b || c
-        ? 0
-        : (a > 0 && Math.abs(e + a - Math.round(e + a)) < 1e-8 ? 1 : 0) +
-          (d < 0 && Math.abs(f - Math.round(f)) < 1e-8 ? 2 : 0)
-    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), edges].join(',')
-    let pic = cache.get(key)
-    if (!pic) {
-      try {
-        const colors = pageColors(file, resources, obj.dict, !!obj.inline)
-        if (noInk(file, resources, colors.get('ColorSpace'))) return
-        const source = colors === obj.dict ? obj : { ...obj, dict: colors }
-        const [loaded, damage] = await file.damages(() =>
-          loadPicture(file, source, resources, m, room, edges),
-        )
-        pic = { ...loaded, ...(damage.length && { damage }) }
-      } catch (e) {
-        throwIfAborted(options.signal)
-        if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
-        failed ??= e
-        note(`Picture skipped. ${e.message}`, shape)
-        return
+    const stencil = file.get(obj.dict.get('ImageMask')) === true
+    // What is thinner than one step of opacity does not get a whole pixel.
+    const thin = Math.min(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])) < 1 / 255
+    const opaque = s.ca === 1 && !s.soft && !s.blend
+    const rule =
+      thin || (stencil && letter) ? 'soft' : !stencil ? 'touched' : opaque ? 'centers' : 'once'
+    // The cell of a pattern has its own pixels.
+    const end = region === pageRegion ? size : ([Infinity, Infinity] as const)
+    const spot = placement(m, rule, end)
+    let shape: Edges
+    if (spot) {
+      let clip = s.clip,
+        part = box(spot)
+      // Pictures often have a clip around them. Its edges follow the rule of the picture, so that
+      // they open no gap between two strips.
+      while (clip?.shape.rectangle) {
+        room.spend(1)
+        part = intersect(part, clip.shape)
+        clip = clip.parent
       }
-      prepare(pic)
-      cache.set(key, pic)
-      entries.set(resources, cache)
-      images.set(obj, entries)
+      const seen = window(spot, part, rule, end)
+      if (!seen) return
+      const { left, top, right, bottom } = seen
+      shape = rectangle(identity, left, top, right - left, bottom - top).fill(room)
+      s = { ...s, clip }
+    } else shape = rectangle(m, 0, 0, 1, 1).fill(room)
+    if (outside(shape)) return
+    let pic: Picture | undefined
+    try {
+      pic = await findPicture(obj, resources, m, spot, letter)
+    } catch (e) {
+      throwIfAborted(options.signal)
+      if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
+      failed ??= e
+      note(`Picture skipped. ${e.message}`, shape)
+      return
     }
+    if (!pic) return
     for (const why of pic.damage ?? []) note(why, shape)
-    add(s, shape, false, place(pic, m))
+    add(s, shape, false, pic)
   }
   async function form(
     obj: Stream,
@@ -884,7 +871,7 @@ export async function program(
                 label = kind ?? label
                 if (kind === 'Form') await form(obj, s, resources, depth)
                 else if (kind === 'Image') {
-                  if (!text) await image(obj, s, resources)
+                  if (!text) await image(obj, s, resources, !!procedure)
                 } else warn('Unknown external object skipped')
               },
               () => warn(`${label} skipped. Check the original PDF.`),
