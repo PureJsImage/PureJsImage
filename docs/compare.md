@@ -76,7 +76,7 @@ console.log(report.summary, report.failed, report.notes)
 if (report.kind === 'pictures')
   for (const { verdict, old, new: next, changes } of report.pictures)
     if (verdict !== 'same') console.log(verdict, old, next, changes)
-if (report.sheet) await writeFile('changes.png', report.sheet.bytes)
+if (report.sheet) await writeFile('pairs.png', report.sheet.bytes)
 ```
 
 Each version is a folder, a list of files, one PDF or one picture. For PDF files `report.kind` is `documents`, with `words`, `figures`,
@@ -86,7 +86,13 @@ Each version is a folder, a list of files, one PDF or one picture. For PDF files
 A browser takes a `File`, a `Blob`, bytes, or a list of files. The folder that a person chose is no part of the names:
 
 ```js
-const report = await findChanges(oldInput.files, newInput.files)
+import { findChanges } from 'purejsimage/changes'
+
+const [before, after] = ['#old', '#new'].map((id) => document.querySelector(id))
+after.onchange = async () => {
+  const report = await findChanges(before.files, after.files)
+  console.log(report.summary)
+}
 ```
 
 ## Two pictures
