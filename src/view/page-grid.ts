@@ -1,6 +1,6 @@
 import { fits, modelSize } from './model-sizes.ts'
 
-interface Size {
+export interface Size {
   readonly width: number
   readonly height: number
 }
