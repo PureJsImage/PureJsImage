@@ -60,6 +60,8 @@ All notable changes to PureJsImage are documented in this file.
   of all tiles before the next. Before, such pictures were scrambled without an error. Little-endian samples and sample blocks
   now fail with `UNSUPPORTED_OPERATION`. A derived picture whose input has a crop or a turn of its own fails too. That turn was
   left out.
+- TIFF pictures with old-style JPEG use the black and white levels that the file states. Such pictures were pale. The levels may
+  also be whole numbers, as older files store them.
 - BMP files with a wrong file size field now open. They were refused, some with the message that the file is cut off. Files
   without all their pixels still fail.
 - Partly transparent pixels of an animated WebP frame keep their exact colors when nothing lies under them. They were up to
