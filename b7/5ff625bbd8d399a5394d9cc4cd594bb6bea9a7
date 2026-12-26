@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_474a22b7657aed::t_142e8b152d6b23 59-60
+benchmark/jpegxl/generate-m8-ycbcr.ts
+  s_d4ca00bc3d30aa::t_05a5d082fac047 132-134,173-174,201-203,216,235
+src/codecs/jpegxl-vardct-render.ts
+  s_d4ca00bc3d30aa::t_146e1e30a102f1 2397-2400,2414-2415
+tests/fixtures/jpegxl/m8-static/README.md
+  s_d4ca00bc3d30aa::t_90889f4beba371 50-53
+tests/jpegxl-m8-static.test.ts
+  s_d4ca00bc3d30aa::t_5f65d403e5a450 23-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b75ff625bbd8d399a5394d9cc4cd594bb6bea9a7",
+  "prompts": {},
+  "sessions": {
+    "s_474a22b7657aed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a14fac-0c9c-7e53-a273-d21ee2b37c88",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
