@@ -1,0 +1,21 @@
+docs/compare.md
+  s_d4ca00bc3d30aa::t_427d904bb32245 101
+npm/skills/find-and-compare-pictures-with-purejsimage/SKILL.md
+  s_d4ca00bc3d30aa::t_77f6b4ebf4cffa 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c3acd158cce8daf4abe1e4cd564526e632baf9b1",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
