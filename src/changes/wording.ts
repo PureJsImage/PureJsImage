@@ -1,6 +1,6 @@
 import { align, hunksOf, movedParts, numbered } from './align.ts'
 import { otherCaption } from './captions.ts'
-import { merged, parted, settle, slid, trimmed } from './hunks.ts'
+import { joinLines, merged, parted, settle, slid, trimmed } from './hunks.ts'
 import { around, type Line, type PageLines, type Token, textOf, type Word } from './lines.ts'
 import { nearOf } from './near.ts'
 import type { Box } from './places.ts'
@@ -267,6 +267,7 @@ export function compareWords(old: readonly PageLines[], next: readonly PageLines
     toOld[j] = -1
     toNew[i] = -1
   }
+  joinLines(toNew, toOld, a, b)
   const origin = originOf(a, b, toOld)
   const still = unmoved(a, b, joins, origin)
   const hunks = merged(

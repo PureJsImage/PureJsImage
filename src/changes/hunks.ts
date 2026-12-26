@@ -1,4 +1,5 @@
 import type { Hunk } from './align.ts'
+import { otherCaption } from './captions.ts'
 import type { Token } from './lines.ts'
 
 const hasDigit = ({ text }: Token) => /\d/u.test(text)
@@ -31,6 +32,42 @@ export function settle(
       toOld[k] = to + k - j
     }
     j = Math.max(j, best)
+  }
+}
+
+/** The whole lines without a partner, by their text, as [first word, end]. */
+function freeLines(tokens: readonly Token[], links: Int32Array) {
+  const lines = new Map<string, [number, number][]>()
+  for (let i = 0; i < tokens.length; ) {
+    let end = i + 1
+    while (end < tokens.length && tokens[end]?.at !== 0) end++
+    const words = tokens.slice(i, end)
+    const text = words.map((token) => token.text).join(' ')
+    if (words.length > 1 && /\p{L}/u.test(text) && links.subarray(i, end).every((at) => at < 0))
+      lines.set(text, [...(lines.get(text) ?? []), [i, end]])
+    i = end
+  }
+  return lines
+}
+
+/** Joins a line that is left over once in both files, such as a name that moved below a new note. */
+export function joinLines(
+  toNew: Int32Array,
+  toOld: Int32Array,
+  a: readonly Token[],
+  b: readonly Token[],
+) {
+  const old = freeLines(a, toNew)
+  for (const [text, [next, ...others]] of freeLines(b, toOld)) {
+    const [line, ...more] = old.get(text) ?? []
+    if (!line || !next || others.length || more.length) continue
+    const [[i, end], [j]] = [line, next]
+    const [from, to] = [a[i]?.line.caption, b[j]?.line.caption]
+    if (from && to && otherCaption(from, to)) continue
+    for (let k = 0; k < end - i; k++) {
+      toNew[i + k] = j + k
+      toOld[j + k] = i + k
+    }
   }
 }
 

@@ -282,6 +282,14 @@ describe('two PDF files', () => {
       ['new', added],
       ['gone', belt[1]],
     ])
+    // A name that moved below a new note is not gone.
+    const noted = await findChanges(
+      list(valve, belt, ['P-518 Colony']),
+      list(['Photo to follow', 'P-518 Colony'], valve, belt),
+    )
+    expect(noted).toMatchObject({
+      words: [{ kind: 'new', new: { text: 'Photo to follow' } }],
+    })
   })
 
   it('finds no change between a file and itself', async () => {
