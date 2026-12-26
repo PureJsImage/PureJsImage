@@ -49,6 +49,16 @@ beforeAll(async () => {
   await writeFile(join(next(), 'format.webp'), await scene(14).webp({ quality: 85 }).toBuffer())
   await writeFile(join(old(), 'IMG_1.jpg'), await scene(15).jpeg(jpeg).toBuffer())
   await writeFile(join(next(), 'harbor.jpg'), await scene(15).jpeg({ quality: 70 }).toBuffer())
+  // A chart of thin pale lines on paper. In a tiny view it is almost even.
+  const chart = await sharp(
+    Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><path fill="#fbf7ec" d="M0 0h640v400H0"/><path fill="none" stroke="#c9b9a9" d="M20 90L180 210 340 120 620 180M20 330L260 250 480 350 620 300"/></svg>',
+    ),
+  )
+    .png()
+    .toBuffer()
+  await writeFile(join(old(), 'Chart 1.png'), chart)
+  await writeFile(join(next(), 'costs.jpg'), await sharp(chart).resize(290).jpeg(jpeg).toBuffer())
   await writeFile(join(old(), 'gone.jpg'), await scene(16).jpeg(jpeg).toBuffer())
   await writeFile(join(next(), 'new.jpg'), await scene(17).jpeg(jpeg).toBuffer())
   report = pictures(await findChanges(old(), next(), { pictures: true, sheet: true }))
@@ -87,6 +97,7 @@ describe('two folders of pictures', () => {
     expect(byName('stranger.jpg')).toMatchObject({ verdict: 'other' })
     expect(byName('stranger.jpg')).not.toHaveProperty('was')
     expect(byName('harbor.jpg')).toMatchObject({ verdict: 'moved', old: 'IMG_1.jpg' })
+    expect(byName('costs.jpg')).toMatchObject({ verdict: 'moved', old: 'Chart 1.png' })
     expect(byName('gone.jpg')).toEqual({ verdict: 'gone', old: 'gone.jpg' })
     expect(byName('new.jpg')).toEqual({ verdict: 'new', new: 'new.jpg' })
     expect(byName('mirror.jpg')).toMatchObject({ verdict: 'mirrored' })
@@ -95,7 +106,7 @@ describe('two folders of pictures', () => {
 
   it('counts all of them and names each file that it cannot read', () => {
     expect(report.summary).toBe(
-      '16 pictures: 6 same, 1 edited, 3 other, 1 moved, 1 mirrored, 1 turned, 1 new, 1 gone, 1 not read',
+      '17 pictures: 6 same, 1 edited, 3 other, 2 moved, 1 mirrored, 1 turned, 1 new, 1 gone, 1 not read',
     )
     expect(report.failed.map(({ file }) => file)).toEqual(['new/broken.jpg'])
   })

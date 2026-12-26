@@ -5,6 +5,8 @@ import type { Matrix } from '../locate/fit.ts'
 const side = 32
 /** Long sides of a picture that lost a part of the other one. */
 const sides = [32, 30, 28, 26, 24, 22]
+/** Range of brightness from which a picture has something to find. */
+const least = 3
 
 interface Tiny {
   readonly width: number
@@ -21,34 +23,34 @@ export interface Thumb {
   readonly gray: Gray
 }
 
-/** A view of 64 pixels from up to 8 by 8 points for each of them. A tiny view needs no exact mean. */
-function sampled({ width, height, data }: Gray): Gray {
+/** A view of 64 pixels from up to 24 by 24 points for each of them. Fewer would miss thin lines. */
+export function thumbOf({ width, height, data: pixels }: Gray): Thumb {
   const by = Math.min(1, 64 / Math.max(width, height))
   const w = Math.max(1, Math.round(width * by))
   const h = Math.max(1, Math.round(height * by))
-  const points = Math.min(8, Math.max(1, Math.ceil(1 / by)))
-  const [wide, high] = [points * w, points * h]
-  const columns = Uint32Array.from({ length: wide }, (_, i) => ((i + 0.5) * width) / wide)
+  const points = Math.min(24, Math.max(1, Math.ceil(1 / by)))
+  const [across, down] = [points * w, points * h]
+  const columns = Uint32Array.from({ length: across }, (_, i) => ((i + 0.5) * width) / across)
   const sums = new Uint32Array(w * h)
-  for (let y = 0; y < high; y++) {
-    const row = Math.floor(((y + 0.5) * height) / high) * width
+  for (let y = 0; y < down; y++) {
+    const row = Math.floor(((y + 0.5) * height) / down) * width
     const to = Math.floor(y / points) * w
-    for (let x = 0; x < wide; x++) {
-      const at = to + Math.floor(x / points)
-      sums[at] = (sums[at] ?? 0) + (data[row + (columns[x] ?? 0)] ?? 0)
+    for (let i = 0, x = 0; i < w; i++) {
+      let sum = 0
+      for (const end = x + points; x < end; x++) sum += pixels[row + (columns[x] ?? 0)] ?? 0
+      sums[to + i] = (sums[to + i] ?? 0) + sum
     }
   }
-  return { width: w, height: h, data: Uint8Array.from(sums, (sum) => sum / points ** 2 + 0.5) }
-}
-
-export function thumbOf(gray: Gray): Thumb {
-  const small = sampled(gray)
-  let [low, high] = [255, 0]
-  for (const v of small.data) {
-    low = Math.min(low, v)
-    high = Math.max(high, v)
+  let [low, high] = [Infinity, 0]
+  for (const sum of sums) {
+    low = Math.min(low, sum)
+    high = Math.max(high, sum)
   }
-  return { ratio: gray.width / gray.height, range: high - low, gray: small }
+  const range = (high - low) / points ** 2
+  // Thin lines on paper are almost even at this size, so a small range is stretched.
+  const gain = Math.min(8, Math.max(1, 64 / range)) / points ** 2
+  const data = Uint8Array.from(sums, (sum) => (sum - low) * gain + 0.5)
+  return { ratio: width / height, range, gray: { width: w, height: h, data } }
 }
 
 /** The view at a long side, turned to one of 8 positions, softened, with a mean of 0. */
@@ -146,14 +148,14 @@ export class Part {
   /** `position` counts quarter turns. From 4 on the picture is mirrored first. */
   constructor(thumb: Thumb, position = 0) {
     this.#position = position
-    this.#views = thumb.range < 12 ? [] : sides.map((long) => tiny(thumb, long, position))
+    this.#views = thumb.range < least ? [] : sides.map((long) => tiny(thumb, long, position))
   }
 
   /** The place in the whole picture that looks most like this part. */
   in(thumb: Thumb): Resemblance {
     let best = { score: 0, left: 0, top: 0, width: 1, height: 1 }
     const whole = tiny(thumb, side, 0)
-    if (thumb.range >= 12)
+    if (thumb.range >= least)
       for (const part of this.#views)
         for (let top = 0; top <= whole.height - part.height; top++)
           for (let left = 0; left <= whole.width - part.width; left++) {
