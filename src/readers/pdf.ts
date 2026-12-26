@@ -394,7 +394,8 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
       omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
-    const hint = (page: number) => pdfHint(pages[page - 1] ?? bad(), context.primary.name)
+    const hint = (page: number) =>
+      pdfHint(pages[page - 1] ?? { page, width: 612, height: 792 }, context.primary.name)
     let repeated: Map<number, number> | undefined
     const pdf = {
       report,

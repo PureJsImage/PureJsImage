@@ -104,7 +104,7 @@ export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to' | 'kind'
   picture: PictureAddress<T>
   /** The page of a PDF that shows `picture`, from 1. */
   page?: number
-  /** Where all of `picture` shows on its page, if it is a figure. Pass `page` and `region` to `cite`. */
+  /** Where the whole `picture` shows on its page, if it is a figure. Pass it to `cite` with `page`. */
   region?: CropOptions
   /** Whole pixels of `picture` around the corners, cut at its edges. */
   box: { x: number; y: number; width: number; height: number }
