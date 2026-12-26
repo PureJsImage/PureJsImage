@@ -160,10 +160,14 @@ export function labelsOf(
     (rows, name) => rowsWith(grid, name, rows, heads),
     sectionAround(grid, own, heads),
   )
+  // Numbers below the same wide heading as the value stand beside it and name nothing.
+  const wide = heads.find((head) => head.right - head.left > own.right - own.left + grid.near)
+  const isBeside = (box: Box) => !!wide && box.left > wide.left - grid.near
   let last = first
   for (const box of rest) {
     const cell = grid.cell(box)
     if (!cell) continue
+    if (!/\p{L}/u.test(cell.text) && isBeside(box)) break
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows.
     const isKey = same.length > 1 && fewer.length < same.length && cell.words.length <= mostWords

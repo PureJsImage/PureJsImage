@@ -17,6 +17,8 @@ export interface Heads {
 /** A heading with more words than that is a text in a row. */
 const mostHeading = 14
 
+/** Whether a text has a number of its own. "CH1" has none. */
+const holdsNumber = (text: string) => /(?:^|\s)[<>≤≥~±+−-]?\d/u.test(text)
 const isWhole = (text: string) => /^\d{1,3}$/u.test(text)
 
 /** The headings among the cells above a cell. */
@@ -75,16 +77,20 @@ export function headsOf(
     box !== top && rowOf(grid, box).filter((one) => isWhole(textOf(one))).length > 1
   const columns = rowOf(grid, top)
   const depth = depthOf(grid, top, columns)
-  const isHead = (box: Box) =>
-    !isValue(box) &&
-    !isRow(box) &&
-    (box.bottom <= depth ||
-      (shaded
-        ? grid.isShaded(box, own) && !grid.isShaded(box, top)
-        : isBolder(box) && (box === top || !isPhrase(box))))
   /** A wide heading stands over the headings of its columns. */
   const isOver = (over: Box | undefined, box: Box | undefined) =>
     !!over && !!box && width(over) > 1.3 * width(box)
+  // Numbers can be headings too, in the shade that starts at the top or beside a higher cell.
+  let shades = column.length
+  while (shaded && shades > 0 && !grid.isShaded(column[shades - 1] ?? own, top)) shades--
+  const isHead = (box: Box) =>
+    ((box.bottom <= depth || column.indexOf(box) >= shades) &&
+      (!isValue(box) || isOver(top, box) || isOver(box, own))) ||
+    (!isValue(box) &&
+      !isRow(box) &&
+      (shaded
+        ? grid.isShaded(box, own) && !grid.isShaded(box, top)
+        : isBolder(box) && (box === top || !isPhrase(box))))
   let from = column.findIndex(isHead)
   const wide = column.findIndex((box) => isOver(box, own))
   if (from > wide + 1 && wide >= 0 && isOver(column[from], own)) {
@@ -120,16 +126,21 @@ export function headsOf(
     if (!isOver(last, box) && box.bottom > depth) break
     boxes.push(box)
   }
-  // The first row of a form is a row like the others. Numbers below each other have a heading.
-  if (columns.length < 3 && boxes.length < 2) {
-    const others = [own, ...column.slice(0, -1), ...below].flatMap((box) => grid.cell(box) ?? [])
-    const isNumber = ({ text }: { readonly text: string }) => /\d/u.test(text)
-    const isColumn =
-      others.length > 2 &&
-      !/\d/u.test(textOf(top)) &&
-      others.filter(isNumber).length > 0.8 * others.length
-    return isColumn ? { ...none, boxes: [top], guess: true } : none
+  // Nothing marks a first row of words, unless numbers stand below one of them.
+  const last = boxes.at(-1) ?? top
+  const isNamed = (box: Box) => {
+    const [name, ...others] = [box, ...grid.walk(box, 'down', (box.left + box.right) / 2)].map(
+      textOf,
+    )
+    const texts = others.filter((text) => text)
+    return (
+      !!name &&
+      !holdsNumber(name) &&
+      texts.length > (columns.length < 3 ? 2 : 1) &&
+      texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
+    )
   }
+  if (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed)) return none
   const [corner] = columns
   if (corner && isValue(corner)) return { ...none, missing: true }
   const row = columns.flatMap((box) => grid.cell(box) ?? [])
