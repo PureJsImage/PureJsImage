@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_c0882be7679d7d 15-16
+docs/geo-optical.md
+  s_d4ca00bc3d30aa::t_57fd117aa45128 219
+src/geo/readers/landsat.ts
+  s_d4ca00bc3d30aa::t_9fdd9393727d8c 127
+src/inspect/describe.ts
+  s_d4ca00bc3d30aa::t_70162911aa8480 13
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_d7317cd8b9a0f6 3,60-66,213-214,261-262,291,293-299
+tests/inspect.test.ts
+  s_d4ca00bc3d30aa::t_edd337869bc782 468-471,477
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a081d0d0f326f7144fcc137f8eaa47c981fc34fa",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
