@@ -107,6 +107,7 @@ const usage = {
     commands: [
       `run PROGRAM.json FILE|URL [--out NAME=NEW_FILE] ${programFlags} [--region X,Y,W,H]`,
       `run PROGRAM.json FILE FILE|DIRECTORY [--out table=NEW.csv|NEW.json] [--each AXIS] ${programFlags} [--region X,Y,W,H]`,
+      'run JSON FILE|URL',
       `run ${sourceFlags} --request REQUEST.json|JSON [--example]`,
       `run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
       `run ${registeredFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
@@ -118,7 +119,7 @@ const usage = {
       `purejsimage run ${exampleInput} --plan job.json --output result --embed-subset`,
     ],
     result:
-      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
+      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
   },
   copies: {
