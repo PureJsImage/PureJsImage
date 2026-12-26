@@ -4,6 +4,14 @@
 
 Move across the [wood sample](#sample-credit) to inspect a spectrum. Drag the four labels to measure different bands. The initial ratio at pixel (16, 21) is **1.371996**. For a full instrument file, [try the ceria map](#compare-a-ceria-map). Local WDF files stay in this tab.
 
+## Measure a peak by position
+
+Run `purejsimage inspect wood.wdf` and find `peak-ratio` in `can`. The file supplies channel centers, but only you can choose which peaks matter. Replace both peaks and both backgrounds in the example command, check the rectangle in `roi` and remove `--example`. This command needs a version after 0.31.0.
+
+For a peak near 1100 cm⁻¹, set `"peakA":{"nearest":1100}`. For a band, use `"peakA":{"from":1084,"to":1102}`. Each background needs `from` and `to`. Both ends count. The nearest channel must be unique and the requested position must lie within the measured range. This sample stops at about 1515 cm⁻¹, so a request for 1600 fails.
+
+Both `run --request` and `plan` show the chosen centers as exact windows in `request`. In JavaScript, `session.plan(request)` accepts the same peak choices. The direct command reports the mean of the individual corrected ratios over the valid positions.
+
 ## Check a single pixel
 
 The [wood map](/measurements/v1/wood.wdf) opens on corrected peak A. At (16, 21), the position is (9.6, 12.6) µm relative to the first binned point. The [preset request](/measurements/v1/wood.json) selects the following centers. Both endpoints count.

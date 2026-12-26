@@ -7,6 +7,8 @@ JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, 
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
 GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 
+Read `can` for commands that fit this file and reasons a measurement is unavailable. For a peak ratio, replace both peaks and both backgrounds before removing `--example`. Use `{"nearest":1100}` for a single peak by position. Check `answer.mean`, `answer.valid`, `answer.unit` and `warnings` from `run --request`. Use `plan` and `run --plan` to save a result for verification.
+
 | Task | Import | Guide |
 | --- | --- | --- |
 | Say what a file is | `inspect` from `purejsimage` | [docs/inspect.md](docs/inspect.md) |
