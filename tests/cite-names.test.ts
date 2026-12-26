@@ -395,6 +395,27 @@ describe('the note about names', () => {
       unsure(['Medium'], ['Force'], noLines),
     )
   })
+
+  it('trusts lines between the rows for the row, but not for wide headings above it', async () => {
+    const x = [60, 200, 280, 360]
+    const cells = [
+      ['Part', 'Gain', 'Loss', 'Level'],
+      ['Fan', '11.5', '12.5', '13.5'],
+      ['Pump', '21.5', '22.5', '23.5'],
+      ['Relay', '31.5', '32.5', '33.5'],
+      ['Lamp', '41.5', '42.5', '43.5'],
+      ['Valve', '51.5', '52.5', '53.5'],
+    ]
+    const lines = [1, 2, 3, 4, 5, 6].map((i) => line(56, 694 - 20 * i, 420, 694 - 20 * i)).join(' ')
+    const table = rows(680, x, cells)
+    const near: Written = ['Table 4. Force and time of each size.', 60, 700]
+    expect(await named(sheet([near, ...table], lines), '22.5')).toEqual(sure(['Pump'], ['Loss']))
+    // "Indoor" can stand for the column beside it too.
+    const wide: Written[] = [title, ['Indoor', 200, 694], ...table]
+    const { headings, notes } = await named(sheet(wide, lines), '22.5')
+    expect(headings).toEqual(['Loss'])
+    expect(notes[0]).toContain('more words stand right above the headings')
+  })
 })
 
 describe('lists', () => {

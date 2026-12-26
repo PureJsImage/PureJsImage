@@ -31,9 +31,10 @@ const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.
 
 /**
  * What a page leaves open about the names of a value: plain facts, one doubt for each of them. The
- * names of a list need no lines, headings or title.
+ * names of a list need no lines, headings or title. Lines between rows only show the row, so then words
+ * above any heading are a doubt.
  */
-export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: boolean) {
+export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'cells' | 'rows') {
   const { row, label, headings, title, context, corner, list } = table
   const cells = look.lines.flatMap((line) => line.cells)
   const own = cells.find((cell) => holds(cell, place)) ?? place
@@ -45,7 +46,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
     [...label, ...headings, ...corner, title, context].flatMap((cell) => cell?.words ?? []),
   )
   const isAbove = (cell: Cell) =>
-    lap(cell, own) > 0 &&
+    (drawn === 'rows' || lap(cell, own) > 0) &&
     bottomOf(cell) <= top + 0.3 * size &&
     top - bottomOf(cell) < 1.2 * size &&
     !cell.words.some((word) => known.has(word))

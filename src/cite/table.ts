@@ -112,20 +112,20 @@ function isCounter({ lines, letters }: Look, place: Area) {
 }
 
 function partsAt(look: Look, place: Area): TableParts | undefined {
-  const withDoubts = (table: TableParts | undefined, drawn = false) =>
+  const withDoubts = (table: TableParts | undefined, drawn?: 'cells' | 'rows') =>
     table && { ...table, doubts: doubtsOf(look, place, table, drawn) }
-  const cells = withDoubts(gridAt(look, place), true)
+  const cells = withDoubts(gridAt(look, place), 'cells')
   if (cells) return cells
   const table = columnsAt(look, place)
   const gaps = withDoubts(table)
-  const rows = withDoubts(bandsAt(look, place), true)
+  const rows = withDoubts(bandsAt(look, place), 'cells')
   const isBetter = ({ doubts, headings }: TableParts) =>
     !gaps || (doubts.length <= gaps.doubts.length && headings.length >= gaps.headings.length)
   if (rows && isBetter(rows)) return rows
   // The first line can stand below the headings. The rows are sure when both ways name them alike.
   const nameOf = ({ label }: TableParts) => label.map(({ text }) => text).join(' ')
   if (table && rows && !rows.headings.length && nameOf(rows) && nameOf(rows) === nameOf(table))
-    return withDoubts(table, true)
+    return withDoubts(table, 'rows')
   // A list of contents has no headings, and a part of an index has only its letter.
   const isLetter = table?.headings.every(({ text }) => /^(?:\p{L}|\d+)$/u.test(text)) ?? true
   const entry = isLetter ? entryOf(look, place) : undefined
