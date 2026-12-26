@@ -6,12 +6,15 @@ import { readCitation } from './check.ts'
 import { quoted, whereOf } from './choose.ts'
 import { checkPicture, openPaper, pictureFields } from './cite.ts'
 import { aboutFile, compare } from './compare.ts'
+import { withNumber } from './compare-value.ts'
 import { placeAt } from './find.ts'
 import { type Host, identify, type OpenedFile, openFile } from './host.ts'
+import type { Match } from './match.ts'
 import { compareNotes, notesOfDrawing, notesOfMatch, notesOfWords, notRead } from './notes.ts'
 import { citePage, outward, pageTokens } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
+import { isNoNumber, printed, printedAgain } from './printed.ts'
 import type { Turn } from './turn.ts'
 import type { Citation, CitedRegion, PictureOptions, ReopenedCitation } from './types.ts'
 
@@ -74,6 +77,9 @@ const isNear = (a: Area, b: Area) =>
   Math.abs(a.y + a.height - b.y - b.height) <= 1
 
 interface Again {
+  /** The words in this file, and its own parts around them. */
+  readonly match?: Match
+  readonly own?: readonly (Area & Pick<CitedRegion, 'role'>)[]
   /** False when the words that were looked for do not stand there. */
   readonly holds?: boolean
   readonly parts?: boolean
@@ -109,6 +115,8 @@ async function readAgain(
     }) &&
     context.turn === (turn ?? 0)
   return {
+    match,
+    own: parts,
     turn: context.turn,
     notes: [...notesOfMatch(find, match), ...context.notes],
     parts: fit,
@@ -181,26 +189,40 @@ async function reopenPage(
       options,
       options.signal,
     )
-    const notes = [...now.notes, ...(await notesOfDrawing(paper, page, now.regions, warnings))]
+    const { match, own = [] } = again ?? {}
+    const number = match && find !== undefined ? printed(find, match, words, own) : undefined
+    const notes = [
+      ...now.notes,
+      // Older citations do not say why they have no number.
+      ...(number && 'why' in number && (citation.value || citation.notes.some(isNoNumber))
+        ? [number.why]
+        : []),
+      ...(await notesOfDrawing(paper, page, now.regions, warnings)),
+    ]
     const { doubts, remarks } = aboutFile(citation.file, identity)
     const silent = now.regions.findIndex(
       ({ text }, i) => text && citation.regions[i]?.text === undefined,
     )
+    const compared = compare(citation, {
+      file: same,
+      texts: now.regions.map(({ text }) => (hasWords ? (text ?? '') : undefined)),
+      pixels: now.regions.map(({ pixels }) => pixels),
+      holds: again?.holds,
+      parts: same ? again?.parts : undefined,
+      unchecked,
+      doubts: [
+        ...doubts,
+        ...(again?.doubt ? [again.doubt] : []),
+        ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
+      ],
+      remarks: [...remarks, ...others, ...compareNotes(citation.notes, notes)],
+    })
+    const printing = printedAgain(citation.value, number)
     return {
-      ...compare(citation, {
-        file: same,
-        texts: now.regions.map(({ text }) => (hasWords ? (text ?? '') : undefined)),
-        pixels: now.regions.map(({ pixels }) => pixels),
-        holds: again?.holds,
-        parts: same ? again?.parts : undefined,
-        unchecked,
-        doubts: [
-          ...doubts,
-          ...(again?.doubt ? [again.doubt] : []),
-          ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
-        ],
-        remarks: [...remarks, ...others, ...compareNotes(citation.notes, notes)],
-      }),
+      // Other words at the place say already that it has another number.
+      ...(printing && compared.same === 'no'
+        ? { ...compared, checks: { ...compared.checks, value: false } }
+        : withNumber(printing, compared)),
       regions: now.regions.map(bare),
       picture,
       overviewTokens,
@@ -219,14 +241,16 @@ async function reopenPicture(
 ): Promise<ReopenedCitation> {
   const identity = await identify(file, options.signal)
   const same = identity.sha256 === citation.file.sha256
-  const { regions, size, picture, range, find, turn } = citation
+  const { regions, size, picture, range, find, turn, value } = citation
   const [place] = regions
   if (!place) throw invalidInput('This citation has no parts.')
   const { lookAt, overview } = await import('./image.ts')
+  const number = value && (await import('./number.ts'))
+  const again = value && (await number?.calculateAgain(file, citation, value, options))
   let now: Awaited<ReturnType<typeof lookAt>>
   try {
     // The same file gives its own range again. In another file the old one shows what changed.
-    now = await lookAt(file, picture, place, options, same ? undefined : range)
+    now = await (number?.look ?? lookAt)(file, picture, place, options, same ? undefined : range)
   } catch (error) {
     options.signal?.throwIfAborted()
     // Another file can lack the figure, the plane or the part.
@@ -237,7 +261,10 @@ async function reopenPicture(
       overview(size, options),
     )
   }
-  const { overviewTokens, notes } = now
+  const { overviewTokens } = now
+  // A measurement has the hash of every file that it reads.
+  const more = value && 'request' in value ? undefined : now.more
+  const notes = [...now.notes.filter((note) => note !== now.more || more), ...(again?.notes ?? [])]
   const seen = { picture: now.picture, notes }
   if (now.size.width !== size.width || now.size.height !== size.height)
     return {
@@ -252,35 +279,36 @@ async function reopenPicture(
   // Words and several parts belong to pages of a PDF. Nothing here can confirm them.
   const claims = regions.length > 1 || place.text !== undefined || find !== undefined || turn
   const moved = same && range && !(now.range?.[0] === range[0] && now.range[1] === range[1])
+  const compared = compare(
+    { ...citation, regions: [place] },
+    {
+      file: same,
+      texts: [undefined],
+      pixels: [now.pixels],
+      doubts: [
+        ...doubts,
+        ...(claims
+          ? ['The citation gives words or more parts, and only a PDF page can confirm these.']
+          : []),
+        ...(moved
+          ? [
+              `The citation shows ${range[0]} as black and ${range[1]} as white. ${now.range ? `This file gives ${now.range[0]} and ${now.range[1]}` : 'This file gives no such values'}.`,
+            ]
+          : []),
+        ...(more === undefined ? [] : [more]),
+      ],
+      remarks: [
+        ...remarks,
+        ...others,
+        ...(range || !now.range
+          ? []
+          : ['It does not say which measured values are black and white.']),
+        ...compareNotes(citation.notes, notes),
+      ],
+    },
+  )
   return {
-    ...compare(
-      { ...citation, regions: [place] },
-      {
-        file: same,
-        texts: [undefined],
-        pixels: [now.pixels],
-        doubts: [
-          ...doubts,
-          ...(claims
-            ? ['The citation gives words or more parts, and only a PDF page can confirm these.']
-            : []),
-          ...(moved
-            ? [
-                `The citation shows ${range[0]} as black and ${range[1]} as white. ${now.range ? `This file gives ${now.range[0]} and ${now.range[1]}` : 'This file gives no such values'}.`,
-              ]
-            : []),
-          ...(now.more === undefined ? [] : [now.more]),
-        ],
-        remarks: [
-          ...remarks,
-          ...others,
-          ...(range || !now.range
-            ? []
-            : ['It does not say which measured values are black and white.']),
-          ...compareNotes(citation.notes, notes),
-        ],
-      },
-    ),
+    ...withNumber(again, compared),
     regions: [{ role: 'place', ...now.region }],
     overviewTokens,
     ...seen,

@@ -12,6 +12,7 @@ import {
 import { citePage, outward, pageTokens, withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
+import { printed } from './printed.ts'
 import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
 
 const mostCitations = 8
@@ -197,13 +198,23 @@ export async function citeValue(
           ? [notSeen]
           : []),
     ]
-    citations.push(
-      await citePage(
-        paper,
-        { file, page: number, parts, find, turn: context.turn, notes },
-        platform,
-      ),
+    const {
+      madeBy,
+      notes: said,
+      ...cited
+    } = await citePage(
+      paper,
+      { file, page: number, parts, find, turn: context.turn, notes },
+      platform,
     )
+    const { words } = await paper.text(number)
+    const read = printed(find, match, words, cited.regions)
+    citations.push({
+      ...cited,
+      ...(read && 'value' in read ? { value: read.value } : {}),
+      notes: read && 'why' in read ? [...said, read.why] : said,
+      madeBy,
+    })
   }
   const [first, ...others] = citations
   if (!first) return { ...notFound(find, found), overviewTokens }
