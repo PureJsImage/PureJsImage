@@ -281,6 +281,35 @@ describe('FITS table HDUs', () => {
       read.mockRestore()
     }
 
+    // Less than half of each row, as in TESS cutouts. It is read together, because one more read for
+    // each field takes longer than the bytes between the fields.
+    const cutouts = new Uint8Array(100 * 4000)
+    const samples = new DataView(cutouts.buffer)
+    for (let i = 0; i < 100; i++) {
+      samples.setFloat64(i * 4000, i + 0.25)
+      samples.setInt32(i * 4000 + 3000, 10 - i)
+    }
+    const partly = await (
+      await openFits(
+        makeTable(
+          'BINTABLE',
+          4000,
+          100,
+          { TFORM1: 'D', TFORM2: '2992B', TFORM3: 'J', TFORM4: '996B' },
+          cutouts,
+        ),
+      )
+    ).openTable(1)
+    const joined = vi.spyOn(MemorySource.prototype, 'read')
+    try {
+      const rows = await partly.readRows({ count: 100, columns: [0, 2] })
+      expect(rows).toEqual(Array.from({ length: 100 }, (_, i) => [i + 0.25, 10 - i]))
+      expect(joined.mock.calls.length).toBeLessThanOrEqual(7)
+      expect(joined.mock.calls.every(([, length]) => length <= 65536)).toBe(true)
+    } finally {
+      joined.mockRestore()
+    }
+
     const wide = await openFits(
       makeTable(
         'BINTABLE',

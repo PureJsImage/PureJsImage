@@ -494,11 +494,11 @@ export const openFitsTable = (
 
     const rows: FitsTableRow[] = []
     const readOptions = signal === undefined ? {} : { signal }
-    // For many short records (e.g. a light curve), read contiguous rows in one
-    // bounded range. Sparse or very wide rows still fetch only the selected fields.
+    // Read many rows in one bounded range when each read that this saves costs few unwanted bytes.
+    // A file or a server needs longer for one more read than for 2 KiB. Sparse selections of very
+    // wide rows still fetch only the selected fields.
     const hasHeap = selected.some((column) => column.descriptor !== undefined)
-    const dense =
-      selectedBytes >= rowBytes / 2 || (rowBytes <= 128 && selectedBytes >= rowBytes / 8)
+    const dense = rowBytes - selectedBytes <= 2048 * selected.length
     const blockBytes = Math.min(65536, limits.maxDecodedBytes)
     const blockRows =
       rowBytes > 0 && ((binary && selected === columns) || (count >= 8 && dense))

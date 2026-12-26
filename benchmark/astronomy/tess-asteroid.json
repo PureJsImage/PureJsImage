@@ -6,16 +6,16 @@
   "otherCorners": 0,
   "sameSourceAsRecorded": true,
   "sourceDifferences": [],
-  "seconds": 0.877,
-  "rowsPerSecond": 20950,
-  "megabytesPerSecond": 38.8,
-  "astropySeconds": 0.249,
+  "seconds": 0.769,
+  "rowsPerSecond": 23892,
+  "megabytesPerSecond": 179.2,
+  "astropySeconds": 0.222,
   "runs": 5,
   "machine": {
     "node": "v26.15.1",
     "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
     "threads": 16,
-    "load": 10
+    "load": 7.3
   },
   "astropy": {
     "python": "3.12.13",
@@ -51,17 +51,17 @@
           "FLUX_ERR": "834cbb00acecf94ac41a9a120138fe1f985962b663edb0c0ce0b1cb3241d42b6"
         },
         "bytes": 32803200,
-        "astropySeconds": 0.055
+        "astropySeconds": 0.045
       },
       "differingFields": [],
       "maxPixels": 0.0000011028457776372176,
       "otherCorners": 0,
-      "seconds": 0.166,
-      "rowsPerSecond": 19650,
-      "megabytesPerSecond": 36.5,
-      "bytesRead": 6064368,
-      "startRssMiB": 78.6,
-      "peakRssMiB": 137
+      "seconds": 0.161,
+      "rowsPerSecond": 20335,
+      "megabytesPerSecond": 204.2,
+      "bytesRead": 15045868,
+      "startRssMiB": 78.4,
+      "peakRssMiB": 135.5
     },
     {
       "input": "readFile",
@@ -90,17 +90,17 @@
           "FLUX_ERR": "2905a265838c61d846f5a2bb1e12df629a18137b89432249e3bd0544b22db6ab"
         },
         "bytes": 51621120,
-        "astropySeconds": 0.094
+        "astropySeconds": 0.088
       },
       "differingFields": [],
       "maxPixels": 0.0000016574396280332515,
       "otherCorners": 0,
-      "seconds": 0.365,
-      "rowsPerSecond": 20175,
-      "megabytesPerSecond": 37.4,
-      "bytesRead": 13628232,
-      "startRssMiB": 78.6,
-      "peakRssMiB": 171.8
+      "seconds": 0.319,
+      "rowsPerSecond": 23061,
+      "megabytesPerSecond": 161.8,
+      "bytesRead": 33865482,
+      "startRssMiB": 78.3,
+      "peakRssMiB": 171.3
     },
     {
       "input": "readFile",
@@ -129,17 +129,17 @@
           "FLUX_ERR": "24046cf5a7b879184b0a511add22a98fa8efe792506ef7eef9989af4cfbd46c4"
         },
         "bytes": 53409600,
-        "astropySeconds": 0.1
+        "astropySeconds": 0.089
       },
       "differingFields": [],
       "maxPixels": 0.0000017317142937634477,
       "otherCorners": 0,
-      "seconds": 0.346,
-      "rowsPerSecond": 22419,
-      "megabytesPerSecond": 41.5,
-      "bytesRead": 14347104,
-      "startRssMiB": 78.6,
-      "peakRssMiB": 172.9
+      "seconds": 0.289,
+      "rowsPerSecond": 26783,
+      "megabytesPerSecond": 184.6,
+      "bytesRead": 35654104,
+      "startRssMiB": 78.5,
+      "peakRssMiB": 172.1
     },
     {
       "input": "openAsBlob",
@@ -168,17 +168,17 @@
           "FLUX_ERR": "24046cf5a7b879184b0a511add22a98fa8efe792506ef7eef9989af4cfbd46c4"
         },
         "bytes": 53409600,
-        "astropySeconds": 0.1
+        "astropySeconds": 0.089
       },
       "differingFields": [],
       "maxPixels": 0.0000017317142937634477,
       "otherCorners": 0,
-      "seconds": 2.476,
-      "rowsPerSecond": 3129,
-      "megabytesPerSecond": 5.8,
-      "bytesRead": 14347104,
-      "startRssMiB": 78.6,
-      "peakRssMiB": 125.2
+      "seconds": 0.292,
+      "rowsPerSecond": 26500,
+      "megabytesPerSecond": 182.7,
+      "bytesRead": 35654104,
+      "startRssMiB": 78.7,
+      "peakRssMiB": 108.4
     },
     {
       "input": "FileSource",
@@ -207,17 +207,17 @@
           "FLUX_ERR": "24046cf5a7b879184b0a511add22a98fa8efe792506ef7eef9989af4cfbd46c4"
         },
         "bytes": 53409600,
-        "astropySeconds": 0.1
+        "astropySeconds": 0.089
       },
       "differingFields": [],
       "maxPixels": 0.0000017317142937634477,
       "otherCorners": 0,
-      "seconds": 5.148,
-      "rowsPerSecond": 1505,
-      "megabytesPerSecond": 2.8,
-      "bytesRead": 14347104,
-      "startRssMiB": 78.2,
-      "peakRssMiB": 148.6
+      "seconds": 0.343,
+      "rowsPerSecond": 22616,
+      "megabytesPerSecond": 155.9,
+      "bytesRead": 35654104,
+      "startRssMiB": 78.3,
+      "peakRssMiB": 108.2
     }
   ]
 }

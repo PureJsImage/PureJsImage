@@ -135,7 +135,7 @@ const positions = (value: Json) => ({
 })
 
 /** The medians of several reads of one file, and how far they are from Astropy at worst. */
-const summarize = (results: readonly Json[], reference: Json) => {
+const summarize = (results: readonly Json[], reference: Json, fileBytes: number) => {
   const middle = (key: string) => median(results.map((result) => number(result[key])))
   const compared = results.map((result) =>
     comparePositions(positions(result), positions(reference)),
@@ -151,8 +151,8 @@ const summarize = (results: readonly Json[], reference: Json) => {
     otherCorners: Math.max(...compared.map((result) => result.otherCorners)),
     seconds: round(seconds, 3),
     rowsPerSecond: Math.round(number(reference.rows) / seconds),
-    // MB counts the bytes that the reader asked for.
-    megabytesPerSecond: round(bytesRead / 1e6 / seconds, 1),
+    // MB counts the whole file, however much of it the reader asked for.
+    megabytesPerSecond: round(fileBytes / 1e6 / seconds, 1),
     bytesRead,
     startRssMiB: round(middle('startRssKiB') / 1024, 1),
     peakRssMiB: round(middle('peakRssKiB') / 1024, 1),
@@ -178,7 +178,7 @@ const compare = async (cache: string, python: string, runs: number) => {
   const largest = files.reduce((a, b) => (b.bytes > a.bytes ? b : a))
   const tests = [
     ...files.map((file) => ({ file, input: 'readFile', results: [] as Json[] })),
-    // Reading parts of the file is slower, so only the largest file is read that way.
+    // The largest file also from the disk, without holding all of it in memory.
     { file: largest, input: 'openAsBlob', results: [] as Json[] },
     { file: largest, input: 'FileSource', results: [] as Json[] },
   ]
@@ -193,7 +193,7 @@ const compare = async (cache: string, python: string, runs: number) => {
     return {
       input,
       file: { ...facts, rows: number(facts.rows), bytes: file.bytes, astropySeconds },
-      ...summarize(results, file.reference),
+      ...summarize(results, file.reference, file.bytes),
     }
   })
   const whole = reads.filter((read) => read.input === 'readFile')
@@ -215,7 +215,7 @@ const compare = async (cache: string, python: string, runs: number) => {
     // Sums of the medians for whole files in memory.
     seconds: round(seconds, 3),
     rowsPerSecond: Math.round(rows / seconds),
-    megabytesPerSecond: round(sum(whole.map((read) => read.bytesRead)) / 1e6 / seconds, 1),
+    megabytesPerSecond: round(sum(whole.map((read) => read.file.bytes)) / 1e6 / seconds, 1),
     astropySeconds: round(sum(whole.map((read) => read.file.astropySeconds)), 3),
     runs,
     machine: { node: process.version, cpu: cpus()[0]?.model, threads: cpus().length, load },

@@ -92,30 +92,27 @@ only. From a new download, the pieces differ in the date and checksum cards.
 ## Time and memory
 
 [The recorded run](tess-asteroid.json) used Node.js 26.15.1 on an Intel Core i7-10700. The machine was
-busy with other work. Five runs took between 0.73 and 1.19 seconds for the three files. Each
+busy with other work. Three runs took between 0.76 and 0.77 seconds for the three files. Each
 value is the median of five reads. Each read ran in its own process with the file already in the
-disk cache. The time includes the hashes and the sky coordinates. MB counts the bytes of the nine
-fields.
+disk cache. The time includes the hashes and the sky coordinates. MB counts the whole file.
 
-All three files in memory: 0.88 seconds, 20,950 rows and 39 MB per second.
+All three files in memory: 0.77 seconds, 23,890 rows and 179 MB per second.
 
 | How the largest file (53 MB) is read | Seconds | MB per second | Peak process memory in MiB |
 | --- | ---: | ---: | ---: |
-| `readFile`, the whole file in memory | 0.35 | 41.5 | 173 |
-| `openAsBlob`, parts of the file | 2.48 | 5.8 | 125 |
-| `FileSource`, parts of the file | 5.15 | 2.8 | 149 |
+| `readFile`, the whole file in memory | 0.29 | 184.6 | 172 |
+| `openAsBlob`, parts of the file | 0.29 | 182.7 | 108 |
+| `FileSource`, parts of the file | 0.34 | 155.9 | 108 |
 
 The process used 79 MiB before it opened the file.
 
-- Take `readFile` when the file fits in memory. It is the fastest.
-- Take `openAsBlob` from `node:fs` when memory is short or the file is large. The file stays on
-  the disk.
-- `FileSource` gives the same numbers. It opens the file again for each read, so it is slower here.
+Take `openAsBlob` from `node:fs`. The file stays on the disk, it needs 64 MiB less than `readFile`, and it is as
+fast.
 
-Reading parts is slow because these nine fields are less than half of the row. The reader then
-fetches each field of each row by itself, about 70,000 reads for this file.
+PureJsImage 0.31.0 and earlier needed 2.4 seconds with `openAsBlob` and 4.6 seconds with `FileSource`, because they
+fetched each field of each row by itself. That was about 70,000 reads for this file. This comparison showed it.
 
-As a side note, Astropy took 0.25 seconds for the same steps on the three files. It read each
+As a side note, Astropy took 0.22 seconds for the same steps on the three files. It read each
 file with `memmap=False` and worked on whole columns with NumPy.
 
 ## Limits
