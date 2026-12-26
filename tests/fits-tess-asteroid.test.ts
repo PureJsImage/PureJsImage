@@ -34,18 +34,16 @@ const differences = async (name: Piece, input: Uint8Array): Promise<readonly str
 describe('TESS observations of an asteroid', () => {
   it.each([
     {
-      // All 16 columns, so the reader fetches each selected field by itself. Complete rows with and
-      // without a quality flag. Then the asteroid leaves the detector: two rows with some missing
+      // All 16 columns, of which nine are read. Complete rows with and without a quality flag. Then the asteroid leaves the detector: two rows with some missing
       // numbers in FLUX and FLUX_ERR, and two rows with only missing numbers.
       name: 'sector72-ccd2',
       rows: { rows: 11, flagged: 5, partlyMissing: 2, allMissing: 2 },
       quality: [2048, 2176, 2048, 0, 40, 32, 0, 0, 0, 0, 0],
     },
     {
-      // Only the nine fields, so the reader fetches many rows at once. The asteroid enters the
-      // detector: 46 rows with only missing numbers, 91 with some and 8 complete rows. The first
-      // batch of 128 rows ends between two rows with some missing numbers. Then six complete rows,
-      // two of them with a flag.
+      // Only the nine fields. The asteroid enters the detector: 46 rows with only missing numbers, 91
+      // with some and 8 complete rows. The first batch of 128 rows ends between two rows with some
+      // missing numbers. Then six complete rows, two of them with a flag.
       name: 'sector72-ccd3',
       rows: { rows: 151, flagged: 2, partlyMissing: 91, allMissing: 46 },
       quality: [...new Array<number>(147).fill(0), 168, 32, 0, 0],
