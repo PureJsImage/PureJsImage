@@ -35,18 +35,20 @@ export async function signed(seed: number, word: string) {
 }
 
 interface PaperPage {
+  /** PDF operators that are drawn below the words. */
+  readonly shapes?: string
   /** Left, distance from the top and the words. */
   readonly lines: readonly (readonly [number, number, string])[]
   /** Encoded JPEG files with the place of the left lower corner from the top. */
   readonly pictures?: readonly (readonly [number, number, Buffer])[]
 }
 
-/** A PDF of letter size with words in Helvetica and pictures 180 by 135 points large. */
-export function paper(pages: readonly PaperPage[]) {
+/** A PDF as wide as a letter, with words in Helvetica and pictures 180 by 135 points large. */
+export function paper(pages: readonly PaperPage[], tall = 792) {
   const items: string[] = ['<</Type/Catalog/Pages 2 0 R>>', '']
   const add = (item: string) => `${items.push(item)} 0 R`
   const font = add('<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>')
-  const kids = pages.map(({ lines, pictures = [] }) => {
+  const kids = pages.map(({ lines, pictures = [], shapes = '' }) => {
     const names = pictures.map(([, , data]) =>
       add(
         streamObject(
@@ -56,13 +58,14 @@ export function paper(pages: readonly PaperPage[]) {
       ),
     )
     const code = [
-      ...lines.map(([x, y, text]) => `BT /F 11 Tf ${x} ${792 - y} Td (${text}) Tj ET`),
-      ...pictures.map(([x, y], i) => `q 180 0 0 135 ${x} ${792 - y} cm /P${i} Do Q`),
+      shapes,
+      ...lines.map(([x, y, text]) => `BT /F 11 Tf ${x} ${tall - y} Td (${text}) Tj ET`),
+      ...pictures.map(([x, y], i) => `q 180 0 0 135 ${x} ${tall - y} cm /P${i} Do Q`),
     ]
     const contents = add(streamObject('', code.join('\n')))
     const shown = names.map((name, i) => `/P${i} ${name}`).join(' ')
     return add(
-      `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents ${contents}/Resources<</Font<</F ${font}>>/XObject<<${shown}>>>>>>`,
+      `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 ${tall}]/Contents ${contents}/Resources<</Font<</F ${font}>>/XObject<<${shown}>>>>>>`,
     )
   })
   items[1] = `<</Type/Pages/Count ${kids.length}/Kids[${kids.join(' ')}]>>`

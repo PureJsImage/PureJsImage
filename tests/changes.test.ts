@@ -248,17 +248,42 @@ describe('two PDF files', () => {
     })
   })
 
+  /** Sixteen times the same words. The first ones can stand a little to the right. */
+  const lines = (by = 0) =>
+    Array.from({ length: 16 }, (_, i) => {
+      const [x, y] = [72 + 120 * (i % 4), 30 + 20 * Math.floor(i / 4)]
+      return [i ? x : x + by, y, 'Open the valve'] as const
+    })
+
   it('does not take a letter that a program moved by a hair for an edit', async () => {
-    const lines = (by: number) =>
-      Array.from(
-        { length: 14 },
-        (_, i) => [72 + (i ? 0 : by), 80 + 20 * i, 'Open the valve'] as const,
-      )
     const paths = [join(folder, 'one.pdf'), join(folder, 'two.pdf')]
     for (const [i, path] of paths.entries())
-      await writeFile(path, paper([{ lines: lines(0.15 * i) }]))
+      await writeFile(path, paper([{ lines: lines(0.15 * i) }], 120))
     const answer = await compareCommand([...paths, '--page', '1'], signal)
     expect(answer).toMatchObject({ verdict: 'same' })
+  })
+
+  it('says when a line, or the background of the same words, looks different', async () => {
+    const rule = '72 20 200 2 re f'
+    const plain = paper([{ lines: lines(), shapes: rule }], 120)
+    const look = async (shapes: string) => {
+      const changes = await findChanges(plain, paper([{ lines: lines(), shapes }], 120))
+      return changes.kind === 'documents' && [changes.figures[0], changes.failed.length]
+    }
+    expect(await look(`${rule} 400 12 40 6 re f`)).toMatchObject([
+      { verdict: 'edited', name: 'drawing on page 1' },
+      0,
+    ])
+    expect(await look(`${rule} 0.7 g 70 66 90 16 re f 0 g`)).toMatchObject([
+      { verdict: 'unclear', reason: expect.stringContaining('words are the same') },
+      0,
+    ])
+    expect(await look(`${rule} 200 10 350 100 re f`)).toMatchObject([
+      { verdict: 'unclear', reason: expect.stringContaining('parts of the page') },
+      0,
+    ])
+    // The page cannot be drawn in full. Its words are still compared.
+    expect(await look(`Q ${rule}`)).toMatchObject([undefined, 1])
   })
 
   it('wants two PDF files', async () => {

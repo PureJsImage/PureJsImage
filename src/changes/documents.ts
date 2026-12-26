@@ -6,10 +6,11 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import type { ImageSource } from '../source.ts'
 import { byCaption, captions, joinHeads, sameCaptions } from './captions.ts'
 import { comparePictures } from './judge.ts'
-import { type Line, type PageLines, type Phrase, textOf } from './lines.ts'
+import { type Line, type PageLines, type Phrase, textOf, type Word } from './lines.ts'
 import { type Item, Matcher, type Outcome } from './matcher.ts'
 import { openPaper, type Paper } from './paper.ts'
 import type { Box } from './places.ts'
+import { half, type Planes } from './planes.ts'
 import type { Picture } from './read.ts'
 import { counted, type Failure, withPictures } from './report.ts'
 import type { Scene, Shoot } from './shots.ts'
@@ -236,11 +237,81 @@ const boxesOn = ({ lines, paper }: Version, page: number) => [
   ...paper.figures.filter((figure) => figure.page === page).map((figure) => figure.box),
 ]
 
+const otherLook =
+  'Most words are at the same place, but parts of the page look different. Look at both pages.'
+/** Fewer blocks of a page can differ because a program wrote its lines anew. */
+const leastBlocks = 4
+const sameWords =
+  'The words are the same, but they or their background look different. Look at both pages.'
+
+const wordsOn = ({ lines }: Version, page: number) =>
+  (lines.get(page) ?? []).flatMap(({ words }) => words)
+
+/** True when each word at this place has the same word at the same place of the other page. */
+function standStill(words: readonly Word[], others: readonly Word[], box: Box) {
+  const here = words.filter((word) => meets(word.box, box, 4))
+  const same = ({ text, box }: Word) =>
+    others.some((other) => other.text === text && box.every((v, i) => near(v, other.box[i])))
+  return here.length > 0 && !textOf(here).includes(unknownLetter) && here.every(same)
+}
+const near = (v: number, other = 0) => Math.abs(v - other) < 2
+
+/** Mean brightness and colors of a place on a page. A line that moved by half a pixel keeps them. */
+function meansOf({ width, data, blue, red }: Planes, [x, y, w, h]: Box) {
+  const sums = [0, 0, 0]
+  for (let v = y; v < y + h; v++)
+    for (let u = x; u < x + w; u++) {
+      const small = (v >> 1) * half(width) + (u >> 1)
+      sums[0] = (sums[0] ?? 0) + (data[v * width + u] ?? 0)
+      sums[1] = (sums[1] ?? 0) + (blue[small] ?? 0)
+      sums[2] = (sums[2] ?? 0) + (red[small] ?? 0)
+    }
+  return sums.map((sum) => sum / (w * h))
+}
+const apart = (one: Planes, a: Box, two: Planes, b: Box) => {
+  const other = meansOf(two, b)
+  return Math.max(...meansOf(one, a).map((v, i) => Math.abs(v - (other[i] ?? 0))))
+}
+/** Levels of 255 that the mean of a place has to change by. An underline changes it by more. */
+const leastShade = 6
+
+const block = 8
+/** Levels that the mean of a block has to change by. Letters that moved a little change it by less. */
+const leastTone = 24
+
+/** Blocks away from the words and figures whose mean brightness or color is another one. */
+function besides(one: Planes, two: Planes, known: readonly Box[]) {
+  const [across, down] = [Math.floor(one.width / block), Math.floor(one.height / block)]
+  const hidden = new Uint8Array(across * down)
+  for (const [x, y, w, h] of known)
+    for (let v = Math.floor(y / block); v < Math.min(down, (y + h) / block); v++)
+      for (let u = Math.floor(x / block); u < Math.min(across, (x + w) / block); u++)
+        hidden[v * across + u] = 1
+  let count = 0
+  for (let i = 0; i < hidden.length; i++) {
+    const place: Box = [(i % across) * block, Math.floor(i / across) * block, block, block]
+    if (!hidden[i] && apart(one, place, two, place) >= leastTone) count++
+  }
+  return count
+}
+
+/** Both pages at the size of their grid, and how they differ. Nothing when all pixels are equal. */
+async function judgePages(
+  parts: (detail: number) => readonly [Picture, Picture],
+  grid: readonly [number, number],
+) {
+  const [first, second] = parts(1)
+  const [one, two] = [await first.read(...grid), await second.read(...grid)]
+  if (one.data.every((v, i) => v === two.data[i])) return
+  return { one, two, judged: await comparePictures(...parts(pageDetail)) }
+}
+
 /** Compares lines and shapes on pages whose words stand still, and says which pages it left out. */
 async function drawings(
   old: Version,
   next: Version,
   wording: Wording,
+  failed: Failure[],
   abort: AbortOptions,
 ): Promise<{ figures: FigureChange[]; skipped: number[] }> {
   const figures: FigureChange[] = []
@@ -256,13 +327,19 @@ async function drawings(
       continue
     }
     const box: Box = [0, 0, ...grid]
-    const parts = [old.paper.part(from.page, box, 1), next.paper.part(page, box, 1)] as const
-    const [one, two] = [await parts[0].read(...grid), await parts[1].read(...grid)]
-    if (one.data.every((v, i) => v === two.data[i])) continue
-    const judged = await comparePictures(
-      old.paper.part(from.page, box, pageDetail),
-      next.paper.part(page, box, pageDetail),
-    )
+    const whole = (detail: number) =>
+      [old.paper.part(from.page, box, detail), next.paper.part(page, box, detail)] as const
+    let views: Awaited<ReturnType<typeof judgePages>>
+    try {
+      views = await judgePages(whole, grid)
+    } catch (error) {
+      throwIfAborted(abort.signal)
+      const message = error instanceof Error ? error.message : 'Check the page.'
+      failed.push({ file: `new, lines and shapes on page ${page}`, message })
+      continue
+    }
+    if (!views) continue
+    const { one, two, judged } = views
     const item = (version: Version, number: number) =>
       itemOf(version.paper, {
         name: `page ${number}`,
@@ -275,20 +352,43 @@ async function drawings(
     const [a, b] = [item(old, from.page), item(next, page)]
     // The words and the figures have their own comparison.
     const known = [...boxesOn(old, from.page), ...boxesOn(next, page)]
-    const changes = judged.changes
-      .map((change) => ({ ...change, old: onPage(a, change.old), new: onPage(b, change.new) }))
-      .filter((change) => !known.some((place) => meets(place, change.new, 4)))
-    if (judged.verdict === 'edited' && changes.length)
-      figures.push({
-        name: `drawing on page ${page}`,
-        ...(changes.some(({ strength }) => strength >= leastStrength)
-          ? { verdict: 'edited' }
-          : { verdict: 'unclear', reason: smallDifference }),
-        old: placeOf(a),
-        new: placeOf(b),
-        changes,
-      })
-    else if (judged.verdict !== 'same' && judged.verdict !== 'edited') skipped.push(page)
+    const all = judged.changes.map((change) => ({
+      ...change,
+      old: onPage(a, change.old),
+      new: onPage(b, change.new),
+    }))
+    const clear = all.filter((change) => !known.some((place) => meets(place, change.new, 4)))
+    const strong = clear.some(({ strength }) => strength >= leastStrength)
+    const [olds, news] = [wordsOn(old, from.page), wordsOn(next, page)]
+    // The same words can have another color, or another background.
+    const looks = all.filter(
+      (change) =>
+        !strong &&
+        change.strength >= leastStrength &&
+        apart(one, change.old, two, change.new) > leastShade &&
+        standStill(news, olds, change.new) &&
+        standStill(olds, news, change.old) &&
+        !next.paper.figures.some((f) => f.page === page && meets(f.box, change.new, 4)),
+    )
+    const changes = looks.length ? looks : clear
+    const places = { name: `drawing on page ${page}`, old: placeOf(a), new: placeOf(b) }
+    if (judged.verdict === 'edited' && strong)
+      figures.push({ ...places, verdict: 'edited', changes })
+    else if (judged.verdict === 'edited' && changes.length) {
+      const reason = looks.length ? sameWords : smallDifference
+      figures.push({ ...places, verdict: 'unclear', reason, changes })
+    } else if (judged.verdict !== 'same') {
+      // The frame of a table follows a row that is new or gone.
+      const follows = wording.changes.some(
+        ({ kind, old, new: place }) =>
+          (kind === 'new' && place?.page === page) || (kind === 'gone' && old?.page === from.page),
+      )
+      const painted = news.some(
+        ({ box }) => apart(one, box, two, box) >= leastTone && standStill(news, olds, box),
+      )
+      if (follows || !(painted || besides(one, two, known) >= leastBlocks)) skipped.push(page)
+      else figures.push({ ...places, verdict: 'unclear', reason: otherLook })
+    }
   }
   return { figures, skipped }
 }
@@ -386,7 +486,7 @@ async function compared(
   const outcomes = await matcher.run(one.items, two.items, partners)
   for (const { item, message } of matcher.failed)
     failed.push({ file: `${two.items.includes(item) ? 'new' : 'old'}, ${item.name}`, message })
-  const drawn = await drawings(one, two, wording, abort)
+  const drawn = await drawings(one, two, wording, failed, abort)
   const figures = [...outcomes.map((outcome) => changeOf(outcome, two.lines)), ...drawn.figures]
   const order = ({ new: next, old }: FigureChange) => {
     const place = next ?? old
@@ -406,7 +506,7 @@ async function compared(
     )
   if (drawn.skipped.length)
     notes.push(
-      `${listed(drawn.skipped)} of the new file ${drawn.skipped.length > 1 ? 'have' : 'has'} lines or shapes that were not compared, because the words around them moved.`,
+      `${listed(drawn.skipped)} of the new file ${drawn.skipped.length > 1 ? 'have' : 'has'} lines or shapes that were not compared, because the words around them moved or are drawn in another way.`,
     )
   const report: DocumentChanges = {
     kind: 'documents',
