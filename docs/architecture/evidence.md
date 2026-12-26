@@ -97,6 +97,17 @@ Done when:
 - A fresh agent with only the output of `inspect` gets the peak ratio of the wood sample in 9 of 10 attempts.
 - The output for a plain JPEG grows by at most 300 bytes.
 
+Measured on 26 December 2026, with 10 fresh GPT-6.1 Terra agents in each group. Each one got the task and what `inspect wood.wdf`
+prints:
+
+| Build | Right | Commands | Time | Tokens read |
+| --- | --- | --- | --- | --- |
+| This branch | 10 of 10 | 2 | 21 s | 46,000 |
+| 0.31.0 | 10 of 10 | 8 | 87 s | 152,000 |
+
+The numbers in the last three columns are medians. The printed command saves work and tokens. It did not add right answers here,
+because agents with 0.31.0 read the documentation or the bytes and wrote the calculation themselves.
+
 ## 2. Evidence
 
 The order is part of the plan. Each step gives the next one something to check itself with.
@@ -304,7 +315,7 @@ Still open: the name `evidence` for the command.
 ## Progress
 
 - [ ] 0: clean up
-- [ ] 1: the file says what you can do with it
+- [x] 1: the file says what you can do with it
 - [ ] 2.1: the test set, and the first run with 0.31.0
 - [ ] 2.2: citations with numbers
 - [ ] 2.3: ask by name
