@@ -1,0 +1,33 @@
+browser-tests/held-sample.ts
+  s_d4ca00bc3d30aa::t_0385ed8d0fe28f 1-39
+browser-tests/jpegxl-workbench.pw.ts
+  s_d4ca00bc3d30aa::t_d14a4d92012ad8 4,38-60,90-136,163-188,365,368,370
+docs-astro/src/scripts/jpegxl-tools.ts
+  s_dd4278aa1a376a::t_79d324bfe356ab 71,73-75,240-241
+docs-astro/src/scripts/jpegxl-workbench.ts
+  s_d4ca00bc3d30aa::t_c3c8534fa0a121 138-142,172-177,179-194,396-403,406-407,410,414,497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c085ffcbac50100cd46c1c3796c20d578ce7a4c6",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_dd4278aa1a376a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b2e9-1d7d-7cb0-bdb1-922a91bb7b84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
