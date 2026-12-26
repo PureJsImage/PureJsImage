@@ -1,13 +1,15 @@
 # PureJsImage DICOM image reader roadmap
 
-Status: D0–D5 and D6 JPEG Lossless SV1 implemented in-tree; remaining D6 codecs and D7+ remain unreleased  
-Initial normative baseline: DICOM 2026c  
-Proposed package export: `purejsimage/scientific/readers/dicom`  
-Proposed reader ID: `purejsimage/dicom`
+The original plan below predates support for HTJ2K, explicit series and color. See the [manifest](../capabilities/manifest.json) for tested cases and the [roadmap](../ROADMAP.md#dicom-images) for remaining work.
 
-Current public reader: `purejsimage/scientific/readers/dicom` opens strict DICOM Part 10 files with File Meta Information and Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, and JPEG 2000 lossless/lossy grayscale. Package-private parser code lives in `src/scientific/formats/dicom/`. Stored pixel values are unchanged.
+The initial plan used DICOM 2026c. Import `purejsimage/scientific/readers/dicom` for reader ID `purejsimage/dicom`.
 
-With version 0.31.0 or newer it also reads color frames (`RGB`, `YBR_FULL`, `YBR_FULL_422`, `YBR_RCT` and `YBR_ICT`). Pictures use the window, the VOI LUT, the Modality LUT and the color palette of the file. [`make.py`](../tests/fixtures/dicom/make.py) and [`make-display.py`](../tests/fixtures/dicom/make-display.py) make the test files and compare them with pydicom. JPEG Lossless with other selection values, JPEG-LS, 12-bit JPEG, big endian and 32-bit samples are not read.
+The reader opens local DICOM Part 10 files. It reads native monochrome samples with Implicit or Explicit VR Little Endian,
+Encapsulated Uncompressed, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1,
+JPEG 2000 and HTJ2K. Use `createDicomSeriesReader` for matching native monochrome CT, MR or PET slices.
+Display settings leave stored samples unchanged.
+
+Version 0.31.0 added color frames (`RGB`, `YBR_FULL`, `YBR_FULL_422`, `YBR_RCT` and `YBR_ICT`). Pictures use the window, the VOI LUT, the Modality LUT and the color palette of the file. [`make.py`](../tests/fixtures/dicom/make.py) and [`make-display.py`](../tests/fixtures/dicom/make-display.py) make the test files and compare them with pydicom. JPEG Lossless with other selection values, JPEG-LS, 12-bit JPEG, big endian and 32-bit samples are not read.
 
 ## Executive decision
 
@@ -1113,13 +1115,7 @@ Definition of done:
 
 ## First publishable support claim
 
-The first public capability entry should not say simply:
-
-> DICOM supported
-
-It should say something like:
-
-> DICOM Part 10 local image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline Process 1, JPEG Lossless Process 14 Selection Value 1, and JPEG 2000 lossless/lossy grayscale, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale metadata, and Window Center/Width presets. Empty offset tables with ambiguous multi-fragment frame boundaries, color, LUT-based presentation, DICOMweb, series discovery, private tags, JPEG-LS, HTJ2K, and other compressed transfer syntaxes remain unsupported. Not validated or certified for diagnostic use.
+The [manifest](../capabilities/manifest.json) lists the tested Part 10 transfer syntaxes, frame layouts, display rules and series limits. The reader is for research and has no validation for diagnostic use.
 
 ## Definition of complete DICOM image lane
 
