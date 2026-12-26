@@ -243,11 +243,26 @@
       "evidence": "Strip 0 has 19,200 bytes and needs 28,800. Pillow stops as well."
     },
     {
+      "files": "multiple_layers_noise_spline\\.jxl$",
+      "what": ["values"],
+      "max": 1.5,
+      "why": "One of 9,437,184 samples is 1.5 steps away, a little more than the limit.",
+      "right": "both",
+      "evidence": "The mean difference is 0.003. All other samples are within one step."
+    },
+    {
       "files": "alpha-premultiplied/input\\.jxl$|alpha_premultiplied\\.jxl$",
       "what": ["values"],
       "why": "16-bit alpha beside 12-bit colors. libjxl through imagecodecs scales alpha to 12 bits.",
       "right": "both",
       "evidence": "We keep both depths and state them in sampleBitDepths."
+    },
+    {
+      "files": "samsung-s24-200mp\\.heic$",
+      "what": ["size", "shape"],
+      "why": "The picture is a grid of tiles. FFmpeg shows only the first tile.",
+      "right": "ours",
+      "evidence": "The grid item states 16320x12240. FFmpeg gives one tile of 512x512."
     },
     {
       "files": "\\.(heic|heif|hif)$",

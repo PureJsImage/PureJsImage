@@ -34,7 +34,9 @@ class Refused(Exception):
 def tool(*command, stdin=None):
     done = subprocess.run(command, input=stdin, capture_output=True, timeout=120, check=False)
     if done.returncode:
-        raise Refused(done.stderr.decode("utf8", "replace").strip()[-300:] or f"exit code {done.returncode}")
+        # FFmpeg names places in its memory. They change with each run and would count as news.
+        text = re.sub(r" @ 0x[0-9a-f]+", "", done.stderr.decode("utf8", "replace")).strip()
+        raise Refused(text[-300:] or f"exit code {done.returncode}")
     return done.stdout
 
 
