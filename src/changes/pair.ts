@@ -6,6 +6,7 @@ import { type Cells, cellsOf } from './cells.ts'
 import { type Fit, fitTogether } from './fit.ts'
 import { type Found, placesOf } from './places.ts'
 import type { Planes } from './planes.ts'
+import { refine } from './refine.ts'
 import { Part, thumbOf } from './thumb.ts'
 
 /** A picture that can be read at any size up to its own. */
@@ -25,14 +26,14 @@ export interface Lined {
   readonly oldGrid: boolean
   /** Left out when the pictures have no place in common. */
   readonly on?: { readonly fit: Fit; readonly cells: Cells; readonly result: Found }
-  /** Tiny views of the two pictures resemble each other this much, from 0 to 1. */
+  /** How much the shapes of the two pictures agree, from 0 to 1. */
   readonly alike: number
-  /** False when only the tiny views led to this position. */
+  /** False when only small views led to this position. */
   readonly known: boolean
 }
 
 /** Below this two pictures have nothing in common, also when one is a part of the other. */
-export const stranger = 0.6
+export const stranger = 0.45
 
 /** The place of one picture in the other, both from 0 to 1 in width and height. */
 function placeOf(grid: Planes, source: Planes): { matrix?: Matrix; alike: number; known: boolean } {
@@ -63,9 +64,11 @@ function placeOf(grid: Planes, source: Planes): { matrix?: Matrix; alike: number
       alike: Math.max(best.score, 0.8),
       known: true,
     }
-  return best.matrix && best.score >= stranger
-    ? { matrix: best.matrix, alike: best.score, known: false }
-    : { alike: best.score, known: false }
+  if (!best.matrix || best.score < 0.6) return { alike: 0, known: false }
+  const close = refine(grid, source, best.matrix)
+  return close.score >= stranger
+    ? { matrix: close.matrix, alike: close.score, known: false }
+    : { alike: close.score, known: false }
 }
 
 const whole: Matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }

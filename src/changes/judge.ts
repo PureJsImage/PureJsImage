@@ -116,7 +116,7 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
   const facts = { remarks: {}, changes: [], matrix, at }
   if (miss > 0.5 && (changed > 0.35 || noise[0] > 4)) {
     // Every part differs. Two photos of one series can still lie on each other.
-    return found || alike < 0.75
+    return found || alike < 0.6
       ? { ...facts, verdict: 'other' }
       : {
           verdict: 'unclear',
