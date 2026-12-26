@@ -23,9 +23,14 @@ export const applyJpegXlPatch = (
     patch.referenceY + patch.height > referenceHeight
   )
     throw invalidJpegXlInput('patch exceeds its reference')
-  const row = new Float64Array(patch.width * target.length)
+  // A VarDCT patch can reach into the padding of the last block, past the edge of a plane.
+  const width = Math.min(patch.width, stride - patch.x)
+  // The last plane can be alpha, which has no padded rows.
+  const height = Math.min(patch.height, (target.at(-1)?.length ?? 0) / stride - patch.y)
+  if (width <= 0) return
+  const row = new Float64Array(width * target.length)
   const hasAlpha = extras.some((channel) => channel.type === 0)
-  for (let y = 0; y < patch.height; y++) {
+  for (let y = 0; y < height; y++) {
     throwIfAborted(signal)
     const destination = (patch.y + y) * stride + patch.x
     const source = (patch.referenceY + y) * referenceWidth + patch.referenceX
@@ -38,7 +43,7 @@ export const applyJpegXlPatch = (
         foreground = reference[c]
       if (!background || (!foreground && mode !== 0))
         throw invalidJpegXlInput('patch channel is missing')
-      for (let x = 0; x < patch.width; x++) {
+      for (let x = 0; x < width; x++) {
         const back = background[destination + x] ?? 0,
           front = foreground?.[source + x] ?? 0
         let value = back
@@ -74,14 +79,14 @@ export const applyJpegXlPatch = (
             }
           }
         }
-        row[c * patch.width + x] = value
+        row[c * width + x] = value
       }
     }
     // A color blend also produces its selected alpha, regardless of the extra-channel mode.
     const color = patch.blending?.[0]
     if (hasAlpha && color && (color.mode === 4 || color.mode === 5)) {
       const index = colorChannels + color.alphaChannel
-      for (let x = 0; x < patch.width; x++) {
+      for (let x = 0; x < width; x++) {
         const a =
           (color.mode === 5 ? target[index]?.[destination + x] : reference[index]?.[source + x]) ??
           0
@@ -89,10 +94,10 @@ export const applyJpegXlPatch = (
           (color.mode === 5 ? reference[index]?.[source + x] : target[index]?.[destination + x]) ??
           0
         const top = color.clamp ? clamp(a) : a
-        row[index * patch.width + x] = top + b * (1 - top)
+        row[index * width + x] = top + b * (1 - top)
       }
     }
     for (let c = 0; c < target.length; c++)
-      target[c]?.set(row.subarray(c * patch.width, (c + 1) * patch.width), destination)
+      target[c]?.set(row.subarray(c * width, (c + 1) * width), destination)
   }
 }

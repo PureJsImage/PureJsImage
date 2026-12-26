@@ -666,16 +666,49 @@ describe('PNG parser hardening', () => {
     expect(compatible).toEqual(reference)
   })
 
-  it('validates ancillary CRCs after image data', async () => {
-    const format: PngFormat = { label: 'RGBA ancillary', colorType: 6, bitDepth: 8 }
-    const input = pngFixture(format)
-    const parts = chunks(input)
-    const end = parts.findIndex((chunk) => chunkType(chunk) === 'IEND')
-    const corruptText = pngChunk('tEXt', Buffer.from('key\0value'))
-    corruptText[corruptText.byteLength - 1] = (corruptText[corruptText.byteLength - 1] ?? 0) ^ 0xff
-    parts.splice(end, 0, corruptText)
+  it('skips metadata chunks with a bad checksum before and after image data', async () => {
+    const parts = chunks(pngFixture({ label: 'RGBA ancillary', colorType: 6, bitDepth: 8 }))
+    const reference = await (await Image.open(Buffer.concat([signature, ...parts])))
+      .png()
+      .toBuffer()
+    const damaged = (type: string, data: Uint8Array) => {
+      const chunk = Buffer.from(pngChunk(type, data))
+      chunk.writeUInt8(chunk.readUInt8(chunk.byteLength - 1) ^ 0xff, chunk.byteLength - 1)
+      return chunk
+    }
+    const insert = (before: string, chunk: Uint8Array) => {
+      const at = parts.findIndex((part) => chunkType(part) === before)
+      return Buffer.concat([signature, ...parts.slice(0, at), chunk, ...parts.slice(at)])
+    }
+    const text = Buffer.from('key\0value')
+    for (const input of [
+      insert('IEND', damaged('tEXt', text)),
+      insert('IDAT', damaged('tEXt', text)),
+      insert('IDAT', damaged('gAMA', Uint8Array.of(0, 0, 0x27, 0x10))),
+      insert('IDAT', damaged('iCCP', text)),
+      insert('IDAT', damaged('eXIf', text)),
+      insert('IEND', damaged('eXIf', text)),
+    ]) {
+      expect(await (await Image.open(input)).png().toBuffer()).toEqual(reference)
+    }
+
+    // Damage that can change the pixels or the frames is still an error.
+    const rgb = chunks(pngFixture({ label: 'RGB ancillary', colorType: 2, bitDepth: 8 }))
+    const at = rgb.findIndex((part) => chunkType(part) === 'IDAT')
+    for (const chunk of [
+      damaged('tRNS', new Uint8Array(6)),
+      damaged('acTL', Uint8Array.of(0, 0, 0, 1, 0, 0, 0, 0)),
+    ]) {
+      const input = Buffer.concat([signature, ...rgb.slice(0, at), chunk, ...rgb.slice(at)])
+      await expect(Image.open(input).then((image) => image.png().toBuffer())).rejects.toMatchObject(
+        { code: 'INVALID_INPUT' },
+      )
+    }
+    // So is a missing end marker.
     await expect(
-      (await Image.open(Buffer.concat([signature, ...parts]))).png().toBuffer(),
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      Image.open(Buffer.concat([signature, ...parts.slice(0, -1)])).then((image) =>
+        image.png().toBuffer(),
+      ),
+    ).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
   })
 })

@@ -2818,14 +2818,18 @@ export const decodeBaselineJpeg = async function* (
   }
 }
 
-export const decodeBaselineJpegNative = async (
-  jpeg: BaselineJpeg,
+export const decodeJpegNative = async (
+  jpeg: BaselineJpeg | ProgressiveJpeg,
   region: JpegRegion,
 ): Promise<Uint8Array> => {
   const channels = jpeg.components.length
   if (channels < 1) throw invalidInput('JPEG native decode requires at least one component')
   const output = new Uint8Array(region.width * region.height * channels)
-  for await (const block of decodeBaselineJpeg(jpeg, region, 1, undefined, false, channels)) {
+  const blocks =
+    'scanOffset' in jpeg
+      ? decodeBaselineJpeg(jpeg, region, 1, undefined, false, channels)
+      : decodeProgressiveJpeg(jpeg, region, 1, undefined, channels)
+  for await (const block of blocks) {
     const rowBytes = block.width * channels
     if (
       block.x !== 0 ||
@@ -3730,7 +3734,8 @@ const decodeSequentialSourceScan = async (
 export const parseCoefficientJpegSource = async (
   source: ImageSource,
   validateDimensions: (width: number, height: number) => void,
-  applyIcc = true,
+  // Native TIFF samples have no implicit JPEG color transform or profile.
+  applyIcc: boolean | 'native' = true,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   tolerantDecoding = false,
   plannedScale?: DecodeScalePlan[typeof plannedDecodeScale],
@@ -3780,9 +3785,12 @@ export const parseCoefficientJpegSource = async (
         const { compact, ...render } = component
         return { ...render, quantization, coefficientStride: compact?.stride ?? 8 }
       })
-      const jpegColorTransform = sourceTransform(frame, adobeTransform, pdfColorTransform, pdf)
+      const jpegColorTransform =
+        applyIcc === 'native'
+          ? 'components'
+          : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf)
       let iccTransform: JpegIccTransform | undefined
-      if (applyIcc) {
+      if (applyIcc === true) {
         try {
           iccTransform = createIccTransform(iccChunks, jpegColorTransform)
         } catch (error) {

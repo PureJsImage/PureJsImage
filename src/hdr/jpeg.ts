@@ -4,6 +4,7 @@ import type { ImageSource } from '../source.ts'
 import { readExactly, SourceReader } from '../source.ts'
 import { parseBoundedXml, xmlAttribute, xmlElements } from '../xmp-xml.ts'
 import { type IsoGainMapMetadata, parseIsoGainMapMetadata } from '../gain-map-iso.ts'
+import { sameGainMapParameter } from './model.ts'
 
 const XMP_HEADER = 'http://ns.adobe.com/xap/1.0/\0'
 const EXTENDED_XMP_HEADER = 'http://ns.adobe.com/xmp/extension/\0'
@@ -767,9 +768,6 @@ const sortedUniqueRanges = (ranges: readonly JpegByteRange[]): readonly JpegByte
   return Object.freeze(result)
 }
 
-const closeNumber = (left: number, right: number): boolean =>
-  Math.abs(left - right) <= 1e-5 * Math.max(1, Math.abs(left), Math.abs(right))
-
 const validateEquivalentMetadata = (iso: IsoGainMapMetadata, xmp: UltraHdrXmpMetadata): void => {
   if (iso.baseRendition !== xmp.baseRendition) {
     throw invalidInput('ISO and Ultra HDR metadata select different base renditions')
@@ -785,14 +783,18 @@ const validateEquivalentMetadata = (iso: IsoGainMapMetadata, xmp: UltraHdrXmpMet
     for (let channel = 0; channel < 3; channel += 1) {
       const isoValue = isoValues[channel]
       const xmpValue = xmpValues.length === 1 ? xmpValues[0] : xmpValues[channel]
-      if (isoValue === undefined || xmpValue === undefined || !closeNumber(isoValue, xmpValue)) {
+      if (
+        isoValue === undefined ||
+        xmpValue === undefined ||
+        !sameGainMapParameter(isoValue, xmpValue)
+      ) {
         throw invalidInput('ISO and Ultra HDR metadata contain conflicting gain parameters')
       }
     }
   }
   if (
-    !closeNumber(iso.capacityMinimum, xmp.capacityMinimum) ||
-    !closeNumber(iso.capacityMaximum, xmp.capacityMaximum)
+    !sameGainMapParameter(iso.capacityMinimum, xmp.capacityMinimum) ||
+    !sameGainMapParameter(iso.capacityMaximum, xmp.capacityMaximum)
   ) {
     throw invalidInput('ISO and Ultra HDR metadata contain conflicting display capacities')
   }
@@ -833,17 +835,14 @@ export const inspectHdrJpeg = async (
   let primary = declaredPrimary
   if (declaredPrimary && firstSecondary && declaredPrimary.end !== firstSecondary.range.start) {
     const scannedPrimaryEnd = await findJpegEnd(source, 0, options)
-    const boundedOverDeclaration = declaredPrimary.end - firstSecondary.range.start
-    if (
-      scannedPrimaryEnd !== firstSecondary.range.start ||
-      boundedOverDeclaration < 1 ||
-      boundedOverDeclaration > 65_535
-    ) {
+    const overDeclaration = declaredPrimary.end - firstSecondary.range.start
+    if (scannedPrimaryEnd !== firstSecondary.range.start || overDeclaration > 65_535) {
       throw invalidInput(
         'MPF declared primary size must end where the first secondary image begins',
       )
     }
     // Some Apple gain-map files over-declare the primary by a small APP-segment-sized amount.
+    // Pixel 10 photos under-declare it, by about 17 KB in the one checked.
     // Accept only when an independent EOI scan proves the exact secondary boundary.
     primary = range(0, scannedPrimaryEnd, 'JPEG primary')
   }

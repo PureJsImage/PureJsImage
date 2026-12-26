@@ -3028,8 +3028,8 @@ export class RestrictedIntraTileDecoder {
     motionX: number,
     motionY: number,
   ): readonly [number, number] {
-    let borderLeft = 0
-    let borderTop = 0
+    let borderLeft = this.#tile.miColumnStart * 4
+    let borderTop = this.#tile.miRowStart * 4
     if (hasChroma) {
       if (blockColumns < 2 && this.#chromaShiftX === 1) borderLeft += 4
       if (blockRows < 2 && this.#chromaShiftY === 1) borderTop += 4
@@ -3038,7 +3038,7 @@ export class RestrictedIntraTileDecoder {
     let sourceTop = row * 4 + (motionY >> 3)
     let sourceRight = sourceLeft + blockColumns * 4
     let sourceBottom = sourceTop + blockRows * 4
-    const borderRight = ((this.#miColumns + blockColumns - 1) & ~(blockColumns - 1)) * 4
+    const borderRight = ((this.#tile.miColumnEnd + blockColumns - 1) & ~(blockColumns - 1)) * 4
     if (sourceLeft < borderLeft) {
       sourceRight += borderLeft - sourceLeft
       sourceLeft = borderLeft
@@ -5344,11 +5344,6 @@ export const decodeRestrictedAv1Intra = (
 ): Av1DecodedFrame => {
   validateRestrictedAv1Intra(sequence, frame)
   if (frame.header.inter && !animation) throw invalidInput('Missing AV1 animation references')
-  if (frame.tiles.length > 1 && frame.header.allowIntrabc) {
-    throw unsupportedOperation(
-      'Restricted multi-tile AV1 reconstruction does not support intra block copy',
-    )
-  }
   const reconstruction = createReconstructionPlanes(sequence, frame)
   // Optional accelerators consume the complete map layout. The reference
   // decoder only retains maps needed by enabled filters.

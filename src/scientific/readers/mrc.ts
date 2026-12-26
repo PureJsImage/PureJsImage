@@ -191,7 +191,13 @@ export const createMrcReader = (options: Readonly<MrcReaderOptions> = {}): Scien
       const formatMetadata = normalizeScientificMetadataObject({
         byteOrder: legacy.byteOrder,
         mode: legacy.mode,
-        header: legacy.header,
+        // Writers store NaN or infinity as a statistic when the data contains them.
+        header: Object.fromEntries(
+          Object.entries(legacy.header).map(([key, value]) => [
+            key,
+            typeof value === 'number' && !Number.isFinite(value) ? null : value,
+          ]),
+        ),
       })
       const dataset = descriptorWithFormatMetadata(
         new MrcScientificDataset(legacy, context.primary.id),

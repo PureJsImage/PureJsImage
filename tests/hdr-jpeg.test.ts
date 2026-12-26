@@ -157,10 +157,16 @@ const compound = (
     readonly metadataChildren?: string
     readonly gainComponents?: number
     readonly extraPrimarySegments?: readonly Uint8Array[]
+    readonly gainMapSegment?: Uint8Array
   }> = {},
 ): Uint8Array => {
   const originalPrimary = minimalJpeg(16, 8)
-  const gainMap = minimalJpeg(4, 2, true, options.gainComponents ?? 1)
+  const plainGainMap = minimalJpeg(4, 2, true, options.gainComponents ?? 1)
+  const gainMap = Uint8Array.from([
+    ...plainGainMap.subarray(0, 2),
+    ...(options.gainMapSegment ?? []),
+    ...plainGainMap.subarray(2),
+  ])
   const metadataAttributes =
     options.metadataAttributes ??
     'g:Version="1.0" g:GainMapMin="0" g:GainMapMax="2" g:Gamma="1" ' +
@@ -387,38 +393,70 @@ describe('HDR JPEG structure', () => {
     })
   })
 
-  it('rejects a contradictory MPF declared primary size instead of silently scanning to EOI', async () => {
-    const corrupted = Uint8Array.from(compound())
+  const mpfOffset = (jpeg: Uint8Array): number => {
     const signature = new TextEncoder().encode('MPF\0')
-    let mpf = -1
-    for (let index = 0; index <= corrupted.length - signature.length; index += 1) {
-      if (signature.every((value, offset) => corrupted[index + offset] === value)) {
-        mpf = index
-        break
-      }
-    }
-    expect(mpf).toBeGreaterThan(0)
-    const view = new DataView(corrupted.buffer)
-    view.setUint32(mpf + 58, view.getUint32(mpf + 58, false) - 1, false)
-    await expect(inspectHdrJpeg(new MemorySource(corrupted))).rejects.toThrow(
-      /declared primary size/u,
+    const offset = jpeg.findIndex((_, index) =>
+      signature.every((value, position) => jpeg[index + position] === value),
     )
+    expect(offset).toBeGreaterThan(0)
+    return offset
+  }
+
+  const withPrimarySizeChange = (change: number): Uint8Array => {
+    const jpeg = Uint8Array.from(compound())
+    const view = new DataView(jpeg.buffer)
+    const sizeOffset = mpfOffset(jpeg) + 58
+    view.setUint32(sizeOffset, view.getUint32(sizeOffset, false) + change, false)
+    return jpeg
+  }
+
+  it.each([1, -1, -100])(
+    'accepts a declared primary size off by %i when EOI proves the secondary boundary',
+    async (change) => {
+      const inspection = await inspectHdrJpeg(new MemorySource(withPrimarySizeChange(change)))
+      expect(inspection.primary.end).toBe(inspection.gainMap?.start)
+    },
+  )
+
+  it('rejects a declared primary size when bytes sit between EOI and the secondary image', async () => {
+    const original = compound()
+    const { primary } = await inspectHdrJpeg(new MemorySource(original))
+    const padded = Uint8Array.from([
+      ...original.subarray(0, primary.end),
+      0,
+      0,
+      ...original.subarray(primary.end),
+    ])
+    const view = new DataView(padded.buffer)
+    const secondaryOffset = mpfOffset(padded) + 78
+    view.setUint32(secondaryOffset, view.getUint32(secondaryOffset, false) + 2, false)
+    await expect(inspectHdrJpeg(new MemorySource(padded))).rejects.toThrow(/declared primary size/u)
   })
 
-  it('accepts only a bounded primary over-declaration when EOI proves the secondary boundary', async () => {
-    const compatible = Uint8Array.from(compound())
-    const signature = new TextEncoder().encode('MPF\0')
-    let mpf = -1
-    for (let index = 0; index <= compatible.length - signature.length; index += 1) {
-      if (signature.every((value, offset) => compatible[index + offset] === value)) {
-        mpf = index
-        break
-      }
+  it.each([
+    ['2.3109579', true],
+    ['2.32', false],
+  ])('compares XMP maximum %s with an ISO maximum of 9466/4096', async (maximum, accepted) => {
+    const isoHeader = new TextEncoder().encode('urn:iso:std:iso:ts:21496:-1\0')
+    const one = 0x1000_0000
+    const isoMetadata = new Uint8Array(61)
+    isoMetadata[4] = 0x40
+    const view = new DataView(isoMetadata.buffer)
+    // Capacity minimum and maximum, then gain minimum, maximum, gamma and both offsets.
+    const values = [0, one, 9466, 4096, 0, one, 9466, 4096, one, one, 0, one, 0, one]
+    for (const [index, value] of values.entries()) view.setUint32(5 + index * 4, value, false)
+    const input = compound(false, {
+      metadataAttributes:
+        `g:Version="1.0" g:GainMapMax="${maximum}" g:OffsetSDR="0" g:OffsetHDR="0" ` +
+        `g:HDRCapacityMax="${maximum}"`,
+      extraPrimarySegments: [segment(0xe2, Uint8Array.from([...isoHeader, 0, 0, 0, 0]))],
+      gainMapSegment: segment(0xe2, Uint8Array.from([...isoHeader, ...isoMetadata])),
+    })
+    const inspection = inspectHdrJpeg(new MemorySource(input))
+    if (accepted) {
+      expect((await inspection).representations).toEqual(['iso-21496-1', 'ultra-hdr-xmp'])
+    } else {
+      await expect(inspection).rejects.toThrow(/conflicting gain parameters/u)
     }
-    expect(mpf).toBeGreaterThan(0)
-    const view = new DataView(compatible.buffer)
-    view.setUint32(mpf + 58, view.getUint32(mpf + 58, false) + 1, false)
-    const inspection = await inspectHdrJpeg(new MemorySource(compatible))
-    expect(inspection.primary.end).toBe(inspection.gainMap?.start)
   })
 })

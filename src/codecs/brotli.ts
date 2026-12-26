@@ -117,28 +117,29 @@ const prefixCode = (lengths: readonly number[] | Uint8Array): BrotliPrefixCode =
     if (length < 0 || length > 15) throw invalidInput('Brotli prefix code length is invalid')
     if (length !== 0) counts[length] = (counts[length] ?? 0) + 1
   }
-  const nextCodes = new Uint16Array(16)
-  let code = 0
-  for (let length = 1; length < nextCodes.length; length += 1) {
-    code = (code + (counts[length - 1] ?? 0)) << 1
-    nextCodes[length] = code
+  const starts = new Uint16Array(17)
+  for (let length = 1; length < 16; length += 1) {
+    starts[length + 1] = (starts[length] ?? 0) + (counts[length] ?? 0)
   }
-  const symbols = new Map<number, number>()
+  const symbolCount = starts[16] ?? 0
+  if (symbolCount === 0) throw invalidInput('Brotli prefix code has no symbols')
+  const symbols = new Uint16Array(symbolCount)
+  const next = starts.slice()
   for (let symbol = 0; symbol < lengths.length; symbol += 1) {
     const length = lengths[symbol] ?? 0
     if (length === 0) continue
-    const symbolCode = nextCodes[length] ?? 0
-    nextCodes[length] = symbolCode + 1
-    symbols.set(length * 65_536 + symbolCode, symbol)
+    const position = next[length] ?? 0
+    symbols[position] = symbol
+    next[length] = position + 1
   }
-  if (symbols.size === 0) throw invalidInput('Brotli prefix code has no symbols')
   return Object.freeze({
     read: (reader: BrotliBitReader): number => {
-      let value = 0
+      let rank = 0
       for (let length = 1; length <= 15; length += 1) {
-        value = value * 2 + reader.readBits(1)
-        const symbol = symbols.get(length * 65_536 + value)
-        if (symbol !== undefined) return symbol
+        rank = rank * 2 + reader.readBits(1)
+        const count = counts[length] ?? 0
+        if (rank < count) return symbols[(starts[length] ?? 0) + rank] ?? 0
+        rank -= count
       }
       throw invalidInput('Brotli prefix code is invalid')
     },
@@ -221,30 +222,29 @@ const readPrefixCode = (reader: BrotliBitReader, alphabetSize: number): BrotliPr
   let position = 0
   let lengthSum = 0
   let previousNonzero = 8
-  let pending: number | undefined
+  // A repeat code that follows one of its own kind extends that run instead of starting another.
+  let runSymbol = 0
+  let run = 0
   while (position < alphabetSize && lengthSum < 32_768) {
-    const symbol = pending ?? codeLengthTree.read(reader)
-    pending = undefined
+    const symbol = codeLengthTree.read(reader)
     if (symbol === 16 || symbol === 17) {
       const extraBits = symbol === 16 ? 2 : 3
-      let repeat = reader.readBits(extraBits) + 3
-      while (position + repeat < alphabetSize) {
-        const next = codeLengthTree.read(reader)
-        if (next !== symbol) {
-          pending = next
-          break
-        }
-        repeat = 2 ** extraBits * (repeat - 2) + reader.readBits(extraBits) + 3
-      }
-      if (position + repeat > alphabetSize) {
+      const previousRun = symbol === runSymbol ? run : 0
+      run = previousRun === 0 ? 0 : 2 ** extraBits * (previousRun - 2)
+      run += reader.readBits(extraBits) + 3
+      runSymbol = symbol
+      const added = run - previousRun
+      if (position + added > alphabetSize) {
         throw invalidInput('Brotli repeated code length exceeds its alphabet')
       }
-      const repeatedLength = symbol === 16 ? previousNonzero : 0
-      lengths.fill(repeatedLength, position, position + repeat)
-      if (repeatedLength !== 0) lengthSum += repeat * (32_768 >>> repeatedLength)
-      position += repeat
+      if (symbol === 16) {
+        lengths.fill(previousNonzero, position, position + added)
+        lengthSum += added * (32_768 >>> previousNonzero)
+      }
+      position += added
     } else {
       if (symbol < 0 || symbol > 15) throw invalidInput('Brotli code length is invalid')
+      runSymbol = 0
       lengths[position] = symbol
       if (symbol !== 0) {
         previousNonzero = symbol
@@ -357,17 +357,165 @@ const decodedLength = (
   return base + reader.readBits(bits)
 }
 
-const growOutput = (output: Uint8Array, byteLength: number): Uint8Array => {
-  if (byteLength === output.byteLength) return output
-  const grown = new Uint8Array(byteLength)
-  grown.set(output)
-  return grown
+const blockCountBases = Object.freeze([
+  1, 5, 9, 13, 17, 25, 33, 41, 49, 65, 81, 97, 113, 145, 177, 209, 241, 305, 369, 497, 753, 1265,
+  2289, 4337, 8433, 16_625,
+])
+const blockCountExtraBits = Object.freeze([
+  2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 24,
+])
+
+/** The number of block types or of prefix codes, from 1 to 256. */
+const readTypeCount = (reader: BrotliBitReader): number => {
+  if (reader.readBits(1) === 0) return 1
+  const bits = reader.readBits(3)
+  return 2 ** bits + 1 + reader.readBits(bits)
 }
 
+/** Tracks which block type the next literal, command or distance belongs to. */
+class BrotliBlockSwitch {
+  readonly typeCount: number
+  readonly #reader: BrotliBitReader
+  readonly #typeCode: BrotliPrefixCode | undefined
+  readonly #countCode: BrotliPrefixCode | undefined
+  #type = 0
+  #previousType = 1
+  #remaining = Number.POSITIVE_INFINITY
+
+  constructor(reader: BrotliBitReader) {
+    this.#reader = reader
+    this.typeCount = readTypeCount(reader)
+    if (this.typeCount === 1) return
+    this.#typeCode = readPrefixCode(reader, this.typeCount + 2)
+    this.#countCode = readPrefixCode(reader, blockCountBases.length)
+    this.#remaining = this.#readCount(this.#countCode)
+  }
+
+  #readCount(code: BrotliPrefixCode): number {
+    return decodedLength(
+      this.#reader,
+      code.read(this.#reader),
+      blockCountBases,
+      blockCountExtraBits,
+    )
+  }
+
+  next(): number {
+    if (this.#remaining === 0 && this.#typeCode && this.#countCode) {
+      const code = this.#typeCode.read(this.#reader)
+      const type =
+        code === 0 ? this.#previousType : code === 1 ? (this.#type + 1) % this.typeCount : code - 2
+      this.#previousType = this.#type
+      this.#type = type
+      this.#remaining = this.#readCount(this.#countCode)
+    }
+    this.#remaining -= 1
+    return this.#type
+  }
+}
+
+/** Maps each context of each block type to one of the prefix codes. */
+const readContextMap = (
+  reader: BrotliBitReader,
+  length: number,
+): Readonly<{ map: Uint8Array; codeCount: number }> => {
+  const codeCount = readTypeCount(reader)
+  const map = new Uint8Array(length)
+  if (codeCount === 1) return Object.freeze({ map, codeCount })
+  const maximumRun = reader.readBits(1) === 0 ? 0 : reader.readBits(4) + 1
+  const code = readPrefixCode(reader, codeCount + maximumRun)
+  for (let position = 0; position < length; ) {
+    const symbol = code.read(reader)
+    if (symbol === 0 || symbol > maximumRun) {
+      map[position] = symbol === 0 ? 0 : symbol - maximumRun
+      position += 1
+      continue
+    }
+    position += 2 ** symbol + reader.readBits(symbol)
+    if (position > length) throw invalidInput('Brotli context map run is too long')
+  }
+  if (reader.readBits(1) !== 0) {
+    const order = Uint8Array.from({ length: 256 }, (_, index) => index)
+    for (let position = 0; position < length; position += 1) {
+      const index = map[position] ?? 0
+      const value = order[index] ?? 0
+      order.copyWithin(1, 0, index)
+      order[0] = value
+      map[position] = value
+    }
+  }
+  return Object.freeze({ map, codeCount })
+}
+
+const readPrefixCodes = (
+  reader: BrotliBitReader,
+  count: number,
+  alphabetSize: number,
+): readonly BrotliPrefixCode[] =>
+  Array.from({ length: count }, () => readPrefixCode(reader, alphabetSize))
+
+const bytesByRange = (ranges: readonly (readonly [number, number])[]): Uint8Array => {
+  const table = new Uint8Array(256)
+  for (const [first, value] of ranges) table.fill(value, first)
+  return table
+}
+
+// The literal context tables of RFC 7932, section 7.1.
+const previousTextClass = bytesByRange([
+  [33, 1],
+  [48, 2],
+  [58, 1],
+  [65, 2],
+  [91, 1],
+  [97, 3],
+  [123, 1],
+  [127, 0],
+  [192, 2],
+])
+const signedClass = bytesByRange([
+  [1, 1],
+  [16, 2],
+  [64, 3],
+  [128, 4],
+  [192, 5],
+  [240, 6],
+  [255, 7],
+])
+const lastTextClass = Uint8Array.from({ length: 256 }, (_, byte) => {
+  if (byte >= 192) return 2 + (byte & 1)
+  if (byte >= 128) return byte & 1
+  if (byte < 32) return byte === 9 || byte === 10 || byte === 13 ? 4 : 0
+  const character = String.fromCharCode(byte)
+  if ('AEIOU'.includes(character)) return 48
+  if ('aeiou'.includes(character)) return 56
+  if (character >= 'A' && character <= 'Z') return 52
+  if (character >= 'a' && character <= 'z') return 60
+  if (character >= '0' && character <= '9') return 44
+  if (byte === 127) return 0
+  if (character === ' ') return 8
+  if (character === '"' || character === "'") return 16
+  if (character === '%') return 20
+  if ('(<[{'.includes(character)) return 24
+  if (')>]}'.includes(character)) return 28
+  if (',:;'.includes(character)) return 32
+  if (character === '.') return 36
+  if (character === '=') return 40
+  return 12
+})
+
+const literalContext = (mode: number, last: number, previous: number): number => {
+  if (mode === 0) return last & 63
+  if (mode === 1) return last >> 2
+  if (mode === 2) return (lastTextClass[last] ?? 0) | (previousTextClass[previous] ?? 0)
+  return ((signedClass[last] ?? 0) << 3) | (signedClass[previous] ?? 0)
+}
+
+const recentDistanceIndex = Object.freeze([0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+const recentDistanceOffset = Object.freeze([0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3])
+
 /**
- * Decode the bounded RFC 7932 subset emitted by `encodeBrotli` in addition to
- * uncompressed and metadata meta-blocks. Other compressed features reject
- * explicitly instead of falling through to a platform decoder.
+ * Decode an RFC 7932 stream. The package does not carry the format's 120 KB word list, so a stream
+ * that refers to it is rejected explicitly instead of falling through to a platform decoder.
  */
 export const decodeBrotli = (
   input: Uint8Array,
@@ -379,8 +527,9 @@ export const decodeBrotli = (
     limits.maxMetadataBytes ?? maxOutputBytes,
   )
   const reader = new BrotliBitReader(input)
-  readWindowBits(reader)
+  const maximumDistance = 2 ** readWindowBits(reader) - 16
   let output: Uint8Array<ArrayBufferLike> = new Uint8Array()
+  let blockEnd = 0
   let metadataBytes = 0
   const lastDistances = [4, 11, 15, 16]
 
@@ -388,7 +537,7 @@ export const decodeBrotli = (
     const isLast = reader.readBits(1) !== 0
     if (isLast && reader.readBits(1) !== 0) {
       reader.requireZeroTail()
-      return output
+      return output.slice(0, blockEnd)
     }
     const nibbleSelector = reader.readBits(2)
     if (nibbleSelector === 3) {
@@ -404,38 +553,46 @@ export const decodeBrotli = (
       continue
     }
     const blockBytes = readMetaBlockLength(reader, 4 + nibbleSelector)
-    if (output.byteLength > maxOutputBytes - blockBytes) {
+    if (blockEnd > maxOutputBytes - blockBytes) {
       throw limitExceeded(
-        `Brotli output requires ${output.byteLength + blockBytes} bytes; maxOutputBytes is ${maxOutputBytes}`,
+        `Brotli output requires ${blockEnd + blockBytes} bytes; maxOutputBytes is ${maxOutputBytes}`,
       )
     }
-    const blockStart = output.byteLength
-    output = growOutput(output, blockStart + blockBytes)
+    const blockStart = blockEnd
+    blockEnd += blockBytes
+    if (blockEnd > output.byteLength) {
+      const grown = new Uint8Array(
+        Math.max(blockEnd, Math.min(maxOutputBytes, output.byteLength * 2)),
+      )
+      grown.set(output.subarray(0, blockStart))
+      output = grown
+    }
     if (!isLast && reader.readBits(1) !== 0) {
       reader.alignWithZeroPadding()
       output.set(reader.readAlignedBytes(blockBytes), blockStart)
       continue
     }
 
-    if (reader.readBits(1) !== 0 || reader.readBits(1) !== 0 || reader.readBits(1) !== 0) {
-      throw unsupportedOperation('Brotli block switching is not supported')
-    }
+    const literalBlocks = new BrotliBlockSwitch(reader)
+    const commandBlocks = new BrotliBlockSwitch(reader)
+    const distanceBlocks = new BrotliBlockSwitch(reader)
     const npostfix = reader.readBits(2)
     const ndirect = reader.readBits(4) << npostfix
-    if (npostfix !== 0) throw unsupportedOperation('Brotli distance postfix bits are not supported')
-    if (reader.readBits(2) !== 0) {
-      throw unsupportedOperation('Brotli literal context modes are not supported')
-    }
-    if (reader.readBits(1) !== 0 || reader.readBits(1) !== 0) {
-      throw unsupportedOperation('Multiple Brotli context trees are not supported')
-    }
-    const literalTree = readPrefixCode(reader, 256)
-    const commandTree = readPrefixCode(reader, 704)
-    const distanceTree = readPrefixCode(reader, 16 + ndirect + 48)
+    const literalModes = Array.from({ length: literalBlocks.typeCount }, () => reader.readBits(2))
+    const literalContexts = readContextMap(reader, 64 * literalBlocks.typeCount)
+    const distanceContexts = readContextMap(reader, 4 * distanceBlocks.typeCount)
+    const literalCodes = readPrefixCodes(reader, literalContexts.codeCount, 256)
+    const commandCodes = readPrefixCodes(reader, commandBlocks.typeCount, 704)
+    const distanceCodes = readPrefixCodes(
+      reader,
+      distanceContexts.codeCount,
+      16 + ndirect + (48 << npostfix),
+    )
     let position = blockStart
-    const blockEnd = blockStart + blockBytes
     while (position < blockEnd) {
-      const command = decodeInsertAndCopySymbol(commandTree.read(reader))
+      const command = decodeInsertAndCopySymbol(
+        commandCodes[commandBlocks.next()]?.read(reader) ?? -1,
+      )
       const insertLength = decodedLength(
         reader,
         command.insertCode,
@@ -452,27 +609,56 @@ export const decodeBrotli = (
         throw invalidInput('Brotli literal insertion exceeds its meta-block')
       }
       for (let index = 0; index < insertLength; index += 1) {
-        output[position] = literalTree.read(reader)
+        const type = literalBlocks.next()
+        const context = literalContext(
+          literalModes[type] ?? 0,
+          output[position - 1] ?? 0,
+          output[position - 2] ?? 0,
+        )
+        const code = literalCodes[literalContexts.map[64 * type + context] ?? 0]
+        if (!code) throw invalidInput('Brotli literal block type is invalid')
+        output[position] = code.read(reader)
         position += 1
       }
       if (position === blockEnd) break
+      let distanceSymbol = 0
+      if (!command.implicitDistance) {
+        const type = distanceBlocks.next()
+        const code =
+          distanceCodes[distanceContexts.map[4 * type + Math.min(copyLength, 5) - 2] ?? 0]
+        if (!code) throw invalidInput('Brotli distance block type is invalid')
+        distanceSymbol = code.read(reader)
+      }
+      let distance: number
+      if (distanceSymbol < 16) {
+        distance =
+          (lastDistances[recentDistanceIndex[distanceSymbol] ?? 0] ?? 0) +
+          (recentDistanceOffset[distanceSymbol] ?? 0)
+      } else if (distanceSymbol < 16 + ndirect) {
+        distance = distanceSymbol - 15
+      } else {
+        const code = distanceSymbol - ndirect - 16
+        const bits = 1 + (code >> (npostfix + 1))
+        const base = (2 + ((code >> npostfix) & 1)) * 2 ** bits - 4
+        distance =
+          (base + reader.readBits(bits)) * 2 ** npostfix +
+          (code & (2 ** npostfix - 1)) +
+          ndirect +
+          1
+      }
+      if (distance <= 0) throw invalidInput('Brotli backward distance is invalid')
+      if (distance > Math.min(position, maximumDistance)) {
+        if (copyLength < 4 || copyLength > 24) {
+          throw invalidInput('Brotli backward distance precedes the output')
+        }
+        throw unsupportedOperation('Brotli streams that use the built-in word list are unsupported')
+      }
       if (position > blockEnd - copyLength) {
         throw invalidInput('Brotli backward copy exceeds its meta-block')
       }
-      const distanceSymbol = command.implicitDistance ? 0 : distanceTree.read(reader)
-      let distance: number
-      if (distanceSymbol === 0) distance = lastDistances[0] ?? 4
-      else if (distanceSymbol >= 16 && distanceSymbol < 16 + ndirect) {
-        distance = distanceSymbol - 15
+      if (distanceSymbol !== 0) {
         lastDistances.unshift(distance)
         lastDistances.length = 4
-      } else {
-        throw unsupportedOperation(
-          'Brotli encoded distances outside the direct subset are unsupported',
-        )
-      }
-      if (distance <= 0 || distance > position) {
-        throw invalidInput('Brotli backward distance precedes the output')
       }
       for (let index = 0; index < copyLength; index += 1) {
         output[position] = output[position - distance] ?? 0
@@ -481,7 +667,7 @@ export const decodeBrotli = (
     }
     if (isLast) {
       reader.requireZeroTail()
-      return output
+      return output.slice(0, blockEnd)
     }
   }
 }

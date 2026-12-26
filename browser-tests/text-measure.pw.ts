@@ -19,7 +19,8 @@ test('measures wrapped WOFF text without a canvas', async ({ page }) => {
   const bytes = await woffFixture(textFontFixture({ cff: { cid: 3 } }))
   const result = await page.evaluate(async (data) => {
     const font = await textApi.loadFontAsync(Uint8Array.from(data))
-    return textApi.measureText('A AB', { font, size: 16, maxWidth: 19 })
+    // A tab counts as one space and wraps like it. A zero-width space takes no room.
+    return textApi.measureText('A\tA\u200bB', { font, size: 16, maxWidth: 19 })
   }, Array.from(bytes))
   expect(result).toEqual({ width: 18, boxWidth: 19, height: 34, lineCount: 2 })
 })

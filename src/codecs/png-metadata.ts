@@ -8,6 +8,7 @@ import {
 } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { BufferedSource, type ImageSource, readExactly } from '../source.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 import { maxOrientationPacketBytes } from '../xmp-orientation.ts'
 import { crc32, updateCrc32 } from './crc32.ts'
 import { ascii, uint32BigEndian } from './helpers.ts'
@@ -24,6 +25,7 @@ import {
   parseRgbIccTransform,
   type RgbChromaticities,
   type RgbIccTransform,
+  validatedProfile,
 } from './icc.ts'
 import type { PngColorType } from './png.ts'
 import { PngAnimationIndex } from './png-animation-index.ts'
@@ -82,60 +84,15 @@ const checkProfileSize = (bytes: number) => {
     throw limitExceeded('PNG compressed ICC profile exceeds 16 MiB')
 }
 
-const inflateIccProfile = async (compressed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> => {
-  if (compressed.byteLength === 0) throw invalidInput('PNG iCCP profile data is empty')
-  const chunks: Uint8Array[] = []
-  let bytes = 0
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-  try {
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate'))
-    reader = stream.getReader()
-    while (true) {
-      const result = await reader.read()
-      if (result.done) break
-      bytes += result.value.byteLength
-      if (bytes > MAX_ICC_PROFILE_BYTES) {
-        await reader.cancel()
-        throw limitExceeded('PNG decompressed ICC profile exceeds 16 MiB')
-      }
-      chunks.push(result.value)
-    }
-  } catch (error) {
-    if (error instanceof ImageError) throw error
-    throw invalidInput('PNG iCCP profile could not be decompressed')
-  }
-  const profile = new Uint8Array(bytes)
-  let offset = 0
-  for (const chunk of chunks) {
-    profile.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return profile
-}
-
 const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
-  let separator = -1
-  for (let index = 0; index < Math.min(data.byteLength, 80); index += 1) {
-    if (data[index] === 0) {
-      separator = index
-      break
-    }
-  }
-  if (separator < 1 || separator > 79 || separator + 2 > data.byteLength) {
-    throw invalidInput('PNG iCCP profile name or compression header is invalid')
-  }
-  let previousSpace = false
-  for (let index = 0; index < separator; index += 1) {
-    const value = data[index] ?? 0
-    const space = value === 0x20
-    if (
-      !((value >= 0x20 && value <= 0x7e) || value >= 0xa1) ||
-      (space && (index === 0 || index === separator - 1 || previousSpace))
-    ) {
-      throw invalidInput('PNG iCCP profile name is invalid')
-    }
-    previousSpace = space
-  }
+  // PNG allows at most 79 bytes before the profile name's NUL terminator.
+  const separator = data.subarray(0, 80).indexOf(0)
+  // Printable Latin-1 characters, with single spaces between them.
+  if (
+    separator + 2 > data.length ||
+    !/^[!-~\xa1-\xff]+( [!-~\xa1-\xff]+)*$/.test(ascii(data, 0, separator))
+  )
+    throw invalidInput('PNG iCCP is invalid')
   if (data[separator + 1] !== 0) {
     throw unsupportedOperation('PNG iCCP compression method is unsupported')
   }
@@ -170,7 +127,7 @@ type PngEffectiveColorSignal =
   | { readonly kind: 'gamma'; readonly encoded: number }
   | { readonly kind: 'unspecified' }
 
-const parseCicp = (data: Uint8Array): PngCicp => {
+const parseCicp = (data: Uint8Array): PngCicp | undefined => {
   if (data.byteLength !== 4) throw invalidInput('PNG cICP chunk must contain four bytes')
   const primaries = data[0] ?? 0
   const transfer = data[1] ?? 0
@@ -180,6 +137,9 @@ const parseCicp = (data: Uint8Array): PngCicp => {
   if (fullRange !== 0 && fullRange !== 1) {
     throw invalidInput('PNG cICP full-range flag must be zero or one')
   }
+  // H.273 value 2 means unspecified. A full-range chunk with both fields unspecified
+  // leaves color signaling to the other chunks.
+  if (primaries === 2 && transfer === 2 && fullRange === 1) return undefined
   return [primaries, transfer, matrix, fullRange]
 }
 
@@ -271,12 +231,7 @@ export const parsePng = async (
   let foundPalette = false
   let foundTransparency = false
   let animation: PngAnimationIndex | undefined
-  let foundIcc = false
-  let foundGamma = false
-  let foundChromaticities = false
-  let foundSrgb = false
-  let foundCicp = false
-  let compressedIcc: Uint8Array<ArrayBuffer> | undefined
+  let iccChunk: Uint8Array | undefined
   let exif: Uint8Array | undefined
   let xmp: PngDescription['xmp']
   let foundXmp = false
@@ -286,6 +241,14 @@ export const parsePng = async (
   let srgbIntent: number | undefined
   let cicp: PngCicp | undefined
   let imageDataState: 'before' | 'inside' | 'after' = 'before'
+
+  const seen = new Set<string>()
+  const checkOrder = (type: string, color = false) => {
+    if (seen.has(type)) throw invalidInput(`PNG contains multiple ${type} chunks`)
+    seen.add(type)
+    if (imageDataState !== 'before' || (color && foundPalette))
+      throw invalidInput(`PNG ${type} must precede ${color ? 'the palette and ' : ''}image data`)
+  }
 
   let headers = source
   while (offset + 12 <= source.size) {
@@ -313,6 +276,7 @@ export const parsePng = async (
     // The selected animation never inflates a separate poster. Check its CRC here.
     const poster = requireImageData && animation?.frames.length === 0
     let control: Uint8Array | undefined
+    let intact = true
     if (type === 'acTL' || type === 'fcTL') {
       if (length !== (type === 'acTL' ? 8 : 26)) throw invalidInput(`PNG ${type} chunk is invalid`)
       const seed = updateCrc32(0xffffffff, typeBytes)
@@ -321,16 +285,17 @@ export const parsePng = async (
       if ((updateCrc32(seed, control) ^ 0xffffffff) >>> 0 !== uint32BigEndian(data, length))
         throw invalidInput(`PNG ${type} checksum does not match its data`)
     } else if (type !== 'IDAT' || poster) {
-      await validateChunkCrc(headers, chunk)
+      intact = await validateChunkCrc(headers, chunk)
     }
     if (type !== 'IDAT' && imageDataState === 'inside') imageDataState = 'after'
 
+    if (!intact) {
+      offset = end
+      continue
+    }
     if (type === 'iCCP') {
-      if (foundIcc) throw invalidInput('PNG contains multiple iCCP chunks')
-      if (imageDataState !== 'before' || foundPalette)
-        throw invalidInput('PNG iCCP must precede the palette and image data')
-      compressedIcc = parseIccChunk(await readExactly(source, dataOffset, length))
-      foundIcc = true
+      checkOrder(type, true)
+      iccChunk = Uint8Array.from(await readExactly(source, dataOffset, length))
     } else if (type === 'eXIf') {
       if (exif) throw invalidInput('PNG contains multiple eXIf chunks')
       if (length > 16 * 1024 * 1024) throw limitExceeded('PNG EXIF data exceeds 16 MiB')
@@ -351,9 +316,7 @@ export const parsePng = async (
         foundXmp = true
       }
     } else if (type === 'gAMA') {
-      if (foundGamma) throw invalidInput('PNG contains multiple gAMA chunks')
-      if (imageDataState !== 'before' || foundPalette)
-        throw invalidInput('PNG gAMA must precede the palette and image data')
+      checkOrder(type, true)
       if (length !== 4) throw invalidInput('PNG gAMA chunk must contain four bytes')
       const encoded = uint32BigEndian(await readExactly(source, dataOffset, length), 0)
       // Zero describes no curve. libpng and browsers ignore the chunk too.
@@ -361,31 +324,20 @@ export const parsePng = async (
         encodedGamma = encoded
         gamma = encoded / 100_000
       }
-      foundGamma = true
     } else if (type === 'cHRM') {
-      if (foundChromaticities) throw invalidInput('PNG contains multiple cHRM chunks')
-      if (imageDataState !== 'before' || foundPalette)
-        throw invalidInput('PNG cHRM must precede the palette and image data')
+      checkOrder(type, true)
       chromaticities = parseChromaticities(await readExactly(source, dataOffset, length))
-      foundChromaticities = true
     } else if (type === 'sRGB') {
-      if (foundSrgb) throw invalidInput('PNG contains multiple sRGB chunks')
-      if (imageDataState !== 'before' || foundPalette)
-        throw invalidInput('PNG sRGB must precede the palette and image data')
+      checkOrder(type, true)
       const intent = await readExactly(source, dataOffset, length)
       if (length !== 1 || (intent[0] ?? 4) > 3)
         throw invalidInput('PNG sRGB rendering intent is invalid')
       srgbIntent = intent[0]
-      foundSrgb = true
     } else if (type === 'cICP') {
-      if (foundCicp) throw invalidInput('PNG contains multiple cICP chunks')
-      if (imageDataState !== 'before' || foundPalette)
-        throw invalidInput('PNG cICP must precede the palette and image data')
+      checkOrder(type, true)
       cicp = parseCicp(await readExactly(source, dataOffset, length))
-      foundCicp = true
     } else if (type === 'PLTE') {
-      if (foundPalette) throw invalidInput('PNG contains multiple PLTE chunks')
-      if (imageDataState !== 'before') throw invalidInput('PNG PLTE must precede image data')
+      checkOrder(type)
       if (foundTransparency) throw invalidInput('PNG PLTE must precede tRNS')
       if (rawColorType === 0 || rawColorType === 4)
         throw invalidInput('PNG grayscale images cannot contain a palette')
@@ -396,8 +348,7 @@ export const parsePng = async (
       palette = Uint8Array.from(await readExactly(source, dataOffset, length))
       foundPalette = true
     } else if (type === 'tRNS') {
-      if (foundTransparency) throw invalidInput('PNG contains multiple tRNS chunks')
-      if (imageDataState !== 'before') throw invalidInput('PNG tRNS must precede image data')
+      checkOrder(type)
       if (rawColorType === 4 || rawColorType === 6)
         throw invalidInput('PNG tRNS is invalid for an alpha color type')
       // Header inspection needs only the presence of tRNS. Its CRC was streamed above.
@@ -406,8 +357,7 @@ export const parsePng = async (
       hasAlpha = true
       foundTransparency = true
     } else if (type === 'acTL') {
-      if (animation) throw invalidInput('PNG contains multiple acTL chunks')
-      if (imageDataState !== 'before') throw invalidInput('PNG acTL must precede image data')
+      checkOrder(type)
       if (!control) throw invalidInput('PNG acTL chunk is invalid')
       frames = uint32BigEndian(control, 0)
       if (frames < 1) throw invalidInput('PNG animation has no frames')
@@ -457,31 +407,45 @@ export const parsePng = async (
   let colorTransform: RgbIccTransform | undefined
   let grayTransform: Uint8Array | undefined
   let iccProfile: Uint8Array | undefined
-  if (compressedIcc) iccProfile = await inflateIccProfile(compressedIcc)
-  // libpng, Firefox and WebKit ignore a profile that does not fit the color type.
-  if (iccProfile && ascii(iccProfile, 16, 4) !== (rawColorType & 2 ? 'RGB ' : 'GRAY'))
-    iccProfile = undefined
-  // H.273 value 2 means unspecified. A full-range cICP with unspecified primaries and transfer
-  // signals nothing, so the other chunks apply; partly specified values keep their explicit checks.
-  const signaledCicp = cicp && !(cicp[0] === 2 && cicp[1] === 2 && cicp[3] === 1) ? cicp : undefined
+  // libpng, Firefox and WebKit ignore a profile that is damaged or does not fit the color type.
+  if (iccChunk) {
+    try {
+      const profile = await inflateBytes(
+        parseIccChunk(iccChunk),
+        'deflate',
+        MAX_ICC_PROFILE_BYTES,
+        'PNG iCCP',
+      )
+      if (ascii(profile, 16, 4) === (rawColorType & 2 ? 'RGB ' : 'GRAY')) {
+        // Transform parsing checks the tag contents too. Only retain the profile on success.
+        if (cicp) validatedProfile(profile)
+        else if (rawColorType & 2)
+          colorTransform = ownRgbIccTransform(parseRgbIccTransform(profile))
+        else if (hasAlpha) colorTransform = parseGrayIccAsRgbTransform(profile)
+        else grayTransform = parseGrayIccTransform(profile)
+        iccProfile = profile
+      }
+    } catch (error) {
+      if (
+        !(error instanceof ImageError) ||
+        (error.code !== 'INVALID_INPUT' && error.code !== 'TRUNCATED_INPUT')
+      )
+        throw error
+    }
+  }
   // 16-bit samples keep their gAMA value for PNG output.
   const srgbGamma =
     bitDepth < 16 && chromaticities === undefined && gamma !== undefined && isSrgbGamma(gamma)
   const colorSignal = effectivePngColorSignal(
-    signaledCicp,
+    cicp,
     iccProfile,
     srgbIntent ?? (srgbGamma ? 0 : undefined),
     chromaticities,
     encodedGamma,
   )
-  if (signaledCicp) {
-    colorTransform = cicpColorTransform(signaledCicp, rawColorType)
-  } else if (iccProfile) {
-    if (rawColorType & 2) colorTransform = ownRgbIccTransform(parseRgbIccTransform(iccProfile))
-    // Gray with alpha or tRNS decodes to RGBA with equal color samples.
-    else if (hasAlpha) colorTransform = parseGrayIccAsRgbTransform(iccProfile)
-    else grayTransform = parseGrayIccTransform(iccProfile)
-  } else if (!foundSrgb && !srgbGamma && gamma !== undefined) {
+  if (cicp) {
+    colorTransform = cicpColorTransform(cicp, rawColorType)
+  } else if (!iccProfile && srgbIntent === undefined && !srgbGamma && gamma !== undefined) {
     if (rawColorType === 0 && !hasAlpha) {
       grayTransform = createPngGrayTransform(gamma)
     } else {

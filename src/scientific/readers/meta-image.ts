@@ -142,6 +142,7 @@ const sampleType = (value: string): RasterSampleType => {
   if (type === 'MET_SHORT') return 'int16'
   if (type === 'MET_UINT') return 'uint32'
   if (type === 'MET_INT') return 'int32'
+  if (type === 'MET_LONG_LONG') return 'int64'
   if (type === 'MET_ULONG_LONG') return 'uint64'
   if (type === 'MET_FLOAT') return 'float32'
   if (type === 'MET_DOUBLE') return 'float64'

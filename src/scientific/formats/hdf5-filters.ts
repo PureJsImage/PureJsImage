@@ -1,7 +1,8 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
+import { inflateBytes } from '../../stream-inflate.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import {
   type Hdf5ChunkReadOptions,
@@ -51,54 +52,6 @@ const isExactArrayBufferView = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuf
   bytes.buffer instanceof ArrayBuffer &&
   bytes.byteOffset === 0 &&
   bytes.byteLength === bytes.buffer.byteLength
-
-const decodeDeflateBounded = async (
-  encoded: Uint8Array,
-  maximumBytes: number,
-  label: string,
-  signal?: AbortSignal,
-): Promise<Uint8Array<ArrayBuffer>> => {
-  if (typeof DecompressionStream !== 'function') {
-    throw unsupportedOperation(`${label} requires the Deflate DecompressionStream primitive`)
-  }
-  const chunks: Uint8Array[] = []
-  let outputBytes = 0
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-  try {
-    const stream = new Blob([encoded.slice()])
-      .stream()
-      .pipeThrough(new DecompressionStream('deflate'))
-    reader = stream.getReader()
-    while (true) {
-      throwIfAborted(signal)
-      const result = await reader.read()
-      if (result.done) break
-      if (result.value.byteLength > maximumBytes - outputBytes) {
-        await reader.cancel()
-        throw limitExceeded(`${label} output exceeds ${maximumBytes} bytes`)
-      }
-      chunks.push(result.value)
-      outputBytes += result.value.byteLength
-    }
-  } catch (error) {
-    if (signal?.aborted) {
-      await reader?.cancel().catch(() => undefined)
-      signal.throwIfAborted()
-    }
-    if (error instanceof ImageError) throw error
-    throw invalidInput(`${label} stream is invalid`)
-  }
-  throwIfAborted(signal)
-  const onlyChunk = chunks.length === 1 ? chunks[0] : undefined
-  if (onlyChunk !== undefined && isExactArrayBufferView(onlyChunk)) return onlyChunk
-  const output = new Uint8Array(outputBytes)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return output
-}
 
 const unshuffle = (
   encoded: Uint8Array,
@@ -306,7 +259,7 @@ export const decodeHdf5ChunkFilters = async (
       const values = requireClientData(filter, 1, label)
       const level = values[0] ?? 0
       if (level > 9) throw invalidInput(`${label} level ${level} is invalid`)
-      current = await decodeDeflateBounded(current, maxFilterScratchBytes, label, options.signal)
+      current = await inflateBytes(current, 'deflate', maxFilterScratchBytes, label, options.signal)
       options.evidence?.operation({ operationId: 'hdf5-inflate', phase: 'complete' })
     } else if (filter.id === 2) {
       const values = requireClientData(filter, 1, label)

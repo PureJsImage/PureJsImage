@@ -1,5 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { cancelReader } from '../../stream-cancel.ts'
+import { drainStream } from '../../stream-inflate.ts'
 
 export const inflateBlock = async (
   format: string,
@@ -34,7 +36,7 @@ export const inflateBlock = async (
       written += next.value.byteLength
     }
   } catch (error) {
-    await reader.cancel().catch(() => undefined)
+    await cancelReader(reader)
     throwIfAborted(signal)
     if (error instanceof ImageError) throw error
     throw invalidInput(`Invalid ${format} zlib stream`)
@@ -70,16 +72,15 @@ export const deflateBlock = async (
       }
     },
   })
-  await input.pipeThrough(stream).pipeTo(
-    new WritableStream<Uint8Array>({
-      write(chunk) {
-        total += chunk.length
-        if (total > Math.min(0xffff_ffff, maxBytes))
-          throw limitExceeded('Compressed zlib block exceeds output limit')
-        chunks.push(chunk)
-      },
-    }),
-    signal === undefined ? {} : { signal },
+  await drainStream(
+    input.pipeThrough(stream),
+    (chunk) => {
+      total += chunk.length
+      if (total > Math.min(0xffff_ffff, maxBytes))
+        throw limitExceeded('Compressed zlib block exceeds output limit')
+      chunks.push(chunk)
+    },
+    signal,
   )
   const result = new Uint8Array(total)
   let pos = 0

@@ -63,9 +63,11 @@ export async function photoPlane(
       codec.format === 'avif' || (codec[sourceFacts]?.normalizeDepth && oneChannel)
         ? 'preserve'
         : 'srgb',
-    ...(oneChannel && grayAvifProfile(metadata) ? { preserveIcc: true, displayWindow: true } : {}),
-    ...(codec.format === 'png' && oneChannel ? { displayWindow: true } : {}),
-    ...(codec[sourceFacts]?.normalizeDepth && metadata.hasAlpha ? { alphaOutput: 'straight' } : {}),
+    ...(oneChannel && grayAvifProfile(metadata) && { preserveIcc: true, displayWindow: true }),
+    // Measurements use the numbers of a gray file, without its gamma or profile.
+    ...(metadata.colorSpace === 'gray' &&
+      codec[sourceFacts]?.grayNumbers && { displayWindow: true }),
+    ...(codec[sourceFacts]?.normalizeDepth && metadata.hasAlpha && { alphaOutput: 'straight' }),
     ...(frames > 1 || metadata.animation ? { frame } : {}),
     ...(signal ? { signal } : {}),
   }

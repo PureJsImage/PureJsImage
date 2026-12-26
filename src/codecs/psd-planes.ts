@@ -8,6 +8,7 @@ import {
   readExactly,
   SourceReader,
 } from '../source.ts'
+import { cancelReader } from '../stream-cancel.ts'
 import { type PsdFile, type Span, uint16, uint32 } from './psd-file.ts'
 import { zipSpans } from './psd-zip.ts'
 
@@ -220,7 +221,7 @@ class Inflater {
   }
 
   async close(): Promise<void> {
-    await this.#reader.cancel().catch(() => {})
+    await cancelReader(this.#reader)
   }
 }
 

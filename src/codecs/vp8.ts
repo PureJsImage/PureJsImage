@@ -1185,7 +1185,8 @@ const applyLoopFilterRow = (
   kernel: WebpKernel | undefined,
   params: Uint8Array | undefined,
 ): void => {
-  if (filter.level === 0 && !segmentation.enabled) return
+  // A zero frame level turns the filter off, even when segments have their own levels.
+  if (filter.level === 0) return
   if (kernel && params) {
     for (let column = 0; column < blocks.length; column += 1) {
       const block = blocks[column]
@@ -1530,7 +1531,7 @@ export const decodeVp8 = (
           : undefined
       // Deblocking levels depend only on segment and the block/square luma mode.
       const rowFilters = rowHistory ? new Uint8Array(16) : undefined
-      if (rowFilters && (loopFilter.level !== 0 || segmentation.enabled)) {
+      if (rowFilters && loopFilter.level !== 0) {
         for (let segment = 0; segment < 4; segment++) {
           for (let split = 0; split < 2; split++) {
             const [level, interior] = loopFilterParameters(

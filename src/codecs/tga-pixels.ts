@@ -6,17 +6,17 @@ import type { ImageSink } from '../sink.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { SourceCursor } from './source-cursor.ts'
 import {
-  headerBytes,
-  uncompressedColorMapped,
-  uncompressedTruecolor,
-  uncompressedGrayscale,
-  rleColorMapped,
-  rleTruecolor,
-  rleGrayscale,
-  uint16,
-  type TgaDescription,
-  fiveBit,
   describeTga,
+  fiveBit,
+  headerBytes,
+  rleColorMapped,
+  rleGrayscale,
+  rleTruecolor,
+  type TgaDescription,
+  uint16,
+  uncompressedColorMapped,
+  uncompressedGrayscale,
+  uncompressedTruecolor,
 } from './tga.ts'
 
 const footer = Uint8Array.from([
@@ -203,7 +203,13 @@ const convertTgaPixel = (
   const grayscale =
     description.imageType === uncompressedGrayscale || description.imageType === rleGrayscale
   if (grayscale) {
-    output[target] = row[source] ?? 0
+    const gray = row[source] ?? 0
+    output[target] = gray
+    if (description.pixelFormat === 'rgba8') {
+      output[target + 1] = gray
+      output[target + 2] = gray
+      output[target + 3] = row[source + 1] ?? 0
+    }
     return
   }
   if (colorMapped) {

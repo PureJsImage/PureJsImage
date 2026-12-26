@@ -187,8 +187,12 @@ describe('MATLAB Level 5', () => {
     raw.writeUInt32LE(2 * 256 * 256, 60)
     for (let i = 0; i < 256 * 256; i++) raw.writeUInt16LE(i, 64 + 2 * i)
     const bytes = compressed(raw)
-    const { doc, reads } = await tracked(bytes)
-    expect(reads.reduce((sum, [, n]) => sum + (n ?? 0), 0)).toBeLessThan(bytes.length)
+    // Whether a read too many happened depended on timing, so open the file many times.
+    for (let round = 0; round < 40; round += 1) {
+      const { reads } = await tracked(bytes)
+      expect(reads.reduce((sum, [, n]) => sum + (n ?? 0), 0)).toBeLessThan(bytes.length)
+    }
+    const { doc } = await tracked(bytes)
     const dataset = await doc.openDataset('A')
     const starts: number[] = []
     for await (const block of dataset.readPlane({

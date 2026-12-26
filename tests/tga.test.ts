@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-
-import { defaultImageLimits } from '../src/index.ts'
 import { tgaCodec } from '../src/codecs/tga.ts'
+import { defaultImageLimits } from '../src/index.ts'
 import { MemorySource } from '../src/source.ts'
 import { Image } from './image-library.ts'
 import { decodeFixture } from './small-codec-helpers.ts'
@@ -97,6 +96,23 @@ describe('TGA', () => {
     expect([...(await decodeFixture(tgaCodec, crossing)).pixels]).toEqual([
       255, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0, 255,
     ])
+  })
+
+  it.each([
+    [3, [9, 0, 9, 0, 200, 128]],
+    [11, [0x81, 9, 0, 0, 200, 128]],
+  ] as const)('decodes grayscale with alpha in type %i', async (imageType, raster) => {
+    const input = tgaFixture({
+      width: 3,
+      height: 1,
+      imageType,
+      pixelDepth: 16,
+      descriptor: 0x28,
+      raster,
+    })
+    const decoded = await decodeFixture(tgaCodec, input)
+    expect(decoded.decoder.pixelFormat).toBe('rgba8')
+    expect([...decoded.pixels]).toEqual([9, 9, 9, 0, 9, 9, 9, 0, 200, 200, 200, 128])
   })
 
   it('decodes grayscale, RGB555, and RGB5551 attribute alpha', async () => {

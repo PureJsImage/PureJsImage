@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { invalidInput } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -334,8 +334,21 @@ export const createFitsReader = (
         context.signal === undefined ? limits : { ...limits, signal: context.signal },
       )
       const supported = fits.hdus.filter(({ canOpenScientificRaster }) => canOpenScientificRaster)
-      if (supported.length === 0 && fits.hdus.some((hdu) => hdu.compression !== undefined))
-        throw unsupportedOperation('FITS document contains no supported compressed images')
+      if (supported.length === 0) {
+        const refused = fits.hdus.find(
+          ({ bitpix, compression, dimensions, extensionType }) =>
+            compression !== undefined ||
+            (bitpix === 64 &&
+              dimensions.length > 0 &&
+              (extensionType === undefined || extensionType === 'IMAGE')),
+        )
+        // This raises the reason why the image cannot be opened.
+        if (refused)
+          await fits.openImageSlice(
+            refused.index,
+            refused.dimensions.slice(2).map(() => 0),
+          )
+      }
       const entries = await Promise.all(
         supported.map(async (hdu) => {
           const id = `hdu-${hdu.index}`

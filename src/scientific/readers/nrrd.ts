@@ -215,7 +215,29 @@ const sampleType = (raw: string): RasterSampleType => {
   if (['int', 'signed int', 'int32', 'int32 t'].includes(type)) return 'int32'
   if (['float', 'float32'].includes(type)) return 'float32'
   if (['double', 'float64'].includes(type)) return 'float64'
-  if (['ullong', 'unsigned long long', 'uint64', 'uint64 t'].includes(type)) return 'uint64'
+  if (
+    [
+      'ulonglong',
+      'ullong',
+      'unsigned long long',
+      'unsigned long long int',
+      'uint64',
+      'uint64 t',
+    ].includes(type)
+  )
+    return 'uint64'
+  if (
+    [
+      'longlong',
+      'long long',
+      'long long int',
+      'signed long long',
+      'signed long long int',
+      'int64',
+      'int64 t',
+    ].includes(type)
+  )
+    return 'int64'
   throw unsupportedOperation(`NRRD type ${raw} is unsupported`)
 }
 

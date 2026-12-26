@@ -455,6 +455,25 @@ export async function program(
     function advance(by: number) {
       tm = s.font?.vertical ? translate(tm, 0, by) : translate(tm, by * s.horizontal, 0)
     }
+    /** Later marks replace earlier ones where they overlap, instead of mixing with them. */
+    async function knock(from: number) {
+      if (marks.length <= from) return
+      const { group } = await import('./layers.ts')
+      const layer = group(marks.splice(from), false, true)
+      const edges = layer.extent
+      if (!edges) return
+      // Whole pixels, because the edges of the marks are smooth already.
+      const left = Math.floor(edges.left),
+        top = Math.floor(edges.top)
+      const box = rectangle(
+        identity,
+        left,
+        top,
+        Math.ceil(edges.right) - left,
+        Math.ceil(edges.bottom) - top,
+      )
+      add(initial(identity), box.fill(room), false, undefined, layer)
+    }
     async function show(v: Value | undefined) {
       await detail(
         () => showString(v),
@@ -466,9 +485,14 @@ export async function program(
       if (!v.length) return
       if (!s.font) {
         if (!shown || (!text && s.mode === 3)) return
-        throw unsupportedOperation(
+        const error = unsupportedOperation(
           'Cannot read text without a PDF font. Save a copy with embedded fonts.',
         )
+        if (!text) throw error
+        // The other words of the page can still be right.
+        failed ??= error
+        warn('Text without a font skipped. Check the drawing.')
+        return
       }
       room.take(v.length * (text ? 768 : s.mode >= 4 ? 480 : 96))
       await showGlyphs(s.font.glyphs(v))
@@ -573,7 +597,18 @@ export async function program(
         }
       }
       if (code ? pos >= code.length : lex.p >= lex.b.length) break
-      const v = code ? (code[pos++] ?? null) : lex.value()
+      let v: Value
+      try {
+        v = code ? (code[pos++] ?? null) : lex.value()
+      } catch (error) {
+        // Viewers pass over a sign that makes no sense and look for the next command.
+        if (damaged || depth || !isDamage(error)) throw error
+        failed ??= error
+        warn('Incomplete PDF content. Check the page.')
+        lex.p++
+        clear()
+        continue
+      }
       if (!v || typeof v !== 'object' || !('op' in v)) {
         bound(args.length < 512)
         args.push(v)
@@ -598,363 +633,373 @@ export async function program(
       const a = args[0],
         b = args[1],
         m = s.matrix
-      switch (op) {
-        case 'q':
-          bound(stack.length < 1024)
-          stack.push({ ...s })
-          break
-        case 'Q':
-          s = stack.pop() ?? bad()
-          break
-        case 'cm':
-          s.matrix = multiply(m, file.nums(args, 6))
-          break
-        case 'gs': {
-          const entry = dict(resource(file, resources, 'ExtGState', a))
-          if (!text) {
-            graphics(file, s, entry, warn)
-            if (entry.has('SMask')) await setMask(s, entry)
-          }
-          if (entry.has('Font')) {
-            const [id, size] = list(file.get(entry.get('Font')))
-            s.font = undefined
-            await detail(
-              async () => {
-                s.font = await font(file.get(id))
-              },
-              () => warn('Damaged font skipped'),
-            )
-            s.size = numeric(file.get(size))
-          }
-          break
-        }
-        case 'd':
-        case 'w':
-        case 'i':
-        case 'j':
-        case 'J':
-        case 'M':
-          lineStyle(s, op, op === 'd' ? args : a, file)
-          break
-        case 'm':
-          path.take(room, 128)
-          path.move(at(0))
-          if (code || text) break
-          while (segments(lex, path, m, s.flat, room, contour) === 4096)
-            if (budget.turns.due) await budget.turns.next()
-          break
-        case 'l':
-          if (contour && args.length === 2) {
-            if (contour.line(path, at(0))) path.take(room, 64)
-          } else {
-            path.take(room, 64)
-            path.line(at(0))
-          }
-          break
-        case 'c':
-          path.curve(at(0), at(2), at(4), s.flat, room)
-          break
-        case 'v':
-          path.curve(path.current(), at(0), at(2), s.flat, room)
-          break
-        case 'y':
-          path.curve(at(0), at(2), at(2), s.flat, room)
-          break
-        case 'h':
-          path.close()
-          break
-        case 're': {
-          path.take(room, 320)
-          const part = rectangle(m, numeric(a), numeric(b), numeric(args[2]), numeric(args[3]))
-          path.closed.add(path.parts.length)
-          path.parts.push(...part.parts)
-          break
-        }
-        case 'W':
-        case 'W*':
-          pending = op
-          break
-        case 'n':
-        case 'f':
-        case 'F':
-        case 'f*':
-        case 'B':
-        case 'b':
-        case 'b*':
-        case 'B*':
-        case 'S':
-        case 's':
-          if (op === 's' || op.startsWith('b')) path.close()
-          if (shown) {
-            if (op !== 'n' && op !== 'S' && op !== 's') {
-              const shape = path.fill(room, op.endsWith('*'))
-              if (shape.rectangle && !pending) shape.snapRule()
-              if (outside(shape)) room.left += shape.taken
-              else add(s, shape)
+      const before = marks,
+        area = region,
+        open = active.size
+      try {
+        switch (op) {
+          case 'q':
+            bound(stack.length < 1024)
+            stack.push({ ...s })
+            break
+          case 'Q':
+            if (stack.length) s = stack.pop() ?? s
+            else warn('Incomplete PDF content. Check the page.')
+            break
+          case 'cm':
+            s.matrix = multiply(m, file.nums(args, 6))
+            break
+          case 'gs': {
+            const entry = resource(file, resources, 'ExtGState', a)
+            if (!(entry instanceof Map)) {
+              warn('Incomplete PDF content. Check the page.')
+              break
             }
-            if ('BbSs'.includes(op[0] ?? '')) {
-              const shape = path.stroke(room, s)
-              if (outside(shape)) room.left += shape.taken
-              else add(s, shape, true)
+            if (!text) {
+              graphics(file, s, entry, warn)
+              if (entry.has('SMask')) await setMask(s, entry)
             }
+            if (entry.has('Font')) {
+              const [id, size] = list(file.get(entry.get('Font')))
+              s.font = undefined
+              await detail(
+                async () => {
+                  s.font = await font(file.get(id))
+                },
+                () => warn('Damaged font skipped'),
+              )
+              s.size = numeric(file.get(size))
+            }
+            break
           }
-          if (pending) {
-            room.take(256)
-            s.clip = { shape: path.fill(room, pending === 'W*'), parent: s.clip }
+          case 'd':
+          case 'w':
+          case 'i':
+          case 'j':
+          case 'J':
+          case 'M':
+            lineStyle(s, op, op === 'd' ? args : a, file)
+            break
+          case 'm':
+            path.take(room, 128)
+            path.move(at(0))
+            if (code || text) break
+            while (segments(lex, path, m, s.flat, room, contour) === 4096)
+              if (budget.turns.due) await budget.turns.next()
+            break
+          case 'l':
+            if (contour && args.length === 2) {
+              if (contour.line(path, at(0))) path.take(room, 64)
+            } else {
+              path.take(room, 64)
+              path.line(at(0))
+            }
+            break
+          case 'c':
+            path.curve(at(0), at(2), at(4), s.flat, room)
+            break
+          case 'v':
+            path.curve(path.current(), at(0), at(2), s.flat, room)
+            break
+          case 'y':
+            path.curve(at(0), at(2), at(2), s.flat, room)
+            break
+          case 'h':
+            path.close()
+            break
+          case 're': {
+            path.take(room, 320)
+            const part = rectangle(m, numeric(a), numeric(b), numeric(args[2]), numeric(args[3]))
+            path.closed.add(path.parts.length)
+            path.parts.push(...part.parts)
+            break
           }
-          room.left += path.taken
-          path = new Path()
-          pending = undefined
-          break
-        case 'G':
-        case 'g':
-        case 'K':
-        case 'k':
-        case 'rg':
-        case 'RG':
-        case 'CS':
-        case 'cs':
-        case 'SC':
-        case 'sc':
-        case 'SCN':
-        case 'scn': {
-          const field = op === op.toLowerCase() ? 'fill' : 'stroke'
-          const code = op.toLowerCase()
-          // Finding a color space takes as long as reading ten numbers.
-          if (code === 'cs') budget.tokens -= 10
-          if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
-          else if (code === 'scn' && name(args.at(-1))) {
-            await detail(
-              async () => {
-                const value = resource(file, resources, 'Pattern', args.pop())
-                if (!value) bad()
-                const obj = stream(value)
-                const d = obj?.dict ?? dict(value)
-                const base = d.has('Matrix')
-                  ? multiply(start.matrix, file.nums(d.get('Matrix'), 6))
-                  : start.matrix
-                const type = integer(file.get(d.get('PatternType')))
-                if (type === 2) {
-                  const { shading } = await import('./shade.ts')
-                  const [pattern, damage] = await file.damages(() =>
-                    shading(file, resources, file.get(d.get('Shading')), base, true, room),
-                  )
-                  const ext = file.get(d.get('ExtGState'))
-                  const temp = { ...s, matrix: base }
-                  const settings = ext ? dict(ext) : undefined
-                  if (settings?.has('SMask')) await setMask(temp, settings)
+          case 'W':
+          case 'W*':
+            pending = op
+            break
+          case 'n':
+          case 'f':
+          case 'F':
+          case 'f*':
+          case 'B':
+          case 'b':
+          case 'b*':
+          case 'B*':
+          case 'S':
+          case 's':
+            if (op === 's' || op.startsWith('b')) path.close()
+            if (shown) {
+              const first = marks.length
+              if (op !== 'n' && op !== 'S' && op !== 's') {
+                const shape = path.fill(room, op.endsWith('*'))
+                if (shape.rectangle && !pending) shape.snapRule()
+                if (outside(shape)) room.left += shape.taken
+                else add(s, shape)
+              }
+              if ('BbSs'.includes(op[0] ?? '')) {
+                const shape = path.stroke(room, s)
+                if (outside(shape)) room.left += shape.taken
+                else add(s, shape, true)
+              }
+              // ISO 32000-1, 11.7.4.4: the line of one command does not mix with its own fill.
+              if (marks.length === first + 2 && (s.CA < 1 || s.soft || s.blend)) await knock(first)
+            }
+            if (pending) {
+              room.take(256)
+              s.clip = { shape: path.fill(room, pending === 'W*'), parent: s.clip }
+            }
+            room.left += path.taken
+            path = new Path()
+            pending = undefined
+            break
+          case 'G':
+          case 'g':
+          case 'K':
+          case 'k':
+          case 'rg':
+          case 'RG':
+          case 'CS':
+          case 'cs':
+          case 'SC':
+          case 'sc':
+          case 'SCN':
+          case 'scn': {
+            const field = op === op.toLowerCase() ? 'fill' : 'stroke'
+            const code = op.toLowerCase()
+            // Finding a color space takes as long as reading ten numbers.
+            if (code === 'cs') budget.tokens -= 10
+            if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
+            else if (code === 'scn' && name(args.at(-1))) {
+              await detail(
+                async () => {
+                  const value = resource(file, resources, 'Pattern', args.pop())
+                  if (!value) bad()
+                  const obj = stream(value)
+                  const d = obj?.dict ?? dict(value)
+                  const base = d.has('Matrix')
+                    ? multiply(start.matrix, file.nums(d.get('Matrix'), 6))
+                    : start.matrix
+                  const type = integer(file.get(d.get('PatternType')))
+                  if (type === 2) {
+                    const { shading } = await import('./shade.ts')
+                    const [pattern, damage] = await file.damages(() =>
+                      shading(file, resources, file.get(d.get('Shading')), base, true, room),
+                    )
+                    const ext = file.get(d.get('ExtGState'))
+                    const temp = { ...s, matrix: base }
+                    const settings = ext ? dict(ext) : undefined
+                    if (settings?.has('SMask')) await setMask(temp, settings)
+                    s[field] = {
+                      rgb: 0,
+                      space: 'Pattern',
+                      pattern,
+                      ...(settings && { settings, mask: temp.soft }),
+                      ...(damage.length && { damage }),
+                    }
+                  } else if (type === 1 && obj) {
+                    const { tile } = await import('./tiles.ts')
+                    const paint = integer(file.get(d.get('PaintType')))
+                    if (paint !== 1 && paint !== 2) bad()
+                    const ink = paint === 2 ? setInk(s[field], file.nums(args)) : undefined
+                    const pattern = await tile(file, d, base, room, async (matrix, area) => {
+                      const outer = marks,
+                        previous = region
+                      marks = []
+                      region = area
+                      const child = initial(matrix)
+                      if (ink) child.fill = child.stroke = { space: 'DeviceRGB', rgb: ink.rgb }
+                      await run(
+                        [obj],
+                        dict(file.get(d.get('Resources')) ?? resources),
+                        child,
+                        depth + 1,
+                      )
+                      if (!marks.length && failed) throw failed
+                      const cell = marks
+                      marks = outer
+                      region = previous
+                      return cell
+                    })
+                    s[field] = ink ? { ...ink, pattern } : { space: 'Pattern', pattern, rgb: 0 }
+                  } else bad()
+                },
+                () => {
                   s[field] = {
                     rgb: 0,
                     space: 'Pattern',
-                    pattern,
-                    ...(settings && { settings, mask: temp.soft }),
-                    ...(damage.length && { damage }),
+                    none: true,
+                    issue: 'Pattern skipped. Check the fill or stroke.',
                   }
-                } else if (type === 1 && obj) {
-                  const { tile } = await import('./tiles.ts')
-                  const paint = integer(file.get(d.get('PaintType')))
-                  if (paint !== 1 && paint !== 2) bad()
-                  const ink = paint === 2 ? setInk(s[field], file.nums(args)) : undefined
-                  const pattern = await tile(file, d, base, room, async (matrix, area) => {
-                    const outer = marks,
-                      previous = region
-                    marks = []
-                    region = area
-                    const child = initial(matrix)
-                    if (ink) child.fill = child.stroke = { space: 'DeviceRGB', rgb: ink.rgb }
-                    await run(
-                      [obj],
-                      dict(file.get(d.get('Resources')) ?? resources),
-                      child,
-                      depth + 1,
-                    )
-                    if (!marks.length && failed) throw failed
-                    const cell = marks
-                    marks = outer
-                    region = previous
-                    return cell
-                  })
-                  s[field] = ink ? { ...ink, pattern } : { space: 'Pattern', pattern, rgb: 0 }
-                } else bad()
-              },
-              () => {
-                s[field] = {
-                  rgb: 0,
-                  space: 'Pattern',
-                  none: true,
-                  issue: 'Pattern skipped. Check the fill or stroke.',
-                }
-              },
-            )
-          } else {
-            const base = code.startsWith('sc')
-              ? s[field]
-              : await inkSpace(
-                  file,
-                  resources,
-                  code === 'g' ? 'DeviceGray' : code === 'k' ? 'DeviceCMYK' : 'DeviceRGB',
-                )
-            s[field] = setInk(base, file.nums(args))
-          }
-          break
-        }
-        case 'sh': {
-          if (!shown) break
-          await detail(
-            async () => {
-              const value = resource(file, resources, 'Shading', a)
-              if (!value) bad()
-              const { shading } = await import('./shade.ts')
-              const [layer, damage] = await file.damages(() =>
-                shading(file, resources, value, m, false, room),
+                },
               )
-              for (const why of damage) note(why, extent(s.clip))
-              add(
-                s,
-                rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
-                false,
-                undefined,
-                layer,
-              )
-            },
-            () => warn('Shading skipped. Check the gradient.'),
-          )
-          break
-        }
-        case 'BI':
-        case 'Do': {
-          let label = 'External object'
-          await detail(
-            async () => {
-              const obj =
-                op === 'BI'
-                  ? code
-                    ? (stream(code[pos++]) ?? bad())
-                    : inline(lex, file)
-                  : (stream(resource(file, resources, 'XObject', a)) ?? bad())
-              if (!shown || !visible(obj.dict.get('OC'))) return
-              const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
-              label = kind ?? label
-              if (kind === 'Form') await form(obj, s, resources, depth)
-              else if (kind === 'Image') {
-                if (!text) await image(obj, s, resources)
-              } else warn('Unknown external object skipped')
-            },
-            () => warn(`${label} skipped. Check the original PDF.`),
-          )
-          break
-        }
-        case 'BT':
-          knockout = false
-          textStart = marks.length
-          tm = line = identity
-          break
-        case 'ET':
-          // A transparent text object normally knocks out earlier letters where they overlap.
-          if (knockout && textStart >= 0 && marks.length > textStart) {
-            const { group } = await import('./layers.ts')
-            const letters = marks.splice(textStart)
-            let left = Infinity,
-              top = Infinity,
-              right = -Infinity,
-              bottom = -Infinity
-            for (const { shape } of letters) {
-              left = Math.min(left, Math.floor(shape.left))
-              top = Math.min(top, Math.floor(shape.top))
-              right = Math.max(right, Math.ceil(shape.right))
-              bottom = Math.max(bottom, Math.ceil(shape.bottom))
+            } else {
+              const base = code.startsWith('sc')
+                ? s[field]
+                : await inkSpace(
+                    file,
+                    resources,
+                    code === 'g' ? 'DeviceGray' : code === 'k' ? 'DeviceCMYK' : 'DeviceRGB',
+                  )
+              s[field] = setInk(base, file.nums(args))
             }
-            const box = rectangle(identity, left, top, right - left, bottom - top).fill(room)
-            add(initial(identity), box, false, undefined, group(letters, false, true))
+            break
           }
-          textStart = -1
-          if (textClip) {
-            s.clip = { shape: textClip.fill(room), parent: s.clip }
-            textClip = undefined
+          case 'sh': {
+            if (!shown) break
+            await detail(
+              async () => {
+                const value = resource(file, resources, 'Shading', a)
+                if (!value) bad()
+                const { shading } = await import('./shade.ts')
+                const [layer, damage] = await file.damages(() =>
+                  shading(file, resources, value, m, false, room),
+                )
+                for (const why of damage) note(why, extent(s.clip))
+                add(
+                  s,
+                  rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
+                  false,
+                  undefined,
+                  layer,
+                )
+              },
+              () => warn('Shading skipped. Check the gradient.'),
+            )
+            break
           }
-          break
-        case 'Tc':
-          s.char = numeric(a)
-          break
-        case 'Tw':
-          s.word = numeric(a)
-          break
-        case 'Tz':
-          s.horizontal = numeric(a) / 100
-          break
-        case 'TL':
-          s.leading = numeric(a)
-          break
-        case 'Tr':
-          s.mode = integer(a)
-          if (s.mode > 7) bad()
-          break
-        case 'Ts':
-          s.rise = numeric(a)
-          break
-        case 'Tf':
-          s.font = undefined
-          await detail(
-            async () => {
-              s.font = await font(resource(file, resources, 'Font', a))
-            },
-            () => warn('Damaged font skipped'),
-          )
-          s.size = numeric(b)
-          break
-        case 'Tm':
-          tm = line = multiply(identity, file.nums(args, 6))
-          break
-        case 'Td':
-        case 'TD':
-          if (op === 'TD') s.leading = -numeric(b)
-          next(numeric(a), numeric(b))
-          break
-        case 'T*':
-          next(0, -s.leading)
-          break
-        case 'Tj':
-          await show(a)
-          break
-        case "'":
-          next(0, -s.leading)
-          await show(a)
-          break
-        case '"':
-          s.word = numeric(a)
-          s.char = numeric(b)
-          next(0, -s.leading)
-          await show(args[2])
-          break
-        case 'TJ':
-          for (const item of list(a)) {
-            if (typeof item === 'number') advance((-item * s.size) / 1000)
-            else await show(item)
+          case 'BI':
+          case 'Do': {
+            let label = 'External object'
+            await detail(
+              async () => {
+                const obj =
+                  op === 'BI'
+                    ? code
+                      ? (stream(code[pos++]) ?? bad())
+                      : inline(lex, file)
+                    : (stream(resource(file, resources, 'XObject', a)) ?? bad())
+                if (!shown || !visible(obj.dict.get('OC'))) return
+                const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
+                label = kind ?? label
+                if (kind === 'Form') await form(obj, s, resources, depth)
+                else if (kind === 'Image') {
+                  if (!text) await image(obj, s, resources)
+                } else warn('Unknown external object skipped')
+              },
+              () => warn(`${label} skipped. Check the original PDF.`),
+            )
+            break
           }
-          break
-        case 'BMC':
-        case 'BDC':
-          bound(marked.length < 1024)
-          marked.push(shown)
-          if (op === 'BDC' && name(a) === 'OC')
-            shown = shown && visible(name(b) ? resource(file, resources, 'Properties', b) : b)
-          break
-        case 'EMC':
-          shown = marked.pop() ?? bad()
-          break
-        case 'ri':
-        case 'BX':
-        case 'EX':
-        case 'DP':
-        case 'MP':
-        case 'd0':
-          break
-        case 'd1':
-          stencil = true
-          s.stroke = s.fill
-          break
-        default:
-          if (shown) warn(`Unknown PDF operator ${op} skipped`)
+          case 'BT':
+            knockout = false
+            textStart = marks.length
+            tm = line = identity
+            break
+          case 'ET':
+            // A transparent text object normally knocks out earlier letters where they overlap.
+            if (knockout && textStart >= 0) await knock(textStart)
+            textStart = -1
+            if (textClip) {
+              s.clip = { shape: textClip.fill(room), parent: s.clip }
+              textClip = undefined
+            }
+            break
+          case 'Tc':
+            s.char = numeric(a)
+            break
+          case 'Tw':
+            s.word = numeric(a)
+            break
+          case 'Tz':
+            s.horizontal = numeric(a) / 100
+            break
+          case 'TL':
+            s.leading = numeric(a)
+            break
+          case 'Tr':
+            s.mode = integer(a)
+            if (s.mode > 7) bad()
+            break
+          case 'Ts':
+            s.rise = numeric(a)
+            break
+          case 'Tf':
+            s.font = undefined
+            await detail(
+              async () => {
+                s.font = await font(resource(file, resources, 'Font', a))
+              },
+              () => warn('Damaged font skipped'),
+            )
+            s.size = numeric(b)
+            break
+          case 'Tm':
+            tm = line = multiply(identity, file.nums(args, 6))
+            break
+          case 'Td':
+          case 'TD':
+            if (op === 'TD') s.leading = -numeric(b)
+            next(numeric(a), numeric(b))
+            break
+          case 'T*':
+            next(0, -s.leading)
+            break
+          case 'Tj':
+            await show(a)
+            break
+          case "'":
+            next(0, -s.leading)
+            await show(a)
+            break
+          case '"':
+            s.word = numeric(a)
+            s.char = numeric(b)
+            next(0, -s.leading)
+            await show(args[2])
+            break
+          case 'TJ':
+            for (const item of list(a)) {
+              if (typeof item === 'number') advance((-item * s.size) / 1000)
+              else await show(item)
+            }
+            break
+          case 'BMC':
+          case 'BDC':
+            bound(marked.length < 1024)
+            marked.push(shown)
+            if (op === 'BDC' && name(a) === 'OC')
+              shown = shown && visible(name(b) ? resource(file, resources, 'Properties', b) : b)
+            break
+          case 'EMC':
+            if (!marked.length) warn('Incomplete PDF content. Check the page.')
+            shown = marked.pop() ?? shown
+            break
+          case 'ri':
+          case 'BX':
+          case 'EX':
+          case 'DP':
+          case 'MP':
+          case 'd0':
+            break
+          case 'd1':
+            stencil = true
+            s.stroke = s.fill
+            break
+          default:
+            if (shown) warn(`Unknown PDF operator ${op} skipped`)
+        }
+      } catch (error) {
+        // Viewers pass over a command with wrong values and go on with the next one.
+        // A damaged form is left out as a whole. Without a layer or a mask, hidden parts could show.
+        if (damaged || depth || op === 'BDC' || op === 'gs' || !isDamage(error)) throw error
+        failed ??= error
+        // The command can fail inside a mask or a tile, which has its own list.
+        marks = before
+        region = area
+        let i = 0
+        for (const obj of active) if (++i > open) active.delete(obj)
+        warn('Incomplete PDF content. Check the page.')
       }
       clear()
     }
@@ -967,15 +1012,15 @@ export async function program(
     for (const obj of sources) active.delete(obj)
   }
   const contents = file.get(node.get('Contents'))
-  if (contents)
-    await run(
-      (Array.isArray(contents) ? contents : [contents]).map(
-        (item) => stream(file.get(item)) ?? bad(),
-      ),
-      res,
-      initial(matrix),
-      0,
+  if (contents) {
+    const parts = (Array.isArray(contents) ? contents : [contents]).map((item) =>
+      stream(file.get(item)),
     )
+    const found = parts.filter((part) => part !== undefined)
+    if (!found.length && parts.length) bad()
+    if (found.length < parts.length) note('Incomplete PDF content. Check the page.')
+    await run(found, res, initial(matrix), 0)
+  }
   // An empty page can be right, but not if it names contents that the file does not have.
   else if (node.get('Contents'))
     note('The contents of this page are missing in the file. Look for another copy.')
@@ -1021,7 +1066,7 @@ export async function program(
       },
     })
   }
-  if (failed && !marks.length) throw failed
+  if (failed && !(reader ? reader.letters.length : marks.length)) throw failed
   if (incomplete && !marks.length && !reader) throw damagedData()
   if (missing && !readable)
     throw unsupportedOperation(

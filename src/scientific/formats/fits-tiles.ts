@@ -141,7 +141,8 @@ const quantizationFor = (
   if (values.has('ZSCALE') || values.has('ZZERO'))
     throw unsupportedOperation('FITS header-wide tile scaling is unsupported')
   if (!fields.has('ZSCALE') && !fields.has('ZZERO')) {
-    if (fields.has('ZBLANK') || values.has('ZBLANK') || (mode !== undefined && mode !== 'NONE'))
+    // Astropy names a dither method in ZQUANTIZ even when it stores exact floating-point tiles.
+    if (fields.has('ZBLANK') || values.has('ZBLANK'))
       throw unsupportedOperation('FITS quantized tiles require ZSCALE and ZZERO')
     return undefined
   }
@@ -189,6 +190,7 @@ export const parseFitsTileLayout = (
     compression !== 'RICE_ONE' &&
     compression !== 'GZIP_1' &&
     compression !== 'GZIP_2' &&
+    compression !== 'NOCOMPRESS' &&
     compression !== 'HCOMPRESS_1' &&
     compression !== 'PLIO_1'
   )
@@ -397,15 +399,19 @@ const readTile = async (
     return layout.decoders.PLIO_1(payload, pixels, pixelBytes, signal)
   if (layout.decoders && compression === 'HCOMPRESS_1')
     return layout.decoders.HCOMPRESS_1(payload, width, height, pixelBytes, signal)
+  if (compression === 'NOCOMPRESS' && payload.length !== pixels * sampleBytes)
+    throw invalidInput('FITS tile without compression has the wrong length')
   const data = rice
     ? decodeFitsRice(payload, pixels, rice.bytePix, rice.blockSize)
-    : await decodeFitsGzip(
-        payload,
-        pixels * sampleBytes,
-        sampleBytes,
-        compression === 'GZIP_2',
-        signal,
-      )
+    : compression === 'NOCOMPRESS'
+      ? Uint8Array.from(payload)
+      : await decodeFitsGzip(
+          payload,
+          pixels * sampleBytes,
+          sampleBytes,
+          compression === 'GZIP_2',
+          signal,
+        )
   if (quantization) return restoreFloating(data, pixelBytes, tile, scale, zero, blank, quantization)
   return rice && rice.bytePix !== pixelBytes ? narrowRice(data, pixelBytes) : data
 }

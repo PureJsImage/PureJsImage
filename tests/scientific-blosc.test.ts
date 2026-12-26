@@ -88,17 +88,6 @@ describe('Blosc scientific compression', () => {
     await expect(decodeBlosc(encoded, { maxOutputBytes: 256 })).resolves.toEqual(expected)
   })
 
-  it('rejects bitshuffle blocks that are not aligned to their element size', async () => {
-    const encoded = fromHex(
-      '02019404000100000001000041000000140000002900000028b52ffd600000fd0000400000aacc00ffffff0ba0a0f801b003f321a2235156840e0f779b6597cf0e',
-    )
-    encoded[3] = 3
-
-    await expect(decodeBlosc(encoded, { maxOutputBytes: 256 })).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-    })
-  })
-
   it('unshuffles each block independently across a multi-block byte-shuffle buffer', async () => {
     const expected = Uint8Array.from({ length: 64 }, (_, index) => (index * 29 + 7) & 255)
     const encoded = rawBlosc(expected, { blockBytes: 16, elementBytes: 2, flags: 0x01 })

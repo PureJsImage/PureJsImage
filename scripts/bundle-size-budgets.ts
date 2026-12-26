@@ -84,7 +84,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-22, owner approved: raised by 4,000 bytes for resize, sinks, short root functions
   // and JPEG XL metadata. The single file includes the metadata code loaded on demand.
   // Owner approved for find, compare and read: raised by 2,000 bytes for the growth of the core.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 724_000 },
+  // 2026-12-25, owner approved: raised by 4,000 bytes for the full Brotli decoder and the
+  // work limits for hostile files.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 728_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -236,7 +238,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // which brings the JPEG XL decoder.
   // 2026-12-24, owner approved: raised by 12,000 bytes for color, palettes and windows of DICOM
   // files, and the TIFF changes above.
-  'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_368_000 },
+  // 2026-12-25, owner approved: raised by 4,000 bytes for the JPEG XL changes above.
+  'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_372_000 },
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
   // The single-file measurement build includes the lazy ENVI reader, pair

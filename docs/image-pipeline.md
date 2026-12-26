@@ -697,6 +697,11 @@ For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other
 and `exclusion`. Use `add` for a sum capped at 255 per channel. These modes work with encoded images, raw overlays and text.
 They blend overlapping colors in encoded byte space. Masks change alpha only.
 
+A grayscale photo becomes RGB when you draw on it with `composite()` or `text()`, so a red
+logo stays red. This is also what sharp does. It applies to gray and fully transparent overlays too.
+Call `grayscale()` after the last overlay to get one gray channel. A grayscale ICC profile does not
+fit RGB pixels, so PNG output with `keepIcc()` then fails with `INVALID_INPUT` until you do.
+
 ### Warp an image
 
 Import transforms from `purejsimage/geometry` in Node or a browser.
@@ -925,7 +930,8 @@ await (await images.open("input.jpg"))
 `size` is the em size in pixels, up to 4,096. `left` and `top` position the line box. Each overrides
 that axis of `gravity`, which defaults to `southeast`. Use `maxWidth` to wrap at spaces,
 `align` for left, center or right alignment, and `lineHeight` to set the distance between
-baselines in pixels. Long words can break between characters. The default color is black.
+baselines in pixels. Long words can break between characters. A tab counts
+as one space. The default color is black.
 Use `#RRGGBB` or `#RRGGBBAA` with an optional `opacity` from 0 to 1.
 
 For WOFF 1, use `await loadFontAsync(bytes)` from `purejsimage/text`. It also accepts
@@ -942,7 +948,8 @@ console.log(layout.width, layout.height, layout.lineCount, layout.boxWidth)
 The width measures the longest line. The box reserves 240 pixels for
 alignment. A glyph can extend outside its line box.
 
-Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
+Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. Gray rows
+become RGB, so the text keeps its color. The renderer
 clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
 
 Use `fontStack([primary, fallback])` from `purejsimage/text`

@@ -117,6 +117,7 @@ const pngRuntimeBinding = {
 
 export const pngCodec: ImageCodec = {
   [sourceFacts]: {
+    grayNumbers: true,
     decodedBytes(metadata, header) {
       // The validated IHDR distinguishes stored alpha from tRNS. Allow a filter byte per
       // scanline, including up to four passes through a single row in Adam7.

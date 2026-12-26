@@ -72,6 +72,10 @@ is decoded. Each segment is limited to 16,777,216 pixels and charged 16 bytes pe
 against the decoded byte limit before opening its codestream. LERC2 accepts an additional Zstandard wrapper
 (LercParameters value 2) with a separate bound on the decompressed blob.
 
+A sparse map file leaves out tiles or strips, with offset 0 and size 0. They are filled with
+the GDAL nodata value, or with 0 when the file names none. This applies to files with GeoTIFF or
+GDAL tags. In any other TIFF, a missing segment is an error.
+
 The small maps in \`tests/fixtures/geo-compression\` test segment selection independently
 of COG layout. To reproduce them, make a 35 by 21 unsigned 16-bit grid with values
 \`17 + 257*x + 1297*y + x*y\` at zero-based indices. Set EPSG:32610, upper left corner

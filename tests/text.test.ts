@@ -6,8 +6,8 @@ import { pngCodec } from '../src/codec-entries/png.ts'
 import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, ImageError, type TextOptions } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
-import { blendMode } from '../src/rgba.ts'
 import { prepareText } from '../src/pipeline.ts'
+import { blendMode } from '../src/rgba.ts'
 import { loadFont, loadFontAsync, measureText, type TextFont } from '../src/text/index.ts'
 import {
   attachedComposite,
@@ -70,6 +70,16 @@ describe('measureText', () => {
       height: 16,
       lineCount: 1,
     })
+  })
+
+  it('treats a tab as a space and gives invisible characters no box', () => {
+    expect(measureText('A\tAB', { ...style, maxWidth: 19 })).toEqual(
+      measureText('A AB', { ...style, maxWidth: 19 }),
+    )
+    expect(measureText('A\tB', style)).toEqual(measureText('A B', style))
+    expect(measureText('A\u200bB\ufe0f', style)).toEqual(measureText('AB', style))
+    // A visible character that the font lacks still shows its box.
+    expect(measureText('A\u4e00B', style).width).toBeGreaterThan(measureText('AB', style).width)
   })
 
   it('counts blank lines, spacing and Unicode code points independent of paint', () => {
@@ -254,7 +264,7 @@ describe('TrueType text in the image pipeline', () => {
     const png = readPng(
       await raw.convertPixelFormat({ format: 'gray8' }).text('A', opts).png().toUint8Array(),
     )
-    expect(pixel(png, 1, 1)).toEqual([54, 54, 54, 255])
+    expect(pixel(png, 1, 1)).toEqual([255, 0, 0, 255])
   })
 
   it('integrates diagonal pixel coverage and blends straight source-over alpha', async () => {
@@ -356,7 +366,7 @@ describe('TrueType text in the image pipeline', () => {
     }
   })
 
-  it('shares Node and browser pixels, converts RGB text to gray and preserves operation order', async () => {
+  it('shares Node and browser pixels, draws color text on gray and preserves operation order', async () => {
     const bytes = base(32, 32, [60, 60, 60, 255])
     const node = await images.open(bytes)
     const browser = await browserLibrary([pngCodec]).open(new Blob([Uint8Array.from(bytes)]))
@@ -369,7 +379,7 @@ describe('TrueType text in the image pipeline', () => {
       .png()
       .toUint8Array()
     expect(readPng(browserBytes).data).toEqual(readPng(png).data)
-    expect(pixel(readPng(png), 7, 4)).toEqual([54, 54, 54, 255])
+    expect(pixel(readPng(png), 7, 4)).toEqual([255, 0, 0, 255])
     const early = readPng(await node.text('A', options).resize({ width: 16 }).png().toUint8Array())
     expect(pixel(early, 7, 4)).toEqual([60, 60, 60, 255])
     const plan = await explainImage(node.text('A', options).png())

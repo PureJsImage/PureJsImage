@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { DecodeCounter, RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
@@ -9,6 +9,7 @@ import {
   MemorySource,
   readExactly,
 } from '../source.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 import { decodeBlosc } from './blosc.ts'
 import { crc32c } from './crc32c.ts'
 
@@ -957,53 +958,6 @@ const swapEndian = (input: Uint8Array, sampleBytes: number): Uint8Array => {
   return output
 }
 
-const concatBytes = (chunks: readonly Uint8Array[], total: number): Uint8Array => {
-  const only = chunks.length === 1 ? chunks[0] : undefined
-  if (only !== undefined) return only
-  const output = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return output
-}
-
-const decodeStreamCompression = async (
-  encoded: Uint8Array,
-  maximumBytes: number,
-  format: 'gzip' | 'deflate',
-  signal?: AbortSignal,
-): Promise<Uint8Array> => {
-  if (typeof DecompressionStream !== 'function') {
-    throw unsupportedOperation(
-      `Zarr ${format} requires the ${format} DecompressionStream primitive`,
-    )
-  }
-  const chunks: Uint8Array[] = []
-  let outputBytes = 0
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-  try {
-    const stream = new Blob([encoded.slice()]).stream().pipeThrough(new DecompressionStream(format))
-    reader = stream.getReader()
-    while (true) {
-      throwIfAborted(signal)
-      const result = await reader.read()
-      if (result.done) break
-      if (result.value.byteLength > maximumBytes - outputBytes) {
-        await reader.cancel()
-        throw limitExceeded(`Zarr gzip output exceeds ${maximumBytes} bytes`)
-      }
-      chunks.push(result.value)
-      outputBytes += result.value.byteLength
-    }
-  } catch (error) {
-    if (error instanceof ImageError) throw error
-    throw invalidInput(`Zarr ${format} stream is invalid`)
-  }
-  return concatBytes(chunks, outputBytes)
-}
-
 const unshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => {
   if (elementBytes <= 1) return encoded
   if (encoded.byteLength % elementBytes !== 0) {
@@ -1115,14 +1069,21 @@ const decodeBytesCodecs = async (
     const codec = codecs[index]
     if (codec === undefined) continue
     if (codec.name === 'gzip') {
-      current = await decodeStreamCompression(current, limits.maxDecodedChunkBytes, 'gzip', signal)
+      current = await inflateBytes(
+        current,
+        'gzip',
+        limits.maxDecodedChunkBytes,
+        'Zarr gzip',
+        signal,
+      )
       continue
     }
     if (codec.name === 'zlib') {
-      current = await decodeStreamCompression(
+      current = await inflateBytes(
         current,
-        limits.maxDecodedChunkBytes,
         'deflate',
+        limits.maxDecodedChunkBytes,
+        'Zarr deflate',
         signal,
       )
       continue

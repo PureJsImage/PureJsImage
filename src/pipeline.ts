@@ -1147,6 +1147,12 @@ const translucent = (background?: Background) =>
 export const rotationPixelFormat = (format: PixelFormat, background?: Background) =>
   format === 'rgba8' || translucent(background) ? 'rgba8' : 'rgb8'
 
+const isDrawing = ({ type }: PipelineOperation) => type === 'composite' || type === 'text'
+
+// Overlays, shapes and text may bring color, so grayscale expands first.
+export const drawingPixelFormat = (operation: PipelineOperation, format: PixelFormat) =>
+  format === 'gray8' && isDrawing(operation) ? 'rgb8' : format
+
 // These decoders emit RGBA even for opaque inputs. An explicit channel
 // conversion takes precedence over the decoder's layout.
 const decodesRgba = (format: string, channels?: number) =>
@@ -1179,6 +1185,11 @@ export const planMetadata = (
     if ('requiresAlpha' in operation && operation.requiresAlpha) {
       metadata.hasAlpha = true
       metadata.channels = 4
+    }
+    if (isDrawing(operation)) {
+      if (metadata.channels === 1) metadata.channels = 3
+      if (metadata.colorSpace === 'gray') metadata.colorSpace = 'rgb'
+      continue
     }
     if (type === 'window' || type === 'to8Bit') {
       metadata.bitDepth = 8

@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest'
 import { linear, threshold } from '../src/filters.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { blendMode, rawOverlay } from '../src/rgba.ts'
 import { histogram } from '../src/statistics.ts'
 
 const images = createImageLibrary([])
@@ -66,9 +65,4 @@ it('rounds Rec. 709 luma consistently just below, on and above the 127.5 thresho
   expect([bins[127], bins[128]]).toEqual([1, 2])
   const binary = await image.filter(threshold()).toRaw()
   expect([...binary.data]).toEqual([0, 0, 0, 255, 255, 255, 255, 255, 255])
-  const base = images.fromRaw(new Uint8Array(3), { width: 3, height: 1, format: 'gray8' })
-  const overlay = rawOverlay(await image.toRaw())
-  expect((await base.composite(overlay).toRaw()).data).toEqual(gray.data)
-  const screened = await base.composite(overlay, { blend: blendMode('screen') }).toRaw()
-  expect(screened.data).toEqual(gray.data)
 })

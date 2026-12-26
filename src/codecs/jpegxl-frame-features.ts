@@ -1,3 +1,4 @@
+import { limitExceeded } from '../errors.ts'
 import {
   JpegXlBitReader,
   JpegXlEntropySymbolReader,
@@ -39,6 +40,10 @@ export interface JpegXlFrameFeatures {
   readonly endingBitPosition: number
 }
 
+// A placement or spline can cost no bits, so a few dozen bytes could ask for millions of them.
+const maximumPatchPlacements = 2 ** 19
+const maximumSplines = 2 ** 14
+
 const unpackSigned = (encoded: number): number =>
   (encoded & 1) === 0 ? encoded / 2 : -(encoded + 1) / 2
 
@@ -58,6 +63,9 @@ export const readJpegXlFrameFeatures = (
       frameWidth > 0 && frameHeight > 0
         ? 4 * (1_024 + Math.floor((frameWidth * frameHeight) / 4))
         : 1_048_576
+    // Every placement can cover the whole frame. Real patches are small and rarely overlap.
+    const maximumPatchSamples = 8 * frameWidth * frameHeight + 2 ** 22
+    let patchSamples = 0
     const symbols = new JpegXlEntropySymbolReader(code, Math.max(1, maximumPatches * 8))
     const referencePatchCount = symbols.readHybridUint(0, reader)
     if (referencePatchCount > 1_024 + Math.floor((frameWidth * frameHeight) / 4)) {
@@ -72,6 +80,13 @@ export const readJpegXlFrameFeatures = (
       const placementCount = symbols.readHybridUint(7, reader) + 1
       if (referenceId > 3 || placementCount > maximumPatches - patches.length) {
         throw invalidJpegXlInput('patch dictionary extent is invalid')
+      }
+      patchSamples += width * height * placementCount
+      if (
+        patchSamples > maximumPatchSamples ||
+        placementCount > maximumPatchPlacements - patches.length
+      ) {
+        throw limitExceeded('JPEG XL patches cover too much of the frame')
       }
       let x = 0
       let y = 0
@@ -137,6 +152,7 @@ export const readJpegXlFrameFeatures = (
     if (splineCount > maximumControlPoints) {
       throw invalidJpegXlInput('spline count exceeds the frame limit')
     }
+    if (splineCount > maximumSplines) throw limitExceeded('JPEG XL frame has too many splines')
     const starts: [number, number][] = []
     let previousX = 0
     let previousY = 0

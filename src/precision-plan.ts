@@ -3,6 +3,7 @@ import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, isConvertiblePixelFormat } from './convert.ts'
 import { unsupportedOperation } from './errors.ts'
 import {
+  drawingPixelFormat,
   isMetadataOperation,
   isRowFilter,
   normalizedRotation,
@@ -194,11 +195,14 @@ export const describePrecisionExecution = (options: {
       continue
     }
     checkTransformPixelFormat(operation, format)
+    const inputFormat = format
+    const inputSemantics = semantics
     if (
       type === 'warp' ||
       isRowFilter(operation) ||
       (type === 'convertPixelFormat' && operation.byteAlpha)
     ) {
+      format = drawingPixelFormat(operation, format)
       if ('checkFormat' in operation) operation.checkFormat?.(format)
       if (semantics?.alpha === 'premultiplied') {
         throw unsupportedOperation(`${type} requires straight alpha`)
@@ -206,11 +210,13 @@ export const describePrecisionExecution = (options: {
       if (sampleDepths?.some((depth) => depth !== 8)) {
         throw unsupportedOperation(`${type} requires full-range 8-bit channels`)
       }
+      if (format !== inputFormat) {
+        semantics = convertedPixelColorSemantics(semantics, format)
+        sampleDepths = undefined
+      }
     }
     const inputWidth = width
     const inputHeight = height
-    const inputFormat = format
-    const inputSemantics = semantics
     if (type === 'warp') {
       ;({ width, height } = warpSize(operation.warp, width, height))
     } else if (type === 'crop') {

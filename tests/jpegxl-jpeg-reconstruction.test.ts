@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { brotliCompressSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import manifest from '../benchmark/jpegxl/jpeg-reconstruction-manifest.json' with { type: 'json' }
 import { encodeBrotli, encodeUncompressedBrotli } from '../src/codecs/brotli.ts'
@@ -699,8 +700,8 @@ describe('JPEG XL JPEG reconstruction metadata', () => {
       fixture.subarray(end),
     )
     expect(sha256(await reconstructJpegFromJpegXl(compressed))).toBe(primaryEntry.sourceSha256)
-    // A single-block Brotli stream that requests a literal context mode.
-    const unsupported = Uint8Array.of(0x1b, 0x33, 0, 0, 4)
+    // Common words are references into a list that the package does not carry.
+    const unsupported = brotliCompressSync(Buffer.from('the government of the United States'))
     new DataView(header.buffer).setUint32(0, 12 + unsupported.length)
     await expect(
       reconstructJpegFromJpegXl(
@@ -709,7 +710,7 @@ describe('JPEG XL JPEG reconstruction metadata', () => {
     ).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
       message: expect.stringContaining(
-        'Cannot decompress JPEG XL Exif metadata. Brotli literal context modes',
+        'Cannot decompress JPEG XL Exif metadata. Brotli streams that use the built-in word list',
       ),
     })
   })

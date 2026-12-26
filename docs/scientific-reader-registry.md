@@ -676,7 +676,7 @@ Plates and wells in 0.6 are unsupported.
 For versions 0.4 and 0.5, the following mappings also apply.
 Sibling `labels/` groups, plate/well fields, and `bioformats2raw.layout` series become additional
 datasets. The reader fetches only intersecting chunks, including Blosc 1 LZ4/zlib/zstd payloads
-with byte shuffle or 8-element-aligned bitshuffle, and rejects BloscLZ, Snappy, malformed bitshuffle,
+with byte shuffle or bitshuffle, and rejects BloscLZ, Snappy, malformed blocks,
 tables and multi-root ZIPs. See [supported codecs and stores](scientific-ome-zarr.md).
 
 This reader and the [virtual store](#use-a-regular-grid-in-a-zarr-viewer) are read-only.

@@ -8,6 +8,7 @@ import {
 } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
+import { drainStream } from '../../stream-inflate.ts'
 
 const maxArrayBytes = 0xffff_ffff
 // Whole-file gzip has no tile index. Feed bounded compressed ranges to the
@@ -54,22 +55,21 @@ export const openPagedGzip = async (
     },
   })
   try {
-    await compressed.pipeThrough(inflater).pipeTo(
-      new WritableStream<Uint8Array>({
-        write(chunk) {
-          if (size + chunk.length > maximum)
-            throw limitExceeded(`${format} gzip exceeds maxDecodedBytes`)
-          for (let i = 0; i < chunk.length; ) {
-            const start = size % pageSize
-            if (start === 0) pages.push(new Uint8Array(Math.min(maximum - size, pageSize)))
-            const count = Math.min(pageSize - start, chunk.length - i)
-            pages[pages.length - 1]?.set(chunk.subarray(i, i + count), start)
-            i += count
-            size += count
-          }
-        },
-      }),
-      options,
+    await drainStream(
+      compressed.pipeThrough(inflater),
+      (chunk) => {
+        if (size + chunk.length > maximum)
+          throw limitExceeded(`${format} gzip exceeds maxDecodedBytes`)
+        for (let i = 0; i < chunk.length; ) {
+          const start = size % pageSize
+          if (start === 0) pages.push(new Uint8Array(Math.min(maximum - size, pageSize)))
+          const count = Math.min(pageSize - start, chunk.length - i)
+          pages[pages.length - 1]?.set(chunk.subarray(i, i + count), start)
+          i += count
+          size += count
+        }
+      },
+      signal,
     )
   } catch (error) {
     throwIfAborted(signal)

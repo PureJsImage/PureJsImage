@@ -314,8 +314,12 @@ const lexicalScalar = (value: unknown, label: string): string | undefined => {
   return value
 }
 
-const closeNumber = (left: number, right: number): boolean =>
-  Math.abs(left - right) <= 1e-5 * Math.max(1, Math.abs(left), Math.abs(right))
+// Pixel 10 photos write ISO fractions in steps of 1/4096 next to unrounded XMP decimals.
+const representationTolerance = 1 / 4096
+
+/** Whether ISO and XMP values are the same gain-map parameter, allowing for ISO rounding. */
+export const sameGainMapParameter = (iso: number, xmp: number): boolean =>
+  Math.abs(iso - xmp) <= representationTolerance
 
 const validateLexicalValues = (
   lexical: GainMapUltraHdrLexicalMetadata,
@@ -336,16 +340,20 @@ const validateLexicalValues = (
     for (let channel = 0; channel < 3; channel += 1) {
       const item = source.length === 1 ? source[0] : source[channel]
       const target = values[field][channel]
-      if (item === undefined || target === undefined || !closeNumber(Number(item), target)) {
+      if (
+        item === undefined ||
+        target === undefined ||
+        !sameGainMapParameter(target, Number(item))
+      ) {
         throw invalidInput(`ultraHdrLexical.${field} conflicts with normalized metadata`)
       }
     }
   }
   if (
     (lexical.capacityMinimum !== undefined &&
-      !closeNumber(Number(lexical.capacityMinimum), values.capacityMinimum)) ||
+      !sameGainMapParameter(values.capacityMinimum, Number(lexical.capacityMinimum))) ||
     (lexical.capacityMaximum !== undefined &&
-      !closeNumber(Number(lexical.capacityMaximum), values.capacityMaximum))
+      !sameGainMapParameter(values.capacityMaximum, Number(lexical.capacityMaximum)))
   ) {
     throw invalidInput('ultraHdrLexical capacity conflicts with normalized metadata')
   }

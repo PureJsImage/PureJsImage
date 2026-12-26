@@ -90,10 +90,11 @@ export const readChunkHeader = async (source: ImageSource, offset: number): Prom
   return { type, typeBytes, dataOffset: offset + 8, length, end }
 }
 
+/** Returns false for damaged metadata, which the caller skips. Other damaged chunks throw. */
 export const validateChunkCrc = async (
   source: ImageSource,
   { type, typeBytes, dataOffset, length }: PngChunk,
-): Promise<void> => {
+): Promise<boolean> => {
   let crc = updateCrc32(0xffffffff, typeBytes)
   let position = 0
   while (position < length) {
@@ -106,8 +107,10 @@ export const validateChunkCrc = async (
     position += data.byteLength
   }
   const expected = uint32BigEndian(await readExactly(source, dataOffset + length, 4), 0)
-  if ((crc ^ 0xffffffff) >>> 0 !== expected)
-    throw invalidInput(`PNG ${type} checksum does not match its data`)
+  if ((crc ^ 0xffffffff) >>> 0 === expected) return true
+  // Transparency and frame data are optional chunks too, but damage in them changes the image.
+  if ((typeBytes[0] ?? 0) & 0x20 && type !== 'tRNS' && type !== 'fdAT') return false
+  throw invalidInput(`PNG ${type} checksum does not match its data`)
 }
 
 export const checkUnknownChunk = ({ type, typeBytes }: PngChunk): void => {
@@ -142,12 +145,12 @@ const checkTrailingChunks = async (
     if (type === 'fcTL' || type === 'fdAT') throw invalidInput(`PNG ${type} chunk is invalid`)
     if (beforeImageData.has(type)) throw invalidInput(`PNG ${type} must precede the image data`)
     budget.addOther()
-    await validateChunkCrc(source, chunk)
+    const intact = await validateChunkCrc(source, chunk)
     if (type === 'IEND') {
       if (chunk.length !== 0) throw invalidInput('PNG IEND chunk is invalid')
       return
     }
-    if (type === 'eXIf') {
+    if (intact && type === 'eXIf') {
       if (foundExif) throw invalidInput('PNG contains multiple eXIf chunks')
       foundExif = true
     } else checkUnknownChunk(chunk)

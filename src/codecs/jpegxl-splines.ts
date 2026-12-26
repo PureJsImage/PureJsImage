@@ -1,3 +1,4 @@
+import { limitExceeded } from '../errors.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 import type { JpegXlSpline } from './jpegxl-frame-features.ts'
 
@@ -180,6 +181,20 @@ const dequantizeSpline = (
   return Object.freeze({ controlPoints: Object.freeze(controlPoints), color, sigma })
 }
 
+// Evaluating one point of a curve costs about as much as drawing this many samples.
+const splinePointSamples = 64
+const splineControlPointSamples = 512
+
+const splineLength = (points: readonly SplinePoint[]): number => {
+  let length = 0
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1]
+    const to = points[index]
+    if (from && to) length += Math.hypot(to.x - from.x, to.y - from.y)
+  }
+  return length
+}
+
 export const applyJpegXlSplines = (
   planes: readonly Float32Array[],
   stride: number,
@@ -191,9 +206,20 @@ export const applyJpegXlSplines = (
 ): void => {
   const yToX = correlationRatio(colorCorrelation, 0)
   const yToB = correlationRatio(colorCorrelation, 2)
+  // Curves may run far outside the frame and be as wide as it, whatever the size of the file.
+  let remainingSamples = 8 * width * height + 2 ** 24
+  const charge = (samples: number): void => {
+    remainingSamples -= samples
+    if (!(remainingSamples >= 0)) {
+      throw limitExceeded('JPEG XL splines are too long or too wide for the frame')
+    }
+  }
   for (const encoded of splines) {
+    charge(splineControlPointSamples * (encoded.controlPointDeltas.length + 1))
     const spline = dequantizeSpline(encoded, quantizationAdjustment, yToX, yToB)
-    const points = equallySpacedSplinePoints(interpolateSplinePoints(spline.controlPoints))
+    const curve = interpolateSplinePoints(spline.controlPoints)
+    charge(splinePointSamples * splineLength(curve))
+    const points = equallySpacedSplinePoints(curve)
     if (points.length < 2) continue
     const arcLength = points.length - 2 + (points.at(-1)?.[1] ?? 0)
     if (arcLength <= 0) continue
@@ -215,6 +241,8 @@ export const applyJpegXlSplines = (
       const y1 = Math.min(height, Math.round(point[0].y + maximumDistance) + 1)
       const x0 = Math.max(0, Math.round(point[0].x - maximumDistance))
       const x1 = Math.min(width, Math.round(point[0].x + maximumDistance) + 1)
+      if (x1 <= x0 || y1 <= y0) continue
+      charge((x1 - x0) * (y1 - y0))
       for (let localY = y0; localY < y1; localY += 1) {
         const dy = localY - point[0].y
         for (let localX = x0; localX < x1; localX += 1) {

@@ -390,8 +390,9 @@ Exact JPEG recompression is a separate coefficient-domain API with byte-equality
 
 - [x] Locate bounded EXIF (`Exif`), XML (`xml `), JUMBF (`jumb`), and JPEG
   reconstruction (`jbrd`) boxes without parsing them during pixel decode
-- [x] Recognize Brotli-compressed metadata (`brob`) and skip it safely until a
-  bounded first-party Brotli decoder is available
+- [x] Skip Brotli-compressed metadata (`brob`) during pixel decode, and decode it
+  within a size limit when EXIF, XMP, or JPEG reconstruction data is requested.
+  Streams that refer to the built-in Brotli word list are rejected
 - [x] Expose metadata presence and byte sizes without returning unchecked box
   contents by default
 - [ ] Define explicit metadata preservation and stripping behavior for
@@ -627,6 +628,9 @@ JPEG XL v1.
   halos, frame crops, blend rectangles, and reference indexes before access
 - [ ] Bound compressed ICC and Brotli metadata expansion independently from
   pixel decode
+- [x] Bound the total area of patches, the length and width of splines, the average
+  Modular tree depth, and the pixels in hidden frames, so a file of a few hundred
+  bytes cannot keep the decoder busy for minutes
 - [ ] Reject unsupported extensions using their declared lengths without
   attempting best-effort entropy decode
 - [ ] Add fuzz targets for the bare codestream parser, container parser,

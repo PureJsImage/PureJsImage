@@ -867,7 +867,7 @@ try {
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="composite">composite(overlay, options?)</ApiMethod>
-              <p>Draws an encoded <code>Uint8Array</code> over an 8-bit gray, RGB, or straight-alpha RGBA base. The same registered codecs and input limits apply to the overlay. Only the visible overlay pixels are stored while the base rows stream. Each pixel uses one byte for gray, three for RGB, or four for RGBA. Blending uses encoded channel values. A gray base uses the overlay’s Rec. 709 luma.</p>
+              <p>Draws an encoded <code>Uint8Array</code> over an 8-bit gray, RGB, or straight-alpha RGBA base. The same registered codecs and input limits apply to the overlay. Only the visible overlay pixels are stored while the base rows stream. Each pixel uses one byte for gray, three for RGB, or four for RGBA. Blending uses encoded channel values. A gray base becomes RGB, so the overlay keeps its color. Call <code>grayscale()</code> afterwards for gray output.</p>
               <p><code>gravity</code> defaults to <code>southeast</code>. Choose center, north, south, east, west, northeast, northwest, southeast, or southwest. Integer <code>left</code> and <code>top</code> offsets override gravity on their respective axes. Negative offsets clip the overlay. An overlay entirely outside the base leaves the image unchanged.</p>
               <p><code>opacity</code> scales the overlay alpha from 0 to 1 (default 1). Both composite and sharpen operate on still images or a selected animation frame.</p>
               <p><a href="/guides/text-watermark/#run">Add a watermark with a translucent background</a></p>

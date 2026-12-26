@@ -53,8 +53,18 @@ export async function samples(
   // Allow zlib overhead on large incompressible images. Keep the old
   // limit for buffers created by filters that precede Flate.
   const max = file.filters(d).length > 1 ? 48 << 20 : Math.max(48 << 20, expected + (1 << 20))
-  const data = await file.data(source, 'rows', undefined, max)
-  if (!flate && data.length < expected) throw short()
+  let data = await file.data(source, 'rows', undefined, max)
+  /** The bytes of the picture before the damage. */
+  let known = Infinity
+  if (!flate && data.length < expected) {
+    if (!file.damage || !data.length) throw short()
+    bound(expected <= file.workingBytes)
+    known = data.length
+    file.damage(damageNote)
+    const full = new Uint8Array(expected).fill(255)
+    full.set(data)
+    data = full
+  }
   if (flate) file.budget.charge(expected)
   // Some writers pad an 8-bit soft mask to twice its declared size.
   // Keep ignoring extra samples within a bounded allowance.
@@ -70,8 +80,6 @@ export async function samples(
   let tail: Uint8Array = new Uint8Array()
 
   let broken = false
-  /** The bytes of the picture before the damage. */
-  let known = Infinity
   function damaged(error: unknown) {
     if (!file.damage || !isDamage(error)) throw error
     broken = true
@@ -93,7 +101,10 @@ export async function samples(
           chunk.buffer.transfer(0)
         const part = await chunks.next().catch(damaged)
         if (!part) break
-        if (part.done) throw short()
+        if (part.done) {
+          damaged(short())
+          break
+        }
         chunk = part.value
         at = 0
       }

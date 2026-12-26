@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { pngWithIcc, untaggedPng } from '../tests/helpers/jpegxl-untagged-input.ts'
+import { adobeRgbProfile } from '../tests/icc-fixtures.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const library: typeof import('../src/browser.ts')
@@ -26,6 +28,34 @@ test('rounds neutral colors and exact luma half steps consistently', async ({ pa
   expect(result.gray).toEqual([5, 128])
   expect(result.neutral).toEqual([5, 5, 5, 171, 128, 128, 128, 128])
   expect(result.binary).toEqual([0, 0, 0, 171, 255, 255, 255, 128])
+})
+
+test('reads sparse float16 TIFF and falls back from a damaged PNG tone curve', async ({ page }) => {
+  await loadBundles(page, { library: 'src/browser.ts', codecs: 'src/codec-entries/all.ts' })
+  // Two little-endian half floats. The only strip is missing and GDAL_NODATA is 1.
+  const sparse = Buffer.from(
+    'SUkqAAgAAAALAAABBAABAAAAAgAAAAEBBAABAAAAAQAAAAIBAwABAAAAEAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAAAAAABUBAwABAAAAAQAAABYBBAABAAAAAQAAABcBBAABAAAAAAAAAFMBAwABAAAAAwAAAIGkAgACAAAAMQAAAAAAAAA=',
+    'base64',
+  )
+  const profile = Buffer.from(adobeRgbProfile())
+  profile.writeUInt32BE(1000, profile.indexOf('curv') + 8)
+  const original = untaggedPng(2, 16, 3, 2)
+  const result = await page.evaluate(
+    async ({ tiff, bare, damaged }) => {
+      const images = library.createImageLibrary(codecs.allCodecs)
+      const pixels = async (input: number[]) => [
+        ...(await (await images.open(Uint8Array.from(input))).to8Bit().toRaw()).data,
+      ]
+      return {
+        sparse: await pixels(tiff),
+        bare: await pixels(bare),
+        damaged: await pixels(damaged),
+      }
+    },
+    { tiff: [...sparse], bare: [...original], damaged: [...pngWithIcc(original, profile)] },
+  )
+  expect(result.sparse).toEqual([255, 255])
+  expect(result.damaged).toEqual(result.bare)
 })
 
 test('uses source grayscale units across codecs before saving a thumbnail', async ({ page }) => {

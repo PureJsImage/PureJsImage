@@ -202,7 +202,7 @@ it('keeps later fields after a cyclic parent and a damaged appearance', async ()
       [
         '<</Subtype/Widget/Rect[20 20 40 40]/Parent 5 0 R>>',
         '<</Subtype/Text/Rect[40 40 60 60]/AP<</N 7 0 R>>>>',
-        streamObject('/BBox[0 0 1 1]', '0 0 1 1 re f Q'),
+        streamObject('/BBox[0 0 1 1]', '0 0 1 1 re f 0 cm'),
         '<</Subtype/Widget/FT/Tx/Rect[10 70 90 90]/V(OK)>>',
       ],
       '/Annots[5 0 R 6 0 R 8 0 R]',
@@ -216,7 +216,7 @@ it('keeps later fields after a cyclic parent and a damaged appearance', async ()
 it('uses the value after a damaged appearance', async () => {
   const p = await read(
     widget('/FT/Tx/V(Safe)/AP<</N 6 0 R>>', [
-      streamObject('/BBox[0 0 80 20]', '1 0 0 rg 0 0 80 20 re f Q'),
+      streamObject('/BBox[0 0 80 20]', '1 0 0 rg 0 0 80 20 re f 0 cm'),
     ]),
   )
   expect(p.words).toEqual(['Safe'])

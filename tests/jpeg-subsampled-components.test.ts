@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { createWasmJpegAcceleratorWithLoaders } from '../src/accelerators/wasm/jpeg.ts'
 import type { ImageCodec } from '../src/codec.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
-import { decodeBaselineJpegNative, parseBaselineJpeg } from '../src/codecs/jpeg-baseline.ts'
+import { decodeJpegNative, parseBaselineJpeg } from '../src/codecs/jpeg-baseline.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
@@ -148,6 +148,6 @@ it.each(['4:2:0', '4:2:2'] as const)(
     if (!jpeg) throw new Error('Expected a baseline JPEG')
     // Adobe files store inverted inks. libvips turns them around.
     const expected = (await readInks(input)).map((ink) => 255 - ink)
-    expectSamePicture(await decodeBaselineJpegNative(jpeg, whole), expected, 4)
+    expectSamePicture(await decodeJpegNative(jpeg, whole), expected, 4)
   },
 )

@@ -66,14 +66,14 @@ it('blends only the intersection, preserves hidden colors, and clips raw and PNG
   }
 })
 
-it('converts RGB to luma on gray bases and broadcasts gray on RGB bases', async () => {
+it('expands gray bases to RGB and broadcasts gray on RGB bases', async () => {
   const gray = images.fromRaw(Uint8Array.of(128), { width: 1, height: 1, format: 'gray8' })
   const rgb = images.fromRaw(Uint8Array.of(255, 0, 0), { width: 1, height: 1, format: 'rgb8' })
   expect([
     ...(
       await gray.composite(rawOverlay(await rgb.toRaw()), { blend: blendMode('multiply') }).toRaw()
     ).data,
-  ]).toEqual([27])
+  ]).toEqual([128, 0, 0])
   expect([
     ...(await rgb.composite(rawOverlay(await gray.toRaw()), { blend: blendMode('screen') }).toRaw())
       .data,

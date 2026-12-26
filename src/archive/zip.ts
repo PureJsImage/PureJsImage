@@ -4,6 +4,7 @@ import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../source.ts'
 import { readExactly } from '../source.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 
 const eocdSignature = 0x06054b50
 const zip64EocdSignature = 0x06064b50
@@ -217,44 +218,6 @@ const zip64Values = (
   }
 }
 
-const inflateRaw = async (
-  input: Uint8Array,
-  maximum: number,
-  signal?: AbortSignal,
-): Promise<Uint8Array<ArrayBuffer>> => {
-  throwIfAborted(signal)
-  if (typeof DecompressionStream !== 'function') {
-    throw unsupportedOperation('Deflate ZIP members require DecompressionStream')
-  }
-  const stream = new Blob([Uint8Array.from(input)])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'))
-  const reader = stream.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  for (;;) {
-    if (signal?.aborted === true) {
-      await reader.cancel(signal.reason)
-      throwIfAborted(signal)
-    }
-    const result = await reader.read()
-    if (result.done) break
-    total += result.value.byteLength
-    if (total > maximum) {
-      await reader.cancel()
-      throw limitExceeded(`ZIP decoded member exceeds ${maximum} bytes`)
-    }
-    chunks.push(result.value)
-  }
-  const output = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return output
-}
-
 class StoredEntrySource implements ImageSource {
   readonly size: number
   readonly #source: ImageSource
@@ -368,9 +331,11 @@ class ZipArchiveImplementation implements ZipArchive {
     const decoded =
       entry.compression === 'stored'
         ? Uint8Array.from(compressed)
-        : await inflateRaw(
+        : await inflateBytes(
             compressed,
+            'deflate-raw',
             Math.min(entry.uncompressedBytes, this.#limits.maxMemberBytes),
+            'ZIP member',
             options.signal,
           )
     if (decoded.byteLength !== entry.uncompressedBytes)

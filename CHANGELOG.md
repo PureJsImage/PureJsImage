@@ -4,6 +4,53 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
+  it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray
+  output. PNG output that keeps a grayscale profile with `keepIcc()` needs that call too.
+
+### Fixed
+
+- `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size
+  that is too small, and round their ISO 21496-1 gain values to 1/4096.
+- JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,
+  splines, hidden frames and Modular trees that ask for far more work than their frame size allows fail with
+  `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
+- JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the
+  built-in Brotli word list still fails with `UNSUPPORTED_OPERATION`.
+- Indexed TIFF files whose color map holds 8-bit values no longer decode to black.
+- TIFF files with JPEG-compressed CMYK open without an Adobe marker, use the ink values as TIFF defines them, and apply an
+  embedded CMYK profile.
+- TIFF files that store identical tiles once open. Tiles that overlap in part are still rejected.
+- PNG files open when only a metadata chunk has a bad checksum or the ICC profile is damaged. The damaged part is ignored.
+  Damaged pixels, transparency and animation chunks still fail, and so do files without an end marker.
+- Lossy WebP files that turn the loop filter off for the frame, but still list filter levels for segments, decode with the
+  right pixels.
+- JPEG XL files from libjxl open when a wide image has no samples left after its shared data, or when a patch ends in the
+  padding of the last block.
+- AVIF screenshots that use intra block copy in more than one tile decode instead of failing.
+- TGA files with 8-bit grayscale and 8-bit alpha open.
+- Stopping a compressed read early no longer ends the Node.js process with `Invalid state: Controller is already closed`.
+  It could happen on every path that uses `DecompressionStream`, such as ZIP-compressed PSD files, gzip files and size limits.
+- HDF5 datasets that can grow in a dimension other than the first, or that have more than 1,024 chunks, return the right
+  chunks. Before, some chunks were swapped or read as fill values.
+- Big-endian TIFF files with LERC compression no longer have swapped bytes.
+- Grayscale TIFF files with an embedded color profile, such as those Photoshop saves, open instead of failing. The profile sets
+  how bright the grays are. An RGB profile on a gray file is ignored, as in PNG files.
+- Sparse GeoTIFF files open. Missing tiles and strips hold the nodata value, or 0. TIFF files whose last strip is longer than
+  needed open too.
+- Blosc bitshuffle blocks whose size is not a multiple of eight elements decode, also in Zarr stores.
+- FITS tiles stored without compression open, and so do exact tiles whose header names a dither method. A file with only
+  unsupported images names the reason.
+- NRRD, MetaImage and NIfTI files with signed 64-bit integers open. MRC files open when their header statistics are not numbers.
+- Damaged Deflate data in ZIP members and Digital Surf files fails with `INVALID_INPUT` instead of an error from zlib.
+- PDF pages with a wrong command, an extra `Q`, text without a font or a picture that ends early draw the rest and add a note.
+- PDF files open when a page is listed twice or has no size, when the object table starts at 1, or when only attachments are
+  protected. Gray pictures with an RGB profile draw.
+- A transparent PDF line no longer mixes with the fill of the same command, as in many charts.
+- `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
+
 ## [0.31.0] - 2026-12-24
 
 ### Added
