@@ -164,8 +164,9 @@ export function labelsOf(
   const wide = heads.find((head) => head.right - head.left > own.right - own.left + grid.near)
   const isBeside = (box: Box) => !!wide && box.left > wide.left - grid.near
   // The words of "50 | 32 | Keyboard" name the row, and not its number.
-  const hasLetters = (box: Box) => /^\P{N}*\p{L}{2}/u.test(textIn(grid, box))
-  const words = names.some(hasLetters) ? -1 : rest.findIndex(hasLetters)
+  const hasLetters = (box: Box) =>
+    /^\P{N}*\p{L}{2}|^\d[\d.,]* ?(?:to|[-–]) ?[\d.,]+$/u.test(textIn(grid, box))
+  const words = /\p{L}{2}/u.test(textIn(grid, first)) ? -1 : rest.findIndex(hasLetters)
   let last = first
   for (const [i, box] of rest.entries()) {
     const cell = grid.cell(box)

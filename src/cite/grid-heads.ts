@@ -142,7 +142,6 @@ export function headsOf(
   const [name, ...others] = rowOf(grid, last)
   const isOpen =
     !!name && !grid.cell(name) && others.every((box) => grid.cell(box) && !isValue(box))
-  if (others.length < 2 && !isOpen) return none
   if (!isOpen && (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed))) return none
   const [corner] = columns
   if (corner && isValue(corner)) return { ...none, missing: true }
@@ -158,7 +157,7 @@ export function headsOf(
   const plain =
     /\d/u.test(textOf(own)) &&
     row.every(({ value, text }) => isYear(text) || (!value && !/\d/u.test(text)))
-  return { boxes: across(grid, own, boxes), missing: false, guess: !plain }
+  return { boxes: across(grid, own, boxes), missing: false, guess: !plain || others.length < 2 }
 }
 
 /**
