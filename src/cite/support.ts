@@ -49,6 +49,15 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
         cell.x >= end && rightOf(cell) <= own.x && cell.words.some((word) => sameLine(word, place)),
     )
     .sort((a, b) => a.x - b.x)[0]
+  const [name] = label
+  const isLed = cells.some(
+    (cell) =>
+      !!name &&
+      sameLine(cell, name) &&
+      !cell.words.some((word) => known.has(word)) &&
+      cell.x < name.x &&
+      name.x - rightOf(cell) < 3 * size,
+  )
   const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
   const found: readonly (readonly [boolean, string])[] = [
     [!drawn && !list, noLines],
@@ -57,6 +66,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
     [!title && !list, 'the table has no title'],
     [cells.some(isAbove), moreWords],
     [isNumber, 'the name of the row is a number'],
+    [list && isLed, 'other words stand right before the name'],
     [list && !!second?.value, 'another number stands between the name and the value'],
     [
       !!second &&
