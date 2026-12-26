@@ -311,6 +311,31 @@ it('says when names can stand beside a line that is in no table', async () => {
   ])
 })
 
+it('gives no name for the raised number of a footnote', async () => {
+  const words: Written[] = [
+    ...rows(
+      700,
+      [60, 240, 400],
+      [
+        ['Bird', 'Change', 'Count'],
+        ['Gray owl', 'Fewer nests', '41.5'],
+        ['Red kite', 'No change', '42.6'],
+        ['Barn owl', 'Fewer nests', '43.7'],
+      ],
+    ),
+    ['11', 64, 615, 6],
+    ['Miller and others.', 71, 612],
+    ['13', 244, 615, 6],
+    ['Baker and others.', 251, 612],
+    ['12', 64, 595, 6],
+    ['Smith and others.', 71, 592],
+    ['14', 244, 595, 6],
+    ['Potter and others.', 251, 592],
+  ]
+  expect(await named(sheet(words), '13')).toEqual(sure([], []))
+  expect((await named(sheet(words), '43.7')).row).toEqual(['Barn owl'])
+})
+
 describe('lists', () => {
   const contents = rows(
     700,

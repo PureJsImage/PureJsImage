@@ -1,5 +1,5 @@
 import type { Area } from '../engine/types.ts'
-import { rightOf } from './boxes.ts'
+import { bottomOf, rightOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
 import { holds } from './columns.ts'
 import type { Look } from './table.ts'
@@ -11,6 +11,21 @@ const ends = /[.!?。！？]["'”’)\]]*$/u
 /** "e.g.", "No." and initials do not end a sentence. */
 const short =
   /^(?:\p{L}|e\.g|i\.e|no|nos|fig|figs|eq|eqs|sec|ref|refs|vol|approx|ca|cf|vs|al|etc|mr|mrs|dr|prof|st)\.$/iu
+
+/** Whether a place is the small raised number that a footnote starts with. It is no value of a table. */
+export function isFootnoteMark({ lines, letters }: Look, place: Area) {
+  const words = lines
+    .flatMap(({ cells }) => cells)
+    .flatMap((cell) => (sameLine(cell, place) ? cell.words : []))
+    .sort((a, b) => a.x - b.x)
+  const at = words.findIndex((word) => Math.abs(word.x - place.x) < 1)
+  const [before, next, ...more] = [words[at - 1], ...words.slice(at + 1, at + 4)]
+  if (at < 0 || !next || (before && place.x - rightOf(before) < letters)) return false
+  const isRaised =
+    place.height < 0.8 * next.height && bottomOf(place) < bottomOf(next) - 0.15 * next.height
+  const isText = [next, ...more].filter(({ text }) => /\p{L}{3}/u.test(text)).length > 1
+  return isRaised && isText && next.x - rightOf(place) < 0.3 * letters
+}
 
 const mostName = 8
 
