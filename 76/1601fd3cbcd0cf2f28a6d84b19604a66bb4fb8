@@ -1,0 +1,19 @@
+tests/cite-command.test.ts
+  s_d04cdbf44574e3::t_6c55cd7fcc19d1 169,173-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "761601fd3cbcd0cf2f28a6d84b19604a66bb4fb8",
+  "prompts": {},
+  "sessions": {
+    "s_d04cdbf44574e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-aa582a86f4e2acf51",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
