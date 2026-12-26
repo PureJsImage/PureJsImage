@@ -38,8 +38,8 @@ export function compareValues(then: CitedValue, now: CitedValue) {
   )
   const text = (path: string) =>
     /sha256$/u.test(path) && before.has(path)
-      ? `"${path}" is another hash than this check finds.`
-      : `"${path}" is ${shown(before.get(path))} in the citation, and this file gives ${after.has(path) ? shown(after.get(path)) : 'none'}.`
+      ? `${quoted(path)} is another hash than this check finds.`
+      : `${quoted(path)} is ${shown(before.get(path))} in the citation, and this file gives ${after.has(path) ? shown(after.get(path)) : 'none'}.`
   // A citation without its unit says less than the file, and nothing wrong.
   const isWrong = (path: string) => before.has(path) && !isSource(path)
   return {

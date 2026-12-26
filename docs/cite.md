@@ -163,6 +163,7 @@ npx purejsimage cite raman.wdf --measure raman.json --point 2,1
 
 - A photo has several numbers for each pixel. Choose one with `component`.
 - When the file has no number there, `found` is `no`.
+- A statistic keeps the SHA-256 of its samples, row by row and little endian, for parts of up to 4 million pixels.
 - **Words of a PDF** get `value` too, when their number is certain. `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`
   and `±1.2` have no `value`, and a note says why. The unit must stand beside the number or in its heading.
 

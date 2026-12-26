@@ -1,4 +1,5 @@
 import { combineAbortSignals } from '../abort.ts'
+import { escaped } from '../cli/escaped.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { quoted } from './choose.ts'
@@ -14,6 +15,7 @@ export { recipeOf } from './recipe.ts'
 
 /** A calculation from a citation must end soon, whoever wrote it. */
 const mostSeconds = 60
+const mostMessage = 300
 /** Pixels on each side of a point, so that a reader sees where it is. */
 const around = 32
 
@@ -172,7 +174,9 @@ export async function calculateAgain(
     if (clock.aborted)
       return unsure(`The calculation of "value" takes longer than ${mostSeconds} seconds.`)
     if (!(error instanceof ImageError)) throw error
-    return unsure(`"value" could not be calculated again. ${error.message}`)
+    // The message can have words of the citation, so it stands in quotes that these cannot end.
+    const message = escaped(JSON.stringify(error.message.slice(0, mostMessage)))
+    return unsure(`"value" could not be calculated again: ${message}.`)
   }
   const { found, choice, notes, region = { x: 0, y: 0, ...size } } = now
   if ('why' in found) return { wrong: [`"value" is not there. ${found.why}`], doubts: [] }

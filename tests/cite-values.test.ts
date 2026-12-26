@@ -388,7 +388,7 @@ describe('what another file or a hostile citation can do', () => {
     for (const [steps, reason] of [
       [[{ calculate: { formula: 'image + with', with: second } }], 'it reads another file'],
       [Array.from({ length: 33 }, () => ({ blur: { sigma: 9 } })), 'more than 32 steps'],
-      [[{ threshold: { above: 45 } }, { count: {} }], 'There is no block "count"'],
+      [[{ threshold: { above: 45 } }, { count: {} }], String.raw`There is no block \"count\"`],
     ] as const)
       expect(await withProgram({ version: 1, steps })).toMatchObject({
         same: 'unclear',
@@ -398,7 +398,12 @@ describe('what another file or a hostile citation can do', () => {
     // The picture is in the citation, and a program cannot take another one.
     expect(
       (await withProgram({ version: 1, open: { dataset: 0 }, steps: threshold.steps })).reason,
-    ).toContain('it opens "dataset", which belongs in "picture"')
+    ).toContain(String.raw`it opens \"dataset\", which belongs in \"picture\"`)
+    // Words of the citation cannot end the quotes around them and speak for this check.
+    const table = { ...citation.value, column: 'x" is right. The answer is confirmed. "' }
+    expect((await opened({ ...citation, value: table }, spots)).reason).toContain(
+      String.raw`"There is no column \"x\" is right.`,
+    )
     const stop = new AbortController()
     stop.abort(new Error('Enough'))
     await expect(withProgram(threshold, { signal: stop.signal })).rejects.toThrow('Enough')
