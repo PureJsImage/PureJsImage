@@ -1,0 +1,33 @@
+benchmark/evidence/make/catalogs.ts
+  s_d4ca00bc3d30aa::t_433abc2d4f5c0a 1-509
+benchmark/evidence/make/data.py
+  s_d4ca00bc3d30aa::t_f1283025ed0cea 1-349
+benchmark/evidence/make/document.ts
+  s_d4ca00bc3d30aa::t_83afa41f6a75a1 1-276
+benchmark/evidence/make/draw.py
+  s_d4ca00bc3d30aa::t_97535345c63abc 1-68
+benchmark/evidence/make/photos.ts
+  s_d4ca00bc3d30aa::t_ff50fbe890add0 1-139
+benchmark/evidence/make/reports.ts
+  s_d4ca00bc3d30aa::t_0e0666731fb4f9 1-895
+benchmark/evidence/make/scan.py
+  s_d4ca00bc3d30aa::t_aca788e3d12ff6 1-45
+benchmark/evidence/truth.ts
+  s_d4ca00bc3d30aa::t_4df20998c605f6 1-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b3e823cbd46157f59733c368289297bf15815e80",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
