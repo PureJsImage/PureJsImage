@@ -7,7 +7,7 @@ import type { ThumbnailDecoder } from './jpeg-baseline.ts'
 export const decodeJpeg = async (
   source: ImageSource,
   limits: ImageLimits,
-  options: Readonly<DecoderOptions> = {},
+  options: Readonly<DecoderOptions> & { readonly pdfColorTransform?: 0 | 1 } = {},
   accelerations: readonly JpegAcceleration[] = [],
   thumbnail?: ThumbnailDecoder,
 ): Promise<ImageDecoder> => {

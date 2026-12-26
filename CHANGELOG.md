@@ -39,6 +39,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
+  browsers follow it. Before, a white picture became pink without an error.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
   photo was beside it on the other side, and strips of a scan could have light lines between them. `compare` reported changes
   between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.

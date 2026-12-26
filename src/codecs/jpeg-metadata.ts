@@ -18,6 +18,15 @@ export const isJpegExif = (segment: Uint8Array): boolean =>
   segment[4] === 0 &&
   segment[5] === 0
 
+/** Whether an APP0 segment is the header of a JFIF file. */
+export const isJfifSegment = (data: Uint8Array, start = 0, end = data.length): boolean =>
+  end - start >= 14 &&
+  data[start] === 0x4a &&
+  data[start + 1] === 0x46 &&
+  data[start + 2] === 0x49 &&
+  data[start + 3] === 0x46 &&
+  data[start + 4] === 0
+
 export type JpegExifColorSpace = 'srgb' | 'uncalibrated' | 'adobe-rgb' | 'other'
 
 export interface JpegExifRenderingMetadata {

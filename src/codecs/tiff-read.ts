@@ -3393,7 +3393,12 @@ const decodeJpegSegment = async (
     // TIFF's PhotometricInterpretation is authoritative for JPEG component semantics.
     encoded = jpegWithAdobeRgbTransform(encoded)
   }
-  const decoder = await decodeJpeg(new MemorySource(encoded), limits)
+  const rgb = description.photometric === photometricRgb
+  const decoder = await decodeJpeg(
+    new MemorySource(encoded),
+    limits,
+    rgb ? { pdfColorTransform: 0 } : {},
+  )
   return segmentPixels(decoder, description.segmentWidth, rows, 'TIFF JPEG segment')
 }
 

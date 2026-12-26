@@ -35,6 +35,7 @@ import {
   luminanceDcCounts,
   luminanceDcValues,
 } from './jpeg-huffman-tables.ts'
+import { isJfifSegment } from './jpeg-metadata.ts'
 import {
   finishRestartPadding,
   indexJpegEntropy,
@@ -488,9 +489,12 @@ const colorTransform = (
       return 'ycbcr'
     }
     if (adobeTransform === 1) return 'ycbcr'
+  jfif = false,
     throw invalidInput(`Adobe transform ${adobeTransform} is invalid for a three-component JPEG`)
   }
   if (nativeComponents) return 'components'
+    // JFIF allows only YCbCr. libjpeg and the browsers follow it when an Adobe segment says RGB.
+    if (jfif) return 'ycbcr'
   if (adobeTransform === 0) return 'cmyk'
   if (adobeTransform === 2) return 'ycck'
   if (adobeTransform === undefined) {
@@ -512,9 +516,10 @@ function sourceTransform(
     return 'components'
   }
   const fallback = n === 3 ? transform : pdf && n === 4 ? (transform ? 2 : 0) : undefined
-  return colorTransform(frame, adobe ?? fallback)
+  return colorTransform(frame, adobe ?? fallback, false, jfif && !pdf && transform === undefined)
 }
 
+  jfif: boolean,
 export interface JpegIccChunk {
   readonly sequence: number
   readonly count: number
@@ -613,6 +618,7 @@ export const parseBaselineJpeg = (
     if (offset >= data.byteLength) throw truncatedInput('JPEG marker is truncated')
     const marker = byte(data, offset)
     offset += 1
+  let jfif = false
     if (marker === 0xd9) throw invalidInput('JPEG ended before image data')
     if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd8))
       throw invalidInput('JPEG contains an unexpected standalone marker')
@@ -621,8 +627,10 @@ export const parseBaselineJpeg = (
 
     if (marker === 0xdb) parseQuantizationTables(data, start, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(data, start, end, dcTables, acTables)
-    else if (marker === 0xe0) motionJpeg ||= isAvi1Segment(data, start, end)
-    else if (marker === 0xe2) {
+    else if (marker === 0xe0) {
+      motionJpeg ||= isAvi1Segment(data, start, end)
+      jfif ||= isJfifSegment(data, start, end)
+    } else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(data, start, end)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
@@ -691,7 +699,7 @@ export const parseBaselineJpeg = (
           acTable,
         })
       }
-      const jpegColorTransform = colorTransform(frame, adobeTransform, nativeComponents)
+      const jpegColorTransform = colorTransform(frame, adobeTransform, nativeComponents, jfif)
       const iccTransform =
         applyIcc && jpegColorTransform !== 'components'
           ? createIccTransform(iccChunks, jpegColorTransform)
@@ -768,10 +776,13 @@ export const parseBaselineJpegSource = async (
     const payload = await sourceSegment(reader)
     const start = 0
     const end = payload.byteLength
+  let jfif = false
     if (marker === 0xdb) parseQuantizationTables(payload, start, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(payload, start, end, dcTables, acTables)
-    else if (marker === 0xe0) motionJpeg ||= isAvi1Segment(payload, start, end)
-    else if (marker === 0xe2) {
+    else if (marker === 0xe0) {
+      motionJpeg ||= isAvi1Segment(payload, start, end)
+      jfif ||= isJfifSegment(payload, start, end)
+    } else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(payload, start, end, !!budgeted)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
@@ -845,7 +856,13 @@ export const parseBaselineJpegSource = async (
           acTable,
         })
       }
-      const jpegColorTransform = sourceTransform(frame, adobeTransform, pdfColorTransform, pdf)
+      const jpegColorTransform = sourceTransform(
+        frame,
+        adobeTransform,
+        pdfColorTransform,
+        pdf,
+        jfif,
+      )
       const iccTransform = applyIcc ? createIccTransform(iccChunks, jpegColorTransform) : undefined
       return {
         source,
@@ -3416,9 +3433,10 @@ export const parseProgressiveJpeg = (
         const quantization = quantizationTables.get(component.quantizationId)
         if (!quantization)
           throw invalidInput('Progressive JPEG component references a missing quantization table')
+  let jfif = false
         return { ...component, quantization }
       })
-      const jpegColorTransform = colorTransform(frame, adobeTransform)
+      const jpegColorTransform = colorTransform(frame, adobeTransform, false, jfif)
       const iccTransform = applyIcc ? createIccTransform(iccChunks, jpegColorTransform) : undefined
       return {
         width: frame.width,
@@ -3465,6 +3483,7 @@ export const parseProgressiveJpeg = (
       mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
       components = progressiveFrameComponents(
         frame,
+    else if (marker === 0xe0) jfif ||= isJfifSegment(data, start, end)
         maximumHorizontalSampling,
         maximumVerticalSampling,
         mcusPerLine,
@@ -3775,6 +3794,7 @@ export const parseCoefficientJpegSource = async (
         throw invalidInput('Sequential JPEG is missing component scans')
       }
       if (pdf && progressive && components.some((c) => c.successiveBits[0] === -1))
+  let jfif = false
         throw invalidPdfComponents()
       const outputComponents: ProgressiveComponent[] = components.map((component) => {
         const quantization = quantizationTables.get(component.quantizationId)
@@ -3788,7 +3808,7 @@ export const parseCoefficientJpegSource = async (
       const jpegColorTransform =
         applyIcc === 'native'
           ? 'components'
-          : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf)
+          : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf, jfif)
       let iccTransform: JpegIccTransform | undefined
       if (applyIcc === true) {
         try {
@@ -3845,6 +3865,7 @@ export const parseCoefficientJpegSource = async (
       mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
       if (budget) {
         budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
+    else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
         if (budget.inspectOnly) return undefined
       }
       components = progressiveFrameComponents(

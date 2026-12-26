@@ -9,6 +9,7 @@ import {
 } from '../../codecs/jpeg.ts'
 import type { JpegCoefficientRenderImage, JpegIccChunk } from '../../codecs/jpeg-baseline.ts'
 import { readUint16 } from '../../codecs/jpeg-codestream.ts'
+import { isJfifSegment } from '../../codecs/jpeg-metadata.ts'
 import { type DecodeScalePlan, plannedDecodeScale, subsampling } from '../../decode-scale.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../limits.ts'
@@ -549,6 +550,7 @@ const readProgressiveCoefficients = async (
   let interval = 0
   let scans = 0
   let adobe: number | undefined
+  let jfif = false
   let session: Awaited<ReturnType<typeof acquire>>
   const tables = new Map<number, { counts: Uint8Array; symbols: Uint8Array }>()
   const quantization = new Map<number, Int32Array>()
@@ -619,6 +621,8 @@ const readProgressiveCoefficients = async (
         const chunk = parseJpegIccChunk(data, 0, data.length)
         if (chunk && options.preserveIcc !== true)
           icc.push({ ...chunk, data: Uint8Array.from(chunk.data) })
+      } else if (marker === 0xe0) {
+        jfif ||= isJfifSegment(data, 0, data.length)
       } else if (marker === 0xee && data.length >= 12 && ascii(data, 0, 6) === 'Adobe\0') {
         adobe = data[11]
       } else if (marker === 0xda) {
@@ -676,10 +680,12 @@ const readProgressiveCoefficients = async (
     }
     if (!frame || scans === 0) return undefined
     const gray = frame.components.length === 1
-    if (!gray && adobe !== undefined && adobe > 1) return undefined
+    if (!gray && !jfif && adobe !== undefined && adobe > 1) return undefined
     const [red, green, blue] = frame.components
     const rgb =
-      adobe === 0 || (adobe === undefined && red?.id === 82 && green?.id === 71 && blue?.id === 66)
+      !jfif &&
+      (adobe === 0 ||
+        (adobe === undefined && red?.id === 82 && green?.id === 71 && blue?.id === 66))
     const profile = assembleJpegIccProfile(icc)
     let transform: JpegCoefficientRenderImage['iccTransform']
     if (profile) {
