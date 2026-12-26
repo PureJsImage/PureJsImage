@@ -68,7 +68,11 @@ const reset = () => {
   busy = false
   stop()
   disposeOutput()
+  // Do not leave the results of the last file next to the name of the next one.
   stages.replaceChildren()
+  summary.textContent = details.textContent = ''
+  for (const target of [canvas, range])
+    target.getContext('2d')?.clearRect(0, 0, target.width, target.height)
 }
 function options(): Record<string, unknown> {
   return {
@@ -233,6 +237,8 @@ const open = async (selected: File) => {
 }
 input('tool-file').onchange = () => {
   const f = input('tool-file').files?.[0]
+  // Without this, choosing the same file again after a sample or an error does nothing.
+  input('tool-file').value = ''
   if (f) void open(f)
 }
 for (const el of document.querySelectorAll<HTMLButtonElement>('[data-sample]'))
