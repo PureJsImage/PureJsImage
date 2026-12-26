@@ -232,8 +232,9 @@ First round, 26 December 2026. Table values with headings, each template once:
 
 - The open pages looked solved, and the pages that were set aside are not. The new rules fit about 125 templates too
   closely. Neither goal is reached.
-- The change is kept. On 88 new pages, each with a layout that no older set has, it brings exact answers from 40% to 54% and silent
-  mistakes from 19% to 12% of 164 table values. It also answers slow pages in a third of the time.
+- The change is kept. On 176 new pages, each with a layout that no older set has, it brings exact answers from 47% to 56% and silent
+  mistakes from 16% to 12% of 311 table values. It also answers slow pages in a third of the time.
+- The two halves of these pages gave gains of 14 and 3 points in exact answers. Fewer than about 100 pages tell little.
 - The next round uses several hundred more templates in three batches. Code is written against the first batch. The
   second and third are opened only after a count. The pages that were set aside here stay closed.
 - A note has to come from how well the page supports a name, measured on many pages. A rule for each known mistake does not
