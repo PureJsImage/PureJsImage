@@ -4,7 +4,7 @@ import { aboutNumbers, type Cell, type Line, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
-import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
+import { goesOnBelow, halfOf, labelsOf, mayName, pairsOf, sectionIn } from './grid-names.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
 
@@ -84,6 +84,8 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   )
   if (goesOn) notes.push('A cell on the left has no complete border, so a name can be missing.')
   if (labels.length && !label.length) notes.push('This row has no name of its own.')
+  if (labels.length && !pair && mayName(grid, labels, mine, heads.boxes))
+    notes.push('The name of this row can have more words. Look at the page.')
   const [name] = label
   const names = before.find((box) => name && grid.cell(box) === name)
   const column = names ? columnOf(grid, names) : []

@@ -77,9 +77,10 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   const isBetter = ({ notes, headings }: TableParts) =>
     !table || (notes.length <= table.notes.length && headings.length >= table.headings.length)
   if (rows && isBetter(rows)) return rows
-  // A list of contents has no headings.
-  const entry = !table?.headings.length || table.guess ? entryOf(look, place) : undefined
-  if (entry) return entry
+  // A list of contents has no headings, and a part of an index has only its letter.
+  const isLetter = table?.headings.every(({ text }) => /^\p{L}$/u.test(text)) ?? true
+  const entry = isLetter || table?.guess ? entryOf(look, place) : undefined
+  if (entry && (entry.title || !table?.headings.length || table.guess)) return entry
   const isEmpty = !table?.label.length && !table?.headings.length
   return (isEmpty ? formAt(look, place) : undefined) ?? table ?? entryAt(look, place)
 }

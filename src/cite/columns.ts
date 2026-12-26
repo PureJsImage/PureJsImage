@@ -1,5 +1,15 @@
 import type { Area } from '../engine/types.ts'
-import { bottomOf, holdsX, median, middleX, middleY, rightOf, type Span } from './boxes.ts'
+import {
+  bottomOf,
+  holdsX,
+  median,
+  middleX,
+  middleY,
+  rightOf,
+  type Span,
+  shared,
+  spanOf,
+} from './boxes.ts'
 import { type Cell, cellOf, isValue, isYear, type Line, sameLine } from './cells.ts'
 import type { Rules } from './rules.ts'
 import type { Look } from './table.ts'
@@ -151,11 +161,8 @@ export function parted({ y, height, cells }: Line, columns: readonly Span[]): Li
   return { y, height, cells: own }
 }
 
-export const holds = (cell: Cell, place: Area) =>
-  middleX(place) >= cell.x - 1 &&
-  middleX(place) <= rightOf(cell) + 1 &&
-  sameLine(cell, place) &&
-  cell.words.some((word) => sameLine(word, place))
+export const holds = ({ words }: Cell, place: Area) =>
+  words.some((word) => sameLine(word, place) && shared(spanOf(word), spanOf(place)) > 0)
 
 /**
  * The part of the page that holds the table of a place when several tables stand beside each other.

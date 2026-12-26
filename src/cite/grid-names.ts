@@ -150,7 +150,8 @@ export function labelsOf(
   // The number of a row or the name of a group is followed by the name of the row.
   const x = (first.left + first.right) / 2
   // The first cell of the headings can be as high as all of them.
-  const column = [...grid.walk(first, 'up', x).slice(0, -1), first, ...grid.walk(first, 'down', x)]
+  const highest = grid.walk(first, 'up', x).at(-1)
+  const column = rowsOf(grid, first, heads).filter((box) => box !== highest)
   const isTall = (box: Box) => {
     const row = grid.at(box.right + grid.near, box.top + grid.near)
     return !!row && row.top < box.top + grid.near && row.bottom < box.bottom - grid.near
@@ -220,7 +221,8 @@ function furtherOf(
     if (!/[\p{L}\d]/u.test(text)) continue
     const fewer = rowsWith(grid, box, same, heads)
     const isKey = same.length > 1 && fewer.length < same.length && words.length <= mostWords
-    if (!isKey && !areCodes(grid, rowsOf(grid, box, heads))) break
+    const column = rowsOf(grid, box, heads)
+    if (!isKey && !holdsValues(grid, own, box, column) && codesIn(grid, column) < 0.8) break
     same = fewer
     found.push(box)
   }
@@ -236,15 +238,50 @@ function rowsWith(grid: Grid, box: Box, rows: readonly Box[], heads: readonly Bo
   )
 }
 
-/** Whether a column gives each row a short code of its own, such as "A-101", or counts the rows. */
-function areCodes(grid: Grid, column: readonly Box[]) {
+/**
+ * Whether cells beside the first names stand for several of them, and the values have their height.
+ * Then a value belongs to such a cell, as in "710 | 745 | 780" beside "704-787".
+ */
+function holdsValues(grid: Grid, own: Box, box: Box, column: readonly Box[]) {
+  const isAlike = (a: Box, b: Box) =>
+    Math.abs(a.top - b.top) < grid.near && Math.abs(a.bottom - b.bottom) < grid.near
+  const wide = column.filter((one) => {
+    const name = grid.next(one, 'left', one.top + grid.near)
+    const value = grid.at((own.left + own.right) / 2, middleOf(one))
+    return !!name && !!value && isAlike(value, one) && name.bottom < one.bottom - grid.near
+  })
+  const values = column.map((one) => grid.at((own.left + own.right) / 2, middleOf(one)))
+  const isBound = values.every((value, i) => {
+    const one = column[i]
+    return !value || !one || isAlike(value, one)
+  })
+  return grid.cell(box) !== undefined && isBound && wide.length > 1
+}
+
+/** Whether a cell behind the names of a row can be a further name: a code that some rows lack. */
+export function mayName(
+  grid: Grid,
+  names: readonly Box[],
+  before: readonly Box[],
+  heads: readonly Box[],
+) {
+  const last = names.at(-1)
+  const next = last && before.toReversed().find((box) => box.left > last.right - grid.near)
+  const text = next && textIn(grid, next)
+  return !!next && /^\p{L}/u.test(text ?? '') && codesIn(grid, rowsOf(grid, next, heads)) >= 0.5
+}
+
+/**
+ * The part of a column with a short code of its own for each row, such as "A-101". A column that
+ * counts the rows is one too.
+ */
+function codesIn(grid: Grid, column: readonly Box[]) {
   const cells = column.flatMap((box) => grid.cell(box) ?? [])
-  if (cells.length < 2 || new Set(cells.map(({ text }) => text)).size < 0.9 * cells.length)
-    return false
+  if (cells.length < 2 || new Set(cells.map(({ text }) => text)).size < 0.9 * cells.length) return 0
   const steps = cells.slice(1).map(({ text }, i) => numberOf(text) - numberOf(cells[i]?.text ?? ''))
-  if (cells.length > 2 && steps.every((step) => step === 1)) return true
+  if (cells.length > 2 && steps.every((step) => step === 1)) return 1
   const codes = cells.filter(
     ({ value, text, words }) => !value && /^\p{L}/u.test(text) && words.length < 4,
   )
-  return codes.length >= 0.8 * cells.length
+  return codes.length / cells.length
 }

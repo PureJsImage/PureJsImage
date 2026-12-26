@@ -26,11 +26,12 @@ const pageOf = ({ pages }: Entry) => Number.parseInt(pages[0]?.text ?? '', 10)
 
 /** The words of a cell before the pages at its end, and these pages. */
 function parted(cell: Cell): { readonly name: readonly Word[]; readonly pages: readonly Word[] } {
+  const textAt = (i: number) => cell.words[i]?.text ?? ''
   let at = cell.words.length
-  while (at > 0 && isPage(cell.words[at - 1]?.text ?? '')) {
+  for (let i = at - 1; i >= 0 && (isPage(textAt(i)) || textAt(i) === ','); i--) {
     // "Phase 2" is a name, and "2, 66, 69" are three pages.
-    if (at < cell.words.length && !/,$/u.test(cell.words[at - 1]?.text ?? '')) break
-    at--
+    if (i + 1 < cell.words.length && !textAt(i).endsWith(',') && textAt(i + 1) !== ',') break
+    if (textAt(i) !== ',') at = i
   }
   return { name: cell.words.slice(0, at), pages: cell.words.slice(at) }
 }
@@ -124,8 +125,8 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
     rest: [],
     label,
     headings: [],
-    title: undefined,
-    context: isContents ? undefined : letterOver(look, own),
+    title: isContents ? undefined : letterOver(look, own),
+    context: undefined,
     corner: [],
     others: [],
     notes: unsure ? ['The name of this row can have more words. Look at the page.'] : [],
