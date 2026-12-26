@@ -123,20 +123,21 @@ The order is part of the plan. Each step gives the next one something to check i
   filings. Only counts of it are published.
 - Run the tasks with 0.31.0 before any code is written. That is the number to beat.
 
-First count with 0.31.0 on the open halves, on 26 December 2026. The held halves are not counted yet. Each template counts once, because
+First count with 0.31.0 on the open halves, on 26 December 2026. The held halves have
+labels too, 341 private and 119 public values, and are not counted yet. Each template counts once, because
 15 of the 114 private pages come from one template that the library reads well.
 
-| Table values with headings | Private set, 146 values | Public set, 60 values |
+| Table values with headings | Private set, 146 values | Public set, 62 values |
 | --- | --- | --- |
-| Exactly right | 52% | 70% |
-| Right, with more words than needed | 14% | 5% |
-| Not right, with a note | 22% | 11% |
+| Exactly right | 52% | 68% |
+| Right, with more words than needed | 14% | 4% |
+| Not right, with a note | 22% | 13% |
 | Wrong without a note | 10% | 11% |
 | Not found | 2% | 4% |
 
 - The public set has 60 reports of USGS, NIST, NASA and NTSB, drawn at random from their catalogs. 30 of them are open.
-- Two GPT-6.1 Terra readers agreed on 324 of 342 private values and on 94 of 96 public ones. A third reader decided 17 more private values. A
-  check by eye of 31 agreed table labels found no mistake, and one that is a matter of taste.
+- Two GPT-6.1 Terra readers agreed on 324 of 342 private values and on 94 of 96 public ones. A third reader decided 17 more private values and the
+  last 2 public ones. A check by eye of 31 agreed table labels found no mistake, and one that is a matter of taste.
 - The first script cut numbers at spaces and asked for `798` where the page says `1 798`. `cite` was right to refuse that. Such numbers are
   now asked for as a whole, and 12 parts of telephone numbers are left out.
 - Headings are the weak point of the public tables, and rows that need two names are the weak point of the private ones.
