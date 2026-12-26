@@ -235,6 +235,9 @@ First round, 26 December 2026. Table values with headings, each template once:
 - The change is kept. On 176 new pages, each with a layout that no older set has, it brings exact answers from 47% to 56% and silent
   mistakes from 16% to 12% of 311 table values. It also answers slow pages in a third of the time.
 - The two halves of these pages gave gains of 14 and 3 points in exact answers. Fewer than about 100 pages tell little.
+- Public reports show less gain. On 122 pages of 100 new reports from USGS, NIST, NASA and NTSB, exact answers go from 40% to 42% and silent
+  mistakes from 20% to 17% of 171 table values. In one half of these reports silent mistakes went up from 20% to 23%. The next round is
+  judged on both kinds of pages.
 - The next round uses several hundred more templates in three batches. Code is written against the first batch. The
   second and third are opened only after a count. The pages that were set aside here stay closed.
 - A note has to come from how well the page supports a name, measured on many pages. A rule for each known mistake does not
