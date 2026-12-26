@@ -1,0 +1,30 @@
+benchmark/astronomy/make-tess-asteroid.py
+  s_d4ca00bc3d30aa::t_9ff9e47c57e889 1-192
+  s_d4ca00bc3d30aa::t_b7eaaeac03a1e2 193-236
+benchmark/astronomy/tess-asteroid-read.ts
+  s_d4ca00bc3d30aa::t_5d063148376002 1-108
+benchmark/astronomy/tess-asteroid-source.json
+  s_d4ca00bc3d30aa::t_96ba1fa56ae87e 1-67
+tests/fits-tess-asteroid.test.ts
+  s_d4ca00bc3d30aa::t_01c1fb8cf6622f 1-113
+tests/fixtures/tess-asteroid/README.md
+  s_d4ca00bc3d30aa::t_4a48a683e094d3 1-17
+tests/fixtures/tess-asteroid/expected.json
+  s_d4ca00bc3d30aa::t_6a9bcbc96864e6 1-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a728a37aa0bb8bc0f0fec46eee596ceef5ad6924",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
