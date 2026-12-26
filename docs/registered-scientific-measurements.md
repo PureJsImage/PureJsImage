@@ -1,5 +1,7 @@
 # Registered scientific measurements
 
+Milestones 7 to 9 shipped in 0.28.0. The [roadmap](../ROADMAP.md#scientific-and-geographic-files) tracks the remaining DE5 reader.
+
 Measure native detector counts under a microscope region and put patch predictions
 back in acquisition coordinates. A result needs a directed relationship with evidence.
 Shared dimensions, names and pixel sizes alone cannot establish alignment.
