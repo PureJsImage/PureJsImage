@@ -10,6 +10,7 @@ import { reopenWith } from './open.ts'
 import type {
   Citation,
   CitedPicture,
+  CitedValue,
   CiteOptions,
   PictureOptions,
   ReopenedCitation,
@@ -29,6 +30,10 @@ const choosing = {
   find: string,
   near: string,
   region: string,
+  point: string,
+  measure: string,
+  object: string,
+  column: string,
   page: string,
   dataset: string,
   axes: string,
@@ -41,9 +46,19 @@ const choosing = {
 const mostCitations = 64
 const mostFile = 2 ** 24
 
+const measured = ['mean', 'minimum', 'maximum'] as const
+const meant: Readonly<Record<string, string>> = {
+  zoom: '--region',
+  request: '--measure REQUEST.json',
+  program: '--measure PROGRAM.json',
+  mean: '--measure mean',
+  minimum: '--measure minimum',
+  maximum: '--measure maximum',
+}
+
 const argumentsOf = (args: readonly string[]) =>
   commandArguments('cite', args, { ...choosing, ...shared }, undefined, (name) =>
-    name === 'zoom' ? 'Did you mean --region?' : undefined,
+    Object.hasOwn(meant, name) ? `Did you mean ${meant[name]}?` : undefined,
   )
 type Values = ReturnType<typeof argumentsOf>['values']
 
@@ -55,6 +70,8 @@ const slug = (text: string) =>
 function stemOf(file: string, values: Values) {
   const stem = file.replace(/\.[a-z0-9]{1,8}$/iu, '').replace(/[^\p{L}\p{N}._-]+/gu, '-')
   const { page, dataset, at = [], channel, frame, component, find, near, region } = values
+  const { point, measure, object, column } = values
+  const [recipe = ''] = /[^\\/]*$/u.exec(measure?.replace(/\.json$/iu, '') ?? '') ?? []
   return [
     stem.slice(0, 100) || 'image',
     'cite',
@@ -67,6 +84,10 @@ function stemOf(file: string, values: Values) {
     ...(find ? [slug(find)] : []),
     ...(near ? [slug(near)] : []),
     ...(region ? [region.replaceAll(',', '-')] : []),
+    ...(point ? [point.replaceAll(',', '-')] : []),
+    ...(recipe ? [slug(recipe)] : []),
+    ...(object ? [`o${slug(object)}`] : []),
+    ...(column ? [slug(column)] : []),
     ...(values['max-tokens'] ? [`t${values['max-tokens']}`] : []),
   ].join('-')
 }
@@ -92,13 +113,28 @@ async function pictureOptions<File>(
 const asFlags = (message: string) =>
   message
     .replace(
-      /\b([Ss]et|and|to) "(find|near|page|region|dataset|limits)"(?= to |[ ,.])/gu,
+      /\b([Ss]et|and|to|or|out) "(find|near|page|region|dataset|limits|point|measure|object|column)"(?= to |[ ,.])/gu,
       '$1 --$2',
     )
     .replaceAll('with "near" or "page"', 'with --near or --page')
 
+/** A number without the way to calculate it, which is in the citation. */
+function shortly(value: CitedValue) {
+  const { kind, value: number, unit } = value
+  const samples = 'samples' in value ? value.samples : undefined
+  return {
+    kind,
+    value: number,
+    ...(unit === undefined ? {} : { unit }),
+    ...(samples ? { valid: samples.valid, missing: samples.missing } : {}),
+    ...(value.kind === 'table'
+      ? { column: value.column, object: value.object, rows: value.rows }
+      : {}),
+  }
+}
+
 /** What a reader needs of a citation. The hashes are in its file. */
-function placeOf({ picture, regions, notes }: Citation) {
+function placeOf({ picture, regions, value, notes }: Citation) {
   const textOf = (role: string) =>
     regions.flatMap((part) => (part.role === role && part.text ? [part.text] : []))
   const [place] = regions
@@ -111,6 +147,7 @@ function placeOf({ picture, regions, notes }: Citation) {
   ]
   return {
     ...picture,
+    ...(value ? { value: shortly(value) } : {}),
     ...(text ? { text } : {}),
     ...(label ? { row: label } : {}),
     ...(headings.length ? { headings } : {}),
@@ -144,7 +181,10 @@ export async function citeWithFlags<File>(
     const flags = { maxTokens: 'max-tokens', maxEdge: 'max-edge', format: 'output' }
     const message = Object.entries(flags).reduce(
       (text, [name, flag]) => text.replaceAll(`"${name}"`, `--${flag}`),
-      error.message.replace(/"(find|near|for|channel|component|frame|stored)"/gu, '--$1'),
+      error.message.replace(
+        /"(find|near|for|channel|component|frame|stored|point|measure|object|column)"/gu,
+        '--$1',
+      ),
     )
     throw new ImageError(error.code, message)
   }
@@ -170,11 +210,14 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
       ? check(host, second, first, values, signal)
       : check(host, first, second, values, signal)
   }
-  if (/\.json$/iu.test(first) && values.find === undefined && values.region === undefined)
+  const { find, near, region, point, measure, object, column, component, stored } = values
+  const asked = [find, region, point, measure].some((value) => value !== undefined)
+  if (/\.json$/iu.test(first) && !asked)
     throw invalidInput(`Name the document too: purejsimage cite ${quoted(first)} FILE.`)
-  const { find, near, region, component, stored } = values
-  if (find === undefined && region === undefined)
-    throw invalidInput('Give --find TEXT to look for words in a PDF, or --region X,Y,WIDTH,HEIGHT.')
+  if (!asked)
+    throw invalidInput(
+      'Give --find TEXT to look for words in a PDF, --region X,Y,WIDTH,HEIGHT for a part, or --point X,Y or --measure for a number.',
+    )
   const name = host.nameOf(first)
   const {
     level: _level,
@@ -191,6 +234,10 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
     ...(region === undefined ? {} : { region: regionArgument(region) }),
     ...(component === undefined ? {} : { component: indexArgument(component, '--component') }),
     ...(stored ? { stored } : {}),
+    ...(point === undefined ? {} : { point: pointArgument(point) }),
+    ...(measure === undefined ? {} : { measure: await measureArgument(host, measure, signal) }),
+    ...(object === undefined ? {} : { object: indexArgument(object, '--object') }),
+    ...(column === undefined ? {} : { column }),
   }
   const answer = await citeWith(host.viewed(await host.open(first, signal)), options)
   const { found, reason, picture, overviewTokens, citations, pagesWithoutWords, pagesNotRead } =
@@ -222,22 +269,61 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
   }
 }
 
+async function jsonOf<File>(
+  host: CommandHost<File>,
+  path: string,
+  { what, use }: { readonly what: string; readonly use: string },
+  signal: AbortSignal,
+): Promise<unknown> {
+  const file = await openFile(host.viewed(await host.open(path, signal)), { signal })
+  if (file.source.size > mostFile) throw invalidInput(`This file is too large for ${what}.`)
+  try {
+    return JSON.parse(new TextDecoder().decode(await readAll(file, { signal })))
+  } catch (error) {
+    if (error instanceof SyntaxError) throw invalidInput(`${quoted(path)} is no JSON. ${use}`)
+    throw error
+  }
+}
+
+function pointArgument(text: string) {
+  const [x, y, ...more] = text.split(',').map((side) => indexArgument(side, '--point'))
+  if (x === undefined || y === undefined || more.length) throw invalidInput('Use --point X,Y')
+  return { x, y }
+}
+
+/** The name of a statistic, or a request or program as JSON or in a file. */
+async function measureArgument<File>(host: CommandHost<File>, text: string, signal: AbortSignal) {
+  const name = measured.find((name) => name === text)
+  if (name) return name
+  const use = 'Use --measure mean, minimum, maximum, REQUEST.json or PROGRAM.json.'
+  if (!/^\s*\{/u.test(text) && !/\.json$/iu.test(text)) throw invalidInput(use)
+  let value: unknown
+  if (/\.json$/iu.test(text)) value = await jsonOf(host, text, { what: 'a request', use }, signal)
+  else
+    try {
+      value = JSON.parse(text)
+    } catch {
+      throw invalidInput(`The text of --measure is no JSON. ${use}`)
+    }
+  if (!isMeasure(value)) throw invalidInput(`This JSON has no "operation" and no "steps". ${use}`)
+  return value
+}
+/** The library checks what is in it. */
+const isMeasure = (value: unknown): value is Exclude<CiteOptions['measure'], string | undefined> =>
+  typeof value === 'object' && value !== null && ('operation' in value || 'steps' in value)
+
 /** One citation, a list of them, or a whole answer of `cite`. */
 async function citationsOf<File>(
   host: CommandHost<File>,
   path: string,
   signal: AbortSignal,
 ): Promise<readonly unknown[]> {
-  const file = await openFile(host.viewed(await host.open(path, signal)), { signal })
-  if (file.source.size > mostFile) throw invalidInput('This file is too large for citations.')
-  let value: unknown
-  try {
-    value = JSON.parse(new TextDecoder().decode(await readAll(file, { signal })))
-  } catch (error) {
-    if (error instanceof SyntaxError)
-      throw invalidInput(`${quoted(path)} is no JSON. Use purejsimage cite CITATION.json FILE.`)
-    throw error
-  }
+  const value = await jsonOf(
+    host,
+    path,
+    { what: 'citations', use: 'Use purejsimage cite CITATION.json FILE.' },
+    signal,
+  )
   const inside =
     typeof value === 'object' && value !== null && 'citations' in value ? value.citations : value
   const list: readonly unknown[] = Array.isArray(inside) ? inside : [inside]
@@ -270,6 +356,7 @@ async function check<File>(
     /** Left out for a citation that is damaged. */
     readonly checks?: ReopenedCitation['checks']
     readonly parts?: readonly { readonly role: string; readonly text?: string }[]
+    readonly value?: ReturnType<typeof shortly>
     readonly notes?: readonly string[]
   })[] = []
   let written = {}
@@ -283,11 +370,12 @@ async function check<File>(
       },
     )
     if (!answer) continue
-    const { same, reason, checks, regions, picture, overviewTokens, notes } = answer
+    const { same, reason, checks, value, regions, picture, overviewTokens, notes } = answer
     results.push({
       same,
       reason,
       checks,
+      ...(value ? { value: shortly(value) } : {}),
       parts: regions.map(({ role, text }) => ({ role, ...(text ? { text } : {}) })),
       ...(notes.length ? { notes: notes.map(asFlags) } : {}),
     })

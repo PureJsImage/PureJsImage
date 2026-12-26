@@ -278,8 +278,8 @@ describe('open a citation', () => {
       return reason
     }
     const usual = await reasonOf(citation)
-    expect(await reasonOf({ ...citation, value: '999', regions: [{ ...part, claim: 9 }] })).toBe(
-      `${usual} The citation has other fields that were not checked: "claim", "value".`,
+    expect(await reasonOf({ ...citation, amount: '999', regions: [{ ...part, claim: 9 }] })).toBe(
+      `${usual} The citation has other fields that were not checked: "claim", "amount".`,
     )
     expect(await reasonOf(citation, { file: plain } as typeof file)).toBe(
       `${usual} The citation calls the file "report.pdf", and this one came without a name.`,
@@ -383,7 +383,7 @@ describe('open a citation', () => {
     expect([label.text, heading.text, weight.text]).toEqual(['South', 'Power (W)', 'Weight (g)'])
     const { reason: usual, ...same } = await openCitation(citation, file)
     expect([same.same, usual]).toEqual(['yes', 'The file, the words and the pixels are the same.'])
-    expect(same.checks).toEqual({ file: true, words: true, pixels: true, parts: true })
+    expect(same.checks).toEqual({ file: true, words: true, pixels: true, parts: true, value: true })
     const { find: _find, ...unnamed } = citation
     const { text: _text, ...mute } = heading
     const { pixels: _pixels, ...blind } = heading

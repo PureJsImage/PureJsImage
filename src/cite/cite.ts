@@ -7,11 +7,19 @@ import type { CropOptions } from '../pipeline.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { modelSize } from '../view/model-sizes.ts'
 import { type Host, identify, type OpenedFile, openFile, readAll } from './host.ts'
+import type { SeenPart } from './image.ts'
 import { notesOfDrawing, notesOfWords } from './notes.ts'
 import { citePage, madeBy, outward, pageTokens, withNotes } from './page.ts'
 import { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
-import type { Citation, CiteAnswer, CiteOptions, PictureChoice, PictureOptions } from './types.ts'
+import type {
+  Citation,
+  CiteAnswer,
+  CitedValue,
+  CiteOptions,
+  PictureChoice,
+  PictureOptions,
+} from './types.ts'
 import { citeValue } from './value.ts'
 
 export const pictureFields = [
@@ -25,6 +33,7 @@ export const pictureFields = [
   'fonts',
   'format',
 ] as const
+const numberFields = ['point', 'measure', 'object', 'column'] as const
 const mostWords = 400
 
 /** Wrong options fail before the file is read. */
@@ -70,19 +79,38 @@ export const citeWith = (host: Host, options: CiteOptions): Promise<CiteAnswer> 
   return cancellable(answer(host, options), options.signal)
 }
 
+/** One part of a picture, with a number when one was asked for. */
+export interface Seen {
+  readonly seen: SeenPart
+  readonly reason: string
+  readonly value?: CitedValue
+  /** The plane that a calculation chose. */
+  readonly picture?: PictureChoice
+  readonly notes?: readonly string[]
+}
+
 async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
-  checkKeys(options, [...choices, ...pictureFields, 'region', 'find', 'near'], 'option')
+  checkKeys(
+    options,
+    [...choices, ...pictureFields, 'region', 'find', 'near', ...numberFields],
+    'option',
+  )
   checkPicture(options)
   const find = words(options.find, 'find')
   const near = words(options.near, 'near')
   const region = checkRegion(options.region)
-  const choice = chosen(options)
+  const own = chosen(options)
   if (find !== undefined && region)
     throw invalidInput('Set "find" or "region", not both. "near" and "page" narrow a search.')
   if (near !== undefined && find === undefined)
     throw invalidInput('"near" helps "find" to choose between places. Set "find" too.')
+  // Most citations are of words, and these need no calculations.
+  const asked = numberFields.find((name) => options[name] !== undefined)
+  const number = asked ? await import('./number.ts') : undefined
+  const recipe = number?.recipeOf(options, own, region)
+  const choice = recipe && 'choice' in recipe ? recipe.choice : own
   const file = await openFile(host, options)
-  if (file.pdf && choice.dataset === undefined) {
+  if (file.pdf && choice.dataset === undefined && !recipe) {
     const extra = Object.keys(choice).find((key) => key !== 'page')
     if (extra) throw invalidInput(`A PDF page has no "${extra}". Choose a "page" from 1.`)
     return citePdf(file, { find, near, region, page: choice.page }, options)
@@ -91,26 +119,35 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
     throw invalidInput(
       `"find" searches the stored words of PDF pages. ${file.pdf ? 'A figure has none, so set "page" in place of "dataset"' : 'This file has none, so set "region"'}.`,
     )
-  const { lookAt } = await import('./image.ts')
-  const seen = await lookAt(file, choice, region, options)
+  const made: Seen | { readonly why: string } =
+    number && recipe
+      ? await number.citeNumber(file, recipe, options)
+      : {
+          seen: await (await import('./image.ts')).lookAt(file, choice, region, options),
+          reason: 'This is the part that you chose.',
+        }
+  const nothing = { pagesWithoutWords: [], pagesNotRead: [] }
+  if ('why' in made)
+    return { found: 'no', reason: made.why, overviewTokens: 0, citations: [], ...nothing }
+  const { seen, reason, value, picture = choice, notes = seen.notes } = made
   const citation: Citation = {
     citation: 1,
     file: await identify(file, options.signal),
-    picture: choice,
+    picture,
     size: seen.size,
     regions: [{ role: 'place', ...seen.region, ...(seen.pixels ? { pixels: seen.pixels } : {}) }],
+    ...(value ? { value } : {}),
     ...(seen.range ? { range: seen.range } : {}),
-    notes: seen.notes,
+    notes,
     madeBy,
   }
   return {
     found: 'yes',
-    reason: 'This is the part that you chose.',
+    reason,
     picture: seen.picture,
     overviewTokens: seen.overviewTokens,
     citations: [citation],
-    pagesWithoutWords: [],
-    pagesNotRead: [],
+    ...nothing,
   }
 }
 

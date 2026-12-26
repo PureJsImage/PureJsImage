@@ -87,6 +87,11 @@
     }
   ],
   "find": "23.4",
+  "value": {
+    "kind": "words",
+    "value": 23.4,
+    "unit": "W"
+  },
   "notes": [],
   "madeBy": "purejsimage 0.31.0"
 }

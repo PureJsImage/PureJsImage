@@ -1,6 +1,8 @@
 import { selection } from '../copies/address.ts'
 import { invalidInput } from '../errors.ts'
 import { recordValue } from '../scientific/input-values.ts'
+import { readValue } from './check-value.ts'
+import { hex, list, optional, record, text, whole, wrong } from './fields.ts'
 import type { Citation, CitedPixels, CitedRegion, CitedRole } from './types.ts'
 
 export const mostRegions = 64
@@ -12,9 +14,6 @@ const mostName = 1024
 const mostSide = 2 ** 31
 
 const roles: readonly CitedRole[] = ['place', 'label', 'row', 'heading', 'title', 'context']
-
-const wrong = (what: string) =>
-  invalidInput(`This citation is damaged: ${what}. Pass one of the "citations" that cite() gave.`)
 
 /** Larger than a citation with the most parts and the longest words. */
 const mostJson = 2 ** 20
@@ -31,34 +30,6 @@ function parsed(value: unknown): unknown {
     throw none('The text is not JSON.')
   }
 }
-
-function record(value: unknown, name: string) {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    throw wrong(`"${name}" must be an object`)
-  return recordValue(value, `"${name}"`)
-}
-function text(value: unknown, name: string, most: number) {
-  if (typeof value !== 'string' || value.length > most)
-    throw wrong(`"${name}" must be a text of at most ${most} characters`)
-  return value
-}
-function whole(value: unknown, name: string, least: number, most: number) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < least || value > most)
-    throw wrong(`"${name}" must be a whole number from ${least} to ${most}`)
-  return value
-}
-function hex(value: unknown, name: string, digits: number) {
-  if (typeof value !== 'string' || value.length !== digits || !/^[\da-f]+$/u.test(value))
-    throw wrong(`"${name}" must have ${digits} hexadecimal digits`)
-  return value
-}
-function list(value: unknown, name: string, most: number): readonly unknown[] {
-  if (!Array.isArray(value) || value.length > most)
-    throw wrong(`"${name}" must be a list of at most ${most} entries`)
-  return value
-}
-const optional = <T>(value: unknown, read: (value: unknown) => T) =>
-  value === undefined || value === null ? undefined : read(value)
 
 function pixelsOf(value: unknown): CitedPixels {
   const { sha256, fingerprint } = record(value, 'pixels')
@@ -150,6 +121,7 @@ function citationOf(input: unknown): Citation {
   const name = optional(file.name, (value) => text(value, 'file.name', mostName))
   const find = optional(given.find, (value) => text(value, 'find', mostText))
   const range = optional(given.range, rangeOf)
+  const value = optional(given.value, readValue)
   const picture = selection(given.picture)
   const { page, ...others } = picture
   const [extra] = [...Object.keys(others), ...(range ? ['range'] : [])]
@@ -168,6 +140,7 @@ function citationOf(input: unknown): Citation {
     picture,
     size,
     regions,
+    ...(value ? { value } : {}),
     ...(find === undefined ? {} : { find }),
     ...(turn ? { turn } : {}),
     ...(range ? { range } : {}),

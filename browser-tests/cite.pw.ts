@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
@@ -21,10 +22,8 @@ const file = (high: string) =>
     '0.2 0.5 0.9 RG 0.4 w 60 652 m 420 716 l S 0.93 0.95 1 rg 60 654 360 16 re f',
   )
 
-test('finds a value and opens a citation in a browser with the pixels of Node.js', async ({
-  page,
-}) => {
-  const bundle = await build({
+const bundled = async () => {
+  const { outputFiles } = await build({
     entryPoints: ['src/cite/index.ts'],
     platform: 'browser',
     format: 'iife',
@@ -32,7 +31,13 @@ test('finds a value and opens a citation in a browser with the pixels of Node.js
     bundle: true,
     write: false,
   })
-  await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? '' })
+  return outputFiles[0]?.text ?? ''
+}
+
+test('finds a value and opens a citation in a browser with the pixels of Node.js', async ({
+  page,
+}) => {
+  await page.addScriptTag({ content: await bundled() })
   const [first, later] = [file('23.4'), file('24.1')]
   const node = await citeInNode(first, { find: '23.4', name: 'fans.pdf' })
   const [citation] = node.citations
@@ -65,11 +70,61 @@ test('finds a value and opens a citation in a browser with the pixels of Node.js
   expect(browser.again).toEqual([
     'yes',
     'The file, the words and the pixels are the same.',
-    { file: true, words: true, pixels: true, parts: true },
+    { file: true, words: true, pixels: true, parts: true, value: true },
   ])
+  expect(browser.citation?.value).toEqual({ kind: 'words', value: 23.4, unit: 'W' })
   expect(browser.other).toEqual(['no', '24.1'])
   if (!browser.citation) throw new Error('The browser found nothing')
   expect(await openInNode(browser.citation, { file: first, name: 'fans.pdf' })).toMatchObject({
     same: 'yes',
   })
+})
+
+test('calculates the numbers of Node.js in a browser, and calculates them again', async ({
+  page,
+}) => {
+  // Measurements need Web Crypto, which browsers give only to secure pages.
+  await page.route('https://cite.test/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Numbers</title>' }),
+  )
+  await page.goto('https://cite.test/')
+  await page.addScriptTag({ content: await bundled() })
+  const map = await readFile('tests/fixtures/scientific-containers/raman.wdf')
+  const request = JSON.parse(await readFile('examples/verified-measurements/raman.json', 'utf8'))
+  const at = { shift: 1 }
+  const ways = [
+    { at, point: { x: 2, y: 1 } },
+    { at, region: { x: 0, y: 0, width: 2, height: 2 }, measure: 'mean' as const },
+    { measure: request },
+    { at, measure: { version: 1 as const, steps: [{ statistics: {} }] }, column: 'max' },
+  ]
+  for (const options of ways) {
+    const [citation] = (await citeInNode(map, { ...options, name: 'raman.wdf' })).citations
+    if (!citation?.value) throw new Error('Node.js gave no number')
+    const value = { ...citation.value, value: Number(citation.value.value) + 1 }
+    const browser = await page.evaluate(
+      async ({ bytes, options, texts }) => {
+        const file = new File([Uint8Array.from(bytes)], 'raman.wdf')
+        const { citations: made } = await citations.cite(file, JSON.parse(options))
+        const answers = []
+        for (const text of texts) {
+          const { same, checks } = await citations.openCitation(text, { file })
+          answers.push([same, checks.value])
+        }
+        return { made: made[0], answers }
+      },
+      {
+        bytes: [...map],
+        options: JSON.stringify(options),
+        texts: [JSON.stringify(citation), JSON.stringify({ ...citation, value })],
+      },
+    )
+    expect(browser).toEqual({
+      made: citation,
+      answers: [
+        ['yes', true],
+        ['no', false],
+      ],
+    })
+  }
 })

@@ -1,7 +1,10 @@
+import type { Question } from '../analysis/measurements/question.ts'
+import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { PageFontOptions } from '../pdf-pages/font.ts'
 import type { PictureAddress } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
+import type { Program } from '../programs/types.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import type { Point, PositionFormula } from '../view/positions.ts'
 
@@ -35,6 +38,64 @@ export interface CitedPixels {
   readonly fingerprint: string
 }
 
+interface NumberWithUnit {
+  /** The full number. A whole number that needs more than 53 bits is a text. */
+  readonly value: number | string
+  /** As the file writes it. Left out when the file does not say it. */
+  readonly unit?: string
+}
+
+/** One pixel of measured data. */
+export interface CitedSample extends NumberWithUnit {
+  readonly kind: 'sample'
+  /** The number in the file, when a scale and an offset of the file turn it into `value`. */
+  readonly stored?: number | string
+}
+
+/** One number for all samples of the place. */
+export interface CitedStatistic extends NumberWithUnit {
+  readonly kind: 'mean' | 'minimum' | 'maximum'
+  readonly samples: {
+    readonly valid: number
+    readonly missing: number
+    /** SHA-256 of the samples, row by row, little endian. Left out for a very large part. */
+    readonly sha256?: string
+  }
+}
+
+/** The mean over the place. Each valid position has the same weight. */
+export interface CitedMeasurement extends NumberWithUnit {
+  readonly kind: MeasurementRequest['operation']
+  readonly samples: { readonly valid: number; readonly missing: number }
+  /** What `run --request` takes. The windows name the exact first and last channel. */
+  readonly request: MeasurementRequest
+  /** Every other file that the number depends on, such as the data file of an ENVI header. */
+  readonly files?: readonly {
+    readonly id: string
+    readonly bytes: number
+    readonly sha256: string
+  }[]
+}
+
+/** A number from the table that a program gives. Without a `column` it is the number of rows. */
+export interface CitedTable extends NumberWithUnit {
+  readonly kind: 'table'
+  readonly column?: string
+  /** The `label` of the row. Left out when the table has one row. */
+  readonly object?: number
+  readonly rows: number
+  /** The steps, with every number that was found. What it opens is in `picture`. */
+  readonly program: Program
+}
+
+/** The words of a PDF as a number. The words themselves are the text of the first region. */
+export interface CitedWords extends NumberWithUnit {
+  readonly kind: 'words'
+}
+
+/** A number, and what is needed to calculate it again from the file. */
+export type CitedValue = CitedSample | CitedStatistic | CitedMeasurement | CitedTable | CitedWords
+
 /** Where an answer was read. Plain JSON, without a path and without a picture. */
 export interface Citation {
   /** Version of this format. */
@@ -45,6 +106,8 @@ export interface Citation {
   readonly size: { readonly width: number; readonly height: number }
   /** The parts that support the answer. The first one is the place itself. */
   readonly regions: readonly CitedRegion[]
+  /** The number that the place stands for. */
+  readonly value?: CitedValue
   /** What was looked for, when words were given. */
   readonly find?: string
   /** Degrees clockwise that make sideways words upright. */
@@ -93,6 +156,22 @@ export interface CiteOptions extends PictureOptions, PictureChoice {
   readonly find?: string
   /** Words that stand near the right place: in its row, in the headings above it or in the title. */
   readonly near?: string
+  /** One pixel of measured data. The citation gets the number that the file stores for it. */
+  readonly point?: Readonly<Point>
+  /**
+   * The number to calculate.
+   *
+   * - `mean`, `minimum` or `maximum`: of the samples of `region`, or of the whole picture.
+   * - A request for `run --request`: the mean of a peak ratio or NDVI over its `roi`, or its value
+   *   at `point`.
+   * - A program, or a chain of `openImage` without a second file: a number from its table. Choose it
+   *   with `object` and `column`. Without them, the number of rows is cited.
+   */
+  readonly measure?: CitedStatistic['kind'] | Question | Program | { toJSON(): Program }
+  /** The `label` of an object in the table of `measure`. */
+  readonly object?: number
+  /** A column of the table of `measure`, such as `area`. */
+  readonly column?: string
 }
 
 export interface CiteAnswer {
@@ -128,7 +207,11 @@ export interface ReopenedCitation {
     readonly pixels?: boolean
     /** Whether the words that were looked for, the row and the headings belong together here. */
     readonly parts?: boolean
+    /** Whether the file gives the number, its unit and everything about it again. */
+    readonly value?: boolean
   }
+  /** The number that this file gives now. Omitted when it gives none. */
+  readonly value?: CitedValue
   /** The parts as they are in this file, with the words that stand there now. */
   readonly regions: readonly (Pick<CitedRegion, 'role' | 'text'> & CropOptions)[]
   /** Omitted when this file has no such place. */
