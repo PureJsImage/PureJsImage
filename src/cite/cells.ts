@@ -51,6 +51,10 @@ export const isYear = (text: string) =>
     text.normalize('NFKC').replace(/\s/gu, ''),
   )
 
+/** Whether a cell has a number among its words, as in "About 1500 sheets" and "3 to 5". */
+export const hasNumber = ({ words, text }: Cell) =>
+  words.length > 2 && !/^\(/u.test(text) && words.some((word) => /^[<>≤≥~±+−-]?\d/u.test(word.text))
+
 const middle = ({ y, height }: Area) => y + height / 2
 
 export function cellOf(words: readonly Placed[]): Cell {
@@ -162,8 +166,10 @@ export function aboutNumbers(label: readonly Cell[], column: readonly Cell[]): r
   const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
   const up = steps.filter((step) => step >= 0).length
   const down = steps.filter((step) => step <= 0).length
+  // Sizes mostly grow. Falling numbers with uneven steps can be amounts, as in an order.
+  const even = new Set(steps.map((step) => step.toFixed(3))).size < 2
   // Text recognition gets a few of them wrong.
-  if (Math.max(up, down) >= 0.9 * steps.length) return []
+  if (up >= 0.9 * steps.length || (even && down === steps.length)) return []
   return [
     'The name of this row is a number. It can be a value of the first column. Look at the page.',
   ]

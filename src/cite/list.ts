@@ -1,0 +1,104 @@
+import type { Area } from '../engine/types.ts'
+import { bottomOf, rightOf } from './boxes.ts'
+import { type Cell, hasNumber, type Line } from './cells.ts'
+import { holds } from './columns.ts'
+import type { Look, TableParts } from './table.ts'
+
+interface Pair {
+  readonly name: Cell
+  readonly value: Cell
+  /** Set when another cell stands before the name or behind the value. */
+  readonly more: boolean
+}
+
+/** Lines on each side of a place that show whether it stands in a list. */
+const around = 16
+const fewest = 4
+const mostWords = 9
+
+/**
+ * The name of a value in a list of names and values, such as "Weight | 4 kg" over "Ports | USB, HDMI".
+ * All names start at one place and all values at another one. The values are of all kinds, so the
+ * first of them is no heading of the others.
+ */
+export function listAt({ lines, letters, rules }: Look, place: Area): TableParts | undefined {
+  const near = 0.6 * letters
+  const isAt = (a: Cell, b: Cell) => Math.abs(a.x - b.x) < near
+  const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
+  const row = lines[at]?.cells ?? []
+  const index = row.findIndex((cell) => holds(cell, place))
+  const own = row[index]
+  if (!own) return
+  const block = lines.slice(Math.max(0, at - around), at + around + 1)
+  const pairs = block.flatMap(({ cells }): readonly Pair[] => {
+    const i = cells.findIndex((cell) => isAt(cell, own))
+    const [name, value, next] = [cells[i - 1], cells[i], cells[i + 1]]
+    return name && value ? [{ name, value, more: !!next || i > 1 }] : []
+  })
+  const name = row[index - 1] ?? nameAbove(pairs, block, own, letters)
+  if (!name) return
+  const list = pairs.filter((pair) => isAt(pair.name, name))
+  const names = list.map((pair) => pair.name)
+  const few = (count: number, part: number) => count <= part * list.length
+  // Lines of running text end at one place, and names do not.
+  const ends = names.map(rightOf)
+  const spread = Math.max(...ends) - Math.min(...ends)
+  const isName = ({ text, words, value }: Cell) =>
+    !value && words.length <= mostWords && /^[\p{Lu}\p{Lo}\d]/u.test(text) && /\p{L}{2}/u.test(text)
+  if (
+    list.length < fewest ||
+    spread < 2 * letters ||
+    !isName(name) ||
+    !few(names.filter((one) => !isName(one)).length, 0.2) ||
+    !few(names.filter(hasNumber).length, 0.5) ||
+    !few(list.filter(({ more }) => more).length, 0.25) ||
+    !few(list.filter(({ value }) => value.value).length, 0.6) ||
+    new Set(names.map(({ text }) => text)).size < 0.8 * list.length
+  )
+    return
+  // Lines between the rows are those of a table, whose first row can hold the headings.
+  const [top = 0, bottom = 0] = [names[0]?.y, names.at(-1)?.y]
+  const between = rules.across.filter(
+    ({ at, from, to }) => at > top && at < bottom && from < rightOf(name) && to > own.x,
+  )
+  if (between.length > 1) return
+  // "Part | Weight" over numbers is no row like the others.
+  const [first, ...rest] = list
+  const isNumber = ({ value }: Pair) => /^(?:\P{L}|about |ca\. ?)*\d/iu.test(value.text)
+  const line = lines.findIndex(({ cells }) => cells.some((cell) => cell === first?.value))
+  const above = lines[line - 1]?.cells ?? []
+  const isHeading =
+    above.length > 1 &&
+    above.some((cell) => cell.x < rightOf(own) && rightOf(cell) > own.x) &&
+    !above.some(({ text }) => /\d/u.test(text))
+  if (isHeading && list.filter(isNumber).length > 0.8 * list.length) return
+  if (first && !/\d/u.test(first.value.text) && rest.filter(isNumber).length > 0.8 * rest.length)
+    return
+  return {
+    row: [name, own],
+    rest: [],
+    label: [name],
+    headings: [],
+    title: undefined,
+    context: undefined,
+    corner: [],
+    others: names
+      .filter((one) => one !== name)
+      .map(({ text }) => ({ text, own: name.text, exact: [name.text], across: [] })),
+    notes: [],
+  }
+}
+
+/** The name of a value with several lines, which stands beside the first of them. */
+function nameAbove(pairs: readonly Pair[], block: readonly Line[], own: Cell, letters: number) {
+  let first = own
+  for (const { cells } of block.toReversed()) {
+    const pair = pairs.find(({ value }) => value === first)
+    if (pair) return pair.name
+    const above = cells.find((cell) => Math.abs(cell.x - own.x) < 0.6 * letters && cell.y < first.y)
+    if (!above) continue
+    if (first.y - bottomOf(above) > 0.6 * letters) return
+    first = above
+  }
+  return pairs.find(({ value }) => value === first)?.name
+}

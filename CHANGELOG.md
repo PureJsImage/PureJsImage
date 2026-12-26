@@ -24,6 +24,11 @@ All notable changes to PureJsImage are documented in this file.
 - A crop of a Merlin MIB frame reads neighboring rows together. A crop of 150 rows takes 6 reads for each frame instead of 151.
   Virtual detector maps for 4D-STEM add up the samples faster. The results are the same. In Firefox, the
   [4D-STEM page](https://purejsimage.com/4d-stem/) shows its first map after about 0.5 seconds instead of 2.
+- [`cite`](docs/cite.md#the-row-and-the-headings-are-experimental) names rows and headings better. A row with a name and a code
+  gets both. It also reads tables with lines between their rows only, lists of names and values, lists of contents and indexes.
+  A name that is not clear comes with a note that asks you to look at the page. Before, more of these names were wrong
+  without a note.
+- `cite` needs about a third of the time on PDF pages with very many drawn lines and letters. The pixels are the same.
 
 ### Fixed
 

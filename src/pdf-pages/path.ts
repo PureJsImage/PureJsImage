@@ -1,3 +1,4 @@
+import type { Area } from '../engine/types.ts'
 import { ImageError, limitExceeded } from '../errors.ts'
 import type { Matrix } from '../readers/pdf/pages.ts'
 import { type Budget, bad, bound } from '../readers/pdf/syntax.ts'
@@ -15,6 +16,33 @@ export function point([a, b, c, d, e, f]: Matrix, x: number, y: number) {
     v = b * x + d * y + f
   bound(Math.abs(u) <= 1e10 && Math.abs(v) <= 1e10)
   return { x: u, y: v }
+}
+
+/**
+ * Whether a shape with these bounds can have a pixel in an area. Lines can move to whole pixels, and
+ * `pen` is the room that a line around the shape needs. Bounds that are no usable numbers count as
+ * inside, so that the drawing reports them.
+ */
+export function reaches(
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  area: Area,
+  pen = 0,
+) {
+  const more = pen + 2
+  const apart =
+    right + more < area.x ||
+    left - more > area.x + area.width ||
+    bottom + more < area.y ||
+    top - more > area.y + area.height
+  return !apart || !(Math.max(-left, -top, right, bottom) <= 1e10)
+}
+/** The room that a pen needs around the middle of its line, with pointed corners. */
+export function penRoom({ width, matrix: [a, b, c, d], miterLimit }: Pen) {
+  const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
+  return Math.max(1, width * scale) * Math.max(1.5, miterLimit)
 }
 
 const million = 1_000_000
@@ -70,7 +98,7 @@ export class Room {
 // Edges run from top to bottom. Keep their original direction for the winding rule.
 export class Edges {
   mask: Uint8Array | undefined
-  data = new Float64Array(10)
+  data: Float64Array
   length = 0
   /** Bytes that the lines took from the page's room. */
   taken = 0
@@ -79,6 +107,9 @@ export class Edges {
   top = Infinity
   bottom = -Infinity
   odd = false
+  constructor(data = new Float64Array(10)) {
+    this.data = data
+  }
   // Tables often use narrow filled rectangles for their borders.
   // Match the same rule drawn with a pen. The rectangle scanner only
   // reads the bounds, so leave the original path for strokes and clips.
@@ -197,6 +228,21 @@ export class Path {
       right = middle(bc, cd)
     this.curve(ab, left, middle(left, right), error, room, depth + 1)
     this.curve(right, cd, d, error, room, depth + 1)
+  }
+  /** Whether any of it can have a pixel in an area. */
+  reaches(area: Area, pen = 0) {
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity
+    for (const part of this.parts)
+      for (const { x, y } of part) {
+        if (!(x >= left)) left = x
+        if (!(x <= right)) right = x
+        if (!(y >= top)) top = y
+        if (!(y <= bottom)) bottom = y
+      }
+    return left === Infinity ? false : reaches(left, top, right, bottom, area, pen)
   }
   fill(room: Room, odd = false) {
     const edges = new Edges()

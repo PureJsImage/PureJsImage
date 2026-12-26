@@ -22,7 +22,16 @@ import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { openPageFont } from './fonts/index.ts'
 import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
 import { Contour } from './map.ts'
-import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
+import {
+  type Edges,
+  identity,
+  inverse,
+  Path,
+  penRoom,
+  point,
+  type Room,
+  rectangle,
+} from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import { extent, type Mark } from './scan.ts'
 import { segments } from './segments.ts'
@@ -534,10 +543,21 @@ export async function program(
             await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
           } else if (outline?.length) {
             const at = x || y ? translate(m, -x, -y) : m
+            // A repeated warning about a letter of a pattern cell has no place of its own.
+            const isNear =
+              s.mode >= 4 ||
+              (!!glyph.issue && region !== pageRegion) ||
+              glyphs.reaches(outline, at, glyph.width, region, s.mode ? penRoom(s) : 0)
+            const top = glyph.fontHeight ?? face.height
+            if (!isNear) {
+              if (!s.mode) glyphs.prepare(outline, at, s.flat, room, top)
+              if (glyph.unknown) missing = true
+              else readable = true
+              advance(s.size * glyph.width + s.char + (space ? s.word : 0))
+              continue
+            }
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
-            const shape = drawn
-              ? drawn.fill(room)
-              : glyphs.fill(outline, at, s.flat, room, glyph.fontHeight ?? face.height)
+            const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room, top)
             const stroke =
               drawn && (s.mode % 4 === 1 || s.mode % 4 === 2)
                 ? drawn.stroke(room, s, true)
@@ -731,13 +751,13 @@ export async function program(
             if (op === 's' || op.startsWith('b')) path.close()
             if (shown) {
               const first = marks.length
-              if (op !== 'n' && op !== 'S' && op !== 's') {
+              if (op !== 'n' && op !== 'S' && op !== 's' && path.reaches(region)) {
                 const shape = path.fill(room, op.endsWith('*'))
                 if (shape.rectangle && !pending) shape.snapRule()
                 if (outside(shape)) room.left += shape.taken
                 else add(s, shape)
               }
-              if ('BbSs'.includes(op[0] ?? '')) {
+              if ('BbSs'.includes(op[0] ?? '') && path.reaches(region, penRoom(s))) {
                 const shape = path.stroke(room, s)
                 if (outside(shape)) room.left += shape.taken
                 else add(s, shape, true)

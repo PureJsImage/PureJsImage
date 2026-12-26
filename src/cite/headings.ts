@@ -80,10 +80,27 @@ function reachOf(
 export function split(
   cell: Cell,
   below: readonly Line[],
-  { held, letters, space }: Pick<Columns, 'held' | 'letters'> & { readonly space: number },
+  {
+    held,
+    letters,
+    space,
+    rules,
+  }: Pick<Columns, 'held' | 'letters' | 'rules'> & { readonly space: number },
 ): readonly Cell[] {
   const under = held.filter((span) => shared(span, spanOf(cell)) > 0)
   if (under.length < 2 || cell.words.length < 2) return [cell]
+  // A line of its own below a wide heading runs over all columns that it stands for.
+  const width = (held.at(-1)?.to ?? 0) - (held[0]?.from ?? 0)
+  const isWide = rules.across.some(
+    ({ at, from, to }) =>
+      at > middleY(cell) &&
+      at < bottomOf(cell) + 0.8 * letters &&
+      from < cell.x + 1 &&
+      to > rightOf(cell) - 1 &&
+      to - from < 0.8 * width &&
+      under.every((span) => shared(span, { from, to }) > 0.7 * (span.to - span.from)),
+  )
+  if (isWide) return [cell]
   const gaps = cell.words.slice(1).map((word, i) => word.x - rightOf(cell.words[i] ?? word))
   const cut = (at: readonly number[]) => {
     const all = [0, ...at, cell.words.length]
@@ -478,8 +495,14 @@ export function headingsOver(
   const leaf = result[column]
   // A heading in the line of the others is not above them, also when its own column is empty.
   const top = Math.min(...result.flatMap((one) => (one ? [one.cell.y] : [])))
-  const isName = ({ cell }: Heading) =>
-    held.some((span, i) => !numeric.has(i) && shared(span, spanOf(cell)) > 0.5 * cell.width)
+  /** In the middle of a line below it that runs over several columns. */
+  const isWide = ({ cell, reach }: Heading) =>
+    !!reach &&
+    Math.abs(middleX(cell) - middleOf(reach)) < 0.1 * (reach.to - reach.from) &&
+    held.filter((span) => holdsX(reach, middleOf(span))).length > 1
+  const isName = (one: Heading) =>
+    !isWide(one) &&
+    held.some((span, i) => !numeric.has(i) && shared(span, spanOf(one.cell)) > 0.5 * one.cell.width)
   const upper = all.filter(
     (one) => !isName(one) && (!leaves.includes(one) || (left.has(one) && middleY(one.cell) < top)),
   )
