@@ -8,6 +8,8 @@ All notable changes to PureJsImage are documented in this file.
 
 - `inspect` lists commands for the file in `can`. In JavaScript it gives the arguments for each call.
 - `run --request` reports a region's mean ratio or NDVI, valid count and unit. A peak can name the nearest channel by position.
+- [24 tasks for coding agents](benchmark/evidence/README.md) that ask for values together with the page and box, or the sample, that
+  each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
 
 ### Changed
 
