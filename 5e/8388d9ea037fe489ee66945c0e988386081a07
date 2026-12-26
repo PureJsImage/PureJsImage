@@ -1,0 +1,31 @@
+benchmark/README.md
+  s_d4ca00bc3d30aa::t_c17cf1c89a62b7 1138-1143
+benchmark/readers/README.md
+  s_d4ca00bc3d30aa::t_10f82e5fdfa4ee 1-72
+benchmark/readers/compare.ts
+  s_d4ca00bc3d30aa::t_853049deaf1a0a 1-792
+benchmark/readers/other.py
+  s_d4ca00bc3d30aa::t_ac4ac20930f80c 1-1061
+benchmark/readers/ours.ts
+  s_d4ca00bc3d30aa::t_63837c17fcdb30 1-1264
+benchmark/readers/reasons.json
+  s_d4ca00bc3d30aa::t_5937521477176d 1-357
+tests/readers.test.ts
+  s_d4ca00bc3d30aa::t_c75e5382847ef4 1-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e8388d9ea037fe489ee66945c0e988386081a07",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
