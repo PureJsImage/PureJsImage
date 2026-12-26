@@ -4,7 +4,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { findChanges } from '../../src/changes/node.ts'
-import type { FigureChange, PictureChange, WordChange } from '../../src/changes/types.ts'
+import type {
+  FigureChange,
+  FolderChanges,
+  PictureChange,
+  WordChange,
+} from '../../src/changes/types.ts'
 import type { Box, TrueDocument, TrueFolder, TruePicture, TrueWords } from './truth.ts'
 
 const { values, positionals } = parseArgs({
@@ -63,11 +68,17 @@ function judge(name: string, truth: TruePicture, answer: PictureChange | undefin
   }
 }
 
+async function compareFolders(path: string): Promise<FolderChanges> {
+  const report = await findChanges(join(path, 'old'), join(path, 'new'))
+  if (report.kind !== 'pictures') throw new Error(`${path} holds no folders of pictures`)
+  return report
+}
+
 async function folders() {
   const names = readdirSync(root).filter((name) => name.startsWith('folder-'))
   for (const name of names.sort().filter((_, i) => i % shards === shard)) {
     const truth: TrueFolder = JSON.parse(readFileSync(join(root, name, 'truth.json'), 'utf8'))
-    const report = await findChanges(join(root, name, 'old'), join(root, name, 'new'))
+    const report = await compareFolders(join(root, name))
     show(name, report.summary, ...report.notes)
     for (const picture of truth.pictures) {
       const answer = report.pictures.find((p) =>
@@ -81,7 +92,7 @@ async function folders() {
 }
 
 async function unchanged() {
-  const report = await findChanges(join(root, 'unchanged/old'), join(root, 'unchanged/new'))
+  const report = await compareFolders(join(root, 'unchanged'))
   for (const picture of report.pictures) {
     count(`unchanged ${picture.verdict}`)
     if (picture.verdict !== 'same') show(picture)
@@ -104,7 +115,7 @@ function tells(change: WordChange, truth: TrueWords) {
 function figure(name: string, truth: TruePicture, answer: FigureChange | undefined) {
   const [right = 'same'] = truth.verdict
   const got = answer?.verdict ?? 'nothing'
-  const outcome = truth.verdict.includes(got as 'same')
+  const outcome = truth.verdict.some((verdict) => verdict === got)
     ? 'right'
     : ['same', 'moved', 'nothing'].includes(got)
       ? 'WRONG SAME'
@@ -124,11 +135,8 @@ async function documents() {
   const names = readdirSync(root).filter((name) => name.startsWith('document-'))
   for (const name of names.sort().filter((_, i) => i % shards === shard)) {
     const truth: TrueDocument = JSON.parse(readFileSync(join(root, name, 'truth.json'), 'utf8'))
-    const [old, next] = ['old.pdf', 'new.pdf'].map((file) =>
-      FileSource.open(join(root, name, file)),
-    )
-    if (!old || !next) continue
-    const report = await compareDocuments(await old, await next, nodeFormats, {})
+    const report = await findChanges(join(root, name, 'old.pdf'), join(root, name, 'new.pdf'))
+    if (report.kind !== 'documents') continue
     show(name, report.summary, ...report.notes)
     count('pages', report.pages.new)
     const used = new Set<WordChange>()
