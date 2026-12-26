@@ -479,6 +479,9 @@ They must be rechecked when implementation begins.
 
 ## Near-term priorities
 
+The plan after 0.31 is [Answers that can be checked](docs/architecture/evidence.md): values with citations for a folder
+of files, an inspector that names the operations of each file, and a nightly comparison with other readers.
+
 ### Application-platform status
 
 Shipped groundwork now includes labeled-axis `ScientificDataset` descriptors, portable
@@ -506,8 +509,9 @@ Aligning two images and splitting touching objects are no longer deferred. They 
 approved [blocks design](docs/architecture/blocks.md).
 
 Finding a picture in others, comparing versions, reading the pictures of a PDF and showing large
-images to a vision model are planned and tracked in
-[Find, compare and read](docs/architecture/find-compare-read.md).
+images to a vision model shipped in 0.30.0. Citations and the packages for agents shipped in 0.31.0. The finished plans
+are [Find, compare and read](docs/architecture/find-compare-read.md) and
+[Cite a picture](docs/architecture/cite-and-agents.md).
 
 ### Continuing codec and raster work
 

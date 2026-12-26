@@ -1,0 +1,313 @@
+# Answers that can be checked: the plan after 0.31
+
+Status: written on 26 December 2026. The maintainer agreed to the order and asked for this plan. Nothing in it is built.
+Names of functions, options and commands are starting points. The [progress list](#progress) says what is finished.
+
+It builds on [cite and agents](cite-and-agents.md) and [find, compare and read](find-compare-read.md).
+
+## Summary
+
+An agent can get an answer out of a file. The person who asked still has to trust it. After this plan the answer comes
+with the place it was read from, the value that stands there, and a command that checks both again. This works for one
+file and for a folder of them.
+
+| Part | What a user gets |
+| --- | --- |
+| [0. Clean up](#0-clean-up) | The fixes that are waiting, one roadmap, the larger test corpus |
+| [1. The file says what you can do](#1-the-file-says-what-you-can-do-with-it) | `inspect` names each operation that fits the file, with a command that runs |
+| [2. Evidence](#2-evidence) | Values, citations and a report for a folder of files, and one command to check them all |
+| [3. Be there when the agent starts](#3-be-there-when-the-agent-starts) | PureJsImage in the notes, tools and sandboxes that agents already have |
+| [4. Compare with other readers](#4-compare-with-other-readers) | Wrong pixels are found by a nightly run, before a user finds them |
+| [5. The large experiment](#5-the-large-experiment) | Published numbers on where the library helps and where it does not |
+
+Part 2 is the main work. Parts 3 and 4 run next to it.
+
+Three requests decide whether part 2 is finished. An agent must be able to answer each one from start to end:
+
+1. Check these equipment test reports. Find each device over its power limit. Give me a table with the value, the limit,
+   the page and the evidence.
+2. Which places of this Raman map have a peak ratio above 1.5? Show the spectra, the positions and the calculation.
+3. Which product photos changed between these two versions of our catalog?
+
+## What was measured
+
+| Question | Result | Source |
+| --- | --- | --- |
+| Does the library help in a box without a network? | 78 of 80 right with it, 63 of 80 with common tools | [40 tasks](../../benchmark/agent-tasks/results/2026-12-23-earlier-tasks.json) |
+| Does it help when any npm package can be installed? | Not shown. 59 of 60 right, and nobody used it | [Discovery](../../benchmark/agent-tasks/results/2026-12-24-discovery.json) |
+| Do agents find it? | 0 of 60 | The same run |
+| Do agents use it when it is installed? | 12 of 40, and 39 of 40 with one line in the project notes | [20 tasks](../../benchmark/agent-tasks/results/2026-12-23-find-compare-read.json) |
+| Are rows and headings of real PDF tables right? | 7 of 59 at the first look, 8 more with extra words, 37 with a note, 7 wrong without a note | [Citations](cite-and-agents.md#how-often-the-row-and-the-headings-are-right) |
+| How many PDF pages have no stored words? | 94 of 534 pages of public filings | [Citations](cite-and-agents.md#what-was-measured-before-the-work) |
+| What does it cost to open a file again for each command? | 40 to 210 ms more than starting the program | Below |
+
+Three conclusions follow.
+
+- **The gain in right answers comes from closed boxes.** In the box without a network, common tools lost ten tasks to the
+  library. Six of these ten were also in the discovery run. Agents that could use npm solved all six, with one attempt
+  each. More formats alone will not change that. An answer that can be opened and checked again is something that an
+  agent does not get from `npm install sharp`.
+- **Wrong without a note is the number to lower.** A note costs a look at a small picture. A wrong row without a note
+  ends up in a table. In a later run of 18 of the 59 values with 0.31.0, more were right, and wrong ones without a note
+  went from 1 to 5.
+- **A session that stays open is not needed in a shell.** On 26 December 2026, with 0.31.0 and Node.js 26, starting
+  the program took 38 ms. `inspect` took 77 ms for a WDF file of 2 MB and 216 ms for a PDF of 9 MB. `text` for one page
+  of that PDF took 246 ms. A step of an agent takes seconds. In code, `openInspection` and `openView` keep a file open
+  already, and a point then takes 0.3 ms.
+
+## 0. Clean up
+
+- [ ] Publish the fixes of [pull request 136](https://github.com/PureJsImage/PureJsImage/pull/136), merged on 26
+      December. Several of them correct wrong pixels that came without an error, in HDF5, TIFF and WebP. See the
+      [open question](#open-for-the-maintainer) about when.
+- [ ] Merge the corpus cases that were collected for 0.29 to 0.31
+      ([corpus pull request 9](https://github.com/PureJsImage/PureJsImage-corpus/pull/9)), and run `check:pictures` with
+      the current build.
+- [ ] `inspect` leaves out the unit `cm⁻¹` of Raman files. `unitField` in `src/inspect/describe.ts` allows `²` and `³`
+      and not `¹`.
+- [ ] The PDF skill explains `cite`.
+- [ ] Browser tests that fail now and then. On 26 December three different ones failed because a page was still empty or
+      showed the file before: `jpegxl-workbench.pw.ts` in WebKit in the nightly run, `four-d-stem.pw.ts` in Firefox on
+      `main`, and `measurement-verifier.spec.ts` in WebKit in the corpus. The Firefox test had passed on the same code
+      before the merge. Find out whether the pages or the tests are too slow. Do not only raise the time limits.
+- [ ] One roadmap. `ROADMAP.md` keeps the direction and the open work. Finished plans are marked as finished at their top.
+      `PUREJSIMAGE_CORE_FORMAT_ROADMAP.md`, `integration-roadmap.md`, `purejsimage-scientific-roadmap.md` and
+      `scientific-dicom-roadmap.md` each lose what is done or move into it.
+
+## 1. The file says what you can do with it
+
+Today there are two systems, and an agent has to know both. `purejsimage blocks` lists the steps of
+[image programs](../blocks.md). Peak ratios and vegetation indexes belong to [measurements](../measurement-workflow.md),
+with their own requests and plans. For the wood sample, `inspect wood.wdf` offers `preview`, `point` and `extract`. Only
+`inspect --reader wdf --input wood.wdf` says that a peak ratio is available. An agent that takes the short command writes
+its own spectral analysis.
+
+- `inspect` lists the operations that fit this file, from both systems, and the ones for its type: `text` and `cite` for
+  a PDF, `copies` for a folder, a peak ratio for a spectral axis with a unit.
+- Each entry has a name, one sentence, and a command that runs as it is printed, with real axes and values of this file.
+- An operation that would fit but cannot run says why, such as an axis without calibration.
+- The list stays short. The full parameters stay in `purejsimage blocks NAME` and its counterpart for measurements.
+- The two systems stay as they are inside. Joining them is a larger change and needs its own reason.
+
+Done when:
+
+- A test runs each printed command for one file of each family, and each one ends with a result.
+- A fresh agent with only the output of `inspect` gets the peak ratio of the wood sample in 9 of 10 attempts.
+- The output for a plain JPEG grows by at most 300 bytes.
+
+## 2. Evidence
+
+The order is part of the plan. Each step gives the next one something to check itself with.
+
+### 2.1 The test set comes first
+
+- 20 to 30 tasks around the three requests above, with a script that scores each answer. At least a third of them can be
+  answered well without us.
+- Tables of real documents with known rows and headings: at least 300 values from at least 100 documents. Two readers
+  who do not see each other's answers label each value from the picture of the page. A third decides where they differ.
+- Half of the documents are set aside. Agents that write the code do not open them.
+- One set is public, with its files listed by address and hash. The other set is from the private collection of public
+  filings. Only counts of it are published.
+- Run the tasks with 0.31.0 before any code is written. That is the number to beat.
+
+Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
+
+### 2.2 Citations with numbers
+
+A citation of a part of a Raman map stores the hash of the gray picture and the range that became black and white. It
+does not store a value. A finished measurement stores its values, its calculation and hashes of its source, and
+`verify` repeats it. A citation should be able to point at both.
+
+```ts
+interface CitedValue {
+  /** What the number is, such as `sample`, `mean`, `peak-ratio` or `words`. */
+  readonly kind: string
+  readonly value: number | string
+  readonly unit?: string
+  /** The stored samples behind it: which ones, how many, and the hash of their bytes. */
+  readonly samples?: { readonly selection: PictureChoice; readonly count: number; readonly sha256: string }
+  /** The plan that calculates the value from the samples again. */
+  readonly plan?: MeasurementPlan
+}
+```
+
+- `openCitation` calculates the value again from the file that you pass. It believes none of the JSON, as today.
+- It works for a point, for the statistics of a region, for one position of a peak ratio, and for a row of an object
+  table.
+- For words of a PDF, `value` holds the number as a number, next to the words as they stand there.
+
+Done when: each field of a numeric citation is changed in a test, and opening it again says `no` or `unclear` each
+time. The peak ratios agree with a separate Python calculation from the bytes of the file.
+
+### 2.3 Ask by name
+
+`cite` needs the value: `find: '23.4'`. That checks an answer that someone has already. For 200 reports, the question is
+the other way round: what stands in the row "Fan A" under "Output power"?
+
+- `cite(file, { row, heading })` finds the cell by its names and gives its value with a citation.
+- Rows and headings match as `near` does today. Two cells that fit give `unclear` and both citations.
+- A cell that is empty, crossed out or holds a dash is reported as such and never filled from a neighbor.
+
+Done when: on the documents that were set aside, at most 1 of 100 answers is wrong without a note.
+
+### 2.4 Rows and headings of real tables
+
+This is the hardest part, and it serves 2.3 and the present `cite`.
+
+- First goal: at most 1 of 100 values wrong without a note. It was 7 of 59.
+- Second goal: 70 of 100 exactly right. It was 7 of 59.
+- The first goal wins. A change that adds right answers and also silent mistakes is not merged.
+- Posters, maps, forms, indexes in columns, and tables inside of tables caused most mistakes. Each gets a group of its
+  own in the report, so that one of them can stay weak and say so.
+
+Done when: both goals hold on the documents that were set aside, counted once at the end.
+
+### 2.5 A folder of files
+
+One job, many files, one table.
+
+```sh
+npx purejsimage evidence reports/ --job power.json --output result/
+npx purejsimage evidence result/ --check
+```
+
+- A job is JSON: the questions with their names, units and limits. An agent writes it on a few files and then runs it on
+  all of them, and on the next hundred.
+- `result/` holds a CSV table, one citation for each value, the small pictures, and one HTML page that opens without a
+  network and shows the table next to the evidence.
+- A file that fails, a value that is not there and an `unclear` answer each keep their row. The table ends with the
+  counts.
+- `--check` opens all citations again and lists only what changed.
+- A run that was stopped goes on where it was. Memory does not grow with the number of files.
+- It uses `runMany`, `cite`, `findCopies`, `compare` and measurements. It adds no engine.
+
+Done when: the three requests at the top work from start to end, and a run over 1,000 files stays under a fixed memory
+limit that is written down before it is built.
+
+### 2.6 Words of scanned pages
+
+94 of 534 pages have no stored words. We do not write text recognition, and the core has no dependencies.
+
+- `cite` and `text` take a function that gets the picture of a page and returns words with boxes. The application chooses
+  the program or service behind it.
+- Each answer from such words says so, and names the program if it was given. `found` is at most `unclear` when the
+  function reports low confidence.
+- Tesseract is the reference in tests. It is a program on the test machine and no dependency.
+
+Done when: an example with Tesseract and one with a vision model work on public scans, and the import of an app that
+passes no function does not grow.
+
+### 2.7 Two versions of a document
+
+- List the values and words that changed between two PDF files, with a citation on each side.
+- Moved text counts as moved, and not as removed and added.
+- Pages without words fall back to `compare` with alignment.
+
+Done when: 20 pairs of public documents with known changes give each change once, and an unchanged pair gives none.
+
+## 3. Be there when the agent starts
+
+One line in the notes of a project changed the use from 12 to 39 of 40 attempts. No change of the code did as much.
+
+- [ ] Check that each integration works in its real host with 0.31.0: Pi, the AI SDK, just-bash, Claude Code, Codex,
+      Copilot and Cursor.
+- [ ] Send the texts in [`sandboxes/REQUESTS.md`](../../sandboxes/REQUESTS.md) and the skill to the directories. They say
+      that nothing has been sent. Only the release manager does this.
+- [ ] Say what is true: it runs where npm and native programs are not available, it shows one table row for about a tenth
+      of the tokens of the page, and its answers can be checked. Do not promise more right answers.
+- [ ] A first real user for part 2. The maintainer has an application that works on public filings with many test
+      reports. Each thing that it needs and does not find becomes a task of the test set.
+- [ ] Look for use by others: public projects that import the package, and issues from people we do not know. Downloads do
+      not show it. In the week of their release the new packages all had about 300 downloads each.
+
+Issues [118](https://github.com/PureJsImage/PureJsImage/issues/118) and
+[119](https://github.com/PureJsImage/PureJsImage/issues/119) hold the details.
+
+Done when: each directory and host has a submission or a written reason against it, and one application outside of this
+repository uses part 2 for its work.
+
+## 4. Compare with other readers
+
+For pull request 136, several thousand files were opened and their pixels compared with other readers. This found wrong
+pixels that no test had seen. In a second run over 6,381 files, 147 results that failed before now work. It should not
+depend on someone doing it by hand.
+
+- A nightly run opens the files of the corpus and of a local folder, compares values with a second reader, and reports
+  only what is new. Large downloads stay out of pull requests.
+- The report has four groups: equal, different with a known reason, different without one, and refused.
+- A case enters the corpus when it covers a new producer, version, compression or way of recording. A total number of
+  cases is no goal. A folder of 100 files from one microscope counts as one.
+- Goal: three different sources for each format that we call stable. 667 numerical cases cover 172 families today.
+- Some files need a device that few people have. These matter most, because a reader can be written again and such a
+  file cannot.
+
+Done when: the run is on for two weeks, each difference without a reason has an issue or a fix, and the coverage page
+shows which formats have fewer than three sources.
+
+## 5. The large experiment
+
+After part 2 is released. Its tasks, checks and groups are fixed in writing before the first run.
+
+- 100 to 200 new tasks from people who do not work on the library, if we find them. At least a third of them do not need
+  us.
+- Boxes without a network, browsers only, and boxes where everything can be installed. Python with its libraries is there
+  in the last one.
+- Several models of more than one vendor.
+- Finding the library, finishing the task, mistakes without a warning, cost and time are reported on their own.
+- The last new set was too easy: common tools solved 38 of 40. Try each task twice with common tools first, and keep a
+  mix that is hard enough to show a difference in both directions.
+- It never runs in CI.
+
+200 tasks with 4 groups, 2 attempts and 3 models are 4,800 attempts. At the $0.25 of an attempt in the discovery run that
+is about $1,200. Larger models cost more. The maintainer decides about the budget before it starts.
+
+Done when: every attempt is published, with the tasks where the library made things worse.
+
+## Next to this
+
+AVIF decoding and WebP speed stay open in the [roadmap](../../ROADMAP.md#ordinary-image-priorities). Web developers are
+the first users, so one of the two can go on while part 2 is built.
+
+## Left out
+
+- A session that stays open between shell commands. See [the measurement](#what-was-measured).
+- A viewer with deep zoom for people. `openView` gives agents an overview, zoom and tiles.
+- Text recognition of our own.
+- Fourier transforms, more development of camera files, and GPU code, until one of the tasks needs them.
+- Joining image programs and measurements into one engine.
+- A search by meaning over many documents.
+
+## Risks
+
+| Risk | What we do |
+| --- | --- |
+| The code is tuned on the documents that measure it | Half of them are set aside and counted once |
+| A tidy report makes a wrong value look right | Notes stand next to the value in the table, and the counts of unclear and missing values are at the top |
+| A private file reaches the repository | The private set stays outside of the checkout. Only counts are written down, and a check looks for its names before a push |
+| Labels of the test set are wrong | Two independent readers and a third for differences |
+| `inspect` gets long and costs every agent tokens | A limit in bytes, checked by a test |
+| Too many new names | One new command, `evidence`. The rest are options of `cite`, `text` and `inspect` |
+
+## Open for the maintainer
+
+1. Publish the fixes of pull request 136 on their own, or together with part 2? They correct wrong pixels, and each
+   release takes hours.
+2. Is the application for public filings the first real user of part 2?
+3. Which of the texts in part 3 can go out now?
+4. The budget for part 5.
+5. The name `evidence` for the command.
+
+## Progress
+
+- [ ] 0: clean up
+- [ ] 1: the file says what you can do with it
+- [ ] 2.1: the test set, and the first run with 0.31.0
+- [ ] 2.2: citations with numbers
+- [ ] 2.3: ask by name
+- [ ] 2.4: rows and headings of real tables
+- [ ] 2.5: a folder of files
+- [ ] 2.6: words of scanned pages
+- [ ] 2.7: two versions of a document
+- [ ] 3: be there when the agent starts
+- [ ] 4: compare with other readers
+- [ ] 5: the large experiment
