@@ -156,6 +156,28 @@ tries do not count.
   One saved the sheet of `look()` as its proof, because the name does not say that it shows every step.
 - Common tools solve most of these tasks as well as the library does. The first run has to show where it helps.
 
+First run, 26 December 2026, with GPT-6.1 Terra. 24 tasks, three attempts in each group. The table gives right answers, median time and
+median tokens:
+
+| Tasks | Common tools | With 0.31.0 |
+| --- | --- | --- |
+| Reports (10) | 30 of 30, 38 s, 85,000 | 30 of 30, 51 s, 138,000 |
+| Measured data (7) | 20 of 21, 40 s, 64,000 | 21 of 21, 73 s, 194,000 |
+| Pictures (7) | 20 of 21, 53 s, 115,000 | 19 of 21, 81 s, 276,000 |
+| All | **70 of 72** | **70 of 72** |
+
+- The library does not help this agent to give more right answers on these tasks, and it costs about twice the tokens. We
+  say so wherever we name this test.
+- The tasks are too easy to tell the groups apart. The reports are made by one program each, have their words stored and are short.
+  The next tasks have to use real reports, scanned pages and whole folders.
+- One miss came from the library. `inspect` counted the place of a PDF figure from the top of the page and did not say so, and the
+  agent turned it around.
+- In the other miss the agent compared 24 photos by eye and took an unchanged one for edited. In all three attempts at that task it
+  looked at every photo, though `copies` and `compare` can tell them apart. No command takes two folders or two files and lists what
+  changed. Part 2.7 has to do that for pictures too.
+- The check of the pictures refused one right answer of the common tools, because a line of the table lay right beside the box. It is
+  corrected, all 144 answers were scored again, and only this one changed. `limits.ts` now tries such cuts.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
@@ -258,6 +280,8 @@ passes no function does not grow.
 - List the values and words that changed between two PDF files, with a citation on each side.
 - Moved text counts as moved, and not as removed and added.
 - Pages without words fall back to `compare` with alignment.
+- The same command takes two folders of pictures and says for each picture whether it is the same, another one, edited, moved or
+  new. The first run of the test set showed that agents do this by eye.
 
 Done when: 20 pairs of public documents with known changes give each change once, and an unchanged pair gives none.
 

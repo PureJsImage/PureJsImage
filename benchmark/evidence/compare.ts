@@ -158,7 +158,7 @@ export async function showsPlace(
   const { like, inside, other } = seen
   // These limits were set with 2,112 true pictures of the values here, drawn by Poppler, Cairo and Ghostscript with 72 to 300
   // dots per inch and cut in five ways, and 1,835 pictures of places near them. All true ones pass. Nine others pass too, and
-  // show the same number in the next row.
+  // show the same number in the next row. `limits.ts` tries them again.
   if (like < 0.6) return no(`the picture does not show the box (likeness ${like.toFixed(2)})`)
   if (inside < 0.75)
     return no(`the value in the picture is not the one on the page (likeness ${inside.toFixed(2)})`)
@@ -242,13 +242,16 @@ async function lay(picture: string, { file, page, box }: Spot, value: Box, scale
   const width = clamp(Math.round((box[2] - box[0]) * sheet.width), 4, sheet.width)
   const height = clamp(Math.round((box[3] - box[1]) * sheet.height), 4, sheet.height)
   const small: Plane = { width, height, data: soften(await decode(picture, width, height)) }
+  const edgeX = width >= 12 ? 2 : 0
+  const edgeY = height >= 12 ? 2 : 0
   const x = clamp(Math.round((value[0] - box[0]) * sheet.width) - 1, 0, width - 4)
   const y = clamp(Math.round((value[1] - box[1]) * sheet.height) - 1, 0, height - 4)
   return {
     ...{ small, sheet, scale },
     left: Math.round(box[0] * sheet.width),
     top: Math.round(box[1] * sheet.height),
-    all: { x: 0, y: 0, width, height },
+    // Without the outermost dots. A line of a table right beside the box can lie inside of it when the page is drawn with fewer dots.
+    all: { x: edgeX, y: edgeY, width: width - 2 * edgeX, height: height - 2 * edgeY },
     part: {
       ...{ x, y },
       width: clamp(Math.round((value[2] - box[0]) * sheet.width) + 1 - x, 4, width - x),

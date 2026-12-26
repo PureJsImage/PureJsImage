@@ -41,6 +41,13 @@ another device. The command takes about three minutes and fails when an answer g
 node benchmark/evidence/cli.ts practice
 ```
 
+After a change of `compare.ts`, which decides whether a picture shows the right place, try its limits with about 700 true pictures and 380 of other
+places. Every true one has to pass. Eight processes need about a minute:
+
+```sh
+for i in 0 1 2 3 4 5 6 7; do node benchmark/evidence/limits.ts --shard $i/8 & done; wait
+```
+
 | Setting | Use |
 | --- | --- |
 | `EVIDENCE_PYTHON` | another Python than `python3` |
