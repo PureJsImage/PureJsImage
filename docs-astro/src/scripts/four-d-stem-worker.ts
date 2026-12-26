@@ -32,9 +32,8 @@ import type {
 import { renderScientificPlane } from '../../../src/scientific/render.ts'
 import { inflateBlock } from '../../../src/scientific/formats/deflate-block.ts'
 import { ScientificReaderRegistry } from '../../../src/scientific/reader.ts'
-import { mibReader } from '../../../src/scientific/readers/mib.ts'
+import { createMibReader } from '../../../src/scientific/readers/mib.ts'
 import { BlobSource, MemorySource } from '../../../src/source.ts'
-import { hashImageSource } from '../../../src/source-identity.ts'
 import type {
   FourDStemEvidenceSnapshot,
   FourDStemRenderedView,
@@ -52,6 +51,9 @@ import {
   merlinRing,
   practiceRing,
 } from './four-d-stem-types.ts'
+
+// Every map reads all frames, so a detector of usual size comes as one block for each frame.
+const mibReader = createMibReader({ limits: { rowsPerBlock: 256 } })
 
 interface WorkerScope {
   postMessage(
@@ -269,8 +271,10 @@ async function sampleFile(name: string, length: number, sha256: string, signal: 
     { signal },
   )
   if (offset !== length) throw new Error(`Incomplete download of ${name}.`)
-  const { digest } = await hashImageSource(new MemorySource(bytes), { signal })
-  if (digest !== sha256) throw new Error(`Unexpected contents of ${name}.`)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  signal.throwIfAborted()
+  if (Array.from(digest, (value) => value.toString(16).padStart(2, '0')).join('') !== sha256)
+    throw new Error(`Unexpected contents of ${name}.`)
   return bytes
 }
 

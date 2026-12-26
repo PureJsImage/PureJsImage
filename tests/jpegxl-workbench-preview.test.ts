@@ -5,10 +5,12 @@ import generatedLossless from '../benchmark/jpegxl/generated-lossless-manifest.j
   type: 'json',
 }
 import {
+  createJpegXlWorkbenchPreviewWriter,
+  type JpegXlWorkbenchPreviewMode,
   jpegXlWorkbenchPreviewMode,
-  jpegXlWorkbenchPreviewPixel,
   linearJpegXlWorkbenchPreviewByte,
 } from '../docs-astro/src/scripts/jpegxl-workbench-preview.ts'
+import { planJpegXlWorkbenchPreview } from '../docs-astro/src/scripts/jpegxl-workbench-types.ts'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -24,6 +26,16 @@ const linearSemantics = Object.freeze({
   provenance: 'container-signaled' as const,
   renderingIntent: 'relative' as const,
 })
+
+/** The preview pixels of a picture that is this one block. */
+const preview = (block: PixelBlock, mode: JpegXlWorkbenchPreviewMode): number[] => {
+  const writer = createJpegXlWorkbenchPreviewWriter(
+    planJpegXlWorkbenchPreview(block.width, block.height),
+    mode,
+  )
+  writer.write(block)
+  return [...writer.rgba]
+}
 
 describe('JPEG XL workbench preview conversion', () => {
   it.each([
@@ -54,7 +66,7 @@ describe('JPEG XL workbench preview conversion', () => {
       displayRanges: ranges,
     }
 
-    expect(jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).toEqual([188, 188, 188, 255])
+    expect(preview(block, 'linear')).toEqual([188, 188, 188, 255])
     expect(block.data).toEqual(data)
     expect(block.displayRanges).toBe(ranges)
   })
@@ -71,7 +83,7 @@ describe('JPEG XL workbench preview conversion', () => {
       displayRanges: Object.freeze([Object.freeze({ black: 0, white: 4_095 })]),
     }
 
-    expect(jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).toEqual([188, 188, 188, 255])
+    expect(preview(block, 'linear')).toEqual([188, 188, 188, 255])
   })
 
   it('maps normalized sRGB samples directly and subtracts the declared black point', () => {
@@ -90,7 +102,7 @@ describe('JPEG XL workbench preview conversion', () => {
       ]),
     }
 
-    expect(jpegXlWorkbenchPreviewPixel(block, 0, 0, 'srgb')).toEqual([128, 128, 128, 255])
+    expect(preview(block, 'srgb')).toEqual([128, 128, 128, 255])
   })
 
   it('uses the independent alpha display range without an RGB transfer', () => {
@@ -110,7 +122,7 @@ describe('JPEG XL workbench preview conversion', () => {
       ]),
     }
 
-    expect(jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).toEqual([188, 188, 188, 128])
+    expect(preview(block, 'linear')).toEqual([188, 188, 188, 128])
   })
 
   it('uses display ranges from the pinned 10-bit linear Modular decoder blocks', async () => {
@@ -146,8 +158,7 @@ describe('JPEG XL workbench preview conversion', () => {
       ])
       const native = block.data.slice()
       expect(native.subarray(0, 6)).toEqual(Uint8Array.of(0, 0, 0, 255, 1, 254))
-      expect(jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).toEqual([0, 137, 187, 255])
-      expect(jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).not.toEqual([0, 13, 22, 255])
+      expect(preview(block, 'linear').slice(0, 4)).toEqual([0, 137, 187, 255])
       expect(block.data).toEqual(native)
     } finally {
       block.release?.()
@@ -165,7 +176,7 @@ describe('JPEG XL workbench preview conversion', () => {
       format: 'gray8',
       data: Uint8Array.of(128),
     }
-    expect(jpegXlWorkbenchPreviewPixel(gray, 0, 0, 'linear')).toEqual([188, 188, 188, 255])
+    expect(preview(gray, 'linear')).toEqual([188, 188, 188, 255])
 
     const rgba16: PixelBlock = {
       x: 0,
@@ -176,7 +187,7 @@ describe('JPEG XL workbench preview conversion', () => {
       format: 'rgba16',
       data: Uint8Array.of(0x80, 0x00, 0x40, 0x00, 0xff, 0xff, 0x80, 0x00),
     }
-    expect(jpegXlWorkbenchPreviewPixel(rgba16, 0, 0, 'linear')).toEqual([188, 137, 255, 128])
+    expect(preview(rgba16, 'linear')).toEqual([188, 137, 255, 128])
   })
 
   it.each([
@@ -198,7 +209,7 @@ describe('JPEG XL workbench preview conversion', () => {
       displayRanges,
     }
 
-    expect(() => jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).toThrow('display range')
+    expect(() => preview(block, 'linear')).toThrow('display range')
   })
 
   it('rejects display ranges that omit a required channel', () => {
@@ -216,7 +227,89 @@ describe('JPEG XL workbench preview conversion', () => {
       ]),
     }
 
-    expect(() => jpegXlWorkbenchPreviewPixel(block, 0, 0, 'linear')).toThrow('display range')
+    expect(() => preview(block, 'linear')).toThrow('display range')
+  })
+
+  it('writes float samples with straight alpha', () => {
+    const data = new Uint8Array(32)
+    const view = new DataView(data.buffer)
+    for (const [index, value] of [0.5, 0, 1, 0.5, -1, 2, Number.NaN, 1].entries())
+      view.setFloat32(index * 4, value)
+    const block: PixelBlock = {
+      x: 0,
+      y: 0,
+      width: 2,
+      height: 1,
+      stride: 32,
+      format: 'rgbaf32',
+      data,
+    }
+
+    expect(preview(block, 'linear')).toEqual([188, 0, 255, 128, 0, 255, 0, 255])
+    expect(preview(block, 'srgb')).toEqual([128, 0, 255, 128, 0, 255, 0, 255])
+  })
+
+  it.each(['gray8', 'rgb8', 'rgba16'] as const)(
+    'scales %s blocks that arrive as tiles with padded rows',
+    (format) => {
+      const width = 40
+      const height = 30
+      const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
+      const bytes = format === 'rgba16' ? 2 : 1
+      const value = (x: number, y: number, channel: number): number =>
+        (x * 5 + y * 7 + channel * 11) % 256
+      const plan = planJpegXlWorkbenchPreview(width, height, 300)
+      expect(plan).toMatchObject({ width: 20, height: 15, scaled: true })
+      const writer = createJpegXlWorkbenchPreviewWriter(plan, 'srgb')
+      for (let blockY = 0; blockY < height; blockY += 8) {
+        for (let blockX = 0; blockX < width; blockX += 16) {
+          const blockWidth = Math.min(16, width - blockX)
+          const blockHeight = Math.min(8, height - blockY)
+          const stride = blockWidth * channels * bytes + 3
+          const data = new Uint8Array(stride * blockHeight)
+          for (let y = 0; y < blockHeight; y += 1)
+            for (let x = 0; x < blockWidth; x += 1)
+              for (let channel = 0; channel < channels; channel += 1)
+                data.fill(
+                  value(blockX + x, blockY + y, channel),
+                  y * stride + (x * channels + channel) * bytes,
+                  y * stride + (x * channels + channel + 1) * bytes,
+                )
+          writer.write({
+            x: blockX,
+            y: blockY,
+            width: blockWidth,
+            height: blockHeight,
+            stride,
+            format,
+            data,
+          })
+        }
+      }
+      const expected: number[] = []
+      for (let y = 0; y < plan.height; y += 1) {
+        for (let x = 0; x < plan.width; x += 1) {
+          // The center of each preview pixel falls on the second of its two source pixels.
+          const at = (channel: number) => value(x * 2 + 1, y * 2 + 1, channel)
+          expected.push(at(0), at(channels === 1 ? 0 : 1), at(channels === 1 ? 0 : 2))
+          expected.push(channels === 4 ? at(3) : 255)
+        }
+      }
+      expect([...writer.rgba]).toEqual(expected)
+    },
+  )
+
+  it('rejects a pixel format that it cannot show', () => {
+    const block: PixelBlock = {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      stride: 8,
+      format: 'grayf64',
+      data: new Uint8Array(8),
+    }
+    expect(() => preview(block, 'srgb')).toThrow('does not support grayf64')
   })
 
   it('preserves sRGB bytes and rejects unspecified transfer semantics', () => {

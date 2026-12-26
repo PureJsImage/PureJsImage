@@ -3,7 +3,7 @@ import type {
   EvidencePhysicalTransferEvent,
   ExecutionEvidenceReport,
 } from '../../../src/evidence.ts'
-import type { XrayRequest, XrayResponse } from './xray-types.ts'
+import type { XrayInput, XrayRequest, XrayResponse } from './xray-types.ts'
 
 const required = <T extends HTMLElement>(id: string): T => {
   const value = document.getElementById(id)
@@ -34,9 +34,14 @@ const liveEvents: NonNullable<ExecutionEvidenceReport['events']>[number][] = []
 const bytes = (value: number): string =>
   value < 1_024 ? `${value} B` : `${(value / 1_024).toFixed(1)} KiB`
 
-const send = (request: XrayRequest): void => {
+let current = 0
+let loading: AbortController | undefined
+
+/** Start the next inspection. What still arrives for an older one is ignored. */
+const begin = (message: string): number => {
+  loading?.abort()
   report = undefined
-  status.textContent = 'Inspecting structure and planning output in the browser worker…'
+  status.textContent = message
   summary.textContent = ''
   plan.textContent = ''
   events.textContent = ''
@@ -46,31 +51,48 @@ const send = (request: XrayRequest): void => {
   dependencySelect.replaceChildren(new Option('No dependency events'))
   dependencySelect.disabled = true
   dependency.textContent = 'No block or tile dependency was recorded.'
+  coverage.style.width = '0'
+  coverage.title = ''
   liveEvents.length = 0
   cancel.disabled = false
-  worker.postMessage(request)
+  current += 1
+  return current
+}
+
+const send = (input: XrayInput): void => {
+  const requestId = begin('Inspecting structure and planning output in the browser worker…')
+  worker.postMessage({ ...input, requestId } satisfies XrayRequest)
+}
+
+const showError = (message: string): void => {
+  status.textContent = message
+  cancel.disabled = true
 }
 
 file.addEventListener('change', () => {
   const selected = file.files?.[0]
+  // Without this, choosing the same file again after the sample or an error does nothing.
+  file.value = ''
   if (selected !== undefined) send({ type: 'open-local', file: selected })
 })
 
-sample.addEventListener('click', () => {
-  void fetch('/assets/ome-zarr-open-graph.png')
-    .then((response) => {
-      if (!response.ok) throw new Error(`Safe sample returned HTTP ${response.status}`)
-      return response.blob()
-    })
-    .then((blob) => {
+sample.addEventListener('click', async () => {
+  const requestId = begin('Loading the sample…')
+  // An inspection that still runs would only cost time.
+  worker.postMessage({ type: 'cancel' } satisfies XrayRequest)
+  loading = new AbortController()
+  try {
+    const response = await fetch('/assets/ome-zarr-open-graph.png', { signal: loading.signal })
+    if (!response.ok) throw new Error(`Safe sample returned HTTP ${response.status}`)
+    const blob = await response.blob()
+    if (requestId === current)
       send({
         type: 'open-local',
         file: new File([blob], 'safe-sample.png', { type: 'image/png' }),
       })
-    })
-    .catch((cause: unknown) => {
-      status.textContent = cause instanceof Error ? cause.message : String(cause)
-    })
+  } catch (cause) {
+    if (requestId === current) showError(cause instanceof Error ? cause.message : String(cause))
+  }
 })
 
 openUrl.addEventListener('click', () => {
@@ -85,11 +107,13 @@ openUrl.addEventListener('click', () => {
 })
 
 cancel.addEventListener('click', () => {
+  loading?.abort(new DOMException('Raster inspection cancelled', 'AbortError'))
   worker.postMessage({ type: 'cancel' } satisfies XrayRequest)
 })
 
 worker.addEventListener('message', (event: MessageEvent<XrayResponse>) => {
   const message = event.data
+  if (message.requestId !== current) return
   if (message.type === 'event') {
     liveEvents.push(message.event)
     if (liveEvents.length > 100) liveEvents.shift()
@@ -97,8 +121,7 @@ worker.addEventListener('message', (event: MessageEvent<XrayResponse>) => {
     return
   }
   if (message.type === 'error') {
-    status.textContent = message.message
-    cancel.disabled = true
+    showError(message.message)
     return
   }
   report = message.report

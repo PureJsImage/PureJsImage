@@ -6,6 +6,8 @@ test('reverses contrast with native Merlin counts and resets the practice detect
 }) => {
   await page.goto('/4d-stem/')
   const counts = page.locator('#stem-counts')
+  // The status comes first, because it also says what went wrong.
+  await expect(page.locator('#stem-status')).toContainText('Ready')
   await expect(counts).toHaveText(/6,?460 counts\s+Top left · 3,?973/)
   await expect(page.locator('#stem-cursor-summary')).toContainText('original (41, 82)')
   const pattern = () =>

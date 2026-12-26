@@ -18,10 +18,8 @@ import { MemorySource } from '../../../src/source.ts'
 import { isJxlToolRequest } from './jpegxl-tool-types.ts'
 import { channelCount, encoderPixelFormat, nativePixels } from './jpegxl-workbench-pixels.ts'
 import {
-  isJpegXlWorkbenchPreviewPixelFormat,
+  createJpegXlWorkbenchPreviewWriter,
   jpegXlWorkbenchPreviewMode,
-  jpegXlWorkbenchPreviewPixel,
-  jpegXlWorkbenchPreviewRanges,
 } from './jpegxl-workbench-preview.ts'
 import {
   isJpegXlWorkbenchRequest,
@@ -124,11 +122,12 @@ const preview = async (
     planJpegXlWorkbenchNativeMemory(decoder.width, decoder.height, decoder.pixelFormat)
   }
   const plan = planJpegXlWorkbenchPreview(decoder.width, decoder.height)
-  const rgba = new Uint8ClampedArray(plan.width * plan.height * 4)
-  const mode =
+  const { rgba, write } = createJpegXlWorkbenchPreviewWriter(
+    plan,
     decoder.colorSemantics === undefined && codec.format === 'jpeg'
       ? 'srgb'
-      : jpegXlWorkbenchPreviewMode(decoder.colorSemantics)
+      : jpegXlWorkbenchPreviewMode(decoder.colorSemantics),
+  )
   const blocks = decoder.decode({ signal })
   const iterator = blocks[Symbol.asyncIterator]()
   try {
@@ -138,41 +137,7 @@ const preview = async (
       if (next.done) break
       const block = next.value
       try {
-        if (!isJpegXlWorkbenchPreviewPixelFormat(block.format)) {
-          throw new Error(`Workbench preview does not support ${block.format}`)
-        }
-        const ranges = jpegXlWorkbenchPreviewRanges(block)
-        const sampleView = block.format.endsWith('f32')
-          ? new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-          : undefined
-        for (let y = 0; y < plan.height; y += 1) {
-          const sourceY = Math.min(
-            decoder.height - 1,
-            Math.floor(((y + 0.5) * decoder.height) / plan.height),
-          )
-          if (sourceY < block.y || sourceY >= block.y + block.height) continue
-          throwIfAborted(signal)
-          for (let x = 0; x < plan.width; x += 1) {
-            const sourceX = Math.min(
-              decoder.width - 1,
-              Math.floor(((x + 0.5) * decoder.width) / plan.width),
-            )
-            if (sourceX < block.x || sourceX >= block.x + block.width) continue
-            const target = (y * plan.width + x) * 4
-            const pixel = jpegXlWorkbenchPreviewPixel(
-              block,
-              sourceX,
-              sourceY,
-              mode,
-              ranges,
-              sampleView,
-            )
-            rgba[target] = pixel[0]
-            rgba[target + 1] = pixel[1]
-            rgba[target + 2] = pixel[2]
-            rgba[target + 3] = pixel[3]
-          }
-        }
+        write(block)
       } finally {
         block.release?.()
       }
@@ -180,7 +145,7 @@ const preview = async (
   } finally {
     await iterator.return?.(undefined)
   }
-  return Object.freeze({ ...plan, rgba: copyBuffer(rgba) })
+  return Object.freeze({ ...plan, rgba: rgba.buffer })
 }
 
 const post = (response: JpegXlWorkbenchResponse, transfer: Transferable[] = []): void => {

@@ -1,6 +1,7 @@
 import { deflateSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
 import { crc32 } from '../src/codecs/crc32.ts'
+import { holdSample } from './held-sample.ts'
 
 const pngChunk = (type: string, payload: Uint8Array): Buffer => {
   const encodedType = Buffer.from(type, 'ascii')
@@ -34,6 +35,29 @@ const delayWorkerInitialization = async (page: Page, milliseconds: number): Prom
   })
 }
 
+/** Hold the script of the next worker until the test releases it. */
+const holdWorker = async (page: Page): Promise<() => void> => {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/jpegxl-workbench-worker.js', async (route) => {
+    await held
+    await route.continue()
+  })
+  return release
+}
+
+/** For each canvas, whether it shows anything. */
+const drawn = (page: Page, canvases: string): Promise<boolean[]> =>
+  page.locator(canvases).evaluateAll((elements) =>
+    elements.map(
+      (canvas) =>
+        canvas instanceof HTMLCanvasElement &&
+        canvas
+          .getContext('2d')
+          ?.getImageData(0, 0, canvas.width, canvas.height)
+          .data.some((value) => value !== 0) === true,
+    ),
+  )
+
 test('JPEG XL workbench waits for asynchronous worker initialization before opening input', async ({
   page,
 }) => {
@@ -63,6 +87,53 @@ test('JPEG XL workbench cancels queued startup input and opens a replacement', a
   await expect(page.locator('#jxl-summary')).not.toContainText('jpegxl-pixel-lossless.png')
 })
 
+test('JPEG XL workbench keeps the file of the user when the first sample fails later', async ({
+  page,
+}) => {
+  const answer = await holdSample(page, '/demo-data/jpegxl-pixel-lossless.png')
+  await page.goto('/jpeg-xl/convert/')
+  await expect(page.locator('#jxl-status')).toContainText('Loading jpegxl-pixel-lossless.png')
+  await page.locator('#jxl-file').setInputFiles('tests/fixtures/jpegxl/m4-color/p3-8.jxl')
+  await expect(page.locator('#jxl-status')).toContainText('p3-8.jxl inspected and decoded locally')
+
+  await answer(503)
+  await expect(page.locator('#jxl-status')).toContainText('p3-8.jxl inspected and decoded locally')
+  await expect(page.locator('#jxl-summary')).toContainText('p3-8.jxl')
+})
+
+test('JPEG XL workbench removes the old result while it opens the next file', async ({ page }) => {
+  await page.goto('/jpeg-xl/convert/')
+  await expect(page.locator('#jxl-summary')).toContainText('jpegxl-pixel-lossless.png')
+  expect(await drawn(page, '#jxl-preview, #jxl-source-preview')).toEqual([true, true])
+
+  const release = await holdWorker(page)
+  const file = page.locator('#jxl-file')
+  await file.setInputFiles('tests/fixtures/jpegxl/m4-color/p3-8.jxl')
+  await expect(page.locator('#jxl-status')).toContainText('Working locally')
+  await expect(page.locator('#jxl-summary')).toBeEmpty()
+  await expect(page.locator('#jxl-details')).toBeEmpty()
+  expect(await drawn(page, '#jxl-preview, #jxl-source-preview')).toEqual([false, false])
+  // An empty field lets the user choose the same file once more.
+  await expect(file).toHaveValue('')
+
+  release()
+  await expect(page.locator('#jxl-summary')).toContainText('p3-8.jxl')
+  expect(await drawn(page, '#jxl-preview, #jxl-source-preview')).toEqual([true, true])
+})
+
+test('JPEG XL workbench says when the browser cannot read the chosen file', async ({ page }) => {
+  await page.addInitScript(() => {
+    File.prototype.arrayBuffer = () =>
+      Promise.reject(new DOMException('The file changed on disk', 'NotReadableError'))
+  })
+  await page.goto('/jpeg-xl/convert/')
+  await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
+  await page.locator('#jxl-file').setInputFiles('tests/fixtures/jpegxl/m4-color/p3-8.jxl')
+  await expect(page.locator('#jxl-status')).toContainText('The file changed on disk')
+  await expect(page.locator('#jxl-summary')).toBeEmpty()
+  await expect(page.locator('#jxl-encode')).toBeDisabled()
+})
+
 test('JPEG XL progressive explorer cancels a stalled header fetch and can run again', async ({
   page,
 }) => {
@@ -87,6 +158,32 @@ test('JPEG XL progressive explorer cancels a stalled header fetch and can run ag
     .setInputFiles('benchmark/fixtures/jpegxl/generated-vardct-v0.12.0/rgb8-distance1-effort1.jxl')
   await page.locator('#tool-run').click()
   await expect(page.locator('#tool-status')).toContainText('complete')
+})
+
+test('JPEG XL progressive explorer removes the old result while it opens the next file', async ({
+  page,
+}) => {
+  await page.goto('/jpeg-xl/progressive/')
+  const file = page.locator('#tool-file')
+  await file.setInputFiles(
+    'benchmark/fixtures/jpegxl/generated-vardct-v0.12.0/rgb8-distance1-effort1.jxl',
+  )
+  await expect(page.locator('#tool-status')).toContainText('complete')
+  await expect(page.locator('#tool-summary')).toContainText('Source 2546 bytes')
+  expect(await drawn(page, '#tool-canvas, #tool-ranges')).toEqual([true, true])
+
+  const release = await holdWorker(page)
+  await file.setInputFiles(
+    'benchmark/fixtures/jpegxl/generated-vardct-v0.12.0/rgb8-distance1-multi-group-progressive.jxl',
+  )
+  await expect(page.locator('#tool-status')).toContainText('Working locally')
+  await expect(page.locator('#tool-summary')).toBeEmpty()
+  await expect(page.locator('#tool-details')).toBeEmpty()
+  expect(await drawn(page, '#tool-canvas, #tool-ranges')).toEqual([false, false])
+  await expect(file).toHaveValue('')
+
+  release()
+  await expect(page.locator('#tool-summary')).toContainText('Source 148917 bytes')
 })
 
 test('JPEG XL progressive explorer reopens the same input after decode cancellation', async ({
@@ -265,12 +362,12 @@ test('JPEG XL workbench scales a 12 MP preview without changing logical dimensio
   await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
 
   await page.locator('#jxl-file').setInputFiles('benchmark/corpus/files/tundra-4000x3000.jpg')
-  await expect(page.locator('#jxl-summary')).toContainText('tundra-4000x3000.jpg', {
-    timeout: 30_000,
-  })
+  // The status comes first, because it also says what went wrong.
   await expect(page.locator('#jxl-status')).toContainText(
     'tundra-4000x3000.jpg inspected and decoded locally',
+    { timeout: 30_000 },
   )
+  await expect(page.locator('#jxl-summary')).toContainText('tundra-4000x3000.jpg')
   await expect(page.locator('#jxl-summary')).toContainText('4000 × 3000')
   await expect(page.locator('#jxl-summary')).toContainText('2364 × 1773 scaled locally')
   await expect(page.locator('#jxl-preview')).toHaveAttribute('width', '2364')
