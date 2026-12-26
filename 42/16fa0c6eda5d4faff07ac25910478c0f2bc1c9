@@ -1,0 +1,47 @@
+docs-astro/public/demo-data/app/cite/fans-citation.json
+  s_d4ca00bc3d30aa::t_7a2e59783bcf5c 90-94
+src/cite/check-value.ts
+  s_d4ca00bc3d30aa::t_591adffdd24dc6 1-99
+src/cite/check.ts
+  s_d4ca00bc3d30aa::t_9af9662e011460 4-5,124,143
+src/cite/cite.ts
+  s_d4ca00bc3d30aa::t_1a2dcd7edcedd8 10,15-22,36,82-91,93-97,102,107-111,113,122-132,136,139,141,146,150
+src/cite/compare-value.ts
+  s_d4ca00bc3d30aa::t_dc05af75c5bfe1 1-91
+src/cite/fields.ts
+  s_d4ca00bc3d30aa::t_be7f502adbe227 1-34
+src/cite/measurement.ts
+  s_d4ca00bc3d30aa::t_cdc0db4cbdd068 1-189
+src/cite/number.ts
+  s_d4ca00bc3d30aa::t_9a7b4d4ade4f2b 1-202
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_5b6f8833b416c0 9,12,17,80-82,118-119,192-201,206-220,222-225,244,248-249,253,264-267,282-309,311
+src/cite/printed.ts
+  s_d4ca00bc3d30aa::t_e7c348ae28fdd3 1-139
+src/cite/recipe.ts
+  s_d4ca00bc3d30aa::t_be4a167e011dbb 1-169
+src/cite/samples.ts
+  s_d4ca00bc3d30aa::t_48087d2b03cfc4 1-226
+src/cite/types.ts
+  s_d4ca00bc3d30aa::t_2dd8a916bee940 1-2,7,41-98,109-110,159-174,210-211,213-214
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_92d1eef8d53364 15,201-208,210-217
+tests/cite.test.ts
+  s_d4ca00bc3d30aa::t_a073aa577a823d 281-282,386
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4216fa0c6eda5d4faff07ac25910478c0f2bc1c9",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
