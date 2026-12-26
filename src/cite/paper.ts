@@ -56,6 +56,9 @@ const finer = 4
 const mostTextPixels = 6e7
 /** A larger grid than that of any scan that opens. */
 const mostWidth = 100_000
+/** A scan is drawn at three sizes, so its decoded colors stay, with up to this share of the memory. */
+const mostKept = 48 << 20
+const keptShare = 3 / 8
 
 /** The smallest rectangle around all parts. */
 export function unionOf(parts: readonly CropOptions[]): CropOptions | undefined {
@@ -78,6 +81,15 @@ export const textsOf = ({ notes }: DrawnPage) =>
   notes.map(({ kind, count }) => `${count} × ${kind}`)
 
 const isGone = (error: unknown) => error instanceof ImageError
+const isLimit = (error: unknown) => error instanceof ImageError && error.code === 'LIMIT_EXCEEDED'
+
+const keyOf = (page: number, { x, y, width, height }: CropOptions) =>
+  [page, x, y, width, height].join()
+
+const seenIn = (rgb: Rgb | undefined, platform: FormatPlatform): SeenPixels => ({
+  check: rgb && pixelsOf(rgb, platform.sha256),
+  empty: !!rgb && isEmpty(rgb),
+})
 
 /** An open PDF with one grid for each page, which the commands `text --json` and `view` use too. */
 export class Paper {
@@ -88,6 +100,8 @@ export class Paper {
   readonly #text = new Map<number, Promise<PageText>>()
   readonly #grids = new Map<number, Promise<Grid>>()
   readonly #wholes = new Map<number, Promise<WholePage | undefined>>()
+  /** Checks of parts that were drawn before a citation asks for them. */
+  readonly #seen = new Map<string, SeenPixels>()
   #scans: Promise<readonly (Grid | undefined)[]> | undefined
 
   private constructor(
@@ -104,7 +118,8 @@ export class Paper {
 
   static async open(bytes: Uint8Array, { fonts, limits, signal }: PictureOptions) {
     const shared = { ...(limits ? { limits } : {}), ...(signal ? { signal } : {}) }
-    const plain = await openPdfPages(bytes, shared)
+    const kept = Math.min(mostKept, (limits?.maxWorkingBytes ?? mostKept / keptShare) * keptShare)
+    const plain = await openPdfPages(bytes, shared, kept)
     // Pixels are compared in letters that are the same on every computer.
     const shown = fonts ? await openPdfPages(bytes, { ...shared, fonts }) : plain
     return new Paper(bytes, plain, shown, signal)
@@ -206,6 +221,7 @@ export class Paper {
     this.#grids.set(page, Promise.resolve({ width, height }))
     this.#text.delete(page)
     this.#wholes.delete(page)
+    this.#seen.clear()
     return true
   }
 
@@ -244,34 +260,85 @@ export class Paper {
     const height = Math.max(1, Math.ceil((points.height * width) / points.width - 1e-9))
     const { words } = await this.text(page)
     // The letters of a very dense page do not fit into memory at once. They do in two or four parts.
-    for (const count of words.length > mostAtOnce ? [2, 4] : [1, 2, 4]) {
-      const drawn = await this.#drawStrips(page, { width, height }, count)
-      if (drawn) return { ...drawn, scale: width / full }
+    const isDense = words.length > mostAtOnce
+    const middle = isDense ? height >> 1 : height
+    const halves = isDense ? 1 : 2
+    const top = await this.#drawRows(page, width, 0, middle, halves)
+    const rest = top && (await this.#drawRows(page, width, middle, height, halves))
+    if (!rest) return
+    const parts = [...top, ...rest]
+    const [first] = parts
+    let data = first?.data
+    if (!data || parts.length > 1) {
+      data = new Uint8Array(3 * width * height)
+      let at = 0
+      for (const part of parts) {
+        data.set(part.data, at)
+        at += part.data.length
+      }
     }
-    return
+    return {
+      rgb: { data, width, height },
+      notes: parts.flatMap(({ notes }) => notes),
+      scale: width / full,
+    }
   }
 
-  /** The whole page from some drawings below each other. */
-  async #drawStrips(page: number, { width, height }: Grid, count: number) {
-    const data = new Uint8Array(3 * width * height)
-    const notes: string[] = []
-    for (let i = 0; i < count; i++) {
-      const y = Math.floor((i * height) / count)
-      const strip = { x: 0, y, width, height: Math.floor(((i + 1) * height) / count) - y }
-      if (!strip.height) continue
-      const drawn = await this.#tryDraw(page, width, strip)
-      if (!drawn) return
-      const rgb = await readRgb(drawn, { ...strip, y: 0 }, this.#signal)
-      if (count === 1) return { rgb, notes: textsOf(drawn) }
-      data.set(rgb.data, 3 * width * y)
-      notes.push(...textsOf(drawn))
+  /**
+   * Some rows of the whole page. Only a part that needs too much memory is cut in half, up to
+   * `halves` times. Nothing when a part cannot be drawn.
+   */
+  async #drawRows(
+    page: number,
+    width: number,
+    from: number,
+    to: number,
+    halves: number,
+  ): Promise<readonly { data: Uint8Array; notes: readonly string[] }[] | undefined> {
+    const region = { x: 0, y: from, width, height: to - from }
+    if (!region.height) return []
+    try {
+      const drawn = await this.draw(page, width, region, true)
+      const { data } = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
+      return [{ data, notes: textsOf(drawn) }]
+    } catch (error) {
+      throwIfAborted(this.#signal)
+      if (!isGone(error)) throw error
+      // Damage and what is not supported stay in a smaller part.
+      if (!halves || !isLimit(error)) return
     }
-    return { rgb: { data, width, height }, notes }
+    const middle = (from + to) >> 1
+    const top = await this.#drawRows(page, width, from, middle, halves - 1)
+    const rest = top && (await this.#drawRows(page, width, middle, to, halves - 1))
+    return rest && [...top, ...rest]
   }
 
   /** A part of the page at some width of the whole page. */
   async draw(page: number, width: number, region: CropOptions, exact = false): Promise<DrawnPage> {
     return (exact ? this.#plain : this.#shown).draw(page, { width, region })
+  }
+
+  /**
+   * Draw the parts of several citations of a page at once. `pixels` knows them then. If they cannot
+   * be drawn together, each citation draws its own parts.
+   */
+  async prepare(page: number, parts: readonly CropOptions[], platform: FormatPlatform) {
+    if ((await this.#wholes.get(page))?.scale === 1) return
+    const usual = parts.filter(({ width, height }) => width * height <= mostPixels)
+    const around = unionOf(usual)
+    if (!around) return
+    const { width } = await this.grid(page)
+    try {
+      const drawn = await this.draw(page, width, around, true)
+      for (const part of usual) {
+        const own = { ...part, x: part.x - around.x, y: part.y - around.y }
+        const rgb = await readRgb(drawn, own, this.#signal)
+        this.#seen.set(keyOf(page, part), seenIn(rgb, platform))
+      }
+    } catch (error) {
+      throwIfAborted(this.#signal)
+      if (!isGone(error)) throw error
+    }
   }
 
   /**
@@ -285,15 +352,20 @@ export class Paper {
   ): Promise<readonly SeenPixels[]> {
     const { width } = await this.grid(page)
     const signal = this.#signal
-    const seen = (rgb: Rgb | undefined): SeenPixels => ({
-      check: rgb && pixelsOf(rgb, platform.sha256),
-      empty: !!rgb && isEmpty(rgb),
-    })
     const whole = await this.#wholes.get(page)
     if (whole?.scale === 1)
       return parts.map((part) =>
-        seen(part.width * part.height > mostPixels ? undefined : cropped(whole.rgb, part)),
+        seenIn(
+          part.width * part.height > mostPixels ? undefined : cropped(whole.rgb, part),
+          platform,
+        ),
       )
+    const known = parts.flatMap((part) =>
+      part.width * part.height > mostPixels
+        ? seenIn(undefined, platform)
+        : (this.#seen.get(keyOf(page, part)) ?? []),
+    )
+    if (known.length === parts.length) return known
     const around = unionOf(parts)
     // One drawing serves all parts, unless they lie far apart on a large scan.
     const together = around && around.width * around.height <= mostPixels
@@ -301,13 +373,13 @@ export class Paper {
     const result: SeenPixels[] = []
     for (const part of parts) {
       if (part.width * part.height > mostPixels || (together && !shared)) {
-        result.push({ check: undefined, empty: false })
+        result.push(seenIn(undefined, platform))
         continue
       }
       const drawn = shared ?? (await this.#tryDraw(page, width, part))
       const { x, y } = shared && around ? around : part
       const own = { x: part.x - x, y: part.y - y, width: part.width, height: part.height }
-      result.push(seen(drawn && (await readRgb(drawn, own, signal))))
+      result.push(seenIn(drawn && (await readRgb(drawn, own, signal)), platform))
     }
     return result
   }
