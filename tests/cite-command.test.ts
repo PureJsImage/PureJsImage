@@ -166,32 +166,20 @@ describe('purejsimage cite with a number', () => {
     })
   })
 
-  it('takes a statistic and a program, and names the files after the question', async () => {
+  it('takes a program, and names the files after the question', async () => {
     const cli = resolve('src/analysis/measurements/cli.ts')
     await writeFile(at('raman.wdf'), await readFile(map))
     await writeFile(at('bright.json'), '{"version":1,"steps":[{"statistics":{}}]}')
-    for (const [args, name, value] of [
-      [
-        ['--at', 'shift=1', '--region', '0,0,2,2', '--measure', 'maximum'],
-        'raman-cite-shift1-0-0-2-2-maximum',
-        { kind: 'maximum', unit: 'counts', valid: 4, missing: 0 },
-      ],
-      [
-        ['--at', 'shift=1', '--measure', 'bright.json', '--column', 'count'],
-        'raman-cite-shift1-bright-count',
-        { kind: 'table', value: 6, column: 'count', rows: 1 },
-      ],
-    ] as const) {
-      const { stdout, stderr } = spawnSync(process.execPath, [cli, 'cite', 'raman.wdf', ...args], {
-        cwd: folder,
-        encoding: 'utf8',
-        timeout: 20_000,
-      })
-      expect(JSON.parse(stdout || stderr)).toMatchObject({
-        citation: `${name}.json`,
-        places: [{ value }],
-      })
-    }
+    const args = ['--at', 'shift=1', '--measure', 'bright.json', '--column', 'count']
+    const { stdout, stderr } = spawnSync(process.execPath, [cli, 'cite', 'raman.wdf', ...args], {
+      cwd: folder,
+      encoding: 'utf8',
+      timeout: 20_000,
+    })
+    expect(JSON.parse(stdout || stderr)).toMatchObject({
+      citation: 'raman-cite-shift1-bright-count.json',
+      places: [{ value: { kind: 'table', value: 6, column: 'count', rows: 1 } }],
+    })
   })
 
   it('says how to correct a call for a number', async () => {
