@@ -1,0 +1,25 @@
+src/codecs/jpeg-baseline.ts
+  s_d4ca00bc3d30aa::t_be980ed3f6c473 38,197,201-202,230-231,287,528,626,778,3470,3852
+src/codecs/jpeg-decode.ts
+  s_d4ca00bc3d30aa::t_ec2cb9ee4cf400 229-232,258,270,291
+src/codecs/jpeg-input.ts
+  s_d4ca00bc3d30aa::t_e677ce4f1cb983 11,14,59,156
+src/codecs/jpeg-metadata.ts
+  s_d4ca00bc3d30aa::t_57e345d1e5a024 6-9,11,14-17,21-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5da63ade1387c0737e93b57b1adc5e6e742f6c15",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
