@@ -6,7 +6,7 @@ import { invalidInput } from '../errors.ts'
 import { cliReport, inputArgument, sourceOptions } from '../inspect/flags.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { Inspection } from '../inspect/types.ts'
-import { commandHelp, commandList, commandNamed } from './help.ts'
+import { commandHelp, commandList, commandNamed, commandNames } from './help.ts'
 import { filesHost } from './host.ts'
 import type { CommandAnswer, CommandFiles, CommandOptions } from './types.ts'
 
@@ -55,7 +55,13 @@ async function inspectWith<File>(
     throw invalidInput(`Unexpected "${positionals.at(-1)}". Use purejsimage inspect --help.`)
   const path = inputArgument(positionals[0], values.input)
   const options = sourceOptions(values, signal, await host.limits(undefined, signal))
-  return cliReport(withNext(await host.inspect(await host.open(path, signal), options)))
+  const { can, ...report } = await host.inspect(await host.open(path, signal), options)
+  const { commands } = await import('../inspect/commands.ts')
+  // The command line can also run programs and extract samples.
+  const here = commands(can ?? [], path, host.program).filter(({ name }) =>
+    commandNames.some((known) => known === name),
+  )
+  return cliReport({ ...withNext(report), ...(here.length && { can: here }) })
 }
 
 /** Run a command. The notes of `text` come next to its answer. */

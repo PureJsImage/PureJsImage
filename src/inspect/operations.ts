@@ -1,9 +1,10 @@
 import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { MeasurementInput } from '../analysis/measurements/session.ts'
 import type { Program } from '../programs/types.ts'
+import type { PdfReport } from '../readers/pdf.ts'
 import type { Session } from './inspect.ts'
 import type { SelectionOptions } from './selection.ts'
-import type { Inspection, InspectionOptions } from './types.ts'
+import type { InspectionOptions } from './types.ts'
 
 type Choice = Pick<SelectionOptions, 'dataset' | 'reader' | 'frame' | 'at' | 'channel' | 'page'>
 export type Operation = { readonly about: string } & (
@@ -34,10 +35,7 @@ export type Operation = { readonly about: string } & (
     }
 )
 
-function documentPages(
-  { pages }: NonNullable<Inspection['pdf']>,
-  datasetPage?: number,
-): Operation[] {
+function documentPages({ pages }: PdfReport, datasetPage?: number): Operation[] {
   const first =
     datasetPage === undefined
       ? pages.find((p) => !p.unsupported)

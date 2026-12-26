@@ -150,9 +150,18 @@ it('gives the answers and files of the command line', async () => {
     const ours = await run(args)
     if (args[0] === 'inspect') {
       // The command line suggests commands that are not here.
-      const { next: _next, message: _message, ...facts } = JSON.parse(theirs.stdout)
-      const { next, message: _said, ...found } = JSON.parse(String(ours.stdout))
+      const { next: _next, message: _message, can: every, ...facts } = JSON.parse(theirs.stdout)
+      const { next, message: _said, can, ...found } = JSON.parse(String(ours.stdout))
       expect(found, args.join(' ')).toEqual(facts)
+      const here = every.filter(({ name }: { name: string }) => /^(?:view|text|cite)$/u.test(name))
+      expect(can, args.join(' ')).toEqual(here)
+      for (const { command, reason } of can) {
+        if (reason) continue
+        // These paths need no quotes.
+        const typed = command.split(' ')
+        expect(typed.shift()).toBe('purejsimage')
+        expect((await run(typed)).exitCode, command).toBe(0)
+      }
       const [name = '', ...flags] = next.map((arg: string) => (arg === 'INPUT' ? args[1] : arg))
       const output = name === 'convert' ? [] : ['--output', 'next.png']
       expect((await run([name, ...flags, ...output])).exitCode, next.join(' ')).toBe(0)

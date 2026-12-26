@@ -4,14 +4,14 @@ import { quoted } from './pdf-hint.ts'
 
 export const fileArgument = (path: string) => (path.startsWith('-') ? `./${path}` : path)
 
-export function commands(entries: readonly Operation[], path: string) {
+export function commands(entries: readonly Operation[], path: string, program = 'npx purejsimage') {
   const file = isHttpInput(path) ? 'INPUT' : fileArgument(path)
   return entries.map((entry) => {
     const { name, about } = entry
     const run = (...args: string[]) => ({
       name,
       about,
-      command: ['npx purejsimage', ...args.map(quoted)].join(' '),
+      command: [program, ...args.map(quoted)].join(' '),
     })
     if ('reason' in entry) return entry
     if ('request' in entry) {
