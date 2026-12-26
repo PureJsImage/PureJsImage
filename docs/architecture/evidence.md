@@ -143,6 +143,18 @@ labels too, 341 private and 119 public values, and are not counted yet. Each tem
 - Headings are the weak point of the public tables, and rows that need two names are the weak point of the private ones.
 - [ ] A page with a large vector drawing takes 11 to 21 seconds for one citation. The time goes into drawing the page.
 
+The [24 tasks](../../benchmark/evidence/README.md) were tried once in each group before the first run, to find unclear tasks. These
+tries do not count.
+
+- Seven tasks were unclear or had a wrong answer, and are corrected. Two did not say which values they want. Three did not
+  say how large a picture must be. In two of them a "different" photo was a crop of the old one, and `findCopies` found that. A third
+  task had the same flaw, and no agent had stumbled over it.
+- The library draws photos of a PDF page about 1 pixel beside their place, and Poppler does too. Two equal pages then look changed.
+- `inspect` gives the place of a PDF figure as a matrix and does not say that it counts from the top of the page. An agent
+  turned it around.
+- Agents write `view --out`, and the flag is `--output`. They call `copies` with two files, and it takes one folder.
+- Common tools solve most of these tasks as well as the library does. The first run has to show where it helps.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
@@ -337,7 +349,7 @@ Still open: the name `evidence` for the command.
 - [ ] 0: clean up
 - [x] 1: the file says what you can do with it
 - [ ] 2.1: the test set, and the first run with 0.31.0
-- [ ] 2.2: citations with numbers
+- [x] 2.2: citations with numbers
 - [ ] 2.3: ask by name
 - [ ] 2.4: rows and headings of real tables
 - [ ] 2.5: a folder of files

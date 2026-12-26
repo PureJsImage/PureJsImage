@@ -27,7 +27,10 @@ Cells: image set BBBC039v1, Caicedo et al. 2018, Broad Bioimage Benchmark Collec
 
 type Source = keyof typeof sources
 type Part = readonly [source: Source, x: number, y: number, width: number]
-/** Each photo is 4 to 3. The numbers are the left and top edge and the width in the source. */
+/**
+ * Each photo is 4 to 3. The numbers are the left and top edge and the width in the source. Some show
+ * a part of another one, so a photo that replaces one in a task must share nothing with it.
+ */
 export const photos = {
   'geyser-steam': ['geyser', 700, 100, 3000],
   'geyser-wide': ['geyser', 660, 0, 5333],

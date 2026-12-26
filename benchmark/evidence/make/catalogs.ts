@@ -67,7 +67,7 @@ const twelve = [
 /** Every photo was saved again with a lower quality. Three show something else. */
 export const savedAgain: Maker = async (tools, folder) => {
   const photos = await writePhotos(tools)
-  const other: Record<string, Picture> = { 'A-103': 'pines', 'A-107': 'fields', 'A-110': 'africa' }
+  const other: Record<string, Picture> = { 'A-103': 'pines', 'A-107': 'fields', 'A-110': 'suburbs' }
   const values: TrueValue[] = []
   const items = twelve.map((_, index) => `A-${101 + index}`)
   for (const [index, name] of twelve.entries()) {
@@ -97,7 +97,7 @@ export const scaled: Maker = async (tools, folder) => {
     ...['clouds', 'visitors', 'meadow', 'delta', 'hills', 'forest'],
     ...['summit', 'suburbs', 'africa', 'papers', 'colony', 'geyser-wide'],
   ] as const satisfies readonly Picture[]
-  const other: Record<string, Picture> = { 'B-04': 'marsh', 'B-08': 'city' }
+  const other: Record<string, Picture> = { 'B-04': 'fields', 'B-08': 'city' }
   const values: TrueValue[] = []
   const items = names.map((_, index) => `B-${String(index + 1).padStart(2, '0')}`)
   for (const [index, name] of names.entries()) {
@@ -405,7 +405,7 @@ export const catalogTwins: Maker = async (tools, folder) => {
     'forest',
     'papers',
   ])
-  const fresh = replace(old, { 'P-405': { photo: 'boardwalk' }, 'P-407': { photo: 'grove' } })
+  const fresh = replace(old, { 'P-405': { photo: 'boardwalk' }, 'P-407': { photo: 'ridge' } })
   const draw = async (file: string, title: string, list: readonly Product[], how: Saved) =>
     writePdf(tools, folder, file, title, {
       by: 'reportlab',

@@ -145,8 +145,8 @@ export const tasks = {
     answer: 'the reports whose device is over its limit at full load',
     item: 'the number of the report, such as `R-2601`',
     names: {
-      power: 'the measured power at full load in W',
-      limit: 'the limit for the power at full load in W',
+      power: 'the measured power at full load in W, only for the reports in `answer`',
+      limit: 'the limit for the power at full load in W, only for the reports in `answer`',
     },
     units: { power: '`W`', limit: '`W`' },
     example: onPage('R-9999', 'power', 12.3, 'W', 'reports/R-9999.pdf'),
@@ -241,7 +241,9 @@ export const tasks = {
       'field.img and field.hdr are a picture of a field with 64 wavelengths. Calculate a plant index for each place: take the mean of the bands from 750 to 800 nm and the mean of the bands from 650 to 680 nm, and divide their difference by their sum. Leave out the bands that the header marks as bad. Which places have an index above 0.63? Some places were not recorded. List them as gaps and do not fill them in.',
     answer: 'the places with an index above 0.63',
     item: 'column and row of the place, such as `12,34`. Both count from 0 at the top left',
-    names: { index: 'the plant index with at least 4 decimals' },
+    names: {
+      index: 'the plant index with at least 4 decimals, only for the places in `answer`',
+    },
     example: inData('12,34', 'index', 0.1234, 'field.img'),
     evidence: 'samples',
     shows: 'the plant index',
@@ -420,7 +422,7 @@ export function prompt(id: TaskId) {
   const task: Task = tasks[id]
   const gray = task.shows
     ? [
-        `\`picture\` is a gray PNG file in this folder that shows ${task.shows}. Each sample is a square of the same size, low values are dark and high values are bright. ${task.evidence === 'region' ? 'For an area it shows exactly this area. For one sample it' : 'It'} shows the 15 × 15 samples around the place, and fewer at an edge of the map.`,
+        `\`picture\` is a gray PNG file in this folder that shows ${task.shows}. Each sample is a square of the same size and at least 8 pixels wide, low values are dark and high values are bright. ${task.evidence === 'region' ? 'For an area it shows exactly this area. For one sample it' : 'It'} shows the 15 × 15 samples around the place, and fewer at an edge of the map.`,
       ]
     : []
   const example = {
