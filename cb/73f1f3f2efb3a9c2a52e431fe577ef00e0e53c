@@ -1,0 +1,73 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_768a88fe7b9c5d 27-31
+docs/cite.md
+  s_d4ca00bc3d30aa::t_846fcb9a530e54 79-83
+src/cite/bands.ts
+  s_d4ca00bc3d30aa::t_90bac044ef09bd 1-151
+src/cite/cells.ts
+  s_d4ca00bc3d30aa::t_b665d63d7406b4 54-57,169-170,172
+src/cite/columns.ts
+  s_d4ca00bc3d30aa::t_825850f97c3dd8 1-243
+src/cite/context.ts
+  s_d4ca00bc3d30aa::t_4488cbdf92d343 7,150-151,159-162
+src/cite/drawn.ts
+  s_d4ca00bc3d30aa::t_c64990c31b904c 1-233
+src/cite/entries.ts
+  s_d4ca00bc3d30aa::t_c7df3017550e87 1-245
+src/cite/form.ts
+  s_d4ca00bc3d30aa::t_578130147986e4 1-80
+src/cite/grid-heads.ts
+  s_d4ca00bc3d30aa::t_ca26eeafd00e46 1-208
+src/cite/grid-names.ts
+  s_d4ca00bc3d30aa::t_6892f3f8429f46 1-296
+src/cite/grid.ts
+  s_d4ca00bc3d30aa::t_eec97c984065f0 2-3,5-15,23,28-32,56,60-64,67-70,72-78,95-98,145-148,161,201-207,209-218,220,240-242
+src/cite/headings.ts
+  s_d4ca00bc3d30aa::t_3ef6da7420de1d 83-88,92-103,498-505
+src/cite/labels.ts
+  s_d4ca00bc3d30aa::t_0a5cf934eeb0e4 4
+src/cite/list.ts
+  s_d4ca00bc3d30aa::t_670f65228709c4 1-104
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_55d9f29d3e41dc 50-51,245-249,251-269
+src/cite/prose.ts
+  s_d4ca00bc3d30aa::t_35c48caaeb3aed 2,4,15-52,55,59-60
+src/cite/rows.ts
+  s_d4ca00bc3d30aa::t_2ce82fb16059e3 1-232
+src/cite/table-heads.ts
+  s_d4ca00bc3d30aa::t_c4693a2eb356d3 1-260
+src/cite/table-names.ts
+  s_d4ca00bc3d30aa::t_864c62ff998e6f 1-354
+src/cite/table.ts
+  s_d4ca00bc3d30aa::t_43bde3864aecb1 3-5,7,9-10,12-13,15-28,82-109,202-203,249,255-257,338,346,350-353
+src/cite/zone.ts
+  s_d4ca00bc3d30aa::t_c00bbb1c91390f 250-264
+src/pdf-pages/glyph.ts
+  s_d4ca00bc3d30aa::t_89fc5656f625f9 1,5,62-87,91-93,97-168,172-174,182-186,196,198,209-216
+src/pdf-pages/path.ts
+  s_d4ca00bc3d30aa::t_c0c60ec6dbceaf 1,21-47,101,110-112,232-246
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_f36b2ca1e808e1 25-34,546-558,560,754,760
+src/readers/pdf/pages.ts
+  s_d4ca00bc3d30aa::t_0fffc9b363f0d4 66-86
+tests/cite-names.test.ts
+  s_d4ca00bc3d30aa::t_1b96350c32388c 1-436
+tests/pdf-page-parts.test.ts
+  s_d4ca00bc3d30aa::t_ee35293c2d45b8 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb73f1f3f2efb3a9c2a52e431fe577ef00e0e53c",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
