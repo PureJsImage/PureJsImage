@@ -365,6 +365,38 @@ it('gives no name for the raised number of a footnote', async () => {
   )
 })
 
+describe('the note about names', () => {
+  const sizes = (names: readonly string[]) =>
+    drawn([60, 160, 260, 360], 700, [
+      ['Size', 'Force', 'Time'],
+      ...names.map((name, i) => [name, `${41 + i}.5`, `${7 + i}.2`]),
+    ])
+  const title: Written = ['Table 4. Force and time of each size.', 60, 716]
+
+  it('comes with two small doubts and not with one', async () => {
+    const named25 = sizes(['10', '25', '40'])
+    const words = sizes(['Small', 'Medium', 'Large'])
+    // Without a title, or with a number as the name of the row.
+    expect(await named(sheet(words.words, words.lines), '42.5')).toEqual(
+      sure(['Medium'], ['Force']),
+    )
+    expect(await named(sheet([title, ...named25.words], named25.lines), '42.5')).toEqual(
+      sure(['25'], ['Force']),
+    )
+    // Both.
+    expect(await named(sheet(named25.words, named25.lines), '42.5')).toEqual(
+      unsure(['25'], ['Force'], 'the table has no title, the name of the row is a number'),
+    )
+  })
+
+  it('comes with one strong doubt', async () => {
+    const { words } = sizes(['Small', 'Medium', 'Large'])
+    expect(await named(sheet([title, ...words]), '42.5')).toEqual(
+      unsure(['Medium'], ['Force'], noLines),
+    )
+  })
+})
+
 describe('lists', () => {
   const contents = rows(
     700,

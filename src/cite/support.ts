@@ -5,7 +5,7 @@ import { holds } from './columns.ts'
 import type { Look, TableParts } from './table.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
-export const noHeading = 'no heading was found in a table with several columns'
+export const noHeading = 'no heading was found'
 export const wideHeading = 'a wide heading above can belong to it too'
 export const moreName = 'its name can have more words'
 const noLines = 'no lines are drawn around its cells'
