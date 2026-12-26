@@ -1,0 +1,128 @@
+import type { Area } from '../engine/types.ts'
+import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
+import { type Cell, sameLine } from './cells.ts'
+import { holds } from './columns.ts'
+import type { Look, TableParts } from './table.ts'
+
+export const firstRow = 'nothing marks the headings, so the first row is taken for them'
+export const noHeading = 'no heading was found'
+export const wideHeading = 'a wide heading above can belong to it too'
+export const moreName = 'its name can have more words'
+const noLines = 'no lines are drawn around its cells'
+const moreWords = 'more words stand right above the headings'
+const secondName = 'the cell beside the name can name the row too'
+const otherName = 'other words stand between the name and the value'
+const turnedWords = 'words that run up or down stand above the value'
+
+/** Words that the names do not explain, or names that are a guess. One of these is enough for a note. */
+const strong = new Set([
+  firstRow,
+  noHeading,
+  wideHeading,
+  moreName,
+  noLines,
+  moreWords,
+  secondName,
+  otherName,
+  turnedWords,
+])
+
+const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x)
+
+/**
+ * What a page leaves open about the names of a value: plain facts, one doubt for each of them. The
+ * names of a list need no lines, headings or title. Lines between rows only show the row, so then words
+ * above any heading are a doubt.
+ */
+export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'cells' | 'rows') {
+  const { row, label, headings, title, context, corner, list } = table
+  const cells = look.lines.flatMap((line) => line.cells)
+  const own = cells.find((cell) => holds(cell, place)) ?? place
+  const size = Math.max(place.height, look.letters)
+  const x = middleX(own)
+  const [lowest] = headings.toSorted((a, b) => bottomOf(b) - bottomOf(a))
+  const top = Math.min(...headings.map((cell) => cell.y))
+  const known = new Set(
+    [...label, ...headings, ...corner, title, context].flatMap((cell) => cell?.words ?? []),
+  )
+  const isAbove = (cell: Cell) =>
+    (drawn === 'rows' || lap(cell, own) > 0) &&
+    bottomOf(cell) <= top + 0.3 * size &&
+    top - bottomOf(cell) < 1.2 * size &&
+    !cell.words.some((word) => known.has(word))
+  const isRuled = look.rules.across.some(
+    ({ at, from, to }) =>
+      !!lowest && at > middleY(lowest) && at < middleY(place) && from <= x && to >= x,
+  )
+  const isNumber = label.length > 0 && !label.some(({ text }) => /\p{L}{2}/u.test(text))
+  const end = label.length ? Math.max(...label.map(rightOf)) : Infinity
+  const between = cells
+    .filter(
+      (cell) =>
+        cell.x >= end && rightOf(cell) <= own.x && cell.words.some((word) => sameLine(word, place)),
+    )
+    .sort((a, b) => a.x - b.x)
+  const [second] = between
+  const isTurned = look.sideways.some(
+    (word) =>
+      lap(word, own) > 0 && bottomOf(word) < place.y && (!lowest || word.y > top - 6 * size),
+  )
+  const [name] = label
+  const isLed = cells.some(
+    (cell) =>
+      !!name &&
+      sameLine(cell, name) &&
+      !cell.words.some((word) => known.has(word)) &&
+      cell.x < name.x &&
+      name.x - rightOf(cell) < 3 * size,
+  )
+  const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
+  const found: readonly (readonly [boolean, string])[] = [
+    [!drawn && !list, noLines],
+    [!!lowest && !isRuled && !list, 'no line sets off the headings'],
+    [!lowest && !list && new Set(row).size > 2 && !table.doubts.includes(noHeading), noHeading],
+    [!title && !list, 'the table has no title'],
+    [cells.some(isAbove), moreWords],
+    [isNumber, 'the name of the row is a number'],
+    [list && isLed, 'other words stand right before the name'],
+    [list && !!second?.value, 'another number stands between the name and the value'],
+    [
+      !!second &&
+        !list &&
+        canName(
+          second,
+          cells.filter(({ y }) => !lowest || y > middleY(lowest)),
+        ),
+      secondName,
+    ],
+    [
+      !list && between.slice(1).some((cell) => !cell.value && /\p{L}{2}/u.test(cell.text)),
+      otherName,
+    ],
+    [isTurned, turnedWords],
+    [isBeside, 'the heading does not stand right over the value'],
+  ]
+  return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
+}
+
+/** Words, or a whole number that no other row has, as in "Lake 3" beside "Lake 7". */
+function canName(cell: Cell, cells: readonly Cell[]) {
+  if (!cell.value && /\p{L}/u.test(cell.text)) return true
+  if (!/^\d+$/u.test(cell.text)) return false
+  const texts = cells
+    .filter((one) => lap(one, cell) > 0.3 * Math.min(one.width, cell.width))
+    .map(({ text }) => text)
+  const whole = texts.filter((text) => /^\d+$/u.test(text))
+  return (
+    whole.length > 2 && whole.length > 0.7 * texts.length && new Set(whole).size === whole.length
+  )
+}
+
+/**
+ * The other doubts are common on pages that are read right, so a table needs two of them. A list has
+ * fewer signs that can speak for its names.
+ */
+export const noteOf = ({ doubts, list }: TableParts) =>
+  doubts.length > (list ? 0 : 1) || doubts.some((doubt) => strong.has(doubt))
+    ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
+    : []

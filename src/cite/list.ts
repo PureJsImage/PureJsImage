@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, rightOf } from './boxes.ts'
-import { type Cell, hasNumber, type Line } from './cells.ts'
+import { type Cell, cellOf, hasNumber, type Line } from './cells.ts'
 import { holds } from './columns.ts'
 import type { Look, TableParts } from './table.ts'
 
@@ -26,16 +26,33 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
   const isAt = (a: Cell, b: Cell) => Math.abs(a.x - b.x) < near
   const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
   const row = lines[at]?.cells ?? []
-  const index = row.findIndex((cell) => holds(cell, place))
-  const own = row[index]
+  const own = row.find((cell) => holds(cell, place))
   if (!own) return
   const block = lines.slice(Math.max(0, at - around), at + around + 1)
+  /** Whether two cells belong together. Those of another column of the page stand further away. */
+  const isClose = (a: Cell | undefined, b: Cell | undefined) =>
+    !!a && !!b && b.x - rightOf(a) < 4 * letters
   const pairs = block.flatMap(({ cells }): readonly Pair[] => {
     const i = cells.findIndex((cell) => isAt(cell, own))
-    const [name, value, next] = [cells[i - 1], cells[i], cells[i + 1]]
-    return name && value ? [{ name, value, more: !!next || i > 1 }] : []
+    const [before, name, value, next] = [cells[i - 2], cells[i - 1], cells[i], cells[i + 1]]
+    if (!name || !value) return []
+    // "Storage and" over "transport" is one name.
+    const column = block.flatMap((line) => line.cells.filter((cell) => isAt(cell, name)))
+    const goesOn = (upper: Cell | undefined, lower: Cell | undefined) =>
+      !!upper && !!lower && lower.y - bottomOf(upper) < near && /^\p{Ll}/u.test(lower.text)
+    let [from, to] = [column.indexOf(name), column.indexOf(name)]
+    while (goesOn(column[from - 1], column[from])) from--
+    while (goesOn(column[to], column[to + 1])) to++
+    return [
+      {
+        name: from < to ? cellOf(column.slice(from, to + 1).flatMap(({ words }) => words)) : name,
+        value,
+        more: isClose(before, name) || isClose(value, next),
+      },
+    ]
   })
-  const name = row[index - 1] ?? nameAbove(pairs, block, own, letters)
+  const name =
+    pairs.find(({ value }) => value === own)?.name ?? nameAbove(pairs, block, own, letters)
   if (!name) return
   const list = pairs.filter((pair) => isAt(pair.name, name))
   const names = list.map((pair) => pair.name)
@@ -85,7 +102,8 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
     others: names
       .filter((one) => one !== name)
       .map(({ text }) => ({ text, own: name.text, exact: [name.text], across: [] })),
-    notes: [],
+    doubts: [],
+    list: true,
   }
 }
 
@@ -97,7 +115,7 @@ function nameAbove(pairs: readonly Pair[], block: readonly Line[], own: Cell, le
     if (pair) return pair.name
     const above = cells.find((cell) => Math.abs(cell.x - own.x) < 0.6 * letters && cell.y < first.y)
     if (!above) continue
-    if (first.y - bottomOf(above) > 0.6 * letters) return
+    if (first.y - bottomOf(above) > 1.5 * letters) return
     first = above
   }
   return pairs.find(({ value }) => value === first)?.name

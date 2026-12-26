@@ -9,8 +9,6 @@ import { boxOf } from './zone.ts'
 interface Name {
   readonly cell: Cell
   readonly rows: readonly number[]
-  /** Unset when the place of the name does not say clearly which rows it holds for. */
-  readonly sure: boolean
 }
 
 interface Found {
@@ -63,10 +61,6 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
     })
   // The names of groups stand left of another column of names.
   const isGroup = column + 1 < table.columns.length && !table.numeric.has(column + 1)
-  if (!isGroup) {
-    const own = eachRow(cells, rows, letters)
-    if (own) return own
-  }
   const names: Name[] = []
   const open: Found[] = []
   const boxed = new Map<string, Found[]>()
@@ -89,8 +83,7 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
       (chained(inside, table, rows, isGroup).length > 1 ||
         cells.some((found) => own.includes(found.row) && !inside.includes(found)))
     if (list || !own.length) open.push(...inside)
-    else
-      names.push({ cell: cellOf(inside.flatMap(({ cell }) => cell.words)), rows: own, sure: true })
+    else names.push({ cell: cellOf(inside.flatMap(({ cell }) => cell.words)), rows: own })
   }
   open.sort((a, b) => a.cell.y - b.cell.y)
   const rest: Cell[] = []
@@ -104,7 +97,7 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
       rows.findIndex(
         (one) => chain.length > 1 && middleY(one) > cell.y && middleY(one) < bottomOf(cell),
       )
-    if (own.length < 2 && row >= 0) names.push({ cell, rows: [row], sure: true })
+    if (own.length < 2 && row >= 0) names.push({ cell, rows: [row] })
     else rest.push(cell)
   }
   const free = rows.length - new Set(names.flatMap((name) => name.rows)).size
@@ -119,30 +112,6 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
     return { ...row, y, height: Math.max(bottomOf(row), bottomOf(own)) - y }
   })
   return grouped(names, rest, rows, tall, letters)
-}
-
-/** The lines of names, when each row has a name whose middle is at the height of its values. */
-function eachRow(
-  cells: readonly Found[],
-  rows: readonly Area[],
-  letters: number,
-): readonly Name[] | undefined {
-  if (cells.length <= rows.length) return
-  const own = rows.map((): Cell[] => [])
-  for (const { cell } of cells) {
-    let [best, least] = [0, Infinity]
-    for (const [i, row] of rows.entries()) {
-      const off = Math.abs(middleY(row) - middleY(cell))
-      if (off < least) [best, least] = [i, off]
-    }
-    own[best]?.push(cell)
-  }
-  const names = own.map((lines) => cellOf(lines.flatMap(({ words }) => words)))
-  const fits = names.every((name, i) => {
-    const row = rows[i]
-    return row && name.words.length && Math.abs(middleY(name) - middleY(row)) < 0.25 * letters
-  })
-  return fits ? names.map((cell, i) => ({ cell, rows: [i], sure: true })) : undefined
 }
 
 /** Lines that belong to one name. */
@@ -246,22 +215,18 @@ function grouped(
     firsts[0] === 0 && firsts.every((row, i) => row >= 0 && row > (firsts[i - 1] ?? -1))
   const take = (
     runs: readonly { readonly from: number; readonly to: number }[],
-    sure: boolean,
   ): readonly Name[] => [
     ...drawn,
     ...all.map((cell, i) => {
       const run = runs[i]
-      return { cell, rows: run ? left.slice(run.from, run.to).map((one) => one.i) : [], sure }
+      return { cell, rows: run ? left.slice(run.from, run.to).map((one) => one.i) : [] }
     }),
   ]
   const down = firsts.map((from, i) => ({ from, to: firsts[i + 1] ?? left.length }))
-  if (fromTop && !exact) return take(down, true)
+  if (fromTop && !exact) return take(down)
   if (!middle) return names
   // Both ways can fit. Groups of one size are the likely ones.
   const differs = fromTop && down.some(({ from }, i) => from !== middle.runs[i]?.from)
-  if (differs && isEven(down) && !isEven(middle.runs)) return take(down, true)
-  return take(
-    middle.runs,
-    middle.off < 0.35 * pitch * all.length && (!differs || isEven(middle.runs)),
-  )
+  if (differs && isEven(down) && !isEven(middle.runs)) return take(down)
+  return take(middle.runs)
 }

@@ -238,10 +238,25 @@ First round, 26 December 2026. Table values with headings, each template once:
 - Public reports show less gain. On 122 pages of 100 new reports from USGS, NIST, NASA and NTSB, exact answers go from 40% to 42% and silent
   mistakes from 20% to 17% of 171 table values. In one half of these reports silent mistakes went up from 20% to 23%. The next round is
   judged on both kinds of pages.
-- The next round uses several hundred more templates in three batches. Code is written against the first batch. The
-  second and third are opened only after a count. The pages that were set aside here stay closed.
-- A note has to come from how well the page supports a name, measured on many pages. A rule for each known mistake does not
-  reach the next page.
+
+Second round, 26 December 2026. A note no longer comes from a rule for each known mistake. It comes from what the page leaves open, such
+as no lines around the cells or no line under the headings. About 20 rules were removed. The count is on pages that nobody had opened: 88
+private pages and 62 pages of 50 public reports, 230 table values.
+
+| | 0.31.0 | First round | Second round |
+| --- | --- | --- | --- |
+| Exactly right | 50% | 53% | 56% |
+| Right with more words | 10% | 9% | 11% |
+| Not right, with a note | 18% | 20% | 23% |
+| Wrong without a note | 16% | 12% | 4% |
+| Not found | 6% | 6% | 6% |
+
+- Silent mistakes: 5% on the private pages and 1% on the public ones. The first goal is close and not reached.
+- The price is notes on right answers. 53% of the right names have one, 17% had one before. On public pages it is 78%, because many of
+  their tables have no lines around the cells.
+- `benchmark/cite` lost exact answers, 70 to 55 of 88 on its open tables. The first round was tuned on them. On unseen pages exact answers
+  rose.
+- Next: fewer notes on right answers, without new silent mistakes. A table without lines needs another sign that its names are right.
 
 Done when: both goals hold on the documents that were set aside, counted once at the end.
 

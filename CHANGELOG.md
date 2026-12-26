@@ -33,8 +33,8 @@ All notable changes to PureJsImage are documented in this file.
   take 0.3 seconds from the disk instead of 2.4 with a Blob and 4.6 with `FileSource`. The values are the same.
 - [`cite`](docs/cite.md#the-row-and-the-headings-are-experimental) names rows and headings better. A row with a name and a code
   gets both. It also reads tables with lines between their rows only, lists of names and values, lists of contents and indexes.
-  A name that is not clear comes with a note that asks you to look at the page. Before, more of these names were wrong
-  without a note.
+  When the page does not make the names clear, such as in a table without lines, a note gives the reasons and asks you to
+  look at the page. Many right names have this note too. Before, more names were wrong without a note.
 - `cite` needs about a third of the time on PDF pages with very many drawn lines and letters. The pixels are the same.
 
 ### Fixed

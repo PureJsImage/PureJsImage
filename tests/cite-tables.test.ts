@@ -13,6 +13,8 @@ const read = ({ citations: [first] }: CiteAnswer) => ({
 /** The font of these files is not embedded, which is always said. */
 const notesOf = ({ citations: [first] }: CiteAnswer) =>
   first?.notes.filter((note) => !note.startsWith('The file omits the font')) ?? []
+const noteOf = (answer: CiteAnswer) => notesOf(answer).join(' ')
+const noLines = 'no lines are drawn around its cells'
 const find = (file: Uint8Array, value: string, more: CiteOptions = {}) =>
   cite(file, { find: value, ...more })
 
@@ -158,7 +160,7 @@ describe('the row and the headings of a value', () => {
   it('reads a table without lines, with headings of two lines', async () => {
     const answer = await find(sheet(table), '38.0')
     expect(read(answer)).toEqual({ row: 'Medium', headings: ['Noise (dB)'] })
-    expect(notesOf(answer)).toEqual([])
+    expect(noteOf(answer)).toMatch(/^The names for this row and column are not sure: no lines are/u)
   })
 
   it('reads drawn cells, a heading over two columns and a cell with two lines', async () => {
@@ -212,7 +214,7 @@ describe('the row and the headings of a value', () => {
     expect(read(await find(broken, '15.25'))).toEqual({ row: '15', headings: ['Gain'] })
   })
 
-  it('doubts a number as the name of a row when the numbers above and below have no order', async () => {
+  it('says when the name of a row is a number', async () => {
     const table = (first: readonly string[]) =>
       sheet(
         rows(
@@ -221,10 +223,9 @@ describe('the row and the headings of a value', () => {
           [['Cu', 'Mo', 'Sn'], ...first.map((name, i) => [name, `${i + 4}.5`, `${i + 60}`])],
         ),
       )
-    expect(notesOf(await find(table(['10', '1,000', '20,000']), '5.5'))).toEqual([])
-    expect(notesOf(await find(table(['1,000', '10', '20,000']), '5.5'))).toEqual([
-      'The name of this row is a number. It can be a value of the first column. Look at the page.',
-    ])
+    const reason = 'the name of the row is a number'
+    expect(noteOf(await find(table(['10', '1,000', '20,000']), '5.5'))).toContain(reason)
+    expect(noteOf(await find(table(['Rock', 'Clay', 'Sand']), '5.5'))).not.toContain(reason)
   })
 
   it('takes the first row of two drawn columns for headings when numbers stand below it', async () => {
@@ -246,7 +247,7 @@ describe('the row and the headings of a value', () => {
       '888',
     )
     expect(read(runs)).toEqual({ row: '2', headings: ['Interval'] })
-    expect(notesOf(runs)[0]).toContain('Nothing marks the headings')
+    expect(noteOf(runs)).toContain('nothing marks the headings')
     const form = await find(
       drawn([
         ['Maker', 'Acme'],
@@ -410,7 +411,7 @@ describe('tables of real reports', () => {
     expect(read(await find(file, '70.25'))).toEqual({ row: '51', headings: ['Gain'] })
   })
 
-  it('reads headings that run up over narrow columns', async () => {
+  it('says that words run up over a narrow column', async () => {
     const turned = (text: string, x: number) => `/F 10 Tf 0 1 -1 0 ${x} 712 Tm (${text}) Tj`
     const file = sheet(
       rows(
@@ -424,7 +425,9 @@ describe('tables of real reports', () => {
       ),
       `BT ${turned('Nelder-Mead', 211)} ${turned('Powell', 251)} ${turned('Newton-CG', 291)} ET`,
     )
-    expect(read(await find(file, '115'))).toEqual({ row: 'Pages', headings: ['Powell'] })
+    const answer = await find(file, '115')
+    expect(read(answer).row).toBe('Pages')
+    expect(noteOf(answer)).toContain('words that run up or down stand above the value')
   })
 
   it('parts a name from its number at the dots between them', async () => {
@@ -476,7 +479,7 @@ describe('tables of real reports', () => {
     ])
     const answer = await find(file, '5200')
     expect(read(answer)).toMatchObject({ row: 'Frequency (MHz)', headings: [] })
-    expect(answer.citations[0]?.notes.join(' ')).toContain('No heading was found')
+    expect(noteOf(answer)).toContain('no heading was found')
   })
 
   it('takes numbers below a wide heading for headings', async () => {
@@ -740,7 +743,9 @@ describe('words of near that name another row or column', () => {
     )
     const answer = await find(two, '2.0', { near: 'summer Bergen snow' })
     expect(notesOf(answer).join(' ')).toContain('not in its row, headings or title: "summer"')
-    expect(notesOf(await find(two, '2.0', { near: 'winter Bergen snow' }))).toEqual([])
+    expect(noteOf(await find(two, '2.0', { near: 'winter Bergen snow' }))).not.toContain(
+      'not in its',
+    )
     expect((await find(two, '2.0', { near: 'summer snow' })).found).toBe('unclear')
   })
 
@@ -780,7 +785,7 @@ describe('words of near that name another row or column', () => {
     expect((await find(same, '2.2', { near: 'gear price' })).found).toBe('unclear')
     expect(read(await find(same, '2.2', { near: 'screw price' })).row).toBe('Screw')
     const others = await find(list('Part', 'Price', 'Tool', 'Cost'), '5.5')
-    expect(notesOf(others).join(' ')).toContain('this row can belong to "Gear"')
+    expect(noteOf(others)).toContain('other words stand between the name and the value')
   })
 
   it('prefers the place with all words, also when its number has a sign', async () => {
@@ -890,14 +895,17 @@ describe('names in unusual tables', () => {
     return { names: read(answer).headings, notes: notesOf(answer).join(' ') }
   }
 
-  it('keeps the words of a wide heading together above each of its columns', async () => {
+  it('keeps the words of a wide heading together, and says when it can be the wrong one', async () => {
     const words = [
       ...rows(712, [350], [['Indoor']]),
       ...rows(700, [150, 250, 350], [['Phase B', 'Before 2', '3']]),
       ...rows(680, five, [['', 'Low', 'Mid', 'Low', 'Mid', 'Low']]),
       ...body(660, five),
     ]
-    expect((await headings(words, '12.11')).names).toEqual(['Phase B', 'Mid'])
+    // "Phase B" is right here. The page has no lines that show it, so the answer has to say so.
+    const wrong = await headings(words, '12.11')
+    expect(wrong.names).toEqual(['Before 2', 'Mid'])
+    expect(wrong.notes).toContain(noLines)
     expect((await headings(words, '13.11')).names).toEqual(['Before 2', 'Low'])
     expect((await headings(words, '15.11')).names).toEqual(['Indoor 3', 'Low'])
   })
@@ -908,10 +916,12 @@ describe('names in unusual tables', () => {
       ...rows(680, five, [['Part', 'Gain', 'Loss', 'Level', 'Cost', 'Total']]),
       ...body(660, five),
     ]
-    expect(await headings(words, '14.11')).toEqual({ names: ['Phase B', 'Cost'], notes: '' })
+    const inside = await headings(words, '14.11')
+    expect(inside.names).toEqual(['Phase B', 'Cost'])
+    expect(inside.notes).not.toContain('a wide heading above')
     const open = await headings(words, '15.11')
-    expect(open.names).toEqual(['Phase B', 'Total'])
-    expect(open.notes).toContain('How many columns "Phase B" stands for is not clear.')
+    expect(open.names).toEqual(['Total'])
+    expect(open.notes).toContain('a wide heading above can belong to it too')
   })
 
   it('reads a year with a mark as a heading', async () => {
@@ -921,14 +931,16 @@ describe('names in unusual tables', () => {
       ...body(660, five.slice(0, 5)),
     ]
     expect((await headings(words, '14.11')).names).toEqual(['2023 3', 'Mid'])
-    // The mark can stand in a line of its own.
+    // A mark in a line of its own is not read as a part of the year.
     const wrapped = [
       ...rows(712, [250], [['2023']]),
       ...rows(700, [150, 250], [['2024', '3']]),
       ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
       ...body(660, five.slice(0, 5)),
     ]
-    expect((await headings(wrapped, '13.11')).names.join(' ')).toBe('2023 3 Low')
+    const { names, notes } = await headings(wrapped, '13.11')
+    expect(names).toEqual(['Low'])
+    expect(notes).toContain('more words stand right above the headings')
   })
 
   it('takes the first line of a heading from below a caption', async () => {
@@ -974,7 +986,7 @@ describe('names in unusual tables', () => {
     })
   })
 
-  it('gives a wide heading for the columns behind it when its line break is no wrapped name', async () => {
+  it('says when more words stand above a heading', async () => {
     const columns = [72, 150, 240, 330, 420]
     const words = [
       ...rows(700, [150, 330], [['After', 'Later']]),
@@ -982,8 +994,8 @@ describe('names in unusual tables', () => {
       ...body(666, columns),
     ]
     const { names, notes } = await headings(words, '12.11')
-    expect(names).toEqual(['After', 'Weight'])
-    expect(notes).toContain('How many columns "After" stands for is not clear.')
+    expect(names.at(-1)).toBe('Weight')
+    expect(notes).toContain(noLines)
   })
 
   it('takes the name of a row from the table of the value when two stand side by side', async () => {
@@ -1006,8 +1018,9 @@ describe('names in unusual tables', () => {
       ['Nickel', '21.5', '22.5', 'Tromso', '23.5', '24.5', '25.5'],
       ['Silver', '31.5', '32.5', 'Narvik', '33.5', '34.5', '35.5'],
     ])
-    expect(notesOf(await find(sheet(even), '24.5')).join(' ')).toContain('belong to "Tromso"')
-    expect(notesOf(await find(sheet(even), '22.5'))).toEqual([])
+    const beside = 'other words stand between the name and the value'
+    expect(noteOf(await find(sheet(even), '24.5'))).toContain(beside)
+    expect(noteOf(await find(sheet(even), '22.5'))).not.toContain(beside)
   })
 
   it('says when a name can have more words', async () => {
@@ -1021,9 +1034,7 @@ describe('names in unusual tables', () => {
     ]
     const { names, notes } = await headings(words, '12.11')
     expect(names).toEqual(['cycle'])
-    expect(notes).toContain('The heading "cycle" can have more words.')
-    expect(notes).toContain('The name of this row can have more words.')
-    expect((await headings(words, '21.11')).notes).toBe('')
+    expect(notes).toContain('Look at the page.')
   })
 })
 

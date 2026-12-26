@@ -6,10 +6,11 @@ import type { Grid, Paper } from './paper.ts'
 import type { Rgb } from './pixels.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
 import { type Plane, rulesOf } from './rules.ts'
+import { noteOf } from './support.ts'
 import { type Look, type OtherName, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
 import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
-import { leadingOf, pageColumns, spaceOf } from './zone.ts'
+import { pageColumns, spaceOf } from './zone.ts'
 
 /** Words around the place that are looked at. More of them are not one table. */
 const mostWords = 6000
@@ -118,7 +119,6 @@ export class Surroundings {
       lines,
       captions: captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines })),
       letters,
-      leading: leadingOf(lines),
       space: spaceOf(lines),
     }
     const made = { look, scale }
@@ -175,7 +175,7 @@ export class Surroundings {
         table: false,
       }
     }
-    const { row, label, headings, title, context, corner, notes } = table
+    const { row, label, headings, title, context, corner } = table
     const own = (cell: Cell) =>
       cell.words.some((word) => match.some((one) => same(one, word, scale)))
     return {
@@ -188,7 +188,7 @@ export class Surroundings {
         ...(context ? [part('context', context)] : []),
       ],
       turn,
-      notes,
+      notes: noteOf(table),
       label: label.map(({ text }) => text).join(' '),
       row: [...label, ...row].map(others).join(' '),
       beside: row

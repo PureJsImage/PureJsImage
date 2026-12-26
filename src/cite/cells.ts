@@ -51,6 +51,10 @@ export const isYear = (text: string) =>
     text.normalize('NFKC').replace(/\s/gu, ''),
   )
 
+/** The number of a sample or a place, a date or a time. These say which row it is, and measure nothing. */
+export const isCode = ({ text }: Cell) =>
+  /^\d(?:-?\d){7,}$|^\d{1,4}([/.-])\d{1,2}\1\d{1,4}$|^\d{1,2}:\d\d(?::\d\d)?$/u.test(text)
+
 /** Whether a cell has a number among its words, as in "About 1500 sheets" and "3 to 5". */
 export const hasNumber = ({ words, text }: Cell) =>
   words.length > 2 && !/^\(/u.test(text) && words.some((word) => /^[<>≤≥~±+−-]?\d/u.test(word.text))
@@ -156,24 +160,6 @@ function continues(row: readonly Placed[], word: Placed) {
 
 const gapAfter = (cell: readonly Placed[], word: Placed) =>
   word.x - Math.max(...cell.map(({ x, width }) => x + width))
-
-/** Numbers can name rows, such as sizes. Those stand in order, and measured values mostly do not. */
-export function aboutNumbers(label: readonly Cell[], column: readonly Cell[]): readonly string[] {
-  if (!label.length || label.some(({ text }) => /\p{L}/u.test(text))) return []
-  const numbers = column
-    .filter(({ text }) => /\d/u.test(text) && !/\p{L}/u.test(text))
-    .map(({ text }) => Math.abs(numberOf(text)))
-  const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
-  const up = steps.filter((step) => step >= 0).length
-  const down = steps.filter((step) => step <= 0).length
-  // Sizes mostly grow. Falling numbers with uneven steps can be amounts, as in an order.
-  const even = new Set(steps.map((step) => step.toFixed(3))).size < 2
-  // Text recognition gets a few of them wrong.
-  if (up >= 0.9 * steps.length || (even && down === steps.length)) return []
-  return [
-    'The name of this row is a number. It can be a value of the first column. Look at the page.',
-  ]
-}
 
 /** The first number of a text, or NaN. */
 export function numberOf(text: string) {

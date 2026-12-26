@@ -10,13 +10,13 @@ export interface Heads {
   readonly missing: boolean
   /** Set when nothing marks the headings. */
   readonly guess: boolean
-  /** Set when the cell belongs to a table inside of a cell of this one. */
-  readonly inner?: boolean
 }
 
 /** A heading with more words than that is a text in a row. */
 const mostHeading = 14
 
+/** Whether a text has a number of its own. "CH1" has none. */
+const holdsNumber = (text: string) => /(?:^|\s)[<>≤≥~±+−-]?\d/u.test(text)
 const isWhole = (text: string) => /^\d{1,3}$/u.test(text)
 
 /** The headings among the cells above a cell. */
@@ -71,20 +71,21 @@ export function headsOf(
     const cell = grid.cell(box)
     return !!cell && hasNumber(cell)
   }
-  const isRow = (box: Box) =>
-    box !== top && rowOf(grid, box).filter((one) => isWhole(textOf(one))).length > 1
   const columns = rowOf(grid, top)
   const depth = depthOf(grid, top, columns)
-  const isHead = (box: Box) =>
-    !isValue(box) &&
-    !isRow(box) &&
-    (box.bottom <= depth ||
-      (shaded
-        ? grid.isShaded(box, own) && !grid.isShaded(box, top)
-        : isBolder(box) && (box === top || !isPhrase(box))))
   /** A wide heading stands over the headings of its columns. */
   const isOver = (over: Box | undefined, box: Box | undefined) =>
     !!over && !!box && width(over) > 1.3 * width(box)
+  // Numbers can be headings too, in the shade that starts at the top or beside a higher cell.
+  let shades = column.length
+  while (shaded && shades > 0 && !grid.isShaded(column[shades - 1] ?? own, top)) shades--
+  const isHead = (box: Box) =>
+    ((box.bottom <= depth || column.indexOf(box) >= shades) &&
+      (!isValue(box) || isOver(top, box) || isOver(box, own))) ||
+    (!isValue(box) &&
+      (shaded
+        ? grid.isShaded(box, own) && !grid.isShaded(box, top)
+        : isBolder(box) && (box === top || !isPhrase(box))))
   let from = column.findIndex(isHead)
   const wide = column.findIndex((box) => isOver(box, own))
   if (from > wide + 1 && wide >= 0 && isOver(column[from], own)) {
@@ -92,7 +93,7 @@ export function headsOf(
     const name = column[wide - 1]
     const parts = name && hasLetters(name) ? column.slice(wide - 1, wide + 1) : []
     const boxes = [...parts, ...column.slice(from, from + 1)].toReversed()
-    return { ...none, inner: true, boxes: across(grid, own, boxes) }
+    return { ...none, boxes: boxes }
   }
   if (from >= 0) {
     let to = from
@@ -105,11 +106,11 @@ export function headsOf(
     if (to + 2 === column.length && isOver(column[to + 1], column[to])) to++
     // In a form with two columns a row with thicker letters is a row like the others.
     if (!shaded && to + 1 < column.length && columns.length < 3) return none
-    return { ...none, boxes: across(grid, own, column.slice(from, to + 1).toReversed()) }
+    return { ...none, boxes: column.slice(from, to + 1).toReversed() }
   }
   // Where a wide cell parts into columns, a row in thicker letters has their headings.
   const part = wide > 0 ? column[wide - 1] : undefined
-  if (part && isBolder(part) && !isRow(part)) return { ...none, boxes: [part] }
+  if (part && isBolder(part)) return { ...none, boxes: [part] }
   if (isValue(top) || !grid.cell(top)) return { ...none, missing: columns.length > 2 }
   const boxes = [top]
   for (let i = column.length - 2; i >= 0; i--) {
@@ -120,31 +121,32 @@ export function headsOf(
     if (!isOver(last, box) && box.bottom > depth) break
     boxes.push(box)
   }
-  // The first row of a form is a row like the others. Numbers below each other have a heading.
-  if (columns.length < 3 && boxes.length < 2) {
-    const others = [own, ...column.slice(0, -1), ...below].flatMap((box) => grid.cell(box) ?? [])
-    const isNumber = ({ text }: { readonly text: string }) => /\d/u.test(text)
-    const isColumn =
-      others.length > 2 &&
-      !/\d/u.test(textOf(top)) &&
-      others.filter(isNumber).length > 0.8 * others.length
-    return isColumn ? { ...none, boxes: [top], guess: true } : none
+  // Nothing marks a first row of words, unless numbers stand below one of them.
+  const last = boxes.at(-1) ?? top
+  const isNamed = (box: Box) => {
+    const [name, ...others] = [box, ...grid.walk(box, 'down', (box.left + box.right) / 2)].map(
+      textOf,
+    )
+    const texts = others.filter((text) => text)
+    return (
+      !!name &&
+      !holdsNumber(name) &&
+      texts.length > 1 &&
+      texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
+    )
   }
-  const [corner] = columns
-  if (corner && isValue(corner)) return { ...none, missing: true }
+  // The empty cell over the names of the rows marks a first row of words too.
+  const [name, ...others] = rowOf(grid, last)
+  const isOpen =
+    !!name && !grid.cell(name) && others.every((box) => grid.cell(box) && !isValue(box))
+  if (!isOpen && (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed))) return none
   const row = columns.flatMap((box) => grid.cell(box) ?? [])
-  // A table that goes on from the page before starts with a row like the others.
-  const isData = (box: Box) => {
-    const under = grid.next(box, 'down', (box.left + box.right) / 2)
-    return isValue(box) && !!under && isValue(under) && (!hasLetters(box) || hasLetters(under))
-  }
-  if (columns.some(isData) || row.some(({ words }) => words.length > mostHeading))
-    return { ...none, missing: true }
+  if (row.some(({ words }) => words.length > mostHeading)) return { ...none, missing: true }
   // Names of columns over a cell with a number are headings.
   const plain =
     /\d/u.test(textOf(own)) &&
     row.every(({ value, text }) => isYear(text) || (!value && !/\d/u.test(text)))
-  return { boxes: across(grid, own, boxes), missing: false, guess: !plain }
+  return { boxes, missing: false, guess: !plain || others.length < 2 }
 }
 
 /**
@@ -190,19 +192,5 @@ export function partsOf(grid: Grid, box: Box, own: Box): readonly Box[] | undefi
   return parts.toReversed().flatMap((part) => grid.known(part.box) ?? [])
 }
 
-const spans = (grid: Grid, box: Box, left: number, right: number) =>
+const _spans = (grid: Grid, box: Box, left: number, right: number) =>
   box.left <= left + grid.near && box.right >= right - grid.near
-
-/** A cell over several columns has the headings of all of them. */
-function across(grid: Grid, own: Box, boxes: readonly Box[]): readonly Box[] {
-  return boxes.flatMap((box) => {
-    if (spans(grid, box, own.left, own.right)) return [box]
-    const y = (box.top + box.bottom) / 2
-    return rowOf(grid, box).filter(
-      ({ left, right, top, bottom }) =>
-        Math.min(right, own.right) - Math.max(left, own.left) > 0.4 * (right - left) &&
-        top < y &&
-        bottom > y,
-    )
-  })
-}

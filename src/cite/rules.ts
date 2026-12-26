@@ -41,13 +41,14 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
   const { width, height, data } = plane
   const heights = words.map((word) => word.height).sort((a, b) => a - b)
   const usual = heights[heights.length >> 1] ?? 0
-  // The strokes of letters below each other can join, but none of them is as long as a word is high.
-  // The lines between small rows are a little shorter, and there are many of them.
+  // The strokes of letters below each other can join, but none of them is as long as a word is high,
+  // and there are gaps between them. The lines between small rows are short, and nearly touch.
   const long = (rules: Rule[], shortest: number) =>
     merged(rules)
-      .filter(({ from, to, longest }) => {
+      .filter(({ from, to, longest, covered }) => {
         const length = to - from
-        return length >= shortest && longest > (length > 3 * usual ? 0.85 : 1.05) * usual
+        const isWhole = length > 3 * usual && covered > 0.8 * length
+        return length >= shortest && (isWhole || longest > 1.05 * usual)
       })
       .map(({ at, from, to }): Rule => ({ at, from, to }))
   // The feet and strokes of letters are no lines of a table. They stay inside of words.
@@ -132,9 +133,18 @@ function scan(
 }
 
 /** The edges of one line become one, and pieces of a dashed line join. */
-function merged(rules: Rule[]): readonly (Rule & { readonly longest: number })[] {
+function merged(
+  rules: Rule[],
+): readonly (Rule & { readonly longest: number; readonly covered: number })[] {
   rules.sort((a, b) => a.at - b.at || a.from - b.from)
-  const kept: { at: number; first: number; from: number; to: number; longest: number }[] = []
+  const kept: {
+    at: number
+    first: number
+    from: number
+    to: number
+    longest: number
+    covered: number
+  }[] = []
   for (const { at, from, to } of rules) {
     let joined = false
     for (let i = kept.length - 1; i >= 0; i--) {
@@ -142,6 +152,7 @@ function merged(rules: Rule[]): readonly (Rule & { readonly longest: number })[]
       if (!last || at - last.first > thickness) break
       const overlap = Math.min(to, last.to) - Math.max(from, last.from)
       if (overlap < -mostBreak) continue
+      last.covered += Math.max(0, Math.min(last.from, to) - from, to - Math.max(last.to, from))
       // A long line and a short one at its side stay apart, such as a box on a rule.
       last.from = Math.min(last.from, from)
       last.to = Math.max(last.to, to)
@@ -150,7 +161,7 @@ function merged(rules: Rule[]): readonly (Rule & { readonly longest: number })[]
       joined = true
       break
     }
-    if (!joined) kept.push({ at, first: at, from, to, longest: to - from })
+    if (!joined) kept.push({ at, first: at, from, to, longest: to - from, covered: to - from })
   }
   return kept
 }

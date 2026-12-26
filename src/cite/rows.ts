@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { holdsX, median, middleX, middleY, rightOf, type Span, shared, spanOf } from './boxes.ts'
 import { type Cell, isYear, type Line } from './cells.ts'
-import { columnsOf, hasValues, isOfNames, parted, withoutNotes } from './columns.ts'
+import { columnsOf, hasValues, isOfNames, parted } from './columns.ts'
 import { split } from './headings.ts'
 import { styleOf } from './rules.ts'
 import type { Look } from './table.ts'
@@ -27,8 +27,7 @@ export class Table {
   readonly align: 'left' | 'right' | 'center'
   readonly #styles = new Map<Line, ReturnType<typeof styleOf>>()
 
-  constructor(look: Look, zone: Span, all: readonly Line[], at: number, place: Area) {
-    const lines = withoutNotes(all)
+  constructor(look: Look, zone: Span, lines: readonly Line[], at: number, place: Area) {
     this.look = look
     this.zone = zone
     this.columns = columnsOf(lines, look.rules, place, zone, look.letters)

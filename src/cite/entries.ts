@@ -3,6 +3,7 @@ import { bottomOf, median, middleX, rightOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
 import { holds } from './columns.ts'
 import { goesOn } from './headings.ts'
+import { moreName } from './support.ts'
 import type { Look, TableParts } from './table.ts'
 
 type Word = Cell['words'][number]
@@ -120,16 +121,23 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
   const words = name.flatMap((cell) => cell.words)
   if (words.length) label.push(cellOf(words))
   if (!label.length) return
+  // A page before its name has nothing on its left. The title of the part stands over it.
+  const part = own.isFirst
+    ? column
+        .slice(0, index)
+        .findLast(({ name, x }) => name && x < own.x + 0.5 * letters && name.x === x)
+    : undefined
   return {
     row: [...label, cellOf(own.pages)],
     rest: [],
-    label,
-    headings: [],
+    label: own.isFirst ? [] : label,
+    headings: part?.name && !part.pages.length ? [part.name] : [],
     title: isContents ? undefined : letterOver(look, own),
     context: undefined,
     corner: [],
     others: [],
-    notes: unsure ? ['The name of this row can have more words. Look at the page.'] : [],
+    doubts: unsure ? [moreName] : [],
+    list: true,
   }
 }
 

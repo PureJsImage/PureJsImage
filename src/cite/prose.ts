@@ -31,7 +31,8 @@ const mostName = 8
 
 /**
  * Whether short words stand below each other on the left of a place, as the names of the rows of a
- * table do. Two columns of running text have long lines there.
+ * table do. Two columns of running text have long lines there. A word with a colon right before the
+ * place can be its name too.
  */
 export function hasNames({ lines, letters }: Look, place: Area) {
   const cells = lines.flatMap((line) => line.cells)
@@ -41,6 +42,8 @@ export function hasNames({ lines, letters }: Look, place: Area) {
   const beside = near
     .filter((cell) => rightOf(cell) < own.x - letters && Math.abs(cell.y - own.y) < letters)
     .sort((a, b) => b.x - a.x)
+  const before = own.words.findLast((word) => rightOf(word) <= place.x + 1) ?? beside[0]
+  if (before && /[\p{L})\]]\s?:$/u.test(before.text)) return true
   const isAt = (a: Cell, b: Cell) =>
     Math.abs(a.x - b.x) < 0.6 * letters || Math.abs(rightOf(a) - rightOf(b)) < 0.6 * letters
   return beside.some((name) => {

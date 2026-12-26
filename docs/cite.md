@@ -79,7 +79,7 @@ row or a heading. The place of the value itself does not depend on it.
 These counts are from 0.31.0. Posters and maps are hard.
 
 - A row with a name and a code gives both. Contents entries keep their number. Lists have no heading.
-- A note with `Look at the page` means that a name can be wrong, incomplete or missing.
+- A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives the reasons.
 - For a number with more than eight places, `reason` gives the count. Choose one with `near`.
 
 ## The size of the picture
