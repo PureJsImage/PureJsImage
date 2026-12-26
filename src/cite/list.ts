@@ -21,7 +21,7 @@ const mostWords = 9
  * All names start at one place and all values at another one. The values are of all kinds, so the
  * first of them is no heading of the others.
  */
-export function listAt({ lines, letters }: Look, place: Area): TableParts | undefined {
+export function listAt({ lines, letters, rules }: Look, place: Area): TableParts | undefined {
   const near = 0.6 * letters
   const isAt = (a: Cell, b: Cell) => Math.abs(a.x - b.x) < near
   const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
@@ -55,6 +55,12 @@ export function listAt({ lines, letters }: Look, place: Area): TableParts | unde
     new Set(names.map(({ text }) => text)).size < 0.8 * list.length
   )
     return
+  // Lines between the rows are those of a table, whose first row can hold the headings.
+  const [top = 0, bottom = 0] = [names[0]?.y, names.at(-1)?.y]
+  const between = rules.across.filter(
+    ({ at, from, to }) => at > top && at < bottom && from < rightOf(name) && to > own.x,
+  )
+  if (between.length > 1) return
   return {
     row: [name, own],
     rest: [],

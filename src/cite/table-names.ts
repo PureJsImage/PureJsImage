@@ -30,6 +30,16 @@ export function rowOf(table: Table, place: Area, body: number): readonly Cell[] 
           .length > 1,
     )
     if (several) [first, last] = [at, at]
+    else {
+      // Lines at the top and the bottom only hold all rows of a table. Each of them starts anew.
+      const starts = band.flatMap((line, i) => (startsRow(line, band[i - 1], table) ? [i] : []))
+      if (starts.length > 1 && starts[0] === 0) {
+        const mine = starts.findLast((i) => first + i <= at) ?? 0
+        const next = starts.find((i) => first + i > at)
+        last = next === undefined ? last : first + next - 1
+        first += mine
+      }
+    }
   }
   const parts: Cell[] = []
   for (const column of columns.keys()) {
@@ -40,6 +50,15 @@ export function rowOf(table: Table, place: Area, body: number): readonly Cell[] 
     if (cells.length) parts.push(cellOf(cells.flatMap(({ words }) => words)))
   }
   return parts
+}
+
+/** Whether no cell of a line goes on from the line above, as wrapped words do. */
+function startsRow({ cells }: Line, above: Line | undefined, table: Table) {
+  const isNew = (cell: Cell) => {
+    const before = above && table.cellIn(above, table.columnAt(middleX(cell)))
+    return /^[\p{Lu}\p{N}+±<>≤≥−-]/u.test(cell.text) && !(before && goesOn(before.text, cell.text))
+  }
+  return cells.length > 1 && cells.length > 0.6 * table.columns.length && cells.every(isNew)
 }
 
 /** The cells on the left that name a row. */

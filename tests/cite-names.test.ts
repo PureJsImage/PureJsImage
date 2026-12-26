@@ -1,0 +1,312 @@
+import { describe, expect, it } from 'vitest'
+import { type CiteOptions, cite } from '../src/cite/node.ts'
+import { sheet, type Written } from './helpers/cite.ts'
+
+/** The names that a citation gives for a value: the row, the headings, and the notes about names. */
+async function named(file: Uint8Array, value: string, more: CiteOptions = {}) {
+  const {
+    citations: [first],
+  } = await cite(file, { find: value, ...more })
+  const texts = (role: string) =>
+    first?.regions.filter((part) => part.role === role).map(({ text }) => text) ?? []
+  return {
+    row: texts('label'),
+    headings: texts('heading'),
+    notes: first?.notes.filter((note) => !note.includes('omits the font')) ?? ['not found'],
+  }
+}
+const sure = (row: string[], headings: string[]) => ({ row, headings, notes: [] })
+
+const line = (x: number, y: number, right: number, top: number) => `${x} ${y} m ${right} ${top} l S`
+/** Cells with lines around them. An empty text gives an empty cell. */
+function drawn(x: readonly number[], top: number, cells: readonly (readonly string[])[]) {
+  const [left = 0, right = 0] = [x[0], x.at(-1)]
+  const bottom = top - 20 * cells.length
+  return {
+    words: cells.flatMap((row, i) =>
+      row.flatMap((text, j): Written[] =>
+        text ? [[text, (x[j] ?? 0) + 6, top - 14 - 20 * i]] : [],
+      ),
+    ),
+    lines: [
+      ...[...cells, []].map((_, i) => line(left, top - 20 * i, right, top - 20 * i)),
+      ...x.map((at) => line(at, bottom, at, top)),
+    ].join(' '),
+  }
+}
+/** Cells without lines, with `step` points between the rows. */
+const rows = (
+  top: number,
+  x: readonly number[],
+  cells: readonly (readonly string[])[],
+  step = 20,
+): Written[] =>
+  cells.flatMap((row, i) =>
+    row.flatMap((text, j): Written[] => (text ? [[text, x[j] ?? 0, top - step * i]] : [])),
+  )
+
+describe('rows with more than one name', () => {
+  it('gives the code of a part behind its name', async () => {
+    const { words, lines } = drawn([60, 180, 300, 400, 500], 700, [
+      ['Part', 'Order number', 'Weight', 'Price'],
+      ['Lamp holder', 'LH-2040', '41.5', '7.20'],
+      ['Wall bracket', 'WB-118', '63.0', '9.85'],
+      ['Cover plate', 'CP-77', '12.4', '3.10'],
+    ])
+    expect(await named(sheet(words, lines), '9.85')).toEqual(
+      sure(['Wall bracket', 'WB-118'], ['Price']),
+    )
+  })
+
+  it('says that a sign in some rows can be a part of the name', async () => {
+    const { words, lines } = drawn([60, 200, 300, 400, 500], 700, [
+      ['Property', 'Remarks', 'Least', 'Most'],
+      ['Supply', 'Usp', '3.1', '5.2'],
+      ['Current', 'Isp', '20.5', '38.5'],
+      ['Mode of work', '', '6.1', '12.2'],
+      ['Rate', 'fr', '1.5', '3.3'],
+      ['Pause', '4 seconds after each start', '0.7', '0.9'],
+      ['Width', '10 to 30', '1.1', '2.6'],
+    ])
+    const { row, headings, notes } = await named(sheet(words, lines), '38.5')
+    expect([row, headings]).toEqual([['Current'], ['Most']])
+    expect(notes).toEqual(['The name of this row can have more words. Look at the page.'])
+  })
+
+  it('gives the next cell when the first name stands in several rows', async () => {
+    const { words, lines } = drawn([60, 160, 260, 360], 700, [
+      ['Pressure', 'Speed', 'Flow'],
+      ['7.0', '20', '311'],
+      ['7.0', '30', '342'],
+      ['8.5', '20', '377'],
+      ['8.5', '30', '398'],
+    ])
+    const { row, headings } = await named(sheet(words, lines), '342')
+    expect([row, headings]).toEqual([['7.0', '30'], ['Flow']])
+  })
+
+  it('gives the name of several rows that a value belongs to', async () => {
+    // Each range and each value stands for three steps, apart from the single one in the middle.
+    const steps = ['710', '745', '780', '1010', '1720', '1845', '1970']
+    const wide = [700, 640, 620, 560]
+    const lines = [
+      ...[700, 720].map((y) => line(60, y, 420, y)),
+      ...steps.map((_, i) => line(60, 680 - 20 * i, 160, 680 - 20 * i)),
+      ...wide.map((y) => line(160, y, 420, y)),
+      ...[60, 160, 280, 420].map((x) => line(x, 560, x, 720)),
+    ].join(' ')
+    const words: Written[] = [
+      ...rows(706, [66, 166, 286], [['Step', 'Range', 'Level']]),
+      ...steps.map((text, i): Written => [text, 66, 686 - 20 * i]),
+      ...rows(686, [166, 286], [['704 to 787', '9.4 at 217 Hz']]),
+      ...rows(626, [166, 286], [['990 to 1030', '28.6 at 18 Hz']]),
+      ...rows(606, [166, 286], [['1700 to 1990', '31.7 at 217 Hz']]),
+    ]
+    const { row, headings } = await named(sheet(words, lines), '28.6')
+    expect([row, headings]).toEqual([['1010', '990 to 1030'], ['Level']])
+  })
+
+  it('gives no name when the numbers go on from row to row', async () => {
+    const days = Array.from({ length: 28 }, (_, i) => `${i + 1}`)
+    const weeks = [0, 7, 14, 21].map((from) => days.slice(from, from + 7))
+    const { words, lines } = drawn([60, 120, 180, 240, 300, 360, 420, 480], 700, [
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      ...weeks,
+    ])
+    const { row, headings } = await named(sheet(words, lines), '17')
+    expect([row, headings]).toEqual([[], ['Wed']])
+  })
+})
+
+describe('headings', () => {
+  it('takes numbers beside the names as headings', async () => {
+    const { words, lines } = drawn([60, 160, 220, 280, 340], 700, [
+      ['Run', '1', '2', '3'],
+      ['Left arm', '4.41', '4.52', '4.63'],
+      ['Right arm', '5.14', '5.25', '5.36'],
+    ])
+    expect(await named(sheet(words, lines), '5.25')).toEqual(sure(['Right arm'], ['2']))
+  })
+
+  it('finds the half of a table with the same headings twice', async () => {
+    const { words, lines } = drawn([60, 140, 240, 320, 420], 700, [
+      ['Channel', 'Frequency', 'Channel', 'Frequency'],
+      ['A 1', '911.5', 'B 1', '921.5'],
+      ['A 2', '912.5', 'B 2', '922.5'],
+      ['A 3', '913.5', 'B 3', '923.5'],
+    ])
+    expect(await named(sheet(words, lines), '922.5')).toEqual(sure(['B 2'], ['Frequency']))
+  })
+
+  it('reads a table that has lines between its rows only', async () => {
+    const words: Written[] = [
+      ...rows(702, [66, 240], [['Kind', 'Service life']]),
+      ...rows(682, [66, 240], [['Small drum', 'About 1500 sheets of plain paper']]),
+      // The name stands beside the middle of two lines.
+      ['Large drum', 66, 656],
+      ['About 3200 sheets or 6400 sheets of', 240, 662],
+      ['plain paper', 240, 650],
+      ...rows(630, [66, 240], [['Spare drum', 'About 9000 sheets of plain paper']]),
+    ]
+    const lines = [716, 696, 676, 644, 624].map((y) => line(60, y, 500, y)).join(' ')
+    const file = sheet(words, `0.85 g 60 696 440 20 re f 0 g ${lines}`)
+    expect(await named(file, '6400')).toEqual(sure(['Large drum'], ['Service life']))
+  })
+
+  it('keeps rows of words apart that stand between two lines', async () => {
+    const cells = [
+      ['Kind', 'Service life'],
+      ['Small drum', 'About 1500 sheets of plain paper'],
+      ['Large drum', 'About 3200 sheets of plain paper'],
+      ['Spare drum', 'About 9000 sheets of plain paper'],
+    ]
+    const lines = [716, 696, 636].map((y) => line(60, y, 500, y)).join(' ')
+    const file = sheet(rows(702, [66, 240], cells), lines)
+    expect(await named(file, '3200')).toEqual(sure(['Large drum'], ['Service life']))
+  })
+
+  it('leaves out the text below the last line of a table', async () => {
+    const cells = [
+      ['Site', 'Depth', 'Yield'],
+      ['North pit', '14.2', '3.61'],
+      ['South pit', '15.8', '4.72'],
+    ]
+    const lines = [716, 696, 656].map((y) => line(60, y, 420, y)).join(' ')
+    const words: Written[] = [
+      ...rows(702, [66, 200, 320], cells),
+      ['Counted again in the second year.', 66, 646],
+    ]
+    expect(await named(sheet(words, lines), '4.72')).toEqual(sure(['South pit'], ['Yield']))
+  })
+
+  it('does not take the first line of a list of names and values for headings', async () => {
+    const list = rows(
+      700,
+      [60, 220],
+      [
+        ['Trade name', 'Fern One'],
+        ['Colors', 'Green, gray and white'],
+        ['Total weight', 'About 620 g'],
+        ['Working range', '-40 C to 85 C, not in the rain'],
+        ['Protection', 'Dust and splashes'],
+        ['Radio', 'Two bands, 13.5 MHz and 434 MHz'],
+      ],
+    )
+    expect(await named(sheet(list), '85')).toEqual(sure(['Working range'], []))
+    expect(await named(sheet(list), '434')).toEqual(sure(['Radio'], []))
+  })
+
+  it('takes no line with a bullet for a heading', async () => {
+    const words = rows(
+      700,
+      [60, 160, 260],
+      [
+        ['Item', '\\225 Keep it dry', '\\225 Do not open'],
+        ['Seal', '311.5', '312.5'],
+        ['Lid', '321.5', '322.5'],
+      ],
+    )
+    const { headings, notes } = await named(sheet(words), '322.5')
+    expect(headings).toEqual([])
+    expect(notes).toContain('No heading was found above this value. Look at the page.')
+  })
+})
+
+describe('lists', () => {
+  const contents = rows(
+    700,
+    [60, 90, 420],
+    [
+      ['1.', 'Before you start', '3'],
+      ['2.', 'Setting up', '7'],
+      ['2.1', 'Placing the speaker near a wall and', ''],
+      ['', 'away from other radio sources', '11'],
+      ['2.2', 'Connecting', '14'],
+      ['3.', 'Care', '21'],
+      ['4.', 'Problems', '26'],
+      ['5.', 'Service', '29'],
+    ],
+    14,
+  )
+
+  it('gives an entry of a list of contents with its number', async () => {
+    expect(await named(sheet(contents), '26')).toEqual(sure(['4.', 'Problems'], []))
+  })
+
+  it('gives both lines of an entry', async () => {
+    const { row, headings } = await named(sheet(contents), '11')
+    expect(row.join(' ')).toBe(
+      '2.1 Placing the speaker near a wall and away from other radio sources',
+    )
+    expect(headings).toEqual([])
+  })
+
+  it('gives the entry behind a page number', async () => {
+    const words = rows(
+      700,
+      [60, 90],
+      [
+        ['14', 'Screen'],
+        ['18', 'Camera'],
+        ['23', 'Alarm and clock'],
+        ['31', 'Files'],
+        ['36', 'Weather'],
+        ['44', 'Settings'],
+      ],
+      16,
+    )
+    expect(await named(sheet(words), '23')).toEqual(sure(['Alarm and clock'], []))
+  })
+
+  it('gives an entry of an index and the word that it belongs to', async () => {
+    const entries: readonly (readonly [string, number])[] = [
+      ['pairing 12, 15', 60],
+      ['paper', 60],
+      ['loading 33', 80],
+      ['kinds of 35, 38', 80],
+      ['removing stuck sheets 41', 80],
+      ['parts 9', 60],
+      ['power', 60],
+      ['cord 17', 80],
+      ['saving 52', 80],
+      ['printing on both sides 27', 60],
+    ]
+    const words = entries.map(([text, x], i): Written => [text, x, 680 - 14 * i])
+    const file = sheet([['P', 60, 704, 16], ...words])
+    expect((await named(file, '38')).row).toEqual(['paper', 'kinds of'])
+    expect((await named(file, '27')).row).toEqual(['printing on both sides'])
+  })
+
+  it('gives the name before a colon when lines like it stand near', async () => {
+    const list: Written[] = [
+      ['Desk: 555 0100', 72, 700],
+      ['Night desk: 555 0142', 72, 684],
+      ['Fax: 555 0177', 72, 668],
+      ['Room: 4', 72, 652],
+    ]
+    expect(await named(sheet(list), '555 0142')).toEqual(sure(['Night desk:'], []))
+    const sentence: Written[] = [['Note: all 217 seats were taken that evening.', 72, 700]]
+    expect((await named(sheet(sentence), '217')).row).toEqual([])
+  })
+})
+
+it('reads the drawn lines of a page that does not fit into memory at once', async () => {
+  // Without its lines nothing tells that both depths belong to one site.
+  const words: Written[] = [
+    ...rows(746, [66, 186], [['Site', 'Depth']]),
+    ...rows(726, [66, 186], [['North pit', '14.25 m']]),
+    ['15.85 m', 186, 712],
+    ...rows(686, [66, 186], [['South pit', '16.45 m']]),
+  ]
+  const lines = [
+    ...[760, 740, 700, 680].map((y) => line(60, y, 300, y)),
+    ...[60, 180, 300].map((x) => line(x, 680, x, 760)),
+  ].join(' ')
+  const strokes = Array.from({ length: 24_000 }, (_, i) => {
+    const [x, y] = [30 + 5 * (i % 110), 20 + 3 * Math.floor(i / 110)]
+    return `${x} ${y} m ${x + 3} ${y + 2} l S`
+  })
+  const file = sheet(words, `${lines} 0.2 w ${strokes.join(' ')} 1 w`)
+  const limits = { maxWorkingBytes: 11_000_000 }
+  expect(await named(file, '15.85', { limits })).toEqual(sure(['North pit'], ['Depth']))
+})
