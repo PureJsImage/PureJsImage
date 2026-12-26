@@ -7,6 +7,9 @@ export interface Tone {
   readonly offset: number
 }
 
+/** From here on, light that was too bright for the file can hide in a channel. */
+const white = 247
+
 const clip = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v)
 
 /** The new value of each of the 256 levels. Light above white is lost. */
@@ -83,8 +86,9 @@ export function usualLevels(counts: Uint32Array) {
     let i = 0
     while (i < 255 && seen + (row[i] ?? 0) < n / 2) seen += row[i++] ?? 0
     usual[level] = i
-    // A large area of one color counts no more than ten levels of a photo.
-    weight[level] = Math.min(1, n / 400)
+    // A large area of one color counts no more than ten levels of a photo. The ends of the scale
+    // also hold everything that was brighter or darker than the file can say.
+    weight[level] = Math.min(1, n / 400) * (level > 3 && level < white ? 1 : 0.1)
   }
   return { usual, weight }
 }
@@ -159,20 +163,32 @@ export function relight(grid: Planes, drawn: Planes, inside: Uint8Array) {
   if (most < 2) return tone
   const { width, height, data, blue, red } = drawn
   const across = half(width)
+  // What was lost in white or black of one picture can still be there in the other one.
+  const [bright, dark] = [curve[white - 5] ?? 255, curve[6] ?? 0]
+  const level = (v: number, other: number) =>
+    v >= white
+      ? Math.max(bright, other)
+      : v <= 3
+        ? Math.min(dark, other)
+        : (curve[Math.round(v)] ?? 0)
   for (let y = 0; y < height; y += 2)
     for (let x = 0, c = (y >> 1) * across; x < width; x += 2, c++) {
       const b = ((blue[c] ?? 0) - 128) / 0.564
       const r = ((red[c] ?? 0) - 128) / 0.713
       const g = (-0.299 * r - 0.114 * b) / 0.587
+      const q = ((grid.blue[c] ?? 0) - 128) / 0.564
+      const p = ((grid.red[c] ?? 0) - 128) / 0.713
+      const h = (-0.299 * p - 0.114 * q) / 0.587
       let sumBlue = 0
       let sumRed = 0
       let n = 0
       for (let v = y; v < Math.min(height, y + 2); v++)
         for (let u = x, i = v * width + x; u < Math.min(width, x + 2); u++, i++) {
           const l = data[i] ?? 0
-          const nr = curve[Math.round(clip(l + r))] ?? 0
-          const ng = curve[Math.round(clip(l + g))] ?? 0
-          const nb = curve[Math.round(clip(l + b))] ?? 0
+          const m = grid.data[i] ?? 0
+          const nr = level(clip(l + r), clip(m + p))
+          const ng = level(clip(l + g), clip(m + h))
+          const nb = level(clip(l + b), clip(m + q))
           const light = 0.299 * nr + 0.587 * ng + 0.114 * nb
           data[i] = light + 0.5
           sumBlue += nb - light

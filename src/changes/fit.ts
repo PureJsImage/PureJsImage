@@ -216,14 +216,16 @@ function improve(grid: Gray, source: Gray, start: Matrix, rounds: number, way: W
 export function fitTogether(grid: Gray, source: Gray, start: Matrix): Fit {
   const longest = Math.max(grid.width, grid.height)
   const zoom = Math.max(source.width, source.height) / longest
-  const views = [longest < 300 ? Math.max(32, longest / 3) : 200, 700, longest]
-    .filter((side) => side === longest || side < longest * 0.7)
-    .map((side) => {
-      const [g, s] = [reduce(grid, side), reduce(source, side * zoom)]
-      const [gx, gy] = [g.width / grid.width, g.height / grid.height]
-      return { g, s, scale: [gx, gy, s.width / source.width, s.height / source.height] as const }
-    })
+  const viewAt = (side: number) => {
+    const [g, s] = [reduce(grid, side), reduce(source, side * zoom)]
+    const [gx, gy] = [g.width / grid.width, g.height / grid.height]
+    return { g, s, scale: [gx, gy, s.width / source.width, s.height / source.height] as const }
+  }
+  let views: ReturnType<typeof viewAt>[] | undefined
   function through(way: Way) {
+    views ??= [longest < 300 ? Math.max(32, longest / 3) : 200, 700, longest]
+      .filter((side) => side === longest || side < longest * 0.7)
+      .map(viewAt)
     let fit: Fit = { matrix: start, sharp: 0, miss: 1 }
     for (const { g, s, scale } of views) {
       const [gx, gy, sx, sy] = scale

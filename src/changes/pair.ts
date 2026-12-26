@@ -103,7 +103,8 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
     ? [width, height]
     : [Math.round(large.width * size), Math.round(large.height * size)]
   let source = await large.read(wide, high)
-  const exact = sameShape ? exactPlaces(grid, source) : undefined
+  const sameSize = small.width === large.width && small.height === large.height
+  const exact = sameSize ? exactPlaces(grid, source) : undefined
   if (exact) {
     const fit: Fit = { matrix: whole, sharp: 0, miss: 0 }
     const result: Found = { places: [], noise: [1, 1], changed: 0, elsewhere: 0, covered: 1 }

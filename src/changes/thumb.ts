@@ -1,4 +1,4 @@
-import { type Gray, reduce } from '../locate/features.ts'
+import type { Gray } from '../locate/features.ts'
 import type { Matrix } from '../locate/fit.ts'
 
 /** Long side of the tiny view that finds a picture among many. */
@@ -21,8 +21,28 @@ export interface Thumb {
   readonly gray: Gray
 }
 
+/** A view of 64 pixels from up to 8 by 8 points for each of them. A tiny view needs no exact mean. */
+function sampled({ width, height, data }: Gray): Gray {
+  const by = Math.min(1, 64 / Math.max(width, height))
+  const w = Math.max(1, Math.round(width * by))
+  const h = Math.max(1, Math.round(height * by))
+  const points = Math.min(8, Math.max(1, Math.ceil(1 / by)))
+  const [wide, high] = [points * w, points * h]
+  const columns = Uint32Array.from({ length: wide }, (_, i) => ((i + 0.5) * width) / wide)
+  const sums = new Uint32Array(w * h)
+  for (let y = 0; y < high; y++) {
+    const row = Math.floor(((y + 0.5) * height) / high) * width
+    const to = Math.floor(y / points) * w
+    for (let x = 0; x < wide; x++) {
+      const at = to + Math.floor(x / points)
+      sums[at] = (sums[at] ?? 0) + (data[row + (columns[x] ?? 0)] ?? 0)
+    }
+  }
+  return { width: w, height: h, data: Uint8Array.from(sums, (sum) => sum / points ** 2 + 0.5) }
+}
+
 export function thumbOf(gray: Gray): Thumb {
-  const small = reduce(gray, 64)
+  const small = sampled(gray)
   let [low, high] = [255, 0]
   for (const v of small.data) {
     low = Math.min(low, v)

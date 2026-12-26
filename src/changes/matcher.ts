@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
-import { reduce } from '../locate/features.ts'
 import { comparePictures, type Judgement } from './judge.ts'
 import type { Picture } from './read.ts'
 import { Part, type Thumb, thumbOf } from './thumb.ts'
@@ -44,7 +43,7 @@ function keeping(picture: Picture, item: Item): Picture {
     ...picture,
     async read(width, height) {
       const planes = await picture.read(width, height)
-      item.thumb ??= thumbOf(reduce(planes, 128))
+      item.thumb ??= thumbOf(planes)
       return planes
     },
   }

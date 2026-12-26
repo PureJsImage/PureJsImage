@@ -78,8 +78,8 @@ export async function pictureOf(
   const { width, height } = size
 
   async function read(wide: number, high: number): Promise<Planes> {
-    // A JPEG is quicker at a quarter or an eighth of its size. A half saves nothing.
-    const by = reduces ? [8, 4].find((n) => wide * n <= width && high * n <= height) : undefined
+    // A JPEG is quicker at a part of its size.
+    const by = reduces ? [8, 4, 2].find((n) => wide * n <= width && high * n <= height) : undefined
     const edge = Math.max(width, height)
     const bounds = by
       ? { width: Math.ceil(width / by), height: Math.ceil(height / by) }

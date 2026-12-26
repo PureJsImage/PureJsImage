@@ -28,26 +28,46 @@ export interface Cells {
   readonly drawn: Planes
 }
 
-/** The largest or smallest of a value in the cells around each one. */
-function spread(values: Uint8Array, across: number, down: number, reach: number, most: boolean) {
+/** The largest value in the five by five cells around each one. */
+function largest(values: Uint8Array, across: number, down: number) {
+  const reach = 2
   const flat = new Uint8Array(values.length)
   const out = new Uint8Array(values.length)
-  const pick = most ? Math.max : Math.min
   for (let y = 0; y < down; y++)
-    for (let x = 0; x < across; x++) {
-      let v = values[y * across + x] ?? 0
-      for (let u = Math.max(0, x - reach); u <= Math.min(across - 1, x + reach); u++)
-        v = pick(v, values[y * across + u] ?? 0)
-      flat[y * across + x] = v
+    for (let x = 0, i = y * across; x < across; x++, i++) {
+      let v = 0
+      const end = i + Math.min(across - 1 - x, reach)
+      for (let u = i - Math.min(x, reach); u <= end; u++) {
+        const other = values[u] ?? 0
+        if (other > v) v = other
+      }
+      flat[i] = v
     }
-  for (let y = 0; y < down; y++)
+  for (let y = 0; y < down; y++) {
+    const top = Math.max(0, y - reach)
+    const bottom = Math.min(down - 1, y + reach)
     for (let x = 0; x < across; x++) {
-      let v = flat[y * across + x] ?? 0
-      for (let u = Math.max(0, y - reach); u <= Math.min(down - 1, y + reach); u++)
-        v = pick(v, flat[u * across + x] ?? 0)
+      let v = 0
+      for (let u = top * across + x; u <= bottom * across + x; u += across) {
+        const other = flat[u] ?? 0
+        if (other > v) v = other
+      }
       out[y * across + x] = v
     }
+  }
   return out
+}
+
+/** The range of the values in the cells around each one, from the lowest and highest of each cell. */
+function ranges(low: Uint8Array, high: Uint8Array, across: number, down: number) {
+  const most = largest(high, across, down)
+  const least = largest(
+    low.map((v) => 255 - v),
+    across,
+    down,
+  )
+  for (let i = 0; i < most.length; i++) most[i] = (most[i] ?? 0) + (least[i] ?? 0) - 255
+  return most
 }
 
 const clip = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v)
@@ -116,9 +136,7 @@ export function cellsOf(grid: Planes, source: Planes, fit: Fit): Cells {
   const [left, right] = [new Uint8Array(cells).fill(255), new Uint8Array(cells)]
   const tint = new Uint8Array(cells)
   colors(grid, drawn, tones, color, left, right, tint)
-  const contrast = spread(up, across, down, 2, true)
-  const dark = spread(low, across, down, 2, false)
-  for (let i = 0; i < cells; i++) contrast[i] = (contrast[i] ?? 0) - (dark[i] ?? 0)
+  const contrast = ranges(low, up, across, down)
   return {
     across,
     down,
@@ -219,6 +237,29 @@ function measure(
   }
 }
 
+/** Difference of one color plane in steps of a sixteenth, and its range in each cell. */
+function colorsLeft(
+  plane: Uint8Array,
+  other: Uint8Array,
+  { gain, offset }: { gain: number; offset: number },
+  [width, across]: readonly [number, number],
+  out: Int16Array,
+  low: Uint8Array,
+  up: Uint8Array,
+) {
+  const shift = 128 - 128 * gain + offset
+  for (let i = 0, y = 0; i < out.length; y++)
+    for (let x = 0; x < width; x++, i++) {
+      const g = plane[i] ?? 0
+      const v = clip((other[i] ?? 0) * gain + shift)
+      out[i] = Math.round((g - v) * 16)
+      const cell = (y >> 1) * across + (x >> 1)
+      const [least, most] = g < v ? [g, v] : [v, g]
+      if (least < (low[cell] ?? 0)) low[cell] = least
+      if (most > (up[cell] ?? 0)) up[cell] = most
+    }
+}
+
 function colors(
   grid: Planes,
   drawn: Planes,
@@ -233,24 +274,12 @@ function colors(
   const across = Math.ceil(grid.width / cellSide)
   const down = Math.ceil(grid.height / cellSide)
   const sums = [grid.blue, grid.red].map((plane, k) => {
-    const other = k ? drawn.red : drawn.blue
-    const { gain, offset } = tones[k ? 1 : 0]
     low.fill(255)
     up.fill(0)
     const out = new Int16Array(width * height)
-    for (let y = 0, i = 0; y < height; y++)
-      for (let x = 0; x < width; x++, i++) {
-        const g = plane[i] ?? 0
-        const v = clip(128 + ((other[i] ?? 0) - 128) * gain + offset)
-        out[i] = Math.round((g - v) * 16)
-        const cell = (y >> 1) * across + (x >> 1)
-        low[cell] = Math.min(low[cell] ?? 0, g, v)
-        up[cell] = Math.max(up[cell] ?? 0, g, v)
-      }
-    const most = spread(up, across, down, 2, true)
-    const least = spread(low, across, down, 2, false)
-    for (let i = 0; i < tint.length; i++)
-      tint[i] = Math.max(tint[i] ?? 0, (most[i] ?? 0) - (least[i] ?? 0))
+    colorsLeft(plane, k ? drawn.red : drawn.blue, tones[k ? 1 : 0], [width, across], out, low, up)
+    const around = ranges(low, up, across, down)
+    for (let i = 0; i < tint.length; i++) tint[i] = Math.max(tint[i] ?? 0, around[i] ?? 0)
     return out
   })
   const [blue, red] = sums
