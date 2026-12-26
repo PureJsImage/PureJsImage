@@ -1,0 +1,85 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_5d27eb3d6b94bc 13-15,42-45
+benchmark/pdf-pages/compare.ts
+  s_d4ca00bc3d30aa::t_8262decb0d11b6 4-6
+docs-astro/src/data/docs/start.ts
+  s_d4ca00bc3d30aa::t_9669fbc78041d7 512,545
+docs/architecture/pdf-pages.md
+  s_d4ca00bc3d30aa::t_5f851faa578bdd 89,145-185
+docs/find-copies.md
+  s_d4ca00bc3d30aa::t_f99598f23fa3d7 13,23,51-52,75-76
+docs/inspect.md
+  s_d4ca00bc3d30aa::t_85ffc808b8a762 79,85,88-89
+docs/pdf.md
+  s_d4ca00bc3d30aa::t_86fa8cadfb8662 62-63,73-84
+scripts/format-check/formats.ts
+  s_d4ca00bc3d30aa::t_2b2e1575442ba0 233,276-278
+src/copies/cache.ts
+  s_d4ca00bc3d30aa::t_83e1e6ac97d2b0 86-94,99,120
+src/copies/catalog.ts
+  s_d4ca00bc3d30aa::t_165e62e2df30a3 101
+src/copies/picture.ts
+  s_d4ca00bc3d30aa::t_476f7b6577b23d 440-442,496
+src/copies/question.ts
+  s_d4ca00bc3d30aa::t_78b7d18f20bcf7 95,101
+src/copies/types.ts
+  s_d4ca00bc3d30aa::t_affb5007c8f62a 5,42-43,107-108
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_1725c538d74255 37-40
+src/inspect/pdf-hint.ts
+  s_d4ca00bc3d30aa::t_ea2b521f112f4f 1-2,11-12
+src/inspect/suggest.ts
+  s_d4ca00bc3d30aa::t_85c66f58d07de9 151
+src/pdf-pages/detail.ts
+  s_d4ca00bc3d30aa::t_0561d12043ba1c 4,8-9,24-25
+src/pdf-pages/fonts/procedure.ts
+  s_d4ca00bc3d30aa::t_344b4596fcb0e2 37
+src/pdf-pages/index.ts
+  s_d4ca00bc3d30aa::t_0315d9b2551430 73,128,132
+src/pdf-pages/picture-cache.ts
+  s_d4ca00bc3d30aa::t_f1344482f54d97 1-73
+src/pdf-pages/pictures.ts
+  s_d4ca00bc3d30aa::t_9b15fc3e1ec4bb 15,17-18,21,23-24,31-40,42-68,70,78,81-82,84-91,97,99-131,133,138,144,154-164,167,173,186-187,212-213,221-230,240,244-256,260-266,269-281,284-294,299-310,312
+src/pdf-pages/placement.ts
+  s_d4ca00bc3d30aa::t_af167f5c3b6436 1-141
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_cd5af8c21a0e30 34-37,58-59,79,100,234-235,237-255,257-272,274,276,894
+src/pdf-pages/sampler.ts
+  s_d4ca00bc3d30aa::t_60f0fc97632236 10-43,45,47-48,50,52-74,76-109,114-115,118-129
+src/pdf-pages/shrink.ts
+  s_d4ca00bc3d30aa::t_1ab0b31349968f 7-23,25-51,54-87,90-112,116-164,167-221,225,228-229,231-251,259,261-263,265-267,270-273
+src/readers/pdf.ts
+  s_d4ca00bc3d30aa::t_a9bcc0932145d7 2,20,49-73,77,397-398,402
+src/readers/pdf/pages.ts
+  s_d4ca00bc3d30aa::t_8cbf4c775b48c9 2,22-30
+src/view/page-grid.ts
+  s_d4ca00bc3d30aa::t_dc21b1f5f7c772 1-21
+tests/copies.test.ts
+  s_d4ca00bc3d30aa::t_771e3e649625f8 520,1626-1629
+tests/docs-reference.test.ts
+  s_d4ca00bc3d30aa::t_7073327c3d53fc 119,125
+tests/fixtures/pdf/jpeg2000.ts
+  s_d4ca00bc3d30aa::t_be060bcac86c6d 1-13
+tests/pdf-figure-region.test.ts
+  s_d4ca00bc3d30aa::t_186fa903655af2 1-123
+tests/pdf-pages.test.ts
+  s_d4ca00bc3d30aa::t_d51378757f079d 82-88,453,455,582,586-587,618,622,867
+tests/pdf-picture-place.test.ts
+  s_d4ca00bc3d30aa::t_a57c69a3d3f9e7 1-343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "33ee882b53600a8e2a805d1dda57bc60b5d5f418",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
