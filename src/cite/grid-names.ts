@@ -1,6 +1,57 @@
 import { bottomOf } from './boxes.ts'
-import type { Cell } from './cells.ts'
+import { type Cell, numberOf } from './cells.ts'
 import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
+
+/** Names and values are short. A cell with more words describes something. */
+const mostWords = 8
+
+/** Cells of a column without its headings. */
+const rowsOf = (grid: Grid, box: Box, heads: readonly Box[]) =>
+  columnOf(grid, box).filter(
+    (one) => !heads.some((head) => middleOf(head) > one.top && middleOf(head) < one.bottom),
+  )
+
+const textIn = (grid: Grid, box: Box) => grid.cell(box)?.text ?? ''
+
+/**
+ * The cells of a row that belong to a place when the same headings come again, as in
+ * "Channel | Frequency | Channel | Frequency". Then the table has several halves beside each other.
+ */
+export function halfOf(grid: Grid, row: readonly Box[], at: number, heads: readonly Box[]) {
+  const [head] = heads.toReversed()
+  const all = { from: 0, to: row.length }
+  if (!head || row.length < 4) return all
+  const over = rowOf(grid, head)
+  const x = (box: Box) => (box.left + box.right) / 2
+  const texts = row.map((box) => {
+    const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
+    return found ? textIn(grid, found).toLowerCase() : ''
+  })
+  const size = texts.indexOf(texts[0] ?? '', 1)
+  if (!texts[0] || size < 2 || row.length % size) return all
+  if (!texts.every((text, i) => text === texts[i % size])) return all
+  const from = at - (at % size)
+  return { from, to: from + size }
+}
+
+/** Rows on each side of a cell that show whether the numbers go on from one row to the next. */
+const nearRows = 6
+
+/** Whether the numbers of all cells grow from left to right and from each row to the next one. */
+export function goesOnBelow(grid: Grid, own: Box, heads: readonly Box[]) {
+  const column = rowsOf(grid, own, heads)
+  const at = column.indexOf(own)
+  const rows = column
+    .slice(Math.max(0, at - nearRows), at + nearRows + 1)
+    .map((box) => rowOf(grid, box).flatMap((one) => grid.cell(one) ?? []))
+  const cells = rows.flat()
+  if (rows.filter((row) => row.length > 2).length < 3 || cells.some(({ value }) => !value))
+    return false
+  const numbers = cells.map(({ text }) => numberOf(text))
+  const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
+  // One number can be read wrong, which breaks two steps.
+  return steps.filter((step) => step > 0).length >= Math.max(steps.length - 2, 0.9 * steps.length)
+}
 
 /**
  * The name right before a value in a table with several pairs beside each other, such as
@@ -10,19 +61,20 @@ import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
 export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: readonly Box[]) {
   const name = row[at - 1]
   if (!name) return
-  const textsOf = (box: Box) =>
-    columnOf(grid, box).flatMap((one) =>
-      heads.some((head) => middleOf(head) > one.top && middleOf(head) < one.bottom)
-        ? []
-        : (grid.cell(one) ?? []),
-    )
+  const textsOf = (box: Box) => rowsOf(grid, box, heads).flatMap((one) => grid.cell(one) ?? [])
   const isWords = (cells: readonly Cell[]) => {
-    const texts = cells.filter(({ value: number, text }) => !number && /\p{L}/u.test(text))
+    const texts = cells.filter(
+      ({ value: number, text, words }) =>
+        !number && /\p{L}/u.test(text) && words.length <= mostWords,
+    )
     const different = new Set(texts.map(({ text }) => text)).size
     return texts.length > 1 && texts.length >= 0.8 * cells.length && different >= 0.7 * cells.length
   }
   const isNumbers = (cells: readonly Cell[]) =>
-    cells.filter(({ value, text }) => value || /\d/u.test(text)).length >= 0.6 * cells.length
+    cells.filter(
+      ({ value, text, words }) => value || (/\d/u.test(text) && words.length <= mostWords),
+    ).length >=
+    0.6 * cells.length
   const before = at > 2
   const [first, value] = before ? [row[at - 3], row[at - 2]] : [row[at + 1], row[at + 2]]
   if (!first || !value) return
@@ -41,7 +93,12 @@ export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: read
 }
 
 /** The cells on the left that name the row of a cell, from the group to the row itself. */
-export function labelsOf(grid: Grid, own: Box, before: readonly Box[]): readonly Box[] {
+export function labelsOf(
+  grid: Grid,
+  own: Box,
+  before: readonly Box[],
+  heads: readonly Box[],
+): readonly Box[] {
   const [first, ...rest] = before.toReversed()
   if (!first) return []
   // A cell over several rows has the names of all of them.
@@ -83,7 +140,11 @@ export function labelsOf(grid: Grid, own: Box, before: readonly Box[]): readonly
     // The name of a group can stand in its first row only.
     const above = grid.walk(first, 'up', x).slice(0, -1)
     const group = above.find((box) => grid.cell(box))
-    if (group && rest.some((box) => grid.cell(box))) names.unshift(group)
+    // A second value of the row above has no name of its own either.
+    const next = grid.next(own, 'up', (own.left + own.right) / 2)
+    const goesOn = group && next && !heads.includes(next) && middleOf(next) > group.top
+    if (group && (rest.some((box) => grid.cell(box)) || (goesOn && middleOf(next) < group.bottom)))
+      names.unshift(group)
   }
   for (const box of rest) {
     const text = grid.cell(last)?.text ?? ''
@@ -102,5 +163,58 @@ export function labelsOf(grid: Grid, own: Box, before: readonly Box[]): readonly
     const row = rest.find((box) => isRow(box) && grid.cell(box))
     if (row) names.push(row)
   }
-  return names
+  return [...names, ...furtherOf(grid, own, names, rest, heads)]
+}
+
+/**
+ * Cells behind the first name that name the row too: codes such as a model number, and the next cell
+ * when the same first name stands in other rows, as in "7.0 | 20 Hz" and "7.0 | 30 Hz".
+ */
+function furtherOf(
+  grid: Grid,
+  own: Box,
+  names: readonly Box[],
+  rest: readonly Box[],
+  heads: readonly Box[],
+): readonly Box[] {
+  const last = names.at(-1)
+  if (!last || !names.some((name) => grid.cell(name))) return []
+  const found: Box[] = []
+  let same = names.reduce(
+    (rows, name) => rowsWith(grid, name, rows, heads),
+    rowsOf(grid, own, heads),
+  )
+  for (const box of rest) {
+    if (box.left < last.right - grid.near || names.length + found.length > 3) continue
+    const { text = '', words = [] } = grid.cell(box) ?? {}
+    if (!/[\p{L}\d]/u.test(text)) continue
+    const fewer = rowsWith(grid, box, same, heads)
+    const isKey = same.length > 1 && fewer.length < same.length && words.length <= mostWords
+    if (!isKey && !areCodes(grid, rowsOf(grid, box, heads))) break
+    same = fewer
+    found.push(box)
+  }
+  return found
+}
+
+/** Those of some rows that have the same text in a column. */
+function rowsWith(grid: Grid, box: Box, rows: readonly Box[], heads: readonly Box[]) {
+  const text = textIn(grid, box)
+  const alike = rowsOf(grid, box, heads).filter((one) => textIn(grid, one) === text)
+  return rows.filter((row) =>
+    alike.some(({ top, bottom }) => middleOf(row) > top && middleOf(row) < bottom),
+  )
+}
+
+/** Whether a column gives each row a short code of its own, such as "A-101", or counts the rows. */
+function areCodes(grid: Grid, column: readonly Box[]) {
+  const cells = column.flatMap((box) => grid.cell(box) ?? [])
+  if (cells.length < 2 || new Set(cells.map(({ text }) => text)).size < 0.9 * cells.length)
+    return false
+  const steps = cells.slice(1).map(({ text }, i) => numberOf(text) - numberOf(cells[i]?.text ?? ''))
+  if (cells.length > 2 && steps.every((step) => step === 1)) return true
+  const codes = cells.filter(
+    ({ value, text, words }) => !value && /^\p{L}/u.test(text) && words.length < 4,
+  )
+  return codes.length >= 0.8 * cells.length
 }

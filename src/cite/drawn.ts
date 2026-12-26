@@ -1,4 +1,3 @@
-import type { Area } from '../engine/types.ts'
 import { median, middleX, middleY } from './boxes.ts'
 import { type Cell, cellOf, type Line, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
@@ -39,8 +38,13 @@ export class Grid {
    */
   at(x: number, y: number): Box | undefined {
     const { across, down } = this.look.rules
-    const rows = across.filter(({ from, to }) => from <= x && to >= x)
     const columns = down.filter(({ from, to }) => from <= y && to >= y)
+    const rows = this.#closed(
+      across.filter(({ from, to }) => from <= x && to >= x),
+      columns,
+      x,
+      y,
+    )
     const tops = rows.filter(({ at }) => at <= y).sort((a, b) => b.at - a.at)
     const bottoms = rows.filter(({ at }) => at > y).sort((a, b) => a.at - b.at)
     const lefts = columns.filter(({ at }) => at <= x).sort((a, b) => b.at - a.at)
@@ -68,6 +72,24 @@ export class Grid {
       }
     }
     return
+  }
+
+  /**
+   * A table that goes on from the page before can have no line at its upper end, and one that goes on
+   * the next page none at its lower end. There the lines between its columns end.
+   */
+  #closed(rows: readonly Rule[], columns: readonly Rule[], x: number, y: number): readonly Rule[] {
+    const left = columns.findLast(({ at }) => at <= x)
+    const right = columns.find(({ at }) => at > x)
+    if (!left || !right) return rows
+    const ends: Rule[] = []
+    for (const [a, b, isOpen] of [
+      [left.from, right.from, !rows.some(({ at }) => at <= y)],
+      [left.to, right.to, !rows.some(({ at }) => at > y)],
+    ] as const)
+      if (isOpen && Math.abs(a - b) <= this.near)
+        ends.push({ at: (a + b) / 2, from: left.at, to: right.at })
+    return ends.length ? [...rows, ...ends] : rows
   }
 
   known(box: Box) {

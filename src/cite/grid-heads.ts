@@ -14,6 +14,9 @@ export interface Heads {
   readonly inner?: boolean
 }
 
+/** A heading with more words than that is a text in a row. */
+const mostHeading = 14
+
 const isWhole = (text: string) => /^\d{1,3}$/u.test(text)
 
 /** The headings among the cells above a cell. */
@@ -114,8 +117,15 @@ export function headsOf(
   }
   const [corner] = columns
   if (corner && isValue(corner)) return { ...none, missing: true }
-  // Names of columns over a cell with a number are headings.
   const row = columns.flatMap((box) => grid.cell(box) ?? [])
+  // A table that goes on from the page before starts with a row like the others.
+  const isData = (box: Box) => {
+    const under = grid.next(box, 'down', (box.left + box.right) / 2)
+    return isValue(box) && !!under && isValue(under) && (!hasLetters(box) || hasLetters(under))
+  }
+  if (columns.some(isData) || row.some(({ words }) => words.length > mostHeading))
+    return { ...none, missing: true }
+  // Names of columns over a cell with a number are headings.
   const plain =
     /\d/u.test(textOf(own)) &&
     row.every(({ value, text }) => isYear(text) || (!value && !/\d/u.test(text)))
