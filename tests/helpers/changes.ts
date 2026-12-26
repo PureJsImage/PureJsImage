@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { objects, streamObject } from './pdf.ts'
 
-const [width, height] = [360, 270]
+const [width, height] = [288, 216]
 
 /** A made-up picture with shapes of many sizes. Each seed gives another one. */
 export function scene(seed: number) {
@@ -10,7 +10,7 @@ export function scene(seed: number) {
     return seed / 2 ** 32
   }
   const shapes = Array.from({ length: 40 }, () => {
-    const [x, y, size] = [random() * width, random() * height, 6 + 50 * random() ** 2]
+    const [x, y, size] = [random() * width, random() * height, 6 + 40 * random() ** 2]
     const color = `rgb(${[random(), random(), random()].map((v) => Math.round(30 + 190 * v))})`
     return random() < 0.5
       ? `<circle cx="${x}" cy="${y}" r="${size / 2}" fill="${color}"/>`

@@ -190,29 +190,43 @@ function measure(
   const across = Math.ceil(width / cellSide)
   const rows = [0, 1, 2].map(() => new Float32Array(width))
   const edge = sharp / 4
+  const last = width - 1
+  // One more value on each side repeats the first and the last one.
+  const apart = new Float32Array(width + 2)
   const rowOf = (y: number, out: Float32Array) => {
+    const start = y * width
     const top = y ? -width : 0
     const under = y < height - 1 ? width : 0
-    let previous = 0
-    let current = 0
-    for (let x = 0, i = y * width; x <= width; x++, i++) {
-      let next = current
-      if (x < width) {
+    for (let x = 0, i = start; x < width; x++, i++) {
+      const v = drawn[i] ?? 0
+      const sides = (drawn[x ? i - 1 : i] ?? 0) + (drawn[x < last ? i + 1 : i] ?? 0)
+      const around = sides + (drawn[i + top] ?? 0) + (drawn[i + under] ?? 0) - 4 * v
+      const wanted = v - edge * around
+      apart[x + 1] = (grid[i] ?? 0) - (wanted < 0 ? 0 : wanted > 255 ? 255 : wanted)
+    }
+    apart[0] = apart[1] ?? 0
+    apart[width + 1] = apart[width] ?? 0
+    let before = apart[0] ?? 0
+    let here = apart[1] ?? 0
+    for (let x = 0; x < width; x++) {
+      const next = apart[x + 2] ?? 0
+      out[x] = before + here + next
+      before = here
+      here = next
+    }
+    for (let x = 0, i = start, cell = (y >> 2) * across; x < width; cell++) {
+      let least = low[cell] ?? 0
+      let most = up[cell] ?? 0
+      for (const end = Math.min(width, x + cellSide); x < end; x++, i++) {
         const v = drawn[i] ?? 0
-        const sides = (drawn[x ? i - 1 : i] ?? 0) + (drawn[x < width - 1 ? i + 1 : i] ?? 0)
-        const around = sides + (drawn[i + top] ?? 0) + (drawn[i + under] ?? 0) - 4 * v
-        const wanted = v - edge * around
-        next = (grid[i] ?? 0) - (wanted < 0 ? 0 : wanted > 255 ? 255 : wanted)
-        const cell = (y >> 2) * across + (x >> 2)
         const g = grid[i] ?? 0
-        if (g < (low[cell] ?? 0)) low[cell] = g
-        if (v < (low[cell] ?? 0)) low[cell] = v
-        if (g > (up[cell] ?? 0)) up[cell] = g
-        if (v > (up[cell] ?? 0)) up[cell] = v
+        if (g < least) least = g
+        if (v < least) least = v
+        if (g > most) most = g
+        if (v > most) most = v
       }
-      if (x) out[x - 1] = previous + current + next
-      previous = x ? current : next
-      current = next
+      low[cell] = least
+      up[cell] = most
     }
   }
   const [first, second] = rows
@@ -227,11 +241,13 @@ function measure(
   for (let y = 0; y < height; y++) {
     if (y < height - 1) rowOf(y + 1, below)
     else below.set(here)
-    const start = (y >> 2) * across
-    for (let x = 0; x < width; x++) {
-      const v = Math.abs((above[x] ?? 0) + (here[x] ?? 0) + (below[x] ?? 0)) / 9
-      const cell = start + (x >> 2)
-      if (v > (light[cell] ?? 0)) light[cell] = v
+    for (let x = 0, cell = (y >> 2) * across; x < width; cell++) {
+      let most = light[cell] ?? 0
+      for (const end = Math.min(width, x + cellSide); x < end; x++) {
+        const v = Math.abs((above[x] ?? 0) + (here[x] ?? 0) + (below[x] ?? 0)) / 9
+        if (v > most) most = v
+      }
+      light[cell] = most
     }
     ;[above, here, below] = [here, below, above]
   }
@@ -252,9 +268,10 @@ function colorsLeft(
     for (let x = 0; x < width; x++, i++) {
       const g = plane[i] ?? 0
       const v = clip((other[i] ?? 0) * gain + shift)
-      out[i] = Math.round((g - v) * 16)
+      out[i] = Math.floor((g - v) * 16 + 0.5)
       const cell = (y >> 1) * across + (x >> 1)
-      const [least, most] = g < v ? [g, v] : [v, g]
+      const least = g < v ? g : v
+      const most = g < v ? v : g
       if (least < (low[cell] ?? 0)) low[cell] = least
       if (most > (up[cell] ?? 0)) up[cell] = most
     }
@@ -284,19 +301,26 @@ function colors(
   })
   const [blue, red] = sums
   if (!blue || !red) return
-  for (let y = 0; y < height; y++)
+  // Sums of three rows, then of three columns. One more value on each side repeats the last one.
+  const [blues, reds] = [new Int32Array(width + 2), new Int32Array(width + 2)]
+  for (let y = 0; y < height; y++) {
+    const here = y * width
+    const above = y ? here - width : here
+    const below = y < height - 1 ? here + width : here
     for (let x = 0; x < width; x++) {
-      let b = 0
-      let r = 0
-      for (let v = -1; v < 2; v++) {
-        const row = Math.max(0, Math.min(height - 1, y + v)) * width
-        for (let u = -1; u < 2; u++) {
-          const i = row + Math.max(0, Math.min(width - 1, x + u))
-          b += blue[i] ?? 0
-          r += red[i] ?? 0
-        }
-      }
-      const cell = (y >> 1) * across + (x >> 1)
-      color[cell] = Math.max(color[cell] ?? 0, Math.sqrt(b * b + r * r) / 144)
+      blues[x + 1] = (blue[above + x] ?? 0) + (blue[here + x] ?? 0) + (blue[below + x] ?? 0)
+      reds[x + 1] = (red[above + x] ?? 0) + (red[here + x] ?? 0) + (red[below + x] ?? 0)
     }
+    blues[0] = blues[1] ?? 0
+    reds[0] = reds[1] ?? 0
+    blues[width + 1] = blues[width] ?? 0
+    reds[width + 1] = reds[width] ?? 0
+    for (let x = 0; x < width; x++) {
+      const b = (blues[x] ?? 0) + (blues[x + 1] ?? 0) + (blues[x + 2] ?? 0)
+      const r = (reds[x] ?? 0) + (reds[x + 1] ?? 0) + (reds[x + 2] ?? 0)
+      const cell = (y >> 1) * across + (x >> 1)
+      const v = Math.sqrt(b * b + r * r) / 144
+      if (v > (color[cell] ?? 0)) color[cell] = v
+    }
+  }
 }

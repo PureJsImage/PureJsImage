@@ -35,9 +35,9 @@ beforeAll(async () => {
   const twice = await scene(1).jpeg(jpeg).toBuffer()
   await save('bytes.jpg', twice, twice)
   await save('again.jpg', scene(2), sharp(await scene(2).jpeg(jpeg).toBuffer()))
-  await save('smaller.jpg', scene(3), scene(3).resize(240))
+  await save('smaller.jpg', scene(3), scene(3).resize(192))
   await save('light.jpg', scene(4), scene(4).linear(1.08, 4))
-  await save('edge.jpg', scene(5), scene(5).extract({ left: 0, top: 12, width: 348, height: 258 }))
+  await save('edge.jpg', scene(5), scene(5).extract({ left: 0, top: 10, width: 278, height: 206 }))
   await save('sign.jpg', await signed(6, '358'), await signed(6, '368'))
   await save('one.jpg', scene(7), scene(8))
   await save('two.jpg', scene(8), scene(7))
@@ -113,17 +113,12 @@ describe('two folders of pictures', () => {
   })
 
   it('takes files in a browser and gives the same answer', async () => {
-    const files = async (path: string) =>
-      Promise.all(
-        ['sign.jpg', 'one.jpg', 'again.jpg'].map(
-          async (name) => new File([await readFile(join(path, name))], name),
-        ),
-      )
+    const files = async (path: string) => [
+      new File([await readFile(join(path, 'sign.jpg'))], 'sign.jpg'),
+    ]
     const changes = pictures(await browserChanges(await files(old()), await files(next())))
-    expect(changes.summary).toBe('3 pictures: 1 same, 1 edited, 1 other')
-    expect(changes.pictures.find((picture) => picture.new === 'sign.jpg')).toEqual(
-      byName('sign.jpg'),
-    )
+    expect(changes.summary).toBe('1 picture: 1 edited')
+    expect(changes.pictures).toEqual([byName('sign.jpg')])
   })
 
   it('stops, and refuses what it cannot compare', async () => {

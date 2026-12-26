@@ -37,6 +37,8 @@ export class Shrinker {
   readonly #colors: Float32Array
   readonly #factor: number
   readonly #planes: Planes
+  /** The picture keeps its size, so that each row is finished when it arrives. */
+  readonly #straight: boolean
   #row = 0
 
   constructor(fromWidth: number, fromHeight: number, width: number, height: number) {
@@ -49,6 +51,7 @@ export class Shrinker {
     this.#sums = new Float32Array(3 * width + 3)
     this.#colors = new Float32Array(2 * half(width))
     this.#factor = (width * height) / (fromWidth * fromHeight)
+    this.#straight = width === fromWidth && height === fromHeight
     const small = half(width) * half(height)
     this.#planes = {
       width,
@@ -61,46 +64,53 @@ export class Shrinker {
 
   /** One row with red, green and blue from 0 to 255 for each pixel. */
   add(y: number, rgb: Uint8Array) {
+    if (this.#straight) {
+      this.#row = y
+      this.#write(rgb, 1)
+      return
+    }
     const across = this.#across
     const sums = this.#sums
     const { first, part } = this.#columns
     const length = first.length
     const row = this.#rows.first[y] ?? 0
-    if (row !== this.#row) this.#write()
+    if (row !== this.#row) this.#empty()
     this.#row = row
-    if (length === this.width) for (let i = 0; i < 3 * length; i++) across[i] = rgb[i] ?? 0
-    else {
-      across.fill(0)
-      for (let x = 0, i = 0; x < length; x++, i += 3) {
-        const c = 3 * (first[x] ?? 0)
-        const share = part[x] ?? 0
-        const r = rgb[i] ?? 0
-        const g = rgb[i + 1] ?? 0
-        const b = rgb[i + 2] ?? 0
-        across[c] = (across[c] ?? 0) + r * share
-        across[c + 1] = (across[c + 1] ?? 0) + g * share
-        across[c + 2] = (across[c + 2] ?? 0) + b * share
-        if (share < 1) {
-          const rest = 1 - share
-          across[c + 3] = (across[c + 3] ?? 0) + r * rest
-          across[c + 4] = (across[c + 4] ?? 0) + g * rest
-          across[c + 5] = (across[c + 5] ?? 0) + b * rest
-        }
+    across.fill(0)
+    for (let x = 0, i = 0; x < length; x++, i += 3) {
+      const c = 3 * (first[x] ?? 0)
+      const share = part[x] ?? 0
+      const r = rgb[i] ?? 0
+      const g = rgb[i + 1] ?? 0
+      const b = rgb[i + 2] ?? 0
+      across[c] = (across[c] ?? 0) + r * share
+      across[c + 1] = (across[c + 1] ?? 0) + g * share
+      across[c + 2] = (across[c + 2] ?? 0) + b * share
+      if (share < 1) {
+        const rest = 1 - share
+        across[c + 3] = (across[c + 3] ?? 0) + r * rest
+        across[c + 4] = (across[c + 4] ?? 0) + g * rest
+        across[c + 5] = (across[c + 5] ?? 0) + b * rest
       }
     }
     const share = this.#rows.part[y] ?? 0
     for (let i = 0; i < 3 * this.width; i++) sums[i] = (sums[i] ?? 0) + (across[i] ?? 0) * share
     if (share < 1) {
-      this.#write()
+      this.#empty()
       this.#row = row + 1
       for (let i = 0; i < 3 * this.width; i++) sums[i] = (across[i] ?? 0) * (1 - share)
     }
   }
 
-  /** Stores the finished row and empties the sums. */
-  #write() {
+  #empty() {
+    this.#write(this.#sums, this.#factor)
+    this.#sums.fill(0)
+  }
+
+  /** Stores a finished row. */
+  #write(sums: Float32Array | Uint8Array, factor: number) {
     const { width, height } = this
-    const [sums, colors, factor, row] = [this.#sums, this.#colors, this.#factor, this.#row]
+    const [colors, row] = [this.#colors, this.#row]
     const { data, blue, red } = this.#planes
     for (let x = 0, i = 0, to = row * width; x < width; x++, i += 3, to++) {
       const r = (sums[i] ?? 0) * factor
@@ -122,11 +132,10 @@ export class Shrinker {
       }
       colors.fill(0)
     }
-    sums.fill(0)
   }
 
   finish(): Planes {
-    this.#write()
+    if (!this.#straight) this.#empty()
     return this.#planes
   }
 }

@@ -25,7 +25,7 @@ const jpeg = async (picture: ReturnType<typeof scene>) =>
 test('compares two lists of selected files and draws the changed ones', async ({ page }) => {
   const old = [await jpeg(scene(1)), await jpeg(await signed(2, '358')), await jpeg(scene(3))]
   const next = [
-    await jpeg(scene(1).resize(240)),
+    await jpeg(scene(1).resize(192)),
     await jpeg(await signed(2, '368')),
     await jpeg(scene(4)),
   ]
