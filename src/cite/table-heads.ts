@@ -214,14 +214,6 @@ export function areTied(
   return off < 0.8 * look.letters
 }
 
-/** Whether a heading is only a unit, or starts with a small letter and the ones beside it do not. */
-export function isRest({ text }: Cell, lines: readonly Line[]) {
-  const others = lines
-    .flatMap(({ cells }) => cells)
-    .filter((cell) => /^\p{Lu}\p{Ll}/u.test(cell.text))
-  return /^\(/u.test(text) || (/^\p{Ll}{3}/u.test(text) && others.length > 2)
-}
-
 /**
  * Whether a cell that stands alone above the headings names the whole table. It is a heading of some
  * columns when a line under it says so, or when it is centered over the columns with values.

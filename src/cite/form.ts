@@ -75,6 +75,7 @@ export function formAt({ lines, letters }: Look, place: Area): TableParts | unde
     context: undefined,
     corner: [],
     others: [],
-    notes: [],
+    doubts: [],
+    list: true,
   }
 }

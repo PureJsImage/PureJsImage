@@ -135,7 +135,8 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
     context: undefined,
     corner: [],
     others: [],
-    notes: unsure ? ['The name of this row can have more words. Look at the page.'] : [],
+    doubts: unsure ? ['its name can have more words'] : [],
+    list: true,
   }
 }
 

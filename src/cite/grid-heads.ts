@@ -10,8 +10,6 @@ export interface Heads {
   readonly missing: boolean
   /** Set when nothing marks the headings. */
   readonly guess: boolean
-  /** Set when the cell belongs to a table inside of a cell of this one. */
-  readonly inner?: boolean
 }
 
 /** A heading with more words than that is a text in a row. */
@@ -98,7 +96,7 @@ export function headsOf(
     const name = column[wide - 1]
     const parts = name && hasLetters(name) ? column.slice(wide - 1, wide + 1) : []
     const boxes = [...parts, ...column.slice(from, from + 1)].toReversed()
-    return { ...none, inner: true, boxes: across(grid, own, boxes) }
+    return { ...none, boxes: across(grid, own, boxes) }
   }
   if (from >= 0) {
     let to = from

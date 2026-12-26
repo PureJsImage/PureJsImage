@@ -1,18 +1,10 @@
 import type { Area } from '../engine/types.ts'
 import { middleX, middleY, rightOf } from './boxes.ts'
-import { aboutNumbers, type Cell, type Line, sameLine } from './cells.ts'
-import { quoted } from './choose.ts'
+import { type Cell, type Line, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
-import {
-  goesOnBelow,
-  halfOf,
-  hasTwin,
-  labelsOf,
-  mayName,
-  pairsOf,
-  sectionIn,
-} from './grid-names.ts'
+import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
+import { firstRow, noHeading } from './support.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
 
@@ -81,47 +73,13 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     : goesOnBelow(grid, own, heads.boxes)
       ? []
       : labelsOf(grid, own, mine, heads.boxes)
-  const notes: string[] = []
-  if (pairs && !pair)
-    notes.push(
-      `Names stand in two columns of these rows, and this row can belong to ${quoted(grid.cell(pairs.name)?.text ?? '')}. Look at the page.`,
-    )
   const label = labels.flatMap((box) => grid.cell(box) ?? []).filter(isShort)
-  const [group] = labels
-  if (group && group.bottom <= own.top + grid.near)
-    notes.push('The first cell of this row is empty. The name above it is shown.')
-  // The line above goes on to the left of the first cell that was found.
-  const goesOn = look.rules.across.some(
-    ({ at, from, to }) =>
-      Math.abs(at - own.top) <= grid.near && from < left - 2 * grid.near && to > own.right - 1,
-  )
-  if (goesOn) notes.push('A cell on the left has no complete border, so a name can be missing.')
-  if (labels.length && !label.length) notes.push('This row has no name of its own.')
-  if (labels.length === 1 && !pair && hasTwin(grid, own, labels, heads.boxes))
-    notes.push('Another row has the same name as this row. Look at the page.')
-  if (labels.length && !pair && mayName(grid, labels, mine, heads.boxes))
-    notes.push('The name of this row can have more words. Look at the page.')
   const [name] = label
   const names = before.find((box) => name && grid.cell(box) === name)
   const column = names ? columnOf(grid, names) : []
-  notes.push(
-    ...aboutNumbers(
-      label,
-      column.flatMap((box) => grid.cell(box) ?? []),
-    ),
-  )
   const cells = heads.boxes.flatMap((box) => grid.cell(box) ?? [])
   const headings = cells.filter(isShort)
-  if (heads.boxes.length && !cells.length) notes.push('The heading of this column is empty.')
-  if ((heads.missing && !pair) || headings.length < cells.length)
-    notes.push('No heading was found above this value. Look at the page.')
-  if (heads.inner)
-    notes.push(
-      'The heading stands over a wider part here, and one can be missing. Look at the page.',
-    )
-  if (heads.guess)
-    notes.push('Nothing marks the headings of this table. The first row is taken for them.')
-
+  const isMissing = (heads.missing && !pair) || headings.length < cells.length
   const top = Math.min(own.top, ...above.map((box) => box.top))
   const bottom = Math.max(own.bottom, ...below.map((box) => box.bottom))
   const inside = look.lines.flatMap((line) => {
@@ -177,7 +135,8 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     context,
     corner: cellsIn([...beside.filter(isCorner), ...column.filter(isOver)]),
     others: [...otherColumns, ...otherRows],
-    notes,
+    doubts: [...(isMissing ? [noHeading] : []), ...(heads.guess ? [firstRow] : [])],
+    list: false,
   }
 }
 

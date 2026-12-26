@@ -152,11 +152,7 @@ function merged(
       if (!last || at - last.first > thickness) break
       const overlap = Math.min(to, last.to) - Math.max(from, last.from)
       if (overlap < -mostBreak) continue
-      last.covered += Math.max(
-        0,
-        Math.min(last.from, to) - from,
-        to - Math.max(last.to, from),
-      )
+      last.covered += Math.max(0, Math.min(last.from, to) - from, to - Math.max(last.to, from))
       // A long line and a short one at its side stay apart, such as a box on a rule.
       last.from = Math.min(last.from, from)
       last.to = Math.max(last.to, to)
@@ -165,8 +161,7 @@ function merged(
       joined = true
       break
     }
-    if (!joined)
-      kept.push({ at, first: at, from, to, longest: to - from, covered: to - from })
+    if (!joined) kept.push({ at, first: at, from, to, longest: to - from, covered: to - from })
   }
   return kept
 }

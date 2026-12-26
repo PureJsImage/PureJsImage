@@ -102,7 +102,8 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
     others: names
       .filter((one) => one !== name)
       .map(({ text }) => ({ text, own: name.text, exact: [name.text], across: [] })),
-    notes: [],
+    doubts: [],
+    list: true,
   }
 }
 

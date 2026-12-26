@@ -1,4 +1,3 @@
-import { bottomOf } from './boxes.ts'
 import { type Cell, hasNumber, numberOf } from './cells.ts'
 import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
 
@@ -191,41 +190,4 @@ function rowsWith(grid: Grid, box: Box, rows: readonly Box[], heads: readonly Bo
   return rows.filter((row) =>
     alike.some(({ top, bottom }) => middleOf(row) > top && middleOf(row) < bottom),
   )
-}
-
-/** Whether another row around a cell has all of its names too. */
-export function hasTwin(grid: Grid, own: Box, names: readonly Box[], heads: readonly Box[]) {
-  const same = names.reduce(
-    (rows, name) => rowsWith(grid, name, rows, heads),
-    sectionAround(grid, own, heads),
-  )
-  return names.length > 0 && same.some((row) => row !== own && !!grid.cell(row))
-}
-
-/** Whether a cell behind the names of a row can be a further name: a code that some rows lack. */
-export function mayName(
-  grid: Grid,
-  names: readonly Box[],
-  before: readonly Box[],
-  heads: readonly Box[],
-) {
-  const last = names.at(-1)
-  const next = last && before.toReversed().find((box) => box.left > last.right - grid.near)
-  const text = next && textIn(grid, next)
-  return !!next && /^\p{L}/u.test(text ?? '') && codesIn(grid, rowsOf(grid, next, heads)) >= 0.5
-}
-
-/**
- * The part of a column with a short code of its own for each row, such as "A-101". A column that
- * counts the rows is one too.
- */
-function codesIn(grid: Grid, column: readonly Box[]) {
-  const cells = column.flatMap((box) => grid.cell(box) ?? [])
-  if (cells.length < 2 || new Set(cells.map(({ text }) => text)).size < 0.9 * cells.length) return 0
-  const steps = cells.slice(1).map(({ text }, i) => numberOf(text) - numberOf(cells[i]?.text ?? ''))
-  if (cells.length > 2 && steps.every((step) => step === 1)) return 1
-  const codes = cells.filter(
-    ({ value, text, words }) => !value && /^\p{L}/u.test(text) && words.length < 4,
-  )
-  return codes.length / cells.length
 }
