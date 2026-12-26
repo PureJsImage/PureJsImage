@@ -55,13 +55,14 @@ export function headsOf(
     const [name, ...others] = rowOf(grid, box)
     const numbers = others.map(textOf).filter(isWhole).map(Number)
     const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
+    const even = steps.filter((step) => step === 1).length
     return (
       !!name &&
       name !== box &&
       hasLetters(name) &&
       numbers.length > 2 &&
       numbers.length >= others.length - 1 &&
-      steps.every((step) => step === 1)
+      even >= (isBolder(box) ? 0.5 : 1) * steps.length
     )
   }
   if (isCounted(top)) return { ...none, boxes: [top] }

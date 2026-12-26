@@ -1,4 +1,4 @@
-import { bottomOf, holdsX, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
+import { bottomOf, holdsX, middleX, middleY, ranked, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, isYear, type Line } from './cells.ts'
 import { goesOn } from './headings.ts'
 import type { Table } from './rows.ts'
@@ -172,8 +172,9 @@ export function areTied(
     )
   }
   if (named < 2 || cells.length < 2) return false
-  // Values below each other start, end or have their middle at one place.
-  const spread = (values: readonly number[]) => Math.max(...values) - Math.min(...values)
+  // Values below each other start, end or have their middle at one place, apart from a few of them.
+  const spread = (values: readonly number[]) =>
+    (ranked(values, 0.95) ?? 0) - (ranked(values, 0.1) ?? 0)
   const off = Math.min(
     spread(cells.map(({ x }) => x)),
     spread(cells.map(rightOf)),

@@ -103,16 +103,19 @@ function bordersOf(bands: readonly Band[], table: Span, letters: number): readon
   return borders
 }
 
-/** Whether the columns behind the first one have the same number of lines, side by side. */
+/** Whether the columns of a row have the same number of lines, side by side. */
 function holdsRows({ cells }: Band, borders: readonly number[]) {
   const columns = [...borders, Infinity].map((to, i) =>
     cells.filter((cell) => middleX(cell) < to && middleX(cell) > (borders[i - 1] ?? 0)),
   )
-  const [one, ...more] = columns.slice(1).filter((column) => column.length)
+  const [names = [], ...others] = columns
+  const [one, ...more] = others.filter((column) => column.length)
+  // With a single column behind the names, several lines beside one name are one value.
+  const beside = more.length ? more : [names]
   return (
     !!one &&
     one.length > 1 &&
-    more.every(
+    beside.every(
       (column) =>
         column.length === one.length &&
         column.every((cell, i) => {

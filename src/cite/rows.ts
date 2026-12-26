@@ -91,8 +91,9 @@ export class Table {
       }),
     )
     // Numbers on the left can be the names of the rows.
+    const last = this.lines.findLastIndex(hasValues)
     const first = this.columns.findIndex((_, column) =>
-      this.lines.some((line) => this.cellIn(line, column)),
+      this.lines.slice(0, last + 1).some((line) => this.cellIn(line, column)),
     )
     if (numeric.size > 1 && own !== first) numeric.delete(first)
     // Words next to check marks are as likely in a row as in a heading.
