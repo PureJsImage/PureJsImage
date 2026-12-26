@@ -469,7 +469,7 @@ export const createImageSource = async (
     source = new ValidatedSource(input)
   else
     throw invalidInput(
-      'Pass a File, Blob, Uint8Array or ArrayBuffer. Open a URL with HttpRangeSource.open(url), a path with openAsBlob(path) from node:fs.',
+      'Pass a File, Blob, Uint8Array or ArrayBuffer. Open a URL with HttpRangeSource.open(url), and a path in Node.js with openAsBlob(path).',
     )
 
   validateInputSize(source.size, limits)
