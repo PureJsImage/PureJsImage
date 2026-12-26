@@ -35,6 +35,8 @@ export interface TrueGap {
   readonly item: string
   readonly name: string
   readonly reasons: readonly Reason[]
+  /** Right when it is reported, and not missed when it is not. The limit of a report that cannot be opened is such a gap. */
+  readonly optional?: boolean
 }
 export interface Grid {
   readonly width: number

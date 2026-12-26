@@ -20,7 +20,7 @@ import * as catalogs from './make/catalogs.ts'
 import { run } from './make/document.ts'
 import type { Maker } from './make/reports.ts'
 import * as reports from './make/reports.ts'
-import { prompt, type TaskId } from './tasks.ts'
+import { prompt, type Task, type TaskId, tasks } from './tasks.ts'
 import type { Truth } from './truth.ts'
 
 const root = resolve(import.meta.dirname, '../..')
@@ -127,6 +127,7 @@ export async function build(id: TaskId, otherVersions = false): Promise<Built> {
       mkdirSync(join(fresh, 'files'))
       browser ??= await chromium.launch({ channel: 'chrome' })
       const truth = await makers[id]({ browser, python, scratch }, join(fresh, 'files'))
+      checkUnits(id, truth)
       writeFileSync(join(fresh, 'truth.json'), JSON.stringify(truth))
       renameSync(fresh, target)
     } finally {
@@ -137,6 +138,13 @@ export async function build(id: TaskId, otherVersions = false): Promise<Built> {
   if (!otherVersions) checkHashes(id, files)
   const truth: Truth = JSON.parse(readFileSync(join(target, 'truth.json'), 'utf8'))
   return { files, truth }
+}
+/** An answer can only have the unit that the text asks for. */
+function checkUnits(id: TaskId, truth: Truth) {
+  const { names, units = {} }: Task = tasks[id]
+  for (const { name, unit } of truth.values)
+    if (!(name in names) || (unit !== undefined) !== name in units)
+      throw new Error(`The text of ${id} does not ask for ${name} with the unit ${unit}`)
 }
 function checkHashes(id: TaskId, files: string) {
   const wanted: Hashes = JSON.parse(readFileSync(hashFile, 'utf8'))

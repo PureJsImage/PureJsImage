@@ -742,6 +742,7 @@ export const folderOf40: Maker = async (tools, folder) => {
     gaps: [
       { item: 'R-2617', name: 'power', reasons: ['not-stated'] },
       { item: 'R-2633', name: 'power', reasons: ['file-damaged'] },
+      { item: 'R-2633', name: 'limit', reasons: ['file-damaged'], optional: true },
     ],
     values,
   }

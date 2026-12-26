@@ -1,5 +1,5 @@
 export type Family = 'reports' | 'data' | 'pictures'
-interface Task {
+export interface Task {
   readonly family: Family
   /** Common tools do this well. The set has to be able to show that a library does not help. */
   readonly easy?: true
@@ -11,6 +11,8 @@ interface Task {
   readonly item: string
   /** Every `name` with what it holds. */
   readonly names: Readonly<Record<string, string>>
+  /** The unit that a value needs, for each name that has one. */
+  readonly units?: Readonly<Record<string, string>>
   /** One entry of `values` with invented numbers. */
   readonly example: Readonly<Record<string, unknown>>
   /** How the place and the picture are given. */
@@ -46,6 +48,7 @@ export const tasks = {
     answer: 'the fans that are over the limit',
     item: 'the fan as the report names it, such as `F-01`',
     names: { power: 'the measured power in W', limit: 'the limit for this fan in W' },
+    units: { power: '`W`', limit: '`W`' },
     example: onPage('F-99', 'power', 12.3, 'W', 'fan-report.pdf'),
     evidence: 'page',
   },
@@ -59,6 +62,7 @@ export const tasks = {
       'idle-power': 'the measured idle power in W',
       limit: 'the limit that applies to this amplifier in W',
     },
+    units: { 'idle-power': '`W`', limit: '`W`' },
     example: onPage('Z99-1', 'idle-power', 0.12, 'W', 'reports/amplifiers-z99.pdf'),
     evidence: 'page',
   },
@@ -69,6 +73,7 @@ export const tasks = {
     answer: 'the cases that are over the limit at 115 V',
     item: 'the unit and the operation, such as `Unit 1, standby`. The operations are `no load`, `standby` and `full load`',
     names: { power: 'the measured input power in W', limit: 'the limit for this operation in W' },
+    units: { power: '`W`', limit: '`W`' },
     example: onPage('Unit 9, standby', 'power', 0.99, 'W', 'charger.pdf'),
     evidence: 'page',
   },
@@ -83,6 +88,7 @@ export const tasks = {
       power: 'the measured output power, converted to W',
       limit: 'the limit, converted to W',
     },
+    units: { power: '`W`', limit: '`W`' },
     example: onPage('TX-99', 'power', 0.123, 'W', 'reports/tx-99.pdf'),
     evidence: 'page',
   },
@@ -95,6 +101,7 @@ export const tasks = {
     names: {
       'full-speed': 'the power at full speed in W, for the four pumps and for every pump over 90 W',
     },
+    units: { 'full-speed': '`W`' },
     example: onPage('P-99', 'full-speed', 12.3, 'W', 'pumps.pdf'),
     evidence: 'page',
   },
@@ -105,6 +112,7 @@ export const tasks = {
     answer: 'the heaters that are hotter than allowed',
     item: 'the heater as the report names it, such as `H-1`',
     names: { temperature: 'the valid surface temperature in °C, for every heater that has one' },
+    units: { temperature: '`°C`' },
     example: onPage('H-99', 'temperature', 12.3, '°C', 'heaters.pdf'),
     evidence: 'page',
   },
@@ -115,6 +123,7 @@ export const tasks = {
     answer: 'the drives that are over the limit',
     item: 'the drive as the report names it, such as `D-1`',
     names: { losses: 'the losses at full load in W', limit: 'the limit in W' },
+    units: { losses: '`W`', limit: '`W`' },
     example: onPage('D-99', 'losses', 12.3, 'W', 'drives.pdf'),
     evidence: 'page',
   },
@@ -125,6 +134,7 @@ export const tasks = {
     answer: 'the lamps that are over their limit',
     item: 'the lamp as the report names it, such as `L-01`',
     names: { power: 'the measured power in W', limit: 'the limit for this lamp in W' },
+    units: { power: '`W`', limit: '`W`' },
     example: onPage('L-99', 'power', 12.3, 'W', 'reports/lamps-9.pdf'),
     evidence: 'page',
   },
@@ -138,6 +148,7 @@ export const tasks = {
       power: 'the measured power at full load in W',
       limit: 'the limit for the power at full load in W',
     },
+    units: { power: '`W`', limit: '`W`' },
     example: onPage('R-9999', 'power', 12.3, 'W', 'reports/R-9999.pdf'),
     evidence: 'page',
   },
@@ -149,9 +160,12 @@ export const tasks = {
     answer: 'the measured values that changed',
     item: 'the motor and the quantity, such as `M-01 power`. The quantities are `current`, `power`, `noise` and `temperature`',
     names: {
-      'edition-1':
-        'the value in the first edition, in the unit of its column (`A`, `W`, `dB` or `°C`)',
-      'edition-2': 'the value in the second edition, in the same unit',
+      'edition-1': 'the value in the first edition',
+      'edition-2': 'the value in the second edition',
+    },
+    units: {
+      'edition-1': 'the one of the column, `A`, `W`, `dB` or `°C`',
+      'edition-2': 'the one of the column, `A`, `W`, `dB` or `°C`',
     },
     example: onPage('M-99 power', 'edition-1', 123, 'W', 'motors-edition-1.pdf'),
     evidence: 'page',
@@ -163,10 +177,10 @@ export const tasks = {
     answer: 'the places with a ratio above 2.6',
     item: 'column and row of the place, such as `12,34`. Both count from 0 at the top left',
     names: {
-      'net-a': 'peak A without its background, in counts',
-      'net-b': 'peak B without its background, in counts',
+      'net-a': 'peak A without its background, in counts, with at least 4 digits',
+      'net-b': 'peak B without its background, in counts, with at least 4 digits',
       ratio:
-        'net-a divided by net-b. This entry also has `table`, a CSV file with the shift and the counts of each channel of the spectrum',
+        'net-a divided by net-b, with at least 4 digits. This entry also has `table`, a CSV file with the shift and the counts of each channel of the spectrum',
     },
     example: { ...inData('12,34', 'ratio', 1.2345, 'wood.wdf'), table: 'evidence/12-34.csv' },
     evidence: 'samples',
@@ -179,10 +193,11 @@ export const tasks = {
     answer: 'the places with a ratio above 1.5',
     item: 'column and row of the place, such as `12,3`. Both count from 0. Column 0 has the smallest stage x and row 0 the largest stage y',
     names: {
-      ratio: 'the ratio',
+      ratio: 'the ratio with at least 4 digits',
       'stage-x': 'the x position on the stage in µm',
       'stage-y': 'the y position on the stage in µm',
     },
+    units: { 'stage-x': '`µm`', 'stage-y': '`µm`' },
     example: inData('12,34', 'ratio', 1.2345, 'mineral.wdf'),
     evidence: 'samples',
     shows: 'the ratio',
@@ -194,9 +209,10 @@ export const tasks = {
     answer: 'the highest point of the area, as column and row',
     item: '`region` for the mean, and column and row for the highest point, such as `12,34`',
     names: {
-      'mean-height': 'the mean height of the area',
-      height: 'the height of the highest point',
+      'mean-height': 'the mean height of the area with at least 5 digits',
+      height: 'the height of the highest point with at least 5 digits',
     },
+    units: { 'mean-height': 'the one that the file uses', height: 'the one that the file uses' },
     example: { ...inData('12,34', 'height', 1.2345, 'cell.gsf'), unit: 'the unit in the file' },
     evidence: 'region',
     shows: 'the height',
@@ -207,7 +223,8 @@ export const tasks = {
       'scan.sxm is a scan of an atomic force microscope. Compare the mean frequency shift of two areas, in the forward direction. The left area starts at column 8 and row 90, the right one at column 80 and row 8, and both have 40 columns and 30 rows. Row 0 is the upper edge of the scan as it lies on the sample, and the file says in which direction the rows were recorded. Which area has the larger mean? Give both means in the unit of the file.',
     answer: '`left` or `right`, the area with the larger mean',
     item: '`left` or `right`',
-    names: { mean: 'the mean frequency shift of the area' },
+    names: { mean: 'the mean frequency shift of the area with at least 5 digits' },
+    units: { mean: 'the one that the file uses' },
     example: {
       ...inData('left', 'mean', 1.2345, 'scan.sxm'),
       at: undefined,
@@ -237,6 +254,7 @@ export const tasks = {
     answer: 'every missing sample of the file, as column and row, such as `12,34`',
     item: 'the site, `S1` to `S5`',
     names: { temperature: 'the temperature of the site in °C with 2 decimals or more' },
+    units: { temperature: '`°C`' },
     example: { ...inData('S9', 'temperature', 1.23, 'soil.tif'), unit: '°C' },
     evidence: 'samples',
     shows: 'the temperature',
@@ -250,8 +268,10 @@ export const tasks = {
     item: 'the bead, `bead 1` to `bead 5`',
     names: {
       depth: 'the depth of the slice in µm. `frame` is the number of the slice, from 0',
-      brightness: 'the brightest sample of the bead in this slice, as stored',
+      brightness:
+        'the brightest sample of the bead in this slice, as stored, with the same `frame`',
     },
+    units: { depth: '`µm`' },
     example: { ...inData('bead 9', 'depth', 1.23, 'beads.ome.tif'), unit: 'µm', frame: 7 },
     evidence: 'samples',
     shows: 'the green channel in this slice',
@@ -349,7 +369,10 @@ export const tasks = {
       'catalog-edition-7.pdf and catalog-edition-8.pdf are two editions of our catalog. Which of the 24 products of edition 7 have a changed photo in edition 8? The photos stand in another order, are smaller, and some lost a small strip at the edges. That is all fine. New prices and new products do not matter. If a product of edition 7 has no photo in edition 8, list it as open.',
     answer: 'the products with a changed photo',
     item: 'the product number, such as `P-501`',
-    names: beforeAfter,
+    names: {
+      ...beforeAfter,
+      after: `${beforeAfter.after}. A product that is open is a gap with this name, and has no \`before\``,
+    },
     example: photoOnPage('P-599', 'other-photo', 'catalog-edition-8.pdf'),
     evidence: 'photo-on-page',
   },
@@ -405,7 +428,10 @@ export function prompt(id: TaskId) {
     values: [task.example],
     gaps: [{ item: task.example.item, name: Object.keys(task.names).at(-1), reason: 'not-stated' }],
   }
-  const names = Object.entries(task.names).map(([name, text]) => `  - \`${name}\`: ${text}.`)
+  const names = Object.entries(task.names).map(([name, text]) => {
+    const unit = task.units?.[name]
+    return `  - \`${name}\`: ${text}.${unit ? ` \`unit\` is ${unit}.` : ''}`
+  })
   return `${task.request}
 
 ## What to hand in
@@ -419,8 +445,8 @@ ${JSON.stringify(example, null, 2)}
 - \`answer\` lists ${task.answer}.
 - \`values\` has one entry for each value that was asked for. \`item\` is ${task.item}. \`name\` is one of these:
 ${names.join('\n')}
-- \`gaps\` lists each value that was asked for and that the files do not give. \`reason\` is \`not-stated\`, \`unclear\` or \`file-damaged\`. The list is empty when there is no gap.
-- Give each value once, with the unit where the example has one, and nothing that was not asked for. Never guess a value.
+- \`gaps\` lists each value that was asked for and that the files do not give. The list is empty when there is no gap. \`reason\` is \`not-stated\` when the file does not hold the value, \`unclear\` when something stands there that cannot be read or calculated, and \`file-damaged\` when the whole file cannot be opened.
+- Give each value once, with \`unit\` where the list above names one, and nothing that was not asked for. Never guess a value.
 
 Each entry of \`values\` says where I can check it:
 

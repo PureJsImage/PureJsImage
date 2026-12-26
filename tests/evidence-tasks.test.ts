@@ -106,6 +106,22 @@ describe('measured data', () => {
   it('accepts a good answer', async () => {
     expect(await verdict(truth, answer(), picture(12, 9))).toBe('right')
   })
+  it('takes the same place in another form, and a gap that need not be reported', async () => {
+    const more = { item: '21,1', name: 'width', reasons: ['not-stated'], optional: true } as const
+    const wider = { ...truth, gaps: [...truth.gaps, more] }
+    const other = { ...answer({ item: '12, 9', file: './map.bin' }), answer: [' 12, 9'] }
+    const named = { ...gap, name: 'width' }
+    expect(await verdict(wider, other, picture(12, 9))).toBe('right')
+    expect(await verdict(wider, { ...other, gaps: [gap, named] }, picture(12, 9))).toBe('right')
+    expect(await verdict(truth, { ...other, gaps: [gap, named] }, picture(12, 9))).toBe(
+      'wrong-value',
+    )
+  })
+  it('takes a unit in each of its Unicode forms', async () => {
+    const micro = { ...truth, values: truth.values.map((entry) => ({ ...entry, unit: '\u00b5m' })) }
+    expect(await verdict(micro, answer({ unit: '\u03bcm' }), picture(12, 9))).toBe('right')
+    expect(await verdict(micro, answer({ unit: 'mm' }), picture(12, 9))).toBe('wrong-value')
+  })
   it('names what is wrong with a bad one', async () => {
     const good = picture(12, 9)
     const cases = [

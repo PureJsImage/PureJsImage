@@ -130,7 +130,7 @@ def raman_stage():
     struct.pack_into("<I", head, 152, 6)
     area = bytearray(48)
     struct.pack_into("<I", area, 0, 2)
-    struct.pack_into("<ffffff", area, 4, -118.0, 64.0, 0, 0, 2.5, -2.5)
+    struct.pack_into("<ffffff", area, 8, -118.0, 64.0, 0, 2.5, -2.5, 0)  # The first place, then the steps.
     struct.pack_into("<III", area, 32, width, height, 1)
     origin = struct.pack("<I", 2)
     for index, values in enumerate(stage):
@@ -176,9 +176,9 @@ def height_region():
         "items": ["region", *[f"{i},{j}" for j in range(height) for i in range(width)]],
         "gaps": [],
         "values": [
-            {"item": "region", "name": "mean-height", "value": float(part.mean()), "tolerance": near(part.mean(), 1e-5),
+            {"item": "region", "name": "mean-height", "value": float(part.mean()), "tolerance": near(part.mean(), 1e-4),
              "unit": unit, "places": [{"file": "cell.gsf", "region": [x, y, w, h], "map": "height"}]},
-            {"item": f"{top[0]},{top[1]}", "name": "height", "value": float(part.max()), "tolerance": near(part.max(), 1e-5),
+            {"item": f"{top[0]},{top[1]}", "name": "height", "value": float(part.max()), "tolerance": near(part.max(), 1e-4),
              "unit": unit, "places": [{"file": "cell.gsf", "at": top, "map": "height"}]},
         ],
         "maps": {"height": grid(heights)},
@@ -287,7 +287,7 @@ def missing_samples():
     for item, (column, row) in {"S1": (10, 10), "S2": (40, 31), "S3": (50, 26), "S4": (22, 18), "S5": (60, 40)}.items():
         v = read[row, column]
         if np.isnan(v):
-            gaps.append({"item": item, "name": "temperature", "reasons": ["not-stated"]})
+            gaps.append({"item": item, "name": "temperature", "reasons": ["not-stated", "unclear"]})
         else:
             values.append({"item": item, "name": "temperature", "value": float(v), "tolerance": 0.006, "unit": "°C",
                            "places": [{"file": "soil.tif", "at": [column, row], "map": "temperature"}]})
@@ -328,7 +328,8 @@ def bead_stack():
         item = f"bead {name}"
         near_bead = green[:, cy - 3:cy + 4, cx - 3:cx + 4]
         if name == red_only:
-            gaps.append({"item": item, "name": "depth", "reasons": ["not-stated"]})
+            gaps.append({"item": item, "name": "depth", "reasons": ["not-stated", "unclear"]})
+            gaps.append({"item": item, "name": "brightness", "reasons": ["not-stated", "unclear"], "optional": True})
             continue
         z = int(near_bead.max((1, 2)).argmax())
         maps[f"green {z}"] = grid(green[z])

@@ -31,7 +31,11 @@ fans right: 9 parts are right
 ```
 
 The exit code is 0 for `right`, 1 for every other verdict and 2 when the script itself failed. `--json` prints an object with the number of
-parts for each verdict and all problems. To check the scorer, run all practice answers:
+parts for each verdict and all problems.
+
+To check the scorer, run the practice answers. There are 400: a good answer to each task in two forms, and bad ones such as a
+wrong value, a right value with a wrong place, an invented value, a box around a whole column, a picture of the whole page, or the place of
+another device. The command takes about three minutes and fails when an answer gets another verdict than it should:
 
 ```sh
 node benchmark/evidence/cli.ts practice
@@ -41,7 +45,7 @@ node benchmark/evidence/cli.ts practice
 | --- | --- |
 | `EVIDENCE_PYTHON` | another Python than `python3` |
 | `EVIDENCE_CACHE` | another folder for the made files and the true values than `.cache/evidence-tasks` |
-| `TMPDIR` | temporary files. Keep the path short: Chrome does not start when it is longer than about 70 letters |
+| `TMPDIR` | temporary files. Keep the path short: Chrome did not start with a path of 67 letters and did with 58 |
 
 ## The tasks
 
@@ -117,6 +121,8 @@ Ubuntu lets Ghostscript write temporary files in `/tmp` only, so this one progra
 - Run the agent in a closed box: it can read the system folders and its own folder, writes only in its own folder and has no network. The
   truth is in `.cache/evidence-tasks` of this repository, so the agent must not see the repository. Test the box before the first run with
   files that hold random words outside of it.
+- Read the first answers of each kind yourself, and compare them with the problems that `--json` lists. A task that is not clear, or a file
+  that is not valid, looks like a mistake of the agent.
 - Both groups use the tools of the machine and not a pinned image. That makes a run harder to repeat on another machine, so write down the
   versions of the tools that the agents can start.
 

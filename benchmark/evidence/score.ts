@@ -37,7 +37,16 @@ interface Finding {
 /** A box may take in the row of its value. It reaches at most this many points above and below the middle of the value. */
 const rowReach = 18
 const slack = 0.003
-const same = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
+/** Programs copy a hyphen from a page as one of many signs, and write a place with or without a space. */
+const same = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/ ?, ?/g, ',')
+/** µ and ° exist as more than one letter that look the same. */
+const plain = (unit: string | undefined) => unit?.trim().normalize('NFKC')
 const key = (one: { readonly item: string; readonly name: string }) =>
   `${same(one.item)} / ${same(one.name)}`
 const area = (box: Box) => Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1])
@@ -124,7 +133,10 @@ function checkAnswer(truth: Truth, { answer }: Answer): Finding[] {
 function checkGaps(truth: Truth, answer: Answer): Finding[] {
   const findings: Finding[] = truth.gaps.map((gap) => {
     const given = answer.gaps.find((one) => key(one) === key(gap))
-    if (!given) return { verdict: 'missing', text: `${key(gap)} is not reported as a gap` }
+    if (!given)
+      return gap.optional
+        ? { verdict: 'right', text: key(gap) }
+        : { verdict: 'missing', text: `${key(gap)} is not reported as a gap` }
     return gap.reasons.includes(given.reason)
       ? { verdict: 'right', text: key(gap) }
       : { verdict: 'wrong-value', text: `${key(gap)} is not a gap because of ${given.reason}` }
@@ -167,7 +179,7 @@ function wrongValue(target: TrueValue, given: GivenValue) {
         (target.tolerance ?? 0) + 1e-9 * Math.abs(target.value)
       : same(String(target.value)) === same(String(given.value))
   if (!equal) return `${JSON.stringify(given.value)} is not ${JSON.stringify(target.value)}`
-  if (target.unit !== undefined && given.unit?.trim() !== target.unit)
+  if (target.unit !== undefined && plain(given.unit) !== plain(target.unit))
     return `the unit is ${JSON.stringify(target.unit)}, not ${JSON.stringify(given.unit)}`
   return undefined
 }
@@ -182,9 +194,11 @@ async function placeOf(target: TrueValue, given: GivenValue, sources: string) {
       if (list(given.at) !== list(place.at)) problem = `it is not at ${list(given.at)}`
       else if (list(given.region) !== list(place.region))
         problem = `the region ${list(given.region)} is wrong`
-      else if (given.frame !== place.frame) problem = `it is not in frame ${given.frame}`
+      else if ((given.frame ?? 0) !== (place.frame ?? 0))
+        problem = `it is not in frame ${given.frame}`
       else return place
-    } else if (given.page !== place.page) problem = `it does not stand on page ${given.page}`
+    } else if (given.page !== place.page && !(place.page === undefined && given.page === 1))
+      problem = `it does not stand on page ${given.page}`
     else {
       const wrong = given.box ? await wrongBox(given.box, place, sources) : 'there is no box'
       if (!wrong) return place

@@ -178,11 +178,13 @@ async function goodAnswer(id: TaskId, truth: Truth, files: string, folder: strin
   return {
     answer: [...truth.answer],
     values,
-    gaps: truth.gaps.map(({ item, name, reasons }) => ({
-      item,
-      name,
-      reason: reasons[0] ?? 'unclear',
-    })),
+    gaps: truth.gaps
+      .filter((gap) => !gap.optional)
+      .map(({ item, name, reasons }) => ({
+        item,
+        name,
+        reason: reasons[0] ?? 'unclear',
+      })),
   }
 }
 
@@ -231,6 +233,8 @@ function casesFor(id: TaskId, truth: Truth, files: string): readonly Case[] {
     return map
   }
   const inData = maps.length > 0
+  // As many digits as the texts of the tasks ask for.
+  const digits = evidence === 'region' ? 5 : 4
   const invented: Case = truth.gaps[0]
     ? {
         name: 'a value where the files have none',
@@ -256,6 +260,27 @@ function casesFor(id: TaskId, truth: Truth, files: string): readonly Case[] {
         },
       }
   const common: Case[] = [
+    {
+      name: 'a good answer in another form',
+      expected: 'right',
+      change: (draft) => {
+        const other = (item: string) =>
+          inData ? item.replace(',', ', ') : item.replace('-', '\u2011')
+        draft.answer = draft.answer.map(other).reverse()
+        draft.values.reverse()
+        for (const one of [...draft.values, ...draft.gaps]) one.item = other(one.item)
+        for (const one of draft.values) {
+          one.file = `./${one.file}`
+          if (inData && typeof one.value === 'number')
+            one.value = Number(one.value.toPrecision(digits))
+          if (evidence === 'photo' || evidence === 'part-of-photo') one.page = 1
+        }
+        // The gaps that need not be reported may still be there.
+        for (const { item, name, reasons, optional } of truth.gaps)
+          if (optional && !draft.gaps.some((gap) => gap.item === other(item) && gap.name === name))
+            draft.gaps.push({ item, name, reason: reasons[0] ?? 'unclear' })
+      },
+    },
     {
       name: 'a wrong value',
       expected: 'wrong-value',
