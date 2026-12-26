@@ -3,6 +3,7 @@ import { bottomOf, median, middleX, rightOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
 import { holds } from './columns.ts'
 import { goesOn } from './headings.ts'
+import { moreName } from './support.ts'
 import type { Look, TableParts } from './table.ts'
 
 type Word = Cell['words'][number]
@@ -135,7 +136,7 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
     context: undefined,
     corner: [],
     others: [],
-    doubts: unsure ? ['its name can have more words'] : [],
+    doubts: unsure ? [moreName] : [],
     list: true,
   }
 }

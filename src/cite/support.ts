@@ -5,10 +5,15 @@ import { holds } from './columns.ts'
 import type { Look, TableParts } from './table.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
-export const noHeading = 'a table with several columns should have one'
-
+export const noHeading = 'no heading was found in a table with several columns'
 export const wideHeading = 'a wide heading above can belong to it too'
+export const moreName = 'its name can have more words'
+const noLines = 'no lines are drawn around its cells'
+const moreWords = 'more words stand right above the headings'
 const secondName = 'the cell beside the name can name the row too'
+
+/** Words that the names do not explain, or names that are a guess. One of these is enough for a note. */
+const strong = new Set([firstRow, noHeading, wideHeading, moreName, noLines, moreWords, secondName])
 
 const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x)
 
@@ -46,10 +51,10 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
     .sort((a, b) => a.x - b.x)[0]
   const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
   const found: readonly (readonly [boolean, string])[] = [
-    [!drawn && !list, 'no lines are drawn around its cells'],
-    [!isRuled && !list, lowest ? 'no line sets off the headings' : 'no heading was found'],
+    [!drawn && !list, noLines],
+    [!!lowest && !isRuled && !list, 'no line sets off the headings'],
     [!title && !list, 'the table has no title'],
-    [cells.some(isAbove), 'more words stand right above the headings'],
+    [cells.some(isAbove), moreWords],
     [isNumber, 'the name of the row is a number'],
     [
       !!second &&
@@ -78,8 +83,11 @@ function canName(cell: Cell, cells: readonly Cell[]) {
   )
 }
 
-/** One doubt is common on pages that are read right. A list has fewer facts that can speak for it. */
+/**
+ * The other doubts are common on pages that are read right, so a table needs two of them. A list has
+ * fewer signs that can speak for its names.
+ */
 export const noteOf = ({ doubts, list }: TableParts) =>
-  doubts.length > (list ? 0 : 1) || doubts.includes(secondName)
+  doubts.length > (list ? 0 : 1) || doubts.some((doubt) => strong.has(doubt))
     ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
     : []
