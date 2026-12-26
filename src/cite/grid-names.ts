@@ -44,8 +44,9 @@ export function goesOnBelow(grid: Grid, own: Box, heads: readonly Box[]) {
   const rows = column
     .slice(Math.max(0, at - nearRows), at + nearRows + 1)
     .map((box) => rowOf(grid, box).flatMap((one) => grid.cell(one) ?? []))
-  const cells = rows.flat()
-  if (rows.filter((row) => row.length > 2).length < 3 || cells.some(({ value }) => !value))
+  const all = rows.flat()
+  const cells = all.filter(({ value }) => value)
+  if (rows.filter((row) => row.length > 2).length < 3 || cells.length < 0.9 * all.length)
     return false
   const numbers = cells.map(({ text }) => numberOf(text))
   const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
@@ -131,10 +132,20 @@ export function labelsOf(
   const x = (first.left + first.right) / 2
   // The first cell of the headings can be as high as all of them.
   const column = [...grid.walk(first, 'up', x).slice(0, -1), first, ...grid.walk(first, 'down', x)]
-  const groups = column.some((box) => {
+  const isTall = (box: Box) => {
     const row = grid.at(box.right + grid.near, box.top + grid.near)
-    return row && row.top < box.top + grid.near && row.bottom < box.bottom - grid.near
-  })
+    return !!row && row.top < box.top + grid.near && row.bottom < box.bottom - grid.near
+  }
+  const under = grid.next(first, 'down', x)
+  const beside = under && grid.next(under, 'right', middleOf(under))
+  // The name of a group can stand in its first row only, with empty cells below it.
+  const isFirst =
+    !!under &&
+    !grid.cell(under) &&
+    !!beside &&
+    beside.left < own.left - grid.near &&
+    /\p{L}{2}/u.test(textIn(grid, beside))
+  const groups = isFirst || column.some(isTall)
   let last = first
   if (!grid.cell(first) && names.length === 1) {
     // The name of a group can stand in its first row only.

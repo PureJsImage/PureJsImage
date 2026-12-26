@@ -99,6 +99,9 @@ export function headsOf(
     if (!shaded && to + 1 < column.length && columns.length < 3) return none
     return { ...none, boxes: across(grid, own, column.slice(from, to + 1).toReversed()) }
   }
+  // Where a wide cell parts into columns, a row in thicker letters has their headings.
+  const part = wide > 0 ? column[wide - 1] : undefined
+  if (part && isBolder(part) && !isRow(part)) return { ...none, boxes: [part] }
   if (isValue(top) || !grid.cell(top)) return { ...none, missing: columns.length > 2 }
   const boxes = [top]
   for (let i = column.length - 2; i >= 0; i--) {

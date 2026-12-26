@@ -1,8 +1,8 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, holdsX, middleX, middleY, ranked, type Span } from './boxes.ts'
 import { type Cell, cellOf } from './cells.ts'
+import type { Table } from './rows.ts'
 import { middleTo, runsOf } from './runs.ts'
-import type { Table } from './table.ts'
 import { boxOf } from './zone.ts'
 
 /** A name with all of its lines, and the rows that it holds for. */
