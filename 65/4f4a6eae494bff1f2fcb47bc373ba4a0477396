@@ -1,0 +1,31 @@
+src/pdf-pages/index.ts
+  s_d4ca00bc3d30aa::t_b53394c9949169 7,43-46,68
+src/pdf-pages/picture-cache.ts
+  s_d4ca00bc3d30aa::t_278a43f438d2f3 99-100
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_7675e053a78fa8 611
+src/readers/pdf/file.ts
+  s_d4ca00bc3d30aa::t_9f35cae95a1aeb 6,53-54,405-406,416-420
+src/readers/pdf/kept.ts
+  s_d4ca00bc3d30aa::t_7a8fa563202022 1,4-5,8,12-13,15,17,25,27,30-32,35,38,41,43-44,53
+src/readers/pdf/pixels.ts
+  s_d4ca00bc3d30aa::t_e26fcb1869a7af 104-106,116-117,123
+tests/pdf-page-heavy.test.ts
+  s_d4ca00bc3d30aa::t_d57ddb5c289b63 1,8,87,99-100,102-106,108-109,116,121-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "654f4a6eae494bff1f2fcb47bc373ba4a0477396",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
