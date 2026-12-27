@@ -71,8 +71,12 @@ async function execute(
     write: (path, data, options?: { readonly exclusive: boolean }) =>
       asked(path, async (full) => {
         // Core 0.31.0 passes only the path and bytes.
-        if (fs.createExclusive && (options?.exclusive ?? !args.includes('--overwrite')))
+        if (fs.createExclusive && (options?.exclusive ?? !args.includes('--overwrite'))) {
+          // InMemoryFs.writeFile creates missing folders, but createExclusive needs its parent.
+          const parent = full.slice(0, full.lastIndexOf('/'))
+          if (parent && !(await fs.exists(parent))) await fs.mkdir(parent, { recursive: true })
           await fs.createExclusive(full, { mode: 0o600 })
+        }
         await fs.writeFile(full, data)
       }),
   }
