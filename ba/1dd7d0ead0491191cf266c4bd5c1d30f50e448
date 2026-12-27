@@ -1,0 +1,83 @@
+src/analysis/raster-contracts.ts
+  s_d4ca00bc3d30aa::t_d4622396ffa2de 164-165
+src/blocks/described.ts
+  s_d4ca00bc3d30aa::t_0c3af691e0fb64 1,191
+src/blocks/mask/kernel.ts
+  s_d4ca00bc3d30aa::t_b8b5091c8980c3 1,27,103
+src/blocks/match/kernel.ts
+  s_d4ca00bc3d30aa::t_e255fd973bf93d 5,187
+src/blocks/objects/measure.ts
+  s_d4ca00bc3d30aa::t_891a8d55e5df9c 1,40
+src/blocks/project/kernel.ts
+  s_d4ca00bc3d30aa::t_40b424a9da99a7 1,130,196
+src/blocks/resize/kernel.ts
+  s_d4ca00bc3d30aa::t_d7defd630e746b 2,12,14,129,314
+src/blocks/results/file.ts
+  s_d4ca00bc3d30aa::t_3e426a8b8e2acf 18,22,202
+src/blocks/results/model.ts
+  s_d4ca00bc3d30aa::t_4501e1c17ef1c9 4,65
+src/blocks/rotate/kernel.ts
+  s_d4ca00bc3d30aa::t_e03a7c290b31ff 1,151
+src/blocks/shared/align.ts
+  s_d4ca00bc3d30aa::t_c0c8720cb5cc18 32-36,87
+src/blocks/shared/markers.ts
+  s_d4ca00bc3d30aa::t_ec2a81f6da1e8a 1,75
+src/blocks/shared/window.ts
+  s_d4ca00bc3d30aa::t_0a3d1f23513754 1,100
+src/blocks/statistics/kernel.ts
+  s_d4ca00bc3d30aa::t_83e8ea300b8ef1 1,63
+src/blocks/step.ts
+  s_d4ca00bc3d30aa::t_0deefc755ac1dc 1,356
+src/browser-temporary-store.ts
+  s_d4ca00bc3d30aa::t_f2673f9779a093 2-6,113-117,120,126-127,130,133-134,136,141,143,148-155
+src/codecs/jpeg-marker-walk.ts
+  s_d4ca00bc3d30aa::t_3ca7584b772e99 3,32
+src/codecs/png-common.ts
+  s_d4ca00bc3d30aa::t_78165e766a609d 2,16
+src/codecs/png-encode.ts
+  s_d4ca00bc3d30aa::t_54800d568fc8f0 86-87,96,105,1189-1190,1194,1196
+src/engine/tile.ts
+  s_d4ca00bc3d30aa::t_15a3772743e018 16-19
+src/input-keys.ts
+  s_d4ca00bc3d30aa::t_3b54abe3850407 31-35
+src/limits.ts
+  s_d4ca00bc3d30aa::t_481c3b27511abf 32-33,112
+src/memory-temporary-store.ts
+  s_d4ca00bc3d30aa::t_8fd020168f0fe1 8-28,43-44,46,51-52,54-56,58,62-65
+src/pixel.ts
+  s_d4ca00bc3d30aa::t_e2c466f046c4d9 157
+src/raster.ts
+  s_d4ca00bc3d30aa::t_1c37d3f5a8dcd1 79-80,120-126,137,141,151,157,159,162-172,195,216
+src/scientific/formats/gsf.ts
+  s_d4ca00bc3d30aa::t_f87ab75c4abe05 1,6,108,213,308-309
+src/scientific/input-values.ts
+  s_d4ca00bc3d30aa::t_b75a72df46a67a 3,48-49
+src/scientific/native-view.ts
+  s_d4ca00bc3d30aa::t_73f020bf3fa879 1,14-15,19-21
+src/scientific/samples.ts
+  s_d4ca00bc3d30aa::t_43d986f1f761f9 3,5-10
+src/source.ts
+  s_d4ca00bc3d30aa::t_38b93cd3a6ee9d 5,328
+src/view/halve.ts
+  s_d4ca00bc3d30aa::t_68bbe964dbce70 12,182,241,243
+src/view/open-view.ts
+  s_d4ca00bc3d30aa::t_00d0b207a72a01 11,357
+src/writers/tiles.ts
+  s_d4ca00bc3d30aa::t_2232350df277f5 1,25,139,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba1dd7d0ead0491191cf266c4bd5c1d30f50e448",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
