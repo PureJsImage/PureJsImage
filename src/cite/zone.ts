@@ -236,9 +236,10 @@ export function extentOf(
   while (last < lines.length - 1 && !stops(lines[last + 1], gapOf(last + 1), lines[last])) last++
   // Text below the last line of the drawing is no row.
   const isEnd = (i: number) => {
-    const [a, b, c] = [lines[i - 1], lines[i], lines[i + 1]]
-    if (!a || !b || a.cells.length < 2 || b.cells.length > 1 || (c && c.cells.length > 1))
-      return false
+    const [a, b, c, d] = [lines[i - 1], lines[i], lines[i + 1], lines[i + 2]]
+    // A name of two lines starts a row above its values.
+    const isRow = c && (c.cells.length > 1 || (d && d.cells.length > 1 && d.y < bottomOf(c)))
+    if (!a || !b || a.cells.length < 2 || b.cells.length > 1 || isRow) return false
     const row = { from: a.cells[0]?.x ?? 0, to: rightOf(a.cells.at(-1) ?? { x: 0, width: 0 }) }
     const wide = rules.across.filter((rule) => shared(rule, row) > 0.9 * (row.to - row.from))
     const below = Math.min(...wide.map((rule) => rule.at).filter((at) => at > middleY(b)))

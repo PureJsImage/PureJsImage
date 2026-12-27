@@ -1,4 +1,5 @@
 import { limitExceeded } from '../errors.ts'
+import { isRaised } from './cells.ts'
 import type { Placed } from './direction.ts'
 
 /** Words of a page that say what was looked for. */
@@ -454,17 +455,7 @@ const alone = (words: readonly Placed[], from: number, to: number) => {
 function raisedBehind(words: readonly Placed[], at: number) {
   const own = words[at]
   if (!own) return
-  return words.find(
-    (word) =>
-      word.turn === own.turn &&
-      word.height < 0.8 * own.height &&
-      word.x > own.x + 0.5 * own.width &&
-      word.x - own.x - own.width < 0.35 * own.height &&
-      word.y < own.y + 0.3 * own.height &&
-      word.y + word.height > own.y - 0.2 * own.height &&
-      word.y + word.height < own.y + 0.8 * own.height &&
-      /^\d{1,3}$/u.test(word.text),
-  )?.text
+  return words.find((word) => isRaised(word, own) && /^\d{1,3}$/u.test(word.text))?.text
 }
 
 /** The gap between two words of a line, where 1 is the height of a word. */

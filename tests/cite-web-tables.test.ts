@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cite } from '../src/cite/index.ts'
-import { rowsOfWords as rows, sheet, type Written } from './helpers/cite.ts'
+import { line, rowsOfWords as rows, sheet, type Written } from './helpers/cite.ts'
 
 /** The names of the row and of the column that `cite` gives for a value. */
 async function namesOf(file: Uint8Array, find: string) {
@@ -44,5 +44,62 @@ describe('tables as web pages and word processors print them', () => {
     const wide = ['Winter', 'Winter', 'Summer', 'Summer']
     for (const [i, inner] of ['Flow', 'Depth', 'Flow', 'Depth'].entries())
       expect(await namesOf(file, `1${i}`)).toEqual([['Well A'], [wide[i], inner]])
+  })
+
+  it('keeps the name of a group in one piece when it ends over the values', async () => {
+    const file = sheet([
+      ...rows([72, 130, 200], 700, [
+        ['Place', 'Cost', 'Depth'],
+        ['Reserve sites'],
+        ['Well A', '12', '31'],
+        ['Well B', '13', '32'],
+        ['Primary sites'],
+        ['Well A', '14', '33'],
+      ]),
+    ])
+    expect(await namesOf(file, '14')).toEqual([['Well A'], ['Cost']])
+    expect(await namesOf(file, '31')).toEqual([['Well A'], ['Depth']])
+  })
+
+  it('finds the headings above a group whose first name has two lines', async () => {
+    const file = sheet(
+      [
+        ...rows([72, 200, 280], 700, [['Place', 'Cost', 'Depth'], ['Reserve sites']]),
+        ['Upper', 72, 664],
+        ['weir', 72, 653],
+        ['12', 200, 658.5],
+        ['31', 280, 658.5],
+        ...rows([72, 200, 280], 632, [
+          ['Well B', '13', '32'],
+          ['Well C', '14', '33'],
+        ]),
+      ],
+      [691, 400].map((y) => line(66, y, 330, y)).join(' '),
+    )
+    expect(await namesOf(file, '31')).toEqual([['Upper weir'], ['Depth']])
+  })
+
+  it('reads a list of facts whose values have different forms', async () => {
+    const lists = [
+      [
+        ['Applicant', 'Blue Fan Ltd'],
+        ['Rated voltage', '115 V'],
+        ['Date of test', '9 May 2025'],
+      ],
+      [
+        ['Rated voltage', '230 V'],
+        ['Model', 'BF 17'],
+        ['Date of test', '12/01/2024'],
+      ],
+    ]
+    for (const list of lists) {
+      const file = sheet(rows([72, 200], 700, list))
+      for (const [row = '', value = ''] of list) {
+        const answer = await cite(file, { row })
+        const place = answer.citations[0]?.regions.find(({ role }) => role === 'place')
+        expect([answer.found, place?.text]).toEqual(['yes', value])
+        expect(await namesOf(file, value)).toEqual([[row], []])
+      }
+    }
   })
 })

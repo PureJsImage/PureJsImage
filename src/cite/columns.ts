@@ -34,7 +34,7 @@ export function columnsOf(
   rules: Rules,
   place: Area,
   zone: Span,
-  letters: number,
+  { letters, space }: Pick<Look, 'letters' | 'space'>,
 ): readonly Span[] {
   const y = middleY(place)
   const drawn = rules.down
@@ -58,9 +58,11 @@ export function columnsOf(
       let x = Math.max(0, Math.floor(words[0]?.x ?? 0))
       for (const [i, word] of words.entries()) {
         // A long name can nearly touch the number behind it. Such a gap counts when other rows have it.
+        // All letters of some fonts are as wide as each other, and so are their wide spaces.
         const next = words[i + 1]
         const right = rightOf(word)
-        const isGap = next && next.x - right >= 0.4 * word.height && isValue(next.text)
+        const isGap =
+          next && next.x - right >= Math.max(0.4, 1.5 * space) * word.height && isValue(next.text)
         const end = Math.min(cover.length, next && !isGap ? next.x : right)
         for (; x < end; x++) cover[x] = (cover[x] ?? 0) + 1
         if (next) x = Math.max(x, Math.floor(next.x))
@@ -74,10 +76,13 @@ export function columnsOf(
   // The names of a second table beside this one can start below each other in a gap of the values.
   const single = lines.filter((line) => !rows.some(({ cells }) => cells === line.cells))
   const starts = single.flatMap(({ cells }) => cells.slice(1).map(({ x }) => x))
+  // So can the values that hold for several rows, in the middle of them.
+  const ends = single.flatMap(({ cells }) => cells.slice(1).map(rightOf))
+  const isAlike = (all: readonly number[], x: number) =>
+    all.filter((one) => Math.abs(one - x) < 0.3 * letters).length > 1
   const known = cover.slice()
   const isBetween = (cell: Cell) =>
-    !cell.value &&
-    starts.filter((x) => Math.abs(x - cell.x) < 0.3 * letters).length > 1 &&
+    (isAlike(starts, cell.x) || (cell.value && isAlike(ends, rightOf(cell)))) &&
     !known.subarray(Math.max(0, Math.floor(cell.x)), Math.ceil(rightOf(cell))).some((x) => x > few)
   // Text above and below the table says nothing about its columns.
   const from = lines.findIndex(hasValues)
@@ -88,8 +93,11 @@ export function columnsOf(
           !rows.some((row) => row.cells === cells) &&
           cell.words.length < 7 &&
           (rightOf(cell) < start || isBetween(cell))
-        )
-          for (let x = Math.max(0, Math.floor(cell.x)); x < rightOf(cell); x++) cover[x] = few + 1
+        ) {
+          // The name of a group can end right before the first values.
+          const end = rightOf(cell) < start ? Math.min(rightOf(cell), start - 3) : rightOf(cell)
+          for (let x = Math.max(0, Math.floor(cell.x)); x < end; x++) cover[x] = few + 1
+        }
   // A vertical line always is a border. Between two of them there can be several columns.
   const edges = drawn.length > 2 ? [zone.from, ...drawn, zone.to] : [zone.from, zone.to]
   return edges.flatMap((start, i) => {
@@ -151,7 +159,7 @@ export function sides(block: readonly Line[], look: Look, zone: Span, place: Are
   // Text above and below runs over all of the tables.
   const top = block.findIndex(hasValues)
   const lines = block.slice(top, block.findLastIndex(hasValues) + 1)
-  const columns = columnsOf(lines, rules, place, zone, letters)
+  const columns = columnsOf(lines, rules, place, zone, look)
   if (columns.length < 4) return zone
   const all = columns.map((span) =>
     lines.flatMap(({ cells }) =>

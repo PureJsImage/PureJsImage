@@ -101,10 +101,19 @@ export function labelOf(
       if (own && names.some(({ text }) => /\p{L}{2}/u.test(text))) cells.push(own)
       break
     }
-    const name = namesIn(table, column, body).find(({ rows }) => rows.includes(index))
-    if (!name) continue
-    cells.push(name.cell)
-    several = name.rows.length > 1
+    const names = namesIn(table, column, body)
+    const name = names.find(({ rows }) => rows.includes(index))
+    if (name) {
+      cells.push(name.cell)
+      several = name.rows.length > 1
+      continue
+    }
+    // "Model | BF 17": a row whose value has no number, below rows with numbers.
+    const own = index < 0 && at >= body && table.cellIn(line, column)
+    const isPart = names.some(
+      ({ cell }) => own && cell.words.some((word) => own.words.includes(word)),
+    )
+    if (own && !isPart) cells.push(own)
   }
   return cells
 }

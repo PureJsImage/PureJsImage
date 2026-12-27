@@ -78,9 +78,40 @@ export const sameLine = (a: Area, b: Area) =>
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) >=
   0.5 * Math.min(a.height, b.height)
 
+/** Whether a small word stands higher right behind another one. */
+export const isRaised = (word: Placed, before: Placed, most = 0.8) =>
+  word.turn === before.turn &&
+  word.height < most * before.height &&
+  word.x > before.x + 0.5 * before.width &&
+  word.x - before.x - before.width < 0.35 * before.height &&
+  word.y < before.y + 0.3 * before.height &&
+  word.y + word.height > before.y - 0.2 * before.height &&
+  word.y + word.height < before.y + 0.8 * before.height
+
+/**
+ * The number of a footnote behind a name, as in "Weight (kg)" with a small 1. Web pages print it
+ * nearly as large as the letters. A small number behind "m" is an exponent.
+ */
+const isNote = (word: Placed, before: Placed) =>
+  isRaised(word, before, 0.9) && isMark(word) && /\p{L}{3}|\)$/u.test(before.text)
+const isMark = ({ text }: Placed) => /^[\d*\u2020\u2021\u00a7]{1,2}$/u.test(text)
+
+/** The text of a name without the numbers of its footnotes. */
+export const nameIn = ({ words, text }: Cell) => {
+  const own = words.filter((word, i) => !words[i - 1] || !isNote(word, words[i - 1] ?? word))
+  return own.length < words.length ? own.map((word) => word.text).join(' ') : text
+}
+
 /** Join words into cells, and cells into lines. A vertical line always separates. */
 export function linesOf(words: readonly Placed[], down: readonly Rule[]): readonly Line[] {
-  const sorted = [...words].sort((a, b) => middle(a) - middle(b) || a.x - b.x)
+  const notes = new Map<Placed, Placed>()
+  for (const word of words.filter(isMark)) {
+    const name = words.find((one) => isNote(word, one))
+    if (name) notes.set(word, name)
+  }
+  const sorted = words
+    .filter((word) => !notes.has(word))
+    .sort((a, b) => middle(a) - middle(b) || a.x - b.x)
   // Rows of words first. A row can hold the words of several columns.
   const rows: Placed[][] = []
   for (const word of sorted) {
@@ -91,6 +122,7 @@ export function linesOf(words: readonly Placed[], down: readonly Rule[]): readon
     if (row) row.push(word)
     else rows.push([word])
   }
+  for (const [note, name] of notes) rows.find((row) => row.includes(name))?.push(note)
   return rows
     .flatMap((row) => {
       row.sort((a, b) => a.x - b.x)
