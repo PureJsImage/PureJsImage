@@ -247,12 +247,12 @@ export const rowNumbers = (context: Context, table: EngineValue<Table>): EngineV
     // Then most pixels differ, and `compare` has its own words for that.
     if (context.block === 'compare' && result.columns.some(({ name }) => name === 'noise'))
       return new Finding('')
-    const wide = result.columns.some((column) => column.integers)
     const text = result.columns.flatMap(({ name, values, unit, integers }) => {
       const value = values[0] ?? Number.NaN
       if (name === 'different') return [`${percent(value)} of the pixels differ`]
       const full = integers?.[0] || value
-      const shown = wide || Number.isSafeInteger(value) ? String(full) : short(value)
+      // Six digits do for a mean. A whole number keeps all of its digits.
+      const shown = Number.isInteger(value) ? String(full) : short(value)
       return named[name] ? [`${named[name]} ${shown}${unit ? ` ${unit}` : ''}`] : []
     })
     return new Finding(text.join(', '))
