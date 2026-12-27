@@ -1,0 +1,45 @@
+src/cite/match.ts
+  s_d4ca00bc3d30aa::t_86ab7c9811f5bc 23-24,364,388-400
+src/cite/notes.ts
+  s_d4ca00bc3d30aa::t_9982dcd9c92321 29-30
+src/cli/text.ts
+  s_d4ca00bc3d30aa::t_188e9f5c23eda1 6,77-78,81-90,92-102
+src/pdf-pages/boxes.ts
+  s_d4ca00bc3d30aa::t_5daa57bfcd70d4 1-413
+src/pdf-pages/columns.ts
+  s_d4ca00bc3d30aa::t_3cf2dc103a2092 1,5,169,192
+src/pdf-pages/doubts.ts
+  s_d4ca00bc3d30aa::t_42396e187f3dc3 6-13,36
+src/pdf-pages/fields.ts
+  s_d4ca00bc3d30aa::t_ebd6a8628cdb55 142,152-153
+src/pdf-pages/form-rows.ts
+  s_d4ca00bc3d30aa::t_352d5f3d085295 1-239
+src/pdf-pages/index.ts
+  s_d4ca00bc3d30aa::t_87ff2434a5b9ff 162
+src/pdf-pages/paint-order.ts
+  s_d4ca00bc3d30aa::t_9116bcea0f2905 1,15-18
+src/pdf-pages/squares.ts
+  s_d4ca00bc3d30aa::t_5cf38637261bc7 1-152
+src/pdf-pages/text.ts
+  s_d4ca00bc3d30aa::t_a3391cec4cbad5 2,9-10,16,33-34,60,63,143,152,173,350-353,378,407-410,424-437,468
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_be1b61cd38d3db 4-5,554-555
+tests/check-boxes.test.ts
+  s_d4ca00bc3d30aa::t_66678a16d38638 1-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d17a8d51b0f17ffe9781b8c7a614511dd06c14fe",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
