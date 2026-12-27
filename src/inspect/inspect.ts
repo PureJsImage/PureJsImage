@@ -123,8 +123,9 @@ async function prepare(
     !/^(?:purejsimage\/)?(?:(?:geo|codecs)\/)?[a-z0-9-]{1,64}$/u.test(reader)
   )
     throw invalidInput('Set "reader" to a catalog reader ID')
+  const blob = typeof Blob === 'function' && input instanceof Blob
   const inferred =
-    input instanceof Blob && 'name' in input && typeof input.name === 'string'
+    blob && 'name' in input && typeof input.name === 'string'
       ? ('webkitRelativePath' in input &&
           typeof input.webkitRelativePath === 'string' &&
           input.webkitRelativePath) ||
@@ -135,7 +136,7 @@ async function prepare(
   const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
-  if (input instanceof Blob && !options.limits) state.blob = input
+  if (blob && !options.limits) state.blob = input
   const common = () => {
     const selected = state.selected
     const format = selected?.format ?? state.recognized?.name

@@ -72,11 +72,15 @@ function httpError(error: unknown, size?: number) {
   return invalidInput('Could not read the HTTP source. Check access or download the file first.')
 }
 
+function isUrl(input: ImageInput | URL): input is URL {
+  return typeof URL === 'function' && input instanceof URL
+}
+
 export async function inspectionInput<T extends InspectionOptions>(
   input: ImageInput | URL,
   options: T,
 ) {
-  if (!(input instanceof URL)) return { input, options }
+  if (!isUrl(input)) return { input, options }
   const remote = await httpInput(input, options)
   return remote.reader()
 }
