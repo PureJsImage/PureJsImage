@@ -57,19 +57,24 @@ const usage = {
   },
   text: {
     line: 'text FILE: read a PDF page as lines of text or words with pixel positions',
-    commands: ['text FILE|URL [--page N] [--json] [--fonts DIR|none] [--limits FILE]'],
-    examples: ['purejsimage text paper.pdf --page 3 --json'],
+    commands: [
+      'text FILE|URL [--page N] [--json] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
+    ],
+    examples: [
+      'purejsimage text paper.pdf --page 3 --json',
+      'purejsimage text scan.pdf --page 3 --words tesseract',
+    ],
     result:
-      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words prints only a note on stderr. A scan without text needs OCR.',
+      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words, such as a scan, prints only a note on stderr. --words tesseract reads its picture with that program, which you install, and a note says so. --words tesseract:deu takes another language. --hidden-words replace also reads pages whose invisible words are poor.',
   },
   cite: {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
     commands: [
-      'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--words tesseract] [--hidden-words replace] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
       'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
       'cite FILE|URL --point X,Y | --measure mean|minimum|maximum [--region X,Y,W,H] [--dataset N] [--at AXIS=N] [--component N]',
       'cite FILE|URL --measure REQUEST.json [--point X,Y] | --measure PROGRAM.json [--object LABEL --column NAME]',
-      'cite CITATION.json FILE|URL [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite CITATION.json FILE|URL [--words tesseract] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
     ],
     examples: [
       "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
@@ -78,7 +83,7 @@ const usage = {
       'purejsimage cite report-cite-23.4.json report.pdf',
     ],
     result:
-      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. --point and --measure cite a number with its unit: a stored sample, a statistic, a peak ratio or NDVI, or a number from the table of a program. With a citation, calculate the number again and print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
+      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A scan has no stored words to find, so use view and --region there. --words tesseract reads a scan, but it can misread a number. --point and --measure cite a number with its unit: a stored sample, a statistic, a peak ratio or NDVI, or a number from the table of a program. With a citation, calculate the number again and print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -153,7 +158,7 @@ const usage = {
     line: 'compare OLD NEW: what changed between two folders, PDF files or pictures',
     commands: [
       'compare OLD_FOLDER NEW_FOLDER [--sheet NEW.png] [--pictures FOLDER] [--all]',
-      'compare OLD.pdf NEW.pdf [--sheet NEW.png] [--pictures FOLDER] [--all]',
+      'compare OLD.pdf NEW.pdf [--words tesseract] [--hidden-words replace] [--sheet NEW.png] [--pictures FOLDER] [--all]',
       `compare BEFORE AFTER [--fonts DIR|none] [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
     ],
     examples: [
@@ -162,7 +167,7 @@ const usage = {
       'purejsimage compare before.png after.png --output difference.png',
     ],
     result:
-      'For two folders or PDF files, say for each picture whether it is same, edited, other, moved, mirrored, turned, new, gone or unclear, with the box of each change, and list the values and words that changed in a PDF. --pictures saves the changed parts, old and new. For two pictures, print the same verdict and then the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. A copy of another size is lined up. Use --align auto for a cropped or turned copy of the same size. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
+      'For two folders or PDF files, say for each picture whether it is same, edited, other, moved, mirrored, turned, new, gone or unclear, with the box of each change, and list the values and words that changed in a PDF. --words tesseract reads the words of scans. --pictures saves the changed parts, old and new. For two pictures, print the same verdict and then the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. A copy of another size is lined up. Use --align auto for a cropped or turned copy of the same size. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',

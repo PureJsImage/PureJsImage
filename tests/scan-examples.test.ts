@@ -93,10 +93,7 @@ it('asks a vision model for the words, and sends a picture that it takes as it i
 
   for (const end of ['max_tokens', 'refusal', 'schema_enforcement_failed'])
     await expect(
-      cite(scan, {
-        find: '23.4',
-        words: visionModel('no-key', async () => Response.json(reply(end))),
-      }),
+      visionModel('no-key', async () => Response.json(reply(end)))({ ...page, signal }),
     ).rejects.toThrow(`The model stopped early: ${end}.`)
 })
 
