@@ -38,21 +38,25 @@ export function areRows(look: Look, upper: Cell, lower: Cell, { label, area }: T
  * Whether two lines are one cell: they stand between the same two drawn lines, only one name stands
  * there, and no other column has words at both heights.
  */
-function isOneCell(look: Look, upper: Cell, lower: Cell, table: TableParts) {
+export function isOneCell(look: Look, upper: Cell, lower: Cell, table: TableParts) {
   const name = table.label.at(-1)
   if (!name) return false
   const [above, below] = [boxOf(look.rules, upper), boxOf(look.rules, lower)]
-  const { top, bottom } = above
-  if (!top || !bottom || top.at !== below.top?.at || bottom.at !== below.bottom?.at) return false
+  const { top } = above
+  // The last row of a page can have no line below it. Then the lines must stand close together.
+  const isOpen = !above.bottom && lower.y - bottomOf(upper) < 0.6 * lower.height
+  const end = above.bottom?.at ?? bottomOf(lower)
+  if (!top || top.at !== below.top?.at || (!isOpen && !above.bottom)) return false
+  if (above.bottom?.at !== below.bottom?.at) return false
   const isName = (cell: Cell) => cell.words.every((word) => name.words.includes(word))
   return (
     middleY(name) > top.at &&
-    middleY(name) < bottom.at &&
-    cellsBetween(look.lines, top.at, bottom.at).every(
+    middleY(name) < end &&
+    cellsBetween(look.lines, top.at, end).every(
       (cell) =>
         shared(spanOf(cell), spanOf(name)) <= 0 ||
         middleY(cell) < top.at ||
-        middleY(cell) > bottom.at ||
+        middleY(cell) > end ||
         isName(cell),
     ) &&
     !areRows(look, upper, lower, table)

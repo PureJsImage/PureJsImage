@@ -25,7 +25,9 @@ export const sameNames = 'another row has the same names'
 export const emptyName =
   'a name cell of this row is empty, and the name above it is taken for this row too'
 export const noGroup = 'a name cell of this row is empty, and no name stands above it'
+export const pageBefore = 'the name of its group can stand on the page before'
 export const noRow = 'no name of its row was found'
+export const otherRow = 'the cells of this row do not agree on its name'
 export const ofFigure = 'a caption says that this is a figure'
 const groupBeside = 'the name of the group stands beside its rows, and no line shows which ones'
 const numberInName = 'a number stands close behind the name'
@@ -34,6 +36,8 @@ const noName = 'the words beside the value are not taken for its name'
 
 /** Words that the names do not explain, or names that are a guess. One of these is enough for a note. */
 const strong = new Set([
+  pageBefore,
+  otherRow,
   firstRow,
   noHeading,
   wideHeading,

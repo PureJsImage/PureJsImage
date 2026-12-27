@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { isBar } from './bars.ts'
-import { bottomOf, median, middleX, middleY, rightOf, type Span } from './boxes.ts'
+import { bottomOf, middleX, middleY, ranked, rightOf, type Span } from './boxes.ts'
 import { type Cell, type Line, sameLine } from './cells.ts'
 import { remembered } from './once.ts'
 import type { Rule } from './rules.ts'
@@ -102,7 +102,8 @@ function withFirstRow(look: Look, across: readonly Rule[]): readonly Rule[] {
  */
 function withGroups(look: Look, across: readonly Rule[]): readonly Rule[] {
   const heights = across.slice(1).map((rule, i) => rule.at - (across[i]?.at ?? 0))
-  const height = median(heights) ?? 0
+  // Rows with two lines and the headings are higher than the other ones.
+  const height = ranked(heights, 0.3) ?? 0
   return across.flatMap((rule, i) => {
     const next = across[i + 1]
     if (!next || next.at - rule.at < 1.7 * height) return [rule]

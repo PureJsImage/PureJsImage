@@ -16,10 +16,10 @@ import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
 import { highCell, isParted, levelIn } from './high-cells.ts'
 import { isDrawn } from './ink.ts'
-import { areRows, joined, keyOf, namesOf } from './name-ties.ts'
+import { areRows, isOneCell, joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
-import { besideHeading, noRow, ofFigure, sameNames, someGroups } from './support.ts'
+import { besideHeading, noRow, ofFigure, otherRow, sameNames, someGroups } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { isCaption, isFigure } from './title.ts'
 import { boxOf } from './zone.ts'
@@ -261,7 +261,10 @@ function itemsOf(look: Look): readonly Item[] {
     return [{ cell, table: { ...table, headings }, empty: false as const }]
   })
   const isLine = lineOfHeadings(reads.flatMap(({ table }) => table.headings))
-  const inside = reads.filter(({ table }) => table.label.length || !table.headings.some(isLine))
+  const inside = withNextLines(
+    look,
+    withGroups(reads.filter(({ table }) => table.label.length || !table.headings.some(isLine))),
+  )
   // The names of two rows are two cells, although they can stand as close as the lines of one.
   const labels = new Map(
     inside.flatMap(({ table }) =>
@@ -279,6 +282,49 @@ function itemsOf(look: Look): readonly Item[] {
       const words = box && grid.cell(box)?.words
       return { ...one, box: words && words.length <= one.cell.words.length ? box : undefined }
     })
+}
+
+const placeOf = (cells: readonly Cell[]) =>
+  cells.flatMap(({ words }) => words.map(({ x, y }) => `${x} ${y}`)).join()
+
+/**
+ * One way of reading can take the name of a group for the first line of a name, and another one
+ * finds both. Then all cells with these words have the group and the name.
+ */
+function withGroups<T extends { readonly table: TableParts }>(items: readonly T[]): readonly T[] {
+  const known = new Map(
+    items.flatMap(({ table }) =>
+      table.context && table.label.length
+        ? [[placeOf([table.context, ...table.label]), table] as const]
+        : [],
+    ),
+  )
+  return items.map((item) => {
+    const found = item.table.context ? undefined : known.get(placeOf(item.table.label))
+    return found
+      ? { ...item, table: { ...item.table, label: found.label, context: found.context } }
+      : item
+  })
+}
+
+/** The next line of a cell has the name of the first one, which no words stand beside. */
+function withNextLines<T extends { readonly cell: Cell; readonly table: TableParts }>(
+  look: Look,
+  items: readonly T[],
+): readonly T[] {
+  const columns = Map.groupBy(items, ({ table }) => keyOf(table.headings))
+  return items.map((item) => {
+    const { cell, table } = item
+    if (table.label.length || !table.headings.length) return item
+    const upper = columns
+      .get(keyOf(table.headings))
+      ?.findLast((one) => bottomOf(one.cell) <= cell.y + 1 && one !== item)
+    return upper?.table.label.length &&
+      cell.y - bottomOf(upper.cell) < cell.height &&
+      isOneCell(look, upper.cell, cell, upper.table)
+      ? { ...item, table: { ...table, label: upper.table.label, context: upper.table.context } }
+      : item
+  })
 }
 
 /** The cells of each table. They have a name or a heading in common, or stand among each other. */
@@ -597,12 +643,27 @@ function linesOf(
   return lines.sort((a, b) => middleOf(a.span) - middleOf(b.span))
 }
 
+/** Whether two readings of the names of a row say the same, or one has more of them. */
+function doAgree(a: Names, b: Names) {
+  const [less, more] = a.length < b.length ? [a, b] : [b, a]
+  const words = new Set(more.map(firstOf))
+  return less.every((name) => words.has(firstOf(name)))
+}
+
 /** The names that most cells of a row have, and the longest of them when they are equally many. */
-const namesIn = ({ labels }: Line) =>
-  usual(
-    labels.toSorted((a, b) => b.length - a.length),
-    keyOf,
-  ) ?? []
+function namesIn({ labels, items }: Line): Names {
+  const most = (some: readonly Names[]) =>
+    usual(
+      some.toSorted((a, b) => b.length - a.length),
+      keyOf,
+    ) ?? []
+  const names = most(labels)
+  if (labels.every((label) => doAgree(label, names))) return names
+  // Two ways of reading found other names. The one with fewer doubts is the better one.
+  const open = items.map(({ table }) => (table.label.length ? table.doubts.length : Infinity))
+  const least = Math.min(...open)
+  return most(items.flatMap(({ table }, i) => (open[i] === least ? [table.label] : [])))
+}
 
 /**
  * Lines go around all cells of a drawn table. When only some rows have a background, its seams are no
@@ -750,6 +811,32 @@ function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
   })
 }
 
+/** A row without values has only its names. The columns of names of the other rows say which these are. */
+function withNameColumns(rows: readonly Row[]): readonly Row[] {
+  const cells = Map.groupBy(
+    rows.flatMap(({ values }) => values.filter(({ empty }) => !empty)),
+    ({ column }) => column,
+  )
+  const areNames = (column: number) => {
+    const own = cells.get(column) ?? []
+    return own.length > 3 && own.filter(({ isName }) => isName).length > 0.8 * own.length
+  }
+  return rows.map((row) => {
+    const filled = row.values.filter(({ empty }) => !empty)
+    const [only] = filled
+    if (!only || filled.length > 1 || only.isName || !row.names.length || !areNames(only.column))
+      return row
+    if (row.names.some((name) => rightOf(name) > only.cell.x)) return row
+    const names = [...row.names, only.cell]
+    const values = row.values.map((value) => ({
+      ...value,
+      isName: value === only || value.isName,
+      table: { ...value.table, label: names },
+    }))
+    return { ...row, names, values }
+  })
+}
+
 function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   const grid = Grid.of(look)
   const striped = isStriped(grid, read)
@@ -870,6 +957,7 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
       if (here.length)
         return here.map((item) => {
           const isOwn = line.items.includes(item)
+          const isOther = isOwn && !!own.length && !doAgree(item.table.label, own)
           const under = wide.get(item) ?? []
           const over = coveredBy.get(item) ?? []
           const sure = high.get(item)?.sure ?? true
@@ -879,6 +967,7 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
               ...item.table,
               label: isOwn && item.table.label.length ? item.table.label : own,
               headings: under.length > 1 ? column.heading : item.table.headings,
+              doubts: isOther ? [...item.table.doubts, otherRow] : item.table.doubts,
             },
             empty: false,
             column: index,
@@ -916,7 +1005,9 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
     (cell) => keyOf([cell]),
   )
   const rows = withDoubts(
-    made.filter(({ names, values }) => values.some(says) || (names.length && values.length)),
+    withNameColumns(made).filter(
+      ({ names, values }) => values.some(says) || (names.length && values.length),
+    ),
     isInFigure(look, area, title),
   )
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
