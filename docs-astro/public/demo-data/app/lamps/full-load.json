@@ -62,12 +62,8 @@
       }
     }
   ],
-  "row": [
-    "Full load"
-  ],
-  "heading": [
-    "Reading"
-  ],
+  "row": "Full load",
+  "heading": "Reading",
   "value": {
     "kind": "words",
     "value": 11.6,

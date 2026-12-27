@@ -74,6 +74,10 @@ describe('purejsimage cite', () => {
     })
     const citation = at('high.json')
     expect(await citeCommand([citation, at('fans.pdf')], signal)).toMatchObject({ same: 'yes' })
+    expect(JSON.parse(await readFile(citation, 'utf8'))).toMatchObject({
+      row: 'High',
+      heading: 'power',
+    })
     // The same names stand beside another value.
     expect(await citeCommand([citation, at('later.pdf')], signal)).toMatchObject({ same: 'no' })
     const several = await citeCommand([at('fans.pdf'), '--heading', 'power', ...output], signal)

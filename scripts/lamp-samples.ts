@@ -148,7 +148,8 @@ async function run() {
   const work = await mkdtemp(join(tmpdir(), 'lamps-'))
   try {
     await cp(folder, work, { recursive: true })
-    await rm(join(work, 'result'), { recursive: true, force: true })
+    for (const old of ['result', 'full-load.png', 'full-load.json'])
+      await rm(join(work, old), { recursive: true, force: true })
     const cli = resolve('src/analysis/measurements/cli.ts')
     const printed = (name: keyof typeof commands) => {
       const args = (commands[name].match(/'[^']*'|\S+/gu) ?? []).map((word) =>
