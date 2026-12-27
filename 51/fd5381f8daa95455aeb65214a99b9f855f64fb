@@ -1,0 +1,21 @@
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_4c31672830d16d 401-403
+tests/pdf-stripes.test.ts
+  s_d4ca00bc3d30aa::t_4ae7bf24e3eb8c 58-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51fd5381f8daa95455aeb65214a99b9f855f64fb",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
