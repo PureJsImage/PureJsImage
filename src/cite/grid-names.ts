@@ -124,15 +124,17 @@ export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: read
   if (!first || !value) return
   if (!isWords(textsOf(name)) || !isWords(textsOf(first)) || !isNumbers(textsOf(value))) return
   // With headings the same ones come again, as in "Name | Price | Name | Price".
+  if (!heads.length) return name
+  const over = textOver(grid, heads, name)
+  return over && over === textOver(grid, heads, first) ? name : undefined
+}
+
+/** The text of the lowest heading over a cell of the table. */
+function textOver(grid: Grid, heads: readonly Box[], box: Box) {
   const [head] = heads.toReversed()
-  if (!head) return name
-  const x = (box: Box) => (box.left + box.right) / 2
-  const over = rowOf(grid, head)
-  const textOver = (box: Box) => {
-    const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
-    return found && grid.cell(found)?.text
-  }
-  return textOver(name) && textOver(name) === textOver(first) ? name : undefined
+  const x = (box.left + box.right) / 2
+  const found = head && rowOf(grid, head).find(({ left, right }) => x > left && x < right)
+  return found && grid.cell(found)?.text
 }
 
 /** Whether a cell is a name or a description, and no measured value. */
@@ -174,7 +176,16 @@ export function labelsOf(
   )
   // Numbers below the same wide heading as the value stand beside it and name nothing.
   const wide = heads.find((head) => head.right - head.left > own.right - own.left + grid.near)
-  const isBeside = (box: Box) => !!wide && box.left > wide.left - grid.near
+  const kindOver = (box: Box) => textOver(grid, heads, box)?.replace(/\d+/gu, '').trim()
+  const kind = kindOver(own)
+  // So do those below "Unit 1" and "Unit 2", or below the same heading, unless words stand between
+  // them: those name the second half of a table.
+  const isBeside = (box: Box) =>
+    (!!wide && box.left > wide.left - grid.near) ||
+    (!!kind &&
+      /\p{L}/u.test(kind) &&
+      kindOver(box) === kind &&
+      rest.slice(rest.indexOf(box) + 1).every((one) => !/\p{L}{2}/u.test(textIn(grid, one))))
   // The words of "50 | 32 | Keyboard" name the row, and not its number.
   const hasLetters = (box: Box) =>
     /^\P{N}*\p{L}{2}|^\d[\d.,]* ?(?:to|[-–]) ?[\d.,]+$/u.test(textIn(grid, box))

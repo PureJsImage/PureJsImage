@@ -1,5 +1,6 @@
 import { hasNumber, isYear } from './cells.ts'
 import { type Box, type Grid, rowOf, widthOf as width } from './drawn.ts'
+import { saysNothing } from './names-notes.ts'
 
 /** Rows on each side of a cell that show how thick the letters of a row are here. */
 const nearRows = 8
@@ -17,6 +18,7 @@ const mostHeading = 14
 
 /** Whether a text has a number of its own. "CH1" has none. */
 const holdsNumber = (text: string) => /(?:^|\s)[<>≤≥~±+−-]?\d/u.test(text)
+const withoutNumber = (text: string) => text.replace(/\d+/gu, '')
 const isWhole = (text: string) => /^\d{1,3}$/u.test(text)
 
 /** The headings among the cells above a cell. */
@@ -71,6 +73,11 @@ export function headsOf(
     const cell = grid.cell(box)
     return !!cell && hasNumber(cell)
   }
+  /** A remark such as "@ 5 V" can have more ink than the rows around, and a number stands beside it. */
+  const isBesideNumber = (box: Box) =>
+    rowOf(grid, box)
+      .slice(1)
+      .some((one) => one !== box && isValue(one) && !hasLetters(one) && /\d/u.test(textOf(one)))
   const columns = rowOf(grid, top)
   const depth = depthOf(grid, top, columns)
   /** A wide heading stands over the headings of its columns. */
@@ -85,7 +92,7 @@ export function headsOf(
     (!isValue(box) &&
       (shaded
         ? grid.isShaded(box, own) && !grid.isShaded(box, top)
-        : isBolder(box) && (box === top || !isPhrase(box))))
+        : isBolder(box) && (box === top || !(isPhrase(box) || isBesideNumber(box)))))
   let from = column.findIndex(isHead)
   const wide = column.findIndex((box) => isOver(box, own))
   if (from > wide + 1 && wide >= 0 && isOver(column[from], own)) {
@@ -123,14 +130,20 @@ export function headsOf(
   }
   // Nothing marks a first row of words, unless numbers stand below one of them.
   const last = boxes.at(-1) ?? top
+  /** "Unit 1 | Unit 2" are names, although they have a number. */
+  const isCountedName = (text: string, all: readonly string[]) =>
+    /^\p{L}{2}/u.test(text) &&
+    all.some((other) => other !== text && withoutNumber(other) === withoutNumber(text))
+  const lowest = rowOf(grid, last).map(textOf)
   const isNamed = (box: Box) => {
     const [name, ...others] = [box, ...grid.walk(box, 'down', (box.left + box.right) / 2)].map(
       textOf,
     )
-    const texts = others.filter((text) => text)
+    // A dash or "not measured" can stand in a column of numbers.
+    const texts = others.filter((text) => text && !saysNothing(text))
     return (
       !!name &&
-      !holdsNumber(name) &&
+      (!holdsNumber(name) || isCountedName(name, lowest)) &&
       texts.length > 1 &&
       texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
     )
@@ -139,13 +152,18 @@ export function headsOf(
   const [name, ...others] = rowOf(grid, last)
   const isOpen =
     !!name && !grid.cell(name) && others.every((box) => grid.cell(box) && !isValue(box))
-  if (!isOpen && (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed))) return none
+  const isData = holdsNumber(textOf(last)) && !isCountedName(textOf(last), lowest)
+  if (!isOpen && (isData || !rowOf(grid, last).some(isNamed))) return none
   const row = columns.flatMap((box) => grid.cell(box) ?? [])
   if (row.some(({ words }) => words.length > mostHeading)) return { ...none, missing: true }
   // Names of columns over a cell with a number are headings.
+  const texts = row.map(({ text }) => text)
   const plain =
     /\d/u.test(textOf(own)) &&
-    row.every(({ value, text }) => isYear(text) || (!value && !/\d/u.test(text)))
+    row.every(
+      ({ value, text }) =>
+        isYear(text) || (!value && (!/\d/u.test(text) || isCountedName(text, texts))),
+    )
   return { boxes, missing: false, guess: !plain || others.length < 2 }
 }
 
