@@ -70,6 +70,12 @@ describe('check boxes that are drawings', () => {
     expect(fail).toMatchObject({ found: 'yes' })
     expect(fail.citations[0]?.notes).toContain(said)
     expect((await cite(report, { find: 'Pass' })).citations[0]?.notes).not.toContain(said)
+    // A line that `text` printed is found again.
+    const line = await cite(report, { find: '[x] Pass [ ] Fail' })
+    expect(line).toMatchObject({ found: 'yes' })
+    // The question can leave the boxes out.
+    const both = await cite(report, { find: 'Pass Fail' })
+    expect(both.citations[0]?.notes).toContain(said)
     const job = { values: { a: { ask: [{ find: 'Fail' }] }, b: { ask: [{ find: 'Pass' }] } } }
     for await (const { lines } of collect([{ name: 'a.pdf', input: report }], job))
       expect(lines).toMatchObject([
