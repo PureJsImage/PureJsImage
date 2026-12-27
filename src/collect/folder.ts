@@ -12,7 +12,7 @@ import { lock } from '../copies/lock.ts'
 import { invalidInput } from '../errors.ts'
 import { compareNames, type SkippedInput } from '../inspect/collection.ts'
 import { nodeInput } from '../view/node.ts'
-import { Folder, isInside, keyOf, type SavedLine, sourcesOf } from './disk.ts'
+import { Folder, hashOf, keyOf, type SavedLine, sourcesOf } from './disk.ts'
 import { answersOf, reasonOf } from './file.ts'
 import type { CheckedJob } from './job.ts'
 import {
@@ -24,7 +24,7 @@ import {
   reportStart,
   section,
 } from './report.ts'
-import { tableHead, tableLines } from './table.ts'
+import { type Saved, tableHead, tableLines } from './table.ts'
 import type { Answer, CollectOptions, FileAnswers, State } from './types.ts'
 
 export interface FolderOptions extends CollectOptions {
@@ -93,15 +93,14 @@ async function saveEvidence(
   counts.set(name, count)
   const place = `${file}/${name}${count > 1 || item !== undefined ? `.${count}` : ''}`
   const citation = `citations/${place}.json`
-  await folder.save(
-    citation,
-    `${JSON.stringify(citations.length === 1 ? citations[0] : citations, null, 2)}\n`,
-  )
-  if (!picture) return { saved: { citation } }
+  const json = `${JSON.stringify(citations.length === 1 ? citations[0] : citations, null, 2)}\n`
+  await folder.save(citation, json)
+  const saved = { citation, citationSha256: hashOf(json) }
+  if (!picture) return { saved }
   const path = `pictures/${place}.${picture.mimeType === 'image/png' ? 'png' : 'jpg'}`
   await folder.save(path, picture.bytes)
   const { width, height } = picture
-  return { saved: { citation, picture: path, width, height } }
+  return { saved: { ...saved, picture: path, pictureSha256: hashOf(picture.bytes), width, height } }
 }
 
 const reasons: Readonly<Record<Exclude<SkippedInput['reason'], 'hidden'>, string>> = {
@@ -120,22 +119,22 @@ async function writeTables(
 ) {
   const counts = { yes: 0, look: 0, unclear: 0, no: 0, failed: 0 }
   let outside = 0
-  const each = async (use: (lines: readonly SavedLine[]) => Promise<unknown>) => {
+  const each = async (use: (lines: readonly SavedLine[], source?: string) => Promise<unknown>) => {
     for (const name of names) {
       throwIfAborted(signal)
       const done = await folder.done(name)
       if (!done) throw invalidInput(`The record of ${quoted(name)} is gone. Start again.`)
-      await use(done.lines)
+      await use(done.lines, done.sha256)
     }
   }
   await folder.write('table.csv', async (write) => {
     await write(tableHead)
-    await each(async (lines) => {
+    await each(async (lines, source) => {
       for (const line of lines) {
         counts[line.state]++
         if (line.within === 'no') outside++
       }
-      await write(tableLines(lines))
+      await write(tableLines(lines, source))
     })
   })
   await folder.write('report.html', async (write) => {
@@ -183,12 +182,10 @@ export async function collectFolder(
     const key = keyOf(checked.job)
     const isSame = await folder.start(head, checked.job, sources)
     // What could not be a file of the run has a line too.
-    const others = skipped.flatMap(({ path, reason }): SavedLine[] =>
-      reason === 'hidden' ? [] : [{ file: path, state: 'failed', notes: [reasons[reason]] }],
+    const others = new Map(
+      skipped.filter((one) => one.reason !== 'hidden').map((one) => [one.path, one.reason]),
     )
-    const names = [...files.map(({ name }) => name), ...others.map(({ file }) => file)].sort(
-      compareNames,
-    )
+    const names = [...files.map(({ name }) => name), ...others.keys()].sort(compareNames)
     const known = new Set(names)
     let [kept, removed] = [0, 0]
     for (const name of await folder.finished(signal)) {
@@ -196,9 +193,15 @@ export async function collectFolder(
       await folder.forget(name)
       removed++
     }
-    for (const line of others) {
-      await folder.forget(line.file)
-      await folder.finish({ job: key, file: line.file, lines: [line] })
+    for (const [file, reason] of others) {
+      if (reason === 'hidden') continue
+      await folder.forget(file)
+      await folder.finish({
+        job: key,
+        file,
+        skipped: reason,
+        lines: [{ file, state: 'failed', notes: [reasons[reason]] }],
+      })
     }
     let slowest: Collected['slowest']
     for (const [i, { name, path }] of files.entries()) {
@@ -215,7 +218,9 @@ export async function collectFolder(
         await folder.forget(name)
         const start = performance.now()
         const answers = await answersOf({ name, host: nodeInput(path) }, checked, options)
-        await saveFile(folder, key, answers)
+        // A broken PDF can fail before it has an identity. Its bytes still count.
+        const sha256 = answers.sha256 ?? (await hashFile(path, signal).catch(() => undefined))
+        await saveFile(folder, key, sha256 ? { ...answers, sha256 } : answers)
         const seconds = Math.round(performance.now() - start) / 1000
         if (seconds > (slowest?.seconds ?? -1)) slowest = { file: name, seconds }
       }
@@ -267,17 +272,17 @@ export interface Checked {
 type Reading = Pick<CollectOptions, 'signal' | 'limits' | 'fonts'>
 type Same = Pick<ReopenedCitation, 'same' | 'reason'>
 
-/** Every citation in a file of a result. */
-async function citationsIn(folder: Folder, name: string): Promise<readonly unknown[]> {
-  const value = await folder.json(name)
-  return Array.isArray(value) ? value : [value]
+/** Check the same bytes that are opened below. */
+async function citationsIn(folder: Folder, saved: Saved): Promise<readonly unknown[]> {
+  const value = await folder.json(saved.citation, saved.citationSha256)
+  return value === undefined ? [] : Array.isArray(value) ? value : [value]
 }
 
 /** Look at the citations of one file, which is opened once. */
 async function reopened(
   folder: Folder,
   path: string,
-  places: readonly string[],
+  places: readonly Saved[],
   options: Reading,
   add: (citation: string, answer: Same) => void,
 ) {
@@ -291,17 +296,38 @@ async function reopened(
       ? await openPaper(file, options)
       : { identity: await identify(file, options.signal) }
     try {
-      for (const place of places)
-        for (const citation of await citationsIn(folder, place)) {
+      for (const saved of places) {
+        const place = saved.citation
+        const citations = await citationsIn(folder, saved)
+        if (!citations.length) {
+          add(place, {
+            same: 'no',
+            reason: 'The citation is missing, empty or changed. Run the job again in a new folder.',
+          })
+          continue
+        }
+        if (
+          saved.picture &&
+          saved.pictureSha256 !==
+            (await hashFile(folder.at(saved.picture), options.signal).catch(() => undefined))
+        ) {
+          add(place, {
+            same: 'no',
+            reason: `The picture ${quoted(saved.picture)} is missing or changed. Run the job again in a new folder.`,
+          })
+          continue
+        }
+        for (const citation of citations) {
           const answer = await reopenIn(citation, () => file, options, known).catch(failed)
           add(place, answer)
         }
+      }
     } finally {
       if ('paper' in known) known.paper.close()
     }
   } catch (error) {
     const answer = failed(error)
-    for (const place of places) add(place, answer)
+    for (const place of places) add(place.citation, answer)
   }
 }
 
@@ -321,31 +347,34 @@ export async function checkFolder(
   const at = input ?? (head.files === undefined ? undefined : folder.at(head.files))
   if (at === undefined)
     throw invalidInput('This result does not say where its files are. Name their folder too.')
-  const { files } = await sourcesOf([at], output, signal ? { signal } : {})
+  const { files, skipped } = await sourcesOf([at], output, signal ? { signal } : {})
+  const missing = new Map(skipped.map((one) => [one.path, one.reason]))
   const paths = new Map(files.map(({ name, path }) => [name, path]))
   const same = { yes: 0, unclear: 0, no: 0 }
   const open: Checked['open'][number][] = []
   const [gone, changed]: [string[], string[]] = [[], []]
   const known = new Set<string>()
   const table = createHash('sha256').update(tableHead)
+  const job = keyOf(head.job)
   for (const name of await folder.finished(signal)) {
     throwIfAborted(signal)
     const done = await folder.done(name)
     if (!done) continue
     known.add(name)
-    table.update(tableLines(done.lines))
+    table.update(tableLines(done.lines, done.sha256))
     const path = paths.get(name)
     if (path === undefined) {
-      // A link or a folder in a run has no bytes, and is not missed.
-      if (done.sha256 !== undefined) gone.push(name)
+      if (!missing.has(name)) gone.push(name)
+      else if (done.skipped !== missing.get(name) || done.job !== job) changed.push(name)
       continue
     }
-    // A file that failed has no bytes to compare.
-    if (done.sha256 === undefined) continue
-    if (done.sha256 !== (await hashFile(path, signal).catch(() => undefined))) changed.push(name)
-    const places = done.lines.flatMap(({ saved }) =>
-      isInside(saved?.citation) && saved.citation.startsWith('citations/') ? [saved.citation] : [],
+    if (
+      done.job !== job ||
+      !done.sha256 ||
+      done.sha256 !== (await hashFile(path, signal).catch(() => undefined))
     )
+      changed.push(name)
+    const places = done.lines.flatMap(({ saved }) => saved ?? [])
     if (places.length)
       await reopened(folder, path, places, options, (citation, answer) => {
         same[answer.same]++

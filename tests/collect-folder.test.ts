@@ -212,3 +212,88 @@ describe('the table', () => {
     expect(cells(1)?.[0]).toBe("'-2+3|cmd")
   })
 })
+
+describe('the evidence of each line', () => {
+  const small = {
+    values: {
+      a: { row: 'Output power', heading: 'Measured' },
+      b: { row: 'Output power', heading: 'Limit' },
+    },
+  }
+  const saved = 'saved'
+  beforeAll(async () => {
+    const source = out('samples')
+    await mkdir(source)
+    await writeFile(join(source, 'a.pdf'), page('41.5', 'PX-7'))
+    await writeFile(join(source, 'broken.pdf'), '%PDF-1.7\n')
+    await symlink('a.pdf', join(source, 'link.pdf'))
+    await collectFolder(source, out(saved), small)
+    expect(await checkFolder(out(saved))).toMatchObject({
+      same: { yes: 2 },
+      table: true,
+      changed: [],
+    })
+  })
+  it.each([
+    ['another citation', 'citations', 'json'],
+    ['another picture', 'pictures', 'png'],
+    ['an empty citation', 'citations', 'json'],
+  ])('reports %s even though the source is unchanged', async (change, kind, extension) => {
+    const path = join(out(saved), kind, 'a.pdf')
+    const file = join(path, `a.${extension}`)
+    const original = await readFile(file)
+    try {
+      await writeFile(
+        file,
+        change.startsWith('an empty') ? '[]' : await readFile(join(path, `b.${extension}`)),
+      )
+      expect(await checkFolder(out(saved))).toMatchObject({
+        same: { yes: 1, no: 1 },
+        open: [{ citation: 'citations/a.pdf/a.json', same: 'no' }],
+      })
+    } finally {
+      await writeFile(file, original)
+    }
+  })
+  it.each(['broken.pdf', 'link.pdf'])('reports a regular file in place of %s', async (name) => {
+    const file = join(out('samples'), name)
+    await rename(file, out(name))
+    try {
+      await writeFile(file, page('41', 'new'))
+      expect((await checkFolder(out(saved))).changed).toEqual([name])
+    } finally {
+      await rename(out(name), file)
+    }
+  })
+  it('keeps an interrupted first write apart from a foreign partial file', async () => {
+    const foreign = out('foreign')
+    await mkdir(foreign)
+    await writeFile(join(foreign, 'job.json.part'), '{')
+    const source = join(out('samples'), 'a.pdf')
+    await expect(collectFolder(source, foreign, small)).rejects.toThrow(/holds other files/u)
+    expect(await readFile(join(foreign, 'job.json.part'), 'utf8')).toBe('{')
+    const part = out('.interrupted.job.json.part')
+    await writeFile(part, '{')
+    await mkdir(out('retry'))
+    expect((await collectFolder(source, out('retry'), small)).found.yes).toBe(2)
+    expect(await readFile(part, 'utf8')).toBe('{')
+  })
+  it.skipIf(process.platform === 'win32')(
+    'keeps two unusable names and a real file with the placeholder name apart',
+    async () => {
+      const dir = out('odd')
+      await mkdir(dir)
+      for (const name of ['one:1', 'two:2', '[invalid name 1]'])
+        await writeFile(join(dir, name), '')
+      const result = out('odd-result')
+      expect((await collectFolder(dir, result, small)).files).toBe(3)
+      expect(await readdir(join(result, 'done'))).toHaveLength(3)
+      expect(await checkFolder(result)).toMatchObject({
+        table: true,
+        changed: [],
+        added: [],
+        gone: [],
+      })
+    },
+  )
+})

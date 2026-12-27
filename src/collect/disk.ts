@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import type { AbortOptions } from '../abort.ts'
@@ -67,11 +67,21 @@ export async function sourcesOf(
         files.set(prefix + name, { name: prefix + name, path: input.path })
     skipped.push(...found.skipped.map((one) => ({ ...one, path: prefix + one.path })))
   }
+  // The directory reader hides nonportable names behind the same text.
+  const used = new Set([...files.keys(), ...skipped.map((one) => one.path)])
+  let next = 0
+  const distinct = skipped.map((one) => {
+    if (one.reason !== 'invalid-name') return one
+    let path: string
+    do path = `[invalid name ${++next}]`
+    while (used.has(path))
+    return { ...one, path }
+  })
   return {
     base,
     whole: paths.length === 1 && isFolder[0] === true,
     files: [...files.values()].sort((a, b) => compareNames(a.name, b.name)),
-    skipped,
+    skipped: distinct,
   }
 }
 
@@ -85,11 +95,12 @@ export interface Done {
   readonly file: string
   readonly bytes?: number
   readonly sha256?: string
+  readonly skipped?: SkippedInput['reason']
   readonly lines: readonly SavedLine[]
 }
 /** `job.json` of a result. */
 export interface Head {
-  readonly collected: 1
+  readonly collected: 2
   readonly madeBy: string
   /** Where the files are, from the folder of the result. Left out when they are far away. */
   readonly files?: string
@@ -108,7 +119,17 @@ const isLine = (value: unknown): value is SavedLine =>
   typeof value.file === 'string' &&
   Array.isArray(value.notes) &&
   value.notes.every((note) => typeof note === 'string') &&
-  (value.saved === undefined || isRecord(value.saved))
+  (value.saved === undefined
+    ? value.state !== 'yes' && value.state !== 'look'
+    : isRecord(value.saved) &&
+      isInside(value.saved.citation) &&
+      value.saved.citation.startsWith('citations/') &&
+      typeof value.saved.citationSha256 === 'string' &&
+      (value.saved.picture === undefined
+        ? value.saved.pictureSha256 === undefined
+        : isInside(value.saved.picture) &&
+          value.saved.picture.startsWith('pictures/') &&
+          typeof value.saved.pictureSha256 === 'string'))
 /** Whether a name stays inside a folder. The files of a result can come from anyone. */
 export function isInside(name: unknown): name is string {
   try {
@@ -122,10 +143,11 @@ const isDone = (value: unknown): value is Done =>
   typeof value.job === 'string' &&
   isInside(value.file) &&
   Array.isArray(value.lines) &&
-  value.lines.every(isLine)
+  value.lines.length > 0 &&
+  value.lines.every((line) => isLine(line) && line.file === value.file)
 const isHead = (value: unknown): value is Head =>
   isRecord(value) &&
-  value.collected === 1 &&
+  value.collected === 2 &&
   typeof value.madeBy === 'string' &&
   typeof value.whole === 'boolean' &&
   (value.files === undefined || typeof value.files === 'string') &&
@@ -171,9 +193,10 @@ export class Folder {
     }
   }
 
-  async json(name: string): Promise<unknown> {
-    const text = await readFile(this.at(name), 'utf8').catch(() => undefined)
-    if (text === undefined) return
+  async json(name: string, expected?: string): Promise<unknown> {
+    const data = await readFile(this.at(name)).catch(() => undefined)
+    if (!data || (expected !== undefined && hashOf(data) !== expected)) return
+    const text = data.toString('utf8')
     try {
       return JSON.parse(text)
     } catch {
@@ -183,6 +206,8 @@ export class Folder {
 
   async head(): Promise<Head | undefined> {
     const value = await this.json('job.json')
+    if (isRecord(value) && value.collected === 1)
+      throw invalidInput('This result has no hashes for its evidence. Run the job in a new folder.')
     return isHead(value) ? value : undefined
   }
 
@@ -194,8 +219,23 @@ export class Folder {
       for (const name of ['table.csv', 'report.html', 'done', 'citations', 'pictures'])
         await rm(this.at(name), { recursive: true, force: true })
     const files = pathFrom(this.path, base)
-    const head: Head = { collected: 1, madeBy, ...(files ? { files } : {}), whole, job }
-    await this.save('job.json', `${JSON.stringify(head, null, 2)}\n`)
+    const head: Head = { collected: 2, madeBy, ...(files ? { files } : {}), whole, job }
+    const data = `${JSON.stringify(head, null, 2)}\n`
+    if (before) await this.save('job.json', data)
+    else {
+      // Until job.json exists the result must stay empty. A killed writer can leave
+      // a private partial file beside it. A later writer never opens that file.
+      await mkdir(this.path, { recursive: true })
+      const part = join(dirname(this.path), `.${randomUUID()}.job.json.part`)
+      try {
+        await writeFile(part, data, { flag: 'wx' })
+        await rename(part, this.at('job.json'))
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST'))
+          await rm(part, { force: true }).catch(() => {})
+        throw error
+      }
+    }
     return isSame
   }
 
