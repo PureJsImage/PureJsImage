@@ -3,6 +3,7 @@ import { maxPixels } from '../analysis/measurements/request.ts'
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
 import type { GeoRasterDatasetSummary, GeoRasterDocument } from '../geo/readers/index.ts'
 import type { ScientificDocument } from '../scientific/reader.ts'
+import { spectralCenter } from '../scientific/spectral-center.ts'
 import { unitField } from './describe.ts'
 import type { MapsAndArrays } from './discover.ts'
 import type { Operation } from './operations.ts'
@@ -77,12 +78,11 @@ export function measurement(
   if (!width || !height || !unit || !axis || !c || (c.type !== 'linear' && c.type !== 'lookup'))
     return unavailable('Supply a spatial map with a calibrated spectral axis.')
   if (axis.length > 1_000_000) return unavailable('Choose at most 1,000,000 channels.')
+  const centerAt = spectralCenter(axis)
   const window = (fraction: number) => {
     const i = Math.round((axis.length - 1) * fraction)
-    const center = c.type === 'linear' ? c.origin + c.step * i : c.values[i]
-    return center === undefined || !Number.isFinite(center)
-      ? undefined
-      : { from: center, to: center }
+    const center = centerAt(i)
+    return !Number.isFinite(center) ? undefined : { from: center, to: center }
   }
   const peakA = window(1 / 3),
     backgroundA = window(0),

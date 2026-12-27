@@ -11,6 +11,7 @@ import type { NumericArray } from '../../scientific/numeric-tile.ts'
 import { scalarNoData, usableScalar } from '../../scientific/scalar-no-data.ts'
 import { readScalarStrips } from '../../scientific/scalar-strips.ts'
 import { packedSpectra } from '../../scientific/spectra-source.ts'
+import { decimalCenter, inWindow, spectralCenter } from '../../scientific/spectral-center.ts'
 import { planSpectrumRuns, readSpectrumRuns } from '../../scientific/spectrum-runs.ts'
 import { coordinateFrame, type PlaneBinding, type Registration, requireFrame } from './frame.ts'
 import { planRegisteredRegion, type RegionLimits } from './region.ts'
@@ -48,10 +49,16 @@ export interface CountRunOptions extends AbortOptions {
   readonly onSamples?: (samples: CountSamples) => void | Promise<void>
 }
 
-function selectBins(axis: ScientificAxisDescriptor, windows: readonly CountWindow[]) {
+function selectBins(
+  axis: ScientificAxisDescriptor,
+  windows: readonly CountWindow[],
+  earlier: boolean,
+) {
   if (!Array.isArray(windows) || windows.length > 64) throw invalidInput('Select up to 64 windows')
   const names = new Set<string>()
   const c = axis.coordinates
+  const centerAt = spectralCenter(axis)
+  const decimalAt = earlier ? centerAt : decimalCenter(axis)
   return Object.freeze(
     windows.map((window: CountWindow) => {
       const { name, from, to, unit } = window
@@ -80,14 +87,8 @@ function selectBins(axis: ScientificAxisDescriptor, windows: readonly CountWindo
         throw invalidInput('Bin bounds must be valid channel indices')
       const indices: number[] = []
       for (let i = 0; i < axis.length; i++) {
-        const center = bin
-          ? i
-          : c.type === 'linear'
-            ? c.origin + i * c.step
-            : c.type === 'lookup'
-              ? c.values[i]
-              : undefined
-        if (center !== undefined && center >= from && center <= to) indices.push(i)
+        if (bin ? i >= from && i <= to : inWindow(centerAt(i), decimalAt(i), from, to))
+          indices.push(i)
       }
       if (!indices.length) throw invalidInput('No channel centers in window')
       return Object.freeze({ name, from, to, unit, indices: Object.freeze(indices) })
@@ -117,6 +118,8 @@ export function planRegisteredSpectrum(
   registration: Registration,
   recipe: CountRecipe,
   limits: CountLimits = {},
+  /** Repeat a result of version 1.0.0, which compared only calculated positions. */
+  earlier = false,
 ) {
   const { dataset, binding } = target
   const { descriptor } = dataset
@@ -139,7 +142,7 @@ export function planRegisteredSpectrum(
   const perPixel = channels * 24 + 2
   const capacity = Math.floor((budget - fixed) / perPixel)
   if (capacity < 1) throw limitExceeded('Insufficient working bytes for one spectrum')
-  const windows = selectBins(axis, recipe.windows)
+  const windows = selectBins(axis, recipe.windows, earlier)
   const gaps = recipe.missingRows ?? []
   if (
     !Array.isArray(gaps) ||

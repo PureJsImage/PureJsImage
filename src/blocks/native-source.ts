@@ -410,6 +410,9 @@ export async function nativeSource(
     const window = windowAt(fixedIndices, components)
     const step: Step = {
       ...source,
+      ...(values && 'precisionNote' in values && (type === 'int64' || type === 'uint64')
+        ? { notes: [...source.notes, values.precisionNote] }
+        : {}),
       ...(window ? { window } : {}),
       ...(associated
         ? {

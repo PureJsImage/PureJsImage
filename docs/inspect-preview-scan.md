@@ -6,7 +6,7 @@ Milestones 10 to 12 shipped in 0.29.0. The [roadmap](../ROADMAP.md#integrations)
 
 Run `npx purejsimage inspect FILE` and look at `can`. It lists up to six commands for the file or gives a reason an operation cannot run. This field needs a version after 0.31.0.
 
-For example, a PDF with stored words offers `text`. A scan without words suggests OCR. A folder offers `scan` and `copies`. On a calibrated map, replace the four example windows before you use a [peak ratio](measurement-raman.md). Run `npx purejsimage blocks NAME` for the parameters of an image step or `npx purejsimage run --help` for measurements.
+For example, a PDF with stored words offers `text` and `tables`. A scan offers `text --words tesseract`, which needs Tesseract. A folder offers `scan` and `copies`. On a calibrated map, replace the four example windows before you use a [peak ratio](measurement-raman.md). Run `npx purejsimage blocks NAME` for the parameters of an image step or `npx purejsimage run --help` for measurements.
 
 The CLI quotes local paths for a POSIX shell. It uses `INPUT` for URLs. The existing `next` examples still use `INPUT`, and each dataset still lists its own `operations`. Use a new file name if `samples.npy` already exists.
 

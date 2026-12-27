@@ -51,7 +51,7 @@ describe('packed guides', () => {
       'docs/index.md': 13.5,
       'docs/inspect.md': 10,
       'docs/locate.md': 8,
-      'docs/pdf-pages.md': 5,
+      'docs/pdf-pages.md': 6,
       'docs/tables.md': 6,
       'docs/view.md': 7,
     }

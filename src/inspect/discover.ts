@@ -107,6 +107,7 @@ export interface Discovery {
 }
 
 export interface HeaderOnly {
+  readonly note?: string
   readonly dataset: InspectedDataset
   readonly reader: ScientificReaderDescriptor
 }

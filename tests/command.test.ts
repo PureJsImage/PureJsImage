@@ -153,7 +153,14 @@ it('gives the answers and files of the command line', async () => {
       const { next: _next, message: _message, can: every, ...facts } = JSON.parse(theirs.stdout)
       const { next, message: _said, can, ...found } = JSON.parse(String(ours.stdout))
       expect(found, args.join(' ')).toEqual(facts)
-      const here = every.filter(({ name }: { name: string }) => /^(?:view|text|cite)$/u.test(name))
+      // There, `text` reads a whole file. Here it takes one page.
+      const here = every
+        .filter(({ name }: { name: string }) => /^(?:view|text|cite)$/u.test(name))
+        .map((entry: { name: string }) =>
+          entry.name === 'text'
+            ? { ...entry, command: expect.stringMatching(/ --page \d+ --json$/u) }
+            : entry,
+        )
       expect(can, args.join(' ')).toEqual(here)
       for (const { command, reason } of can) {
         if (reason) continue
@@ -561,4 +568,24 @@ it('saves and checks the spectra of an agent shell without a disk', async () => 
   expect(all.has('map-spectra.csv')).toBe(true)
   expect(all.has('map-place-1-0.png')).toBe(true)
   expect((await run(['cite', 'map-place-1-0.json', 'map.wdf'])).exitCode).toBe(0)
+})
+
+it('reads a virtual folder in order and reports the broken file', async () => {
+  const page = pageFile(
+    'BT /F 10 Tf 10 80 Td (Value) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+  )
+  const { run, all } = shell([
+    ['reports/z.pdf', page],
+    ['reports/a/b.pdf', page],
+    ['reports/c.pdf', Buffer.of(0)],
+  ])
+  const args = ['text', 'reports', '--output', 'words.txt']
+  const result = await run(args)
+  expect(result.exitCode).toBe(2)
+  expect(result.stderr).toContain('reports/c.pdf')
+  expect(new TextDecoder().decode(all.get('words.txt'))).toBe(
+    '=== reports/a/b.pdf p. 1\nValue\n=== reports/z.pdf p. 1\nValue\n',
+  )
+  expect((await run(args)).exitCode).toBe(1)
 })

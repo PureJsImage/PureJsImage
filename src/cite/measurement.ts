@@ -1,10 +1,14 @@
 import { measurementAnswer } from '../analysis/measurements/answer.ts'
-import type { MeasurementPlan } from '../analysis/measurements/model.ts'
+import type {
+  MeasurementPlan,
+  SpectralMeasurementSelection,
+} from '../analysis/measurements/model.ts'
 import { parseQuestion, type Question } from '../analysis/measurements/question.ts'
 import type {
   MeasurementRequest,
   MeasurementRoi,
   MeasurementWindow,
+  PeakRatioRequest,
 } from '../analysis/measurements/request.ts'
 import { type MeasurementInput, openMeasurement } from '../analysis/measurements/session.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
@@ -12,6 +16,7 @@ import { axisKey } from '../inspect/describe.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { companionSet } from '../inspect/source.ts'
 import type { ScientificCompanionResolver } from '../scientific/reader.ts'
+import { spectralNote } from '../scientific/spectral-notes.ts'
 import type { Point } from '../view/positions.ts'
 import type { OpenedFile } from './host.ts'
 import type { Found } from './samples.ts'
@@ -52,7 +57,11 @@ async function datasetOf(
       const axes = dataset && !('diagnostics' in dataset) ? dataset.descriptor.axes : []
       const at = axes.findIndex(({ id }) => id === spectralAxis)
       const axis = axes[at]
-      return { kind: kinds.get(reader.id), index, axis: axis ? axisKey(axis, at) : undefined }
+      const note =
+        dataset && !('diagnostics' in dataset)
+          ? (selected: readonly number[]) => spectralNote(dataset.descriptor, selected)
+          : undefined
+      return { note, kind: kinds.get(reader.id), index, axis: axis ? axisKey(axis, at) : undefined }
     },
     await platform.formats.discover(),
   )
@@ -62,7 +71,13 @@ async function datasetOf(
     )
   if (known.index < 0)
     throw invalidInput(`This file has no dataset ${JSON.stringify(datasetId.slice(0, 64))}.`)
-  return { kind: known.kind, index: known.index, axis: known.axis, companions: options.companions }
+  return {
+    note: known.note,
+    kind: known.kind,
+    index: known.index,
+    axis: known.axis,
+    companions: options.companions,
+  }
 }
 
 /** The readers of measurements ask for the exact name of each file beside the first one. */
@@ -73,35 +88,41 @@ export const byName = (files: ScientificCompanionResolver): ScientificCompanionR
   },
 })
 
-/** The first and the last channel of a window, so that any other edge is a change. */
-export function exact(
-  { from, to }: MeasurementWindow,
-  centers: readonly number[],
-): MeasurementWindow {
-  const inside = centers.filter((center) => center >= from && center <= to)
-  return inside.length ? { from: Math.min(...inside), to: Math.max(...inside) } : { from, to }
-}
-
-function exactRequest({ request, selection }: MeasurementPlan): MeasurementRequest {
-  if (request.operation !== 'peak-ratio' || selection.kind !== 'spectral') return request
-  const { centers } = selection
+/** The windows from their first to their last channel, so that any other edge is a change. */
+export function exactWindows(
+  request: PeakRatioRequest,
+  {
+    outputs,
+    selectedIndices,
+    centers,
+  }: Pick<SpectralMeasurementSelection, 'outputs' | 'selectedIndices' | 'centers'>,
+): PeakRatioRequest {
+  const at = new Map(selectedIndices.map((index, i) => [index, centers[i] ?? Number.NaN]))
+  function exact(name: string, asked: MeasurementWindow): MeasurementWindow {
+    const inside = windowChannels(outputs, name).map((index) => at.get(index) ?? Number.NaN)
+    return inside.length ? { from: Math.min(...inside), to: Math.max(...inside) } : asked
+  }
   return {
     ...request,
-    peakA: exact(request.peakA, centers),
-    backgroundA: exact(request.backgroundA, centers),
-    peakB: exact(request.peakB, centers),
-    backgroundB: exact(request.backgroundB, centers),
+    peakA: exact('sumA', request.peakA),
+    backgroundA: exact('meanA', request.backgroundA),
+    peakB: exact('sumB', request.peakB),
+    backgroundB: exact('meanB', request.backgroundB),
   }
 }
+
+const windowChannels = (outputs: SpectralMeasurementSelection['outputs'], name: string) =>
+  outputs.flatMap((one) => (one.kind === 'window' && one.name === name ? one.indices : []))
+
+const exactRequest = ({ request, selection }: MeasurementPlan): MeasurementRequest =>
+  request.operation === 'peak-ratio' && selection.kind === 'spectral'
+    ? exactWindows(request, selection)
+    : request
 
 /** The channel in the middle of the first peak. */
 function shownChannel({ request, selection }: MeasurementPlan) {
   if (request.operation !== 'peak-ratio' || selection.kind !== 'spectral') return
-  const { from, to } = request.peakA
-  const inside = selection.selectedIndices.filter((_, i) => {
-    const center = selection.centers[i] ?? Number.NaN
-    return center >= from && center <= to
-  })
+  const inside = windowChannels(selection.outputs, 'sumA')
   return inside[Math.floor(inside.length / 2)]
 }
 
@@ -123,7 +144,7 @@ export async function measureRequest(
 ): Promise<Measured> {
   const whole = parseQuestion(asked)
   const question = point ? onePosition(whole, point) : whole
-  const { kind, index, axis, companions } = await datasetOf(file, question, signal)
+  const { note, kind, index, axis, companions } = await datasetOf(file, question, signal)
   const { resolver } = companionSet(companions)
   const abort = signal ? { signal } : {}
   const {
@@ -147,6 +168,8 @@ export async function measureRequest(
     const result = await session.run(await session.plan(question, abort), abort)
     const { job, project } = result
     const { answer } = measurementAnswer(result, false)
+    const warning =
+      job.selection.kind === 'spectral' ? note?.(job.selection.selectedIndices) : undefined
     const channel = shownChannel(job)
     const ndvi = job.request.operation === 'ndvi'
     const { valid, invalid: missing, mean, unit } = answer
@@ -181,6 +204,7 @@ export async function measureRequest(
       },
       region: job.request.roi,
       notes: [
+        ...(warning ? [warning] : []),
         ndvi
           ? 'The picture shows the red band B04 and not the NDVI.'
           : 'The picture shows one channel of the first peak and not the ratio.',

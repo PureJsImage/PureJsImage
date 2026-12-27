@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { wdfReader } from '../src/scientific/readers/wdf.ts'
@@ -218,13 +219,42 @@ describe('Renishaw WiRE WDF', () => {
     })
     expect(reads).toHaveLength(1)
   })
-  it('rejects serpentine and inconsistent scans and interrupted acquisitions', async () => {
+  it.each(['x', 'y'] as const)(
+    'reads only complete lines of a stopped %s-fast scan',
+    async (fast) => {
+      const { bytes, dataOffset } = wdfMap(3, 2, 4, fast)
+      const view = new DataView(bytes.buffer)
+      view.setBigUint64(72, 5n, true)
+      // The unused slot can hold invalid coordinates and arbitrary samples.
+      view.setFloat64(576 + 20 + 24 + 5 * 8, Number.NaN, true)
+      for (const trimmed of [false, true]) {
+        if (trimmed) view.setBigUint64(dataOffset - 8, BigInt(16 + 5 * 16), true)
+        const map = await open(
+          new MemorySource(trimmed ? bytes.subarray(0, dataOffset + 5 * 16) : bytes),
+        )
+        expect(map.descriptor.metadata?.wdf).toMatchObject({
+          warning: expect.stringContaining('5 of 6'),
+        })
+        expect(map.descriptor.axes.map((a) => a.length)).toEqual(
+          fast === 'x' ? [3, 1, 4] : [2, 2, 4],
+        )
+        expect(await spectrum(map, 1, 0)).toEqual([1, 2, 3, 4])
+        await expect(spectrum(map, 2, 1)).rejects.toThrow()
+      }
+    },
+  )
+  it('gives a next step if a scan stopped before the first complete line', async () => {
+    const { bytes } = wdfMap(3, 2, 4, 'x')
+    new DataView(bytes.buffer).setBigUint64(72, 2n, true)
+    await expect(open(new MemorySource(bytes))).rejects.toThrow(/2 of 6.*No complete row.*Export/)
+  })
+  it('rejects serpentine and inconsistent scans', async () => {
     const serpentine = fixture()
     serpentine.writeUInt32LE(4, serpentine.indexOf('WMAP') + 16)
     const irregular = fixture()
     irregular.writeDoubleLE(-1, irregular.indexOf('ORGN') + 44 + 8)
     const incomplete = fixture()
-    incomplete.writeBigUInt64LE(5n, 72)
+    incomplete.writeBigUInt64LE(1n, 72)
     const swapped = fixture()
     swapped.writeUInt32LE(0, swapped.indexOf('WMAP') + 16)
     for (const file of [serpentine, irregular, incomplete, swapped]) {

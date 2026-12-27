@@ -27,7 +27,7 @@ The three highest are listed here. Coordinates start at zero.
 | 71 | 47 | 2.658456 | `result/place-71-47.csv` |
 | 71 | 48 | 2.607747 | `result/place-71-48.csv` |
 
-- `matches.csv` lists `x,y,ratio` for every match. `places.csv` also includes stage positions when available, corrected peaks and every unusable place. Both tables follow the map scan.
+- `matches.csv` lists `x,y,ratio` for every match. `places.csv` also includes stage positions when available, corrected peaks and every unusable place. Both tables go from left to right, one row at a time, even when the instrument scanned down columns.
 - `rows` gives the selected matches in the requested order. Each has a plot, a JSON citation and a `spectrum` path. The file has columns `shift,counts` with all stored values in channel order. `spectra.csv` puts the selected spectra side by side and leaves gaps for missing or nonfinite values.
 - `invalid` gives a reason and a citation for each selected unusable place. For a bad sample, `sample` and `places.csv` give the first offending channel (from zero), its position in the axis unit and its value. Nonfinite values appear as `NaN`, `Infinity` or `-Infinity`.
 
@@ -43,7 +43,9 @@ To check the first citation, run `npx purejsimage cite result/place-74-46.json w
 
 In Node.js or a browser, pass the request as `measure` to `cite(file, { measure })` from `purejsimage/cite`. Read `places.rows`, `places.invalid`, `places.matchesCsv`, `places.table`, `places.spectraCsv`, `places.csv` and `places.pictures`. Citations follow the matches first, then the invalid places. Use `openCitation(citation, { file })` to recalculate one. In a [folder job](evidence.md), set `"each":"place"` beside `measure` and use unit `"1"`.
 
-For another map, run `npx purejsimage inspect FILE`. Replace the windows, rectangle and limits. ENVI wavelengths can be in nm and EDS energies in keV. BCF positions are offsets from the first pixel. A mean peak ratio uses just the chosen windows. NDVI uses the chosen bands and optional cloud mask. Neither accepts `saturation`. Samples outside those inputs do not enter those calculations.
+For another map, run `npx purejsimage inspect FILE`. Replace the windows, rectangle and limits. Give EDS energies in keV. For ENVI use the wavelength unit shown by `inspect`, either nm or µm. BCF positions are offsets from the first pixel. A mean peak ratio uses just the chosen windows. NDVI uses the chosen bands and optional cloud mask. Neither accepts `saturation`. Samples outside those inputs do not enter those calculations.
+
+If the ENVI header marks a band as bad in `bbl`, a warning names its index when a window uses it. Choose a different window before relying on the result. The calculation keeps the band because dropping it would change the peak sum or the background mean. An invalid list gives a warning and has no effect.
 
 For an interactive example, move across the [wood map](/measurements/v1/wood.wdf) and drag the four labels.
 
@@ -128,9 +130,9 @@ The original is 11,983,003 bytes. Its SHA-256 is `82bc5d28474876f8023202769f0142
 
 ## Supported inputs and limits
 
-The [WDF reader](/scientific-formats/#purejsimage-wdf) needs a complete, rectangular Raman map for these spatial jobs. Both X-fast and Y-fast storage work. The stored stage origins must agree with the grid. A trace alone has no spatial map. A unitless axis offers raw channel indices only. A missing label never implies cm⁻¹.
+The [WDF reader](/scientific-formats/#purejsimage-wdf) needs a rectangular Raman map for these spatial jobs. If a scan stopped early, the reader uses complete rows for an X-fast scan or complete columns for a Y-fast scan. A warning gives the number of missing spectra and any measured points left outside this rectangle. The stored stage origins must agree with the grid. A trace alone has no spatial map. A unitless axis offers raw channel indices only. A missing label never implies cm⁻¹.
 
-`openMeasurementPreview({ kind: 'wdf', source })` keeps one stable source open. Its point spectra and `preview(request)` results lack a content check. Reopen after replacing a file. For saved evidence use [openMeasurement and its plan](/scientific/measurements/). An empty interval is refused. A nonfinite input invalidates affected products. A zero denominator makes the ratio invalid. Magenta marks invalid pixels.
+`openMeasurementPreview({ kind: 'wdf', source })` keeps one stable source open. Its point spectra and `preview(request)` results lack a content check. Reopen after replacing a file. For saved evidence use [openMeasurement and its plan](/scientific/measurements/). An empty interval is refused. A nonfinite input invalidates affected products. A corrected peak counts as zero if its magnitude falls within the rounding error of the sums. A zero denominator makes the ratio invalid. Magenta marks invalid pixels.
 
 Limit a region to 262,144 pixels (4,096 per side for display) and the union to 4,096 channels. For a larger selection, measure smaller rectangles. The browser allows 16 MiB of embedded samples, 128 MiB of logical numerical reads and 512 MiB per full identity pass. The reader checks stage coordinates at open, so an unusually large grid may exceed the metadata budget before cropping. [CLI limits](/cli/) and [spectral windows](/scientific/spectral-windows/) explain other options.
 

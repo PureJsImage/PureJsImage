@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
+import { spectralNote } from '../scientific/spectral-notes.ts'
 import {
   bindImageSourceSignal,
   type ImageInput,
@@ -238,8 +239,10 @@ async function prepare(
               { ...reports, limits },
               issue,
             )
+      const first = opened.kind === 'native' ? opened.document.datasets[0] : undefined
       const message = [
         state.note,
+        first && !('diagnostics' in first) ? spectralNote(first.descriptor) : undefined,
         unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,
         advice?.message ?? issue,
         opened.kind === 'image' && dataset === undefined ? opened.metadata.note : undefined,
@@ -275,6 +278,7 @@ async function prepare(
       throwIfAborted(signal)
       if (error instanceof InspectionError || error instanceof PageError) throw error
       let issue = failure(error, state)
+      let partialNote: string | undefined
       let partial: InspectedDataset | undefined
       if (
         context &&
@@ -285,6 +289,7 @@ async function prepare(
         try {
           const known = await state.headerOnly(context)
           partial = known.dataset
+          partialNote = known.note
           state.selected = known.reader
         } catch (problem) {
           throwIfAborted(signal)
@@ -309,6 +314,14 @@ async function prepare(
         hint = await local[mainFileHint]?.(!!partial)
         throwIfAborted(signal)
       }
+      if (partial)
+        hint = [
+          hint ??
+            'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img, .dat, .bsq, .bil or .bip.',
+          partialNote,
+        ]
+          .filter(Boolean)
+          .join(' ')
       throw new InspectionError({
         ...common(),
         ...issue,
@@ -320,8 +333,6 @@ async function prepare(
         ...(partial
           ? {
               required: ['same stem', 'same stem + .bin, .raw, .img, .dat, .bsq, .bil or .bip'],
-              message:
-                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img, .dat, .bsq, .bil or .bip.',
             }
           : {}),
         ...(hint ? { message: hint } : {}),

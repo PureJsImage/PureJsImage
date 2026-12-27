@@ -1,6 +1,7 @@
 import { enviSampleType, readEnviHeader } from '../scientific/formats/envi.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import { enviReaderDescriptor } from '../scientific/readers/envi-descriptor.ts'
+import { bandNote } from '../scientific/spectral-notes.ts'
 import { unitField } from './describe.ts'
 import type { HeaderOnly } from './discover.ts'
 import type { InspectedDataset } from './types.ts'
@@ -30,5 +31,6 @@ export async function enviHeader(context: ScientificOpenContext): Promise<Header
     ],
     operations: [],
   }
-  return { dataset, reader: enviReaderDescriptor }
+  const note = bandNote(header.metadata.bbl, bands)
+  return { dataset, reader: enviReaderDescriptor, ...(note ? { note } : {}) }
 }

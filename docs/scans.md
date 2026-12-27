@@ -210,6 +210,9 @@ if (import.meta.main && file && find && key) {
 - `notes` name the reader: `tesseract 5.5.0 read these words from the picture.` The citation keeps the note.
 - `found` is `unclear` when the reader is less than 80% sure of a word in the value. It is also `unclear`
   when the picture shows a decimal point, a sign or a first digit that the word lacks.
+- A digit gets a warning when its shape fits three examples of another digit much better than examples of its own
+  at a similar size and weight. The check uses the page first, then pages already read from the same file, and
+  leaves the reading as it was, such as `[? 310]` when the `1` looks like a `7`.
 - A single digit is `unclear` until you set `near`, because it often stands in more places than the reader sees.
 - `found` is never `no` for a page that was read from its picture. The reader can miss a word.
 - `row` and `heading` ask for a value by its names, as on other pages. The answer is also `unclear` when the reader is
@@ -236,6 +239,25 @@ least two digits.
 - Of 24,721 numbers that are not on the page, 30 got a `yes`, and 27 of these at 100 or 150 dpi. Typical mistakes are
   `15` for `1.5` and `76` for `16`. Without the limit of 80% and the look at decimal points there were 386.
 - In 3 to 8 of 100 answers with `yes`, the page has the number in another place too, and Tesseract missed it.
+
+We checked individual readings before and after adding the digit check and looking for smaller points.
+These counts include the 80% rule in both runs. Each number counts once, even when it has several warnings.
+
+| Pages | Check | Right, unmarked | Right, marked | Wrong, marked | Wrong, unmarked |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 400 made tables | Before | 15,962 | 1,899 | 814 | 137 |
+| Same tables | After | 15,961 | 1,900 | 912 | 39 |
+| 300 pages of 138 public filings | Before | 9,046 | 2,884 | 1,219 | 212 |
+| Same filings | After | 9,042 | 2,888 | 1,305 | 126 |
+
+The tables used ten fonts at 7 to 14 points and 100 to 300 dpi, with gray and black and white scans, JPEG,
+noise, small turns, blur and fax lines. Tesseract 5.5.0 gave a number at 18,812 of 20,000 places.
+Of the 98 extra mistakes caught, 23 were found by digit shape and 75 by punctuation.
+Repeated errors can still look right, and digits that touch can be too hard to separate.
+
+For the filings we drew the pages with Poppler and matched 13,361 readings to stored numbers by position.
+Here “right” means agreement with the stored words. In 40 random new warnings the picture showed 38 mistakes.
+Some disagreements were about the point after a list number.
 
 We also read 107 pages of 22 real scans again. They are public reports with hidden words from another program. Of 946
 numbers in these hidden words, 61% got a `yes`, 28% `unclear`, and 11% were not found. Six answers with `yes` did not
@@ -266,6 +288,9 @@ In code, add `hiddenWords: 'replace'`. Pages with visible words keep them.
 
 - `--words` takes `tesseract`, or languages such as `tesseract:deu+eng`. The program must be in a folder of
   `PATH`. It is started without a shell and gets two minutes for a page.
+- Microscopes print a caption on a dark or light strip below or above the picture. `--words tesseract` reads that strip a
+  second time, at twice its size when it is small, and keeps the better reading. In 53 pictures that we made with such a
+  strip, 33 captions were complete and right, instead of 20.
 - A page can stand sideways or upside down. Tell your program to look for that. Tesseract does it with
   `--psm 1`, which `--words tesseract` uses. In its usual mode it reads upside-down digits as other numbers.
 - A color scan with 600 dpi is given to the function with 147 dpi, because the whole picture would need too much memory.

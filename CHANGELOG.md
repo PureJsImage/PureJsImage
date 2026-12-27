@@ -6,6 +6,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- [Check marked words and values](docs/evidence.md#check-the-pictures) with `--check NEW.png` in `text`, `tables` and `evidence`, or use `checkSheets` in Node.js and browsers.
+- [Numbers read from scans](docs/scans.md) get a warning when a digit looks more like another digit in the file. The reading stays as it was.
+- [Read text from folders and page ranges](docs/pdf-pages.md) with `text` or `readText`. Read up to 20 pages of one PDF or use `--pages all`. The summary names pages without words. Save every note with `--json`. Use `--words tesseract` for pictures and scans. It also reads the caption strip of microscope pictures.
 - [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
 - [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`.
 - PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
@@ -105,6 +108,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
+- ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.
+- `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.
+- Statistics and object measurements keep small samples beside large 64-bit integers. JSON, CSV and citations keep the full digits of integer results. Use `table.printedRow(0)` for the same text in code.
+- HDF5, NetCDF-4 and Zarr check 64-bit fill values before applying a scale and offset.
 - Folder jobs check the whole cell, units and footnote marks before comparing a limit. A resumed job checks companion files too.
 - PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
   Repeated letters where two strips meet count once. The reader also checks numbers in glyph names

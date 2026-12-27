@@ -1,7 +1,8 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import { columns } from './columns.ts'
-import { clippedWords } from './paint-order.ts'
+import { clippedWords, firstGlyph, invisibleWords } from './paint-order.ts'
+import { alignRows } from './slope.ts'
 
 interface Box {
   left: number
@@ -10,6 +11,7 @@ interface Box {
   bottom: number
 }
 export interface Letter extends Box {
+  glyphNumber?: number
   dx: number
   dy: number
   start: number
@@ -25,10 +27,12 @@ export interface Letter extends Box {
   cut?: boolean
   /** A rectangular clip cuts into the letter. Adjacent stripes can restore it. */
   trimmed?: boolean
+  invisible?: boolean
   space: number
   text: string
   /** How sure a reader of the picture is. Stored words have none. */
   confidence?: number | undefined
+  shapeWarning?: string | undefined
 }
 export function union(a: Box, b: Box) {
   a.left = Math.min(a.left, b.left)
@@ -304,6 +308,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
           else if (gap >= 0.1 * b.size || curved)
             warn('Inferred a word from spaced letters. Check word breaks in the drawing.')
           last.text += b.text
+          if (b.invisible) last.invisible = true
           if (b.cut) last.cut = true
           if (b.trimmed) last.trimmed = true
           bound(last.text.length <= 8192)
@@ -432,6 +437,7 @@ export function lines(
   rotated: boolean,
   warn: (message: string) => void,
   origins?: Letter[][],
+  batch = false,
 ) {
   let count = 0,
     mixed = false
@@ -471,6 +477,7 @@ export function lines(
   for (const [, group] of [...groups].sort(
     ([a, u], [b, v]) => weight(b, v) - weight(a, u) || Math.abs(a) - Math.abs(b),
   )) {
+    alignRows(group)
     group.sort((a, b) => (a.rowBase ?? a.base) - (b.rowBase ?? b.base) || a.start - b.start)
     const rows: Letter[][] = []
     let first: Letter | undefined
@@ -513,6 +520,8 @@ export function lines(
     }
     for (const row of columns(
       mixed ? rows.map((r) => words(r, warn, true)).filter((r) => r.length) : rows,
+      0,
+      batch,
     )) {
       if (mixed && row.some((a) => rtl.test(a.text))) {
         warn('Check mixed right-to-left text. Word order follows positions.')
@@ -534,6 +543,8 @@ export function lines(
           Math.max(1, Math.round(w.right) - x),
           Math.max(1, Math.round(w.bottom) - y),
         ]
+        if (batch && w.glyphNumber) firstGlyph.set(word, w.glyphNumber)
+        if (w.invisible) invisibleWords.add(word)
         if (w.trimmed) clippedWords.add(word)
         line.push(word)
         own.push(w)

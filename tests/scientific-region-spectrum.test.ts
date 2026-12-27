@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MemorySource } from '../src/source.ts'
 import {
   exportScientificNpy,
   normalizeScientificDatasetDescriptor,
@@ -9,9 +8,10 @@ import {
   type ScientificDataset,
   type ScientificSeriesBlock,
 } from '../src/scientific/index.ts'
-import { wdfReader } from '../src/scientific/readers/wdf.ts'
-import { enviReader } from '../src/scientific/readers/envi.ts'
 import { bcfReader } from '../src/scientific/readers/bcf.ts'
+import { enviReader } from '../src/scientific/readers/envi.ts'
+import { wdfReader } from '../src/scientific/readers/wdf.ts'
+import { MemorySource } from '../src/source.ts'
 
 const resource = (file: string) => ({
   name: file,
@@ -95,7 +95,7 @@ describe('region spectra', () => {
       spectralAxis: 'channel',
       reduction: 'sum',
     })
-    expect(result.coordinateUnit).toBe('Nanometers')
+    expect(result.coordinateUnit).toBe('nm')
     expect([...result.coordinates.slice(0, 3)]).toEqual([450, 472, 501])
     expect(result.values[0]).toBeNaN()
     for (let i = 1; i < 16; i++) {

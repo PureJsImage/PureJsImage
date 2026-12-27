@@ -262,6 +262,25 @@ test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) 
     heading: 'Limit (mW)',
     example: { file: 'power.pdf', page: 1 },
   })
-  expect(names.pagesPerFile).toBe(20)
+  // A search by name reads all pages.
+  expect(names.pagesPerFile).toBeUndefined()
   expect(names.draft?.values.limit?.ask).toHaveLength(1)
+
+  const crossed = sheet(
+    rows.flatMap((row, i) => row.map((text, j) => [text, columns[j] ?? 0, 700 - 20 * i] as const)),
+    '198 663 m 224 663 l S',
+  )
+  const result = await page.evaluate(
+    async (bytes) => {
+      const file = new File([Uint8Array.from(bytes)], 'sample.pdf')
+      const { sheets, shown } = await citations.checkSheets(file, await citations.readTables(file))
+      const png = sheets[0]
+      if (!png) throw Error('No sheet')
+      const image = await createImageBitmap(new Blob([Uint8Array.from(png)]))
+      return { shown, width: image.width }
+    },
+    [...crossed],
+  )
+  expect(result.shown).toBeGreaterThan(0)
+  expect(result.width).toBeLessThanOrEqual(1568)
 })

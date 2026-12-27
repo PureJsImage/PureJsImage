@@ -7,6 +7,7 @@ import { pageText } from '../src/cli/page.ts'
 import { wordsOfTable } from '../src/cli/tesseract.ts'
 import { sheet } from './helpers/cite.ts'
 import { scanOf } from './helpers/scan.ts'
+import { stackTiff } from './helpers/stack-tiff.ts'
 
 const { signal } = new AbortController()
 let folder = ''
@@ -35,6 +36,12 @@ beforeAll(async () => {
   const program = `#!${process.execPath}
 const [first, ...rest] = process.argv.slice(2)
 if (first === '--version') console.log('tesseract 9.8.7\\n leptonica')
+else if (rest.includes('caption')) {
+  process.stdin.resume()
+  process.stdin.on('end', () => {
+    if(rest.includes('6')) console.log(${JSON.stringify([row(5, 1, 1, 1, 1, 1, 24, 28, 60, 20, 97, 'Test'), row(5, 1, 1, 1, 1, 2, 110, 28, 60, 20, 98, 'label')].join('\n'))})
+  })
+}
 else if (rest.includes('bad')) { console.error('Failed loading\\nlanguage'); process.exit(1) }
 else if (rest.includes('slow')) setInterval(() => {}, 1000)
 else { let size = 0; process.stdin.on('data', (part) => { size += part.length })
@@ -79,6 +86,30 @@ describe.skipIf(process.platform === 'win32')('--words tesseract', () => {
     for (const wrong of ['other', 'tesseract:', 'tesseract:-x', 'tesseract:../a', 'tesseract eng'])
       await expect(text('--words', wrong)).rejects.toThrow('Use --words tesseract')
     await expect(text('--hidden-words', 'replace')).rejects.toThrow('together with --words')
+  })
+
+  it('reads a missed caption at twice its size and puts its words back on the picture', async () => {
+    vi.stubEnv('PATH', folder)
+    const bytes = stackTiff(1, 200, (_, data) => {
+      data.fill(255, 160 * 200)
+      for (let y = 175; y < 185; y++) for (let x = 12; x < 86; x += 3) data[y * 200 + x] = 0
+    })
+    const path = at('caption.tif')
+    await writeFile(path, bytes)
+    const result = await pageText(
+      nodeHost,
+      [path, '--words', 'tesseract:caption', '--json'],
+      signal,
+    )
+    const answer: unknown = JSON.parse(result.text)
+    expect(answer).toMatchObject({
+      lines: [
+        [
+          ['Test', expect.any(Number), 173, expect.any(Number), expect.any(Number)],
+          expect.any(Array),
+        ],
+      ],
+    })
   })
 
   it('stops the program when the command is cancelled', async () => {

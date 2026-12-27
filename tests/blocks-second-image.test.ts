@@ -410,8 +410,8 @@ describe('project', () => {
     expect(await run('mean', 'int16')).toMatchObject({ type: 'float64', samples: [-6, -2.5, null] })
     expect(await run('maximum', 'float32')).toMatchObject({ samples: [-5, -2, null] })
     const wide = await run('minimum', 'int64')
-    expect(wide).toMatchObject({ type: 'float64', samples: [-7, -3, null] })
-    expect(wide.notes[0]).toContain('calculates in float64')
+    expect(wide).toMatchObject({ type: 'int64', samples: [-7, -3, null] })
+    expect(wide.notes).toEqual([])
   })
 
   it('reads every plane once, and says how to open them', async () => {

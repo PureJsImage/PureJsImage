@@ -4,6 +4,7 @@ import type { EvidenceContext } from '../../evidence.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ScientificDataset } from '../../scientific/dataset.ts'
 import { enviReaderDescriptor } from '../../scientific/readers/envi-descriptor.ts'
+import { spectralNote } from '../../scientific/spectral-notes.ts'
 import {
   resolveSpectralWindows,
   type SpectralWindowRequest,
@@ -193,6 +194,7 @@ export function prepareSpectralMeasurement(
   inspection: MeasurementInspection,
   evidence?: EvidenceContext,
   scope: 'full' | 'preview' = 'full',
+  earlier = false,
 ): PreparedMeasurement {
   const { reader, limits, sourceBytes } = inspection
   const { axes } = dataset.descriptor
@@ -204,6 +206,7 @@ export function prepareSpectralMeasurement(
   let resolved = resolveSpectralWindows(
     dataset.descriptor,
     spectralRequest(request, limits.maxWorkingBytes),
+    earlier,
   )
   let prepared = prepareResolvedSpectralWindows(dataset, resolved)
   let prediction = estimate(dataset, prepared.plan)
@@ -211,8 +214,10 @@ export function prepareSpectralMeasurement(
   const pixels = width * height
   const selectedSampleBytes =
     pixels * resolved.selectedIndices.length * rasterSampleBytes(resolved.sampleType)
+  const general = spectralNote(dataset.descriptor)
   const warnings = [
-    ...inspection.warnings,
+    ...(resolved.warning && !earlier ? [resolved.warning] : []),
+    ...inspection.warnings.filter((w) => w !== general),
     'Strong identity requires two complete source passes. Reader memory and wall time are unknown.',
   ]
   if (

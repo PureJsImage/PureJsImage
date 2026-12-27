@@ -2,17 +2,16 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { createEvidenceSession, type EvidenceContext } from '../../evidence.ts'
 import { recordValue, type ScientificDataset } from '../../scientific/dataset.ts'
-import { createScientificLibrary } from '../../scientific/library.ts'
 import type {
   ScientificCompanionResolver,
   ScientificDatasetIdentity,
   ScientificDocument,
 } from '../../scientific/reader.ts'
 import { packedSpectra } from '../../scientific/spectra-source.ts'
-import { type ImageSource, withSourceSession } from '../../source.ts'
+import { bindImageSourceSignal, type ImageSource, withSourceSession } from '../../source.ts'
 import { AnalysisNodeExecutionError } from '../executor.ts'
 import type { AnalysisProjectV1 } from '../project.ts'
-import { dryRunMeasurement, executeMeasurement } from './graph.ts'
+import { dryRunMeasurement, executeMeasurement, isEarlier } from './graph.ts'
 import { identifyResources } from './identify.ts'
 import { inspectDocument } from './inspect.ts'
 import type { MeasurementArrays, MeasurementInspection, MeasurementPlan } from './model.ts'
@@ -53,6 +52,8 @@ export interface MeasurementRunOptions extends AbortOptions {
   readonly embedSubset?: boolean
   /** Require the SHA-256 identities from a prior run before executing. */
   readonly expectedIdentity?: ScientificDatasetIdentity
+  /** Repeat a saved result with the calculation that made it. Absent, the current one is used. */
+  readonly implementation?: unknown
 }
 
 export interface MeasurementResult extends MeasurementArrays {
@@ -95,7 +96,12 @@ function spectralBinding(
   scope: 'full' | 'preview' = 'full',
   companions?: ScientificCompanionResolver,
 ) {
-  function prepare(request: MeasurementRequest, evidence?: EvidenceContext, usePlanes = false) {
+  function prepare(
+    request: MeasurementRequest,
+    evidence?: EvidenceContext,
+    usePlanes = false,
+    earlier = false,
+  ) {
     const operation = inspection.operations.find((o) => o.operation === request.operation)
     if (request.operation !== 'peak-ratio' || !operation?.available)
       throw unsupportedOperation(operation?.reason ?? 'Operation is unavailable')
@@ -105,7 +111,7 @@ function spectralBinding(
       ? { descriptor: dataset.descriptor, readPlane: dataset.readPlane.bind(dataset) }
       : dataset
     return {
-      prepared: prepareSpectralMeasurement(request, map, inspection, evidence, scope),
+      prepared: prepareSpectralMeasurement(request, map, inspection, evidence, scope, earlier),
       identity,
       resources,
       companions,
@@ -132,8 +138,14 @@ async function openSpectralInput(input: MeasurementInput, meter: ReadMeter, opti
     kind === 'wdf'
       ? (await import('../../scientific/readers/wdf.ts')).wdfReader
       : (await import('../../scientific/readers/bcf.ts')).bcfReader
-  const document = await createScientificLibrary({ readers: [reader] }).open({
-    primary: { id: 'primary', source: meter.measure(source) },
+  // The request already selected one reader. Acquisition owns the validated
+  // source session and the read meter, so there is no reader search here.
+  throwIfAborted(options.signal)
+  const document = await reader.open({
+    primary: {
+      id: 'primary',
+      source: bindImageSourceSignal(meter.measure(source), options.signal),
+    },
     readerId: reader.descriptor.id,
     ...options,
   })
@@ -275,7 +287,8 @@ export async function openMeasurement(
       const usePlanes =
         kind === 'bcf' &&
         recordValue(raw.access, 'Measurement access').strategy === 'selected-planes'
-      const binding = initial.prepare(request, undefined, usePlanes)
+      const earlier = options.implementation !== undefined && isEarlier(options.implementation)
+      const binding = initial.prepare(request, undefined, usePlanes, earlier)
       const { resources, companions } = binding
       const job = await dryRunMeasurement(binding.prepared, binding.identity, abort)
       if (serialized !== measurementJson(job))
@@ -308,7 +321,7 @@ export async function openMeasurement(
           )
           try {
             const evidence = createEvidenceSession({ mode: 'summary' })
-            const { prepared } = live.prepare(request, evidence.context, usePlanes)
+            const { prepared } = live.prepare(request, evidence.context, usePlanes, earlier)
             const current = await dryRunMeasurement(prepared, identity, abort)
             if (measurementJson(current) !== serialized)
               throw invalidInput('Measurement source changed after planning')

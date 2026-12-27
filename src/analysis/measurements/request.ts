@@ -1,5 +1,6 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import { validNames } from '../../input-keys.ts'
+import { enviUnit } from '../../scientific/envi-unit.ts'
 import {
   finiteNumber,
   positiveInteger,
@@ -142,13 +143,14 @@ export function readRequest<P>(value: unknown, peak: (value: unknown, field: str
     ],
     'measurement request',
   )
+  const unit = text(r.unit, 'unit')
   return Object.freeze({
     schemaVersion: 1 as const,
     operation: 'peak-ratio' as const,
     datasetId: text(r.datasetId, 'datasetId'),
     roi: rectangle(r.roi),
     spectralAxis: text(r.spectralAxis, 'spectralAxis'),
-    unit: text(r.unit, 'unit'),
+    unit: r.datasetId === 'raster' ? enviUnit(unit) : unit,
     peakA: peak(r.peakA, 'peakA'),
     backgroundA: window(r.backgroundA, 'backgroundA'),
     peakB: peak(r.peakB, 'peakB'),

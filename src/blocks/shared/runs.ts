@@ -1,3 +1,4 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { Area, Scan, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch } from './window.ts'
@@ -30,13 +31,13 @@ export class Runs extends Rows {
   readonly object: Uint32Array
   readonly count: number
   /** The number that the image stores for each object. Omitted when objects count from 1. */
-  readonly numbers?: Uint32Array
+  readonly numbers?: Uint32Array | BigUint64Array | BigInt64Array
   constructor(
     size: { readonly width: number; readonly height: number },
     rows: Pick<Rows, 'first' | 'from' | 'to'>,
     object: Uint32Array,
     count: number,
-    numbers?: Uint32Array,
+    numbers?: Uint32Array | BigUint64Array | BigInt64Array,
   ) {
     super(size, rows)
     this.object = object
@@ -96,11 +97,34 @@ export function collectRuns(
   const to = new Numbers(more)
   const value = new Numbers(more)
   const buffer = scratch()
+  // Use dense IDs in the row buffer. The keys stay in the type stored in the file.
+  let ids: Map<bigint, number> | undefined
+  let signed = false
   const plain = !labels && reading.channel === 0 && !reading.missing.length
 
   function add(tile: Tile) {
     const { data, stride } = tile
-    if (plain && data instanceof Uint8Array && tile.channels === 1)
+    if (labels && is64Bit(data)) {
+      ids ??= new Map()
+      signed = data instanceof BigInt64Array
+      for (let row = 0; row < tile.height; row++) {
+        let at = row * stride + reading.channel
+        for (let x = 0, i = row * width + tile.x; x < tile.width; x++, at += tile.channels, i++) {
+          const sample = data[at] ?? 0n
+          if (!sample || reading.missing.includes(sample)) {
+            line[i] = 0
+            continue
+          }
+          let id = ids.get(sample)
+          if (id === undefined) {
+            more(80)
+            id = ids.size + 1
+            ids.set(sample, id)
+          }
+          line[i] = id
+        }
+      }
+    } else if (plain && data instanceof Uint8Array && tile.channels === 1)
       for (let row = 0; row < tile.height; row++)
         line.set(data.subarray(row * stride, row * stride + tile.width), row * width + tile.x)
     else {
@@ -138,6 +162,19 @@ export function collectRuns(
       const rows = { first, from: from.used, to: to.used }
       if (!labels) return new Rows({ width, height }, rows)
       more(4 * from.length)
+      if (ids) {
+        const Type = signed ? BigInt64Array : BigUint64Array
+        const numbers = Type.from(ids.keys()).sort()
+        const order = new Uint32Array(numbers.length + 1)
+        for (let i = 0; i < numbers.length; i++) order[ids.get(numbers[i] ?? 0n) ?? 0] = i + 1
+        return new Runs(
+          { width, height },
+          rows,
+          value.used.map((id) => order[id] ?? 0),
+          numbers.length,
+          numbers,
+        )
+      }
       return numbered({ width, height }, rows, value.used)
     },
   }
@@ -200,7 +237,7 @@ export function joinRuns(runs: Rows, corners: boolean): Runs {
 export function drawRuns(
   runs: Rows,
   { x, y, width, height }: Area,
-  output: Uint8Array | Uint32Array,
+  output: Uint8Array | Uint32Array | BigInt64Array | BigUint64Array,
 ) {
   const { first, from, to } = runs
   const { object, numbers } = runs instanceof Runs ? runs : {}
@@ -219,7 +256,10 @@ export function drawRuns(
     for (let i = low; i < end && (from[i] ?? 0) < right; i++) {
       const number = object ? (object[i] ?? 0) : 1
       const value = numbers ? (numbers[number - 1] ?? 0) : number
-      output.fill(value, at + Math.max(x, from[i] ?? 0), at + Math.min(right, to[i] ?? 0))
+      const left = at + Math.max(x, from[i] ?? 0)
+      const end = at + Math.min(right, to[i] ?? 0)
+      if (is64Bit(output)) output.fill(BigInt(value), left, end)
+      else output.fill(Number(value), left, end)
     }
   }
 }

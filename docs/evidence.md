@@ -32,12 +32,15 @@ A scan has no words. It gets one line that is `unclear`.
 ## Find the names first
 
 ```sh
-npx purejsimage tables reports --names "output power" --names "limit" --output power.json
-npx purejsimage evidence reports --job power.json --output result
+npx purejsimage tables labs --names 'standby power' --output standby.json
+npx purejsimage evidence labs --job standby.json --output standby
 ```
 
 The first command reads the tables of all files that have the words, and prints the names with their units, numbers and an example.
-Check the questions first. A limit can be for temperature or power. Ranges include other columns and doubtful cells.
+Check the questions first. A column of values gives a question for one of its rows. Use [`each`](#write-a-job) for all rows.
+If only the table title or the heading over the row names matches, the list shows the columns. Choose a column yourself.
+The draft skips these matches and columns whose values all serve as row names.
+Ranges include other columns and doubtful cells.
 A `?` marks a doubt. Choose a new job file. The command refuses to replace one.
 
 All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names. It
@@ -46,6 +49,15 @@ Use `--max-names 40` for more groups or `--json` for full names, missing files a
 The job uses one example of numbered names like `Channel 1`. Each list of 20 questions starts a new value.
 
 Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'] }`.
+
+## Check the pictures
+
+Add `--check check.png` to `text`, `tables` or `evidence`. Each marked word or cell gets a small picture beside its reading. The names of files
+must be new. A sheet has up to 20 places, and the next ones are `check-2.png` to `check-8.png`. The output says how many places are shown and left out.
+
+`text` shows crossed, hidden and unsure words, `tables` unsure cells, and `evidence` the lines that say `look`, `unclear` or `no`. Doubts about
+headings or the layout need the whole page. In code, `checkSheets(file, await readTables(file))` from `purejsimage/cite` returns the same `sheets`
+as PNG bytes. It takes the result of `readText` too. For several files pass a function that returns a file by its name.
 
 ## Write a job
 

@@ -36,6 +36,7 @@ async function pathOf(): Promise<string> {
 function run(path: string, args: readonly string[], input?: Uint8Array, signal?: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     const child = spawn(path, args, {
+      env: { ...process.env, OMP_THREAD_LIMIT: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       killSignal: 'SIGKILL',
@@ -91,6 +92,10 @@ export function wordsOfTable(table: string): readonly ReadWord[] {
   })
 }
 
+/** Letters that the program is sure about, minus the others. */
+const certain = (words: readonly ReadWord[]) =>
+  words.reduce((sum, { text, confidence = 0 }) => sum + text.trim().length * (confidence - 0.5), 0)
+
 /** The function for `--words`. */
 export async function wordReader(choice: string): Promise<ReadWords> {
   const known = /^tesseract(?::([a-z_]+(?:\+[a-z_]+)*))?$/iu.exec(choice)
@@ -104,7 +109,44 @@ export async function wordReader(choice: string): Promise<ReadWords> {
   return async ({ bytes, dpi, signal }: PageToRead) => {
     // Mode 1 finds out whether the page stands sideways or upside down. It works without the data for that.
     const size = `${Math.round(dpi)}`
-    const args = ['stdin', 'stdout', '-l', languages, '--dpi', size, '--psm', '1', 'tsv']
-    return { by: version.trim(), words: wordsOfTable(await run(path, args, bytes, signal)) }
+    const args = (mode: string) => [
+      'stdin',
+      'stdout',
+      '-l',
+      languages,
+      '--dpi',
+      size,
+      '--psm',
+      mode,
+      'tsv',
+    ]
+    let words = [...wordsOfTable(await run(path, args('1'), bytes, signal))]
+    const by = version.trim()
+    const { originals } = await import('../pdf-pages/picture-words.ts')
+    const gray = originals.get(bytes)
+    if (gray) {
+      const { captions, cut } = await import('./caption.ts')
+      const { grayPng } = await import('../pdf-pages/gray-png.ts')
+      for (const strip of captions(gray)) {
+        const { from, to } = strip
+        const part = cut(gray, strip)
+        const extra = wordsOfTable(await run(path, args('6'), await grayPng(part), signal))
+        const good = extra.filter((w) => w.text.trim() && (w.confidence ?? 0) >= 0.85)
+        // A pattern gives many poor words.
+        if (good.length < 2 || good.length < 0.6 * extra.length) continue
+        const before = words.filter((w) => w.y + w.height / 2 >= from && w.y + w.height / 2 < to)
+        if (certain(before) >= certain(extra)) continue
+        words = words.filter((w) => !before.includes(w))
+        for (const { x, y, width, height, ...word } of extra)
+          words.push({
+            ...word,
+            x: x / part.scale,
+            y: from + y / part.scale,
+            width: width / part.scale,
+            height: height / part.scale,
+          })
+      }
+    }
+    return { by, words }
   }
 }

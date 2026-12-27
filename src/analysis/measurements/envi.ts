@@ -1,14 +1,14 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput } from '../../errors.ts'
-import { createScientificLibrary } from '../../scientific/library.ts'
 import {
+  normalizeScientificCompanionRequest,
   normalizeScientificRelativeName,
   type ScientificCompanionRequest,
   type ScientificCompanionResolver,
   type ScientificResource,
 } from '../../scientific/reader.ts'
 import { enviReader } from '../../scientific/readers/envi.ts'
-import type { ImageSource } from '../../source.ts'
+import { bindImageSourceSignal, type ImageSource } from '../../source.ts'
 import type { ReadMeter } from './source.ts'
 
 /** Keep paths out of the job and bind both identity passes to the same pair. */
@@ -32,15 +32,19 @@ export async function openEnviMeasurement(
     }
   }
   let data: ScientificResource | undefined
-  const document = await createScientificLibrary({ readers: [enviReader] }).open({
-    primary: { id: 'header', source: meter.measure(source), ...(name ? { name } : {}) },
+  throwIfAborted(options.signal)
+  const measured = (input: ImageSource) =>
+    bindImageSourceSignal(meter.measure(input), options.signal)
+  const document = await enviReader.open({
+    primary: { id: 'header', source: measured(source), ...(name ? { name } : {}) },
     readerId: enviReader.descriptor.id,
     ...options,
     companions: {
       async resolve(request) {
         if (request.kind !== 'role' || request.role !== 'data')
           throw invalidInput('Expected an ENVI header as the measurement input')
-        const file = await resolve(request)
+        throwIfAborted(options.signal)
+        const file = await resolve(normalizeScientificCompanionRequest(request))
         throwIfAborted(options.signal)
         if (!file) return undefined
         // A browser File resolver tries the exact basename first. An
@@ -53,8 +57,15 @@ export async function openEnviMeasurement(
         }
         if (data || file.source === source)
           throw invalidInput('ENVI requires one distinct binary companion')
+        if (
+          !file.source ||
+          !Number.isSafeInteger(file.source.size) ||
+          file.source.size < 0 ||
+          typeof file.source.read !== 'function'
+        )
+          throw invalidInput('ENVI data must be an ImageSource with a valid size.')
         data = { id: 'data', source: file.source }
-        return { id: 'data', source: meter.measure(data.source) }
+        return { id: 'data', source: measured(data.source) }
       },
     },
   })

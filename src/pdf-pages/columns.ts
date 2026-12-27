@@ -1,3 +1,4 @@
+import { isUnit } from './units.ts'
 import type { Letter } from './words.ts'
 
 const value = /[\d✓✔✗∼…]/u
@@ -26,8 +27,52 @@ function cells(row: Letter[]) {
   return count
 }
 
+// Short pairs that repeat at the same stops are often a list of fields.
+// Require a value or a colon. Two blocks of prose can share every baseline.
+function fields(rows: Letter[][], table: Set<Letter[]>) {
+  let start = 0
+  let left = -Infinity,
+    right = -Infinity
+  for (const [i, row] of rows.entries()) {
+    const first = row[0]
+    if (!first || row.length > 8 || cells(row) !== 2) {
+      start = i + 1
+      continue
+    }
+    const split = row.findIndex(
+      (word, k) => word.start - (row[k - 1]?.end ?? Infinity) > gutter * word.size,
+    )
+    const label = row[split - 1],
+      amount = row[split]
+    if (
+      !amount ||
+      !label ||
+      // A hyphen at the end of a line is prose that goes on below.
+      /\p{L}[-\u00ad\u2010]$/u.test(label.text) ||
+      row.length - split > 3 ||
+      Math.abs(amount.base - label.base) > 0.15 * first.size ||
+      !(label.text.endsWith(':') || /^[-+−$€£]?\d/u.test(amount.text))
+    ) {
+      start = i + 1
+      continue
+    }
+    if (row.length === split + 2 && isUnit(row[split + 1]?.text ?? '')) table.add(row)
+    if (
+      start === i ||
+      Math.max(Math.abs(first.start - left), Math.abs(amount.start - right)) > first.size
+    ) {
+      start = i
+      left = first.start
+      right = amount.start
+    } else if (i - start >= 2) {
+      table.add(row)
+      if (i - start === 2) for (const previous of rows.slice(start, i)) table.add(previous)
+    }
+  }
+}
+
 // Find a gutter shared by several lines. A heading across it ends the current columns.
-export function columns(rows: Letter[][], depth = 0): Letter[][] {
+export function columns(rows: Letter[][], depth = 0, batch = false): Letter[][] {
   if (rows.length < 2 || depth === 3) return rows
   // Keep values together even when a long cell makes the row mostly words.
   const table = new Set<Letter[]>()
@@ -44,6 +89,15 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
       header[0] &&
       Math.abs(row[0].start - header[0].start) < row[0].size
     if (
+      (batch &&
+        count >= 2 &&
+        before &&
+        isUnit(before.text) &&
+        amount &&
+        /^[+−-]?\d[\d,.]*%?$/u.test(amount.text) &&
+        row.length <= 10 &&
+        cells(row) === 3 &&
+        amount.start - before.end > gutter * amount.size) ||
       (count === 1 &&
         amount &&
         before &&
@@ -111,12 +165,15 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
     }
   }
   if (best < Math.max(2, rows.length * 0.18)) return rows
+  // Decide which columns exist before pairing individual rows. Removing their votes
+  // can join unrelated paragraphs on the other side of the page.
+  if (batch) fields(rows, table)
   const x = left + unit * cut
   const out: Letter[][] = []
   let a: Letter[][] = [],
     b: Letter[][] = []
   function flush() {
-    for (const side of [a, b]) for (const row of columns(side, depth + 1)) out.push(row)
+    for (const side of [a, b]) for (const row of columns(side, depth + 1, batch)) out.push(row)
     a = []
     b = []
   }

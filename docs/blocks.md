@@ -54,6 +54,8 @@ For means, `statistics` keeps the parts of the sum and rounds after division. To
 `resize`, `project` and `objects` keep one float64 correction per sum. When large terms cancel,
 the mean of `[2**120, 2**60, 1, -(2**60), -(2**120)]` can be 0 instead of 0.2.
 
+Whole numbers too large for float64 keep all digits as text in `printedRow(0)`, CSV and JSON.
+
 Check defaults in the report. A selection error lists `choices` and a `suggested` program.
 
 ## Blocks

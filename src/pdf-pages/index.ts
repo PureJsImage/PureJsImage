@@ -193,3 +193,17 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
   if (file) openedBytes.set(opened, file.bytes)
   return opened
 }
+
+export type { Doubt } from './doubts.ts'
+export type { TextFailure, TextOptions, TextPage, TextResult } from './read-many.ts'
+
+/** Read browser files in order. Each answer holds one page or one error. */
+export async function* readText(
+  files: Iterable<globalThis.File | import('../inspect/types.ts').NamedInput>,
+  options: import('./read-many.ts').TextOptions = {},
+) {
+  const { readMany, browserFiles } = await import('./read-many.ts')
+  yield* readMany(browserFiles(files), options, {
+    short: Array.isArray(files) && files.length === 1,
+  })
+}

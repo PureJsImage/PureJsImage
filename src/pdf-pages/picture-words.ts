@@ -3,10 +3,11 @@ import { type Turn, upright } from '../cite/turn.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { DrawnPage } from '../picture.ts'
 import { checkWords, readerError } from './checked-words.ts'
+import { checkNumbers } from './digits.ts'
 import { grayPng } from './gray-png.ts'
 import type { DrawOptions, OpenOptions } from './index.ts'
-import { type Gray, hasInk, marksFit, startsLate } from './marks.ts'
-import type { PageToRead, ReadWord, ReadWords } from './page-reader.ts'
+import { type Gray, hasInk } from './marks.ts'
+import type { CheckedWord, PageToRead, ReadWords } from './page-reader.ts'
 import type { TextOfPage } from './text.ts'
 import { turnGray, turnOf } from './turned-words.ts'
 import { wordLines } from './word-lines.ts'
@@ -19,8 +20,6 @@ const mostPixels = 24e6
 const smaller = 0.49
 /** A function that never answers must not stop a program forever. A model can need minutes. */
 const mostSeconds = 600
-/** The most that a word counts when the picture shows other points in it, or something before it. */
-const doubtful = 0.5
 /** Lines of a table, which programs read as letters. Stored words never have them. */
 const tableLine = /^[|\u00a6]+$/u
 
@@ -39,7 +38,7 @@ interface Paper {
 interface Read {
   readonly by: string
   /** On the picture after it was turned. */
-  readonly words: readonly ReadWord[]
+  readonly words: readonly CheckedWord[]
   readonly turn: Turn
   /** Size of the picture before that. */
   readonly width: number
@@ -91,11 +90,12 @@ export function withWords<P extends Paper>(
   }
 }
 
-function textOf(
+export function textOf(
   { by, words, turn, width: across, height: down, notes: more }: Read,
   { width, height, rotation }: Paper['pages'][number],
   { width: w, height: h, scale = 1, region }: TextOptions,
   { width: wide, height: high }: TextOfPage,
+  batch = false,
 ): TextOfPage {
   const full = w ?? (h === undefined ? width * scale : (width * h) / height)
   const notes = new Map<string, number>()
@@ -107,6 +107,7 @@ function textOf(
     region ?? { x: 0, y: 0, width: wide, height: high },
     rotation % 180 !== 0,
     (note) => notes.set(note, (notes.get(note) ?? 0) + 1),
+    batch,
   )
   return {
     width: wide,
@@ -131,6 +132,16 @@ async function readPage(
   words: ReadWords,
   signal: AbortSignal | undefined,
 ): Promise<Read | undefined> {
+  return (await prepareScan(paper, page, words, signal))?.answer
+}
+
+/** Finish drawing before starting the next page. Only the external reader can overlap. */
+export async function prepareScan(
+  paper: Paper,
+  page: number,
+  words: ReadWords,
+  signal: AbortSignal | undefined,
+) {
   const points = paper.pages[page - 1]
   if (!points) return
   const inches = (points.width * points.height) / 72 ** 2
@@ -138,10 +149,48 @@ async function readPage(
   const drawn = await drawFor(paper, page, (points.width * dpi) / 72, signal)
   const gray = await grayOf(drawn, signal)
   if (!hasInk(gray, { x: 0, y: 0, width: gray.width, height: gray.height })) return
-  const { width, height } = gray
+  return preparePicture(
+    gray,
+    page,
+    (gray.width * 72) / points.width,
+    words,
+    signal,
+    paper,
+    skipped(drawn),
+  )
+}
+
+/** The local reader can try a caption without decoding the PNG a second time. */
+export const originals = new WeakMap<Uint8Array, Gray>()
+
+export async function preparePicture(
+  gray: Gray,
+  page: number,
+  dpi: number,
+  words: ReadWords,
+  signal: AbortSignal | undefined,
+  file: object,
+  missing = false,
+) {
   const bytes = await grayPng(gray)
-  const picture = { bytes, width, height, page, dpi: (width * 72) / points.width }
-  const answer = await ask(words, picture, signal)
+  const picture = { bytes, width: gray.width, height: gray.height, page, dpi }
+  originals.set(bytes, gray)
+  return {
+    gray,
+    answer: ask(words, picture, signal)
+      .finally(() => originals.delete(bytes))
+      .then((answer) => checked(gray, page, answer, file, missing)),
+  }
+}
+
+function checked(
+  gray: Gray,
+  page: number,
+  answer: ReturnType<typeof checkWords>,
+  file: object,
+  missing: boolean,
+): Read {
+  const { width, height } = gray
   const given = answer.words.filter(({ text }) => !tableLine.test(text))
   const seen = given.filter((word) => hasInk(gray, word))
   const lost = given.length - seen.length
@@ -152,16 +201,10 @@ async function readPage(
     )
   const turn = turnOf(seen)
   const straight = turnGray(gray, turn)
-  const budget = { pixels: 4 * gray.width * gray.height }
+  const uprightWords = seen.map((word) => ({ ...word, ...upright(word, gray, turn) }))
   return {
     by: answer.by,
-    words: seen
-      .map((word) => ({ ...word, ...upright(word, gray, turn) }))
-      .map((word, i, all) =>
-        marksFit(straight, word) && !startsLate(straight, word, all[i - 1], budget)
-          ? word
-          : { ...word, confidence: Math.min(doubtful, word.confidence ?? doubtful) },
-      ),
+    words: checkNumbers(straight, uprightWords, file),
     turn,
     width,
     height,
@@ -171,7 +214,7 @@ async function readPage(
             `${lost} words of ${answer.by} are left out, because the picture is empty at their places.`,
           ]
         : []),
-      ...(skipped(drawn)
+      ...(missing
         ? ['A picture on this page could not be drawn, so its words are missing here.']
         : []),
     ],

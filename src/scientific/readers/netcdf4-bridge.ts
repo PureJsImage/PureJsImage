@@ -381,6 +381,11 @@ export async function storedNetcdf4Variables(
     }
     const object = await file.get(id, options)
     if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
+    const type = raw.descriptor.sampleType
+    const scale =
+      packed && (type === 'uint64' || type === 'int64')
+        ? await attributeMap(file, id, ['scale_factor', 'add_offset'], options)
+        : undefined
     const marker = packing?.marker ?? raw.descriptor.noDataValue
     const spatialReference = await usable(placeOf(file, id, axes, options))
     const descriptor = normalizeScientificDatasetDescriptor({
@@ -391,7 +396,15 @@ export async function storedNetcdf4Variables(
           id: 'value',
           kind: 'scalar',
           // A unit without its scale would describe the counts wrongly.
-          ...(packed && !packing ? {} : storedUnit(unit, packing?.scale, packing?.offset)),
+          ...(scale
+            ? storedUnit(
+                unit,
+                netcdf4AttributeNumbers(scale, 'scale_factor', 1)?.[0],
+                netcdf4AttributeNumbers(scale, 'add_offset', 1)?.[0],
+              )
+            : packed && !packing
+              ? {}
+              : storedUnit(unit, packing?.scale, packing?.offset)),
         },
       ],
       ...storedMissing(marker, packing?.mask, packing?.lower, packing?.upper),

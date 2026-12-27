@@ -108,7 +108,10 @@ function preview(table: Table | ManyTable) {
   return {
     rowCount,
     columns: columns.map(({ name, unit }) => ({ name, ...(unit ? { unit } : {}) })),
-    rows: table.rows().slice(0, shown),
+    rows:
+      'printedRow' in table
+        ? Array.from({ length: Math.min(rowCount, shown) }, (_, i) => table.printedRow(i))
+        : table.rows(shown),
     ...(rowCount > shown
       ? { more: `These are the first ${shown} rows. Add --out table=NEW.csv for all.` }
       : {}),

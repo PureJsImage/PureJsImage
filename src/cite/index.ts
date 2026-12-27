@@ -60,3 +60,12 @@ export async function findTableNames(
 ): Promise<TableNames> {
   return (await import('./folder-names.ts')).inSelection(files, browserInput, options)
 }
+
+/** PNG sheets of the places to check in the text or tables. For several text files pass a lookup by name. */
+export async function checkSheets(
+  file: ImageInput | URL | ((name: string) => ImageInput | URL),
+  result: import('./check-places.ts').Readings,
+  options: import('./check-sheets.ts').SheetOptions = {},
+) {
+  return (await import('./check-sheets.ts')).sheetsFor(file, browserInput, result, options)
+}

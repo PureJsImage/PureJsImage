@@ -150,7 +150,7 @@ export interface Step {
   /** The axes besides the two of the image. */
   readonly others?: readonly OtherAxis[]
   /** Plain sentences for the report. */
-  readonly notes: readonly string[]
+  readonly notes: readonly (string | (() => string | undefined))[]
   /** Sentences about the file that only decoding shows. Call them after the samples were read. */
   readonly onceRead?: readonly (() => string | undefined)[]
   /** What a careful person would check. The report shows one of each kind. */
@@ -196,6 +196,8 @@ export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward
 
 /** The place of a step in its program. */
 export interface Context {
+  /** Shared by the planes of a step that converts whole numbers to float64. */
+  readonly precision?: { check: boolean; rounded: boolean; readonly inputs: readonly Step[] }
   /** Full size output pixels per preview pixel. */
   readonly viewScale?: number
   /** Counts from 1. */
@@ -242,6 +244,26 @@ export type Connect = (
 /** What kernels write. 64-bit whole numbers are only read. */
 export type NumberSamples = Exclude<Samples, BigInt64Array | BigUint64Array>
 
+/** Check the original samples once, until the first one loses digits. */
+function checkPrecision({ precision }: Context, tile: Tile, image: EngineImage | undefined) {
+  if (!precision?.check || precision.rounded || !is64Bit(tile.data)) return
+  const { data, width, height, stride, channels } = tile
+  const components = precision.inputs.find((input) => input.image === image)?.components
+  for (let y = 0; y < height; y++)
+    for (let x = 0, at = y * stride; x < width * channels; x++, at++) {
+      const value = data[at] ?? 0n
+      const n = Number(value)
+      if (
+        !Number.isSafeInteger(n) &&
+        (BigInt(n) !== value || BigInt(String(n)) !== value) &&
+        !components?.[x % channels]?.missing.includes(value)
+      ) {
+        precision.rounded = true
+        return
+      }
+    }
+}
+
 /** Report a failure under the step that computes the pixels. */
 export function ownImage(context: Context, image: Omit<EngineImage, 'name'>): EngineImage {
   return {
@@ -249,6 +271,9 @@ export function ownImage(context: Context, image: Omit<EngineImage, 'name'>): En
     name: context.block,
     async compute(area, inputs, values, signal) {
       try {
+        if (context.precision?.check)
+          for (const [i, tile] of inputs.entries())
+            if (tile) checkPrecision(context, tile, image.inputs[i])
         return await image.compute(area, inputs, values, signal)
       } catch (error) {
         throw signal?.aborted ? error : failureAt(context, error)
@@ -275,7 +300,15 @@ export function ownValue<T>(
       const scan = begin(needs, grow)
       const { add } = scan
       return {
-        ...(add ? { add: (tile: Tile) => attempt(() => add(tile)) } : {}),
+        ...(add
+          ? {
+              add: (tile: Tile) =>
+                attempt(() => {
+                  if (context.precision?.check) checkPrecision(context, tile, value.image)
+                  return add(tile)
+                }),
+            }
+          : {}),
         finish: () => attempt(() => scan.finish()),
         ...(scan.stop ? { stop: () => scan.stop?.() } : {}),
       }
@@ -480,6 +513,9 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
   }
 }
 
+export const notesOf = (notes: Step['notes']) =>
+  notes.flatMap((note) => (typeof note === 'string' ? note : (note() ?? [])))
+
 /** What was found while the samples of a step were read, each sentence once. */
 export const foundOnceRead = ({ onceRead = [] }: Pick<Step, 'onceRead'>): string[] => [
   ...new Set(onceRead.flatMap((find) => find() ?? [])),
@@ -590,4 +626,20 @@ export function oneComponent(
     components: [component],
     ...(range ? { ranges: [range] } : {}),
   }
+}
+
+/** Wait until the step has read a sample that loses digits. */
+export function digitsNote(
+  { type }: EngineImage,
+  { step, block, precision }: Context,
+  check = true,
+) {
+  if (!isWide(type) || !precision) return []
+  precision.check ||= check
+  return [
+    () =>
+      precision.rounded
+        ? `Step ${step} (${block}) calculates in float64. Some whole numbers are outside the safe range and can lose their last digits. Use extract for the stored values.`
+        : undefined,
+  ]
 }
