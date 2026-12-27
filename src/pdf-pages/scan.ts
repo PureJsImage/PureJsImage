@@ -56,6 +56,8 @@ export interface SoftMask {
 export interface Mark {
   /** The text of a painted glyph. An empty string means an unknown letter. */
   letter?: string | undefined
+  /** Number of glyphs encountered when this mark was painted. */
+  glyphNumber?: number
   blend?: number
   ais?: boolean
   soft?: SoftMask

@@ -101,6 +101,7 @@ export function wordLines(
   region: Area,
   rotated: boolean,
   warn: (message: string) => void,
+  batch = false,
 ) {
   const all = words.flatMap(split).map(sized)
   const size = middle(all.flatMap((word) => word.size ?? [])) ?? middle(all.map((w) => w.height))
@@ -160,7 +161,7 @@ export function wordLines(
   }
   const origins: Letter[][] = []
   return {
-    lines: lines(letters, region, rotated, warn, origins),
+    lines: lines(letters, region, rotated, warn, origins, batch),
     confidence: origins.map((line) => line.map((word) => word.confidence ?? null)),
   }
 }

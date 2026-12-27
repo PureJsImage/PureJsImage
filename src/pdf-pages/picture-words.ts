@@ -91,11 +91,12 @@ export function withWords<P extends Paper>(
   }
 }
 
-function textOf(
+export function textOf(
   { by, words, turn, width: across, height: down, notes: more }: Read,
   { width, height, rotation }: Paper['pages'][number],
   { width: w, height: h, scale = 1, region }: TextOptions,
   { width: wide, height: high }: TextOfPage,
+  batch = false,
 ): TextOfPage {
   const full = w ?? (h === undefined ? width * scale : (width * h) / height)
   const notes = new Map<string, number>()
@@ -107,6 +108,7 @@ function textOf(
     region ?? { x: 0, y: 0, width: wide, height: high },
     rotation % 180 !== 0,
     (note) => notes.set(note, (notes.get(note) ?? 0) + 1),
+    batch,
   )
   return {
     width: wide,
@@ -131,6 +133,16 @@ async function readPage(
   words: ReadWords,
   signal: AbortSignal | undefined,
 ): Promise<Read | undefined> {
+  return (await prepareScan(paper, page, words, signal))?.answer
+}
+
+/** Finish drawing before starting the next page. Only the external reader can overlap. */
+export async function prepareScan(
+  paper: Paper,
+  page: number,
+  words: ReadWords,
+  signal: AbortSignal | undefined,
+) {
   const points = paper.pages[page - 1]
   if (!points) return
   const inches = (points.width * points.height) / 72 ** 2
@@ -138,10 +150,38 @@ async function readPage(
   const drawn = await drawFor(paper, page, (points.width * dpi) / 72, signal)
   const gray = await grayOf(drawn, signal)
   if (!hasInk(gray, { x: 0, y: 0, width: gray.width, height: gray.height })) return
-  const { width, height } = gray
+  return preparePicture(gray, page, (gray.width * 72) / points.width, words, signal, skipped(drawn))
+}
+
+/** The local reader can try a caption without decoding the PNG a second time. */
+export const originals = new WeakMap<Uint8Array, Gray>()
+
+export async function preparePicture(
+  gray: Gray,
+  page: number,
+  dpi: number,
+  words: ReadWords,
+  signal?: AbortSignal,
+  missing = false,
+) {
   const bytes = await grayPng(gray)
-  const picture = { bytes, width, height, page, dpi: (width * 72) / points.width }
-  const answer = await ask(words, picture, signal)
+  const picture = { bytes, width: gray.width, height: gray.height, page, dpi }
+  originals.set(bytes, gray)
+  return {
+    gray,
+    answer: ask(words, picture, signal)
+      .finally(() => originals.delete(bytes))
+      .then((answer) => checked(gray, page, answer, missing)),
+  }
+}
+
+function checked(
+  gray: Gray,
+  page: number,
+  answer: ReturnType<typeof checkWords>,
+  missing: boolean,
+): Read {
+  const { width, height } = gray
   const given = answer.words.filter(({ text }) => !tableLine.test(text))
   const seen = given.filter((word) => hasInk(gray, word))
   const lost = given.length - seen.length
@@ -171,7 +211,7 @@ async function readPage(
             `${lost} words of ${answer.by} are left out, because the picture is empty at their places.`,
           ]
         : []),
-      ...(skipped(drawn)
+      ...(missing
         ? ['A picture on this page could not be drawn, so its words are missing here.']
         : []),
     ],
