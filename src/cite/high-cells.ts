@@ -13,6 +13,8 @@ export interface High {
   readonly cell: Cell
   /** The names of its rows. */
   readonly rows: readonly string[]
+  /** The same with their places. */
+  readonly names: readonly Cell[]
   /** The page shows it. Otherwise the other rows can also be without a value. */
   readonly sure: boolean
 }
@@ -49,29 +51,41 @@ export function highCell(look: Look, crossing: Crossing): High | undefined {
   return
 }
 
-/** Lines between the rows end before the column of a value that holds for all of them. */
-function drawnAround(
-  { rules, letters }: Look,
-  { label, cells, column }: Crossing,
-  value: Cell,
-  names: readonly Cell[],
-): High | undefined {
+/** Whether lines between rows stop between a name and a value, which then holds for all of them. */
+export function isParted({ rules, letters }: Look, value: Area, name: Area) {
   const { top, bottom } = boxOf(rules, value)
-  const name = label.at(-1)
-  if (!top || !bottom || !name) return
-  const isIn = (cell: Area) => middleY(cell) > top.at && middleY(cell) < bottom.at
+  if (!top || !bottom) return
   const [x, left] = [middleX(value), rightOf(name)]
-  const isParted = rules.across.some(
+  const parted = rules.across.some(
     ({ at, from, to }) =>
       at > top.at + 0.3 * letters &&
       at < bottom.at - 0.3 * letters &&
       (from > x || to < x) &&
       shared({ from, to }, { from: Math.min(left, x), to: Math.max(left, x) }) > 2 * letters,
   )
-  const others = cells.filter((cell) => isIn(cell) && shared(spanOf(cell), spanOf(column)) > 0)
-  if (!isParted || !isIn(name) || others.some((cell) => cell !== value)) return
-  return { cell: value, rows: names.filter(isIn).map(nameIn), sure: true }
+  return parted ? { top: top.at, bottom: bottom.at } : undefined
 }
+
+/** Lines between the rows end before the column of a value that holds for all of them. */
+function drawnAround(
+  look: Look,
+  { label, cells, column }: Crossing,
+  value: Cell,
+  names: readonly Cell[],
+): High | undefined {
+  const name = label.at(-1)
+  const sides = name && isParted(look, value, name)
+  if (!sides) return
+  const isIn = (cell: Area) => middleY(cell) > sides.top && middleY(cell) < sides.bottom
+  const others = cells.filter((cell) => isIn(cell) && shared(spanOf(cell), spanOf(column)) > 0)
+  if (!isIn(name) || others.some((cell) => cell !== value)) return
+  const inside = names.filter(isIn)
+  return { cell: value, rows: inside.map(nameIn), names: inside, sure: true }
+}
+
+/** Whether two cells stand at one height, up to a part of a letter. */
+export const levelIn = (letters: number) => (a: Area, b: Area) =>
+  Math.abs(middleY(a) - middleY(b)) < 0.35 * letters
 
 /** The name of a group stands in the middle of its rows, and so does the value for all of them. */
 function inGroup(
@@ -82,7 +96,7 @@ function inGroup(
 ): High | undefined {
   const [group, inner] = [label[0], label.at(-1)]
   if (!group || !inner || label.length < 2) return
-  const isLevel = (a: Area, b: Area) => Math.abs(middleY(a) - middleY(b)) < 0.35 * letters
+  const isLevel = levelIn(letters)
   const groupOf = (cell: Cell | undefined) => {
     const [first] = (cell && tableOf(cell)?.label) ?? []
     return first && keyOf([first])
@@ -90,6 +104,9 @@ function inGroup(
   const own = keyOf([group])
   if (!isLevel(group, value) || groupOf(value) !== own) return
   const isColumn = (cell: Cell) => shared(spanOf(cell), spanOf(column)) > 0
+  // Another row of the group has its own value, wherever its name stands.
+  if (cells.some((cell) => cell !== value && cell.value && isColumn(cell) && groupOf(cell) === own))
+    return
   const isOwn = (name: Cell) =>
     groupOf(
       cells.find(
@@ -109,5 +126,5 @@ function inGroup(
   const isFree = (cell: Cell) =>
     cell.value && tableOf(cell)?.label.length === 1 && !names.some((name) => isLevel(name, cell))
   const sure = cells.some((cell) => isColumn(cell) && isFree(cell))
-  return { cell: value, rows: rows.map(nameIn), sure }
+  return { cell: value, rows: rows.map(nameIn), names: rows, sure }
 }

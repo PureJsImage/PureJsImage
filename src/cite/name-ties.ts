@@ -10,11 +10,24 @@ import type { TableParts } from './table.ts'
 export const namesOf = ({ label, headings }: TableParts) => `${keyOf(label)}|${keyOf(headings)}`
 export const keyOf = (cells: readonly Cell[]) =>
   cells.map(({ text, x, y }) => `${text} ${Math.round(x)} ${Math.round(y)}`).join('|')
-/** Lines right below each other with the same names are one cell. */
-export function joined(reads: readonly Read[], grid: Grid): readonly Read[] {
-  const { letters } = grid.look
+/**
+ * Lines right below each other with the same names are one cell, unless a line is drawn between them.
+ * `isOther` can know more about two of them.
+ */
+export function joined<T extends Pick<Read, 'cell' | 'table' | 'empty'>>(
+  reads: readonly T[],
+  grid: Grid,
+  isOther: (upper: Cell, lower: Cell) => boolean = () => false,
+): readonly T[] {
+  const { letters, rules } = grid.look
+  const isParted = (upper: Cell, lower: Cell) => {
+    const [x, from, to] = [middleX(lower), middleY(upper), middleY(lower)]
+    return rules.across.some(
+      (rule) => rule.at > from && rule.at < to && rule.from <= x && rule.to >= x,
+    )
+  }
   const boxOf = (cell: Cell) => grid.at(middleX(cell), middleY(cell))
-  const result: Read[] = []
+  const result: T[] = []
   for (const read of [...reads].sort((a, b) => a.cell.y - b.cell.y)) {
     const box = boxOf(read.cell)
     const at = result.findIndex(({ cell, table, empty }) => {
@@ -26,7 +39,9 @@ export function joined(reads: readonly Read[], grid: Grid): readonly Read[] {
         shared(spanOf(cell), spanOf(read.cell)) > 0 &&
         read.cell.y - bottomOf(cell) < letters &&
         read.cell.y > cell.y &&
-        namesOf(table) === namesOf(read.table)
+        namesOf(table) === namesOf(read.table) &&
+        !isParted(cell, read.cell) &&
+        !isOther(cell, read.cell)
       )
     })
     const above = result[at]
