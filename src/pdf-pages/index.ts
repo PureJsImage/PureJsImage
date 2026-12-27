@@ -14,6 +14,7 @@ import type { PageFontOptions } from './font.ts'
 import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
+import { opened } from './stored.ts'
 
 export type { DrawnPage } from '../picture.ts'
 
@@ -143,7 +144,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       background,
     }
   }
-  return {
+  const paper = {
     pages: pages.map((p) => ({ ...p })),
     close() {
       file = undefined
@@ -179,4 +180,6 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       }
     },
   }
+  opened.set(paper, () => file && root && { file, root, leaves })
+  return paper
 }
