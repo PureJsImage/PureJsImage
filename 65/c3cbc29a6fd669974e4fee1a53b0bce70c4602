@@ -1,0 +1,21 @@
+browser-tests/cite.pw.ts
+  s_05fc1e5550b011::t_04b048699070ea 265-266
+src/cite/name-groups.ts
+  s_05fc1e5550b011::t_7b552a8ec2554b 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65c3cbc29a6fd669974e4fee1a53b0bce70c4602",
+  "prompts": {},
+  "sessions": {
+    "s_05fc1e5550b011": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7bd-bc59-78b1-bc9d-f3acbd5f0d7f",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
