@@ -1,9 +1,11 @@
 import type { Area } from '../engine/types.ts'
 import { type Cell, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
+import { type NumberContext, numberContext, qualified } from './number-context.ts'
 import { colorsOf, grayOf } from './packed.ts'
 import type { Part } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
+import { cellAt } from './places.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
 import { rulesOf } from './rules.ts'
 import { noOthers, noteOf } from './support.ts'
@@ -40,6 +42,7 @@ export interface Context {
   /** In running text, a few words before and after the place. */
   readonly line: string
   readonly table: boolean
+  readonly number?: NumberContext
 }
 
 const scaled = (area: Area, by: number): Area => ({
@@ -147,10 +150,12 @@ export class Surroundings {
         .filter((word) => !isOwn(word))
         .map(({ text }) => text)
         .join(' ')
+    const numeric = match.some((word) => /\d/u.test(word.text))
     const isMark = !known && isFootnoteMark(look, first)
     const table = known ?? (isMark ? undefined : tableAt(look, first))
     if (!table) {
       const sentence = sentenceAt(look, first)
+      const cell = numeric && cellAt(look.lines, first)?.text
       const text = sentence?.words ?? []
       const [from, to] = [text.findIndex(isOwn), text.findLastIndex(isOwn)]
       return {
@@ -173,6 +178,10 @@ export class Surroundings {
           .map((word) => word.text)
           .join(' '),
         table: false,
+        // A comma can separate list items. Words on the same line can qualify a number.
+        ...(cell && qualified.test(cell)
+          ? { number: { cell, headings: [], titles: [], columns: [] } }
+          : {}),
       }
     }
     const { row, label, headings, title, context, corner } = table
@@ -204,6 +213,16 @@ export class Surroundings {
       others: table.others,
       line: '',
       table: true,
+      ...(numeric
+        ? {
+            number: {
+              ...numberContext(look, first, table),
+              cell: known
+                ? undefined
+                : (table.row.find(own)?.text ?? cellAt(look.lines, first)?.text),
+            },
+          }
+        : {}),
     }
   }
 }

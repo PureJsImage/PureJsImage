@@ -7,7 +7,9 @@ import { isAboutRows } from '../cite/names-notes.ts'
 import { isAboutPicture } from '../cite/notes.ts'
 import { namesOnly } from '../cite/page-search.ts'
 import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
+import { firstRow } from '../cite/support.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
+import { commonUnit, unitColumn } from '../cite/units.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { Beside, CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
@@ -63,7 +65,13 @@ function unitIn(places: readonly (Citation | undefined)[]): UnitCell | undefined
   const text = unit?.regions[0]?.text
   if (!unit || !text) return
   // One unit for several rows is usual.
-  const [doubt] = unit.notes.filter((note) => !isAboutRows(note) && !isAboutPicture(note))
+  // A recognized unit under an explicit unit heading confirms the first row.
+  const [doubt] = unit.notes.filter(
+    (note) =>
+      !isAboutRows(note) &&
+      !isAboutPicture(note) &&
+      !(isUnit(text) && note.endsWith(`: ${firstRow}. Look at the page.`)),
+  )
   const note = strikeNote(unit.notes) ?? (others.length ? 'The row has several units.' : doubt)
   return { text, citation: unit, note: note && `Check the unit ${quoted(text)}. ${note}` }
 }
@@ -78,14 +86,14 @@ async function unitBeside(
   if (!row.length || page === undefined) return
   if (
     !known.paper ||
-    !(await known.paper.text(page)).words.some((word) => /^units?$/iu.test(word.text))
+    !(await known.paper.text(page)).words.some((word) => unitColumn.test(word.text))
   )
     return
   const asked = { ...options, row, heading: 'Unit', page }
   const { found, citations } = await askFile(file, await questionOf(asked), asked, known)
   const matches = citations.filter(
     (unit) =>
-      isBeside(citation, unit) && textsOf(unit, 'heading').some((text) => /^units?$/iu.test(text)),
+      isBeside(citation, unit) && textsOf(unit, 'heading').some((text) => unitColumn.test(text)),
   )
   const [unit] = matches
   const text = unit?.regions[0]?.text
@@ -97,28 +105,13 @@ async function unitBeside(
   return { text, citation: unit, note }
 }
 
-/** Collect all explicit units before deciding whether this is a plain number. */
-function unitsOnPage(citation: Citation) {
-  const headings = textsOf(citation, 'heading')
-  const titles = textsOf(citation, 'title')
-  const units: string[] = []
-  for (const text of [...headings, ...titles]) {
-    for (const [, word = ''] of text.matchAll(
-      /(?:\bin\s+|[([]\s*)([^\s()[\],;:]+?)[,;:.)\]]*(?=\s|$)/gu,
-    )) {
-      if ((isUnit(word) && word !== 'min') || /^Δ[°℃℉]/u.test(word)) units.push(word)
-    }
-  }
-  return { units, names: [...headings, ...titles].join(' ') }
-}
-
 /** The number at the start of a longer text, as in "1.0 W in this band." */
 function startOf(text: string) {
   const words = text.trim().split(/\s+/u)
   for (const count of [2, 1]) {
     const part = words.slice(0, count).join(' ')
     const read =
-      words.length > count && printed(part, { text: part, likeness: 'same', words: [] }, [], [])
+      words.length > count && printed(part, { text: part, likeness: 'same', words: [] }, [])
     if (read && 'value' in read) return read.value
   }
   return
@@ -157,6 +150,7 @@ async function numberOf(
     }
   }
   if (!read) {
+    if (citation.notes.some(isNoNumber)) return text ? { value: text } : {}
     const start = startOf(text ?? '')
     const steps = stepsBetween(start?.unit ?? '1', wanted)
     const note = 'The job asks for a number, and this is not one number.'
@@ -176,16 +170,14 @@ async function numberOf(
     read.kind !== 'words' ? undefined : inRow ? unitIn(inRow) : await unitBeside(opened, citation)
   const extra = beside ? { citation: beside.citation } : {}
   if (beside?.note) return { value, ...extra, fileUnit: beside.text, note: beside.note }
-  const { units, names } = unitsOnPage(citation)
-  if (!isPure && read.unit) units.push(read.unit)
-  if (beside) units.push(beside.text)
-  const [fileUnit] = units
-  if (fileUnit && units.some((unit) => stepsBetween(unit, fileUnit) !== 0))
-    return {
-      value,
-      ...extra,
-      note: `The units disagree. Check ${[...new Set(units)].map(quoted).join(' and ')} on the page.`,
-    }
+  const names = [...textsOf(citation, 'heading'), ...textsOf(citation, 'title')].join(' ')
+  const { unit: fileUnit, why } = commonUnit([
+    ...(!isPure && read.unit
+      ? [{ unit: read.unit, place: `the reading in ${quoted(read.unit)}` }]
+      : []),
+    ...(beside ? [{ unit: beside.text, place: `the unit column ${quoted(beside.text)}` }] : []),
+  ])
+  if (why) return { value, ...extra, note: why }
   if (
     fileUnit &&
     /^[A-Z]$/u.test(fileUnit) &&

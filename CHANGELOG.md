@@ -100,6 +100,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Folder jobs check the whole cell, units and footnote marks before comparing a limit. A resumed job checks companion files too.
 - PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
   Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
   against the outlines and reads more accented letters and small plus and minus signs.

@@ -29,6 +29,7 @@ import { doubtsOf, noHeading, noOthers, wideHeading } from './support.ts'
 import { areTied, type Heads, headingLines, namesTable } from './table-heads.ts'
 import { labelOf, ledFrom, rowOf, sectionOf, withoutMarks } from './table-names.ts'
 import { titleOf } from './title.ts'
+import { unitColumn } from './units.ts'
 import { boxOf, extentOf, isSection, isSentence, within, zoneOf } from './zone.ts'
 
 /** An upright page: its lines of cells, and what is drawn around them. */
@@ -106,7 +107,7 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
 
 /** "mW" below "Unit" says how the row is measured, and is no second name of it. */
 function withoutUnit({ label, corner }: TableParts) {
-  const heads = corner.filter(({ text }) => /^units?$/iu.test(text))
+  const heads = corner.filter(({ text }) => unitColumn.test(text))
   const isUnit = (cell: Cell) =>
     /^\D\S{0,9}$/u.test(cell.text) && heads.some((head) => shared(spanOf(head), spanOf(cell)) > 0)
   return label.filter((cell, i) => !i || !isUnit(cell))

@@ -7,6 +7,7 @@ import type { Placed } from './direction.ts'
 import type { Match } from './match.ts'
 import { matchOf } from './named-page.ts'
 import { drawnOnly, emptyCell, noValue, saysNothing } from './names-notes.ts'
+import { numberContext } from './number-context.ts'
 import { cellNumber, checkDrawing } from './number-marks.ts'
 import { notToSee, outward } from './page.ts'
 import type { Colors, Grid, PageText } from './paper.ts'
@@ -14,7 +15,7 @@ import { unionOf } from './paper.ts'
 import { wordsIn } from './picture.ts'
 import { notesOfDoubt } from './picture-words.ts'
 import { cropped, isEmpty } from './pixels.ts'
-import { digitsOf, isNoNumber, isUnit, noNumber, numberIn } from './printed.ts'
+import { digitsOf, isNoNumber, isUnit, noNumber, printed, withWord } from './printed.ts'
 import type { Rules } from './rules.ts'
 import { noteOf } from './support.ts'
 import type { Look } from './table.ts'
@@ -197,7 +198,7 @@ export class CellReader {
   #written({ cell, table }: Value, title: Cell | undefined, mark?: DecimalMark): Written {
     const headings = table.headings.map(({ text }) => text)
     // The unit and the factor of a merged cell can come from each of its headings.
-    const key = `${cell.x} ${cell.y} ${cell.text} ${headings.join('|')}`
+    const key = `${cell.x} ${cell.y} ${cell.text} ${headings.join('|')} ${title?.text}`
     const known = this.#known.get(key)
     if (known) return known
     const { look, scale, turn, grid, text, words, colors } = this.#side
@@ -212,11 +213,11 @@ export class CellReader {
     const strike = this.#hides(region)
     const number =
       match && !strike
-        ? numberIn(
+        ? printed(
             match.text,
             match,
             text.words,
-            (role) => (role === 'heading' ? headings : title ? [title.text] : []),
+            /\d/u.test(match.text) ? numberContext(look, cell, table, title) : undefined,
             mark,
           )
         : undefined
@@ -248,10 +249,6 @@ export class CellReader {
     return made
   }
 }
-
-/** A number, a space and a word. The name of a month makes it a date. */
-const withWord =
-  /^([-+\u2212]?)([\d.,]*\d) (?!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\p{L}[\p{L}/²³]{0,7})$/iu
 
 /**
  * Numbers with a unit that is in no list, such as "35 GU". Two cells of the table or more have the

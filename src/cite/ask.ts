@@ -430,7 +430,7 @@ export async function citationOf(
       match.text,
       match,
       words,
-      cited.regions,
+      place.context.number,
       await decimalMarkAt(paper, page, cited.regions[0], match.text),
     )
   return {
