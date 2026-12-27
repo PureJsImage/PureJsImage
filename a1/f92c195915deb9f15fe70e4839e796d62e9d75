@@ -1,0 +1,21 @@
+src/cite/check-crops.ts
+  s_d4ca00bc3d30aa::t_0012f3ae0f6ac9 203,205
+src/cli/check.ts
+  s_d4ca00bc3d30aa::t_041e02ad6a513d 18,23,26-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a1f92c195915deb9f15fe70e4839e796d62e9d75",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
