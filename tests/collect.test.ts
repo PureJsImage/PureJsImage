@@ -759,7 +759,7 @@ describe('every value', () => {
     ])
   })
 
-  it('leaves a line open when its limit is missing or can mean two numbers', async () => {
+  it('leaves a line open when its limit is missing or has two numbers', async () => {
     const limited = (limit: string) =>
       page([
         ['Test', 'Unit 1 (W)', 'Unit 2 (W)', 'Limit (W)'],
@@ -768,7 +768,7 @@ describe('every value', () => {
         ['Mean power', '2.1', '2.2', '3.0'],
       ])
     const values = { idle: { ...standby, row: 'Idle power', unit: 'W' } }
-    for (const limit of ['', '1,500']) {
+    for (const limit of ['', '0.4 to 0.5']) {
       const { lines } = await ask(limited(limit), values)
       expect(lines.map(({ text, state, within }) => [text, state, within])).toEqual([
         ['0.31', 'look', undefined],

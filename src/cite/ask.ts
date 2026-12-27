@@ -6,6 +6,7 @@ import { mostNames } from './check.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { words } from './cite.ts'
 import { strikeNote } from './crossed.ts'
+import { decimalMarkAt } from './decimal-mark.ts'
 import type { Placed } from './direction.ts'
 import { clear, Near, scoresOf, termsOf, wantedTerms } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
@@ -407,8 +408,17 @@ export async function citationOf(
     platform,
   )
   const { words } = await paper.text(page)
+  const { match } = place
   const read =
-    !strikeNote(own) && place.match && printed(place.match.text, place.match, words, cited.regions)
+    !strikeNote(own) &&
+    match &&
+    printed(
+      match.text,
+      match,
+      words,
+      cited.regions,
+      await decimalMarkAt(paper, page, cited.regions[0], match.text),
+    )
   return {
     ...cited,
     ...(read && 'value' in read ? { value: read.value } : {}),

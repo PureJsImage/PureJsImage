@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
 import { type Again, compareValues } from './compare-value.ts'
+import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { marks } from './number-marks.ts'
 import { decimal } from './number-words.ts'
@@ -43,8 +44,21 @@ function isNumeric(text: string) {
 const factor =
   /[×x*]\s*10|\b10\s*[\^⁻⁰-⁹²³]|\b(?:thousands?|millions?|billions?)\b|(?<![\d,.])[’']?000s?\b/iu
 
-/** The digits as JavaScript reads them, or why they are not clear. */
-export function digitsOf(text: string): { readonly digits: string } | { readonly why: string } {
+const marked = {
+  '.': /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)?(?:\.\d+)?$/u,
+  ',': /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:\.\d{3})+)?(?:,\d+)?$/u,
+}
+
+/**
+ * The digits as JavaScript reads them, or why they are not clear. `mark` is the decimal mark when
+ * other numbers of the table or the page show it.
+ */
+export function digitsOf(
+  text: string,
+  mark?: DecimalMark,
+): { readonly digits: string } | { readonly why: string } {
+  if (mark && marked[mark].test(text))
+    return { digits: text.replaceAll(mark === '.' ? ',' : '.', '').replace(',', '.') }
   const isGrouped = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u.test(text)
   // The dot of 1.234 can separate thousands. The dots of 0.385 and of 1234.567 cannot.
   if (/^[1-9]\d{0,2}\.\d{3}$/u.test(text))
@@ -97,16 +111,17 @@ export function printed(
   match: Match,
   words: readonly Word[],
   regions: readonly (Area & Pick<CitedRegion, 'role'>)[],
+  decimalMark?: DecimalMark,
 ): Printed {
-  return numberIn(find, match, words, (role) =>
+  const textsOf = (role: CitedRegion['role']) =>
     regions.flatMap((part) =>
       part.role === role
         ? wordsIn(words, part)
             .map(({ text }) => text)
             .join(' ')
         : [],
-    ),
-  )
+    )
+  return numberIn(find, match, words, textsOf, decimalMark)
 }
 
 /** The same when the texts of the headings and of the title are known. */
@@ -115,6 +130,7 @@ export function numberIn(
   { text, likeness, raised, apart, words: indexes, mark }: Match,
   words: readonly Word[],
   textsOf: (role: 'heading' | 'title') => readonly string[],
+  decimalMark?: DecimalMark,
 ): Printed {
   const first = words[indexes[0] ?? -1]
   mark ??= first && marks.get(first)
@@ -132,7 +148,7 @@ export function numberIn(
     return no('is not one plain number')
   const before = beside(words, indexes[0], -1)
   if (sign && /\d$/u.test(before)) return no('can be the end of a range')
-  const read = digitsOf(amount)
+  const read = digitsOf(amount, decimalMark)
   if ('why' in read) return no(read.why)
   const { digits } = read
   if (digits.replace('.', '').replace(/^0+/u, '').length > 15) return no('has too many digits')

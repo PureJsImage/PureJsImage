@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cite, readTables } from '../src/cite/node.ts'
+import { cite, openCitation, readTables } from '../src/cite/node.ts'
 import type { PageTable, TablesAnswer, TableValue } from '../src/cite/table-types.ts'
+import { answersOf } from '../src/collect/file.ts'
+import { checkedJob } from '../src/collect/job.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
+import { browserInput } from '../src/view/browser-input.ts'
 import { drawn, sheet, sheets } from './helpers/cite.ts'
 import { mergedTable, powerReport, powerTable, twoPages } from './helpers/merged-table.ts'
 
@@ -202,5 +205,69 @@ describe('readTables', () => {
     await expect(readTables(pages, { hiddenWords: 'replace' })).rejects.toThrow(/hiddenWords/u)
     await pages.close()
     await expect(readTables(pages)).rejects.toThrow(/This PDF is closed/u)
+  })
+})
+
+describe('the decimal mark', () => {
+  const report = (...numbers: readonly string[]) => {
+    const rows = numbers.map((text, i) => [`Pump ${'ABCDE'[i]}`, 'Water', text])
+    const { words, lines } = drawn([40, 180, 320, 460], 700, [['Name', 'Kind', 'Flow'], ...rows])
+    return sheet([['Table 1. Flow of the pumps', 40, 710], ...words], lines)
+  }
+  const open = [expect.stringMatching(/^No number is given: /u)]
+
+  it.each([
+    [['3,188', '60.83'], 3188],
+    [['3,188', '12,5'], 3.188],
+    [['1.234', '60.83'], 1.234],
+    [['1.234', '1.234,5'], 1234],
+    [['3,188', '1,234,567'], 3188],
+    // Nothing says it, or the numbers disagree.
+    [['3,188', '7'], undefined],
+    [['1.234', '7'], undefined],
+    [['3,188', '60.83', '12,5'], undefined],
+    // "1,2" can be two footnotes.
+    [['3,188', '1,2'], undefined],
+  ] as const)('of the table reads the open numbers of %j as %j', async (numbers, number) => {
+    const file = report(...numbers)
+    const [value] = valuesOf(only(await readTables(file, { row: 'Pump A', heading: 'Flow' })))
+    expect(value).toMatchObject({ text: numbers[0], notes: number === undefined ? open : [] })
+    expect([value?.number, value?.sure]).toEqual([number, number !== undefined])
+    // The other ways to ask for it give the same number, and so does the citation later.
+    const { citations } = await cite(file, { row: 'Pump A', heading: 'Flow' })
+    expect(citations.map((one) => one.value?.value)).toEqual([number])
+    if (number !== undefined)
+      expect(await openCitation(JSON.stringify(citations[0]), { file })).toMatchObject({
+        same: 'yes',
+      })
+    const job = await checkedJob({
+      values: {
+        cell: { row: 'Pump A', heading: 'Flow', unit: '1' },
+        each: { row: 'Pump A', each: 'value', unit: '1' },
+      },
+    })
+    const { lines } = await answersOf({ name: 'a.pdf', host: browserInput(file) }, job, {})
+    const answer = number ?? numbers[0]
+    expect(lines.map((line) => line.value)).toEqual([answer, answer])
+    expect(lines[1]?.state).toBe(number === undefined ? 'look' : 'yes')
+  })
+
+  it('of the page counts when the table shows none, and that of the table counts more', async () => {
+    const table = (text: string, other: string) => {
+      const { words, lines } = drawn([40, 180, 320, 460], 700, [
+        ['Name', 'Kind', 'Flow'],
+        ['Pump A', 'Water', text],
+        ['Pump B', 'Oil', other],
+      ])
+      return (note: string) => sheet([['Table 1. Flow', 40, 710], ...words, [note, 40, 500]], lines)
+    }
+    const read = async (file: Uint8Array) =>
+      valuesOf(only(await readTables(file, { row: 'Pump A', heading: 'Flow' })))[0]?.number
+    const plain = table('3,188', '7')
+    expect(await read(plain('The room had 23.5 degrees and the lamp 41.25 degrees.'))).toBe(3188)
+    expect(await read(plain('Der Raum hatte 23,5 Grad und die Lampe 41,25 Grad.'))).toBe(3.188)
+    // One number, or the number of a chapter, is too little.
+    expect(await read(plain('See section 5.1 and table 5.2 for the room.'))).toBeUndefined()
+    expect(await read(table('3,188', '12,5')('The rooms had 23.5 and 41.25 degrees.'))).toBe(3.188)
   })
 })

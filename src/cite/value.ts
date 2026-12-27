@@ -1,6 +1,7 @@
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { strikeNote } from './crossed.ts'
+import { decimalMarkAt } from './decimal-mark.ts'
 import { clear, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
 import {
   hasNotes,
@@ -241,7 +242,8 @@ export async function citeValue(
       platform,
     )
     const { words } = await paper.text(number)
-    const read = !strikeNote(said) && printed(find, match, words, cited.regions)
+    const decimalMark = await decimalMarkAt(paper, number, cited.regions[0], match.text)
+    const read = !strikeNote(said) && printed(find, match, words, cited.regions, decimalMark)
     citations.push({
       ...cited,
       ...(read && 'value' in read ? { value: read.value } : {}),

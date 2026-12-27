@@ -2,6 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { bottomOf } from './boxes.ts'
 import { type Cell, nameIn } from './cells.ts'
 import { crossing, strikeNote } from './crossed.ts'
+import type { DecimalMark } from './decimal-mark.ts'
 import type { Placed } from './direction.ts'
 import type { Match } from './match.ts'
 import { matchOf } from './named-page.ts'
@@ -57,6 +58,15 @@ interface Written {
 
 const placeOf = ({ line, x, y, text }: Placed, scale: number) =>
   `${line} ${x * scale} ${y * scale} ${text}`
+
+/** A part of an upright page on the grid of the page. */
+export function regionOn(
+  { scale, grid, turn }: Pick<Side, 'scale' | 'grid' | 'turn'>,
+  { x, y, width, height }: Area,
+): Area {
+  const area = { x: x / scale, y: y / scale, width: width / scale, height: height / scale }
+  return outward(turnedBack(area, grid, turn), grid)
+}
 
 /** Reads the cells of one direction of a page. */
 export class CellReader {
@@ -114,9 +124,14 @@ export class CellReader {
     return { ...found, words: found.words.flatMap((i) => near[i] ?? []) }
   }
 
-  read(value: Value, title: Cell | undefined): TableValue & { readonly column: 0 } {
+  /** `mark` is the decimal mark of the table. */
+  read(
+    value: Value,
+    title: Cell | undefined,
+    mark?: DecimalMark,
+  ): TableValue & { readonly column: 0 } {
     const { cell, table, empty, drawn, rows, headings, isName, shared } = value
-    const written = empty ? this.#empty(cell, drawn) : this.#written(value, title)
+    const written = empty ? this.#empty(cell, drawn) : this.#written(value, title, mark)
     const doubts = [...noteOf(table), ...(shared ? [forGroup] : []), ...written.doubts]
     return {
       text: written.text,
@@ -135,10 +150,8 @@ export class CellReader {
   }
 
   /** A part of the upright page on the grid of the page. */
-  regionOf({ x, y, width, height }: Area): Area {
-    const { scale, grid, turn } = this.#side
-    const area = { x: x / scale, y: y / scale, width: width / scale, height: height / scale }
-    return outward(turnedBack(area, grid, turn), grid)
+  regionOf(area: Area): Area {
+    return regionOn(this.#side, area)
   }
 
   #empty(cell: Cell, drawn: boolean): Written {
@@ -154,7 +167,7 @@ export class CellReader {
     }
   }
 
-  #written({ cell, table }: Value, title: Cell | undefined): Written {
+  #written({ cell, table }: Value, title: Cell | undefined, mark?: DecimalMark): Written {
     const headings = table.headings.map(({ text }) => text)
     // The unit and the factor of a merged cell can come from each of its headings.
     const key = `${cell.x} ${cell.y} ${cell.text} ${headings.join('|')}`
@@ -173,8 +186,12 @@ export class CellReader {
     const strike = crossing(colors, inside, turn, rules)
     const number =
       match && !strike
-        ? numberIn(match.text, match, text.words, (role) =>
-            role === 'heading' ? headings : title ? [title.text] : [],
+        ? numberIn(
+            match.text,
+            match,
+            text.words,
+            (role) => (role === 'heading' ? headings : title ? [title.text] : []),
+            mark,
           )
         : undefined
     const all = match?.text ?? cell.text
@@ -214,7 +231,10 @@ const withWord =
  * Numbers with a unit that is in no list, such as "35 GU". Two cells of the table or more have the
  * same word behind a number, so it is a unit and no name.
  */
-export function withOwnUnits(values: readonly TableValue[]): readonly TableValue[] {
+export function withOwnUnits(
+  values: readonly TableValue[],
+  mark?: DecimalMark,
+): readonly TableValue[] {
   const wordOf = ({ number, text, notes }: TableValue) =>
     number === undefined && !strikeNote(notes) && !notes.some(isNoNumber)
       ? withWord.exec(text)
@@ -232,7 +252,7 @@ export function withOwnUnits(values: readonly TableValue[]): readonly TableValue
     // A merged cell stands in several rows and is one place.
     const places = new Set(counts.get(unit)?.map(({ place }) => place))
     if (places.size < 2) return value
-    const read = digitsOf(amount)
+    const read = digitsOf(amount, mark)
     if ('why' in read)
       return { ...value, sure: false, notes: [...value.notes, noNumber(value.text, read.why)] }
     const number = Number(read.digits)

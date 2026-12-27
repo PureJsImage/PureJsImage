@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import type { Area } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PdfPages } from '../pdf-pages/index.ts'
@@ -9,6 +10,14 @@ import type { Cell } from './cells.ts'
 import { quoted } from './choose.ts'
 import { openPaper } from './cite.ts'
 import { Surroundings } from './context.ts'
+import {
+  type DecimalMark,
+  type Marks,
+  markFor,
+  markIn,
+  pageMarks,
+  together,
+} from './decimal-mark.ts'
 import { placed } from './direction.ts'
 import { type Asked, compared, isFit } from './fits.ts'
 import { type Host, openFile } from './host.ts'
@@ -23,7 +32,7 @@ import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
 import { type Model, modelsOf, type Row, type Value } from './table-model.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
-import { CellReader, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
+import { CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
 import type { CitedPicture, CitedRegion, CitedRole, PictureOptions } from './types.ts'
 import { gaps, pagesOf } from './value.ts'
@@ -321,11 +330,7 @@ async function readPage(
     const colors = await paper.colors(page)
     const rules = paper.rules.get(`${page} 0`)
     const reader = new CellReader({ look, scale, turn, grid, text, words, colors, rules })
-    const models = modelsOf(look).filter(kindOf)
-    const taken = new Set(models.flatMap(wordsIn))
-    for (const model of [...models, ...pairLines(look, taken)]) {
-      const kind = kindOf(model)
-      if (!kind) continue
+    for (const { model, kind } of tablesIn(look)) {
       any = true
       const kept: Fitting = asked
         ? fitting(look, model.rows, asked)
@@ -341,7 +346,8 @@ async function readPage(
       const doubts = (await notesOfWords(paper, page, [{ role: 'place', ...region }])).filter(
         (note) => note !== unknownLetters && !isAboutFont(note),
       )
-      const table = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts)
+      const mark = markFor(marksOf(model), pageMarks(text.words))
+      const table = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts, mark)
       tables.push({ levels: kept.levels, table })
       if (!wanted) continue
       const numeric = new Set(
@@ -358,7 +364,7 @@ async function readPage(
           regions: regionsOf(own, row, model, reader),
           beside: wanted.beside.map((heading) =>
             closestIn(look, whole, heading).map((value) => ({
-              ...reader.read(value, model.title),
+              ...reader.read(value, model.title, mark),
               column: value.column + 1,
             })),
           ),
@@ -370,6 +376,57 @@ async function readPage(
   }
   const dense = [...turns.values()].some(({ length }) => length > mostWords)
   return { tables, cells, any, stopped, dense }
+}
+
+const tablesIn = (look: Look) => {
+  const kinds = (models: readonly Model[]) =>
+    models.flatMap((model) => {
+      const kind = kindOf(model)
+      return kind ? [{ model, kind }] : []
+    })
+  const found = kinds(modelsOf(look))
+  const taken = new Set(found.flatMap(({ model }) => wordsIn(model)))
+  return [...found, ...kinds(pairLines(look, taken))]
+}
+
+/** What the values of a table say about their decimal mark. */
+const marksOf = ({ rows }: Model) =>
+  together(
+    rows.flatMap(({ values }) =>
+      values.flatMap(({ cell, isName }) =>
+        isName ? [] : cell.words.map(({ text }) => markIn(text)),
+      ),
+    ),
+  )
+
+interface MarkedTable {
+  readonly region: Area
+  readonly marks: Marks
+}
+const markedTables = new WeakMap<Paper, Map<number, Promise<readonly MarkedTable[]>>>()
+
+/** The tables of a page with the decimal marks of their values. */
+export function tableMarks(paper: Paper, page: number): Promise<readonly MarkedTable[]> {
+  const pages = markedTables.get(paper) ?? new Map<number, Promise<readonly MarkedTable[]>>()
+  markedTables.set(paper, pages)
+  const known = pages.get(page)
+  if (known) return known
+  const made = (async () => {
+    const grid = await paper.grid(page)
+    const words = placed((await paper.text(page)).words, grid)
+    const around = new Surroundings(paper, page, grid, words)
+    const found: MarkedTable[] = []
+    for (const [turn, own] of Map.groupBy(words, (word) => word.turn)) {
+      const [first] = own
+      if (!first || own.length < 3) continue
+      const { look, scale } = await around.look(turn, first)
+      for (const { model } of tablesIn(look))
+        found.push({ region: regionOn({ grid, scale, turn }, model.area), marks: marksOf(model) })
+    }
+    return found
+  })()
+  pages.set(page, made)
+  return made
 }
 
 /** All words of a table with its names. */
@@ -515,15 +572,17 @@ function tableOf(
   kept: readonly Row[],
   reader: CellReader,
   doubts: readonly string[],
+  mark: DecimalMark | undefined,
 ): PageTable {
   const { title, columns } = model
   const all = withOwnUnits(
     kept.flatMap(({ values }) =>
       values.map((value): TableValue => {
-        const made = { ...reader.read(value, title), column: value.column + 1 }
+        const made = { ...reader.read(value, title, mark), column: value.column + 1 }
         return doubts.length ? { ...made, sure: false, notes: [...made.notes, ...doubts] } : made
       }),
     ),
+    mark,
   )
   let next = 0
   const rows = kept.map(({ names, group, values }): TableRow => {
