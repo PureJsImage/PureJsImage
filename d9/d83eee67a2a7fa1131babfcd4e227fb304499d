@@ -1,0 +1,31 @@
+docs/inspect-preview-scan.md
+  s_d4ca00bc3d30aa::t_27592a90dc338c 9
+src/command/index.ts
+  s_d4ca00bc3d30aa::t_863b567a0000f7 61-62
+src/inspect/cli.ts
+  s_d4ca00bc3d30aa::t_bf6bb8bd0cb32d 63
+src/inspect/commands.ts
+  s_d4ca00bc3d30aa::t_9240ea3f40fe0b 5-11,14-19,50-56
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_7523e6e4acab5b 19-25,64-81,84
+tests/command.test.ts
+  s_d4ca00bc3d30aa::t_53c0bc8c4e6b62 156-163
+tests/inspect-commands.test.ts
+  s_d4ca00bc3d30aa::t_f7cf43c0fbc8b9 56,113-115,152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d9d83eee67a2a7fa1131babfcd4e227fb304499d",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
