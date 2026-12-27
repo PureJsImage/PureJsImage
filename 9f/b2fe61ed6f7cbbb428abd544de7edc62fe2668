@@ -1,0 +1,40 @@
+src/cite/ask.ts
+  s_741a58ba7bec69::t_69fdaea917af33 33,451
+  s_741a58ba7bec69::t_7d5020ec75e102 17,406,410
+src/cite/each-value.ts
+  s_741a58ba7bec69::t_7d5020ec75e102 4,7-8,13,51,58,62-68,71-76,83-84,90-93,106,139,150-155,157-158,168-169,179-185,189,226,236,246-247,249-257
+  s_741a58ba7bec69::t_b1e22e6edd9234 192-193
+  s_741a58ba7bec69::t_a924b8601ee518 69-70,77-82,85-89,94-105,109-112,137-138,156,173,194-196,200-213
+  s_741a58ba7bec69::t_70b5ea770e45a7 107-108
+tests/collect.test.ts
+  s_741a58ba7bec69::t_69fdaea917af33 345
+src/collect/file.ts
+  s_741a58ba7bec69::t_a924b8601ee518 397,434
+  s_741a58ba7bec69::t_7d5020ec75e102 398
+tests/lookup-check.test.ts
+  s_741a58ba7bec69::t_b1e22e6edd9234 3,92-99
+  s_741a58ba7bec69::t_5a31642615f24e 76
+  s_741a58ba7bec69::t_91ec0a8a23e36a 72-75,77-91,100-110
+src/cite/named-page.ts
+  s_741a58ba7bec69::t_7d5020ec75e102 223
+docs/evidence.md
+  s_741a58ba7bec69::t_69fdaea917af33 136
+CHANGELOG.md
+  s_741a58ba7bec69::t_754fa8080727f6 113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9fb2fe61ed6f7cbbb428abd544de7edc62fe2668",
+  "prompts": {},
+  "sessions": {
+    "s_741a58ba7bec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8a1-557c-7cb0-9895-4b3ef8d57be1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
