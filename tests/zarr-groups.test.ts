@@ -82,6 +82,7 @@ it('opens the arrays that a group names, with their coordinates, place and missi
   const { status, message, datasets } = await inspect(path)
   expect(status).toBe('open')
   expect(message).toContain('Arrays that the group lists but that were not found: 1.')
+  expect(message).toContain('day/gone (missing)')
   expect(message).toContain('Arrays left out because they hold text')
   const heat = datasets.findIndex(({ height }) => height === 2)
   expect(datasets[heat]).toMatchObject({
