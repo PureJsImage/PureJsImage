@@ -63,6 +63,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
+  U+FFFF. A dash in `8–10` was left out without a note.
 - TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
 - PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
   arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.

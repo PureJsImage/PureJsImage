@@ -39,11 +39,14 @@ it('follows an indirect layer view state when reading and drawing a page', async
     expect((await read(input)).at(50, 80)).toBe(state === 'ON' ? 0 : white)
   }
 })
-it('keeps a TrueType character map with a zero delta on the end marker', async () => {
-  const page = await read(sentinelFontPage())
-  expect(page.notes).toEqual([])
-  expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
-})
+it.each([0, -1])(
+  'keeps a TrueType character map with %i as delta of the end marker',
+  async (delta) => {
+    const page = await read(sentinelFontPage(delta))
+    expect(page.notes).toEqual([])
+    expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
+  },
+)
 it('draws individual features at page coordinates', async () => {
   const samples: Record<keyof typeof examples, number[][]> = {
     winding: [
