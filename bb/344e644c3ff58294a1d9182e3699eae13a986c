@@ -1,0 +1,29 @@
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_3f893e95ecc999 409-410
+docs/measurement-raman.md
+  s_d4ca00bc3d30aa::t_db62fdf7929b8b 25,28,30
+src/analysis/measurements/places.ts
+  s_d4ca00bc3d30aa::t_157e4dc44b54ce 82-92,99,158,192-193,216-217,243
+src/cite/ratio-output.ts
+  s_d4ca00bc3d30aa::t_bbea3aaa0e8811 14,33-34,47,55
+src/cite/ratio.ts
+  s_d4ca00bc3d30aa::t_77960a7a2b6cb1 24,43,98,256
+tests/ratio-places.test.ts
+  s_d4ca00bc3d30aa::t_5870a2e4439c8e 42-50,122,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb344e644c3ff58294a1d9182e3699eae13a986c",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
