@@ -2,6 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
 import { type Again, compareValues } from './compare-value.ts'
 import type { Match } from './match.ts'
+import { marks } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import { wordsIn } from './picture.ts'
@@ -80,13 +81,16 @@ function beside(words: readonly Word[], index: number | undefined, step: 1 | -1)
 /** Read the words of a match as a number. What can have two meanings has none. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes }: Match,
+  { text, likeness, raised, apart, words: indexes, mark }: Match,
   words: readonly Word[],
   regions: readonly (Area & Pick<CitedRegion, 'role'>)[],
 ): Printed {
+  const first = words[indexes[0] ?? -1]
+  mark ??= first && marks.get(first)
   const amountText = decimal(plain(text), indexes, words)
-  if (!isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
+  if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
   const no = (why: string) => ({ why: `${start}${quoted(text)} ${why}.` })
+  if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
   if (raised !== undefined || apart !== undefined) return no('has another mark beside it')
   const [, sign = '', currency = '', inner = '', amount = '', power = '', gap = '', rest = ''] =

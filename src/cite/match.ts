@@ -16,6 +16,7 @@ export interface Match {
   readonly likeness: 'same' | 'form' | 'meaning'
   /** Small raised digits right behind the last word. */
   readonly raised?: string
+  readonly mark?: string
   /** A sign that stands before the number with a gap. It can also mean an empty cell. */
   readonly apart?: string
 }

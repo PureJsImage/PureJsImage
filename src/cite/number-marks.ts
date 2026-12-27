@@ -1,10 +1,140 @@
+import type { Area } from '../engine/types.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
 import type { Match } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Paper, WholePage, Word } from './paper.ts'
+import type { Plane } from './rules.ts'
 import type { Look } from './table.ts'
+
+/** Check a short number on the drawing already used for table lines. */
+function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[], stride = 1) {
+  const { text } = word
+  if (!/^[-+−$]?\d[\d.,]*%?$/u.test(text) || text.length > 20 || word.confidence !== undefined)
+    return
+  const x = Math.round(word.x * scale)
+  const y = Math.round(word.y * scale)
+  const w = Math.round(word.width * scale)
+  const h = Math.round(word.height * scale)
+  if (
+    h < 9 ||
+    h > 256 ||
+    w < 5 ||
+    w > 1024 ||
+    x < 0 ||
+    x + w > plane.width ||
+    y < 0 ||
+    y + h > plane.height
+  )
+    return
+  // Pale type on a light background can leave a whole digit above a fixed threshold.
+  let darkest = 255
+  let dark = 0
+  for (let j = 0; j < h; j++) {
+    let at = stride * ((y + j) * plane.width + x)
+    for (let i = 0; i < w; i++, at += stride) {
+      const sample = plane.data[at] ?? 255
+      darkest = Math.min(sample, darkest)
+      if (sample < 160) dark++
+    }
+  }
+  const threshold = Math.max(160, darkest + 0.25 * (255 - darkest))
+  const ink = (i: number, j: number) =>
+    x + i >= 0 &&
+    x + i < plane.width &&
+    (plane.data[stride * ((y + j) * plane.width + x + i)] ?? 255) < threshold
+
+  // A line through every column, or two diagonals that meet inside the digits.
+  const through = (middle: number, rise: number) => {
+    for (let i = 0; i < w; i++) {
+      const j = Math.round(middle + rise * ((i + 0.5) / w - 0.5))
+      if (!ink(i, j) && !(rise && (ink(i, j - 1) || ink(i, j + 1)))) return false
+    }
+    return true
+  }
+  if (w >= h) {
+    for (let j = Math.floor(0.24 * h); j < 0.68 * h; j++)
+      if (through(j, 0)) return 'has a line through it'
+    if (dark < 0.65 * w * h)
+      for (let j = 0.3 * h; j <= 0.61 * h; j += 0.04 * h)
+        for (let rise = 0.5 * h; rise <= 1.16 * h; rise += 0.06 * h)
+          if (through(j, rise) && through(j, -rise)) return 'has a cross through it'
+  }
+
+  // A white patch can erase just the sign or one digit. Leave room for the
+  // narrower sign in a proportional font.
+  const digit = w / text.length
+  const signed = /^[-+−]/u.test(text)
+  if (digit >= 5) {
+    let blank = 0
+    for (let i = 0; i < w; i++) {
+      let j = 0
+      while (j < h && !ink(i, j)) j++
+      blank = j === h ? blank + 1 : 0
+      if (blank > digit * (blank === i + 1 && signed ? 0.55 : 0.95))
+        return 'can have a covered sign or digit'
+    }
+  }
+  // A short bar with another number centered just below it can be a fraction.
+  for (let j = Math.round(0.76 * h); j <= 1.1 * h; j++) {
+    if (!through(j, 0) || ink(-Math.ceil(h / 2), j) || ink(w + Math.ceil(h / 2), j)) continue
+    if (
+      words.some(
+        (other) =>
+          /^\d+$/u.test(other.text) &&
+          other.y > word.y + 0.8 * word.height &&
+          other.y < word.y + 1.6 * word.height &&
+          Math.abs(other.x + other.width / 2 - word.x - word.width / 2) < 0.35 * word.height,
+      )
+    )
+      return 'can be above a fraction bar'
+    break
+  }
+  // A minus drawn separately ends just before the first digit. A vertical
+  // border or the end of another word can also leave ink here.
+  if (/^\d/u.test(text) && x > h * 0.4) {
+    for (let j = Math.floor(h * 0.22); j < h * 0.65; j++) {
+      let i = -1
+      while (i >= -h * 0.4 && !ink(i, j)) i--
+      if (i < -h * 0.4) continue
+      const end = i
+      while (i >= -h && ink(i, j)) i--
+      if (end - i < h * 0.3 || i < -h) continue
+      const mid = (end + i) >> 1
+      if (ink(mid, j - Math.ceil(0.2 * h)) || ink(mid, j + Math.ceil(0.2 * h))) continue
+      if (
+        !words.some(
+          (other) =>
+            other !== word &&
+            other.line === word.line &&
+            other.x * scale <= x + mid &&
+            (other.x + other.width) * scale > x + mid,
+        )
+      )
+        return 'has a stroke before it that can be a minus sign'
+    }
+  }
+}
+
+/** Keep the warning with its word, so opening the same place checks the drawing too.
+ * Drawing a second page can evict the first. Keep no pixels here. */
+export const marks = new WeakMap<Word, string>()
+export function checkDrawing(drawing: WholePage, words: readonly Word[], place: Area) {
+  let count = 0
+  for (const word of words) {
+    if (
+      word.x < place.x - 1 ||
+      word.y < place.y - 1 ||
+      word.x + word.width > place.x + place.width + 1 ||
+      word.y + word.height > place.y + place.height + 1
+    )
+      continue
+    if (++count > 8) break
+    const mark = markOn(drawing.rgb, word, drawing.scale, words, 3)
+    if (mark) marks.set(word, mark)
+  }
+}
 
 /** A vertical rule between two groups of digits makes them two cells. */
 function divided({ rgb, scale }: WholePage, a: Word, b: Word) {
@@ -138,7 +268,8 @@ export function cellNumber(
       if (unit >= 0) indexes.push(unit)
     }
   }
-  if (indexes.length === match.words.length) return match
+  const mark = first.turn ? markOn(look.plane, first, scale, words) : undefined
+  if (!mark && indexes.length === match.words.length) return match
   const text = indexes.map((i) => words[i]?.text).join(' ')
-  return { ...match, text, words: indexes }
+  return { ...match, text, words: indexes, ...(mark ? { mark } : {}) }
 }

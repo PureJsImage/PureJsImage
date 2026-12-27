@@ -119,6 +119,31 @@ it('omits numbers that would turn into infinity or zero', async () => {
   expect((await read('0e-400')).citations[0]?.value).toMatchObject({ value: 0 })
 })
 
+it('checks for drawn signs, strikes and white patches', async () => {
+  for (const [text, marks, why] of [
+    ['42', '1 w 151 89 m 155 89 l S', 'minus'],
+    ['42', '1 w 155 89 m 169 89 l S', 'line'],
+    ['42', '1.5 w 154 84 m 169 95 l 154 95 m 169 84 l S', 'cross'],
+    ['-42', '1 g 155 84 4.5 12 re f', 'covered'],
+    ['142', '1 g 155 84 6.5 12 re f', 'covered'],
+  ] as const) {
+    const page = table(text, [], marks)
+    for (const options of [names, { find: text }]) {
+      const [citation] = (await cite(page, options)).citations
+      expect(citation?.notes.join(' '), marks).toContain(why)
+      expect(citation?.value).toBeUndefined()
+      if (why === 'minus' && 'find' in options && citation) {
+        const again = await openCitation(
+          { ...citation, value: { kind: 'words', value: 42 } },
+          { file: page, maxTokens: 16 },
+        )
+        expect(again.same).not.toBe('yes')
+        expect(again.notes.join(' ')).toContain('minus')
+      }
+    }
+  }
+})
+
 it('keeps a unit below the number inside a ruled cell', async () => {
   const { words, lines } = drawn([20, 100, 180, 260], 125, [
     ['Item', 'Load', 'Rate'],
@@ -132,6 +157,26 @@ it('keeps a unit below the number inside a ruled cell', async () => {
   const [cell] = (await cite(file, { row: 'Fan', heading: 'Rate' })).citations
   expect(cell?.regions[0]?.text).toBe('66 mm')
   expect(cell?.value).toMatchObject({ value: 66, unit: 'mm' })
+})
+
+it('keeps the visible number when nothing covers it', async () => {
+  for (const text of ['-42', '142', '42']) {
+    const [cell] = (await cite(table(text), names)).citations
+    expect(cell?.value).toMatchObject({ value: Number(text) })
+  }
+})
+
+it('flags a short fraction bar above another number', async () => {
+  const file = sheet(
+    [
+      ['42', 100, 100],
+      ['2', 103, 88],
+    ],
+    '1 w 99 98 m 112 98 l S',
+  )
+  const result = await cite(file, { find: '42' })
+  expect(result.citations[0]?.notes.join(' ')).toContain('fraction')
+  expect(result.citations[0]?.value).toBeUndefined()
 })
 
 it('keeps two columns of narrow numbers separate', async () => {
@@ -148,4 +193,9 @@ it('reads a limit and a trailing minus from PDF replacement text', async () => {
     )
     expect((await cite(file, { find: '42' })).found).toBe('unclear')
   }
+})
+
+it('keeps pale digits when they are both visible', async () => {
+  const [cell] = (await cite(sheet([['37', 100, 100]], '0.85 g'), { find: '37' })).citations
+  expect(cell?.value).toMatchObject({ value: 37 })
 })
