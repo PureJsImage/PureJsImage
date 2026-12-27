@@ -25,13 +25,13 @@ const mostAsks = 20
 const nameRule = /^[\p{L}\p{N}](?:[\p{L}\p{N} _-]{0,58}[\p{L}\p{N}_-])?$/u
 
 export interface CheckedAsk {
-  readonly options: Ask
+  readonly options: Omit<Ask, 'each'>
+  readonly each: string | undefined
   readonly question: Question
 }
 export interface CheckedValue {
   readonly name: string
   readonly asks: readonly CheckedAsk[]
-  readonly each: string | undefined
   readonly unit: string | undefined
   readonly min: number | string | undefined
   readonly max: number | string | undefined
@@ -72,12 +72,17 @@ function bound(value: unknown, field: 'min' | 'max', own: string, names: readonl
   return value
 }
 
-const isAsk = (value: Readonly<Record<string, unknown>>): value is Ask & typeof value =>
+const isAsk = (value: Readonly<Record<string, unknown>>): value is CheckedAsk['options'] =>
   Object.keys(value).every((key) => questionFields.some((field) => field === key))
 
-async function askOf(value: unknown, each: string | undefined): Promise<CheckedAsk> {
-  if (!isRecord(value)) throw invalidInput('Write a question such as { "row": "Output power" }.')
-  checkKeys(value, questionFields)
+const eachOf = (value: unknown) =>
+  text(value, 'each', '"row", or the heading over the names of the rows')
+
+async function askOf(given: unknown, every: string | undefined): Promise<CheckedAsk> {
+  if (!isRecord(given)) throw invalidInput('Write a question such as { "row": "Output power" }.')
+  checkKeys(given, [...questionFields, 'each'])
+  const { each: own, ...value } = given
+  const each = eachOf(own) ?? every
   if (!isAsk(value) || !Object.keys(value).length)
     throw invalidInput(
       'It has no question. Set "row" and "heading", "find", "region", "point" or "measure".',
@@ -98,14 +103,14 @@ async function askOf(value: unknown, each: string | undefined): Promise<CheckedA
         '"each" takes every row. Leave out "row", and set "each" to the heading over the names of the rows.',
       )
   }
-  return { options: value, question: await questionOf(value) }
+  return { options: value, each, question: await questionOf(value) }
 }
 
 async function checkedValue(name: string, value: unknown, names: readonly string[]) {
   if (!isRecord(value)) throw invalidInput('Write a question such as { "row": "Output power" }.')
   checkKeys(value, [...questionFields, ...valueFields])
-  const { ask, each: eachOf, unit: unitOf, min: least, max: most, ...own } = value
-  const each = text(eachOf, 'each', '"row", or the heading over the names of the rows')
+  const { ask, each: every, unit: unitOf, min: least, max: most, ...own } = value
+  const each = eachOf(every)
   const unit = text(unitOf, 'unit', '"W"')
   const [min, max] = [bound(least, 'min', name, names), bound(most, 'max', name, names)]
   if ((min ?? max) !== undefined && unit === undefined)
@@ -125,7 +130,7 @@ async function checkedValue(name: string, value: unknown, names: readonly string
         ? await named(`question ${i + 1}`, () => askOf(one, each))
         : await askOf(one, each),
     )
-  return { name, asks, each, unit, min, max }
+  return { name, asks, unit, min, max }
 }
 
 /** Check a job. A wrong one fails here, before a file is read. */

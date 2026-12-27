@@ -12,15 +12,7 @@ export interface Ask
     Pick<
       CiteOptions,
       'row' | 'heading' | 'find' | 'near' | 'region' | 'point' | 'measure' | 'object' | 'column'
-    > {}
-
-/** A value that a table needs from each file. */
-export interface JobValue extends Ask {
-  /**
-   * Several questions in place of one, for reports that name the same thing in other words. The first
-   * one with a certain answer counts.
-   */
-  readonly ask?: readonly Ask[]
+    > {
   /**
    * One line for each row or object, and not one for the file.
    *
@@ -29,6 +21,16 @@ export interface JobValue extends Ask {
    * - `"object"`: every object in the table of the program in `measure`.
    */
   readonly each?: string
+}
+
+/** A value that a table needs from each file. */
+export interface JobValue extends Ask {
+  /**
+   * Several questions in place of one, for reports that name the same thing in other words. The first
+   * one with a certain answer counts. `each` beside this list holds for all questions without one of
+   * their own.
+   */
+  readonly ask?: readonly Ask[]
   /** The unit of the number in the table. `"1"` is a number without a unit. */
   readonly unit?: string
   /** The smallest number that is allowed, or the name of another value. */

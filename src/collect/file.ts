@@ -215,19 +215,26 @@ async function isScan({ known: { paper } }: Opened) {
 /** A file of scans says nothing about what is in it. */
 const absent = async (opened: Opened) => ((await isScan(opened)) ? 'unclear' : 'no')
 
+interface Tried {
+  readonly lines: readonly Draft[]
+  /** Whether the file has the heading over the names. Another question can fit better when it has not. */
+  readonly fits: boolean
+}
+const fitting = (...lines: readonly Draft[]): Tried => ({ lines, fits: true })
+
 /** One question. With `each` it has a line for every row or object. */
 async function linesOf(
   opened: Opened,
-  { options: asked, question }: CheckedAsk,
-  { each, unit }: CheckedValue,
-): Promise<readonly Draft[]> {
+  { options: asked, each, question }: CheckedAsk,
+  { unit }: CheckedValue,
+): Promise<Tried> {
   const { file, known, options } = opened
   const whole = { ...asked, ...options }
   if (each === undefined) {
     const answer = await askFile(file, question, whole, known)
     // The other places of a clear answer fit less well.
     const citations = answer.found === 'yes' ? answer.citations.slice(0, 1) : answer.citations
-    return [await lineOf(opened, { ...answer, citations }, unit)]
+    return fitting(await lineOf(opened, { ...answer, citations }, unit))
   }
   const lines: Draft[] = []
   if (each === 'object') {
@@ -248,13 +255,13 @@ async function linesOf(
         notes: [`Only the first ${mostObjects} of ${objects.length} objects are here.`],
         citations: [],
       })
-    return lines
+    return fitting(...lines)
   }
   if (!known.paper)
     throw invalidInput('"each" with a heading reads the tables of PDF pages. This file has none.')
   const { citeRows } = await import('../cite/rows-below.ts')
   const { near, page } = whole
-  const { rows, rest } = await citeRows(
+  const { rows, rest, named } = await citeRows(
     known.paper,
     known.identity,
     question.named?.heading ?? [],
@@ -271,7 +278,7 @@ async function linesOf(
       notes: [rest],
       citations: [],
     })
-  return lines
+  return { lines, fits: named }
 }
 
 const order = ['yes', 'look', 'unclear', 'no', 'failed'] as const
@@ -280,16 +287,23 @@ const rankOf = (lines: readonly Draft[]) =>
 
 /** Try the questions of a value in their order until one has a certain answer. */
 async function drafted(opened: Opened, value: CheckedValue): Promise<readonly Draft[]> {
-  const tried: (readonly Draft[])[] = []
+  const all: Tried[] = []
   for (const ask of value.asks) {
-    tried.push(await linesOf(opened, ask, value))
-    if (tried.at(-1)?.some(({ state }) => state === 'yes')) break
+    const one = await linesOf(opened, ask, value)
+    all.push(one)
+    if (one.fits && one.lines.some(({ state }) => state === 'yes')) break
   }
-  const ranks = tried.map(rankOf)
+  const tried = all.map(({ lines }) => lines)
+  const no = order.indexOf('no')
+  // Rows without the heading that was asked for are better than nothing, and worse than any other.
+  const ranks = all.map(({ lines, fits }) => {
+    const rank = rankOf(lines)
+    return fits || rank >= no ? rank : no - 0.5
+  })
   const at = ranks.indexOf(Math.min(...ranks))
   const best = tried[at] ?? []
   if (value.asks.length < 2) return best
-  if (ranks[at] !== order.indexOf('no')) return best.map((line) => ({ ...line, question: at + 1 }))
+  if (ranks[at] !== no) return best.map((line) => ({ ...line, question: at + 1 }))
   const notes = tried.flatMap((lines, i) =>
     lines.flatMap((line) => line.notes.map((note) => `Question ${i + 1}: ${note}`)),
   )
@@ -297,8 +311,8 @@ async function drafted(opened: Opened, value: CheckedValue): Promise<readonly Dr
 }
 
 /** The line of another value that belongs to this one: in the same row, or of the same item. */
-function limitFor(line: Draft, lines: readonly Draft[], isEach: boolean) {
-  if (!isEach) return lines[0]
+function limitFor(line: Draft, lines: readonly Draft[], hasRows: boolean) {
+  if (!hasRows) return lines[0]
   const [place] = line.citations
   const beside = lines.filter(
     ({ citations: [other] }) =>
@@ -309,6 +323,9 @@ function limitFor(line: Draft, lines: readonly Draft[], isEach: boolean) {
     : lines.filter(({ item }) => item !== undefined && item === line.item)
   return more.length ? undefined : only
 }
+
+const isEach = (value: CheckedValue | undefined) =>
+  value?.asks.some(({ each }) => each !== undefined) ?? false
 
 const isNumber = (line: Draft | undefined, unit: string | undefined) =>
   line?.value !== undefined && line.unit === unit && Number.isFinite(Number(line.value))
@@ -333,7 +350,7 @@ function compared(
     let limit: number | string = bound
     if (typeof bound === 'string') {
       const other = job.values.find(({ name }) => name === bound)
-      const found = limitFor(line, all.get(bound) ?? [], other?.each !== undefined)
+      const found = limitFor(line, all.get(bound) ?? [], isEach(other))
       const steps = stepsBetween(other?.unit ?? '1', unit)
       if (
         !found ||
@@ -426,6 +443,7 @@ export async function answersOf(
     return whole(why(error))
   }
   const { bytes, sha256 } = opened.known.identity
+  if (!bytes) return whole('This file is empty. It has 0 bytes.', { bytes, sha256 })
   const all = new Map<string, readonly Draft[]>()
   try {
     for (const value of job.values) {

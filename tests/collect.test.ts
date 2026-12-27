@@ -184,6 +184,13 @@ describe('one file', () => {
     ])
   })
 
+  it('gives one line for a file without bytes', async () => {
+    const values = { power: { row: 'Output power' }, idle: { row: 'Idle power' } }
+    expect(short(await ask(new Uint8Array(0), values), 'name', 'state', 'notes')).toEqual([
+      ['failed', ['This file is empty. It has 0 bytes.']],
+    ])
+  })
+
   it('says when a list goes on in the next line', async () => {
     const list = page([
       ['Quantity', 'Result', 'Site', 'Class'],
@@ -346,6 +353,130 @@ describe('each row', () => {
       ['Fan B > Low', 14.2],
       ['Turbo', 33],
     ])
+  })
+
+  /** Names and limits in the middle of their rows, with a note below the table. */
+  const grouped = (
+    groups: readonly (readonly [string, string, readonly (readonly string[])[]])[],
+    hasLines: boolean,
+  ) => {
+    const x = [72, 190, 260, 330, 400] as const
+    const words: Written[] = ['Test', 'Load', 'Unit 1', 'Unit 2', 'Limit'].map((text, i) => [
+      text,
+      x[i] ?? 0,
+      700,
+    ])
+    const lines = [line(68, 694, 460, 694)]
+    let y = 694
+    for (const [name, limit, rows] of groups) {
+      const middle = y - 9 * rows.length - 4
+      words.push([name, x[0], middle], [limit, x[4], middle])
+      for (const row of rows) {
+        for (const [i, text] of row.entries()) if (text) words.push([text, x[i + 1] ?? 0, y - 13])
+        y -= 18
+      }
+      if (hasLines) lines.push(line(68, y, 460, y))
+    }
+    words.push(['1 Measured with the short cable.', x[0], y - 16, 8])
+    return sheet(words, lines.join(' '))
+  }
+  const perLoad: Job['values'] = { load: { each: 'Test', heading: 'Unit 2' } }
+
+  it('gives a row of a name over several rows its second name too', async () => {
+    const weight = [
+      ['No load', '43.7', '8.11'],
+      ['Full load', '312', '606'],
+    ]
+    const noise = [
+      ['Overload', '966', '354'],
+      ['No load', '34.9', '208'],
+      ['Full load', '6.41', ''],
+    ]
+    const file = grouped(
+      [
+        ['Weight (kg)', '491', weight],
+        ['Noise level (dBA)', '78.9', noise],
+      ],
+      true,
+    )
+    const { lines } = await ask(file, perLoad)
+    expect(lines.map(({ item, text = '' }) => [item, text])).toEqual([
+      ['Weight (kg) > No load', '8.11'],
+      ['Weight (kg) > Full load', '606'],
+      ['Noise level (dBA) > Overload', '354'],
+      ['Noise level (dBA) > No load', '208'],
+      ['Noise level (dBA) > Full load', ''],
+    ])
+    expect(lines.at(-1)).toMatchObject({ state: 'look', notes: [expect.stringMatching(/empty/u)] })
+  })
+
+  it('never takes the value of another column for an empty cell', async () => {
+    const pair = (one: string, two: string) => [
+      ['No load', '118', one],
+      ['Half load', '164', two],
+    ]
+    const file = grouped(
+      [
+        ['Weight (kg)', '376', pair('5977', '9125')],
+        ['Noise level (dBA)', '781', pair('2732', '6090')],
+        ['Temperature (C)', '167', pair('9034', '')],
+      ],
+      false,
+    )
+    const { lines } = await ask(file, perLoad)
+    expect(lines.map(({ text = '' }) => text)).not.toContain('167')
+    // Without lines between them nothing is certain about the names.
+    expect(lines.filter(({ state }) => state === 'yes')).toEqual([])
+  })
+
+  it('takes a unit between the name and the numbers for a unit', async () => {
+    const cells = [
+      ['Test', 'Unit', 'Limit', 'Measured'],
+      ['Input current', 'A', '23.5', '3.09'],
+      ['Standby power', 'mW', '500', '492'],
+      ['Output power', 'W', '50', '67.7'],
+    ]
+    const { words } = drawn([72, 172, 222, 282, 362], 700, cells)
+    for (const file of [page(cells), sheet(words, line(72, 682, 362, 682))]) {
+      const { lines } = await ask(file, {
+        standby: { row: 'Standby power', heading: 'Measured', unit: 'W', max: 'limit' },
+        limit: { row: 'Standby power', heading: 'Limit', unit: 'W' },
+        all: { each: 'Test', heading: 'Measured', unit: 'W' },
+      })
+      expect(
+        lines.map(({ item, state, value, fileUnit, within }) => [
+          item,
+          state,
+          value,
+          fileUnit,
+          within,
+        ]),
+      ).toEqual([
+        [undefined, 'yes', 0.492, 'mW', 'yes'],
+        [undefined, 'yes', 0.5, 'mW', undefined],
+        ['Input current', 'look', 3.09, 'A', undefined],
+        ['Standby power', 'yes', 0.492, 'mW', undefined],
+        ['Output power', 'yes', 67.7, 'W', undefined],
+      ])
+    }
+  })
+
+  it('tries other headings over the names first, and then takes the rows without one', async () => {
+    const pump = { each: 'Pump', heading: 'Power' }
+    const { lines } = await ask(fans, {
+      power: { ask: [pump, { each: 'Fan', heading: 'Power' }], unit: 'W' },
+    })
+    expect(lines.map(({ item, state, question }) => [item, state, question])).toEqual([
+      ['F-1', 'yes', 2],
+      ['F-2', 'yes', 2],
+      ['F-3', 'look', 2],
+      ['F-4', 'unclear', 2],
+    ])
+    // The one beside the list is for all questions without one.
+    const both: JobValue = { each: 'Fan', unit: 'W', ask: [pump, { heading: 'Limit' }] }
+    expect((await ask(fans, { limit: both })).lines[0]).toMatchObject({ value: 45, question: 2 })
+    const none = await ask(fans, { power: { ...both, ask: [pump] } })
+    expect(none.lines[0]).toMatchObject({ state: 'look', value: 41.5 })
   })
 
   it('takes the table that "near" describes', async () => {

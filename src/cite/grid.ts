@@ -84,7 +84,8 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const lowest = Math.max(...heads.boxes.map(({ bottom }) => bottom))
   const isOver = (box: Box) => middleOf(box) < lowest
   const beside = heads.boxes.flatMap((box) => rowOf(grid, box))
-  const isCorner = (box: Box) => !!names && box.left < names.right && box.right > names.left
+  const isCorner = (box: Box) =>
+    !!names && labels.some((name) => box.left < name.right && box.right > name.left)
   const cellsIn = (boxes: readonly Box[]) => boxes.flatMap((box) => grid.cell(box) ?? [])
   const context = sectionOf(grid, own, above, before.at(-1), isFull, heads.boxes)
   const textsOf = (boxes: readonly Box[]) => cellsIn(boxes).map(({ text }) => text)
