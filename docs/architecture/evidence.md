@@ -505,8 +505,19 @@ folders and 202 unchanged photos. No change was called `same`, and no unchanged 
 for the test, with real photos. Pairs of public documents are still missing.
 
 A second test, made with other photos and another program, has 169 pairs in one folder. All 73 edits were found at the right place, no
-unchanged picture was called edited, and 7 answers were `unclear`. Real reports are harder. Of 53 public reports that `pdftocairo` saved
-again without a change, only 11 gave no entry, and 5 stopped at a limit. A second round works on this.
+unchanged picture was called edited, and 7 answers were `unclear`.
+
+Real reports are harder. We saved 122 public reports again without a change, once with `pdftocairo` and once with Ghostscript.
+At the start, only 11 of the first 53 copies gave no entry. After the second round, 87 of the 118 `pdftocairo` copies that open
+and 91 of the 122 Ghostscript copies give none. Another 17 and 20 give only `unclear` pictures. The other 14 and 11 have at least
+one wrong or doubtful entry. The goal of 95 of 100 is not reached. The causes that are left are formulas and scans whose words
+change with the program, dashes that Ghostscript cuts in another way, and pictures that `pdftocairo` moves or stores with less
+detail. 47 of the 122 reports were counted once, before the last changes.
+
+Catalogs are compared product by product, because their products move between pages. In the last 52 generated pairs with a code or
+a name for each product, all 355 changed lines were found and no other line was listed. Two photos of removed products were
+missed, and that is repaired. Products without a name are paired by their words, price and photo. When these do not fit, the answer
+is `unclear`. In the public task `new-edition`, all 33 changes were found and no others.
 
 ## 3. Be there when the agent starts
 
