@@ -8,7 +8,7 @@ import { type Match, Search } from './match.ts'
 import { Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
 import type { Paper } from './paper.ts'
-import { besideHeading, firstRow, noteOf, otherName } from './support.ts'
+import { besideHeading, firstRow, noteOf, otherName, secondName } from './support.ts'
 import type { Turn } from './turn.ts'
 
 /** A cell that was found by its names, on its page. */
@@ -45,7 +45,7 @@ export interface NamedPlace {
 }
 
 /** The names can belong to another cell or another table, although they are the ones of the question. */
-const serious = new Set([firstRow, otherName, besideHeading])
+const serious = new Set([firstRow, otherName, besideHeading, secondName])
 
 /** A page that was looked at, for all questions about it. */
 export class NamedPage {
