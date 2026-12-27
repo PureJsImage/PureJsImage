@@ -72,9 +72,13 @@ export class Tables {
   }
 
   #read(cells: readonly Cell[], asked: Asked): readonly Read[] {
-    return [...new Set(cells)].slice(0, this.#most()).flatMap((cell) => {
-      const table = this.#tableOf(cell)
-      if (!table) return []
+    return [...new Set(cells)].slice(0, this.#most()).flatMap((one) => {
+      const table = this.#tableOf(one)
+      // A colon with a gap before it belongs to the name of a field.
+      const [first, ...rest] = one.words
+      const isApart = /^[:：]$/u.test(first?.text ?? '')
+      if (!table || (isApart && !rest.length)) return []
+      const cell = isApart ? cellOf(rest) : one
       return [{ cell, table, ...compared(asked, table, this.#beside(cell, table)), empty: false }]
     })
   }

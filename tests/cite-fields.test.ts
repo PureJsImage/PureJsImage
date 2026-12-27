@@ -17,6 +17,8 @@ describe('words beside a field name', () => {
     ['Part: North Wing Owner: Mira', 'another field'],
     ['Part: ZX17 continues on this page.', 'sentence'],
     ['Part: Displays the part name', 'repeats'],
+    [String.raw`Part: QX681-54\)`, 'bracket'],
+    [String.raw`Part: 1926.900\).`, 'bracket'],
   ])('asks for a check of %s', async (text, note) => {
     const input = sheet([[text, 70, 700]])
     const result = await field(input)
@@ -44,6 +46,21 @@ describe('words beside a field name', () => {
       ['North Wing', 93, 688],
     ])
     expect(await field(input)).toMatchObject({ state: 'yes', value })
+  })
+
+  it('leaves the colon after a gap to the name', async () => {
+    const values = ['Mira Technologies, Inc.', '', 'North Wing']
+    const form = sheet(
+      values.flatMap((value, i): Written[] => [
+        [['Part', 'Owner', 'Place'][i] ?? '', 70, 700 - 20 * i],
+        [':', 130, 700 - 20 * i],
+        ...(value ? [[value, 136, 700 - 20 * i] as const] : []),
+      ]),
+    )
+    const { citations } = await cite(form, { row: 'Part' })
+    expect(citations.map(({ regions }) => regions[0]?.text)).toEqual(['Mira Technologies, Inc.'])
+    // Only a colon stands beside this name.
+    expect((await cite(form, { row: 'Owner' })).found).toBe('no')
   })
 
   it('leaves a time in one piece', async () => {
