@@ -1,0 +1,45 @@
+docs-astro/src/data/tasks.ts
+  s_fabd58d1411148::t_3269a010840d7f 103-107
+  s_fabd58d1411148::t_930f5d6ff761f3 101-102
+docs-astro/src/pages/guides/isolates.astro
+  s_fabd58d1411148::t_29eb2e436ae137 1-18,22-111
+  s_fabd58d1411148::t_241672c700bc2d 19-21
+docs-astro/src/data/llms-full.txt
+  s_fabd58d1411148::t_3269a010840d7f 924
+docs/README.md
+  s_fabd58d1411148::t_3269a010840d7f 14
+CHANGELOG.md
+  s_fabd58d1411148::t_3269a010840d7f 9-10
+README.md
+  s_fabd58d1411148::t_3269a010840d7f 405
+docs-astro/src/data/llms.txt
+  s_fabd58d1411148::t_3269a010840d7f 11-12
+docs/isolates.md
+  s_fabd58d1411148::t_cf11a329d0ad82 68-69,121-122,125,127,133-135,138-139,147-148,182
+  s_fabd58d1411148::t_2c2102278784bd 1,5-8,12,45-66,77,107,109-120,123-124,126,128-132,136-137,140-146,149-164,172-181,183-190
+  s_fabd58d1411148::t_77c71707e785ac 67,191
+docs/integrations.md
+  s_fabd58d1411148::t_3269a010840d7f 6-7
+docs-astro/src/pages/guides.astro
+  s_fabd58d1411148::t_3269a010840d7f 101
+benchmark/isolates/README.md
+  s_fabd58d1411148::t_c0402da32aa8ed 49-65,67-86,88-138
+  s_fabd58d1411148::t_a061a255669fcd 66
+  s_fabd58d1411148::t_43c0b70a051408 8,87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "782b4555e962a09b20be3d28203a33f2e21b3795",
+  "prompts": {},
+  "sessions": {
+    "s_fabd58d1411148": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5fc-ba40-7220-8af2-eed42cfec2a9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
