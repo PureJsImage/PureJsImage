@@ -1,0 +1,20 @@
+{
+  "name": "purejsimage-cloudflare-dynamic-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node demo.ts",
+    "typecheck": "tsc",
+    "test": "node check.ts",
+    "module": "node module.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261210.1",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261208.1",
+    "purejsimage": "0.31.0",
+    "typescript": "5.9.3",
+    "wrangler": "4.173.1"
+  }
+}
