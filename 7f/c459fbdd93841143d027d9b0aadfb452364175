@@ -1,0 +1,29 @@
+scripts/format-check/formats.ts
+  s_741a58ba7bec69::t_e0337f74a53821 233
+tests/changes.test.ts
+  s_d4ca00bc3d30aa::t_f74c70e553f997 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7fc459fbdd93841143d027d9b0aadfb452364175",
+  "prompts": {},
+  "sessions": {
+    "s_741a58ba7bec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8a1-557c-7cb0-9895-4b3ef8d57be1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
