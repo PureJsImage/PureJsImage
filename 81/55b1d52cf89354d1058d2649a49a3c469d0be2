@@ -1,0 +1,77 @@
+.github/workflows/ci.yml
+  s_d4ca00bc3d30aa::t_ccda75b93d8235 134-143
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_a48687c36bd82f 9-10
+README.md
+  s_d4ca00bc3d30aa::t_a69429aedfe7b0 405
+benchmark/isolates/README.md
+  s_d4ca00bc3d30aa::t_f8553a7568526e 8,49-138
+benchmark/isolates/bare.mts
+  s_d4ca00bc3d30aa::t_91d975f52b4aaa 1-156
+browser-tests/isolates.pw.ts
+  s_d4ca00bc3d30aa::t_e79c48d03c0d64 1-41
+docs-astro/src/data/llms-full.txt
+  s_d4ca00bc3d30aa::t_07a2ddd1b8b7bc 924
+docs-astro/src/data/llms.txt
+  s_d4ca00bc3d30aa::t_fc0e828064f744 11-12
+docs-astro/src/data/tasks.ts
+  s_d4ca00bc3d30aa::t_dce1f9c85f084d 101-107
+docs-astro/src/pages/guides.astro
+  s_d4ca00bc3d30aa::t_dab2c0a033401f 101
+docs-astro/src/pages/guides/isolates.astro
+  s_d4ca00bc3d30aa::t_4fc00e5a1bf88f 1-111
+docs/README.md
+  s_d4ca00bc3d30aa::t_59a21de7411991 14
+docs/integrations.md
+  s_d4ca00bc3d30aa::t_65e66c7c09b23e 6-7
+docs/isolates.md
+  s_d4ca00bc3d30aa::t_03d0b4f641242b 1,5-8,12,45-69,77,107,109-164,172-191
+examples/cloudflare-dynamic-worker/package-lock.json
+  s_d4ca00bc3d30aa::t_9a0bf6075f7d70 1-1576
+src/blocks/host.ts
+  s_d4ca00bc3d30aa::t_9c89147ac348b5 2,171,178
+src/browser-runtime.ts
+  s_d4ca00bc3d30aa::t_da27ddd4056c2c 17
+src/cite/host.ts
+  s_d4ca00bc3d30aa::t_e5163591d681dc 2,27-28
+src/command/index.ts
+  s_d4ca00bc3d30aa::t_e777b4ee2e22d7 5,104-107
+src/convert/data.ts
+  s_d4ca00bc3d30aa::t_60b00a2d86b384 19,595-598
+src/convert/metadata.ts
+  s_d4ca00bc3d30aa::t_8dfb783abf4525 4,28-29
+src/engine/engine.ts
+  s_d4ca00bc3d30aa::t_bc0f62c6a9f9f4 18,435,437
+src/engine/turn.ts
+  s_d4ca00bc3d30aa::t_f8f38e80b48717 1-2,5-8
+src/inspect/flags.ts
+  s_d4ca00bc3d30aa::t_c9041fd5ee8fc0 93
+src/inspect/inspect.ts
+  s_d4ca00bc3d30aa::t_a97be1da9fc9b6 126,128,139
+src/inspect/source.ts
+  s_d4ca00bc3d30aa::t_449b8cf8e25370 75-78,83
+src/source.ts
+  s_d4ca00bc3d30aa::t_29520c9f50ecff 456
+src/stream-cancel.ts
+  s_d4ca00bc3d30aa::t_71f09f2569bdac 6-9
+src/stream-inflate.ts
+  s_d4ca00bc3d30aa::t_1f49f0296b9d2f 37-38
+src/turns.ts
+  s_d4ca00bc3d30aa::t_fa270962a3bbac 2,10,17,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8155b1d52cf89354d1058d2649a49a3c469d0be2",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
