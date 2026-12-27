@@ -34,10 +34,44 @@ const cross = (x: number, y: number) =>
   `${x} ${y} m ${x + 9} ${y + 9} l S ${x} ${y + 9} m ${x + 9} ${y} l S`
 const tick = (x: number, y: number) =>
   `${x + 2} ${y + 5} m ${x + 4} ${y + 2} l ${x + 7} ${y + 7} l S`
-const circle = (x: number, y: number, r: number, paint: string) => {
-  const k = 0.5523 * r
-  return `${x + r} ${y} m ${x + r} ${y + k} ${x + k} ${y + r} ${x} ${y + r} c ${x - k} ${y + r} ${x - r} ${y + k} ${x - r} ${y} c ${x - r} ${y - k} ${x - k} ${y - r} ${x} ${y - r} c ${x + k} ${y - r} ${x + r} ${y - k} ${x + r} ${y} c ${paint}`
+const circle = (x: number, y: number, r: number, paint: string, parts = 4) => {
+  const step = (2 * Math.PI) / parts
+  const k = (4 / 3) * Math.tan(step / 4)
+  // A point of the circle, or the end of its handle.
+  const at = (i: number, handle = 0) =>
+    [
+      x + r * (Math.cos(i * step) - handle * Math.sin(i * step)),
+      y + r * (Math.sin(i * step) + handle * Math.cos(i * step)),
+    ]
+      .map((v) => v.toFixed(4))
+      .join(' ')
+  const curves = Array.from(
+    { length: parts },
+    (_, i) => `${at(i, k)} ${at(i + 1, -k)} ${at(i + 1)} c`,
+  )
+  return `${at(0)} m ${curves.join(' ')} h ${paint}`
 }
+/** An option at (x, y) as Chrome prints it: a clip, a white disc, a ring and a dot when it is chosen. */
+const option = (text: string, x: number, y: number, isChosen: boolean) => {
+  const color = isChosen ? '0 .4588 1' : '.4627 .4627 .4627'
+  const css = '3.125 0 0 3.125 115.625 115.625 cm'
+  return [
+    `q ${(x + 30.5) * 3.125} ${(y + 30.5) * 3.125} 40.625 40.625 re W* n q ${css}`,
+    `1 1 1 RG 1 1 1 rg ${circle(x, y, 6.3, 'f', 32)}`,
+    `${color} RG ${color} rg ${circle(x, y, 6, 'S', 32)}`,
+    isChosen ? circle(x, y, 3.9, 'f', 16) : '',
+    `Q Q q ${css} 0 g BT /F 14 Tf 1 0 0 -1 ${x + 9.5} ${y + 6.5} Tm ( ${text}) Tj ET Q`,
+  ].join('\n')
+}
+const printed = (options: readonly string[], zoom = 0.24) =>
+  pageFile(
+    `${zoom} 0 0 ${-zoom} 0 792 cm ${options.join('\n')}`,
+    '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>',
+    [],
+    '',
+    '',
+    '612 792',
+  )
 const report = form(
   [
     ['Pass', 40, 160],
@@ -106,6 +140,27 @@ describe('check boxes that are drawings', () => {
       ),
     )
     expect(rowsOf(page)).toEqual(['☐ Class A ☒ Class B', '☒ Indoor ☐ Outdoor', '☐ Dry ☒ Wet'])
+  })
+
+  it.each([
+    ['the second of one pair', [['Class A', 'Class B']], 1, ['☐ Class A ☒ Class B']],
+    ['the first of one pair', [['Class A', 'Class B']], 0, ['☒ Class A ☐ Class B']],
+    ['the first of a column', [['Low'], ['Middle'], ['High']], 0, ['☒ Low', '☐ Middle', '☐ High']],
+    ['the last of a column', [['Low'], ['Middle'], ['High']], 2, ['☐ Low', '☐ Middle', '☒ High']],
+  ])('reads the options of a web form when %s is chosen', async (_, rows, chosen, expected) => {
+    const options = rows.flatMap((row, j) =>
+      row.map((text, i) => option(text, 41.5 + 75 * i, 107.5 + 24 * j, i + j === chosen)),
+    )
+    const page = await read(printed(options))
+    expect(rowsOf(page)).toEqual(expected)
+    expect(page.notes).toEqual([])
+  })
+
+  it('says when an option is too small to show its dot', async () => {
+    const options = [option('Class A', 41.5, 107.5, false), option('Class B', 116.5, 107.5, true)]
+    const page = await read(printed(options, 0.12))
+    expect(rowsOf(page)).toEqual(['Class A Class B'])
+    expect(page.notes.join()).toContain('A check box on this page was not read.')
   })
 
   it('keeps the boxes of a table in their rows', async () => {

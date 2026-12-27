@@ -154,7 +154,10 @@ function hasMark(isInk: (x: number, y: number) => boolean) {
 }
 
 /** What the drawing shows at a box. `ink` is the share of its inside that a sign covers. */
-function lookAt(at: (u: number, v: number) => number, { left, top, right, bottom }: Square) {
+function lookAt(
+  at: (u: number, v: number) => number,
+  { left, top, right, bottom, isRound }: Square,
+) {
   const nothing = { shape: undefined, ink: 0, isMarked: false, isApart: false }
   const [width, height] = [right - left, bottom - top]
   const side = Math.max(width, height)
@@ -186,8 +189,17 @@ function lookAt(at: (u: number, v: number) => number, { left, top, right, bottom
   }
   const busy = beside.filter(isBusy).length
   if (busy > 1) return nothing
+  /** The shade at this share of the way from the middle to the border, once around. */
+  const turned = (t: number, part: number) => {
+    const angle = 2 * Math.PI * t
+    const u = (left + right + part * width * Math.cos(angle)) / 2
+    return at(u, (top + bottom + part * height * Math.sin(angle)) / 2)
+  }
+  // The dot of a chosen option can cover nearly all of the inside. Paper goes around it.
+  const fill = lightest(round, 0.5)
+  const hasDot = share((t) => [0.7, 0.75, 0.8].some((part) => turned(t, part) > fill + step)) >= 0.9
   // Paper is most of an empty box, and at least a tenth of one with a sign.
-  const paper = lightest(inner, 0.9)
+  const paper = hasDot ? around : lightest(inner, 0.9)
   const inkOf = (shades: readonly number[]) =>
     shades.filter((shade) => shade < paper - strong).length / Math.max(1, shades.length)
   const inside = (u: number, v: number) =>
@@ -203,7 +215,6 @@ function lookAt(at: (u: number, v: number) => number, { left, top, right, bottom
     share((t) => isFilled(left + inSide(t) * width, bottom - near))
   if (filled > 3.4 || paper < around - step) {
     // The corners around a round one are paper.
-    const fill = lightest(round, 0.5)
     const light = round.filter((shade) => shade > fill + strong).length / Math.max(1, round.length)
     const isLight = (u: number, v: number) => inside(u, v) > fill + strong
     return { shape: 'solid', ink: light, isMarked: hasMark(isLight), isApart: !busy } as const
@@ -223,7 +234,9 @@ function lookAt(at: (u: number, v: number) => number, { left, top, right, bottom
     crossed(left, bottom, half, -half, 0.14 * side),
     crossed(right, bottom, -half, -half, 0.14 * side),
   ].filter(Boolean).length
+  // A small ring comes close to the corners of its bounds.
   if (
+    !isRound &&
     corners > 2 &&
     share((t) => crossed(left, top + inSide(t) * height, 1, 0)) >= 0.9 &&
     share((t) => crossed(right, top + inSide(t) * height, -1, 0)) >= 0.9 &&
@@ -264,6 +277,8 @@ function lookAt(at: (u: number, v: number) => number, { left, top, right, bottom
     : nothing
 }
 
+/** A smaller ring, in pixels of the drawing, does not show the gap around its dot. */
+const leastRing = 9
 /** Below this share of ink a box is empty, and above the other it is chosen. */
 const mostEmpty = 0.02
 const leastChosen = 0.08
@@ -280,6 +295,7 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
   const at = shades(rgb)
   const seen = found.map((box) => {
     const seen = lookAt(at, {
+      ...box,
       left: box.left * scale - x,
       top: box.top * scale - y,
       right: box.right * scale - x,
@@ -300,6 +316,7 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
       continue
     }
     if (!shape) continue
+    const isSmall = !!box.label && sideOf(box) * scale < leastRing
     const others = open.filter((one) => one.box !== box && isLike(one.box, box))
     const beside = others.filter((one) => isBeside(one.box, box))
     const [chosen, empty] = [
@@ -309,7 +326,7 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
     if (shape === 'solid') {
       // A filled box with a light sign, or without one. Alone it can be a bullet or an icon.
       if (empty && (box.isFirst || isMarked)) boxes.push({ ...box, isChosen: true })
-      else if (box.isFirst && isMarked) unsure++
+      else if ((box.isFirst && isMarked) || (empty && isSmall)) unsure++
       continue
     }
     // The line of a cell can touch one box of a row or column, but not all of them.
@@ -318,7 +335,12 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
     const hasEmpty = others.some((one) => one.shape === shape && one.state === 'empty')
     if (shape === 'square' && state === 'chosen' && !hasEmpty && !isMarked) continue
     // Circles are options when one of them is chosen. Else they can be bullets.
-    if (shape === 'circle' && !(box.label && (state === 'chosen' ? empty : chosen))) continue
+    if (shape === 'circle' && !(box.label && (state === 'chosen' ? empty : chosen))) {
+      const isFilled = (one: (typeof seen)[number]) =>
+        one.shape === 'solid' && isLike(one.box, box) && isBeside(one.box, box)
+      if (isSmall && seen.some(isFilled)) unsure++
+      continue
+    }
     // Without a word it is a cell of a column of boxes.
     if (!box.label && (!beside.length || beside.some((one) => isPacked(one.box, box)))) continue
     if (state === 'unsure') unsure += Number(box.isFirst || hasEmpty)
