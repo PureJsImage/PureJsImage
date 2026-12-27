@@ -385,7 +385,7 @@ function passes(
   // The places of small letters are rough, and the lines of a table touch the tops of some.
   const [least, most, level, seenPart] = isOwn
     ? [0.2, 0.88, 0.6, 0.35]
-    : [0.27 + 0.5 / size, 0.8, 0.85, 0.5]
+    : [0.27 + 0.5 / size, 0.8, 0.75, 0.5]
   let covered = 0,
     closed = 0,
     inner = 0,
