@@ -99,6 +99,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
   limit can stand in the same row, also as one merged cell for several rows:
   `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with
   [`tables`](tables.md) first.
+- With `"each": "Pump"`, set `"max": { "heading": "Limit" }` to compare each pump with the limit in its row.
 - When one name stands over several rows, the second name is added: `Weight (kg) > No load`. When a name stands several times in a
   table, the group above it is added: `Fan B, 30 cm > High`.
 - Each question in `ask` can have its own `each`, when laboratories name the first column in different ways. An `each` beside
@@ -117,7 +118,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | `no` | The file does not say it | Check the names. Add another question to `ask` |
 | `failed` | The file or the question could not be read | Read `notes` |
 
-- Nothing is left out. A missing value and a damaged file each have a line, and the last output counts every state.
+- A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
 - Written numbers and integers compare exactly, while fractional samples and calculations count as equal within twice `Number.EPSILON` times the larger absolute value.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
@@ -133,7 +134,8 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 `yes` can still be wrong. Look at some of the pictures before you use the table.
 
 - A pen line can be missed. Check the row name, heading, value, unit and limit in the pictures.
-- `each: "row"` and `each: "value"` follow tables across pages. Check the names at the break.
+- All forms of `each` for PDF tables follow rows across pages. A split row has one line on the page with the value.
+  The citation gives the page of each earlier heading or name. Check the names at the break and any count of rows left out.
 - A limit in a footnote or for a class of rows cannot be asked for each row.
 
 We counted wrong answers with `yes`:
