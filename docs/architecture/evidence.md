@@ -357,6 +357,11 @@ depend on someone doing it by hand.
 Done when: the run is on for two weeks, each difference without a reason has an issue or a fix, and the coverage page
 shows which formats have fewer than three sources.
 
+Built: [`benchmark/readers`](../../benchmark/readers/README.md) and a workflow for every night. The first run opened 7,396 files.
+3,031 gave the same values, 212 differ for a known reason, and none differs without one. 711 were refused by us, 545 of them from tests
+with damaged files. The others have no second reader or were refused by both. It found eight kinds of wrong values in JPEG, JPEG XL, HEIF,
+WebP and TIFF, all fixed. Open: the known reasons that name us as the wrong side, and damaged photos that browsers still show.
+
 ## 5. The large experiment
 
 After part 2 is released. Its tasks, checks and groups are fixed in writing before the first run.
@@ -413,6 +418,8 @@ the first users, so one of the two can go on while part 2 is built.
 Still open: the name `evidence` for the command.
 
 ## Progress
+
+A part is ticked when its "Done when" is met. Parts 2.1, 2.4, 2.7 and 4 have a first version on the branch.
 
 - [ ] 0: clean up
 - [x] 1: the file says what you can do with it

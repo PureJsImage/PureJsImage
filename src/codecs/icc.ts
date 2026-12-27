@@ -2059,6 +2059,38 @@ const encodeLinear16 = (linear: number): number => {
   return Math.round(Math.max(0, Math.min(1, linearToSrgb(linear))) * 65_535)
 }
 
+/** Writes a color of the profile connection space, D50 with values from 0 to 1, as 16-bit sRGB. */
+const writeSrgb16 = (
+  first: number,
+  second: number,
+  third: number,
+  /** The number that stands for the end of the range, when the space is Lab. It is XYZ otherwise. */
+  labMaximum: number | undefined,
+  output: Uint16Array,
+  offset: number,
+): void => {
+  const scale = 65_535 / (labMaximum ?? 32_768)
+  let x = first * scale
+  let y = second * scale
+  let z = third * scale
+  if (labMaximum) {
+    const fy = (Math.min(1, x) * 100 + 16) / 116
+    const fx = fy + (Math.min(1, y) * 255 - 128) / 500
+    const fz = fy - (Math.min(1, z) * 255 - 128) / 200
+    const e = 216 / 24_389
+    const k = 27 / 24_389
+    x = 0.9642 * (fx ** 3 > e ? fx ** 3 : (116 * fx - 16) * k)
+    y = fy ** 3 > e ? fy ** 3 : (116 * fy - 16) * k
+    z = 0.8249 * (fz ** 3 > e ? fz ** 3 : (116 * fz - 16) * k)
+  }
+  const d65x = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
+  const d65y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
+  const d65z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
+  output[offset] = encodeLinear16(3.2404542 * d65x - 1.5371385 * d65y - 0.4985314 * d65z)
+  output[offset + 1] = encodeLinear16(-0.969266 * d65x + 1.8760108 * d65y + 0.041556 * d65z)
+  output[offset + 2] = encodeLinear16(0.0556434 * d65x - 0.2040259 * d65y + 1.0572252 * d65z)
+}
+
 /** Barycentric weights along the tetrahedron selected by sorted cell fractions. */
 const tetrahedralSample = (
   values: Uint16Array,
@@ -2210,32 +2242,8 @@ export const writeRgbIcc16 = (
     curves[2],
     (matrix[6] ?? 0) * m0 + (matrix[7] ?? 0) * m1 + (matrix[8] ?? 0) * m2 + (matrix[11] ?? 0),
   )
-  let x: number
-  let y: number
-  let z: number
-  if (transform.pcs === 'Lab ') {
-    const fy =
-      (Math.min(1, first * (65_535 / (transform.labMaximum ?? 65_280))) * 100) / 116 + 16 / 116
-    const fx =
-      fy + (Math.min(1, second * (65_535 / (transform.labMaximum ?? 65_280))) * 255 - 128) / 500
-    const fz =
-      fy - (Math.min(1, third * (65_535 / (transform.labMaximum ?? 65_280))) * 255 - 128) / 200
-    const e = 216 / 24_389
-    const k = 27 / 24_389
-    x = 0.9642 * (fx ** 3 > e ? fx ** 3 : (116 * fx - 16) * k)
-    y = fy ** 3 > e ? fy ** 3 : (116 * fy - 16) * k
-    z = 0.8249 * (fz ** 3 > e ? fz ** 3 : (116 * fz - 16) * k)
-  } else {
-    x = first * (65_535 / 32_768)
-    y = second * (65_535 / 32_768)
-    z = third * (65_535 / 32_768)
-  }
-  const d65x = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
-  const d65y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
-  const d65z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
-  output[offset] = encodeLinear16(3.2404542 * d65x - 1.5371385 * d65y - 0.4985314 * d65z)
-  output[offset + 1] = encodeLinear16(-0.969266 * d65x + 1.8760108 * d65y + 0.041556 * d65z)
-  output[offset + 2] = encodeLinear16(0.0556434 * d65x - 0.2040259 * d65y + 1.0572252 * d65z)
+  const maximum = transform.pcs === 'Lab ' ? (transform.labMaximum ?? 65_280) : undefined
+  writeSrgb16(first, second, third, maximum, output, offset)
 }
 
 /** Evaluates the supported lut16 CMYK family at 16-bit input and output precision. */
@@ -2273,31 +2281,6 @@ export const writeCmykIcc16 = (
   first = outputCurve(transform, 0, first)
   second = outputCurve(transform, 1, second)
   third = outputCurve(transform, 2, third)
-  let x: number
-  let y: number
-  let z: number
-  if (transform.pcs === 'Lab ') {
-    const legacy = 65_535 / 65_280
-    first = Math.min(1, first * legacy)
-    second = Math.min(1, second * legacy)
-    third = Math.min(1, third * legacy)
-    const fy = (first * 100 + 16) / 116
-    const fx = fy + (second * 255 - 128) / 500
-    const fz = fy - (third * 255 - 128) / 200
-    const e = 216 / 24_389
-    const k = 27 / 24_389
-    x = 0.9642 * (fx ** 3 > e ? fx ** 3 : (116 * fx - 16) * k)
-    y = fy ** 3 > e ? fy ** 3 : (116 * fy - 16) * k
-    z = 0.8249 * (fz ** 3 > e ? fz ** 3 : (116 * fz - 16) * k)
-  } else {
-    x = first * (65_535 / 32_768)
-    y = second * (65_535 / 32_768)
-    z = third * (65_535 / 32_768)
-  }
-  const d65x = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
-  const d65y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
-  const d65z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
-  output[offset] = encodeLinear16(3.2404542 * d65x - 1.5371385 * d65y - 0.4985314 * d65z)
-  output[offset + 1] = encodeLinear16(-0.969266 * d65x + 1.8760108 * d65y + 0.041556 * d65z)
-  output[offset + 2] = encodeLinear16(0.0556434 * d65x - 0.2040259 * d65y + 1.0572252 * d65z)
+  const maximum = transform.pcs === 'Lab ' ? 65_280 : undefined
+  writeSrgb16(first, second, third, maximum, output, offset)
 }

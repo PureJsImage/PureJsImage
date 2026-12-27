@@ -3409,6 +3409,37 @@ describe('TIFF codec', () => {
     expect(pixel(newPixels, 2, 0)[1]).toBeGreaterThan(190)
   })
 
+  it('applies the black and white levels of old-style JPEG', async () => {
+    const width = 24
+    const data = new Uint8Array(width * 8 * 4).fill(255)
+    for (let index = 0; index < width * 8; index += 1)
+      data.fill([16, 125, 235][Math.floor((index % width) / 8)] ?? 0, index * 4, index * 4 + 3)
+    const picture = {
+      width,
+      height: 8,
+      bitsPerSample: [8, 8, 8],
+      compression: 6,
+      photometric: 6,
+      jpegInterchange: jpeg.encode({ width, height: 8, data }, 100).data,
+      strips: [],
+    }
+    const levels = async (values: readonly number[]) => {
+      const extraEntries = [{ tag: 532, type: 4 as const, values }]
+      const png = await decodedPng(tiffFixture({ ...picture, extraEntries }))
+      return [0, 8, 16].map((x) => pixel(png, x, 0))
+    }
+    expect(await levels([16, 235, 128, 240, 128, 240])).toEqual([
+      [0, 0, 0, 255],
+      [127, 127, 127, 255],
+      [255, 255, 255, 255],
+    ])
+    expect(await levels([0, 255, 128, 255, 128, 255])).toEqual([
+      [16, 16, 16, 255],
+      [125, 125, 125, 255],
+      [235, 235, 235, 255],
+    ])
+  })
+
   it('decodes Aperio JPEG2000 MCT and YCbCr TIFF tiles', async () => {
     const codestream = await readFile('tests/fixtures/aperio-33003-first-tile.j2k')
     expect(createHash('sha256').update(codestream).digest('hex')).toBe(

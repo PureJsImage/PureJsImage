@@ -35,6 +35,7 @@ import {
   luminanceDcCounts,
   luminanceDcValues,
 } from './jpeg-huffman-tables.ts'
+import { isJfifSegment, jpegAdobeTransform, segmentHasName } from './jpeg-metadata.ts'
 import {
   finishRestartPadding,
   indexJpegEntropy,
@@ -187,8 +188,18 @@ interface RenderComponent {
 
 export type JpegColorTransform = 'cmyk' | 'components' | 'gray' | 'rgb' | 'ycbcr' | 'ycck'
 
+interface ChromaBounds {
+  readonly width: number
+  readonly height: number
+}
+
+const chromaBoundsAt = (jpeg: RenderJpeg, blockSize: number): ChromaBounds | undefined =>
+  jpeg.boundsAtFullSize && blockSize !== 8 ? undefined : jpeg.chromaBounds
+
 interface RenderJpeg {
-  readonly chromaBounds?: { width: number; height: number }
+  readonly chromaBounds?: ChromaBounds
+  /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
+  readonly boundsAtFullSize?: boolean
   readonly components: readonly RenderComponent[]
   readonly colorTransform: JpegColorTransform
   readonly iccTransform?: JpegIccTransform
@@ -215,7 +226,9 @@ export type ThumbnailDecoder = (
 
 export interface BaselineJpeg {
   readonly fullSizeTransform?: InverseDct
-  readonly chromaBounds?: { width: number; height: number }
+  readonly chromaBounds?: ChromaBounds
+  /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
+  readonly boundsAtFullSize?: boolean
   readonly thumbnail?: ThumbnailDecoder
   readonly data?: Uint8Array
   readonly memoryReader?: (tolerant: boolean) => EntropyReader
@@ -271,11 +284,7 @@ const isArithmeticFrameMarker = (marker: number): boolean =>
   marker === 0xcf
 
 const isAvi1Segment = (data: Uint8Array, start: number, end: number): boolean =>
-  end - start >= 4 &&
-  byte(data, start) === 0x41 &&
-  byte(data, start + 1) === 0x56 &&
-  byte(data, start + 2) === 0x49 &&
-  byte(data, start + 3) === 0x31
+  end - start >= 4 && segmentHasName(data, 'AVI1', start)
 
 const emptyAcPrefixes = new Int32Array(0)
 
@@ -459,28 +468,16 @@ const parseFrame = (data: Uint8Array, start: number, end: number, pdf = false): 
   return { width, height, components }
 }
 
-const parseAdobeTransform = (data: Uint8Array, start: number, end: number): number | undefined => {
-  if (
-    end - start < 12 ||
-    byte(data, start) !== 0x41 ||
-    byte(data, start + 1) !== 0x64 ||
-    byte(data, start + 2) !== 0x6f ||
-    byte(data, start + 3) !== 0x62 ||
-    byte(data, start + 4) !== 0x65 ||
-    byte(data, start + 5) !== 0
-  ) {
-    return undefined
-  }
-  return byte(data, start + 11)
-}
-
 const colorTransform = (
   frame: ParsedFrame,
   adobeTransform: number | undefined,
   nativeComponents = false,
+  jfif = false,
 ): JpegColorTransform => {
   if (frame.components.length === 1) return 'gray'
   if (frame.components.length === 3) {
+    // JFIF allows only YCbCr. libjpeg and the browsers follow it when an Adobe segment says RGB.
+    if (jfif) return 'ycbcr'
     if (adobeTransform === 0) return 'rgb'
     if (adobeTransform === undefined) {
       const [red, green, blue] = frame.components
@@ -505,6 +502,7 @@ function sourceTransform(
   adobe: number | undefined,
   transform: 0 | 1 | undefined,
   pdf: boolean,
+  jfif: boolean,
 ) {
   const n = frame.components.length
   if (pdf && (n === 2 || n > 4)) {
@@ -512,7 +510,7 @@ function sourceTransform(
     return 'components'
   }
   const fallback = n === 3 ? transform : pdf && n === 4 ? (transform ? 2 : 0) : undefined
-  return colorTransform(frame, adobe ?? fallback)
+  return colorTransform(frame, adobe ?? fallback, false, jfif && !pdf && transform === undefined)
 }
 
 export interface JpegIccChunk {
@@ -527,11 +525,7 @@ export const parseJpegIccChunk = (
   end: number,
   budgeted = false,
 ): JpegIccChunk | undefined => {
-  const name = 'ICC_PROFILE\0'
-  if (end - start < 14) return undefined
-  for (let index = 0; index < name.length; index += 1) {
-    if (byte(data, start + index) !== name.charCodeAt(index)) return undefined
-  }
+  if (end - start < 14 || !segmentHasName(data, 'ICC_PROFILE\0', start)) return undefined
   if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
   const sequence = byte(data, start + 12)
   const count = byte(data, start + 13)
@@ -592,17 +586,94 @@ const createIccTransform = (
 
 export { inspectJpegCodestream, type JpegCodestreamInspection } from './jpeg-codestream.ts'
 
+interface ScanTables {
+  readonly quantization: Map<number, Int32Array>
+  readonly dc: Map<number, HuffmanTable>
+  readonly ac: Map<number, HuffmanTable>
+}
+
+/** Reads the header of the one scan of a baseline picture. Gives nothing for other kinds of scans. */
+const baselineScan = (
+  data: Uint8Array,
+  start: number,
+  end: number,
+  { width, height, components: parsed }: ParsedFrame,
+  tables: ScanTables,
+  motionJpeg: boolean,
+  ordered = false,
+) => {
+  const selectors = byte(data, start)
+  const spectral = start + 1 + selectors * 2
+  if (selectors > 4 || selectors !== parsed.length || spectral + 3 !== end) return undefined
+  for (let index = 0; index < selectors; index += 1) {
+    const offset = start + 1 + index * 2
+    const id = byte(data, offset)
+    // A different scan order needs the coefficient reader.
+    if (ordered && parsed[index]?.id !== id) return undefined
+    const component = parsed.find((candidate) => candidate.id === id)
+    if (!component) throw unknownScanComponent()
+    const selected = byte(data, offset + 1)
+    component.dcTableId = selected >>> 4
+    component.acTableId = selected & 15
+  }
+  if (
+    byte(data, spectral) !== 0 ||
+    byte(data, spectral + 1) !== 63 ||
+    byte(data, spectral + 2) !== 0
+  )
+    return undefined
+  if (motionJpeg) installMjpegHuffmanTables(tables.dc, tables.ac)
+  let maximumHorizontalSampling = 1
+  let maximumVerticalSampling = 1
+  const components: FrameComponent[] = []
+  const single = parsed.length === 1
+  for (const component of parsed) {
+    const { dcTableId, acTableId } = component
+    const quantization = tables.quantization.get(component.quantizationId)
+    const dcTable = dcTableId === undefined ? undefined : tables.dc.get(dcTableId)
+    const acTable = acTableId === undefined ? undefined : tables.ac.get(acTableId)
+    if (!quantization) throw invalidInput('JPEG scan references a missing quantization table')
+    if (!dcTable || !acTable) {
+      if (motionJpeg)
+        throw unsupportedOperation(
+          'AVI1/MJPEG frames that omit nonstandard Huffman tables are unsupported',
+        )
+      throw invalidInput('JPEG scan references a missing Huffman table')
+    }
+    const horizontalSampling = single ? 1 : component.horizontalSampling
+    const verticalSampling = single ? 1 : component.verticalSampling
+    maximumHorizontalSampling = Math.max(maximumHorizontalSampling, horizontalSampling)
+    maximumVerticalSampling = Math.max(maximumVerticalSampling, verticalSampling)
+    components.push({
+      ...component,
+      horizontalSampling,
+      verticalSampling,
+      quantization,
+      dcTable,
+      acTable,
+    })
+  }
+  return {
+    width,
+    height,
+    components,
+    maximumHorizontalSampling,
+    maximumVerticalSampling,
+    mcusPerLine: Math.ceil(width / (8 * maximumHorizontalSampling)),
+    mcusPerColumn: Math.ceil(height / (8 * maximumVerticalSampling)),
+  }
+}
+
 export const parseBaselineJpeg = (
   data: Uint8Array,
   applyIcc = true,
   nativeComponents = false,
 ): BaselineJpeg | undefined => {
   if (data.byteLength < 4 || readUint16(data, 0) !== 0xffd8) throw missingStart()
-  const quantizationTables = new Map<number, Int32Array>()
-  const dcTables = new Map<number, HuffmanTable>()
-  const acTables = new Map<number, HuffmanTable>()
+  const tables: ScanTables = { quantization: new Map(), dc: new Map(), ac: new Map() }
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let restartInterval = 0
   let motionJpeg = false
@@ -619,14 +690,16 @@ export const parseBaselineJpeg = (
     const end = segmentEnd(data, offset)
     const start = offset + 2
 
-    if (marker === 0xdb) parseQuantizationTables(data, start, end, quantizationTables)
-    else if (marker === 0xc4) parseHuffmanTables(data, start, end, dcTables, acTables)
-    else if (marker === 0xe0) motionJpeg ||= isAvi1Segment(data, start, end)
-    else if (marker === 0xe2) {
+    if (marker === 0xdb) parseQuantizationTables(data, start, end, tables.quantization)
+    else if (marker === 0xc4) parseHuffmanTables(data, start, end, tables.dc, tables.ac)
+    else if (marker === 0xe0) {
+      motionJpeg ||= isAvi1Segment(data, start, end)
+      jfif ||= isJfifSegment(data, start, end)
+    } else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(data, start, end)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(data, start, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(data, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
     } else if (marker === 0xc0) frame = parseFrame(data, start, end)
@@ -636,62 +709,9 @@ export const parseBaselineJpeg = (
       restartInterval = readUint16(data, start)
     } else if (marker === 0xda) {
       if (!frame) throw missingFrame()
-      const selectors = byte(data, start)
-      if (selectors !== frame.components.length || start + 1 + selectors * 2 + 3 !== end) {
-        return undefined
-      }
-      for (let index = 0; index < selectors; index += 1) {
-        const selectorOffset = start + 1 + index * 2
-        const component = frame.components.find(
-          (candidate) => candidate.id === byte(data, selectorOffset),
-        )
-        if (!component) throw unknownScanComponent()
-        const tables = byte(data, selectorOffset + 1)
-        component.dcTableId = tables >>> 4
-        component.acTableId = tables & 15
-      }
-      const spectralOffset = start + 1 + selectors * 2
-      if (
-        byte(data, spectralOffset) !== 0 ||
-        byte(data, spectralOffset + 1) !== 63 ||
-        byte(data, spectralOffset + 2) !== 0
-      ) {
-        return undefined
-      }
-      if (motionJpeg) installMjpegHuffmanTables(dcTables, acTables)
-      let maximumHorizontalSampling = 1
-      let maximumVerticalSampling = 1
-      const components: FrameComponent[] = []
-      const singleComponent = frame.components.length === 1
-      for (const component of frame.components) {
-        const quantization = quantizationTables.get(component.quantizationId)
-        const dcTable =
-          component.dcTableId === undefined ? undefined : dcTables.get(component.dcTableId)
-        const acTable =
-          component.acTableId === undefined ? undefined : acTables.get(component.acTableId)
-        if (!quantization) throw invalidInput('JPEG scan references a missing quantization table')
-        if (!dcTable || !acTable) {
-          if (motionJpeg) {
-            throw unsupportedOperation(
-              'AVI1/MJPEG frames that omit nonstandard Huffman tables are unsupported',
-            )
-          }
-          throw invalidInput('JPEG scan references a missing Huffman table')
-        }
-        const horizontalSampling = singleComponent ? 1 : component.horizontalSampling
-        const verticalSampling = singleComponent ? 1 : component.verticalSampling
-        maximumHorizontalSampling = Math.max(maximumHorizontalSampling, horizontalSampling)
-        maximumVerticalSampling = Math.max(maximumVerticalSampling, verticalSampling)
-        components.push({
-          ...component,
-          horizontalSampling,
-          verticalSampling,
-          quantization,
-          dcTable,
-          acTable,
-        })
-      }
-      const jpegColorTransform = colorTransform(frame, adobeTransform, nativeComponents)
+      const scan = baselineScan(data, start, end, frame, tables, motionJpeg)
+      if (!scan) return undefined
+      const jpegColorTransform = colorTransform(frame, adobeTransform, nativeComponents, jfif)
       const iccTransform =
         applyIcc && jpegColorTransform !== 'components'
           ? createIccTransform(iccChunks, jpegColorTransform)
@@ -700,15 +720,9 @@ export const parseBaselineJpeg = (
         data,
         // Only the in-memory parser (e.g. TIFF strips) needs this reader.
         memoryReader: (tolerant) => new EntropyReader(data, end, tolerant),
-        width: frame.width,
-        height: frame.height,
-        components,
+        ...scan,
         colorTransform: jpegColorTransform,
         ...(iccTransform ? { iccTransform } : {}),
-        maximumHorizontalSampling,
-        maximumVerticalSampling,
-        mcusPerLine: Math.ceil(frame.width / (8 * maximumHorizontalSampling)),
-        mcusPerColumn: Math.ceil(frame.height / (8 * maximumVerticalSampling)),
         restartInterval,
         scanOffset: end,
       }
@@ -753,11 +767,10 @@ export const parseBaselineJpegSource = async (
   const reader = new SourceReader(source)
   const signature = await reader.read(2)
   if (readUint16(signature, 0) !== 0xffd8) throw missingStart()
-  const quantizationTables = new Map<number, Int32Array>()
-  const dcTables = new Map<number, HuffmanTable>()
-  const acTables = new Map<number, HuffmanTable>()
+  const tables: ScanTables = { quantization: new Map(), dc: new Map(), ac: new Map() }
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let restartInterval = 0
   let motionJpeg = false
@@ -768,14 +781,16 @@ export const parseBaselineJpegSource = async (
     const payload = await sourceSegment(reader)
     const start = 0
     const end = payload.byteLength
-    if (marker === 0xdb) parseQuantizationTables(payload, start, end, quantizationTables)
-    else if (marker === 0xc4) parseHuffmanTables(payload, start, end, dcTables, acTables)
-    else if (marker === 0xe0) motionJpeg ||= isAvi1Segment(payload, start, end)
-    else if (marker === 0xe2) {
+    if (marker === 0xdb) parseQuantizationTables(payload, start, end, tables.quantization)
+    else if (marker === 0xc4) parseHuffmanTables(payload, start, end, tables.dc, tables.ac)
+    else if (marker === 0xe0) {
+      motionJpeg ||= isAvi1Segment(payload, start, end)
+      jfif ||= isJfifSegment(payload, start, end)
+    } else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(payload, start, end, !!budgeted)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(payload, start, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(payload, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
     } else if (marker === 0xc0 || marker === 0xc1) {
@@ -788,76 +803,21 @@ export const parseBaselineJpegSource = async (
       restartInterval = readUint16(payload, 0)
     } else if (marker === 0xda) {
       if (!frame) throw missingFrame()
-      const selectors = byte(payload, 0)
-      if (selectors > 4 || selectors !== frame.components.length || 1 + selectors * 2 + 3 !== end) {
-        return undefined
-      }
-      for (let index = 0; index < selectors; index += 1) {
-        const selectorOffset = 1 + index * 2
-        // A different scan order needs the coefficient reader.
-        if (pdf && frame.components[index]?.id !== byte(payload, selectorOffset)) return undefined
-        const component = frame.components.find(
-          (candidate) => candidate.id === byte(payload, selectorOffset),
-        )
-        if (!component) throw unknownScanComponent()
-        const tables = byte(payload, selectorOffset + 1)
-        component.dcTableId = tables >>> 4
-        component.acTableId = tables & 15
-      }
-      const spectralOffset = 1 + selectors * 2
-      if (
-        byte(payload, spectralOffset) !== 0 ||
-        byte(payload, spectralOffset + 1) !== 63 ||
-        byte(payload, spectralOffset + 2) !== 0
-      ) {
-        return undefined
-      }
-      if (motionJpeg) installMjpegHuffmanTables(dcTables, acTables)
-      let maximumHorizontalSampling = 1
-      let maximumVerticalSampling = 1
-      const components: FrameComponent[] = []
-      const singleComponent = frame.components.length === 1
-      for (const component of frame.components) {
-        const quantization = quantizationTables.get(component.quantizationId)
-        const dcTable =
-          component.dcTableId === undefined ? undefined : dcTables.get(component.dcTableId)
-        const acTable =
-          component.acTableId === undefined ? undefined : acTables.get(component.acTableId)
-        if (!quantization) throw invalidInput('JPEG scan references a missing quantization table')
-        if (!dcTable || !acTable) {
-          if (motionJpeg) {
-            throw unsupportedOperation(
-              'AVI1/MJPEG frames that omit nonstandard Huffman tables are unsupported',
-            )
-          }
-          throw invalidInput('JPEG scan references a missing Huffman table')
-        }
-        const horizontalSampling = singleComponent ? 1 : component.horizontalSampling
-        const verticalSampling = singleComponent ? 1 : component.verticalSampling
-        maximumHorizontalSampling = Math.max(maximumHorizontalSampling, horizontalSampling)
-        maximumVerticalSampling = Math.max(maximumVerticalSampling, verticalSampling)
-        components.push({
-          ...component,
-          horizontalSampling,
-          verticalSampling,
-          quantization,
-          dcTable,
-          acTable,
-        })
-      }
-      const jpegColorTransform = sourceTransform(frame, adobeTransform, pdfColorTransform, pdf)
+      const scan = baselineScan(payload, 0, end, frame, tables, motionJpeg, pdf)
+      if (!scan) return undefined
+      const jpegColorTransform = sourceTransform(
+        frame,
+        adobeTransform,
+        pdfColorTransform,
+        pdf,
+        jfif,
+      )
       const iccTransform = applyIcc ? createIccTransform(iccChunks, jpegColorTransform) : undefined
       return {
         source,
-        width: frame.width,
-        height: frame.height,
-        components,
+        ...scan,
         colorTransform: jpegColorTransform,
         ...(iccTransform ? { iccTransform } : {}),
-        maximumHorizontalSampling,
-        maximumVerticalSampling,
-        mcusPerLine: Math.ceil(frame.width / (8 * maximumHorizontalSampling)),
-        mcusPerColumn: Math.ceil(frame.height / (8 * maximumVerticalSampling)),
         restartInterval,
         scanOffset: reader.position,
       }
@@ -1801,6 +1761,7 @@ const createRenderPlan = (jpeg: RenderJpeg, region: JpegRegion, blockSize: numbe
   const componentRightX: Int32Array[] = []
   const componentXWeights: Uint16Array[] = []
   const componentWidths = new Int32Array(jpeg.components.length)
+  const bounds = chromaBoundsAt(jpeg, blockSize)
   for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
     const component = jpeg.components[componentIndex]
     if (!component) throw invalidInput('JPEG component metadata is missing')
@@ -1808,9 +1769,9 @@ const createRenderPlan = (jpeg: RenderJpeg, region: JpegRegion, blockSize: numbe
     const indices = new Int32Array(region.width)
     const rightIndices = new Int32Array(region.width)
     const weights = new Uint16Array(region.width)
-    const maximumX = jpeg.chromaBounds
+    const maximumX = bounds
       ? Math.ceil(
-          (jpeg.chromaBounds.width * blockSize * component.horizontalSampling) /
+          (bounds.width * blockSize * component.horizontalSampling) /
             (8 * jpeg.maximumHorizontalSampling),
         ) - 1
       : (componentWidths[componentIndex] ?? 1) - 1
@@ -1868,6 +1829,25 @@ const renderGrayRows = (
   }
 }
 
+// The last block can hold samples below the picture. Do not mix them into the last rows.
+const verticalWeight = (
+  jpeg: RenderJpeg,
+  { haloRows }: RenderPlan,
+  { verticalSampling }: { readonly verticalSampling: number },
+  outputY: number,
+  position: number,
+): number => {
+  const bounds = chromaBoundsAt(jpeg, haloRows)
+  const { maximumVerticalSampling } = jpeg
+  if (bounds) {
+    const below =
+      Math.floor(((outputY + 0.5) * verticalSampling) / maximumVerticalSampling - 0.5) + 1
+    const rows = (bounds.height * haloRows * verticalSampling) / (8 * maximumVerticalSampling)
+    if (below >= Math.ceil(rows)) return 0
+  }
+  return Math.round((position - Math.floor(position)) * 256)
+}
+
 // Write one output row of one component to every `step`th byte. Interpolate a component
 // that has fewer samples than the picture. libjpeg rounds a half by column where the
 // width is halved and by row where only the height is. Both choices average out.
@@ -1909,12 +1889,7 @@ const writeComponentRow = (
     0.5 +
     plan.haloRows
   const y = Math.floor(position)
-  const bottom =
-    jpeg.chromaBounds && outputY + 1 === Math.ceil((jpeg.chromaBounds.height * plan.haloRows) / 8)
-  const yWeight =
-    bottom && ((outputY + 1) * component.verticalSampling) % jpeg.maximumVerticalSampling === 0
-      ? 0
-      : Math.round((position - y) * 256)
+  const yWeight = verticalWeight(jpeg, plan, component, outputY, position)
   const evenRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 0 : 1)
   const oddRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 1 : 0)
   for (let x = 0; x < region.width; x += 1) {
@@ -2041,7 +2016,7 @@ const renderHalfWidthChromaRows = (
     // 4:2:2 has one chroma row per luma row. Both interpolation taps use that row.
     const chromaY = halfHeight ? Math.floor((localY - 1) / 2) : localY
     const topRow = (haloRows + chromaY) * chromaWidth
-    // PDF extraction repeats edge samples. The last block can contain unrelated padding.
+    // Edge samples repeat. The last block can contain rows that are not part of the picture.
     const bottomRow = topRow + (localY + 1 === visibleHeight && localY & 1 ? 0 : chromaRowStep)
     const bottomWeight = (localY & 1) === 0 ? 3 : 1
     const topWeight = 4 - bottomWeight
@@ -2294,8 +2269,8 @@ const renderYcbcrRows = (
         plan.haloRows
       const blueChromaY = Math.floor(blueChromaPosition)
       const redChromaY = Math.floor(redChromaPosition)
-      const blueChromaYWeight = Math.round((blueChromaPosition - blueChromaY) * 256)
-      const redChromaYWeight = Math.round((redChromaPosition - redChromaY) * 256)
+      const blueChromaYWeight = verticalWeight(jpeg, plan, blueChroma, outputY, blueChromaPosition)
+      const redChromaYWeight = verticalWeight(jpeg, plan, redChroma, outputY, redChromaPosition)
       for (let x = 0; x < region.width; x += 1) {
         const y = byte(luminancePlane, lumaRow + (luminanceX[x] ?? 0))
         const cb = interpolateSample(
@@ -2345,9 +2320,9 @@ const renderYcbcrRows = (
     const luminanceY = Math.floor(luminancePosition)
     const blueChromaY = Math.floor(blueChromaPosition)
     const redChromaY = Math.floor(redChromaPosition)
-    const luminanceYWeight = Math.round((luminancePosition - luminanceY) * 256)
-    const blueChromaYWeight = Math.round((blueChromaPosition - blueChromaY) * 256)
-    const redChromaYWeight = Math.round((redChromaPosition - redChromaY) * 256)
+    const luminanceYWeight = verticalWeight(jpeg, plan, luminance, outputY, luminancePosition)
+    const blueChromaYWeight = verticalWeight(jpeg, plan, blueChroma, outputY, blueChromaPosition)
+    const redChromaYWeight = verticalWeight(jpeg, plan, redChroma, outputY, redChromaPosition)
     for (let x = 0; x < region.width; x += 1) {
       const y = interpolateSample(
         luminancePlane,
@@ -2463,6 +2438,7 @@ const renderRows = (
   const stride = region.width * bytesPerPixel
 
   if ('chromaWidth' in plan) {
+    const bounds = chromaBoundsAt(jpeg, blockSize)
     renderHalfWidthChromaRows(
       planes,
       region.x,
@@ -2472,12 +2448,8 @@ const renderRows = (
       data,
       plan.luminanceWidth,
       plan.chromaWidth,
-      jpeg.chromaBounds
-        ? Math.ceil((jpeg.chromaBounds.width * blockSize) / 8)
-        : plan.chromaWidth * 2,
-      jpeg.chromaBounds
-        ? Math.ceil((jpeg.chromaBounds.height * blockSize) / 8) - rowStart
-        : Infinity,
+      bounds ? Math.ceil((bounds.width * blockSize) / 8) : plan.chromaWidth * 2,
+      bounds ? Math.ceil((bounds.height * blockSize) / 8) - rowStart : Infinity,
       plan.halfHeight,
       plan.haloRows,
     )
@@ -2819,9 +2791,10 @@ export const decodeBaselineJpeg = async function* (
 }
 
 export const decodeJpegNative = async (
-  jpeg: BaselineJpeg | ProgressiveJpeg,
+  parsed: BaselineJpeg | ProgressiveJpeg,
   region: JpegRegion,
 ): Promise<Uint8Array> => {
+  const jpeg = { ...parsed, chromaBounds: parsed }
   const channels = jpeg.components.length
   if (channels < 1) throw invalidInput('JPEG native decode requires at least one component')
   const output = new Uint8Array(region.width * region.height * channels)
@@ -3393,6 +3366,7 @@ export const parseProgressiveJpeg = (
   const acTables = new Map<number, HuffmanTable>()
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let components: ProgressiveFrameComponent[] | undefined
   let maximumHorizontalSampling = 1
@@ -3418,7 +3392,7 @@ export const parseProgressiveJpeg = (
           throw invalidInput('Progressive JPEG component references a missing quantization table')
         return { ...component, quantization }
       })
-      const jpegColorTransform = colorTransform(frame, adobeTransform)
+      const jpegColorTransform = colorTransform(frame, adobeTransform, false, jfif)
       const iccTransform = applyIcc ? createIccTransform(iccChunks, jpegColorTransform) : undefined
       return {
         width: frame.width,
@@ -3442,11 +3416,12 @@ export const parseProgressiveJpeg = (
 
     if (marker === 0xdb) parseQuantizationTables(data, start, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(data, start, end, dcTables, acTables)
+    else if (marker === 0xe0) jfif ||= isJfifSegment(data, start, end)
     else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(data, start, end)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(data, start, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(data, start, end) ?? adobeTransform
     } else if (marker === 0xc0 || marker === 0xc1) return undefined
     else if (isArithmeticFrameMarker(marker))
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
@@ -3752,6 +3727,7 @@ export const parseCoefficientJpegSource = async (
   let frame: ParsedFrame | undefined
   let progressive = false
   let adobeTransform: number | undefined
+  let jfif = false
   const iccChunks: JpegIccChunk[] = []
   let components: ProgressiveFrameComponent[] | undefined
   let maximumHorizontalSampling = 1
@@ -3788,7 +3764,7 @@ export const parseCoefficientJpegSource = async (
       const jpegColorTransform =
         applyIcc === 'native'
           ? 'components'
-          : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf)
+          : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf, jfif)
       let iccTransform: JpegIccTransform | undefined
       if (applyIcc === true) {
         try {
@@ -3822,11 +3798,12 @@ export const parseCoefficientJpegSource = async (
     const end = payload.byteLength
     if (marker === 0xdb) parseQuantizationTables(payload, 0, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
+    else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
     else if (marker === 0xe2) {
       const chunk = parseJpegIccChunk(payload, 0, end, !!budget)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
-      adobeTransform = parseAdobeTransform(payload, 0, end) ?? adobeTransform
+      adobeTransform = jpegAdobeTransform(payload, 0, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
       throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
     } else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {

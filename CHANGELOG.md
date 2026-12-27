@@ -50,6 +50,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
+  width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
+  44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.
+- JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
+  browsers follow it. Before, a white picture became pink without an error.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
   photo was beside it on the other side, and strips of a scan could have light lines between them. `compare` reported changes
   between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.
@@ -63,6 +68,20 @@ All notable changes to PureJsImage are documented in this file.
 - JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,
   splines, hidden frames and Modular trees that ask for far more work than their frame size allows fail with
   `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
+- The experimental HEIF decoder reads uncompressed pictures with padded pixels, rows or samples, half-size color, or one component
+  of all tiles before the next. Before, such pictures were scrambled without an error. Little-endian samples and sample blocks
+  now fail with `UNSUPPORTED_OPERATION`. A derived picture whose input has a crop or a turn of its own fails too. That turn was
+  left out.
+- TIFF pictures with old-style JPEG use the black and white levels that the file states. Such pictures were pale. The levels may
+  also be whole numbers, as older files store them.
+- Animated JPEG XL files with progressive DC and frames smaller than the canvas show the right colors. Such frames had wrong
+  colors in parts or failed with the message that a value exceeds the 32-bit range.
+- BMP files with a wrong file size field now open. They were refused, one with the message that the file is cut off. Files
+  without all their pixels still fail.
+- Partly transparent pixels of an animated WebP frame keep their exact colors when nothing lies under them. They were up to
+  one level too dark.
+- Synthetic noise in JPEG XL frames of the Modular mode with groups other than 256 pixels is the same as in libjxl. Before,
+  samples were up to 65 of 255 levels off in a file with such a frame, without an error.
 - JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the
   built-in Brotli word list still fails with `UNSUPPORTED_OPERATION`.
 - Indexed TIFF files whose color map holds 8-bit values no longer decode to black.

@@ -246,6 +246,8 @@ interface TiffDescription {
   readonly palette: Uint8Array | undefined
   readonly cmykDotRange: Uint32Array | undefined
   readonly ycbcr: YCbCrDescription | undefined
+  /** Colors of an old-style JPEG image whose black and white are not 0 and 255. */
+  readonly jpegYcbcr: YCbCrColors | undefined
   readonly logLuvEncoding: LogLuvEncoding | undefined
   readonly alphaSample: number | undefined
   readonly associatedAlpha: boolean
@@ -268,9 +270,12 @@ interface TiffDescription {
   readonly missingValue: string | undefined
 }
 
-interface YCbCrDescription {
+interface YCbCrDescription extends YCbCrColors {
   readonly horizontalSubsampling: number
   readonly verticalSubsampling: number
+}
+
+interface YCbCrColors {
   readonly lumaRed: number
   readonly lumaGreen: number
   readonly lumaBlue: number
@@ -1251,6 +1256,43 @@ const validateSampleDepths = (bits: Float64Array, formats: Float64Array): void =
     throw invalidInput('TIFF BitsPerSample contains an invalid value')
 }
 
+const jpegBlackWhite = [0, 255, 128, 255, 128, 255]
+
+const ycbcrColors = async (
+  source: ImageSource,
+  ifd: TiffIfd,
+  littleEndian: boolean,
+): Promise<YCbCrColors> => {
+  const coefficients =
+    (await rationalValues(source, ifd, littleEndian, 529, 3)) ??
+    Float64Array.of(0.299, 0.587, 0.114)
+  // Files from before TIFF 6.0 store whole numbers here.
+  const referenceBlackWhite =
+    (ifd.entries.get(532)?.fieldType === 5
+      ? await rationalValues(source, ifd, littleEndian, 532, 6)
+      : await optionalValues(source, ifd, littleEndian, 532, 6)) ??
+    Float64Array.from(jpegBlackWhite)
+  const lumaRed = coefficients[0] ?? 0
+  const lumaGreen = coefficients[1] ?? 0
+  const lumaBlue = coefficients[2] ?? 0
+  if (
+    lumaRed <= 0 ||
+    lumaGreen <= 0 ||
+    lumaBlue <= 0 ||
+    Math.abs(lumaRed + lumaGreen + lumaBlue - 1) > 0.001
+  ) {
+    throw invalidInput('TIFF YCbCrCoefficients are invalid')
+  }
+  if (referenceBlackWhite.length !== 6)
+    throw invalidInput('TIFF ReferenceBlackWhite must contain 6 values')
+  for (let pair = 0; pair < 3; pair += 1) {
+    if ((referenceBlackWhite[pair * 2 + 1] ?? 0) <= (referenceBlackWhite[pair * 2] ?? 0)) {
+      throw invalidInput('TIFF ReferenceBlackWhite range is invalid')
+    }
+  }
+  return { lumaRed, lumaGreen, lumaBlue, referenceBlackWhite }
+}
+
 const describeTiffIfd = async (
   source: ImageSource,
   limits: TiffLimits,
@@ -1971,36 +2013,23 @@ const describeTiffIfd = async (
     if (positioning !== 1 && positioning !== 2) {
       throw invalidInput(`TIFF YCbCrPositioning ${positioning} is invalid`)
     }
-    const coefficients =
-      (await rationalValues(source, ifd, littleEndian, 529, 3)) ??
-      Float64Array.of(0.299, 0.587, 0.114)
-    const referenceBlackWhite =
-      (await rationalValues(source, ifd, littleEndian, 532, 6)) ??
-      Float64Array.of(0, 255, 128, 255, 128, 255)
-    const lumaRed = coefficients[0] ?? 0
-    const lumaGreen = coefficients[1] ?? 0
-    const lumaBlue = coefficients[2] ?? 0
-    if (
-      lumaRed <= 0 ||
-      lumaGreen <= 0 ||
-      lumaBlue <= 0 ||
-      Math.abs(lumaRed + lumaGreen + lumaBlue - 1) > 0.001
-    ) {
-      throw invalidInput('TIFF YCbCrCoefficients are invalid')
-    }
-    for (let pair = 0; pair < 3; pair += 1) {
-      if ((referenceBlackWhite[pair * 2 + 1] ?? 0) <= (referenceBlackWhite[pair * 2] ?? 0)) {
-        throw invalidInput('TIFF ReferenceBlackWhite range is invalid')
-      }
-    }
     ycbcr = {
       horizontalSubsampling,
       verticalSubsampling,
-      lumaRed,
-      lumaGreen,
-      lumaBlue,
-      referenceBlackWhite,
+      ...(await ycbcrColors(source, ifd, littleEndian)),
     }
+  }
+  // A JPEG decoder assumes that black is 0 and white is 255. Old-style files can say otherwise.
+  let jpegYcbcr: YCbCrColors | undefined
+  if (
+    compression === compressionOldJpeg &&
+    photometric === photometricYCbCr &&
+    samplesPerPixel === 3 &&
+    ifd.entries.has(532)
+  ) {
+    const colors = await ycbcrColors(source, ifd, littleEndian)
+    if (colors.referenceBlackWhite.some((value, index) => value !== jpegBlackWhite[index]))
+      jpegYcbcr = colors
   }
 
   const palette =
@@ -2233,6 +2262,7 @@ const describeTiffIfd = async (
     displayRanges,
     colorTransform,
     cmykColorTransform,
+    jpegYcbcr,
     cieLabSamples: photometric === photometricCieLab ? (baseSamples === 1 ? 1 : 3) : undefined,
     iccProfile,
     grayProfile,
@@ -3211,36 +3241,12 @@ const jpegWithTables = (tables: Uint8Array | undefined, segment: Uint8Array): Ui
   return output
 }
 
-const jpegWithAdobeRgbTransform = (input: Uint8Array): Uint8Array => {
-  const adobeTransformOffset = jpegHeader(input).transform
-  if (adobeTransformOffset !== undefined) {
-    const output = Uint8Array.from(input)
-    output[adobeTransformOffset] = 0
-    return output
-  }
-
-  const marker = Uint8Array.of(
-    0xff,
-    0xee,
-    0,
-    14,
-    0x41,
-    0x64,
-    0x6f,
-    0x62,
-    0x65,
-    0,
-    0,
-    100,
-    0,
-    0,
-    0,
-    0,
-  )
-  const output = new Uint8Array(input.byteLength + marker.byteLength)
-  output.set(input.subarray(0, 2))
-  output.set(marker, 2)
-  output.set(input.subarray(2), 2 + marker.byteLength)
+/** An Adobe segment of the JPEG stream can say YCbCr where the TIFF file says RGB. */
+const jpegWithoutTransform = (input: Uint8Array): Uint8Array => {
+  const { transform } = jpegHeader(input)
+  if (transform === undefined || input[transform] === 0) return input
+  const output = Uint8Array.from(input)
+  output[transform] = 0
   return output
 }
 
@@ -3389,12 +3395,29 @@ const decodeJpegSegment = async (
     description.compression === compressionJpeg ? description.jpegTables : undefined,
     encoded,
   )
-  if (description.photometric === photometricRgb) {
-    // TIFF's PhotometricInterpretation is authoritative for JPEG component semantics.
-    encoded = jpegWithAdobeRgbTransform(encoded)
-  }
-  const decoder = await decodeJpeg(new MemorySource(encoded), limits)
-  return segmentPixels(decoder, description.segmentWidth, rows, 'TIFF JPEG segment')
+  // TIFF's PhotometricInterpretation is authoritative for JPEG component semantics.
+  const rgb = description.photometric === photometricRgb
+  if (rgb) encoded = jpegWithoutTransform(encoded)
+  const colors = description.jpegYcbcr
+  const decoder = await decodeJpeg(
+    new MemorySource(encoded),
+    limits,
+    rgb || colors ? { pdfColorTransform: 0 } : {},
+  )
+  const pixels = await segmentPixels(decoder, description.segmentWidth, rows, 'TIFF JPEG segment')
+  if (colors)
+    for (let index = 0; index < pixels.byteLength; index += 3) {
+      const color = ycbcrSamplesRgb(
+        colors,
+        pixels[index] ?? 0,
+        pixels[index + 1] ?? 0,
+        pixels[index + 2] ?? 0,
+      )
+      pixels[index] = color >>> 16
+      pixels[index + 1] = color >>> 8
+      pixels[index + 2] = color
+    }
+  return pixels
 }
 
 const decodeJpegRasterSegment = async (
@@ -3906,16 +3929,26 @@ const ycbcrRgb = (
 ): number => {
   const ycbcr = description.ycbcr
   if (!ycbcr) throw invalidInput('TIFF YCbCr metadata is missing')
+  return ycbcrSamplesRgb(
+    ycbcr,
+    ycbcrSampleAt(planes, description, row, x, 0),
+    ycbcrSampleAt(planes, description, row, x, 1),
+    ycbcrSampleAt(planes, description, row, x, 2),
+  )
+}
+
+const ycbcrSamplesRgb = (
+  ycbcr: YCbCrColors,
+  storedY: number,
+  storedCb: number,
+  storedCr: number,
+): number => {
   const reference = ycbcr.referenceBlackWhite
-  const y =
-    ((ycbcrSampleAt(planes, description, row, x, 0) - (reference[0] ?? 0)) * 255) /
-    ((reference[1] ?? 255) - (reference[0] ?? 0))
+  const y = ((storedY - (reference[0] ?? 0)) * 255) / ((reference[1] ?? 255) - (reference[0] ?? 0))
   const cb =
-    ((ycbcrSampleAt(planes, description, row, x, 1) - (reference[2] ?? 128)) * 127) /
-    ((reference[3] ?? 255) - (reference[2] ?? 128))
+    ((storedCb - (reference[2] ?? 128)) * 127) / ((reference[3] ?? 255) - (reference[2] ?? 128))
   const cr =
-    ((ycbcrSampleAt(planes, description, row, x, 2) - (reference[4] ?? 128)) * 127) /
-    ((reference[5] ?? 255) - (reference[4] ?? 128))
+    ((storedCr - (reference[4] ?? 128)) * 127) / ((reference[5] ?? 255) - (reference[4] ?? 128))
   const red = y + cr * (2 - 2 * ycbcr.lumaRed)
   const blue = y + cb * (2 - 2 * ycbcr.lumaBlue)
   const green = (y - ycbcr.lumaBlue * blue - ycbcr.lumaRed * red) / ycbcr.lumaGreen

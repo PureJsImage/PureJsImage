@@ -3,20 +3,30 @@ import { exifOrientation } from '../metadata.ts'
 
 const xmpHeader = 'http://ns.adobe.com/xap/1.0/\0'
 
-export const jpegXmpPacket = (segment: Uint8Array): Uint8Array | undefined => {
-  for (let i = 0; i < xmpHeader.length; i++) {
-    if (segment[i] !== xmpHeader.charCodeAt(i)) return
+/** Whether an application segment has this name at its start. */
+export const segmentHasName = (data: Uint8Array, name: string, start = 0): boolean => {
+  for (let i = 0; i < name.length; i++) {
+    if (data[start + i] !== name.charCodeAt(i)) return false
   }
-  return segment.subarray(xmpHeader.length)
+  return true
 }
 
-export const isJpegExif = (segment: Uint8Array): boolean =>
-  segment[0] === 0x45 &&
-  segment[1] === 0x78 &&
-  segment[2] === 0x69 &&
-  segment[3] === 0x66 &&
-  segment[4] === 0 &&
-  segment[5] === 0
+export const jpegXmpPacket = (segment: Uint8Array): Uint8Array | undefined =>
+  segmentHasName(segment, xmpHeader) ? segment.subarray(xmpHeader.length) : undefined
+
+export const isJpegExif = (segment: Uint8Array): boolean => segmentHasName(segment, 'Exif\0\0')
+
+/** Whether an APP0 segment is the header of a JFIF file. */
+export const isJfifSegment = (data: Uint8Array, start = 0, end = data.length): boolean =>
+  end - start >= 14 && segmentHasName(data, 'JFIF\0', start)
+
+/** The color transform that an Adobe segment names. */
+export const jpegAdobeTransform = (
+  data: Uint8Array,
+  start = 0,
+  end = data.length,
+): number | undefined =>
+  end - start < 12 || !segmentHasName(data, 'Adobe\0', start) ? undefined : data[start + 11]
 
 export type JpegExifColorSpace = 'srgb' | 'uncalibrated' | 'adobe-rgb' | 'other'
 

@@ -1873,7 +1873,11 @@
         },
         {
           "status": "supported",
-          "text": "Validate the declared file size does not exceed the input or precede the pixels, plus pixel offset, DIB size, dimensions, plane count, bit-depth/compression combinations, row extents, and palette bounds"
+          "text": "Validate pixel offset, DIB size, dimensions, plane count, bit-depth/compression combinations, row extents, and palette bounds"
+        },
+        {
+          "status": "supported",
+          "text": "Ignore the file size field, which many writers fill in wrongly. The pixel array itself must be complete"
         },
         {
           "status": "supported",
@@ -5748,11 +5752,11 @@
         },
         {
           "status": "supported",
-          "text": "Identity-derived images (`iden`) without recursive-reference loops"
+          "text": "Identity-derived images (`iden`) without recursive-reference loops. An input with a crop, rotation or mirror of its own fails with `UNSUPPORTED_OPERATION`"
         },
         {
           "status": "supported",
-          "text": "Uncompressed `unci` stills for 8-bit and packed sub-byte RGB with component, pixel, mixed, row, and packed interleave"
+          "text": "Uncompressed `unci` stills for 8-bit and packed sub-byte RGB with component, pixel, mixed, row, tile-component and packed interleave, padded samples, pixels, rows and tiles, and half-size color. Little-endian samples and sample blocks fail with `UNSUPPORTED_OPERATION`"
         },
         {
           "status": "supported",

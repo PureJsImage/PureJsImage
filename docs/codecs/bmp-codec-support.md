@@ -124,9 +124,10 @@ coverage.
 
 ## Correctness and safety contract
 
-- [x] Validate the declared file size does not exceed the input or precede the
-  pixels, plus pixel offset, DIB size, dimensions, plane count,
+- [x] Validate pixel offset, DIB size, dimensions, plane count,
   bit-depth/compression combinations, row extents, and palette bounds
+- [x] Ignore the file size field, which many writers fill in wrongly. The pixel array itself must
+  be complete
 - [x] Validate channel masks are non-empty, contiguous, and non-overlapping
 - [x] Validate RLE commands, runs, deltas, row boundaries, padding, and the final
   end marker

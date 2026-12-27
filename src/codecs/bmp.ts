@@ -151,14 +151,11 @@ export const describeBmp = async (
   if (source.size < 26) throw truncatedInput('BMP header is truncated')
   const fileHeader = await readExactly(source, 0, 26)
   if (!isBmp(fileHeader)) throw invalidInput('BMP signature is invalid')
-  const fileSize = uint32(fileHeader, 2)
   const pixelOffset = uint32(fileHeader, 10)
   const headerSize = uint32(fileHeader, 14)
   if (!supportedHeaders.has(headerSize)) {
     throw unsupportedOperation(`BMP DIB header size ${headerSize} is unsupported`)
   }
-  if (fileSize > source.size) throw truncatedInput('BMP declared file size exceeds input size')
-  if (fileSize !== 0 && fileSize < pixelOffset) throw invalidInput('BMP file size precedes pixels')
 
   const dib = await readExactly(source, bitmapFileHeaderBytes, headerSize)
   const os2 = headerSize === 12

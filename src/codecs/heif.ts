@@ -876,6 +876,11 @@ const resolveCodedPrimary = (
     if (inputs.length !== 1 || inputId === undefined) {
       throw invalidInput('HEIF identity derived image must reference exactly one input')
     }
+    // The input would have to be cropped and turned before the crop and turn of this item.
+    if (hasTransformativeProperties(meta, inputId))
+      throw unsupportedOperation(
+        'HEIF identity derived images of a cropped, rotated or mirrored item are unsupported',
+      )
     itemId = inputId
   }
   throw invalidInput('HEIF identity derived image is nested too deeply')

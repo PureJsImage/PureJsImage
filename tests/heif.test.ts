@@ -1104,6 +1104,7 @@ const heifStillContainer = ({
   exifOrientation,
   identity = false,
   identityLoop = false,
+  inputTurned = false,
   rotation,
   xmp,
   xmpEncoding,
@@ -1112,6 +1113,8 @@ const heifStillContainer = ({
   exifOrientation?: number
   identity?: boolean
   identityLoop?: boolean
+  /** The input of the identity item has the same rotation. */
+  inputTurned?: boolean
   rotation?: 0 | 1 | 2 | 3
   xmp?: string
   xmpEncoding?: string
@@ -1220,11 +1223,7 @@ const heifStillContainer = ({
             ...primaryPropertyIndexes,
             0,
             codedItemId,
-            4,
-            1,
-            2,
-            3,
-            4,
+            ...(inputTurned ? [5, 1, 2, 3, 4, 5] : [4, 1, 2, 3, 4]),
           ]
         : [0, 1, primaryPropertyIndexes.length, ...primaryPropertyIndexes]),
   ])
@@ -1685,6 +1684,18 @@ describe('HEIF container completeness', () => {
       .png()
       .toBuffer()
     expect(identity).toEqual(direct)
+  })
+
+  it('refuses an identity-derived image whose input has a rotation of its own', async () => {
+    const input = heifStillContainer({
+      decoded: true,
+      identity: true,
+      inputTurned: true,
+      rotation: 1,
+    })
+    await expect((await Image.open(input)).metadata()).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
   })
 
   it('rejects identity-derived images that loop', async () => {
@@ -2424,17 +2435,121 @@ describe('HEVC parameter-set safety', () => {
 })
 
 describe('HEIF uncompressed stills', () => {
-  it('decodes packed 5:6:5 component samples into 8-bit RGB', async () => {
-    const header = new Uint8Array(12 + 5 * 3 + 24)
-    header.set([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3], 0)
-    header.set([0, 0, 4, 0, 0], 12)
-    header.set([0, 1, 5, 0, 0], 17)
-    header.set([0, 2, 4, 0, 0], 22)
-    header.set([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 27)
-    const config = parseUncC(header, [4, 5, 6])
-    const packed = new Uint8Array([0xff, 0xff])
-    const pixels = await decodeUncompressedRgba(packed, config, 1, 1)
-    expect([...pixels]).toEqual([248, 252, 248, 255])
+  interface Layout {
+    readonly types?: readonly number[]
+    /** Bits and aligned size of each component. */
+    readonly bits?: readonly (readonly [number, number])[]
+    readonly sampling?: number
+    readonly interleave: number
+    readonly block?: number
+    readonly flags?: number
+    readonly pixel?: number
+    readonly row?: number
+    readonly tile?: number
+    readonly columns?: number
+  }
+  const layout = ({ types = [4, 5, 6], bits, ...rest }: Layout) =>
+    parseUncC(
+      Uint8Array.from([
+        ...[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, types.length],
+        ...types.flatMap((_, i) => [0, i, (bits?.[i]?.[0] ?? 8) - 1, 0, bits?.[i]?.[1] ?? 0]),
+        ...[rest.sampling ?? 0, rest.interleave, rest.block ?? 0, rest.flags ?? 0],
+        ...[rest.pixel ?? 0, rest.row ?? 0, rest.tile ?? 0, (rest.columns ?? 1) - 1, 0].flatMap(
+          (value) => [0, 0, 0, value],
+        ),
+      ]),
+      types,
+    )
+  const gray = [10, 10, 10, 255, 200, 200, 200, 255, 30, 30, 30, 255, 250, 250, 250, 255]
+  const color = [1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255]
+
+  it('makes the largest value of a color with fewer than eight bits 255', async () => {
+    const bits = [
+      [5, 0],
+      [6, 0],
+      [5, 0],
+    ] as const
+    const pixels = await decodeUncompressedRgba(
+      new Uint8Array([0xff, 0xff]),
+      layout({ bits, interleave: 1 }),
+      1,
+      1,
+    )
+    expect([...pixels]).toEqual([255, 255, 255, 255])
+  })
+
+  // The bytes are written by hand from ISO/IEC 23001-17. Each layout holds the same four pixels.
+  it.each<[string, Layout, number[], number[]]>([
+    [
+      'stores one component of all tiles before the next',
+      { interleave: 4, columns: 2 },
+      [1, 7, 4, 10, 2, 8, 5, 11, 3, 9, 6, 12],
+      color,
+    ],
+    [
+      'fills each pixel up to its size',
+      { interleave: 1, pixel: 5 },
+      [1, 2, 3, 0, 0, 4, 5, 6, 0, 0, 7, 8, 9, 0, 0, 10, 11, 12, 0, 0],
+      color,
+    ],
+    [
+      'fills rows and tiles up from their own start',
+      { interleave: 0, columns: 2, row: 3, tile: 5 },
+      [
+        ...[1, 0, 0, 7, 0, 0, 2, 0, 0, 8, 0, 0, 3, 0, 0, 9, 0, 0, 0, 0],
+        ...[4, 0, 0, 10, 0, 0, 5, 0, 0, 11, 0, 0, 6, 0, 0, 12, 0, 0, 0, 0],
+      ],
+      color,
+    ],
+    [
+      'reads every brightness sample beside half-size color',
+      { types: [1, 2, 3], sampling: 2, interleave: 0 },
+      [10, 200, 30, 250, 128, 128],
+      gray,
+    ],
+    [
+      'reads the color plane first when the file lists it first',
+      { types: [2, 3, 1], sampling: 2, interleave: 2 },
+      [128, 128, 10, 200, 30, 250],
+      gray,
+    ],
+    [
+      'takes the low bits of a sample with padding',
+      {
+        interleave: 1,
+        bits: [
+          [7, 1],
+          [7, 1],
+          [7, 1],
+        ],
+      },
+      [127, 0, 64, 0, 127, 0, 64, 0, 0, 0, 0, 127],
+      [255, 0, 129, 255, 0, 255, 0, 255, 129, 0, 0, 255, 0, 0, 255, 255],
+    ],
+  ])('%s', async (_, description, bytes, expected) => {
+    const pixels = await decodeUncompressedRgba(Uint8Array.from(bytes), layout(description), 2, 2)
+    expect([...pixels]).toEqual(expected)
+  })
+
+  it.each<[string, Layout]>([
+    ['rows of several Y samples', { interleave: 5 }],
+    ['sample blocks', { interleave: 1, block: 2 }],
+    [
+      'little-endian samples',
+      {
+        interleave: 1,
+        flags: 128,
+        bits: [
+          [16, 0],
+          [16, 0],
+          [16, 0],
+        ],
+      },
+    ],
+  ])('refuses %s', (_, description) => {
+    expect(() => layout(description)).toThrow(
+      expect.objectContaining({ code: 'UNSUPPORTED_OPERATION' }),
+    )
   })
 
   it('parses icef 8-bit tiled compressed extents after reserved fields', () => {

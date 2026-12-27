@@ -5,7 +5,14 @@ import { type ImageSource, SourceReader } from '../source.ts'
 import { xmpOrientation } from '../xmp-orientation.ts'
 import { uint16BigEndian } from './helpers.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
-import { isJpegExif, jpegXmpPacket, parseJpegExifOrientation } from './jpeg-metadata.ts'
+import {
+  isJfifSegment,
+  isJpegExif,
+  jpegAdobeTransform,
+  jpegXmpPacket,
+  parseJpegExifOrientation,
+  segmentHasName,
+} from './jpeg-metadata.ts'
 
 const startOfFrameMarkers = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
@@ -17,29 +24,15 @@ export const standaloneMarkers = new Set([
 const isJpeg = (header: Uint8Array): boolean =>
   header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff
 
-const adobeTransform = (segment: Uint8Array): number | undefined => {
-  if (
-    segment.byteLength < 12 ||
-    segment[0] !== 0x41 ||
-    segment[1] !== 0x64 ||
-    segment[2] !== 0x6f ||
-    segment[3] !== 0x62 ||
-    segment[4] !== 0x65 ||
-    segment[5] !== 0
-  ) {
-    return undefined
-  }
-  return segment[11]
-}
-
 const jpegColorSpace = (
   components: number,
   hasRgbIds: boolean,
   transform: number | undefined,
+  jfif: boolean,
 ): string => {
   if (components === 1) return 'gray'
   if (components === 4) return transform === 2 ? 'ycck' : 'cmyk'
-  return transform === 0 || hasRgbIds ? 'rgb' : 'ycbcr'
+  return !jfif && (transform === 0 || hasRgbIds) ? 'rgb' : 'ycbcr'
 }
 
 const jpegChromaSubsampling = (frame: Uint8Array): ChromaSubsampling | undefined => {
@@ -63,13 +56,7 @@ const jpegChromaSubsampling = (frame: Uint8Array): ChromaSubsampling | undefined
 }
 
 const mpfImageCount = (segment: Uint8Array): number | undefined => {
-  if (
-    segment.byteLength < 18 ||
-    segment[0] !== 0x4d ||
-    segment[1] !== 0x50 ||
-    segment[2] !== 0x46 ||
-    segment[3] !== 0
-  ) {
+  if (segment.byteLength < 18 || !segmentHasName(segment, 'MPF\0')) {
     return undefined
   }
   const tiff = 4
@@ -121,6 +108,7 @@ export const jpegRasterInput: ImageCodec = {
     let seenExif = false
     let xmp: Uint8Array | null | undefined
     let transform: number | undefined
+    let jfif = false
     let images: number | undefined
 
     for (let segments = 0; reader.position < source.size && segments < 10_000; segments += 1) {
@@ -160,8 +148,12 @@ export const jpegRasterInput: ImageCodec = {
         images = mpfImageCount(await reader.read(payloadLength))
         continue
       }
+      if (marker === 0xe0 && !jfif) {
+        jfif = isJfifSegment(await reader.read(payloadLength))
+        continue
+      }
       if (marker === 0xee && transform === undefined) {
-        transform = adobeTransform(await reader.read(payloadLength))
+        transform = jpegAdobeTransform(await reader.read(payloadLength))
         continue
       }
       if (startOfFrameMarkers.has(marker)) {
@@ -200,7 +192,7 @@ export const jpegRasterInput: ImageCodec = {
       mimeType: 'image/jpeg',
       hasAlpha: false,
       ...(orientation ? { orientation } : {}),
-      colorSpace: jpegColorSpace(components, hasRgbIds, transform),
+      colorSpace: jpegColorSpace(components, hasRgbIds, transform, jfif),
       bitDepth,
       ...(chromaSubsampling ? { chromaSubsampling } : {}),
       frames: 1,
