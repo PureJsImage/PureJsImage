@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_7c68e74119db6d 89-90
+src/cite/field.ts
+  s_d4ca00bc3d30aa::t_974fe4e03b72bd 1-107
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_700e8b8afb579f 2,160-187,282-291
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_12ee51b7547b27 5,133-137,148
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_2b71e760e6825b 268-322,342-350,382-404
+tests/cite-fields.test.ts
+  s_d4ca00bc3d30aa::t_cd29e013cdd9db 1-186
+tests/pdf-stripes.test.ts
+  s_d4ca00bc3d30aa::t_e92947f849a7f6 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "67402c0699b3e2cd914f358957f202166de3c0eb",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
