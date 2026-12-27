@@ -149,7 +149,7 @@ function reader({ file, leaf, region, room, settings }: View) {
         return true
       }
       if (kind === 'paint') {
-        squares.finish(s.matrix)
+        squares.end(s.matrix, op !== 'n')
         if (pending) {
           path.finish(s.matrix, room)
           clip(s, path)

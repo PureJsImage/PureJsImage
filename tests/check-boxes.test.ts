@@ -79,6 +79,8 @@ describe('check boxes that are drawings', () => {
   })
 
   it('reads round options and a filled box with a white sign', async () => {
+    const filled = (x: number, y: number) =>
+      `q 0 0.4 0.9 rg ${x} ${y} 9 9 re f 1 G 1.5 w ${tick(x, y)} Q`
     const page = await read(
       form(
         [
@@ -86,17 +88,21 @@ describe('check boxes that are drawings', () => {
           ['Class B', 120, 160],
           ['Indoor', 40, 130],
           ['Outdoor', 120, 130],
+          ['Dry', 40, 100],
+          ['Wet', 80, 100],
         ],
         [
           circle(30, 164, 5, 'S'),
           circle(110, 164, 5, 'S'),
           circle(110, 164, 2.5, 'f'),
-          `q 0 0.4 0.9 rg 25 129 9 9 re f 1 G 1.5 w ${tick(25, 129)} Q`,
+          filled(25, 129),
           square(105, 129),
+          square(25, 99),
+          filled(65, 99),
         ].join(' '),
       ),
     )
-    expect(rowsOf(page)).toEqual(['☐ Class A ☒ Class B', '☒ Indoor ☐ Outdoor'])
+    expect(rowsOf(page)).toEqual(['☐ Class A ☒ Class B', '☒ Indoor ☐ Outdoor', '☐ Dry ☒ Wet'])
   })
 
   it('keeps the boxes of a table in their rows', async () => {

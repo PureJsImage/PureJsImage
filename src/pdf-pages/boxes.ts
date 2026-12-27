@@ -49,6 +49,14 @@ function merged(boxes: readonly Square[]) {
   return kept
 }
 
+const isLike = (a: Square, b: Square) => Math.abs(sideOf(a) - sideOf(b)) < 0.12 * sideOf(a)
+/** In the same row or column. */
+const isBeside = (a: Square, b: Square) =>
+  Math.abs(a.left - b.left) < 2 || Math.abs(middle(a) - middle(b)) < 2
+/** A pattern has the next shape close beside this one. */
+const isPacked = (a: Square, b: Square) =>
+  Math.abs(middle(a) - middle(b)) < 2 && Math.abs(a.left - b.left) < 2 * sideOf(a)
+
 /** Boxes that stand on a line of words, where a check box of a form can be. */
 function candidates(boxes: readonly Square[], letters: readonly Letter[]): Candidate[] {
   const upright = letters
@@ -90,7 +98,13 @@ function candidates(boxes: readonly Square[], letters: readonly Letter[]): Candi
       inside,
     })
   }
-  return result
+  // A box without a word is one of several. Round ones are options, with a word for each of them.
+  return result.filter((box) => {
+    if (box.chosen !== undefined || (box.label && !box.isRound)) return true
+    if (!box.label && box.isRound) return false
+    const beside = result.filter((one) => one !== box && isLike(one, box) && isBeside(one, box))
+    return beside.length > 0 && (box.label || !beside.some((one) => isPacked(one, box)))
+  })
 }
 
 /** The shade that this share of the pixels does not pass. */
@@ -211,7 +225,6 @@ function lookAt(at: (u: number, v: number) => number, { left, top, right, bottom
   ].filter(Boolean).length
   if (
     corners > 2 &&
-    Math.min(width, height) > 0.85 * side &&
     share((t) => crossed(left, top + inSide(t) * height, 1, 0)) >= 0.9 &&
     share((t) => crossed(right, top + inSide(t) * height, -1, 0)) >= 0.9 &&
     share((t) => crossed(left + inSide(t) * width, top, 0, 1)) >= 0.9 &&
@@ -276,7 +289,6 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
     const state: State = ink <= mostEmpty ? 'empty' : ink >= leastChosen ? 'chosen' : 'unsure'
     return { box, ...seen, state }
   })
-  const isLike = (a: Square, b: Square) => Math.abs(sideOf(a) - sideOf(b)) < 0.12 * sideOf(a)
   const open = seen.filter(({ shape }) => shape === 'square' || shape === 'circle')
   const boxes: ReadBox[] = []
   let unsure = 0
@@ -289,18 +301,15 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
     }
     if (!shape) continue
     const others = open.filter((one) => one.box !== box && isLike(one.box, box))
-    const isBeside = ({ box: one }: (typeof others)[number]) =>
-      Math.abs(one.left - box.left) < 2 || Math.abs(middle(one) - middle(box)) < 2
-    const beside = others.filter(isBeside)
+    const beside = others.filter((one) => isBeside(one.box, box))
     const [chosen, empty] = [
       beside.some((one) => one.state === 'chosen'),
       beside.some((one) => one.state === 'empty'),
     ]
     if (shape === 'solid') {
       // A filled box with a light sign, or without one. Alone it can be a bullet or an icon.
-      if (!box.isFirst) continue
-      if (empty) boxes.push({ ...box, isChosen: true })
-      else if (isMarked) unsure++
+      if (empty && (box.isFirst || isMarked)) boxes.push({ ...box, isChosen: true })
+      else if (box.isFirst && isMarked) unsure++
       continue
     }
     // The line of a cell can touch one box of a row or column, but not all of them.
@@ -310,12 +319,8 @@ function readBoxes(found: readonly Candidate[], { rgb, scale, x, y }: Drawing) {
     if (shape === 'square' && state === 'chosen' && !hasEmpty && !isMarked) continue
     // Circles are options when one of them is chosen. Else they can be bullets.
     if (shape === 'circle' && !(box.label && (state === 'chosen' ? empty : chosen))) continue
-    // Without a word it is a cell of a column of boxes. A pattern has the next one close beside it.
-    const isPacked = beside.some(
-      ({ box: one }) =>
-        Math.abs(middle(one) - middle(box)) < 2 && Math.abs(one.left - box.left) < 2 * sideOf(box),
-    )
-    if (!box.label && (!beside.length || isPacked)) continue
+    // Without a word it is a cell of a column of boxes.
+    if (!box.label && (!beside.length || beside.some((one) => isPacked(one.box, box)))) continue
     if (state === 'unsure') unsure += Number(box.isFirst || hasEmpty)
     else boxes.push({ ...box, isChosen: state === 'chosen' })
   }
