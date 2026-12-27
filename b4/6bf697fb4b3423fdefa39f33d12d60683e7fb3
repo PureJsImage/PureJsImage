@@ -1,0 +1,55 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_5a57897279438c 9,36,64
+browser-tests/codec-reuse.pw.ts
+  s_d4ca00bc3d30aa::t_2d9ed50db6ff69 76-90
+packages/ai-sdk/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_49acce9603bd33 5
+packages/ai-sdk/README.md
+  s_d4ca00bc3d30aa::t_e6cfac798f36e7 133-137
+packages/just-bash/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_d0121ddeb97dab 5
+packages/just-bash/README.md
+  s_d4ca00bc3d30aa::t_c2e3c71af77791 61-64
+packages/just-bash/index.ts
+  s_d4ca00bc3d30aa::t_96cf3096ff796d 4-6,34,36,77
+packages/pi/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_57b7378985bb15 5
+packages/pi/README.md
+  s_d4ca00bc3d30aa::t_858421801d7e87 111,114-118
+packages/pi/index.ts
+  s_d4ca00bc3d30aa::t_960588287564a0 3,22,48-52
+packages/shared/look-pdf.ts
+  s_d4ca00bc3d30aa::t_bf28e022b099d1 138-139,178-180,223,231,254,279-281,296,299,314,329
+packages/shared/look.ts
+  s_d4ca00bc3d30aa::t_0a4844d642c9c9 9,15-18,74
+src/codecs/tiff-read.ts
+  s_d4ca00bc3d30aa::t_fc7f482bf0228c 865-866,896-926,999-1022,1117-1120,1122-1124,1146,1164-1165,1167,1187-1189,1198,5503-5507,5518,5617-5618
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_5b91ba78b9d0d4 4,53-56
+src/scientific/readers/tiff.ts
+  s_d4ca00bc3d30aa::t_8dcc6769a2f25c 1363-1364,1366-1368
+tests/helpers/codec-reuse.ts
+  s_d4ca00bc3d30aa::t_96198b6f02d259 10
+tests/inspect-commands.test.ts
+  s_d4ca00bc3d30aa::t_5758480b41162d 81,107-111
+tests/integration-scans.test.ts
+  s_d4ca00bc3d30aa::t_63729e9a23f1b8 1-69
+tests/tiff.test.ts
+  s_d4ca00bc3d30aa::t_8456f1cde3ed7e 31,1241-1296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b46bf697fb4b3423fdefa39f33d12d60683e7fb3",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
