@@ -2,7 +2,7 @@
 
 Node.js 22+ and browsers. No dependencies.
 
-Before you decode a file yourself, run `npx purejsimage inspect FILE`. Its `can` lists commands for the file.
+Before you decode a file, run `npx purejsimage inspect FILE`. Its `can` lists commands.
 It reads over 180 formats:
 JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
@@ -38,11 +38,11 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Shell: `npx purejsimage view FILE`, `text PDF`, `cite PDF --find TEXT`, `convert FILE NEW.webp --width 480`,
+Shell: `npx purejsimage view FILE`, `text PDF`, `cite PDF --find TEXT|--row NAME --heading NAME`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
-- Results asked for together read the file once. `runMany` takes a folder.
+- Results asked together read the file once. `runMany` takes a folder.
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
   COG and NPY keep measured values.

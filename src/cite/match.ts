@@ -456,14 +456,14 @@ function raisedBehind(words: readonly Placed[], at: number) {
   if (!own) return
   return words.find(
     (word) =>
-      /^\d{1,3}$/u.test(word.text) &&
       word.turn === own.turn &&
       word.height < 0.8 * own.height &&
       word.x > own.x + 0.5 * own.width &&
       word.x - own.x - own.width < 0.35 * own.height &&
       word.y < own.y + 0.3 * own.height &&
       word.y + word.height > own.y - 0.2 * own.height &&
-      word.y + word.height < own.y + 0.8 * own.height,
+      word.y + word.height < own.y + 0.8 * own.height &&
+      /^\d{1,3}$/u.test(word.text),
   )?.text
 }
 

@@ -7,7 +7,7 @@ import type { Rgb } from './pixels.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
 import { type Plane, rulesOf } from './rules.ts'
 import { noteOf } from './support.ts'
-import { type Look, type OtherName, tableAt } from './table.ts'
+import { type Look, type OtherName, type TableParts, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
 import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
 import { pageColumns, spaceOf } from './zone.ts'
@@ -83,7 +83,8 @@ export class Surroundings {
     this.#words = words
   }
 
-  async #look(turn: Turn, place: Area) {
+  /** The upright page around a place. Its words are larger than on the page by `scale`. */
+  async look(turn: Turn, place: Area) {
     const known = this.#looks.get(turn)
     if (known) return known
     const plane = await this.#paper.whole(this.#page)
@@ -127,11 +128,14 @@ export class Surroundings {
     return made
   }
 
-  /** What belongs to some words: the row and the headings in a table, or the sentence. */
-  async of(match: readonly Placed[]): Promise<Context> {
+  /**
+   * What belongs to some words: the row and the headings in a table, or the sentence. A search by
+   * names knows the table already.
+   */
+  async of(match: readonly Placed[], known?: TableParts): Promise<Context> {
     const turn = match[0]?.turn ?? 0
     const pieces = byLine(match)
-    const { look, scale } = await this.#look(turn, pieces[0] ?? boxOf(match))
+    const { look, scale } = await this.look(turn, pieces[0] ?? boxOf(match))
     const first = scaled(pieces[0] ?? boxOf(match), scale)
     const back = (area: Area) => turnedBack(scaled(area, 1 / scale), this.#grid, turn)
     const part = (role: Part['role'], cell: Area): Part => ({ role, ...back(cell) })
@@ -147,8 +151,8 @@ export class Surroundings {
         .filter((word) => !isOwn(word))
         .map(({ text }) => text)
         .join(' ')
-    const isMark = isFootnoteMark(look, first)
-    const table = isMark ? undefined : tableAt(look, first)
+    const isMark = !known && isFootnoteMark(look, first)
+    const table = known ?? (isMark ? undefined : tableAt(look, first))
     if (!table) {
       const sentence = sentenceAt(look, first)
       const text = sentence?.words ?? []
@@ -197,7 +201,9 @@ export class Surroundings {
         .join(' '),
       rest: table.rest.map(others).join(' '),
       headings: headings.map(({ text }) => text),
-      around: [title, context, ...corner].flatMap((cell) => cell?.text ?? []).join(' '),
+      around: [...new Set([title, context, ...corner].flatMap((cell) => cell?.text ?? []))].join(
+        ' ',
+      ),
       names: [...label, ...headings].map(({ text }) => text),
       others: table.others,
       line: '',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type CiteOptions, cite } from '../src/cite/node.ts'
-import { sheet, type Written } from './helpers/cite.ts'
+import { drawn, line, sheet, type Written } from './helpers/cite.ts'
 
 /** The names that a citation gives for a value: the row, the headings, and the notes about names. */
 async function named(file: Uint8Array, value: string, more: CiteOptions = {}) {
@@ -29,23 +29,6 @@ const unsure = (row: string[], headings: string[], reason: string) => ({
 })
 const noLines = 'no lines are drawn around its cells'
 
-const line = (x: number, y: number, right: number, top: number) => `${x} ${y} m ${right} ${top} l S`
-/** Cells with lines around them. An empty text gives an empty cell. */
-function drawn(x: readonly number[], top: number, cells: readonly (readonly string[])[]) {
-  const [left = 0, right = 0] = [x[0], x.at(-1)]
-  const bottom = top - 20 * cells.length
-  return {
-    words: cells.flatMap((row, i) =>
-      row.flatMap((text, j): Written[] =>
-        text ? [[text, (x[j] ?? 0) + 6, top - 14 - 20 * i]] : [],
-      ),
-    ),
-    lines: [
-      ...[...cells, []].map((_, i) => line(left, top - 20 * i, right, top - 20 * i)),
-      ...x.map((at) => line(at, bottom, at, top)),
-    ].join(' '),
-  }
-}
 /** Cells without lines, with `step` points between the rows. */
 const rows = (
   top: number,

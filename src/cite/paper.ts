@@ -15,6 +15,8 @@ export interface Word extends CropOptions {
   readonly text: string
   /** Words of one stored line have the same number. */
   readonly line: number
+  /** How sure the reader of a picture is. Stored words have none. */
+  readonly confidence?: number
 }
 
 export interface PageText {
@@ -23,7 +25,16 @@ export interface PageText {
   readonly notes: readonly string[]
   /** Why the words could not be read, for example a limit. This is not a page without words. */
   readonly unread?: string
+  /** Who read the words from the picture of the page. */
+  readonly readBy?: string
+  /** The picture of the page is empty. */
+  readonly blank?: boolean
 }
+
+export type PaperOptions = Pick<
+  PictureOptions,
+  'fonts' | 'limits' | 'signal' | 'words' | 'hiddenWords'
+>
 
 export interface SeenPixels {
   readonly check: CitedPixels | undefined
@@ -116,10 +127,13 @@ export class Paper {
     this.#signal = signal
   }
 
-  static async open(bytes: Uint8Array, { fonts, limits, signal }: PictureOptions) {
+  static async open(
+    bytes: Uint8Array,
+    { fonts, limits, signal, words, hiddenWords }: PaperOptions,
+  ) {
     const shared = { ...(limits ? { limits } : {}), ...(signal ? { signal } : {}) }
     const kept = Math.min(mostKept, (limits?.maxWorkingBytes ?? mostKept / keptShare) * keptShare)
-    const plain = await openPdfPages(bytes, shared, kept)
+    const plain = await openPdfPages(bytes, { ...shared, words, hiddenWords }, kept)
     // Pixels are compared in letters that are the same on every computer.
     const shown = fonts ? await openPdfPages(bytes, { ...shared, fonts }) : plain
     return new Paper(bytes, plain, shown, signal)
@@ -142,7 +156,7 @@ export class Paper {
     if (known) return known
     const made = this.#readText(page).catch((error: unknown) => {
       throwIfAborted(this.#signal)
-      if (!(error instanceof ImageError)) throw error
+      if (!(error instanceof ImageError) || error.code === 'WORDS_FAILED') throw error
       const limit = error.code === 'LIMIT_EXCEEDED'
       return {
         words: [],
@@ -163,13 +177,14 @@ export class Paper {
         Math.floor(Math.sqrt((mostTextPixels * points.width) / points.height)),
       ),
     )
-    const { lines, notes } = await this.#plain.text(page, { width })
-    const hidden = !lines.length || notes.some((note) => note.includes('Invisible text'))
-    if (!this.#grids.has(page)) this.#grids.set(page, this.#findGrid(page, hidden))
+    const { lines, notes, readBy, confidence, blank } = await this.#plain.text(page, { width })
+    const hidden = !lines.length || readBy || notes.some((note) => note.includes('Invisible text'))
+    if (!this.#grids.has(page)) this.#grids.set(page, this.#findGrid(page, !!hidden))
     const scale = (await this.grid(page)).width / width
     const words: Word[] = []
     for (const [line, row] of lines.entries())
-      for (const [text, x, y, w, h] of row)
+      for (const [i, [text, x, y, w, h]] of row.entries()) {
+        const sure = confidence?.[line]?.[i]
         words.push({
           text,
           x: x * scale,
@@ -177,8 +192,10 @@ export class Paper {
           width: w * scale,
           height: h * scale,
           line,
+          ...(typeof sure === 'number' ? { confidence: sure } : {}),
         })
-    return { words, notes }
+      }
+    return { words, notes, ...(readBy ? { readBy } : {}), ...(blank ? { blank } : {}) }
   }
 
   /** The words can say that a page is no scan, which saves a look at all of its figures. */

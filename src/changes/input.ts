@@ -18,6 +18,10 @@ export function checkOptions(options: ChangeOptions) {
     throw invalidInput('Pass an AbortSignal in "signal".')
   if (options.onProgress !== undefined && typeof options.onProgress !== 'function')
     throw invalidInput('Pass a function in "onProgress".')
+  if (options.words !== undefined && typeof options.words !== 'function')
+    throw invalidInput('Pass a function in "words". It gets the picture of a page.')
+  if (options.hiddenWords !== undefined && (options.hiddenWords !== 'replace' || !options.words))
+    throw invalidInput('Use "replace" for "hiddenWords", together with a function in "words".')
 }
 
 /** Whether a version is a list of files and not one file. */

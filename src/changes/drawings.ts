@@ -104,7 +104,8 @@ export async function drawings(
     const from = pages.get(page)
     const before = one.paper.pages[(from?.page ?? 0) - 1]
     const pair = pairs.get(page)
-    if (!two.lines.has(page) || !(has || before?.drawings || pair?.spots.length)) continue
+    if (two.pictured.has(page) || (from && one.pictured.has(from.page))) continue
+    if (!has && !before?.drawings && !pair?.spots.length) continue
     const missing = lost.new.filter((part) => part.page === page)
     if (missing.some(({ box }) => box[2] * box[3] >= grid[0] * grid[1])) continue
     if (!pair || (!pair.turn && (from?.still ?? 1) < 0.9)) {

@@ -1,0 +1,110 @@
+// Only the command line imports this module. It starts a program that the person has installed.
+import { spawn } from 'node:child_process'
+import { constants } from 'node:fs'
+import { access, stat } from 'node:fs/promises'
+import { delimiter, isAbsolute, join } from 'node:path'
+import { ImageError, invalidInput } from '../errors.ts'
+import type { PageToRead, ReadWord, ReadWords } from '../pdf-pages/page-reader.ts'
+
+const name = 'tesseract'
+const mostOutput = 64 * 2 ** 20
+/** The slowest page of our tests took a tenth of this. */
+const mostSeconds = 120
+
+/**
+ * The program in the folders of PATH. The current folder never counts, because a file with this
+ * name can lie beside a document.
+ */
+async function pathOf(): Promise<string> {
+  const file = process.platform === 'win32' ? `${name}.exe` : name
+  for (const folder of (process.env.PATH ?? '').split(delimiter)) {
+    if (!isAbsolute(folder)) continue
+    const path = join(folder, file)
+    const usable = await stat(path).then(
+      (info) => info.isFile() && access(path, constants.X_OK).then(() => true),
+      () => false,
+    )
+    if (usable) return path
+  }
+  throw new ImageError(
+    'UNSUPPORTED_OPERATION',
+    '--words tesseract starts the program tesseract, and it is not installed here. Install Tesseract, or cite a part of the picture with --region.',
+  )
+}
+
+/** Run the program without a shell. It gets the picture on its input and writes no file. */
+function run(path: string, args: readonly string[], input?: Uint8Array, signal?: AbortSignal) {
+  return new Promise<string>((resolve, reject) => {
+    const child = spawn(path, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+      killSignal: 'SIGKILL',
+      timeout: 1000 * mostSeconds,
+      ...(signal && { signal }),
+    })
+    const output: Buffer[] = []
+    let size = 0
+    let problem = ''
+    child.stdout.on('data', (part: Buffer) => {
+      size += part.length
+      if (size > mostOutput) child.kill('SIGKILL')
+      else output.push(part)
+    })
+    child.stderr.on('data', (part: Buffer) => {
+      problem = (problem + part.toString('utf8')).slice(-1000)
+    })
+    child.once('error', reject)
+    child.once('close', (code, stopped) => {
+      if (code === 0) return resolve(Buffer.concat(output).toString('utf8'))
+      if (stopped)
+        return reject(
+          new ImageError(
+            'WORDS_FAILED',
+            `The program tesseract was stopped. It gets ${mostSeconds} seconds for a page and may write ${mostOutput / 2 ** 20} MiB.`,
+          ),
+        )
+      const said = problem.replace(/[\p{Cc}\s]+/gu, ' ').trim()
+      reject(new ImageError('WORDS_FAILED', `The program tesseract stopped with an error. ${said}`))
+    })
+    // The program can end before it has read everything.
+    child.stdin.on('error', () => {})
+    child.stdin.end(input)
+  })
+}
+
+/** The rows of its table that are words. Other rows are blocks and lines. */
+export function wordsOfTable(table: string): readonly ReadWord[] {
+  return table.split('\n').flatMap((row) => {
+    const [level, , , , , , x, y, width, height, confidence, ...text] = row.split('\t')
+    return level === '5'
+      ? [
+          {
+            text: text.join('\t'),
+            x: Number(x),
+            y: Number(y),
+            width: Number(width),
+            height: Number(height),
+            confidence: Number(confidence) / 100,
+          },
+        ]
+      : []
+  })
+}
+
+/** The function for `--words`. */
+export async function wordReader(choice: string): Promise<ReadWords> {
+  const known = /^tesseract(?::([a-z_]+(?:\+[a-z_]+)*))?$/iu.exec(choice)
+  if (!known)
+    throw invalidInput(
+      '--words takes the name of a program that is known here. Use --words tesseract, or --words tesseract:deu+eng for other languages.',
+    )
+  const [, languages = 'eng'] = known
+  const path = await pathOf()
+  const [version = name] = (await run(path, ['--version'])).split('\n')
+  return async ({ bytes, dpi, signal }: PageToRead) => {
+    // Mode 1 finds out whether the page stands sideways or upside down. It works without the data for that.
+    const size = `${Math.round(dpi)}`
+    const args = ['stdin', 'stdout', '-l', languages, '--dpi', size, '--psm', '1', 'tsv']
+    return { by: version.trim(), words: wordsOfTable(await run(path, args, bytes, signal)) }
+  }
+}

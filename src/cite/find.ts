@@ -39,9 +39,12 @@ export interface Places {
   /** Pages whose words could not be read, for example because of a limit. */
   readonly pagesNotRead: readonly number[]
   readonly whyNotRead: string | undefined
+  /** Pages whose words a function read from the picture, and who did it. */
+  readonly pagesFromPicture: readonly number[]
+  readonly readBy: string | undefined
 }
 
-interface Hit {
+export interface Hit {
   readonly page: number
   readonly match: Match
   readonly words: readonly Placed[]
@@ -122,10 +125,10 @@ function startsAt(words: readonly Placed[], from: number, term: string) {
  * How a word of `near` stands around a place. `other`: it names another row or column. `outside`: it is
  * close, but not in the table or not in the names of this place.
  */
-type Fit = 'exact' | 'form' | 'close' | 'outside' | 'other' | 'none' | 'unsaid'
+export type Fit = 'exact' | 'form' | 'close' | 'outside' | 'other' | 'none' | 'unsaid'
 
 /** "highest" fits "High" only when no other place has the word itself. */
-function scoresOf(fits: readonly (readonly Fit[])[]) {
+export function scoresOf(fits: readonly (readonly Fit[])[]) {
   const exact = fits[0]?.map((_, term) => fits.some((fit) => fit[term] === 'exact')) ?? []
   const values = { exact: 3, form: 3, close: 1, outside: 1, other: 0, none: 0, unsaid: 0 }
   return fits.map((fit) =>
@@ -147,7 +150,7 @@ function distance(a: Placed, b: Placed) {
   return (Math.min(across, down) * 4 + Math.max(across, down)) / Math.max(1, a.height)
 }
 
-class Near {
+export class Near {
   readonly #terms: readonly string[]
   /** Small words. They count only where they are a name in the table, as in "fan a" for row "A". */
   readonly #small: readonly string[]
@@ -292,19 +295,24 @@ export async function findPlaces(
   const pagesWithoutWords: number[] = []
   const pagesWithUnknown: number[] = []
   const pagesNotRead: number[] = []
+  const pagesFromPicture: number[] = []
   let whyNotRead: string | undefined
+  let reader: string | undefined
   const longer = new Set<string>()
   const hits: Hit[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    const { words: stored, unread } = await paper.text(number)
+    const { words: stored, unread, readBy, blank } = await paper.text(number)
     if (unread !== undefined) {
       pagesNotRead.push(number)
       whyNotRead ??= unread
       continue
     }
     const words = placed(stored, await paper.grid(number))
-    if (!words.length) pagesWithoutWords.push(number)
+    if (readBy) {
+      pagesFromPicture.push(number)
+      reader = readBy
+    } else if (!words.length && !blank) pagesWithoutWords.push(number)
     if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
     const found = search.in(words)
     for (const match of found.matches) hits.push({ page: number, match, words })
@@ -377,5 +385,7 @@ export async function findPlaces(
     pagesWithUnknown,
     pagesNotRead,
     whyNotRead,
+    pagesFromPicture,
+    readBy: reader,
   }
 }

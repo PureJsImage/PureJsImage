@@ -57,6 +57,7 @@ strong compression, a faint mark, or an icon on a page. Files that cannot be rea
   is a change, except for a hyphen that divides a word at the end of a line.
 - A page that another program saved is no change when it looks the same.
 - A page without stored words, such as a scan, is compared as a picture and gets the name `page 3`. A note lists these pages.
+  `--words tesseract` [reads its words](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) too.
 
 Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Prove both sides:
 

@@ -6,13 +6,16 @@ import type {
   OpenViewOptions,
 } from 'purejsimage/browser'
 import type { PreviewOptions, PreviewResult } from 'purejsimage/inspect'
-import type { DrawnPage, PdfPages } from 'purejsimage/pdf-pages'
+import type { DrawnPage, OpenOptions, PdfPages } from 'purejsimage/pdf-pages'
 import { findWords, showPage } from './look-pdf.ts'
 import { LookProblem, type LookRequest, requestOf } from './look-request.ts'
 import { type PictureSize, tokensOf, widthFor } from './look-size.ts'
 import { answerText, clean, count, describe, hiddenIn, inFields, wayBack } from './look-text.ts'
 
-export interface LookOptions extends PictureSize {
+// Only offer the scan options with versions of core that can read them.
+export type ScanOptions = Pick<OpenOptions, Extract<keyof OpenOptions, 'words' | 'hiddenWords'>>
+
+export interface LookOptions extends PictureSize, ScanOptions {
   /** Longest time for one call in milliseconds. Default 30,000. */
   readonly timeLimit?: number
   /**
@@ -68,7 +71,7 @@ export interface LookLibrary<Input> {
   preview(input: Input, options: PreviewOptions): Promise<PreviewResult>
   openPdfPages(
     input: Input,
-    options: Pick<InspectionOptions, 'limits' | 'signal'>,
+    options: Pick<InspectionOptions, 'limits' | 'signal'> & ScanOptions,
   ): Promise<PdfPages>
 }
 

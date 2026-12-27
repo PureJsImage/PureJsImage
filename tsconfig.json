@@ -265,6 +265,7 @@
     "examples/migrations/**/*.ts",
     "examples/deep-zoom/**/*.ts",
     "examples/recipes/**/*.ts",
+    "examples/scans/**/*.ts",
     "examples/verified-measurements/**/*.ts",
     "examples/registered-measurements/**/*.ts",
     "benchmark/**/*.ts",

@@ -6,14 +6,22 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
 - `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
   edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
   values and words that changed. In code it is `findChanges` from
   `purejsimage/changes`. [The guide](docs/compare.md) explains the words.
+- `cite`, `compare` and `text` read scanned pages with a program or service that you choose. Pass a function in `words`, or use
+  `--words tesseract` in a shell. Every answer names the reader, and a value that it is not sure about is `unclear`.
+  `hiddenWords: 'replace'` also reads pages whose invisible words are poor. [The guide](docs/scans.md) has two examples and counts.
 - `inspect` lists commands for the file in `can`. In JavaScript it gives the arguments for each call.
 - A citation can hold a number, its unit and the way to calculate it. `cite` takes `point` for a stored sample, and `measure` for
   the mean, minimum or maximum of a part, a peak ratio, an NDVI or a number of an object table. `openCitation` calculates the
   number again from the file and names each field that differs. Words of a PDF give their number when it is certain.
+- `cite` finds a value of a PDF by the names of its row and its column: `--row 'Fan A' --heading 'Output power'`, or `row` and
+  `heading` in code. The names can be shorter, without the unit or in another order, and `notes` says what the file calls
+  them. When there is no such cell, `reason` says which of the two names the file has. An empty cell, a dash, a crossed-out
+  value and a cell over several rows are named as such. [The guide](docs/cite.md#ask-by-names) has the rules.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
@@ -25,6 +33,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- For a drawn PDF page, the `cite` command in `inspect` covers the upper half of the page.
+- A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
+  mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
+- `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
+  a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
 - `copies` also takes several files, such as two editions of a catalog. Commands that write with `--output` accept `--out`.
 - The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.
@@ -50,6 +63,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
+- PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
+  arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.

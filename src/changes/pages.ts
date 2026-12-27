@@ -188,7 +188,7 @@ export class Looks {
       const before = this.#one.paper.pages[from - 1]
       if (!before || !(olds.has(from) || news.has(page) || isPicture(page))) continue
       const upright = before.grid[0] < before.grid[1] === grid[0] < grid[1]
-      if (upright && still < leastStill) continue
+      if (upright && still < leastStill && !isPicture(page)) continue
       const pair = await this.compare(from, page)
       if (pair) await then(pair)
     }

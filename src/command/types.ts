@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import type { PageFontOptions } from '../pdf-pages/font.ts'
+import type { ReadWords } from '../pdf-pages/page-reader.ts'
 
 /** The files that a shell gives to a command. Paths come as they were typed. */
 export interface CommandFiles {
@@ -23,6 +24,8 @@ export interface CommandOptions extends AbortOptions, Pick<PageFontOptions, 'fon
   readonly stdin?: Uint8Array
   /** The person who runs the shell chooses these. A command cannot change them. */
   readonly limits?: CommandLimits
+  /** Reads the words of PDF pages that have none stored, for `text` and `cite`. */
+  readonly words?: ReadWords | undefined
 }
 
 export interface CommandAnswer {

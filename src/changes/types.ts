@@ -1,7 +1,16 @@
 import type { AbortOptions } from '../abort.ts'
+import type { WordOptions } from '../pdf-pages/page-reader.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
 import type { Change, Remarks } from './judge.ts'
 import type { Box } from './places.ts'
+
+export type {
+  PageToRead,
+  PageWords,
+  ReadWord,
+  ReadWords,
+  WordOptions,
+} from '../pdf-pages/page-reader.ts'
 
 /**
  * What happened to a picture. `same` also covers a copy that was saved again, made smaller, lost a
@@ -72,7 +81,7 @@ export interface ChangeProgress {
   readonly file: string
 }
 
-export interface ChangeOptions extends AbortOptions {
+export interface ChangeOptions extends WordOptions, AbortOptions {
   /** Draw the pairs that changed next to each other. */
   readonly sheet?: boolean
   /** Save each changed part from before and after. */
@@ -130,6 +139,8 @@ export interface TextPlace {
   readonly page: number
   readonly box: Box
   readonly text: string
+  /** The reader of a scan is not sure about a word in it. */
+  readonly unsure?: true
 }
 
 /** One change of the words. */

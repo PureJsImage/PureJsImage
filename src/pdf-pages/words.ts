@@ -22,6 +22,8 @@ export interface Letter extends Box {
   cut?: boolean
   space: number
   text: string
+  /** How sure a reader of the picture is. Stored words have none. */
+  confidence?: number | undefined
 }
 export function union(a: Box, b: Box) {
   a.left = Math.min(a.left, b.left)
@@ -29,7 +31,7 @@ export function union(a: Box, b: Box) {
   a.right = Math.max(a.right, b.right)
   a.bottom = Math.max(a.bottom, b.bottom)
 }
-type Word = [text: string, x: number, y: number, width: number, height: number]
+export type Word = [text: string, x: number, y: number, width: number, height: number]
 const rtl = /[\u05d0-\u05f4\u0620-\u064a\u066e-\u06d5\u0750-\u077f\ufb1d-\ufdff\ufe70-\ufefc]/u
 const byPosition = (a: Letter, b: Letter) => a.start - b.start
 function angle(a: Letter) {
@@ -263,11 +265,13 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
   return result
 }
 
+/** `origins` gets the letters that each word of the result was made from, line by line. */
 export function lines(
   letters: Letter[],
   region: Area,
   rotated: boolean,
   warn: (message: string) => void,
+  origins?: Letter[][],
 ) {
   let count = 0,
     mixed = false
@@ -320,6 +324,7 @@ export function lines(
         logical(row)
       }
       const line: Word[] = []
+      const own: Letter[] = []
       let last: Letter | undefined
       for (const w of row) {
         if (last && duplicate(last, w)) continue
@@ -334,8 +339,10 @@ export function lines(
           Math.max(1, Math.round(w.right) - x),
           Math.max(1, Math.round(w.bottom) - y),
         ])
+        own.push(w)
       }
       result.push(line)
+      origins?.push(own)
     }
   }
   if (cut.length) {

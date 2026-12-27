@@ -87,14 +87,16 @@ export function arithmetic(data: Uint8Array) {
 }
 export type MQ = Jpeg2000MqDecoder
 
+export const maxPixels = 24_000_000
+
 export class Bitmap {
   w: number
   h: number
   stride: number
   data: Uint8Array
-  constructor(b: Budget, w: number, h: number, fill = 0, data?: Uint8Array) {
+  constructor(b: Budget, w: number, h: number, fill = 0, data?: Uint8Array, limit = maxPixels) {
     if (w <= 0 || h <= 0) bad('an empty bitmap')
-    bound(w <= 100000 && h <= 100000 && w * h <= 24_000_000)
+    bound(w <= 100000 && h <= 100000 && w * h <= limit)
     this.w = w
     this.h = h
     this.stride = Math.ceil(w / 8)

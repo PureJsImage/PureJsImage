@@ -56,6 +56,8 @@ export async function pageText<File>(
   const { positionals, values, tokens } = commandArguments('text', args, {
     page: string,
     fonts: string,
+    words: string,
+    'hidden-words': string,
     limits: string,
     json: { type: 'boolean' },
   })
@@ -68,7 +70,8 @@ export async function pageText<File>(
   const { pdf } = await host.inspect(file, { ...options, page: number })
   const scan = pdf?.pages[0]
   const { pageWidth } = await import('../pdf-pages/detail.ts')
-  const paper = await host.pages(file, options, values.fonts)
+  const reading = await host.words(values.words, values['hidden-words'])
+  const paper = await host.pages(file, options, values.fonts, reading)
   try {
     const width = scan?.scan
       ? Math.max(1, Math.round(scan.width * scan.scale))
@@ -78,7 +81,10 @@ export async function pageText<File>(
     if (values.json)
       return { text: JSON.stringify({ page: number, pageCount, ...result }), notes: [] }
     const notes = result.notes.map((note) =>
-      note.replace('No text in this area.', `Page ${number} has no stored words to print.`),
+      note.replace(
+        /^No text in this area\.[^.]*\./u,
+        `Page ${number} has no stored words to print. ${host.scanHint}`,
+      ),
     )
     if (options.page === undefined && pageCount > 1)
       notes.push(`This is page 1 of ${pageCount}. Use --page 2 for the next one.`)

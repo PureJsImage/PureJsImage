@@ -58,6 +58,10 @@ Flags, JSON answers and exit codes are the same as in the [command line](https:/
 [formats](https://purejsimage.com/scientific-formats/) include JPEG, PNG, WebP, AVIF, JPEG XL, TIFF, PSD, PDF, DICOM and FITS.
 HEIC pictures do not open here. `purejsimage --help` lists the commands in 7 lines, and `purejsimage view --help` shows the flags of one command.
 
+For scanned PDFs, register `purejsimage({ words: readScan })`. The host chooses the
+[reader](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) for `text` and `cite`.
+The shell refuses `--words`. This needs a version of PureJsImage after 0.31.0.
+
 A file named `-` is a pipe:
 
 ```sh

@@ -26,6 +26,8 @@ export interface Version {
   /** Places of all words, also on pages that are compared as pictures. */
   readonly boxes: ReadonlyMap<number, readonly Box[]>
   readonly items: readonly FigureItem[]
+  /** Pages that are compared as pictures. Some have words too, which a function read from there. */
+  readonly pictured: ReadonlySet<number>
 }
 
 function itemOf(
@@ -54,10 +56,9 @@ export function versionOf(
   paper: Paper,
   lines: Map<number, readonly Line[]>,
   boxes: Version['boxes'],
+  pictured: ReadonlySet<number>,
 ): Version {
-  const pictures = paper.pages.filter(({ page }) => !lines.has(page))
-  const alone = new Set(pictures.map(({ page }) => page))
-  const figures = paper.figures.filter(({ page }) => !alone.has(page))
+  const figures = paper.figures.filter(({ page }) => !pictured.has(page))
   const words = captions(figures, lines)
   // A logo on every page is one picture. A picture with two captions is two.
   const seen = new Set<string>()
@@ -77,7 +78,7 @@ export function versionOf(
     const own = figures.flatMap((figure, i) => (figure.page === page ? [words[i] ?? []] : []))
     lines.set(page, joinHeads(own.length ? byCaption(all, own) : all))
   }
-  for (const { page, grid } of pictures)
+  for (const { page, grid } of paper.pages.filter((facts) => pictured.has(facts.page)))
     items.push(
       itemOf(paper, {
         name: `page ${page}`,
@@ -88,7 +89,7 @@ export function versionOf(
         whole: true,
       }),
     )
-  return { paper, lines, boxes, items }
+  return { paper, lines, boxes, items, pictured }
 }
 
 /** From pixels of a picture to the page grid. */
@@ -232,8 +233,6 @@ export interface Rest {
   readonly still: ReadonlySet<FigureItem>
   readonly olds: readonly FigureItem[]
   readonly news: readonly FigureItem[]
-  /** Pages of the new file without readable words in one file, and without their letters in the other. */
-  readonly unread: readonly number[]
 }
 
 /** True when some words look different, because one of the files is drawn with other letters. */
@@ -252,6 +251,12 @@ function common(a: Box, b: Box): Box | undefined {
 
 /** Lines and patterns that two programs draw in another way fill a smaller part of a figure. */
 const clearShare = 0.2
+
+const otherWords = {
+  verdict: 'unclear',
+  reason:
+    'The page looks the same except for its words. They cannot be compared, because one of the files does not store them as readable text.',
+} as const
 
 /** The figures of a page that look the same in both files. */
 export async function alikeOn(
@@ -328,12 +333,11 @@ export async function standingFigures(
   const same: FigureChange[] = []
   const still = new Set<FigureItem>()
   const found = new Set<FigureItem>()
-  const unread: number[] = []
-  const whole = (items: readonly FigureItem[], side: 'old' | 'new') =>
+  const drawn = (items: readonly FigureItem[], side: 'old' | 'new') =>
     items.filter(({ page, box }) =>
       lost[side].every((part) => part.page !== page || !meets(part.box, box, 0)),
     )
-  const [before, after] = [whole(one.items, 'old'), whole(two.items, 'new')]
+  const [before, after] = [drawn(one.items, 'old'), drawn(two.items, 'new')]
   for (const pair of pairs.values()) {
     const olds = before.filter(({ page }) => page === pair.old)
     const news = after.filter(({ page }) => page === pair.new)
@@ -347,25 +351,24 @@ export async function standingFigures(
         .map(({ name, box }) => ({ name, old: pair.toOld(box), box })),
     }
     for (const item of olds) if (alike.has(item)) still.add(item)
-    for (const item of news) {
-      if (!alike.has(item)) continue
-      found.add(item)
-      const other =
-        item.whole &&
-        (differs(two.boxes, pair.new, pair, 'new') || differs(one.boxes, pair.old, pair, 'old'))
-      if (other) unread.push(pair.new)
-    }
+    for (const item of news) if (alike.has(item)) found.add(item)
+    const whole = news.some((item) => item.whole)
+    const read = one.lines.has(pair.old) && two.lines.has(pair.new)
+    const unread =
+      whole &&
+      !read &&
+      (differs(two.boxes, pair.new, pair, 'new') || differs(one.boxes, pair.old, pair, 'old'))
     for (const { name, old, box } of onePerPlace(placed.old, placed.new))
       same.push({
         name,
-        verdict: 'same',
+        ...(unread ? otherWords : { verdict: 'same' }),
         old: { page: pair.old, box: old },
         new: { page: pair.new, box },
       })
   }
   const olds = before.filter((item) => !still.has(item))
   const news = after.filter((item) => !found.has(item))
-  return { same, still, unread, ...joinedParts(olds, news, pairs) }
+  return { same, still, ...joinedParts(olds, news, pairs) }
 }
 
 /** More pictures of one page that touch each other are the tiles of one. */

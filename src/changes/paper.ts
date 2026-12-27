@@ -4,12 +4,14 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import type { Gray } from '../locate/features.ts'
 import { type DrawnPage, openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
+import { sure } from '../pdf-pages/page-reader.ts'
 import type { ImageSource } from '../source.ts'
 import { pageGrid } from '../view/page-grid.ts'
 import { around, type Line, type Word } from './lines.ts'
 import { type Box, meets } from './places.ts'
 import { half, type Planes, Shrinker } from './planes.ts'
 import type { Picture } from './read.ts'
+import type { ChangeOptions } from './types.ts'
 
 /** A picture on a page. */
 export interface Figure {
@@ -27,6 +29,8 @@ export interface PageFacts {
   readonly grid: readonly [number, number]
   /** False for a scan, also when text recognition added words to it. */
   readonly words: boolean
+  /** No words are stored that can be used, so a function of the application can read them from the picture. */
+  readonly empty: boolean
   /** The page has lines or shapes that are not a stored picture. */
   readonly drawings: boolean
 }
@@ -48,6 +52,8 @@ export interface Paper {
   readonly pages: readonly PageFacts[]
   readonly figures: readonly Figure[]
   lines(page: number): Promise<readonly Line[]>
+  /** Who read the words of a page from its picture. `lines` fills it. */
+  readonly readers: Map<number, string>
   /** A part of a page as a reader sees it. */
   part(page: number, box: Box, detail: number): Picture
   /** The brightness of a part, cut from a drawing of the whole page. */
@@ -112,10 +118,11 @@ async function facts(source: ImageSource, platform: FormatPlatform, abort: Abort
 export async function openPaper(
   source: ImageSource,
   platform: FormatPlatform,
-  abort: AbortOptions,
+  { words: read, hiddenWords, ...abort }: Pick<ChangeOptions, 'signal' | 'words' | 'hiddenWords'>,
 ): Promise<Paper> {
   const { pages, figures } = await facts(source, platform, abort)
-  const paper = await openPdfPages(source, abort, 48 << 20)
+  const paper = await openPdfPages(source, { ...abort, words: read, hiddenWords }, 48 << 20)
+  const readers = new Map<number, string>()
   const grids = paper.pages.map((page) => pageGrid(page))
   const gridOf = (page: number) => {
     const grid = grids[page - 1]
@@ -155,21 +162,25 @@ export async function openPaper(
     return cut(planes, placeIn(planes, box, planes.width / grid))
   }
   return {
-    pages: pages.map(({ page, scan, drawings }) => {
+    pages: pages.map(({ page, text, scan, drawings }) => {
       const { width, height } = gridOf(page)
-      return { page, grid: [width, height], words: !scan, drawings }
+      const empty = !text || (scan && hiddenWords === 'replace')
+      return { page, grid: [width, height], words: !scan, empty, drawings }
     }),
     figures,
     async lines(page) {
-      const { lines } = await paper.text(page, { width: gridOf(page).width, ...abort })
-      return lines.flatMap((line) => {
-        const words = line.flatMap(([text, x, y, w, h]): Word[] => {
+      const size = { width: gridOf(page).width, ...abort }
+      const { lines, confidence, readBy } = await paper.text(page, size)
+      if (readBy) readers.set(page, readBy)
+      return lines.flatMap((line, row) => {
+        const words = line.flatMap(([text, x, y, w, h], i): Word[] => {
+          const unsure = (confidence?.[row]?.[i] ?? 1) < sure
           // A soft hyphen in a page shows as a hyphen.
           const plain = text
             .normalize('NFKC')
             .replace(/\u00AD/gu, '-')
             .replace(unseen, '')
-          return plain ? [{ text: plain, box: [x, y, w, h] }] : []
+          return plain ? [{ text: plain, box: [x, y, w, h], ...(unsure && { unsure }) }] : []
         })
         return words.length ? [{ words, box: around(words.map((word) => word.box)) }] : []
       })
@@ -194,6 +205,7 @@ export async function openPaper(
         },
       }
     },
+    readers,
     glance: cutFrom,
     look,
     stored: paper,

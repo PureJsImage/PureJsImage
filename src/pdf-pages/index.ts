@@ -11,6 +11,7 @@ import { type Budget, bad, bound, type Dict, dict } from '../readers/pdf/syntax.
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { bands } from './bands.ts'
 import type { PageFontOptions } from './font.ts'
+import type { WordOptions } from './page-reader.ts'
 import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
@@ -19,8 +20,9 @@ import { opened } from './stored.ts'
 export type { DrawnPage } from '../picture.ts'
 
 export type PdfPages = Awaited<ReturnType<typeof openPdfPages>>
+export type * from './page-reader.ts'
 
-export interface OpenOptions extends PageFontOptions {
+export interface OpenOptions extends PageFontOptions, WordOptions {
   limits?: InspectionLimits
 }
 export interface DrawOptions {
@@ -180,6 +182,10 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       }
     },
   }
-  opened.set(paper, () => file && root && { file, root, leaves })
-  return paper
+  const answer =
+    options.words || options.hiddenWords
+      ? (await import('./picture-words.ts')).withWords(paper, options)
+      : paper
+  opened.set(answer, () => file && root && { file, root, leaves })
+  return answer
 }

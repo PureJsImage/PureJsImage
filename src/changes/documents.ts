@@ -2,6 +2,7 @@ import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import type { Colors } from '../blocks/results/canvas.ts'
 import { nextTurn } from '../engine/turn.ts'
+import { ImageError } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import type { ImageSource } from '../source.ts'
 import { drawings } from './drawings.ts'
@@ -53,34 +54,41 @@ async function wordsOf(
   paper: Paper,
   side: string,
   failed: Failure[],
-  abort: AbortOptions,
+  options: ChangeOptions,
   known = (_page: number): readonly Line[] | undefined => undefined,
 ) {
   const lines = new Map<number, readonly Line[]>()
   const all = new Map<number, readonly Line[]>()
   const boxes = new Map<number, readonly Box[]>()
-  for (const { page, words } of paper.pages) {
+  for (const { page, words, empty } of paper.pages) {
     await nextTurn()
-    throwIfAborted(abort.signal)
-    if (!words) continue
+    throwIfAborted(options.signal)
+    if (!words && !(empty && options.words)) continue
     try {
       const found = known(page) ?? (await paper.lines(page))
       const words = found.flatMap((line) => line.words)
       all.set(page, found)
-      boxes.set(
-        page,
-        words.map(({ box }) => box),
-      )
+      // Letters of another font are left out of the drawings. Words of a scan belong to its picture.
+      if (!paper.readers.has(page))
+        boxes.set(
+          page,
+          words.map(({ box }) => box),
+        )
       const unread = words.filter(({ text }) => text.includes(unknownLetter)).length
       if (words.length && unread < 0.3 * words.length) lines.set(page, found)
     } catch (error) {
-      throwIfAborted(abort.signal)
+      throwIfAborted(options.signal)
+      if (error instanceof ImageError && error.code === 'WORDS_FAILED') throw error
       const message = error instanceof Error ? error.message : 'Its words cannot be read.'
       failed.push({ file: `${side}, page ${page}`, message })
     }
   }
   return { lines, all, boxes }
 }
+
+/** Pages without words, and pages whose words were read from the picture. */
+const picturesOf = ({ pages, readers }: Paper, lines: ReadonlyMap<number, readonly Line[]>) =>
+  pages.flatMap(({ page }) => (lines.has(page) && !readers.has(page) ? [] : [page]))
 
 const pageLines = ({ paper, lines }: Version): PageLines[] =>
   [...lines].map(([page, words]) => ({
@@ -109,6 +117,19 @@ function wordsLine(words: readonly WordChange[], moved: number) {
 const listed = (pages: readonly number[]) =>
   `${pages.length > 1 ? 'Pages' : 'Page'} ${pages.slice(0, 12).join(', ')}${pages.length > 12 ? ` and ${pages.length - 12} more` : ''}`
 
+/** Says which words came from a picture, because then a change can be a mistake of the reader. */
+function readNotes(before: Paper, after: Paper) {
+  const [by] = [...before.readers.values(), ...after.readers.values()]
+  if (!by) return []
+  const pages = [['old', before] as const, ['new', after] as const].flatMap(
+    ([side, { readers }]) =>
+      readers.size ? [`${listed([...readers.keys()]).toLowerCase()} of the ${side} file`] : [],
+  )
+  return [
+    `${by} read the words of ${pages.join(' and ')} from the picture, and it can miss or misread some. Compare each change of the words with the picture. "unsure" marks a place with a word that it is not sure about. These pages were compared as pictures too.`,
+  ]
+}
+
 /** Compares two PDF files: their words, their pictures and the pages without stored words. */
 export async function compareDocuments(
   old: ImageSource,
@@ -117,9 +138,10 @@ export async function compareDocuments(
   options: ChangeOptions,
 ): Promise<DocumentChanges> {
   const abort = options.signal ? { signal: options.signal } : {}
-  const before = await openPaper(old, platform, abort)
+  const reading = { ...abort, words: options.words, hiddenWords: options.hiddenWords }
+  const before = await openPaper(old, platform, reading)
   try {
-    const after = await openPaper(next, platform, abort)
+    const after = await openPaper(next, platform, reading)
     try {
       return await compared(before, after, platform, options, abort)
     } finally {
@@ -138,9 +160,13 @@ async function compared(
   abort: AbortOptions,
 ): Promise<DocumentChanges> {
   const failed: Failure[] = []
-  const olds = await wordsOf(before, 'old', failed, abort)
+  const olds = await wordsOf(before, 'old', failed, options)
   const { equal, twins } = await equalTo(before, after)
-  const news = await wordsOf(after, 'new', failed, abort, (page) =>
+  for (const [page, twin] of twins) {
+    const by = before.readers.get(twin)
+    if (by) after.readers.set(page, by)
+  }
+  const news = await wordsOf(after, 'new', failed, options, (page) =>
     olds.all.get(twins.get(page) ?? 0),
   )
   const looks = new Looks(
@@ -155,13 +181,21 @@ async function compared(
     for (const { page } of after.pages) {
       if (olds.lines.has(page) === news.lines.has(page)) continue
       const pair = await looks.compare(page, page)
-      if (pair && onlyWords(pair, olds.boxes.get(page) ?? [], news.boxes.get(page) ?? [])) {
+      // A scan has no words that can be compared.
+      const stored = olds.all.has(page) && news.all.has(page)
+      if (
+        stored &&
+        pair &&
+        onlyWords(pair, olds.boxes.get(page) ?? [], news.boxes.get(page) ?? [])
+      ) {
         for (const { lines, all } of [olds, news]) lines.set(page, all.get(page) ?? [])
       } else for (const { lines } of [olds, news]) lines.delete(page)
     }
+  let [oldPictures, newPictures] = [picturesOf(before, olds.lines), picturesOf(after, news.lines)]
+  if (even) oldPictures = newPictures = [...oldPictures, ...newPictures]
   const [one, two] = [
-    versionOf(before, olds.lines, olds.boxes),
-    versionOf(after, news.lines, news.boxes),
+    versionOf(before, olds.lines, olds.boxes, new Set(oldPictures)),
+    versionOf(after, news.lines, news.boxes, new Set(newPictures)),
   ]
   const matched = matchWords(pageLines(one), pageLines(two))
   const pages = new Map(matched.pages)
@@ -175,7 +209,7 @@ async function compared(
   await looks.compareAll(
     matched,
     pages,
-    (page) => !two.lines.has(page),
+    (page) => two.pictured.has(page),
     (pair) => prepareFigures(pair, one.items, two.items, matcher),
   )
   const { pairs, lost } = looks
@@ -190,7 +224,6 @@ async function compared(
   const outcomes = await matcher.run(all, sorted(placed.news), partners, rest.still)
   for (const { item, message } of matcher.failed)
     failed.push({ file: `${item.paper === after ? 'new' : 'old'}, ${item.name}`, message })
-  const unread = [...new Set([...wording.unread, ...rest.unread])].sort((a, b) => a - b)
   const drawn = await drawings(one, two, { matched, wording }, pages, pairs, lost)
   const figures = [
     ...rest.same,
@@ -206,14 +239,17 @@ async function compared(
   const { counts, summary } = counted(figures, failed.length, 'figure')
   const words = one.lines.size || two.lines.size ? wordsLine(wording.changes, wording.moved) : ''
   const notes: string[] = []
-  const pictures = two.items.filter((item) => item.whole).map(({ page }) => page)
-  if (pictures.length)
+  const pictures = after.pages.filter(({ page }) => two.pictured.has(page) && !two.lines.has(page))
+  if (pictures.length) {
+    const more = pictures.some(({ empty }) => empty) && !options.words
     notes.push(
-      `${listed(pictures)} of the new file ${pictures.length > 1 ? 'have' : 'has'} no stored words, or a scan. Such a page was compared as a picture.`,
+      `${listed(pictures.map(({ page }) => page))} of the new file ${pictures.length > 1 ? 'have' : 'has'} no stored words, or a scan. Such a page was compared as a picture.${more ? ' Set "words" to compare its words too.' : ''}`,
     )
-  if (unread.length)
+  }
+  notes.push(...readNotes(before, after))
+  if (wording.unread.length)
     notes.push(
-      `${listed(unread)} of the new file: some letters cannot be read, because a font does not say what they are. Words with these letters were not compared.`,
+      `${listed(wording.unread)} of the new file: some letters cannot be read, because a font does not say what they are. Words with these letters were not compared.`,
     )
   if (drawn.skipped.length)
     notes.push(

@@ -4,6 +4,8 @@ import type { Box } from './places.ts'
 export interface Word {
   readonly text: string
   readonly box: Box
+  /** The reader of a scan is not sure about it. */
+  readonly unsure?: true
 }
 export interface Line {
   readonly words: readonly Word[]

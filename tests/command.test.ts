@@ -280,7 +280,7 @@ it('lists the flags that a command takes, in a few lines', async () => {
     expect(list).toContain(`${name} `)
     const help = String((await run([name, '--help'])).stdout)
     expect(help.length, name).toBeLessThan(1800)
-    expect(help).not.toMatch(/URL|--fonts|--limits/u)
+    expect(help).not.toMatch(/URL|--fonts|--limits|--words|--hidden/u)
     const flags = new Set(Array.from(help.matchAll(/--[a-z][a-z0-9-]*/gu), String))
     expect(flags.size).toBeGreaterThan(0)
     // A flag that is known fails later than at its name.

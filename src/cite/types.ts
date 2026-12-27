@@ -2,11 +2,20 @@ import type { Question } from '../analysis/measurements/question.ts'
 import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { PageFontOptions } from '../pdf-pages/font.ts'
+import type { WordOptions } from '../pdf-pages/page-reader.ts'
 import type { PictureAddress } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { Program } from '../programs/types.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import type { Point, PositionFormula } from '../view/positions.ts'
+
+export type {
+  PageToRead,
+  PageWords,
+  ReadWord,
+  ReadWords,
+  WordOptions,
+} from '../pdf-pages/page-reader.ts'
 
 /** Which picture of a file to open, such as `{ page: 5 }`. It is a picture address without the file. */
 export type PictureChoice = Omit<PictureAddress<unknown>, 'file'>
@@ -110,6 +119,9 @@ export interface Citation {
   readonly value?: CitedValue
   /** What was looked for, when words were given. */
   readonly find?: string
+  /** The names that were asked for, when a value was looked for by its row and its column. */
+  readonly row?: string | readonly string[]
+  readonly heading?: string | readonly string[]
   /** Degrees clockwise that make sideways words upright. */
   readonly turn?: 90 | 180 | 270
   /** The measured values that became black and white. */
@@ -141,7 +153,8 @@ export interface CitedPicture {
 
 /** Options of both functions. */
 export interface PictureOptions
-  extends SizeOptions,
+  extends WordOptions,
+    SizeOptions,
     Pick<InspectionOptions, 'name' | 'companions' | 'limits' | 'signal'> {
   /** Fonts for the picture when a PDF omits its own. The check of the pixels never uses them. */
   readonly fonts?: PageFontOptions['fonts']
@@ -154,6 +167,13 @@ export interface CiteOptions extends PictureOptions, PictureChoice {
   readonly region?: Readonly<CropOptions>
   /** A value or a few words to look for in the stored words of a PDF. */
   readonly find?: string
+  /**
+   * The row of a value, when you do not know the value: one name, or the names from the group to the
+   * row itself. Set `heading` too, unless the table has none.
+   */
+  readonly row?: string | readonly string[]
+  /** The heading over the value: one name, or the names from the wide heading down. */
+  readonly heading?: string | readonly string[]
   /** Words that stand near the right place: in its row, in the headings above it or in the title. */
   readonly near?: string
   /** One pixel of measured data. The citation gets the number that the file stores for it. */
