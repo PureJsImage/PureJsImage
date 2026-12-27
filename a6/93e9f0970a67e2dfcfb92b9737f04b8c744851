@@ -1,0 +1,53 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_0c0cf24a72ecd1 119-120
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_8314937662db3f 136
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_bf93bd8296a129 10,12-13,15-24,33-34,106,121,148-149,151,168-208,210-211,410,414-418,427-435,439-450,453-456,461-464,466,477-519,521-526,532,544,563-571,587,599-600,627,637
+src/cite/check.ts
+  s_d4ca00bc3d30aa::t_d94b85e6a66082 46,50-56,63,133,135,147-148
+src/cite/each-value.ts
+  s_d4ca00bc3d30aa::t_10f974e616ae6e 6-7,12,50,57,61-111,136-138,149-157,167-168,172,178-184,188,191-195,199-212,225,235,245-246,248-256
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_97ee58b62e9895 3,403-454
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_b71454877cfe1e 1,21-23,364-458
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_4004ab4820524e 2-4,9,12,14,19-21,30-34,141-142,151,183-347
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_d1cf39a4c76656 82-83,116,129-136,142-143,145-150,205-218,221-256,258,260-261,281
+src/cite/page.ts
+  s_d4ca00bc3d30aa::t_8fdac46e61e278 21-22
+src/cite/rows-below.ts
+  s_d4ca00bc3d30aa::t_319dbabe1eadee 270
+src/cite/tables.ts
+  s_d4ca00bc3d30aa::t_4e15bd193dfcd2 8,24,34,207-213,216,220,363,368-371,373,400-401,464,641-642
+src/cite/types.ts
+  s_d4ca00bc3d30aa::t_ef4142a524bd80 43-44
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_a3480fe304aee8 5,284-286
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_99904e988bcc54 87-88,91,401-402,438
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_c26c542ba26250 345
+tests/lookup-check.test.ts
+  s_d4ca00bc3d30aa::t_7834efd58203c3 1-110
+tests/lookup-over-pages.test.ts
+  s_d4ca00bc3d30aa::t_e50612787aac13 1-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a693e9f0970a67e2dfcfb92b9737f04b8c744851",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
