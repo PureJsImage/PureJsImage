@@ -46,6 +46,8 @@ All notable changes to PureJsImage are documented in this file.
   and a note when a name or the number is not sure. A folder gives one CSV line for each row, and `--pictures` a small picture of
   it. In code it is `readTables` from `purejsimage/cite`. [The guide](docs/tables.md) has three scripts.
   A table over many pages keeps its headings and its group, and says from which page they are.
+- [Folder jobs](docs/evidence.md) with `"each": "Pump"` follow rows across PDF pages and can compare each value with a limit in its row.
+  Each citation keeps the page of the heading. Check the notes for uncertain rows and rows left out.
 - A job of `evidence` can take every value of a row or a column with `each: "value"`, and compare it with a limit in the same row:
   `"max": { "heading": "Limit" }`.
 - `cite` reads `3,188` as a number when the other numbers of the table or the page show which mark is the decimal one. It finds more

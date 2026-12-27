@@ -27,7 +27,7 @@ export interface Ask
   readonly each?: string
 }
 
-/** A limit in the row of the value, which can be a cell over several rows. For `"each": "value"`. */
+/** A limit in the row of the value, which can be a cell over several rows. Use with `each` for a PDF table. */
 export interface LimitInRow {
   readonly heading: string | readonly string[]
 }
