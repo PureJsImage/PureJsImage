@@ -191,6 +191,16 @@ describe('catalogs whose products moved', () => {
     expect(report.items).toEqual({ moved: 5, words: 1 })
   })
 
+  it('lists a product as gone when another one shows the same photo on its place', async () => {
+    const shared = { ...c, photo: 1 }
+    const report = await compare(
+      await catalog([a, b, shared, d], { quality: 90, left: 60 }),
+      await catalog([shared, b, d], { quality: 90, left: 60 }),
+    )
+    expect(pictures(report)).toEqual([['P-5171 / 20 cm', 'gone']])
+    expect(report.items).toEqual(expect.objectContaining({ gone: 1 }))
+  })
+
   it('does not guess when no line names a product', async () => {
     const plain = [a, b, c, { price: '80.10', photo: 6 }]
     const news = [c, a, b, { price: '15.75', photo: 9 }]

@@ -13,6 +13,7 @@ import type { Matcher, Outcome } from './matcher.ts'
 import { onlyByWords } from './overwords.ts'
 import { leastUnlike, type PagePair } from './pages.ts'
 import type { Paper } from './paper.ts'
+import type { Box } from './places.ts'
 import type { Products } from './products.ts'
 import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
@@ -59,6 +60,12 @@ async function editsOf(pair: PagePair, item: FigureItem) {
   )
 }
 
+/** True when two pictures cover each other for the most part. */
+function isSamePlace(a: Box, b: Box) {
+  const [, , w = 0, h = 0] = common(a, b) ?? []
+  return w * h > 0.5 * Math.max(a[2] * a[3], b[2] * b[3])
+}
+
 /** In a picture that is really new, nearly all sharp edges are new. */
 const newEdges = 0.9
 const otherKind =
@@ -77,6 +84,14 @@ export async function drawnBefore(
   const pair = [...pairs.values()].find((pair) => item.page === (next ? pair.new : pair.old))
   if (!pair || pair.turn) return outcome
   const place = next ? item.box : pair.toNew(item.box)
+  if (item.product) {
+    // The photo of another product that stands there is no copy of this one.
+    const [paper, page, there] = next
+      ? [one, pair.old, pair.toOld(item.box)]
+      : [two, pair.new, place]
+    if (paper.figures.some((other) => other.page === page && isSamePlace(other.box, there)))
+      return outcome
+  }
   if (pair.share(place).edges >= newEdges) return outcome
   const shown = next
     ? itemOf(one, { ...item, page: pair.old, box: pair.toOld(item.box) })
