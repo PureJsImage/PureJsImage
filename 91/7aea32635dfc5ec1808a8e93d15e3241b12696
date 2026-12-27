@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_b9b117532a25fe 35-36
+docs-astro/src/components/LampTable.astro
+  s_d4ca00bc3d30aa::t_f871d16e18a97d 1-37
+docs-astro/src/data/docs/markdown.ts
+  s_d4ca00bc3d30aa::t_c0c8bd2ab29b6d 164-170
+docs-astro/src/data/lamp-guides.ts
+  s_d4ca00bc3d30aa::t_33aa7207229e02 1-26
+docs-astro/src/data/llms-full.txt
+  s_d4ca00bc3d30aa::t_e629981d4c64d8 105
+docs-astro/src/data/llms.txt
+  s_d4ca00bc3d30aa::t_79d3666b2a0811 34-37,54,83
+docs-astro/src/data/tasks.ts
+  s_d4ca00bc3d30aa::t_ff99e3ef6f6db9 168-182
+docs-astro/src/pages/demo-data/app/lamp-reports.zip.ts
+  s_d4ca00bc3d30aa::t_89cd7d0d8b9ab7 1-21
+docs-astro/src/pages/guides.astro
+  s_d4ca00bc3d30aa::t_656ae897d94cb2 79-83,501-504
+docs-astro/src/pages/guides/one-table-from-many-reports.astro
+  s_d4ca00bc3d30aa::t_52c8f67aa39364 1-228
+docs-astro/src/pages/guides/one-table-from-many-reports.md.ts
+  s_d4ca00bc3d30aa::t_11bd60feb4d6cc 1-5
+docs-astro/src/pages/guides/read-scanned-pdf.astro
+  s_d4ca00bc3d30aa::t_a6086e61fb100b 1-150
+docs-astro/src/pages/guides/read-scanned-pdf.md.ts
+  s_d4ca00bc3d30aa::t_a26acd3bac3d31 1-5
+tests/package-guides.test.ts
+  s_d4ca00bc3d30aa::t_cf314b0b43b7f7 5,22-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "917aea32635dfc5ec1808a8e93d15e3241b12696",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
