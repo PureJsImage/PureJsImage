@@ -49,7 +49,13 @@ describe('Nanosurf NID', () => {
       sampleType: 'int32',
       axes: [
         { id: 'x', length: 3, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2e-6 } },
-        { id: 'y', length: 2, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 4e-6 } },
+        {
+          id: 'y',
+          length: 2,
+          unit: 'm',
+          direction: 'up',
+          coordinates: { type: 'linear', origin: 4e-6, step: -4e-6 },
+        },
       ],
       components: [{ id: 'counts', name: 'Z-Axis' }],
       metadata: {
@@ -67,13 +73,13 @@ describe('Nanosurf NID', () => {
       pairedDataset: 'channel/1/forward',
       dataOffset: offset + 48,
     })
-    expect(await plane(left)).toEqual([1, 2, 30, 4, 5, 6])
-    expect(await plane(right)).toEqual([11, 12, 40, 14, 15, 16])
+    expect(await plane(left)).toEqual([4, 5, 6, 1, 2, 30])
+    expect(await plane(right)).toEqual([14, 15, 16, 11, 12, 40])
     expect(await plane(await doc.openDataset('channel/7/forward'))).toEqual([
-      -99, -98, -70, -96, -95, -94,
+      -96, -95, -94, -99, -98, -70,
     ])
     expect(await plane(await doc.openDataset('channel/7/backward'))).toEqual([
-      -89, -88, -60, -86, -85, -84,
+      -86, -85, -84, -89, -88, -60,
     ])
   })
   it('reads the end of the final channel with two exact borrowed ranges', async () => {
@@ -91,11 +97,11 @@ describe('Nanosurf NID', () => {
     const data = await doc.openDataset('channel/7/backward')
     reads.length = 0
     expect(await plane(data, { ...xy, x: 1, y: 0, width: 2, height: 2 })).toEqual([
-      -88, -60, -85, -84,
+      -85, -84, -88, -60,
     ])
     expect(reads).toEqual([
-      [offset + 76, 8],
       [offset + 88, 8],
+      [offset + 76, 8],
     ])
     await expect(plane(data, { ...xy, signal: AbortSignal.abort() })).rejects.toMatchObject({
       name: 'AbortError',

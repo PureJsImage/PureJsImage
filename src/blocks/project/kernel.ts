@@ -1,4 +1,4 @@
-import { arrays, blankTile } from '../../engine/tile.ts'
+import { arrays, blankTile, is64Bit } from '../../engine/tile.ts'
 import type { EngineValue, ImageKind, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
@@ -139,8 +139,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     [],
     () => {
       const values = new arrays[type](count)
-      if (values instanceof BigInt64Array || values instanceof BigUint64Array)
-        throw invalidInput('project calculates in float64')
+      if (is64Bit(values)) throw invalidInput('project calculates in float64')
       if (!mean)
         for (let i = 0; i < count; i += channels)
           for (let c = 0; c < channels; c++) values[i + c] = empty[c] ?? 0
@@ -209,7 +208,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
         const row = area.width * channels
         for (let y = 0; y < area.height; y++) {
           const from = ((area.y + y) * width + area.x) * channels
-          if (data instanceof BigInt64Array || data instanceof BigUint64Array) continue
+          if (is64Bit(data)) continue
           if (!mean) data.set(values.subarray(from, from + row), y * row)
           else
             for (let i = 0; i < row; i++) {

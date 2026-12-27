@@ -246,6 +246,7 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
 
 export const grib2Reader: ScientificReader = Object.freeze({
   descriptor: grib2ReaderDescriptor,
+  guide: { names: true },
   matchesHeader: header,
   async probe(context: Readonly<ScientificOpenContext>) {
     const { source } = context.primary

@@ -152,6 +152,7 @@ export const pixelBytesPerPixel = (format: PixelFormat): number => {
   }
   return descriptor.channels * descriptor.bytesPerSample
 }
+
 export const resumePixelBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
   firstOutputRow: number,

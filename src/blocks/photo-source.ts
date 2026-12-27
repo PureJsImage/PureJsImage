@@ -1,4 +1,4 @@
-import type { ImageDecoder } from '../codec.ts'
+import type { DecodeDamage, ImageDecoder } from '../codec.ts'
 import type { Area } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -141,6 +141,7 @@ export async function photoSource(
     return samplesIn(area, channels, type, bytes)
   }
 
+  const found: { damage?: DecodeDamage | undefined } = {}
   const alone = queue()
   const active = [rows]
   /** The photo pipeline makes a part of the upright photo smaller while it decodes. */
@@ -149,7 +150,7 @@ export async function photoSource(
     if (!format || gray?.reduced) return
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
-    const input = { codec, source, limits: codecLimits, options, geometry, platform: loaded }
+    const input = { codec, source, limits: codecLimits, options, geometry, platform: loaded, found }
     // The next step of rows that nobody has asked for yet.
     let next = 0
     const rows = new RowReader(width * channels * bytesPerSample, () => {
@@ -237,10 +238,26 @@ export async function photoSource(
           ],
         }
       : read
-  const missing = await metadata.notDrawn?.()
-  const shown = metadata.displayNote
-  const notes = [...(gray?.notes ?? []), ...(missing ? [missing] : []), ...(shown ? [shown] : [])]
-  const noted = notes.length ? { ...first, notes } : first
+  const changed =
+    gray || made.colorsAsStored
+      ? []
+      : await (await import('./color-notes.ts')).colorNotes(
+          photo,
+          made,
+          8 * storage.bytesPerSample,
+          codecLimits,
+        )
+  const notes = [
+    ...(gray?.notes ?? []),
+    ...changed,
+    await metadata.notDrawn?.(),
+    metadata.displayNote,
+  ].filter((note) => note !== undefined)
+  const noted: Step = {
+    ...first,
+    notes,
+    onceRead: [() => (made.damage ?? found.damage)?.message],
+  }
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =
     kind === 'mask' || kind === 'labels'

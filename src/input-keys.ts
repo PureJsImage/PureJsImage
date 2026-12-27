@@ -28,3 +28,8 @@ export function checkKeys(value: object, allowed: readonly string[], what = 'fie
         `Unknown ${what} "${key.slice(0, 64)}". Valid ${what}s: ${validNames(key, allowed)}.`,
       )
 }
+
+export function checkedTolerance(value: unknown): boolean | 'partial' {
+  if (typeof value === 'boolean' || value === 'partial') return value
+  throw invalidInput('Set "tolerantDecoding" to true, false or "partial".')
+}

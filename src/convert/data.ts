@@ -45,6 +45,7 @@ import { heldMetadata } from './metadata.ts'
 import {
   byteLimit,
   type ConvertRecipe,
+  fileSink,
   isGray,
   isPictureFormat,
   outputOf,
@@ -187,6 +188,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(stored ? { stored } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
+    tolerantDecoding: recipe.tolerantDecoding,
     ...(component === undefined ? {} : { component }),
     ...(region ? { region } : {}),
   }
@@ -523,11 +525,10 @@ function factsOf(
 /** Encode a finished picture until it fits, and make it smaller when no quality fits. */
 async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const { request } = job
-  const { recipe, sink, codecs, platform, signal } = request
+  const { recipe, codecs, platform, signal } = request
   const { value } = answer
   if (!(value instanceof Picture)) throw invalidInput('There is no picture')
-  if (sink && 'put' in sink)
-    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
+  const sink = fileSink(request.sink)
   const planned = { width: value.width, height: value.height }
   const nameOf = ({ width, height }: Box) => `${width} x ${height}`
   const made = new Map([[nameOf(planned), { job, answer, picture: value }]])

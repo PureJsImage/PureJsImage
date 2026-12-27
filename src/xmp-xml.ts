@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from './errors.ts'
+import { positiveInteger } from './limits.ts'
 
 export interface BoundedXmlLimits {
   readonly maxBytes?: number
@@ -51,13 +52,8 @@ const defaults: ResolvedLimits = Object.freeze({
   maxTextLength: 1_048_576,
 })
 
-const positive = (value: number | undefined, fallback: number, label: string): number => {
-  const resolved = value ?? fallback
-  if (!Number.isSafeInteger(resolved) || resolved < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return resolved
-}
+const positive = (value: number | undefined, fallback: number, label: string): number =>
+  positiveInteger(label, value ?? fallback)
 
 const resolveLimits = (options: Readonly<BoundedXmlLimits>): ResolvedLimits => ({
   maxBytes: positive(options.maxBytes, defaults.maxBytes, 'XML maxBytes'),

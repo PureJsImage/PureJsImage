@@ -1,9 +1,10 @@
 import { peakProfile } from '../analysis/measurements/inspect.ts'
 import { maxPixels } from '../analysis/measurements/request.ts'
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
-import type { GeoRasterDocument } from '../geo/readers/index.ts'
+import type { GeoRasterDatasetSummary, GeoRasterDocument } from '../geo/readers/index.ts'
 import type { ScientificDocument } from '../scientific/reader.ts'
 import { unitField } from './describe.ts'
+import type { MapsAndArrays } from './discover.ts'
 import type { Operation } from './operations.ts'
 import type { Inspection } from './types.ts'
 
@@ -12,23 +13,28 @@ function spatial(width: number, height: number) {
   return { x: 0, y: 0, width: Math.min(width, side), height: Math.min(height, side) }
 }
 
-const scientific = (doc: ScientificDocument | GeoRasterDocument): doc is ScientificDocument =>
+type NativeDocument = ScientificDocument | GeoRasterDocument | MapsAndArrays
+
+const scientific = (doc: NativeDocument): doc is ScientificDocument =>
   doc.datasets.every((d) => !('diagnostics' in d))
 
 export function measurement(
-  doc: ScientificDocument | GeoRasterDocument,
+  doc: NativeDocument,
   report: Inspection,
   selected?: number,
 ): Operation | undefined {
   if (!scientific(doc)) {
-    const red = doc.datasets.find((d) => d.id === 'B04')
-    const nir = doc.datasets.find((d) => d.id === 'B08')
+    const datasets: MapsAndArrays['datasets'] = doc.datasets
+    const band = (id: string) =>
+      datasets.find((d): d is GeoRasterDatasetSummary => d.id === id && 'diagnostics' in d)
+    const red = band('B04')
+    const nir = band('B08')
     const name = 'ndvi'
     const about = 'Measure vegetation from B04 and B08.'
     if (!red || !nir) return { name, about, reason: 'Supply both native 10 m bands B04 and B08.' }
     const { width, height } = red.descriptor.grid
     const area = width * height > maxPixels ? ' in the upper left' : ''
-    const maskClouds = doc.datasets.some((d) => d.id === 'SCL_20m')
+    const maskClouds = datasets.some((d) => d.id === 'SCL_20m')
     return {
       name,
       about: `Measure vegetation${area} ${maskClouds ? 'with' : 'without'} cloud screening.`,

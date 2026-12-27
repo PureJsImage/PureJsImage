@@ -1,5 +1,6 @@
 import * as blurBlock from './blocks/blur/kernel.ts'
 import * as calculateBlock from './blocks/calculate/kernel.ts'
+import * as colorNotes from './blocks/color-notes.ts'
 import * as colorPlanes from './blocks/color-planes.ts'
 import * as compareBlock from './blocks/compare/kernel.ts'
 import * as compareSheet from './blocks/compare/sheet.ts'
@@ -100,6 +101,7 @@ export const parts: readonly object[] = [
   storedPicture,
   blurBlock,
   calculateBlock,
+  colorNotes,
   colorPlanes,
   compareBlock,
   compareSheet,

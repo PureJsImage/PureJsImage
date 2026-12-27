@@ -68,14 +68,6 @@
       "evidence": "The grid item states 1x5 tiles and 1024x770. HEIF does not forbid the repetition."
     },
     {
-      "files": "linku_(hato_p0_8bpc_yuv420|icc_profile_8bpc)\\.avif$",
-      "what": ["values"],
-      "max": 13,
-      "why": "Half-size color in strong edges. libavif interpolates and converts with fewer bits.",
-      "right": "ours",
-      "evidence": "FFmpeg agrees with ours: largest difference 1, mean 0.003. libavif is up to 13 away."
-    },
-    {
       "files": "libaom-(full-header-tile-groups|lossy-multitile)-yuv420\\S*\\.avif$",
       "what": ["values"],
       "max": 15,
@@ -177,13 +169,6 @@
       "evidence": "The brightness agrees: mean 0.12 to 0.22, largest 1.8."
     },
     {
-      "files": "zj_246_unknown_marker\\.jpg$",
-      "what": ["pages"],
-      "why": "Pillow counts a stored thumbnail as a second picture.",
-      "right": "ours",
-      "evidence": "The index of the file calls it \"Large Thumbnail\". FFmpeg gives one picture as we do."
-    },
-    {
       "files": "hdr-surgery-synthetic\\S*\\.jpg$",
       "what": ["pages"],
       "why": "Pillow counts the gain map as a second picture. FFmpeg mixes up the two.",
@@ -229,19 +214,11 @@
       "evidence": "The brightness agrees: mean 0.0 to 0.6. Only the color between two samples differs."
     },
     {
-      "files": "(flower-minisblack-06\\.tif|tiff-fillorder6-\\S*\\.tiff)$",
-      "what": ["values"],
-      "max": 1,
-      "why": "Our 6-bit gray is a shift with repeated bits and one level low in places.",
-      "right": "the other",
-      "evidence": "20 of 63 is 80.95. Ours gives 80. Largest difference 1."
-    },
-    {
       "files": "tiff-cielab8-\\S*\\.tiff$",
       "what": ["values"],
-      "why": "CIELAB without a stated white point. We take D65 as our docs say, LittleCMS takes D50.",
-      "right": "both",
-      "evidence": "Ours equals the D65 formula, largest difference 1. LittleCMS follows the D50 formula, mean 0.4. The file has no WhitePoint tag."
+      "why": "CIELAB without a stated white point. We take D50, ImageMagick takes D65.",
+      "right": "ours",
+      "evidence": "The Adobe Photoshop TIFF Technical Notes of 2002 make D50 the default. LittleCMS gives the same colors as we do."
     },
     {
       "files": "sample-get-lzw-stuck\\.tiff$",
@@ -256,14 +233,6 @@
       "why": "The strips hold fewer bytes than the picture needs. We stop with an error, GDAL reads on.",
       "right": "both",
       "evidence": "Strip 0 has 19,200 bytes and needs 28,800. Pillow stops as well."
-    },
-    {
-      "files": "multiple_layers_noise_spline\\.jxl$",
-      "what": ["values"],
-      "max": 1.5,
-      "why": "One of 9,437,184 samples is 1.5 steps away, a little more than the limit.",
-      "right": "both",
-      "evidence": "The mean difference is 0.003. All other samples are within one step."
     },
     {
       "files": "alpha-premultiplied/input\\.jxl$|alpha_premultiplied\\.jxl$",
@@ -289,7 +258,7 @@
     {
       "files": "\\.(heic|heif|hif)$",
       "what": ["type", "values", "pages"],
-      "why": "Our HEIC reader gives 8 bits. Files with 10 or 16 bits lose the rest.",
+      "why": "Our HEIC reader gives 8 bits. Files with 10 or 16 bits lose the rest, and the report says so.",
       "right": "the other",
       "evidence": "docs/codecs/heif-codec-support.md states 8-bit output."
     },
@@ -315,13 +284,6 @@
       "evidence": "The IRIS manual says that 0 is \"no data available\". Our missing value is stated."
     },
     {
-      "files": "foo_5dimensional\\.nc$",
-      "what": ["unreadable", "shape"],
-      "why": "Our NetCDF-3 reader lists only arrays with x and y.",
-      "right": "the other",
-      "evidence": "temperature(time, station) is in the file and is not listed."
-    },
-    {
       "files": "test_00_master\\.h5$",
       "what": ["type"],
       "why": "We join the frames as uint16, the file stores uint32.",
@@ -343,11 +305,11 @@
       "evidence": "All other points agree. We give the mask as its own channel."
     },
     {
-      "files": "\\.(jpk|nid|di|spm)$",
+      "files": "\\.ibw$",
       "what": ["order"],
-      "why": "Our rows are in the order of the file, bottom first. The step in y is positive and nothing says so.",
-      "right": "the other",
-      "evidence": "All numbers agree after turning the rows. In NanoScope files our nm channel and our counts even have opposite orders."
+      "why": "igor2 gives the stored order. We start with the top line of the scan.",
+      "right": "both",
+      "evidence": "SurfaceTopography turns the rows as we do. Our y axis says direction up. All numbers agree."
     },
     {
       "files": "\\.lext$",
@@ -411,6 +373,204 @@
       "why": "StreamLine map. rosettasciio fills the map row by row.",
       "right": "ours",
       "evidence": "The X and Y lists of the file put spectrum 1 below spectrum 0."
+    },
+    {
+      "files": "(1cbb1bb37d62c44f67374cd451643dc4\\.jpg|7e6883ae5f8022373016dc4291cab5b2d6cc621c)$",
+      "what": ["values"],
+      "why": "A scan of this progressive JPEG ends too early. Decoders fill the block at that place in different ways.",
+      "right": "both",
+      "evidence": "Pillow differs in 1 to 5 percent of the samples and FFmpeg in most of them. Our report says that the file is damaged."
+    },
+    {
+      "files": "QuikSCAT\\.grb$",
+      "what": ["values"],
+      "max": 2e-15,
+      "why": "The last bit of the 64-bit result.",
+      "right": "ours",
+      "evidence": "Ours divides by the power of ten and gives -9.402. ecCodes multiplies and gives -9.402000000000001."
+    },
+    {
+      "files": "plasmids\\.spm$",
+      "what": ["unit"],
+      "why": "Channels other than height stay in stored counts. SurfaceTopography writes V.",
+      "right": "ours",
+      "evidence": "The file gives the scale of Adhesion in Arb. It has no V."
+    },
+    {
+      "files": "foo_5dimensional\\.nc$",
+      "what": ["unreadable"],
+      "why": "An array with x and y gives planes of x and y, and lines along each axis. It does not give a plane of time and station.",
+      "right": "the other",
+      "evidence": "The map position of an array belongs to one plane. The error names the axes. Our lines have the values of netCDF4."
+    },
+    {
+      "files": "fuzz-corpus/",
+      "status": "refused by us",
+      "why": "Made by a fuzzer. The start of the file, a checksum or a table is broken.",
+      "right": "both",
+      "evidence": "The fuzz corpora of zune-image. Other readers show parts of a few of them."
+    },
+    {
+      "files": "\\.[jJ][pP][eE]?[gG]$",
+      "status": "refused by us",
+      "says": "tolerantDecoding",
+      "why": "Damaged or cut-off JPEG. The default is an error. It names tolerantDecoding partial, which shows the part that is left.",
+      "right": "both",
+      "evidence": "With partial, rows above the damage are within 3 levels of libjpeg, and the rest is gray in both."
+    },
+    {
+      "files": "\\.[jJ][pP][eE]?[gG]$",
+      "status": "refused by us",
+      "why": "JPEG with arithmetic coding, 12 bits or four colors without an Adobe marker, or without one readable row.",
+      "right": "both",
+      "evidence": "Only test files of decoders. Cameras and web programs do not write them."
+    },
+    {
+      "files": "(invalid|edge-cases|png-conformance|apng-conformance|pngsuite|negative)/.*\\.png$",
+      "status": "refused by us",
+      "why": "Broken PNG of a test suite: a wrong checksum or a wrong order of APNG chunks.",
+      "right": "both",
+      "evidence": "PngSuite says of its x files that a reader must refuse them."
+    },
+    {
+      "files": "invalid/\\S*\\.pgm$",
+      "status": "refused by us",
+      "why": "The largest value of the file is 0 or above 65,535.",
+      "right": "both",
+      "evidence": "The Netpbm documentation allows 1 to 65,535."
+    },
+    {
+      "files": "dimension-limit/\\S*\\.qoi$",
+      "status": "refused by us",
+      "why": "The header states a size beyond our limit.",
+      "right": "both",
+      "evidence": "maxWidth is 100,000 unless the caller raises it."
+    },
+    {
+      "files": "\\.gif$",
+      "status": "refused by us",
+      "why": "The compressed data starts with a wrong code, or the end of the file is missing.",
+      "right": "both",
+      "evidence": "Without the end mark nobody can say whether frames are missing. Made for the tests of decoders."
+    },
+    {
+      "files": "(rgb24rle24|pal1huff[lm]sb|rgb24(jpeg|png)|pal8os2v2-16|pal2(color)?|rletopdown)\\.(bad_)?bmp$",
+      "status": "refused by us",
+      "why": "Rare kinds of BMP: OS/2 compression, an embedded JPEG or PNG, 2 bits, or run lengths from the top.",
+      "right": "both",
+      "evidence": "Only the BMP Suite has them. The suite calls most of them questionable."
+    },
+    {
+      "files": "\\.(bad_)?bmp$",
+      "status": "refused by us",
+      "why": "BMP with a wrong header or a palette index without a color.",
+      "right": "both",
+      "evidence": "The BMP Suite and Pillow made them as bad files. Colors would be a guess."
+    },
+    {
+      "files": "libavif_color_grid_alpha_grid_tile_shared_in_dimg\\.avif$|zero_dimensions\\.avif$|corrupted_mdat\\.avif$|gammazero\\.avif$",
+      "status": "refused by us",
+      "why": "Broken AVIF of the libavif tests.",
+      "right": "both",
+      "evidence": "The names of the files say what is wrong."
+    },
+    {
+      "files": "netflix_\\S*\\.avif$",
+      "status": "refused by us",
+      "why": "AV1 video with tools that our AVIF reader for pictures does not have.",
+      "right": "the other",
+      "evidence": "Two animations of Netflix. The error names the tool."
+    },
+    {
+      "files": "(spot|cmyk)\\S*(/input)?\\.jxl$",
+      "status": "refused by us",
+      "why": "JPEG XL with spot colors or black ink. We refuse it instead of leaving out an ink.",
+      "right": "the other",
+      "evidence": "libjxl gives RGB. Conformance files only."
+    },
+    {
+      "files": "(large_header|squeeze_empty_residual)\\.jxl$",
+      "status": "refused by us",
+      "why": "Rare corners of the JPEG XL format.",
+      "right": "the other",
+      "evidence": "Test files of libjxl and jxl-oxide."
+    },
+    {
+      "files": "h5repack_objs\\.h5$",
+      "status": "refused by us",
+      "why": "An array type with 134 MB for one element is beyond our limit.",
+      "right": "both",
+      "evidence": "A test file of the HDF5 library."
+    },
+    {
+      "files": "eiger/\\S*_master\\.h5$",
+      "status": "refused by us",
+      "why": "The frames lie in a second file that is not in the folder.",
+      "right": "both",
+      "evidence": "The error asks for it. h5py shows the other arrays."
+    },
+    {
+      "files": "flower-\\S*-24\\.tif$",
+      "status": "refused by us",
+      "why": "TIFF with whole numbers of 24 bits.",
+      "right": "both",
+      "evidence": "Only the test files of libtiff have them. NumPy has no such type either."
+    },
+    {
+      "files": "(off_l(uv|16)|logluv)\\S*\\.tiff?$",
+      "status": "refused by us",
+      "why": "TIFF with LogLuv, an old format for HDR pictures. openImage cannot read it yet.",
+      "right": "the other",
+      "evidence": "The codec of the library decodes it to linear numbers."
+    },
+    {
+      "files": "ifd_loop\\S*\\.tif$",
+      "status": "refused by us",
+      "why": "The list of pages points back to itself.",
+      "right": "both",
+      "evidence": "Test files of libtiff. The first page may be right, but the number of pages is not known."
+    },
+    {
+      "files": "overlapping-regions/\\S*\\.tiff$",
+      "status": "refused by us",
+      "why": "The pixels lie on top of the page data.",
+      "right": "both",
+      "evidence": "Made as a bad file."
+    },
+    {
+      "files": "\\.nef$",
+      "status": "refused by us",
+      "why": "Camera raw file that is cut off.",
+      "right": "both",
+      "evidence": "We do not read NEF. The error says so."
+    },
+    {
+      "files": "\\.hei[cf]$",
+      "status": "refused by us",
+      "why": "HEIF with several layers, derived pictures or packed data. HEIC support is experimental.",
+      "right": "the other",
+      "evidence": "The error names the part. docs/codecs/heif-codec-support.md has the list."
+    },
+    {
+      "files": "fakegsc\\.gsc$",
+      "status": "refused by us",
+      "why": "GSC Geogrid. We have no reader for it.",
+      "right": "the other",
+      "evidence": "GDAL opens it. The file is made up."
+    },
+    {
+      "files": "aea_compressed\\.dat$",
+      "status": "refused by us",
+      "why": "ENVI data. Our reader starts from the header file.",
+      "right": "both",
+      "evidence": "The error names aea_compressed.hdr, which opens."
+    },
+    {
+      "files": "\\.bad_ico$",
+      "status": "refused by us",
+      "why": "Broken icon of the image-rs tests.",
+      "right": "both",
+      "evidence": "The name says so."
     }
   ]
 }

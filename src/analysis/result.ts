@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
 import type { ValueTypeDefinition } from '../operations/registry.ts'
@@ -208,13 +209,8 @@ export const defaultAnalysisResultLimits: ResolvedAnalysisResultLimits = Object.
   maxRetainedBytes: 256 * 1_024 * 1_024,
 })
 
-const positiveLimit = (value: number | undefined, fallback: number, name: string): number => {
-  if (value === undefined) return fallback
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
+const positiveLimit = (value: number | undefined, fallback: number, name: string): number =>
+  positiveInteger(name, value === undefined ? fallback : value)
 
 export const resolveAnalysisResultLimits = (
   limits: Readonly<AnalysisResultLimits> = {},

@@ -8,7 +8,7 @@ const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
-  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--limits FILE]'
+  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--tolerant-decoding partial] [--limits FILE]'
 const programFlags = `[--input NAME=FILE] ${selectionFlags}`
 
 interface Usage {
@@ -43,7 +43,7 @@ const usage = {
   view: {
     line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
     commands: [
-      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--tolerant-decoding partial] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage view plan.tif',

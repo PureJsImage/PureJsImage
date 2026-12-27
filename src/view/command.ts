@@ -24,6 +24,7 @@ const selection = {
   component: string,
   kind: string,
   stored: { type: 'boolean' },
+  'tolerant-decoding': string,
   reader: string,
   limits: string,
 } as const

@@ -38,7 +38,9 @@ If the first reader and PureJsImage do not agree, the tool asks further readers 
 
 Add an entry to `reasons.json` only when you know who is right. `files` is a regular expression for the path. `what`, `says` and
 `max` limit the entry to one kind of difference. `right` names the side with the right values and `evidence` says how you know.
-An entry can also describe a mistake of PureJsImage that is not fixed yet. Its `right` is then `the other`.
+An entry can also describe a mistake of PureJsImage that is not fixed yet. Its `right` is then `the other`. An entry with
+`"status": "refused by us"` says why PureJsImage does not open a file that another reader opens. The report lists the refused files
+without such an entry.
 
 ## Other readers
 

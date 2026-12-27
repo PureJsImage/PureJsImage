@@ -46,6 +46,7 @@ import {
   type RgbIccTransform,
 } from './icc.ts'
 import type { IsobmffBox, IsobmffMeta, IsobmffReader } from './isobmff.ts'
+import { nclxChanges } from './nclx-changes.ts'
 import {
   checkedAdd,
   createIsobmffReader,
@@ -2675,8 +2676,9 @@ const decodeParsedHeif = async (
   const resolveColor = (): HeifColorConversion =>
     colorConversionFor(colorProperties, sequence, coded.configuration, parsed.brands)
   let decoder: ImageDecoder
+  let color: HeifColorConversion
   if (parsed.grid) {
-    const color = resolveColor()
+    color = resolveColor()
     let gridAlpha:
       | {
           readonly codedImages?: readonly CodedImageDescription[]
@@ -2717,7 +2719,7 @@ const decodeParsedHeif = async (
     }
     // Report unsupported picture types before ambiguous color metadata on direct items.
     const inspection = await readCodedImage(parsed, coded, 'color')
-    const color = resolveColor()
+    color = resolveColor()
     const picture = await decodeDirectPicture(parsed, coded, inspection, limits, references)
     if (picture.width !== sequence.codedWidth || picture.height !== sequence.codedHeight) {
       throw invalidInput('HEIF decoded picture dimensions do not match its spatial extents')
@@ -2734,10 +2736,17 @@ const decodeParsedHeif = async (
       alpha,
     )
   }
-  const colorTransform = oneProperty(colorProperties, 'colr')?.colorTransform
-  return colorTransform && !options.preserveIcc
-    ? new ColorManagedDecoder(decoder, colorTransform)
-    : decoder
+  const colr = oneProperty(colorProperties, 'colr')
+  const transform = options.preserveIcc ? undefined : colr?.colorTransform
+  if (transform) decoder = new ColorManagedDecoder(decoder, transform)
+  const colors = options.preserveIcc || colr?.icc ? undefined : color
+  const colorChanges = nclxChanges(
+    colors?.colorPrimaries,
+    colors?.transferCharacteristics,
+    !!transform,
+    !color.fullRange,
+  )
+  return colorChanges.length ? Object.assign(decoder, { colorChanges }) : decoder
 }
 
 const createHeifAnimationDecoder = async (

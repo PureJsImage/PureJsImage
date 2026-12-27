@@ -16,6 +16,7 @@ or every composited frame when opened with `{ animated: true }`.
 - [x] Global color tables
 - [x] Per-frame local color tables
 - [x] Frame rectangles and offsets within the logical screen
+- [x] A first frame beyond the logical screen enlarges the picture, and later frames are cut at its edge
 - [x] Non-interlaced image data
 - [x] Four-pass interlaced image data
 - [x] GIF data sub-block chains

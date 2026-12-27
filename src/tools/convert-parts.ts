@@ -1,4 +1,5 @@
 import * as blocksChoice from '../blocks/choice.ts'
+import * as blocksColorNotes from '../blocks/color-notes.ts'
 import * as blocksColorPlanes from '../blocks/color-planes.ts'
 import * as blocksComponentKernel from '../blocks/component/kernel.ts'
 import * as blocksCustomKernel from '../blocks/custom/kernel.ts'
@@ -60,6 +61,7 @@ export const convertParts: readonly object[] = [
   drawnPage,
   storedPicture,
   blocksChoice,
+  blocksColorNotes,
   blocksColorPlanes,
   blocksComponentKernel,
   blocksCustomKernel,

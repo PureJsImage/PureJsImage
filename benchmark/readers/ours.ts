@@ -782,6 +782,7 @@ async function ourWindow(
 
 const reversed = 'the same numbers with the rows in reverse order'
 const counted = 'the same rows in reverse order, as counts without a scale'
+const unscaled = 'counts without a scale'
 
 /** The numbers as the other reader counts them, when it stores counts with a scale and we give values. */
 function asValues(samples: Samples, scale: number, offset: number): Float64Array {
@@ -855,15 +856,20 @@ async function tryWindow(
     let how = 'values'
     if (found.count && ourUnit === 'counts' && !conversion) {
       // We give the stored counts. They are right when one factor explains all of them.
-      const turned = upright(other, part.width, part.height, n, 4)
       const top = values.reduce(
         (best, v, i) => (Math.abs(v) > Math.abs(values[best] ?? 0) ? i : best),
         0,
       )
-      const counts = asValues(ours, Number(turned[top]) / Number(ours[top] ?? 1), 0)
-      const close = tally(counts, turned, undefined, limit)
-      if (!close.count)
-        return { ours: counts as Samples, other: turned, type, found: close, n, how: counted }
+      const turned = upright(other, part.width, part.height, n, 4)
+      for (const [theirs, how] of [
+        [other, unscaled],
+        [turned, counted],
+      ] as const) {
+        const counts = asValues(ours, Number(theirs[top]) / Number(ours[top] ?? 1), 0)
+        const close = tally(counts, theirs, undefined, limit)
+        if (!close.count)
+          return { ours: counts as Samples, other: theirs, type, found: close, n, how }
+      }
     }
     if (found.count && part.height > 1) {
       const turned = tally(values, upright(other, part.width, part.height, n, 4), undefined, limit)
@@ -882,6 +888,11 @@ async function tryWindow(
     }
   }
   const found = tally(ours, other)
+  if (found.count && part.y === 0 && part.height > 1) {
+    const turned = upright(other, part.width, part.height, n, 4)
+    const close = tally(ours, turned)
+    if (!close.count) return { ours, other: turned, type, found: close, n, how: reversed }
+  }
   if (found.count && conversion && theirs.scale === undefined) {
     // The other reader gives values where we give counts and a scale.
     const values = asValues(ours, conversion.scale, conversion.offset ?? 0)
@@ -957,7 +968,7 @@ function compareFacts(
   }
   const unit = unitName(theirs.unit)
   const ourUnit = unitName(conversion?.unit ?? first?.unit)
-  if (how === counted) return
+  if (how === counted || how === unscaled) return
   if (unit && ourUnit && unit !== ourUnit && !(unit in powers && ourUnit in powers))
     result.add({ what: 'unit', image, ours: ourUnit, other: unit })
   else if (unit && !ourUnit) result.notes.add(`We give no unit, the other reader gives ${unit}`)

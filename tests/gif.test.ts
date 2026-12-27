@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { GifReader, GifWriter } from 'omggif'
 import jpeg from 'jpeg-js'
+import { GifReader, GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
+import { describe, expect, it } from 'vitest'
 
 import { Image } from './image-library.ts'
 
@@ -162,6 +162,38 @@ describe('GIF decode pipeline', () => {
     })
   })
 
+  it('enlarges the picture for its first frame and cuts later frames at the edge', async () => {
+    const input = gifFixture()
+    const [first, second] = imageDescriptors(input)
+    if (first === undefined || second === undefined) throw new Error('GIF has no second frame')
+    // The first frame starts at 6, 5 and is 5 x 9. The second one is 9 x 12 and starts at 8, 10.
+    input.set([6, 0, 5, 0], first + 1)
+    input.set([8, 0, 10, 0], second + 1)
+    expect(await (await Image.open(input, { frame: 0 })).metadata()).toMatchObject({
+      width: 11,
+      height: 14,
+    })
+    const [one, two] = await Promise.all(
+      [0, 1].map(async (frame) =>
+        PNG.sync.read(await (await Image.open(input, { frame })).png().toBuffer()),
+      ),
+    )
+    if (!one || !two) throw new Error('A frame is missing')
+    expect([two.width, two.height]).toEqual([11, 14])
+    const last = [...(palette[3] === undefined ? [] : [palette[3]])].flatMap((color) => [
+      (color >> 16) & 255,
+      (color >> 8) & 255,
+      color & 255,
+      255,
+    ])
+    for (let y = 0; y < 14; y += 1)
+      for (let x = 0; x < 11; x += 1) {
+        const at = (y * 11 + x) * 4
+        const expected = x >= 8 && y >= 10 ? last : [...one.data.subarray(at, at + 4)]
+        expect([...two.data.subarray(at, at + 4)]).toEqual(expected)
+      }
+  })
+
   it('applies logical-screen and frame-count limits during metadata inspection', async () => {
     const oversized = gifFixture()
     oversized.set([0xff, 0xff, 0xff, 0xff], 6)
@@ -179,16 +211,6 @@ describe('GIF decode pipeline', () => {
       name: 'zero logical-screen dimensions',
       mutate: (data: Uint8Array): Uint8Array => {
         data.set([0, 0], 6)
-        return data
-      },
-      code: 'INVALID_INPUT',
-    },
-    {
-      name: 'a frame outside the logical screen',
-      mutate: (data: Uint8Array): Uint8Array => {
-        const descriptor = imageDescriptors(data)[1]
-        if (descriptor === undefined) throw new Error('Generated GIF has no second frame')
-        data.set([9, 0], descriptor + 1)
         return data
       },
       code: 'INVALID_INPUT',

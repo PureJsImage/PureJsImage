@@ -1,6 +1,7 @@
 import type { SampleType } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { withImage } from '../shared/align.ts'
 import { Finding } from '../shared/findings.ts'
 import { binEnd, bins, Histogram, histogramOf, opaque, percentile } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
@@ -105,8 +106,7 @@ const small = /^u?int(?:8|16)$/u
 
 /** Give each channel the histogram of the same channel in another image. */
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
-  const other = context.others?.get('with')
-  if (!other) throw invalidInput('Set "with" to an image.')
+  const other = withImage(context)
   const { image, components, notes } = input
   const { type, channels, kind } = image
   const own = colors(input)

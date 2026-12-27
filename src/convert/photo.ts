@@ -182,6 +182,7 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
     colorOutput: deep && !normalize ? 'preserve' : 'srgb',
     ...(normalize && hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(animated ? { animated } : frames > 1 || metadata.animation ? { frame } : {}),
+    tolerantDecoding: recipe.tolerantDecoding,
     ...signal,
   })
   if (recipe.region) image = image.crop(geometry.stored(recipe.region))
@@ -261,6 +262,7 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
   const kept = format === 'png' && !animated ? (seen?.bits ?? 8) : 8
   if (bits > kept)
     changes.push(change('PRECISION_REDUCED', `${bits} bits for each sample became ${kept}.`))
+  if (seen?.damage) changes.push(change('SOURCE_SHORTENED', seen.damage))
   if (seen) changes.push(...alphaChanges(seen, format, recipe.background))
   changes.push(...limitChanges({ ...encoding, wanted, limit, size, planned: plan.size }))
   if (seen) changes.push(...blankChanges(seen, format === 'jpeg'))
@@ -270,13 +272,14 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
 /** The recipe that gives this output again, whatever the pixels decided. */
 function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): ConvertRecipe {
   const { recipe, frame, frames, animated, hasAlpha } = plan
-  const { dataset, region, maxBytes, maxBase64Bytes } = recipe
+  const { dataset, region, maxBytes, maxBase64Bytes, tolerantDecoding } = recipe
   const { format } = encoding
   const filled = (format === 'jpeg' && hasAlpha) || recipe.background
   return {
     version: 1,
     ...(dataset ? { dataset } : {}),
     ...(frames > 1 && !animated ? { frame } : {}),
+    ...(tolerantDecoding === undefined ? {} : { tolerantDecoding }),
     ...(region ? { region } : {}),
     ...size.recipe,
     ...(filled ? { background: backgroundOf(recipe) } : {}),
@@ -472,6 +475,7 @@ export async function convertPhotos(
       const data = files[name]
       const rows = seen.get(name)
       if (rows && requests[name]?.[fillAlpha]?.transparent) rows.transparent = true
+      if (rows) rows.damage = image.damage?.message
       if (!data) throw invalidInput('An output is missing')
       const bytes = pictureBytes(data)
       const written: Written = {

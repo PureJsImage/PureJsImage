@@ -30,6 +30,7 @@ const signature = async (context: Readonly<ScientificOpenContext>) => {
 
 export const matReader: ScientificReader = Object.freeze({
   descriptor: matReaderDescriptor,
+  guide: { names: true },
   async probe(context: Readonly<ScientificOpenContext>) {
     const { extensions, mediaTypes } = matReaderDescriptor
     return {

@@ -585,6 +585,14 @@ export function render(
     for (const { path, result } of open) lines.push(`- \`${path}\` ${cell(describe(result))}`)
     lines.push('')
   }
+  const refused = files.filter(
+    ({ path, result, status }) => status === 'refused by us' && !reasonFor(path, result, reasons),
+  )
+  if (refused.length) {
+    lines.push(`## Refused by us without a reason (${refused.length})`, '')
+    for (const { path, result } of refused) lines.push(`- \`${path}\` ${cell(describe(result))}`)
+    lines.push('')
+  }
   const used = reasons
     .map((reason) => ({
       reason,

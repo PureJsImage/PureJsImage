@@ -1,3 +1,4 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { Scan, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { SampleSum } from '../../sample-sum.ts'
@@ -61,7 +62,7 @@ export function summarize(reading: Reading): Scan<Summary> {
         tile.channels === 1 &&
         tile.stride === tile.width &&
         data.length === tile.width * tile.height &&
-        !(data instanceof BigUint64Array || data instanceof BigInt64Array)
+        !is64Bit(data)
           ? data
           : readWindow(tile, tile, reading, 0, 0, buffer, integer ? base : 0).samples
       count += samples.length

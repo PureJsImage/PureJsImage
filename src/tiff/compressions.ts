@@ -156,7 +156,8 @@ export const tiffCompressionCapabilities: readonly TiffCompressionCapability[] =
     name: 'WebP',
     status: 'implemented-but-weakly-tested',
     decodeSupport: 'display-with-explicit-codec',
-    notes: 'Requires explicit TIFF/WebP codec composition.',
+    notes:
+      'Display and native raster with an explicit WebP codec. openImage, inspect and convert of the main package have it.',
   },
   {
     id: 50002,

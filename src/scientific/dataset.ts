@@ -81,8 +81,11 @@ export interface ScientificAxisDescriptor {
   readonly length: number
   readonly unit?: string
   readonly coordinates: ScientificAxisCoordinates
-  /** Where larger coordinates lie on a map. Latitude and northing axes state `north`. */
-  readonly direction?: 'north' | 'east'
+  /**
+   * Where larger coordinates lie. Latitude and northing axes of a map state `north`. The y axis of
+   * a microscope scan states `up`, towards the top of the picture.
+   */
+  readonly direction?: 'north' | 'east' | 'up'
   readonly calibration?: ScientificCalibrationEvidenceSet
   readonly entries?: readonly ScientificAxisEntryDescriptor[]
 }
@@ -429,7 +432,7 @@ const enumValue = <Value extends string>(
   return normalized
 }
 
-function coordinateValues<T>(
+function checkedEntries<T>(
   value: unknown,
   length: number,
   mode: ParseMode,
@@ -479,12 +482,12 @@ const normalizeCoordinates = (
   }
   if (type === 'lookup') {
     onlyKeys(input, ['type', 'values'], label)
-    const values = coordinateValues(input.values, length, mode, `${label}.values`, coordinateNumber)
+    const values = checkedEntries(input.values, length, mode, `${label}.values`, coordinateNumber)
     return Object.freeze({ type: 'lookup', values })
   }
   if (type === 'labels') {
     onlyKeys(input, ['type', 'values'], label)
-    const values = coordinateValues(input.values, length, mode, `${label}.values`, coordinateLabel)
+    const values = checkedEntries(input.values, length, mode, `${label}.values`, coordinateLabel)
     return Object.freeze({ type: 'labels', values })
   }
   throw invalidInput(`${label}.type is invalid`)
@@ -553,19 +556,10 @@ const normalizeAxisEntries = (
   length: number,
   mode: ParseMode,
   label: string,
-): readonly ScientificAxisEntryDescriptor[] => {
-  const input = arrayValue(value, label)
-  if (input.length !== length) {
-    throw invalidInput(`${label} must contain exactly ${length} entries`)
-  }
-  const output: ScientificAxisEntryDescriptor[] = []
-  for (let index = 0; index < input.length; index += 1) {
-    if (!(index in input)) throw invalidInput(`${label} must not contain holes`)
-    const entry = normalizeAxisEntry(input[index], index, mode, label)
-    if (mode === 'normalize') output.push(entry)
-  }
-  return Object.freeze(output)
-}
+): readonly ScientificAxisEntryDescriptor[] =>
+  checkedEntries(value, length, mode, label, (entry, _, index) =>
+    normalizeAxisEntry(entry, index, mode, label),
+  )
 
 const normalizeCalibrationEvidence = (
   value: unknown,
@@ -644,7 +638,7 @@ const normalizeAxis = (
   const direction =
     input.direction === undefined
       ? undefined
-      : enumValue(input.direction, ['north', 'east'], `${label}.direction`)
+      : enumValue(input.direction, ['north', 'east', 'up'], `${label}.direction`)
   const entries =
     input.entries === undefined
       ? undefined

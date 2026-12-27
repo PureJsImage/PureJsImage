@@ -62,6 +62,7 @@ function spatialRole(axis: ScientificAxisDescriptor) {
 
 const reader: GeoRasterReader = {
   descriptor,
+  guide: { names: true },
   probe(context) {
     return probeHdf5Container(context, 'netcdf4', descriptor)
   },
@@ -245,6 +246,7 @@ const reader: GeoRasterReader = {
         reader: Object.freeze({ id: descriptor.id, version: descriptor.version }),
         format,
         metadata: normalizeScientificMetadataObject({ container: 'HDF5' }),
+        ...(file.note ? { note: file.note } : {}),
         ...(file.pixelArrays.length
           ? {
               pixelSpace: await arrayDocument(context, { ...descriptor, format }, file.pixelArrays),

@@ -1,3 +1,4 @@
+import { checkedBackground } from '../../canvas-color.ts'
 import { change } from '../../convert/report.ts'
 import type { EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
@@ -61,9 +62,7 @@ function each(
 }
 
 function backgroundOf(text = '#ffffff') {
-  if (!/^#[\da-f]{6}$/iu.test(text))
-    throw invalidInput('Set "background" to a color such as "#ffffff".')
-  const value = Number.parseInt(text.slice(1), 16)
+  const value = Number.parseInt(checkedBackground(text).slice(1), 16)
   return [value >> 16, (value >> 8) & 255, value & 255] as const
 }
 

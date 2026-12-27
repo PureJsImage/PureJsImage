@@ -1,5 +1,6 @@
 import type { ImageKind } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
+import { checkedTolerance } from '../input-keys.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import { choices } from '../picture.ts'
 import type { ProgramStep } from './check.ts'
@@ -22,6 +23,7 @@ export interface OtherOpen
     | 'region'
     | 'kind'
     | 'stored'
+    | 'tolerantDecoding'
   > {
   /**
    * A file from `inputs`, or `source` for the input of the run. Nothing is taken from the program
@@ -55,7 +57,7 @@ const isIndex = (value: OperationJsonValue | undefined): value is number =>
 const isKind = (value: OperationJsonValue | undefined): value is ImageKind =>
   typeof value === 'string' && Object.hasOwn(kindNames, value)
 
-export const selection = ['reader', ...choices, 'level', 'region'] as const
+export const selection = ['reader', ...choices, 'level', 'region', 'tolerantDecoding'] as const
 
 const fields = ['file', ...selection]
 
@@ -103,7 +105,7 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
       return wrong(field, field === 'file' ? 'a name in "inputs"' : 'a reader ID')
     open[field] = text
   }
-  const { axes, at, kind, stored } = value
+  const { axes, at, kind, stored, tolerantDecoding } = value
   if (axes !== undefined) {
     const [across, down] = Array.isArray(axes) && axes.length === 2 ? axes : []
     if (typeof across !== 'string' || typeof down !== 'string') return wrong('axes', 'two names')
@@ -119,6 +121,7 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
     if (typeof stored !== 'boolean') return wrong('stored', 'true or false')
     open.stored = stored
   }
+  if (tolerantDecoding !== undefined) open.tolerantDecoding = checkedTolerance(tolerantDecoding)
   return open
 }
 

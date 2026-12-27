@@ -4,13 +4,7 @@ import {
   type plannedDecodeScale,
   subsampling,
 } from '../decode-scale.ts'
-import {
-  ImageError,
-  invalidInput,
-  limitExceeded,
-  truncatedInput,
-  unsupportedOperation,
-} from '../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { DecodeCounter } from '../raster.ts'
 import { type ImageSource, SourceReader } from '../source.ts'
@@ -34,10 +28,17 @@ import {
   luminanceAcValues,
   luminanceDcCounts,
   luminanceDcValues,
+  zigZag,
 } from './jpeg-huffman-tables.ts'
-import { isJfifSegment, jpegAdobeTransform, segmentHasName } from './jpeg-metadata.ts'
 import {
-  finishRestartPadding,
+  assembleJpegIccProfile,
+  isJfifSegment,
+  type JpegIccChunk,
+  jpegAdobeTransform,
+  parseJpegIccChunk,
+  segmentHasName,
+} from './jpeg-metadata.ts'
+import {
   indexJpegEntropy,
   JpegEntropyReader,
   JpegUnexpectedRestart,
@@ -50,73 +51,6 @@ const coefficientOverflow = () =>
 const missingAcTable = () => invalidInput('Progressive JPEG AC table is missing')
 const missingColorComponents = () => invalidInput('JPEG color components are missing')
 const unknownScanComponent = () => invalidInput('JPEG scan references an unknown component')
-const zigZag = Int32Array.of(
-  0,
-  1,
-  8,
-  16,
-  9,
-  2,
-  3,
-  10,
-  17,
-  24,
-  32,
-  25,
-  18,
-  11,
-  4,
-  5,
-  12,
-  19,
-  26,
-  33,
-  40,
-  48,
-  41,
-  34,
-  27,
-  20,
-  13,
-  6,
-  7,
-  14,
-  21,
-  28,
-  35,
-  42,
-  49,
-  56,
-  57,
-  50,
-  43,
-  36,
-  29,
-  22,
-  15,
-  23,
-  30,
-  37,
-  44,
-  51,
-  58,
-  59,
-  52,
-  45,
-  38,
-  31,
-  39,
-  46,
-  53,
-  60,
-  61,
-  54,
-  47,
-  55,
-  62,
-  63,
-)
-
 const createIdctBasis = (size: number): Float64Array =>
   Float64Array.from({ length: size * size }, (_, index) => {
     const frequency = Math.floor(index / size)
@@ -231,7 +165,6 @@ export interface BaselineJpeg {
   readonly boundsAtFullSize?: boolean
   readonly thumbnail?: ThumbnailDecoder
   readonly data?: Uint8Array
-  readonly memoryReader?: (tolerant: boolean) => EntropyReader
   readonly source?: ImageSource
   readonly width: number
   readonly height: number
@@ -484,7 +417,8 @@ const colorTransform = (
       if (red?.id === 0x52 && green?.id === 0x47 && blue?.id === 0x42) return 'rgb'
       return 'ycbcr'
     }
-    if (adobeTransform === 1) return 'ycbcr'
+    // Photoshop can leave the number for YCCK in a picture without black.
+    if (adobeTransform < 3) return 'ycbcr'
     throw invalidInput(`Adobe transform ${adobeTransform} is invalid for a three-component JPEG`)
   }
   if (nativeComponents) return 'components'
@@ -513,57 +447,6 @@ function sourceTransform(
   return colorTransform(frame, adobe ?? fallback, false, jfif && !pdf && transform === undefined)
 }
 
-export interface JpegIccChunk {
-  readonly sequence: number
-  readonly count: number
-  readonly data: Uint8Array
-}
-
-export const parseJpegIccChunk = (
-  data: Uint8Array,
-  start: number,
-  end: number,
-  budgeted = false,
-): JpegIccChunk | undefined => {
-  if (end - start < 14 || !segmentHasName(data, 'ICC_PROFILE\0', start)) return undefined
-  if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
-  const sequence = byte(data, start + 12)
-  const count = byte(data, start + 13)
-  if (sequence < 1 || count < 1 || sequence > count) {
-    throw invalidInput('JPEG ICC chunk numbering is invalid')
-  }
-  return { sequence, count, data: copySegment(data, start + 14, end) }
-}
-
-export const assembleJpegIccProfile = (
-  chunks: readonly JpegIccChunk[],
-  maximumBytes = 16 * 1024 * 1024,
-): Uint8Array | undefined => {
-  if (chunks.length === 0) return undefined
-  const count = chunks[0]?.count ?? 0
-  if (count !== chunks.length || chunks.some((chunk) => chunk.count !== count)) {
-    throw invalidInput('JPEG ICC profile chunks are incomplete')
-  }
-  const ordered = new Array<Uint8Array | undefined>(count)
-  let bytes = 0
-  for (const chunk of chunks) {
-    if (ordered[chunk.sequence - 1]) throw invalidInput('JPEG ICC profile repeats a chunk')
-    ordered[chunk.sequence - 1] = chunk.data
-    bytes += chunk.data.byteLength
-    if (bytes > maximumBytes) {
-      throw limitExceeded(`JPEG ICC profile exceeds ${maximumBytes} bytes`)
-    }
-  }
-  const profile = new Uint8Array(bytes)
-  let offset = 0
-  for (const chunk of ordered) {
-    if (!chunk) throw invalidInput('JPEG ICC profile chunks are incomplete')
-    profile.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return profile
-}
-
 const createIccTransform = (
   chunks: readonly JpegIccChunk[],
   jpegColorTransform: JpegColorTransform,
@@ -582,6 +465,51 @@ const createIccTransform = (
     throw invalidInput('JPEG components do not match the embedded ICC input color space')
   }
   return transform.kind === 'rgb' ? ownRgbIccTransform(transform) : transform
+}
+
+/**
+ * Called when a file is damaged. The first `rows` of `height` rows were read. Return to show them and
+ * leave the rest gray, or throw. Without an `error`, tolerant decoding goes on by itself.
+ */
+export type JpegDamageHandler = (
+  rows: number,
+  height: number,
+  error?: unknown,
+  what?: 'less-detail' | 'profile',
+) => void
+
+const refuseDamage: JpegDamageHandler = (_rows, _height, error) => {
+  if (error) throw error
+}
+
+/** The color profile of a file. A picture can be shown without it, so its errors wait for the end. */
+const profileReader = () => {
+  const chunks: JpegIccChunk[] = []
+  let failure: unknown
+  return {
+    add(payload: Uint8Array, budgeted: boolean) {
+      try {
+        const chunk = parseJpegIccChunk(payload, 0, payload.byteLength, budgeted)
+        if (chunk) chunks.push(chunk)
+      } catch (error) {
+        if (budgeted) throw error
+        failure ??= error
+      }
+    },
+    transform(
+      wanted: boolean,
+      color: JpegColorTransform,
+      refuse: (error: unknown) => void,
+    ): JpegIccTransform | undefined {
+      try {
+        if (failure) throw failure
+        return wanted ? createIccTransform(chunks, color) : undefined
+      } catch (error) {
+        refuse(error)
+        return undefined
+      }
+    },
+  }
 }
 
 export { inspectJpegCodestream, type JpegCodestreamInspection } from './jpeg-codestream.ts'
@@ -616,12 +544,7 @@ const baselineScan = (
     component.dcTableId = selected >>> 4
     component.acTableId = selected & 15
   }
-  if (
-    byte(data, spectral) !== 0 ||
-    byte(data, spectral + 1) !== 63 ||
-    byte(data, spectral + 2) !== 0
-  )
-    return undefined
+  // Some cameras leave the numbers for progressive scans at zero. They mean nothing here.
   if (motionJpeg) installMjpegHuffmanTables(tables.dc, tables.ac)
   let maximumHorizontalSampling = 1
   let maximumVerticalSampling = 1
@@ -718,8 +641,6 @@ export const parseBaselineJpeg = (
           : undefined
       return {
         data,
-        // Only the in-memory parser (e.g. TIFF strips) needs this reader.
-        memoryReader: (tolerant) => new EntropyReader(data, end, tolerant),
         ...scan,
         colorTransform: jpegColorTransform,
         ...(iccTransform ? { iccTransform } : {}),
@@ -732,14 +653,24 @@ export const parseBaselineJpeg = (
   throw truncatedInput('JPEG is missing image data')
 }
 
-const nextSourceMarker = async (reader: SourceReader, tolerant = false): Promise<number> => {
+/** Bytes that belong to no segment. `next` goes on with any marker behind them, not only the last. */
+interface StrayBytes {
+  readonly next: boolean
+  found: boolean
+}
+
+const nextSourceMarker = async (reader: SourceReader, stray?: StrayBytes | false) => {
   let prefix = await reader.readByte()
   if (prefix !== 0xff) {
-    if (!tolerant) throw invalidInput('JPEG marker prefix is missing')
+    if (!stray) throw invalidInput('JPEG marker prefix is missing')
+    stray.found = true
     let previous = prefix
     while (true) {
       const current = await reader.readByte()
-      if (previous === 0xff && current === 0xd9) return current
+      const wanted = stray.next
+        ? current > 0 && current < 0xff && (current < 0xd0 || current > 0xd8)
+        : current === 0xd9
+      if (previous === 0xff && wanted) return current
       previous = current
     }
   }
@@ -763,6 +694,8 @@ export const parseBaselineJpegSource = async (
   budgeted = false,
   pdfColorTransform?: 0 | 1,
   pdf = false,
+  onDamage = refuseDamage,
+  partial = false,
 ): Promise<BaselineJpeg | undefined> => {
   const reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -771,12 +704,13 @@ export const parseBaselineJpegSource = async (
   let frame: ParsedFrame | undefined
   let adobeTransform: number | undefined
   let jfif = false
-  const iccChunks: JpegIccChunk[] = []
+  const profile = profileReader()
   let restartInterval = 0
   let motionJpeg = false
+  const stray: StrayBytes = { next: true, found: false }
 
   while (reader.position < source.size) {
-    const marker = await nextSourceMarker(reader)
+    const marker = await nextSourceMarker(reader, partial && stray)
     if (marker === 0xd9) throw invalidInput('JPEG ended before image data')
     const payload = await sourceSegment(reader)
     const start = 0
@@ -787,8 +721,7 @@ export const parseBaselineJpegSource = async (
       motionJpeg ||= isAvi1Segment(payload, start, end)
       jfif ||= isJfifSegment(payload, start, end)
     } else if (marker === 0xe2) {
-      const chunk = parseJpegIccChunk(payload, start, end, !!budgeted)
-      if (chunk) iccChunks.push(chunk)
+      profile.add(payload, !!budgeted)
     } else if (marker === 0xee) {
       adobeTransform = jpegAdobeTransform(payload, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
@@ -812,7 +745,11 @@ export const parseBaselineJpegSource = async (
         pdf,
         jfif,
       )
-      const iccTransform = applyIcc ? createIccTransform(iccChunks, jpegColorTransform) : undefined
+      const { height } = frame
+      const iccTransform = profile.transform(applyIcc, jpegColorTransform, (error) =>
+        onDamage(height, height, error, 'profile'),
+      )
+      if (stray.found) onDamage(height, height)
       return {
         source,
         ...scan,
@@ -826,219 +763,7 @@ export const parseBaselineJpegSource = async (
   throw truncatedInput('JPEG is missing image data')
 }
 
-interface JpegBitReader {
-  readHuffmanPrefix(lengths: Uint8Array, symbols: Uint8Array): number
-  readAcPrefix(table: Int32Array): number
-  readBit(): number
-  readBits(length: number): number
-  peekBits(length: number): number | undefined
-  skipBits(length: number): void
-  receiveAndExtend(length: number): number
-}
-
-class EntropyReader implements JpegBitReader {
-  readonly #data: Uint8Array
-  readonly #tolerant: boolean
-  #offset: number
-  #bits = 0
-  #ended = false
-  #bitCount = 0
-
-  constructor(data: Uint8Array, offset: number, tolerant = false) {
-    this.#data = data
-    this.#offset = offset
-    this.#tolerant = tolerant
-  }
-  get ended(): boolean {
-    return this.#ended
-  }
-
-  #tryFillBits(): boolean {
-    if (this.#offset >= this.#data.byteLength) return false
-    const value = byte(this.#data, this.#offset)
-    if (value === 0xff) {
-      if (this.#offset + 1 >= this.#data.byteLength) return false
-      if (byte(this.#data, this.#offset + 1) !== 0) return false
-      this.#offset += 2
-    } else {
-      this.#offset += 1
-    }
-    if (this.#bitCount === 0) this.#bits = 0
-    this.#bits = ((this.#bits << 8) | value) >>> 0
-    this.#bitCount += 8
-    return true
-  }
-
-  #fillBits(): void {
-    if (this.#tryFillBits()) return
-    if (this.#offset >= this.#data.byteLength)
-      throw truncatedInput('JPEG entropy data is truncated')
-    const value = byte(this.#data, this.#offset)
-    this.#offset += 1
-    if (value === 0xff) {
-      if (this.#offset >= this.#data.byteLength) {
-        throw truncatedInput('JPEG entropy byte stuffing is truncated')
-      }
-      const stuffed = byte(this.#data, this.#offset)
-      this.#offset += 1
-      if (this.#tolerant && stuffed >= 0xd0 && stuffed <= 0xd7) {
-        throw new JpegUnexpectedRestart(stuffed)
-      }
-      if (stuffed !== 0) throw invalidInput(`Unexpected JPEG marker ff${stuffed.toString(16)}`)
-    }
-    if (this.#bitCount === 0) this.#bits = 0
-    this.#bits = ((this.#bits << 8) | value) >>> 0
-    this.#bitCount += 8
-  }
-
-  readAcPrefix(table: Int32Array): number {
-    const prefix = this.peekBits(8)
-    if (prefix === undefined) return 0
-    const packed = table[prefix] ?? 0
-    this.#bitCount -= packed & 15
-    return packed
-  }
-
-  readHuffmanPrefix(lengths: Uint8Array, symbols: Uint8Array): number {
-    const prefix = this.peekBits(8)
-    if (prefix === undefined) return -1
-    const length = lengths[prefix] ?? 0
-    if (length === 0) return -1
-    this.#bitCount -= length
-    return symbols[prefix] ?? 0
-  }
-
-  readBit(): number {
-    if (this.#bitCount === 0) this.#fillBits()
-    this.#bitCount -= 1
-    return (this.#bits >>> this.#bitCount) & 1
-  }
-
-  readBits(length: number): number {
-    let value = 0
-    let remaining = length
-    while (remaining > 0) {
-      if (this.#bitCount === 0) this.#fillBits()
-      const take = Math.min(remaining, this.#bitCount)
-      const shift = this.#bitCount - take
-      value = (value << take) | ((this.#bits >>> shift) & ((1 << take) - 1))
-      this.#bitCount -= take
-      if (this.#bitCount === 0) this.#bits = 0
-      remaining -= take
-    }
-    return value
-  }
-
-  peekBits(length: number): number | undefined {
-    if (length <= 0) return 0
-    while (this.#bitCount < length) {
-      if (!this.#tryFillBits()) return undefined
-    }
-    return (this.#bits >>> (this.#bitCount - length)) & ((1 << length) - 1)
-  }
-
-  skipBits(length: number): void {
-    let remaining = length
-    while (remaining > 0) {
-      if (this.#bitCount === 0) this.#fillBits()
-      const take = Math.min(remaining, this.#bitCount)
-      this.#bitCount -= take
-      if (this.#bitCount === 0) this.#bits = 0
-      remaining -= take
-    }
-  }
-
-  receiveAndExtend(length: number): number {
-    if (length === 0) return 0
-    const value = this.readBits(length)
-    return value >= 1 << (length - 1) ? value : value + (-1 << length) + 1
-  }
-
-  restart(expected: number): number {
-    this.#bits = 0
-    this.#bitCount = 0
-    if (!this.#tolerant) {
-      while (byte(this.#data, this.#offset) === 0xff) this.#offset += 1
-      const marker = byte(this.#data, this.#offset)
-      this.#offset += 1
-      if (marker !== 0xd0 + (expected & 7)) {
-        throw invalidInput(`Expected JPEG restart marker ${expected & 7}`)
-      }
-      return marker
-    }
-    const recoveryEnd = Math.min(this.#data.byteLength, this.#offset + 65_536)
-    while (this.#offset < recoveryEnd) {
-      if (byte(this.#data, this.#offset) !== 0xff) {
-        this.#offset += 1
-        continue
-      }
-      this.#offset += 1
-      while (this.#offset < recoveryEnd && byte(this.#data, this.#offset) === 0xff) {
-        this.#offset += 1
-      }
-      if (this.#offset >= recoveryEnd) break
-      const marker = byte(this.#data, this.#offset)
-      this.#offset += 1
-      if (marker === 0) continue
-      if (marker === 0xd9) {
-        this.#ended = true
-        return marker
-      }
-      if (marker >= 0xd0 && marker <= 0xd7) return marker
-      throw invalidInput(`Expected JPEG restart marker ${expected & 7}`)
-    }
-    throw invalidInput('JPEG restart recovery exceeded 64 KiB')
-  }
-
-  scanEnd(): number {
-    this.#bits = 0
-    this.#bitCount = 0
-    if (byte(this.#data, this.#offset) !== 0xff)
-      throw invalidInput('JPEG scan contains trailing entropy data')
-    return this.#offset
-  }
-
-  finish(expectedTerminalRestart?: number): void {
-    this.#bits = 0
-    this.#bitCount = 0
-    if (this.#ended) return
-    let terminalRestartConsumed = false
-    while (this.#offset < this.#data.byteLength) {
-      if (byte(this.#data, this.#offset) !== 0xff) {
-        if (terminalRestartConsumed)
-          throw invalidInput('JPEG terminal restart must be followed by EOI')
-        this.#offset += 1
-        continue
-      }
-      this.#offset += 1
-      while (this.#offset < this.#data.byteLength && byte(this.#data, this.#offset) === 0xff) {
-        this.#offset += 1
-      }
-      if (this.#offset >= this.#data.byteLength) {
-        throw truncatedInput('JPEG end marker is truncated')
-      }
-      const marker = byte(this.#data, this.#offset)
-      this.#offset += 1
-      if (marker === 0 && !terminalRestartConsumed) continue
-      if (marker === 0xd9) return
-      if (marker === expectedTerminalRestart && !terminalRestartConsumed) {
-        if (
-          this.#tolerant &&
-          (this.#data[this.#offset] !== 0xff || this.#data[this.#offset + 1] === 0)
-        ) {
-          finishRestartPadding(this.#data, this.#offset, marker)
-          return
-        }
-        terminalRestartConsumed = true
-        continue
-      }
-      throw invalidInput('Baseline JPEG contains additional unsupported scans')
-    }
-    throw truncatedInput('JPEG end marker is missing')
-  }
-}
-
-const decodeHuffman = (reader: JpegBitReader, table: HuffmanTable): number => {
+const decodeHuffman = (reader: JpegEntropyReader, table: HuffmanTable): number => {
   const symbol = reader.readHuffmanPrefix(table.fastLengths, table.fastSymbols)
   if (symbol >= 0) return symbol
   let code = 0
@@ -1056,7 +781,7 @@ const decodeHuffman = (reader: JpegBitReader, table: HuffmanTable): number => {
 }
 
 const decodeBlock = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   component: FrameComponent,
   predictor: number,
   coefficients: Int32Array,
@@ -1115,32 +840,16 @@ const clearReducedCoefficients = (coefficients: Int32Array, lastZigZag: number):
   coefficients[27] = 0
 }
 
-const skipRemainingAc = (reader: JpegBitReader, table: HuffmanTable, startIndex: number): void => {
-  const fastLengths = table.fastLengths
-  const fastSymbols = table.fastSymbols
-  let index =
-    reader instanceof JpegEntropyReader
-      ? reader.skipRemainingAc(fastLengths, fastSymbols, startIndex)
-      : startIndex
-  if (index < 0) return
+const skipRemainingAc = (
+  reader: JpegEntropyReader,
+  table: HuffmanTable,
+  startIndex: number,
+): void => {
+  let index = startIndex
   while (index < 64) {
-    const prefix = reader.peekBits(8)
-    if (prefix !== undefined) {
-      const huffmanLength = fastLengths[prefix] ?? 0
-      if (huffmanLength !== 0) {
-        const symbol = fastSymbols[prefix] ?? 0
-        const extra = symbol & 15
-        reader.skipBits(huffmanLength + extra)
-        if (extra === 0) {
-          if (symbol >>> 4 !== 15) return
-          index += 16
-          continue
-        }
-        index += (symbol >>> 4) + 1
-        if (index > 64) throw invalidInput('JPEG AC coefficient exceeds its block')
-        continue
-      }
-    }
+    index = reader.skipRemainingAc(table.fastLengths, table.fastSymbols, index)
+    if (index < 0) return
+    // This code is longer than eight bits, or it lies at the end of the data.
     const symbol = decodeHuffman(reader, table)
     const zeroes = symbol >>> 4
     const length = symbol & 15
@@ -1159,7 +868,7 @@ const skipRemainingAc = (reader: JpegBitReader, table: HuffmanTable, startIndex:
 // Return the end of the zigzag scan for the full-size IDCT. Reduced transforms
 // already have their own kernels and must not dispatch to the 8x8 shortcuts.
 const decodeBlockLimited = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   component: FrameComponent,
   predictor: number,
   coefficients: Int32Array,
@@ -1673,16 +1382,18 @@ const inverseDctForScale = (scaleDenominator: JpegScaleDenominator): InverseDct 
 
 const outputSizeForScale = (scaleDenominator: JpegScaleDenominator): number => 8 / scaleDenominator
 
+/** Gray, as for a block whose coefficients are all zero. Rows of a damaged file can stay so. */
+const missingSample = 128
+
 const componentPlanes = (jpeg: RenderJpeg, blockSize: number): Uint8Array[] =>
-  jpeg.components.map(
-    (component) =>
-      new Uint8Array(
-        jpeg.mcusPerLine *
-          component.horizontalSampling *
-          blockSize *
-          (component.verticalSampling + 2) *
-          blockSize,
-      ),
+  jpeg.components.map((component) =>
+    new Uint8Array(
+      jpeg.mcusPerLine *
+        component.horizontalSampling *
+        blockSize *
+        (component.verticalSampling + 2) *
+        blockSize,
+    ).fill(missingSample),
   )
 
 const copyPlaneRow = (
@@ -2536,7 +2247,7 @@ const createBandRenderer = (
         blockSize,
         nativeChannels,
       )
-      if (row !== undefined) for (const plane of previous) plane.fill(0)
+      if (row !== undefined) for (const plane of previous) plane.fill(missingSample)
       if (!output) {
         recycled.push(data)
         return
@@ -2560,13 +2271,14 @@ export const decodeBaselineJpeg = async function* (
   region: JpegRegion,
   scaleDenominator: JpegScaleDenominator = 1,
   metrics?: JpegDecodeMetrics,
-  tolerantDecoding = false,
+  tolerantDecoding: boolean | 'partial' = false,
   nativeChannels?: number,
   additionalScales?: readonly JpegScaleDenominator[],
   counter?: DecodeCounter,
   fullSizeTransform: InverseDct | undefined = scaleDenominator === 1
     ? jpeg.fullSizeTransform
     : undefined,
+  onDamage = refuseDamage,
 ): AsyncGenerator<PixelBlock> {
   if (counter) counter.starts++
   const blockSize = outputSizeForScale(scaleDenominator)
@@ -2588,8 +2300,9 @@ export const decodeBaselineJpeg = async function* (
     region.width !== scaledWidth ||
     region.height !== scaledHeight
   const targetMcu = reconstructFirstRow * jpeg.mcusPerLine + reconstructFirstColumn
+  // Restart markers after a damaged place can have wrong numbers. Count from the first row then.
   const entropyIndex =
-    cropped && jpeg.source
+    cropped && jpeg.source && tolerantDecoding !== 'partial'
       ? await indexJpegEntropy(
           jpeg.source,
           jpeg.scanOffset,
@@ -2601,15 +2314,15 @@ export const decodeBaselineJpeg = async function* (
           tolerantDecoding,
         )
       : undefined
+  const tolerant = tolerantDecoding !== false
   const restartPoint = entropyIndex?.restart
   const initialMcu = restartPoint?.mcu ?? 0
   let nextRestartMcu =
     jpeg.restartInterval > 0 ? initialMcu + jpeg.restartInterval : Number.MAX_SAFE_INTEGER
   let restart = restartPoint ? restartPoint.marker - 0xd0 + 1 : 0
-  const reader = jpeg.source
-    ? new JpegEntropyReader(jpeg.source, restartPoint?.offset ?? jpeg.scanOffset, tolerantDecoding)
-    : jpeg.memoryReader?.(tolerantDecoding)
-  if (!reader) throw invalidInput('JPEG entropy source is missing')
+  const input = jpeg.source ?? jpeg.data
+  if (!input) throw invalidInput('JPEG entropy source is missing')
+  const reader = new JpegEntropyReader(input, restartPoint?.offset ?? jpeg.scanOffset, tolerant)
   const predictors = new Int32Array(jpeg.components.length)
   const coefficients = new Int32Array(64)
   const workspace = new Float64Array(64)
@@ -2640,13 +2353,7 @@ export const decodeBaselineJpeg = async function* (
   }
   // Hand off the last short window to the regular reader at an MCU boundary
   let first = initialMcu
-  if (
-    jpeg.thumbnail &&
-    scaleDenominator === 8 &&
-    !cropped &&
-    !metrics &&
-    reader instanceof JpegEntropyReader
-  ) {
+  if (jpeg.thumbnail && scaleDenominator === 8 && !cropped && !metrics) {
     first = yield* jpeg.thumbnail(jpeg, reader, renderer, predictors, counter)
   }
   let entropyEnded = false
@@ -2659,24 +2366,22 @@ export const decodeBaselineJpeg = async function* (
       mcuRow <= reconstructLastRow &&
       mcuColumn >= reconstructFirstColumn &&
       mcuColumn <= reconstructLastColumn
-    if (!entropyEnded && reader instanceof JpegEntropyReader && reader.needsMcuRefill) {
-      await reader.refill()
-    }
-    if (mcu === nextRestartMcu) {
-      const marker = reader.restart(restart)
-      if (marker === 0xd9) {
-        entropyEnded = true
-        nextRestartMcu = Number.MAX_SAFE_INTEGER
-      } else {
-        restart = marker - 0xd0 + 1
-        predictors.fill(0)
-        nextRestartMcu += jpeg.restartInterval
-      }
-    }
     if (!entropyEnded) {
-      let unexpectedRestart: JpegUnexpectedRestart | undefined
       try {
-        for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
+        if (reader.needsMcuRefill) await reader.refill()
+        if (mcu === nextRestartMcu) {
+          const marker = reader.restart(restart)
+          entropyEnded = marker === 0xd9
+          restart = marker - 0xd0 + 1
+          predictors.fill(0)
+          nextRestartMcu += jpeg.restartInterval
+          if (entropyEnded) onDamage(mcuRow * jpeg.maximumVerticalSampling * 8, jpeg.height)
+        }
+        for (
+          let componentIndex = 0;
+          !entropyEnded && componentIndex < jpeg.components.length;
+          componentIndex += 1
+        ) {
           const component = jpeg.components[componentIndex]
           const plane = renderer.planes[componentIndex]
           if (!component || !plane) throw missingComponentStorage()
@@ -2749,16 +2454,22 @@ export const decodeBaselineJpeg = async function* (
           }
         }
       } catch (error) {
-        if (!(error instanceof JpegUnexpectedRestart)) throw error
-        unexpectedRestart = error
-      }
-      if (unexpectedRestart) {
-        if (jpeg.restartInterval === 0) {
-          throw invalidInput('JPEG restart marker has no restart interval')
+        const rows = mcuRow * jpeg.maximumVerticalSampling * 8
+        if (error instanceof JpegUnexpectedRestart && jpeg.restartInterval > 0) {
+          onDamage(rows, jpeg.height)
+          restart = error.marker - 0xd0 + 1
+          predictors.fill(0)
+          nextRestartMcu = mcu + 1 + jpeg.restartInterval
+        } else {
+          onDamage(
+            rows,
+            jpeg.height,
+            error instanceof JpegUnexpectedRestart
+              ? invalidInput('JPEG restart marker has no restart interval')
+              : error,
+          )
+          entropyEnded = true
         }
-        restart = unexpectedRestart.marker - 0xd0 + 1
-        predictors.fill(0)
-        nextRestartMcu = mcu + 1 + jpeg.restartInterval
       }
     }
     if (mcuColumn !== jpeg.mcusPerLine - 1) continue
@@ -2776,10 +2487,15 @@ export const decodeBaselineJpeg = async function* (
   }
   // Some sequential encoders terminate a complete DRI interval with its RST marker.
   const terminalRestart =
-    !entropyEnded && jpeg.restartInterval > 0 && totalMcus % jpeg.restartInterval === 0
+    jpeg.restartInterval > 0 && totalMcus % jpeg.restartInterval === 0
       ? 0xd0 + (restart & 7)
       : undefined
-  await reader.finish(terminalRestart)
+  if (!entropyEnded)
+    try {
+      await reader.finish(terminalRestart)
+    } catch (error) {
+      onDamage(jpeg.height, jpeg.height, error)
+    }
   const output = renderer.advance()
   if (output) yield output
   if (additional) {
@@ -2836,6 +2552,8 @@ interface ProgressiveFrameComponent extends RenderComponent {
   readonly coefficients: Int16Array
   readonly compact?: CompactAc
   readonly successiveBits: Int8Array
+  /** MCU rows whose first coefficients were read. */
+  readRows: number
 }
 
 export interface JpegCoefficientRenderComponent extends RenderComponent {
@@ -2933,7 +2651,7 @@ const setCoefficient = (coefficients: Int16Array, index: number, value: number):
 }
 
 const decodeProgressiveDcFirst = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   selected: ProgressiveScanComponent,
   predictors: Int32Array,
   blockOffset: number,
@@ -2948,7 +2666,7 @@ const decodeProgressiveDcFirst = (
 }
 
 const decodeProgressiveDcRefinement = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   component: ProgressiveFrameComponent,
   blockOffset: number,
   successiveLow: number,
@@ -2994,7 +2712,7 @@ const storeCompactAc = (
 }
 
 const refineCompactAc = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   selected: ProgressiveScanComponent,
   compact: CompactAc,
   blockOffset: number,
@@ -3066,7 +2784,7 @@ const refineCompactAc = (
 }
 
 const decodeProgressiveAcFirst = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   selected: ProgressiveScanComponent,
   blockOffset: number,
   scan: ProgressiveScan,
@@ -3107,7 +2825,7 @@ const decodeProgressiveAcFirst = (
 }
 
 const refineNonzeroCoefficient = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   coefficients: Int16Array,
   index: number,
   bit: number,
@@ -3121,7 +2839,7 @@ const refineNonzeroCoefficient = (
 }
 
 const decodeProgressiveAcRefinement = (
-  reader: JpegBitReader,
+  reader: JpegEntropyReader,
   selected: ProgressiveScanComponent,
   blockOffset: number,
   scan: ProgressiveScan,
@@ -3232,7 +2950,7 @@ const decodeProgressiveScan = (
   restartInterval: number,
 ): number => {
   validateProgressiveScan(scan)
-  const reader = new EntropyReader(data, offset)
+  const reader = new JpegEntropyReader(data, offset)
   const predictors = new Int32Array(
     Math.max(...scan.components.map((selected) => selected.componentIndex)) + 1,
   )
@@ -3351,6 +3069,7 @@ const progressiveFrameComponents = (
         },
       }),
       successiveBits,
+      readRows: 0,
     }
   })
 }
@@ -3537,6 +3256,18 @@ const decodeProgressiveAcBlocks = (
   return (offset - first) / 64
 }
 
+/** Later scans of a progressive picture only add detail. */
+const markReadRows = (
+  { components, spectralStart, successiveHigh }: ProgressiveScan,
+  row: number,
+  whole = false,
+): void => {
+  if (spectralStart > 0 || successiveHigh > 0) return
+  for (const { component } of components)
+    component.readRows =
+      components.length > 1 || whole ? row : Math.floor(row / component.verticalSampling)
+}
+
 const decodeProgressiveSourceScan = async (
   reader: JpegEntropyReader,
   scan: ProgressiveScan,
@@ -3557,6 +3288,7 @@ const decodeProgressiveSourceScan = async (
   let restart = 0
 
   for (let mcuY = 0; mcuY < scanMcusPerColumn; mcuY += 1) {
+    markReadRows(scan, mcuY)
     for (let mcuX = 0; mcuX < scanMcusPerLine; mcuX += 1) {
       if (reader.needsMcuRefill) await reader.refill()
       if (restartInterval > 0 && mcu > 0 && mcu % restartInterval === 0) {
@@ -3620,6 +3352,7 @@ const decodeProgressiveSourceScan = async (
       mcu += 1
     }
   }
+  markReadRows(scan, mcusPerColumn, true)
   if (reader.available === 0) await reader.refill()
   return { offset: reader.scanEnd(), recovered: false }
 }
@@ -3633,14 +3366,6 @@ const decodeSequentialSourceScan = async (
   restartInterval: number,
   quantizationTables: ReadonlyMap<number, Int32Array>,
 ): Promise<number> => {
-  if (
-    scan.spectralStart !== 0 ||
-    scan.spectralEnd !== 63 ||
-    scan.successiveHigh !== 0 ||
-    scan.successiveLow !== 0
-  ) {
-    throw invalidInput('Sequential JPEG scan parameters are invalid')
-  }
   const selectedComponents = scan.components.map((selected) => {
     const quantization = quantizationTables.get(selected.component.quantizationId)
     if (!quantization || !selected.dcTable || !selected.acTable) {
@@ -3669,6 +3394,7 @@ const decodeSequentialSourceScan = async (
   let mcu = 0
   let restart = 0
   for (let mcuY = 0; mcuY < scanMcusPerColumn; mcuY += 1) {
+    markReadRows(scan, mcuY)
     for (let mcuX = 0; mcuX < scanMcusPerLine; mcuX += 1) {
       if (reader.available < 8_192) await reader.refill()
       if (restartInterval > 0 && mcu > 0 && mcu % restartInterval === 0) {
@@ -3702,6 +3428,7 @@ const decodeSequentialSourceScan = async (
       mcu += 1
     }
   }
+  markReadRows(scan, mcusPerColumn, true)
   if (reader.available === 0) await reader.refill()
   return reader.scanEnd()
 }
@@ -3712,11 +3439,12 @@ export const parseCoefficientJpegSource = async (
   // Native TIFF samples have no implicit JPEG color transform or profile.
   applyIcc: boolean | 'native' = true,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
-  tolerantDecoding = false,
+  tolerantDecoding: boolean | 'partial' = false,
   plannedScale?: DecodeScalePlan[typeof plannedDecodeScale],
   budget?: JpegFrameCheck,
   pdfColorTransform?: 0 | 1,
   pdf = false,
+  onDamage = refuseDamage,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -3728,7 +3456,7 @@ export const parseCoefficientJpegSource = async (
   let progressive = false
   let adobeTransform: number | undefined
   let jfif = false
-  const iccChunks: JpegIccChunk[] = []
+  const profile = profileReader()
   let components: ProgressiveFrameComponent[] | undefined
   let maximumHorizontalSampling = 1
   let maximumVerticalSampling = 1
@@ -3738,202 +3466,225 @@ export const parseCoefficientJpegSource = async (
   let scanCount = 0
   let progressiveReader: JpegEntropyReader | undefined
   let recoveredProgressiveScan = false
+  let inScan = false
   const scans: JpegCoefficientScan[] = []
   const sequentialSeen = new Set<number>()
 
-  while (reader.position < source.size) {
-    const marker = await nextSourceMarker(reader, tolerantDecoding && scanCount > 0)
-    if (marker === 0xd9) {
-      if (!frame || !components || scanCount === 0) {
-        throw invalidInput('JPEG ended before complete image data')
-      }
-      if (!progressive && sequentialSeen.size !== components.length) {
-        throw invalidInput('Sequential JPEG is missing component scans')
-      }
-      if (pdf && progressive && components.some((c) => c.successiveBits[0] === -1))
-        throw invalidPdfComponents()
-      const outputComponents: ProgressiveComponent[] = components.map((component) => {
-        const quantization = quantizationTables.get(component.quantizationId)
-        if (!quantization) {
-          throw invalidInput('JPEG component references a missing quantization table')
+  const partial = tolerantDecoding === 'partial'
+  const tolerant = !!tolerantDecoding
+  const stray: StrayBytes = { next: partial, found: false }
+  /** False when this kind of JPEG has no coefficients to read. */
+  const readScans = async (): Promise<boolean> => {
+    while (reader.position < source.size) {
+      const marker = await nextSourceMarker(
+        reader,
+        (partial || (tolerant && scanCount > 0)) && stray,
+      )
+      if (marker === 0xd9) {
+        if (!frame || !components || scanCount === 0) {
+          throw invalidInput('JPEG ended before complete image data')
         }
-        // Drop both scan masks before emitting any pixels.
-        const { compact, ...render } = component
-        return { ...render, quantization, coefficientStride: compact?.stride ?? 8 }
-      })
-      const jpegColorTransform =
-        applyIcc === 'native'
-          ? 'components'
-          : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf, jfif)
-      let iccTransform: JpegIccTransform | undefined
-      if (applyIcc === true) {
-        try {
-          iccTransform = createIccTransform(iccChunks, jpegColorTransform)
-        } catch (error) {
-          if (
-            !recoveredProgressiveScan ||
-            !(error instanceof ImageError) ||
-            (error.code !== 'INVALID_INPUT' && error.code !== 'TRUNCATED_INPUT')
-          ) {
-            throw error
-          }
+        if (!progressive && sequentialSeen.size !== components.length) {
+          throw invalidInput('Sequential JPEG is missing component scans')
         }
+        return true
       }
-      return {
-        width: frame.width,
-        height: frame.height,
-        components: outputComponents,
-        colorTransform: jpegColorTransform,
-        ...(iccTransform ? { iccTransform } : {}),
-        maximumHorizontalSampling,
-        maximumVerticalSampling,
-        mcusPerLine,
-        mcusPerColumn,
-        progressive,
-        restartInterval,
-        scans: Object.freeze(scans),
-      }
-    }
-    const payload = await sourceSegment(reader)
-    const end = payload.byteLength
-    if (marker === 0xdb) parseQuantizationTables(payload, 0, end, quantizationTables)
-    else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
-    else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
-    else if (marker === 0xe2) {
-      const chunk = parseJpegIccChunk(payload, 0, end, !!budget)
-      if (chunk) iccChunks.push(chunk)
-    } else if (marker === 0xee) {
-      adobeTransform = jpegAdobeTransform(payload, 0, end) ?? adobeTransform
-    } else if (isArithmeticFrameMarker(marker)) {
-      throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
-    } else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
-      if (frame) throw invalidInput('JPEG contains multiple frames')
-      progressive = marker === 0xc2
-      frame = parseFrame(payload, 0, end, pdf)
-      validateDimensions(frame.width, frame.height)
-      for (const component of frame.components) {
-        maximumHorizontalSampling = Math.max(
+      const payload = await sourceSegment(reader)
+      const end = payload.byteLength
+      if (marker === 0xdb) parseQuantizationTables(payload, 0, end, quantizationTables)
+      else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
+      else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
+      else if (marker === 0xe2) {
+        profile.add(payload, !!budget)
+      } else if (marker === 0xee) {
+        adobeTransform = jpegAdobeTransform(payload, 0, end) ?? adobeTransform
+      } else if (isArithmeticFrameMarker(marker)) {
+        throw unsupportedOperation('Arithmetic-coded JPEG images are unsupported')
+      } else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+        if (frame) throw invalidInput('JPEG contains multiple frames')
+        progressive = marker === 0xc2
+        frame = parseFrame(payload, 0, end, pdf)
+        validateDimensions(frame.width, frame.height)
+        for (const component of frame.components) {
+          maximumHorizontalSampling = Math.max(
+            maximumHorizontalSampling,
+            component.horizontalSampling,
+          )
+          maximumVerticalSampling = Math.max(maximumVerticalSampling, component.verticalSampling)
+        }
+        mcusPerLine = Math.ceil(frame.width / (8 * maximumHorizontalSampling))
+        mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
+        if (budget) {
+          budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
+          if (budget.inspectOnly) return false
+        }
+        components = progressiveFrameComponents(
+          frame,
           maximumHorizontalSampling,
-          component.horizontalSampling,
+          maximumVerticalSampling,
+          mcusPerLine,
+          mcusPerColumn,
+          maximumCoefficientBytes,
+          (progressive || pdf) && plannedScale
+            ? plannedScale(frame.width, frame.height, progressive, subsampling(frame.components))
+            : 1,
+          pdf ? (progressive ? 16 : 0) : undefined,
         )
-        maximumVerticalSampling = Math.max(maximumVerticalSampling, component.verticalSampling)
-      }
-      mcusPerLine = Math.ceil(frame.width / (8 * maximumHorizontalSampling))
-      mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
-      if (budget) {
-        budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
-        if (budget.inspectOnly) return undefined
-      }
-      components = progressiveFrameComponents(
-        frame,
-        maximumHorizontalSampling,
-        maximumVerticalSampling,
-        mcusPerLine,
-        mcusPerColumn,
-        maximumCoefficientBytes,
-        (progressive || pdf) && plannedScale
-          ? plannedScale(frame.width, frame.height, progressive, subsampling(frame.components))
-          : 1,
-        pdf ? (progressive ? 16 : 0) : undefined,
-      )
-    } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
-      return undefined
-    } else if (marker === 0xdd) {
-      if (end !== 2) throw invalidInterval()
-      restartInterval = readUint16(payload, 0)
-    } else if (marker === 0xda) {
-      if (!frame || !components) throw missingFrame()
-      scanCount += 1
-      if (scanCount > 1_024) throw invalidInput('JPEG scan count exceeds 1024')
-      const selectorCount = byte(payload, 0)
-      if (
-        selectorCount < 1 ||
-        selectorCount > 4 ||
-        selectorCount > components.length ||
-        1 + selectorCount * 2 + 3 !== end
-      ) {
-        throw invalidInput('JPEG scan header is invalid')
-      }
-      const selected: ProgressiveScanComponent[] = []
-      const selectedIds = new Set<number>()
-      for (let index = 0; index < selectorCount; index += 1) {
-        const selectorOffset = 1 + index * 2
-        const selectedId = byte(payload, selectorOffset)
-        if (selectedIds.has(selectedId)) throw invalidInput('JPEG scan repeats a component')
-        if (!progressive && sequentialSeen.has(selectedId)) {
-          throw invalidInput('Sequential JPEG repeats a component scan')
+      } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
+        return false
+      } else if (marker === 0xdd) {
+        if (end !== 2) throw invalidInterval()
+        restartInterval = readUint16(payload, 0)
+      } else if (marker === 0xda) {
+        if (!frame || !components) throw missingFrame()
+        scanCount += 1
+        if (scanCount > 1_024) throw invalidInput('JPEG scan count exceeds 1024')
+        const selectorCount = byte(payload, 0)
+        if (
+          selectorCount < 1 ||
+          selectorCount > 4 ||
+          selectorCount > components.length ||
+          1 + selectorCount * 2 + 3 !== end
+        ) {
+          throw invalidInput('JPEG scan header is invalid')
         }
-        selectedIds.add(selectedId)
-        const component = components.find((candidate) => candidate.id === selectedId)
-        if (!component) throw unknownScanComponent()
-        const componentIndex = components.indexOf(component)
-        const tables = byte(payload, selectorOffset + 1)
-        const dcTable = dcTables.get(tables >>> 4)
-        const acTable = acTables.get(tables & 15)
-        selected.push({
-          component,
-          componentIndex,
-          dcTableId: tables >>> 4,
-          acTableId: tables & 15,
-          ...(dcTable ? { dcTable } : {}),
-          ...(acTable ? { acTable } : {}),
-        })
-      }
-      if (
-        pdf &&
-        selectorCount > 1 &&
-        selected.reduce((n, { component: c }) => n + c.horizontalSampling * c.verticalSampling, 0) >
-          10
-      )
-        throw tooManyBlocks()
-      const spectralOffset = 1 + selectorCount * 2
-      const successive = byte(payload, spectralOffset + 2)
-      const scan: ProgressiveScan = {
-        components: selected,
-        spectralStart: byte(payload, spectralOffset),
-        spectralEnd: byte(payload, spectralOffset + 1),
-        successiveHigh: successive >>> 4,
-        successiveLow: successive & 15,
-      }
-      scans.push(coefficientScan(scan))
-      let nextOffset: number
-      if (progressive) {
-        if (progressiveReader) {
-          progressiveReader.startScan(reader.position)
+        const selected: ProgressiveScanComponent[] = []
+        const selectedIds = new Set<number>()
+        for (let index = 0; index < selectorCount; index += 1) {
+          const selectorOffset = 1 + index * 2
+          const selectedId = byte(payload, selectorOffset)
+          if (selectedIds.has(selectedId)) throw invalidInput('JPEG scan repeats a component')
+          if (!progressive && sequentialSeen.has(selectedId)) {
+            throw invalidInput('Sequential JPEG repeats a component scan')
+          }
+          selectedIds.add(selectedId)
+          const component = components.find((candidate) => candidate.id === selectedId)
+          if (!component) throw unknownScanComponent()
+          const componentIndex = components.indexOf(component)
+          const tables = byte(payload, selectorOffset + 1)
+          const dcTable = dcTables.get(tables >>> 4)
+          const acTable = acTables.get(tables & 15)
+          selected.push({
+            component,
+            componentIndex,
+            dcTableId: tables >>> 4,
+            acTableId: tables & 15,
+            ...(dcTable ? { dcTable } : {}),
+            ...(acTable ? { acTable } : {}),
+          })
+        }
+        if (
+          pdf &&
+          selectorCount > 1 &&
+          selected.reduce(
+            (n, { component: c }) => n + c.horizontalSampling * c.verticalSampling,
+            0,
+          ) > 10
+        )
+          throw tooManyBlocks()
+        const spectralOffset = 1 + selectorCount * 2
+        const successive = byte(payload, spectralOffset + 2)
+        const scan: ProgressiveScan = {
+          components: selected,
+          spectralStart: byte(payload, spectralOffset),
+          spectralEnd: byte(payload, spectralOffset + 1),
+          successiveHigh: successive >>> 4,
+          successiveLow: successive & 15,
+        }
+        scans.push(coefficientScan(scan))
+        let nextOffset: number
+        inScan = true
+        if (progressive) {
+          if (progressiveReader) {
+            progressiveReader.startScan(reader.position)
+          } else {
+            progressiveReader = new JpegEntropyReader(source, reader.position, false, tolerant)
+          }
+          const result = await decodeProgressiveSourceScan(
+            progressiveReader,
+            scan,
+            mcusPerLine,
+            mcusPerColumn,
+            restartInterval,
+            tolerant,
+          )
+          nextOffset = result.offset
+          recoveredProgressiveScan ||= result.recovered
         } else {
-          progressiveReader = new JpegEntropyReader(
+          nextOffset = await decodeSequentialSourceScan(
             source,
             reader.position,
-            false,
-            tolerantDecoding,
+            scan,
+            mcusPerLine,
+            mcusPerColumn,
+            restartInterval,
+            quantizationTables,
           )
         }
-        const result = await decodeProgressiveSourceScan(
-          progressiveReader,
-          scan,
-          mcusPerLine,
-          mcusPerColumn,
-          restartInterval,
-          tolerantDecoding,
-        )
-        nextOffset = result.offset
-        recoveredProgressiveScan ||= result.recovered
-      } else {
-        nextOffset = await decodeSequentialSourceScan(
-          source,
-          reader.position,
-          scan,
-          mcusPerLine,
-          mcusPerColumn,
-          restartInterval,
-          quantizationTables,
-        )
+        if (!progressive) for (const id of selectedIds) sequentialSeen.add(id)
+        inScan = false
+        reader = new SourceReader(source, nextOffset)
       }
-      if (!progressive) for (const id of selectedIds) sequentialSeen.add(id)
-      reader = new SourceReader(source, nextOffset)
     }
+    throw truncatedInput('JPEG is missing its end marker')
   }
-  throw truncatedInput('JPEG is missing its end marker')
+
+  let failure: unknown
+  try {
+    if (!(await readScans())) return undefined
+  } catch (error) {
+    if (!components) throw error
+    failure = error
+  }
+  if (!frame || !components) throw missingFrame()
+  const lessDetail =
+    progressive &&
+    (inScan ||
+      recoveredProgressiveScan ||
+      ((failure || stray.found) &&
+        components.some((c) => c.successiveBits.some((bits) => bits !== 0))))
+  if (failure || lessDetail || (partial && stray.found)) {
+    const rows = Math.min(...components.map((component) => component.readRows))
+    onDamage(
+      Math.min(frame.height, rows * maximumVerticalSampling * 8),
+      frame.height,
+      failure,
+      lessDetail ? 'less-detail' : undefined,
+    )
+  }
+  if (pdf && progressive && components.some((c) => c.successiveBits[0] === -1))
+    throw invalidPdfComponents()
+  const outputComponents: ProgressiveComponent[] = components.map((component) => {
+    const quantization = quantizationTables.get(component.quantizationId)
+    if (!quantization) {
+      throw invalidInput('JPEG component references a missing quantization table')
+    }
+    // Drop both scan masks before emitting any pixels.
+    const { compact, ...render } = component
+    return { ...render, quantization, coefficientStride: compact?.stride ?? 8 }
+  })
+  const jpegColorTransform =
+    applyIcc === 'native'
+      ? 'components'
+      : sourceTransform(frame, adobeTransform, pdfColorTransform, pdf, jfif)
+  const { height } = frame
+  const iccTransform = profile.transform(applyIcc === true, jpegColorTransform, (error) =>
+    onDamage(height, height, recoveredProgressiveScan ? undefined : error, 'profile'),
+  )
+  return {
+    width: frame.width,
+    height: frame.height,
+    components: outputComponents,
+    colorTransform: jpegColorTransform,
+    ...(iccTransform ? { iccTransform } : {}),
+    maximumHorizontalSampling,
+    maximumVerticalSampling,
+    mcusPerLine,
+    mcusPerColumn,
+    progressive,
+    restartInterval,
+    scans: Object.freeze(scans),
+  }
 }
 
 export const decodeJpegCoefficientImage = async function* (

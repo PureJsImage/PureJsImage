@@ -193,8 +193,8 @@ decoder. Band, time, vertical, ensemble, and custom dimensions remain selectable
 World-file TIFF, JPEG, and PNG images, georeferenced ENVI, Esri ASCII Grid, and SRTM HGT use the same
 geo API, with region-read support that depends on the format.
 Classic NetCDF CDF-1, CDF-2 and CDF-5 files with regular rectilinear CF coordinates are available through
-`purejsimage/geo/readers/netcdf`. Its `pixelSpace` also handles irregular coordinate vectors
-and named x and y indices. Use `purejsimage/geo/readers/netcdf4` for NetCDF-4 root grids
+`purejsimage/geo/readers/netcdf`. Its `pixelSpace` lists all other
+[numeric arrays](netcdf-cf.md#arrays-without-a-grid) for reads by index. Use `purejsimage/geo/readers/netcdf4` for NetCDF-4 root grids
 with regular dimension scales. Both readers preserve stored values. On supported
 [curvilinear grids](netcdf-cf.md#curvilinear-grids), read longitude and latitude
 planes alongside the data.

@@ -31,7 +31,7 @@ export interface ImageExecutionPlanContext {
   readonly registry: CodecRegistry
   readonly frame: number | undefined
   readonly resolutionLevel: number | undefined
-  readonly tolerantDecoding: boolean
+  readonly tolerantDecoding: boolean | 'partial'
   readonly alphaChannel: number | undefined
   readonly alphaOutput: 'preserve' | 'straight' | undefined
   readonly hdrOutput: 'encoded' | 'linear-float' | 'tone-map-srgb' | undefined

@@ -76,7 +76,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "surface"
     ],
     "directRangeReads": true,
-    "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and Y remains in top-to-bottom file order with a negative calibrated step."
+    "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and every image starts with the top line at its left edge, also for upward and backward scans. Y has a negative calibrated step."
   },
   {
     "id": "purejsimage/igor-binary-wave",
@@ -721,7 +721,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. No shared attributes, virtual datasets or lossy filters."
+    "boundary": "Read numeric, boolean and enum arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. The report names them and every array that cannot be read. No shared attributes, virtual datasets or lossy filters."
   },
   {
     "id": "purejsimage/npz",
@@ -2681,8 +2681,8 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "datasetKinds": [
       "image"
     ],
-    "directRangeReads": false,
-    "boundary": "Read the first simply packed regular latitude/longitude field with explicit increments and optional inline bitmap. Missing points use 9999. No predefined grids or bitmaps. Limit 32 MiB and 8,388,608 samples."
+    "directRangeReads": true,
+    "boundary": "Read every message of a file as its own field: simply packed values on a regular latitude/longitude grid with explicit increments and an optional inline bitmap. Missing points are NaN. Common parameters of the international table have a name and a unit, and others keep their numbers. No predefined grids or bitmaps. At most 1,024 messages, each with up to 8,388,608 samples."
   },
   {
     "id": "purejsimage/datx",

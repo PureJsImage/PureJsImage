@@ -248,7 +248,11 @@ const calibration = async (context: ScientificOpenContext, grid: Grid) => {
         calibration: { kind: 'embedded', resourceId, locator: 'Bias (V)' },
       }
     : indexAxis('sample', grid.points)
-  return { axes: [spatial('x', x), spatial('y', y)], axis }
+  // The first line of points is the bottom of the grid. Start with the top line.
+  return {
+    axes: [spatial('x', x), { ...spatial('y', y.reverse()), direction: 'up' as const }],
+    axis,
+  }
 }
 
 const format = Object.freeze({ sampleType: 'float32', channels: 1, planar: false })
@@ -282,7 +286,7 @@ const dataset = (
     },
   })
   const position = (x: number, y: number, sample: number) =>
-    grid.offset + (y * grid.width + x) * grid.stride + field + sample * 4
+    grid.offset + ((grid.height - 1 - y) * grid.width + x) * grid.stride + field + sample * 4
   const readPlane = async function* (
     request: Readonly<ScientificPlaneReadRequest>,
   ): AsyncIterable<RasterBlock> {

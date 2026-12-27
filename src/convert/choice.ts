@@ -2,7 +2,6 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDatasetSummary } from '../geo/readers/index.ts'
 import { rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
-import { pageMessage } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import {
   type Axis,
@@ -14,7 +13,7 @@ import {
   type Plane,
   planesOf,
 } from '../inspect/planes.ts'
-import { namedDataset, selectedDataset } from '../inspect/selection.ts'
+import { measuredDocument, namedDataset, selectedDataset } from '../inspect/selection.ts'
 import { holdsPlanes } from '../programs/planes.ts'
 import type { Change } from '../programs/types.ts'
 import type { NormalizedScientificDatasetDescriptor as Descriptor } from '../scientific/dataset.ts'
@@ -297,8 +296,7 @@ export async function chooseImage(
     const { choose: _choose, ...rest } = recipe
     return { recipe: rest, changes: [] }
   }
-  if (recipe.page !== undefined) throw invalidInput(pageMessage)
-  const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
+  const document = await measuredDocument(session, recipe)
   if (!document) {
     const { choose, ...rest } = recipe
     return { recipe: rest, changes: [] }

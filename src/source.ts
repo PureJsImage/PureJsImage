@@ -2,7 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { combineAbortSignals, throwIfAborted } from './abort.ts'
 import { ImageError, invalidInput, truncatedInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
-import { validateInputSize } from './limits.ts'
+import { positiveInteger, validateInputSize } from './limits.ts'
 import type { SourceIdentity } from './source-identity-contract.ts'
 import {
   createSourceSessionIdentity,
@@ -325,9 +325,7 @@ export class BufferedSource implements ImageSource {
   #accessCounter = 0
 
   constructor(source: ImageSource, bufferBytes = defaultBufferBytes) {
-    if (!Number.isSafeInteger(bufferBytes) || bufferBytes < 1) {
-      throw invalidInput('Source buffer size must be a positive safe integer')
-    }
+    positiveInteger('Source buffer size', bufferBytes)
     this.#source = source
     this.#bufferBytes = bufferBytes
     // Large reads bypass the cache and keep the underlying buffer lifetime.

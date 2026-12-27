@@ -18,7 +18,7 @@ it.each([
     16,
     12,
     'rgb8',
-    '37c9702c19c87ef5254b5a52fbeb95adeda467878693e4cf2dec833d53f626bc',
+    'e6248dd1b0be8ff885427fffce701e2dc8f7742297e232149ee6d4af4665f519',
   ],
   // One group of 512 pixels has one stream of noise. It does not start again at x = 256.
   [

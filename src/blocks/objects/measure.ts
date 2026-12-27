@@ -1,3 +1,4 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { EngineValue, SampleType, Tile } from '../../engine/types.ts'
 import { remainder } from '../../sample-sum.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
@@ -38,7 +39,7 @@ function collect(
   found: Brightness,
 ) {
   const { origins, sums, counts, minima, maxima } = found
-  const wide = data instanceof BigInt64Array || data instanceof BigUint64Array
+  const wide = is64Bit(data)
   let { top, atTop } = found
   const right = x + width
   for (let row = 0; row < height; row++) {

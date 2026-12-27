@@ -352,6 +352,21 @@ describe('portable file inspection', () => {
     expect(icon.datasets[0]).toMatchObject({ width: 256, height: 256, frames: 1 })
   })
 
+  it.each([
+    ['climate.nc', ['temp']],
+    ['coordinates.h5', ['coord', 'image', 'mask']],
+    ['matrix.mat', ['A', 'B']],
+    ['compressed.npz', undefined],
+    ['weather.grib2', ['Temperature']],
+    // Channels and series can name a person or a sample.
+    ['channels.lif', []],
+  ])('names the arrays of %s', async (file, expected) => {
+    const { datasets } = await inspectPath(`${fixtures}${file}`)
+    const names = datasets.flatMap(({ name }) => name ?? [])
+    if (expected) expect(names).toEqual(expected)
+    else expect(names).toHaveLength(datasets.length)
+  })
+
   it('separates unknown bytes, broken data, and an explicit opt-in', async () => {
     const pgm = text('P5\n1 1\n255\nA')
     const reader = (await inspect(pgm)).reader?.id

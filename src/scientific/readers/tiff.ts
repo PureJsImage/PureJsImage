@@ -920,7 +920,7 @@ const scientificLevels = (
 }
 
 const scientificAxis = (
-  axisId: 'x' | 'y',
+  axisId: 'x' | 'y' | 'z',
   length: number,
   calibration: TiffAxisCalibration | undefined,
   resourceId: string,
@@ -958,28 +958,7 @@ const scientificAxis = (
 const calibratedPageAxis = (
   calibration: TiffPageAxisCalibration,
   resourceId: string,
-): ScientificAxisDescriptor =>
-  Object.freeze({
-    id: 'z',
-    name: 'Z',
-    kind: 'space',
-    length: calibration.length,
-    unit: calibration.unit,
-    coordinates: Object.freeze({
-      type: 'linear',
-      origin: calibration.origin,
-      step: calibration.step,
-    }),
-    calibration: Object.freeze({
-      kind: calibration.evidence.kind ?? 'embedded',
-      resourceId,
-      locator: calibration.evidence.locator,
-      ...(calibration.evidence.formula === undefined
-        ? {}
-        : { formula: calibration.evidence.formula }),
-      ...(calibration.evidence.note === undefined ? {} : { note: calibration.evidence.note }),
-    }),
-  })
+): ScientificAxisDescriptor => scientificAxis('z', calibration.length, calibration, resourceId)
 
 const calibratedComponents = (
   components: readonly ScientificComponentDescriptor[],
@@ -1334,6 +1313,7 @@ const createDocument = async (
       : new TiffEncodedCacheSource(context.primary.source)
   const document = await readTiffDocument(source, {
     maxFrames: 16_384,
+    ...(context.embeddedCodecs ? { embeddedCodecs: context.embeddedCodecs } : {}),
     ...(options.limits ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })

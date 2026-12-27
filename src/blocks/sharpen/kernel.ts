@@ -1,8 +1,9 @@
 import type { SampleType } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { blur, blurKernels, skippedNote } from '../blur/kernel.ts'
+import { blur, blurKernels } from '../blur/kernel.ts'
 import { opaque } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
+import { skippedNote } from '../shared/reach.ts'
 import { readWindow, scratch } from '../shared/window.ts'
 import { type Context, pixelImage, type Step, stepKey, withoutObjects } from '../step.ts'
 
@@ -16,7 +17,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   const sigma = Number(values.sigma)
   const kernels = blurKernels(layout, sigma)
   if (kernels.every(({ length }) => length === 1))
-    return { ...input, notes: [...notes, skippedNote(context, sigma)] }
+    return { ...input, notes: [...notes, skippedNote(context, 'sigma', sigma)] }
   const [across = new Float64Array(1), down = across] = kernels
   const color = image.kind === 'color'
   const float: SampleType = small.test(type) || type === 'float32' ? 'float32' : 'float64'

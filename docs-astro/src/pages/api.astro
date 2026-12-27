@@ -191,7 +191,7 @@ try {
   frame?: number
   animated?: boolean
   resolutionLevel?: number
-  tolerantDecoding?: boolean
+  tolerantDecoding?: boolean | 'partial'
   alphaChannel?: number
   alphaOutput?: 'preserve' | 'straight'
   hdrOutput?: 'encoded' | 'linear-float' | 'tone-map-srgb'
@@ -215,8 +215,8 @@ try {
               </ul>
               <h4>Read a TIFF page or a smaller preview</h4>
               <p>Use <code>frame</code> to select a top-level TIFF page, counting from zero. Set <code>resolutionLevel</code> to 0 for full size or choose a smaller SubIFD starting at 1, ordered from largest to smallest. Codecs reject unsupported nonzero selections.</p>
-              <h4>Check JPEG restart markers</h4>
-              <p>Baseline JPEG decoding tries to recover from misplaced restart markers by default. Set <code>tolerantDecoding: false</code> to require the exact sequence.</p>
+              <h4>Open a damaged JPEG</h4>
+              <p>By default, misplaced restart markers are repaired and other damage is an error. The error says how many rows can be read. Set <code>tolerantDecoding: 'partial'</code> to get those rows. The rest is gray, and <code>image.damage</code> has the number of whole rows and a message after decoding. Set <code>tolerantDecoding: false</code> to refuse any damage.</p>
               <span class="returns">returns Promise&lt;Image&gt;</span>
             </article>
           </div>

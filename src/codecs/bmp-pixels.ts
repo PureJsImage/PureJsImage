@@ -135,14 +135,8 @@ const decodeRleIndices = (data: Uint8Array, description: BmpDescription): Uint8A
       throw truncatedInput('BMP RLE command is truncated')
     offset += 2
     if (count > 0) {
+      // ImageMagick writes runs that end after the row. The rest of them is no part of the picture.
       const writable = Math.min(count, description.width - x)
-      const paddedRle4Row =
-        description.compression === rle4 &&
-        (description.width & 1) === 1 &&
-        x + count === description.width + 1
-      if (writable !== count && !paddedRle4Row) {
-        throw invalidInput('BMP RLE encoded run exceeds its row')
-      }
       for (let index = 0; index < writable; index += 1) {
         write(description.compression === rle8 ? value : index & 1 ? value & 15 : value >>> 4)
       }
@@ -175,10 +169,10 @@ const decodeRleIndices = (data: Uint8Array, description: BmpDescription): Uint8A
     const pixels = value
     const encodedBytes = description.compression === rle8 ? pixels : Math.ceil(pixels / 2)
     const paddedBytes = encodedBytes + (encodedBytes & 1)
-    if (x + pixels > description.width) throw invalidInput('BMP RLE absolute run exceeds its row')
     if (offset + paddedBytes > data.byteLength)
       throw truncatedInput('BMP RLE absolute run is truncated')
-    for (let index = 0; index < pixels; index += 1) {
+    const writable = Math.min(pixels, description.width - x)
+    for (let index = 0; index < writable; index += 1) {
       const encoded = data[offset + (description.compression === rle8 ? index : index >>> 1)]
       if (encoded === undefined) throw truncatedInput('BMP RLE absolute pixel is truncated')
       write(description.compression === rle8 ? encoded : index & 1 ? encoded & 15 : encoded >>> 4)

@@ -224,7 +224,7 @@ describe('JPEG hostile-input contract', () => {
       (await Image.open(recoveredInput, { tolerantDecoding: false })).png().toBuffer(),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'Unexpected JPEG marker ffc4',
+      message: expect.stringContaining('Unexpected JPEG marker ffc4'),
     })
   })
 
@@ -258,7 +258,7 @@ describe('JPEG hostile-input contract', () => {
       await expect(decode(0x9f)).resolves.toBeDefined()
       await expect(decode(0xbf)).rejects.toMatchObject({
         code: 'INVALID_INPUT',
-        message: 'Progressive JPEG coefficient exceeds 16-bit storage',
+        message: expect.stringContaining('Progressive JPEG coefficient exceeds 16-bit storage'),
       })
     }
   })

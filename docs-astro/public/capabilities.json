@@ -119,6 +119,10 @@
         },
         {
           "status": "supported",
+          "text": "The rows that can be read of a damaged or cut-off file with `tolerantDecoding: 'partial'`, in TypeScript and opt-in Rust/WASM. The rest is gray, a damaged color profile is left out, and `image.damage` has the number of whole rows. Without the option the error says how many rows can be read."
+        },
+        {
+          "status": "supported",
           "text": "Extended sequential 8-bit JPEG (`SOF1`)"
         },
         {
@@ -722,7 +726,11 @@
         },
         {
           "status": "supported",
-          "text": "Keep 16-bit samples and their `gAMA` value in PNG output, or in raw pixels with `colorOutput: 'preserve'`."
+          "text": "Keep 16-bit samples and their `gAMA` value in PNG output."
+        },
+        {
+          "status": "supported",
+          "text": "Keep the stored samples of every depth in raw pixels with `colorOutput: 'preserve'`. `colorSemantics` gives the meaning from `gAMA`, `cHRM` or `cICP`. Samples with an `iCCP` profile still become sRGB."
         },
         {
           "status": "supported",
@@ -1645,6 +1653,10 @@
         },
         {
           "status": "supported",
+          "text": "Longer palettes, of which the first 256 colors count, and palettes without a count"
+        },
+        {
+          "status": "supported",
           "text": "Uncompressed 16-bit RGB555"
         },
         {
@@ -1710,6 +1722,10 @@
         {
           "status": "supported",
           "text": "RLE end-of-line, end-of-bitmap, and delta commands"
+        },
+        {
+          "status": "supported",
+          "text": "RLE runs that end after the row, cut at its end"
         },
         {
           "status": "supported",
@@ -2239,7 +2255,7 @@
         },
         {
           "status": "supported",
-          "text": "TIFF 6 8-bit CIELab L* and L*a*b* display conversion from D65 to sRGB with unassociated alpha"
+          "text": "TIFF 6 8-bit CIELab L* and L*a*b* display conversion to sRGB from the WhitePoint tag, or D50 without it, with unassociated alpha"
         },
         {
           "status": "supported",
@@ -2299,7 +2315,7 @@
         },
         {
           "status": "supported",
-          "text": "WebP-in-TIFF (`Compression=50001`) through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition"
+          "text": "WebP-in-TIFF (`Compression=50001`) for pictures and stored samples in `openImage`, `inspect` and `convert`, and elsewhere through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition"
         },
         {
           "status": "supported",
@@ -2423,7 +2439,7 @@
         },
         {
           "status": "supported",
-          "text": "Verify low packed depths, CMYK-alpha, and lossless WebP-in-TIFF output exactly against ImageMagick/LibTIFF"
+          "text": "Verify CMYK-alpha and lossless WebP-in-TIFF output exactly against ImageMagick/LibTIFF, and gray with 3, 5, 6 or 7 bits, rounded to the nearest 8-bit value, exactly against GDAL"
         },
         {
           "status": "supported",
@@ -2447,7 +2463,7 @@
         },
         {
           "status": "supported",
-          "text": "Verify TIFF 6 CIELab samples exactly against an independent colour-science oracle and CMYK lut16 ICC output within one 8-bit code value of ImageMagick/LittleCMS"
+          "text": "Verify CIELab samples exactly against colour-science for D65, and against LittleCMS and the Bradford formula for D50, and CMYK lut16 ICC output within one 8-bit code value of ImageMagick/LittleCMS"
         },
         {
           "status": "supported",
@@ -2553,6 +2569,10 @@
         {
           "status": "supported",
           "text": "Frame rectangles and offsets within the logical screen"
+        },
+        {
+          "status": "supported",
+          "text": "A first frame beyond the logical screen enlarges the picture, and later frames are cut at its edge"
         },
         {
           "status": "supported",
@@ -4157,7 +4177,7 @@
         },
         {
           "status": "supported",
-          "text": "Spatial extents through `ispe`"
+          "text": "Spatial extents through `ispe`, also for an alpha item that leaves them out"
         },
         {
           "status": "supported",
@@ -8384,7 +8404,7 @@
       "resourceModel": "single",
       "datasetKinds": ["surface"],
       "directRangeReads": true,
-      "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and Y remains in top-to-bottom file order with a negative calibrated step.",
+      "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and every image starts with the top line at its left edge, also for upward and backward scans. Y has a negative calibrated step.",
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": [
         "tests/fixtures/scientific-surface/nanonis-afm-generic4.sxm",
@@ -9017,7 +9037,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. No shared attributes, virtual datasets or lossy filters.",
+      "boundary": "Read numeric, boolean and enum arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. The report names them and every array that cannot be read. No shared attributes, virtual datasets or lossy filters.",
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
@@ -10683,8 +10703,8 @@
       "mediaTypes": ["application/x-grib1"],
       "resourceModel": "single",
       "datasetKinds": ["image"],
-      "directRangeReads": false,
-      "boundary": "Read the first simply packed regular latitude/longitude field with explicit increments and optional inline bitmap. Missing points use 9999. No predefined grids or bitmaps. Limit 32 MiB and 8,388,608 samples.",
+      "directRangeReads": true,
+      "boundary": "Read every message of a file as its own field: simply packed values on a regular latitude/longitude grid with explicit increments and an optional inline bitmap. Missing points are NaN. Common parameters of the international table have a name and a unit, and others keep their numbers. No predefined grids or bitmaps. At most 1,024 messages, each with up to 8,388,608 samples.",
       "evidence": ["tests/scientific-instrument-arrays.test.ts"],
       "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
     },

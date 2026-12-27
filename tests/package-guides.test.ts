@@ -136,6 +136,7 @@ describe('packed guides', () => {
       at: 1,
       kind: 1,
       stored: 1,
+      tolerantDecoding: 1,
       channel: 1,
       frame: 1,
       component: 1,

@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 import type { NumericSampleType, NumericTile } from '../scientific/numeric-tile.ts'
 import { validateNumericTile } from '../scientific/numeric-tile.ts'
 
@@ -69,13 +70,8 @@ export const defaultRasterOperationLimits: ResolvedRasterOperationLimits = Objec
   maxLineSamples: 1_000_000,
 })
 
-const positiveSafeInteger = (value: number | undefined, fallback: number, name: string): number => {
-  if (value === undefined) return fallback
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
+const positiveSafeInteger = (value: number | undefined, fallback: number, name: string): number =>
+  positiveInteger(name, value === undefined ? fallback : value)
 
 export const resolveRasterOperationLimits = (
   limits: Readonly<RasterOperationLimits> = {},
@@ -165,12 +161,8 @@ export const normalizeNumericRasterGrid = (
   if (value.schemaVersion !== numericRasterPlanSchemaVersion) {
     throw invalidInput('Unsupported numeric raster grid schema version')
   }
-  if (!Number.isSafeInteger(value.width) || value.width < 1) {
-    throw invalidInput('Raster grid width must be a positive safe integer')
-  }
-  if (!Number.isSafeInteger(value.height) || value.height < 1) {
-    throw invalidInput('Raster grid height must be a positive safe integer')
-  }
+  for (const side of ['width', 'height'] as const)
+    positiveInteger(`Raster grid ${side}`, value[side])
   const affine = value.affine.map((entry, index) => finite(entry, `affine[${index}]`))
   if (affine.length !== 6) throw invalidInput('Raster grid affine must contain six values')
   const determinant = (affine[0] ?? 0) * (affine[4] ?? 0) - (affine[1] ?? 0) * (affine[3] ?? 0)

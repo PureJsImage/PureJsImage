@@ -10,6 +10,7 @@ import {
 import type { Tile } from '../engine/types.ts'
 import type { ImageLimits } from '../limits.ts'
 import { pixelStorage } from '../pixel.ts'
+import { depthNotes } from './color-notes.ts'
 import { grayAvifProfile } from './photo.ts'
 import { short } from './shared/words.ts'
 import type { usesCodec } from './source.ts'
@@ -86,7 +87,9 @@ function grayDisplay(
   { expandedGrayMax: white = 255, colorSemantics, pixelFormat }: ImageDecoder,
   metadata: ImageMetadata,
 ) {
-  const notes: string[] = []
+  const { bitDepth = 8 } = metadata
+  const { bytesPerSample } = pixelStorage(pixelFormat)
+  const notes = depthNotes(bitDepth, 8 * bytesPerSample, false)
   if (white < 255)
     notes.push(
       `The file stores numbers from 0 to ${white}. They were multiplied by ${short(255 / white)} to give samples from 0 to 255.`,
@@ -106,8 +109,12 @@ function grayDisplay(
         ? transfer.exponent
         : headerGamma
   const last = pixelFormat === 'gray8' ? 255 : 65535
-  const unit = 2 ** ((metadata.bitDepth ?? 8) - 8)
+  const unit = 2 ** (bitDepth - 8)
   const range = avif && !avif.fullRange ? ([16 * unit, 235 * unit] as const) : undefined
+  if (range)
+    notes.push(
+      `The file uses the limited video range. Black is ${range[0]} and white is ${range[1]}.`,
+    )
   if (code && avif?.primaries !== 2 && [1, 6, 14, 15].includes(code)) {
     notes.push(
       `Measurements use the stored samples. Pictures apply transfer characteristic ${code}.`,

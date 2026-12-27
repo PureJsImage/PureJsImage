@@ -1,4 +1,5 @@
 import { invalidInput } from './errors.ts'
+import { positiveInteger } from './limits.ts'
 
 export type OperationJsonPrimitive = null | boolean | number | string
 export type OperationJsonValue =
@@ -55,13 +56,8 @@ export const defaultOperationValidationLimits: ResolvedOperationValidationLimits
   maxIssues: 256,
 })
 
-const positiveLimit = (value: number | undefined, fallback: number, name: string): number => {
-  if (value === undefined) return fallback
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
+const positiveLimit = (value: number | undefined, fallback: number, name: string): number =>
+  positiveInteger(name, value === undefined ? fallback : value)
 
 export const resolveOperationValidationLimits = (
   limits: Readonly<OperationValidationLimits> = {},

@@ -6,12 +6,12 @@ import {
   resolveLibraryRegistration,
 } from './accelerator.ts'
 import type { AnimationSelection } from './animation-options.ts'
-import { CodecRegistry, type ImageCodec, type ImageMetadata } from './codec.ts'
+import { CodecRegistry, type DecodeDamage, type ImageCodec, type ImageMetadata } from './codec.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import { imageExecutionPlanInput } from './execution-plan-contract.ts'
 import type { ImageLimitOptions, ImageLimits } from './limits.ts'
-import { resolveLimits } from './limits.ts'
+import { positiveInteger, resolveLimits } from './limits.ts'
 import { netpbmMime } from './netpbm-mime.ts'
 import type {
   AvifEncodeOptions,
@@ -158,7 +158,11 @@ export interface ImageOpenOptions extends AbortOptions {
   readonly delayMs?: number | readonly number[]
   /** Stored resolution, starting at zero. HEIC uses linked thumbnails for higher levels. */
   readonly resolutionLevel?: number
-  readonly tolerantDecoding?: boolean
+  /**
+   * Small faults of a JPEG are repaired. `false` refuses them. `partial` also shows the readable part
+   * of a cut-off or damaged JPEG, with gray for the rest, and then `image.damage` says what is missing.
+   */
+  readonly tolerantDecoding?: boolean | 'partial' | undefined
   readonly alphaChannel?: number
   readonly alphaOutput?: 'preserve' | 'straight'
   readonly hdrOutput?: 'encoded' | 'linear-float' | 'tone-map-srgb'
@@ -211,7 +215,8 @@ interface ImageContext<Input, Output extends Uint8Array> {
   readonly animation?: AnimationSelection
   readonly outputMode: 'pixels' | 'animation' | 'coefficients'
   readonly resolutionLevel: number | undefined
-  readonly tolerantDecoding: boolean
+  readonly tolerantDecoding: boolean | 'partial'
+  readonly decoded: { damage?: DecodeDamage | undefined }
   readonly alphaChannel: number | undefined
   readonly alphaOutput: 'preserve' | 'straight' | undefined
   readonly hdrOutput: 'encoded' | 'linear-float' | 'tone-map-srgb' | undefined
@@ -238,12 +243,8 @@ const metadataPlanners = {
 }
 
 const resolveThreads = (requested: number | undefined, runtime: ImageRuntime) => {
-  if (requested !== undefined && (!Number.isSafeInteger(requested) || requested < 1)) {
-    throw invalidInput('threads must be a positive safe integer')
-  }
-  return requested !== undefined && requested > 1
-    ? Math.min(requested, runtime.availableParallelism?.() ?? 1)
-    : 1
+  const wanted = positiveInteger('threads', requested ?? 1)
+  return wanted > 1 ? Math.min(wanted, runtime.availableParallelism?.() ?? 1) : 1
 }
 
 export interface RawOutputOptions extends AbortOptions {
@@ -303,6 +304,7 @@ export class Image<Input, Output extends Uint8Array> {
       runtime: platform.runtime,
       outputMode: 'pixels',
       tolerantDecoding: false,
+      decoded: {},
       frame: undefined,
       resolutionLevel: undefined,
       alphaChannel: undefined,
@@ -327,7 +329,7 @@ export class Image<Input, Output extends Uint8Array> {
         throw invalidInput(`${name} must be a non-negative safe integer`)
     }
     optionalBoolean('animated', animated)
-    optionalBoolean('tolerantDecoding', tolerantDecoding)
+    if (tolerantDecoding !== 'partial') optionalBoolean('tolerantDecoding', tolerantDecoding)
     if (animated === true && frame !== undefined) {
       throw invalidInput('animated and frame cannot be combined')
     }
@@ -365,6 +367,7 @@ export class Image<Input, Output extends Uint8Array> {
         animated === true && codec.createAnimationDecoder !== undefined ? 'animation' : 'pixels',
       resolutionLevel,
       tolerantDecoding: tolerantDecoding ?? true,
+      decoded: {},
       alphaChannel: options.alphaChannel,
       alphaOutput: options.alphaOutput,
       hdrOutput: options.hdrOutput,
@@ -375,6 +378,11 @@ export class Image<Input, Output extends Uint8Array> {
       runtime: platform.runtime,
       metadataPromise: undefined,
     })
+  }
+
+  /** What a damaged JPEG lost. It is known once the pixels were read, for example by `toBuffer()`. */
+  get damage(): DecodeDamage | undefined {
+    return this.#context.decoded.damage
   }
 
   async metadata(options: Readonly<AbortOptions> = {}): Promise<ImageMetadata> {

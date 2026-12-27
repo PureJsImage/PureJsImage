@@ -6,6 +6,7 @@ import { northFirst } from '../blocks/shared/turn.ts'
 import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
 import { foundOnceRead, type Range, type Step } from '../blocks/step.ts'
+import { checkedBackground } from '../canvas-color.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -353,8 +354,7 @@ export class Viewer {
     // Wrong options fail before the file is read.
     modelSize(options)
     const range = rangeOption(options.range)
-    if (background !== undefined && !/^#[\da-f]{6}$/iu.test(background))
-      throw invalidInput('Set "background" to a color such as "#ffffff".')
+    if (background !== undefined) checkedBackground(background)
     if (store !== undefined && store !== 'memory' && store !== 'disk')
       throw invalidInput('Set "store" to "memory" or "disk".')
     const own = new Set<string>([...ownOptions, ...inputFields])

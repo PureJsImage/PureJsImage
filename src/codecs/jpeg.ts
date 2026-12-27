@@ -23,14 +23,21 @@ import type {
 } from './jpeg-baseline.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
 import { jpegRasterInput, standaloneMarkers } from './jpeg-input.ts'
-import { isJpegExif } from './jpeg-metadata.ts'
+import {
+  assembleJpegIccProfile,
+  isJpegExif,
+  type JpegIccChunk,
+  parseJpegIccChunk,
+} from './jpeg-metadata.ts'
 import { decodeThumbnail } from './jpeg-thumbnail.ts'
 
 export interface JpegAccelerationRequest {
   readonly jpeg: BaselineJpeg
   readonly region: JpegRegion
   readonly scaleDenominator: 1 | 2 | 4 | 8
-  readonly tolerantDecoding: boolean
+  readonly tolerantDecoding: boolean | 'partial'
+  /** Call it with the rows above the first damaged one, for a file that is read all the same. */
+  readonly onDamage?: (rows: number, height: number) => void
 }
 
 export interface JpegCoefficientAccelerationRequest {
@@ -103,12 +110,6 @@ const encodeJpeg = async (
   return createBaselineJpegEncoder(sink, request)
 }
 
-interface JpegIccChunk {
-  readonly sequence: number
-  readonly count: number
-  readonly data: Uint8Array
-}
-
 const jpegPreservedMetadata = async (
   source: ImageSource,
   _limits: ImageLimits,
@@ -132,35 +133,13 @@ const jpegPreservedMetadata = async (
       }
     } else if (marker === 0xe2 && length >= 16 && options?.icc !== false) {
       const segment = await reader.read(length - 2)
-      if (String.fromCharCode(...segment.subarray(0, 12)) !== 'ICC_PROFILE\0') continue
-      const sequence = segment[12] ?? 0
-      const count = segment[13] ?? 0
-      if (sequence < 1 || count < 1 || sequence > count || iccChunks.length >= count)
-        throw invalidInput('JPEG ICC chunk numbering is invalid')
-      iccChunks.push({ sequence, count, data: Uint8Array.from(segment.subarray(14)) })
+      const chunk = parseJpegIccChunk(segment, 0, segment.length)
+      if (!chunk) continue
+      if (iccChunks.length >= chunk.count) throw invalidInput('JPEG ICC chunk numbering is invalid')
+      iccChunks.push(chunk)
     } else reader.skip(length - 2)
   }
-  let icc: Uint8Array | undefined
-  if (iccChunks.length > 0) {
-    const count = iccChunks[0]?.count ?? 0
-    if (count !== iccChunks.length || iccChunks.some((chunk) => chunk.count !== count))
-      throw invalidInput('JPEG ICC profile chunks are incomplete')
-    const ordered = new Array<Uint8Array | undefined>(count)
-    let size = 0
-    for (const chunk of iccChunks) {
-      if (ordered[chunk.sequence - 1]) throw invalidInput('JPEG ICC profile repeats a chunk')
-      ordered[chunk.sequence - 1] = chunk.data
-      size += chunk.data.byteLength
-      if (size > 16 * 1024 * 1024) throw invalidInput('JPEG ICC profile exceeds 16 MiB')
-    }
-    icc = new Uint8Array(size)
-    let position = 0
-    for (const chunk of ordered) {
-      if (!chunk) throw invalidInput('JPEG ICC profile chunks are incomplete')
-      icc.set(chunk, position)
-      position += chunk.byteLength
-    }
-  }
+  const icc = assembleJpegIccProfile(iccChunks)
   return {
     ...(exif ? { exif } : {}),
     ...(icc ? { icc } : {}),

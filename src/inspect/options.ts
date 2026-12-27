@@ -18,6 +18,7 @@ const place = {
   kind: true,
   frame: true,
   level: true,
+  tolerantDecoding: true,
   ...inspect,
 } as const
 const extract: Names<SelectionOptions> = { region: true, ...place }

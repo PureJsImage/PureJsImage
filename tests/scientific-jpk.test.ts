@@ -50,7 +50,13 @@ describe('JPK image TIFF', () => {
       components: [{ unit: 'm' }],
       axes: [
         { id: 'x', length: 3, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2e-6 } },
-        { id: 'y', length: 2, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 4e-6 } },
+        {
+          id: 'y',
+          length: 2,
+          unit: 'm',
+          direction: 'up',
+          coordinates: { type: 'linear', origin: 4e-6, step: -4e-6 },
+        },
       ],
       metadata: {
         jpk: {
@@ -67,7 +73,8 @@ describe('JPK image TIFF', () => {
         },
       },
     })
-    const counts = [-3, 0, 5, 1, 7, -2]
+    // The file stores the bottom line first.
+    const counts = [1, 7, -2, -3, 0, 5]
     expect(await plane(raw)).toEqual(counts)
     expect(await plane(height)).toEqual(counts.map((value) => 4e-6 - 5e-7 * value))
   })
@@ -76,7 +83,13 @@ describe('JPK image TIFF', () => {
     alternative.writeUInt32BE(6, tag(0x8081) - 4)
     const data = await (await read(alternative)).openDataset('channel/1')
     expect(data.descriptor.components[0]?.unit).toBe('V')
-    expect(await plane(data)).toEqual([0.625, 1, 1.625, 1.125, 1.875, 0.75])
+    expect(await plane(data)).toEqual([1.125, 1.875, 0.75, 0.625, 1, 1.625])
+  })
+  it('keeps the stored order of a reflected grid', async () => {
+    const image = await (await read(edit(tag(0x8045, 8), 1))).openDataset('raw/1')
+    expect(await plane(image)).toEqual([-3, 0, 5, 1, 7, -2])
+    expect(image.descriptor.axes[1]).toMatchObject({ coordinates: { origin: 0, step: 4e-6 } })
+    expect(image.descriptor.axes[1]).not.toHaveProperty('direction')
   })
   it('selects independent strip fragments and supports borrowed input buffers', async () => {
     const scratch = new Uint8Array(4096)
@@ -93,10 +106,10 @@ describe('JPK image TIFF', () => {
     })
     const image = await doc.openDataset('raw/1')
     reads.length = 0
-    expect(await plane(image, { ...xy, x: 1, y: 0, width: 2, height: 2 })).toEqual([0, 5, 7, -2])
+    expect(await plane(image, { ...xy, x: 1, y: 0, width: 2, height: 2 })).toEqual([7, -2, 0, 5])
     expect(reads).toEqual([
-      [bytes.length - 20, 8],
       [bytes.length - 8, 8],
+      [bytes.length - 20, 8],
     ])
     await expect(plane(image, { ...xy, signal: AbortSignal.abort() })).rejects.toMatchObject({
       name: 'AbortError',

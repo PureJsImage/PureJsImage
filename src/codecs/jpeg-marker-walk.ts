@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 
 export interface JpegMarkerSegment {
   readonly marker: number
@@ -28,9 +29,7 @@ export function* walkJpegMarkers(
   data: Uint8Array,
   options: Readonly<JpegMarkerWalkOptions>,
 ): Generator<JpegMarkerSegment> {
-  if (!Number.isSafeInteger(options.maximumMarkerCount) || options.maximumMarkerCount < 1) {
-    throw invalidInput('JPEG maximum marker count must be a positive safe integer')
-  }
+  positiveInteger('JPEG maximum marker count', options.maximumMarkerCount)
   if (data.byteLength < 4 || byte(data, 0) !== 0xff || byte(data, 1) !== 0xd8) {
     throw invalidInput('JPEG start marker is missing')
   }

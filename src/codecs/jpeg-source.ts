@@ -74,14 +74,15 @@ export class JpegUnexpectedScanBoundary extends Error {
 
 /**
  * Bounded source buffer for JPEG entropy decoding. Call refill() at MCU boundaries;
- * bit reads remain synchronous inside the MCU hot loop.
+ * bit reads remain synchronous inside the MCU hot loop. Bytes in memory are read in place.
  */
 export class JpegEntropyReader {
-  readonly #source: ImageSource
-  readonly #buffer = new Uint8Array(bufferBytes)
+  readonly #source: ImageSource | undefined
+  readonly #size: number
+  readonly #buffer: Uint8Array
   readonly #tolerant: boolean
   readonly #recoverScanBoundary: boolean
-  #bufferStart: number
+  #bufferStart = 0
   #offset = 0
   #end = 0
   // Only the low bitCount bits are live. Every read masks its result, so
@@ -90,12 +91,26 @@ export class JpegEntropyReader {
   #ended = false
   #bitCount = 0
 
-  constructor(source: ImageSource, offset: number, tolerant = false, recoverScanBoundary = false) {
-    if (!Number.isSafeInteger(offset) || offset < 0 || offset > source.size) {
+  constructor(
+    source: ImageSource | Uint8Array,
+    offset: number,
+    tolerant = false,
+    recoverScanBoundary = false,
+  ) {
+    const memory = source instanceof Uint8Array
+    this.#size = memory ? source.byteLength : source.size
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > this.#size) {
       throw invalidInput(`Invalid JPEG entropy offset: ${offset}`)
     }
-    this.#source = source
-    this.#bufferStart = offset
+    if (memory) {
+      this.#buffer = source
+      this.#offset = offset
+      this.#end = this.#size
+    } else {
+      this.#source = source
+      this.#buffer = new Uint8Array(bufferBytes)
+      this.#bufferStart = offset
+    }
     this.#tolerant = tolerant
     this.#recoverScanBoundary = recoverScanBoundary
   }
@@ -124,7 +139,7 @@ export class JpegEntropyReader {
   }
 
   get needsMcuRefill(): boolean {
-    return this.available < 8_192 && this.#bufferStart + this.#end < this.#source.size
+    return this.available < 8_192 && this.#bufferStart + this.#end < this.#size
   }
 
   get position(): number {
@@ -135,6 +150,7 @@ export class JpegEntropyReader {
   }
 
   async refill(): Promise<void> {
+    if (!this.#source) return
     if (this.#offset > 0) {
       this.#buffer.copyWithin(0, this.#offset, this.#end)
       this.#bufferStart += this.#offset
@@ -143,7 +159,7 @@ export class JpegEntropyReader {
     }
     if (this.#end === this.#buffer.byteLength) return
     const position = this.#bufferStart + this.#end
-    const length = Math.min(this.#buffer.byteLength - this.#end, this.#source.size - position)
+    const length = Math.min(this.#buffer.byteLength - this.#end, this.#size - position)
     if (length <= 0) return
     const data = await this.#source.read(position, length)
     if (data.byteLength !== length) {
@@ -227,14 +243,6 @@ export class JpegEntropyReader {
       remaining -= take
     }
     return value
-  }
-
-  peekBits(length: number): number | undefined {
-    if (length <= 0) return 0
-    while (this.#bitCount < length) {
-      if (!this.#tryFillBits()) return undefined
-    }
-    return (this.#bits >>> (this.#bitCount - length)) & ((1 << length) - 1)
   }
 
   skipBits(length: number): void {
@@ -345,11 +353,12 @@ export class JpegEntropyReader {
     this.#bits = 0
     this.#bitCount = 0
     if (!this.#tolerant) {
+      const start = this.#offset
       while (this.#offset < this.#end && this.#buffer[this.#offset] === 0xff) this.#offset += 1
       if (this.#offset >= this.#end) throw truncatedInput('JPEG restart marker is truncated')
       const marker = this.#buffer[this.#offset] ?? 0
       this.#offset += 1
-      if (marker !== 0xd0 + (expected & 7)) {
+      if (this.#offset < start + 2 || marker !== 0xd0 + (expected & 7)) {
         throw invalidInput(`Expected JPEG restart marker ${expected & 7}`)
       }
       return marker

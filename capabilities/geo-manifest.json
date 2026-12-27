@@ -932,7 +932,7 @@
       "id": "netcdf-cf",
       "name": "Classic NetCDF / CF",
       "publicEntry": "purejsimage/geo/readers/netcdf",
-      "boundary": "CDF-1, CDF-2 and CDF-5 regular CF grids. Pixel reads support irregular coordinate vectors and named x and y dimensions without spatial coordinates. Read explicit longitude and latitude planes on y,x by pixel. No curvilinear inversion or HDF5.",
+      "boundary": "CDF-1, CDF-2 and CDF-5 regular CF grids. All other numeric arrays are read by index, any two dimensions or one, with the coordinate vectors that the file gives. Longitude and latitude planes stay arrays of their own. No curvilinear inversion or HDF5.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",

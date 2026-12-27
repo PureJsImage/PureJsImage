@@ -1,7 +1,7 @@
 import type { EngineValue } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { shared } from '../shared/align.ts'
+import { shared, withImage } from '../shared/align.ts'
 import { objectsOf } from '../shared/drawn.ts'
 import { Finding } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
@@ -116,10 +116,8 @@ function positionText({ found: { kind, reason, scale } }: Alignment) {
 
 /** Compare an image with another one. The table has the numbers, and the picture shows both. */
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
-  const second = context.others?.get('with')
-  if (!second) throw invalidInput('Set "with" to an image.')
   const whole = preciseValues(input)
-  const other = preciseValues(second)
+  const other = preciseValues(withImage(context))
   const key = stepKey(whole, context, values)
   const fit = values.align === 'auto' ? alignment(context, `${key}/align`, whole, other) : undefined
   const [a, b] = fit

@@ -296,16 +296,61 @@ describe('BMP codec', () => {
       code: 'INVALID_INPUT',
     })
 
-    const rleOverrun = bmpFixture({
-      width: 2,
+    // The pixels start inside the color table. The file is wrong, not cut off.
+    const overlap = bmpFixture({
+      width: 1,
       height: 1,
       bitDepth: 8,
-      compression: 1,
-      palette: [[0, 0, 0, 255]],
-      data: Uint8Array.from([3, 0, 0, 1]),
+      palette: [
+        [0, 0, 0, 255],
+        [9, 9, 9, 255],
+      ],
+      data: new Uint8Array(4),
     })
-    await expect((await Image.open(rleOverrun)).png().toBuffer()).rejects.toMatchObject({
+    new DataView(overlap.buffer).setUint32(10, 58, true)
+    await expect((await Image.open(overlap)).metadata()).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     })
+  })
+
+  it('cuts runs at the end of the row, as ImageMagick writes them', async () => {
+    const colors: Rgba[] = [
+      [1, 2, 3, 255],
+      [4, 5, 6, 255],
+    ]
+    // Three pixels of color 1 and four mixed pixels for rows of two.
+    const image = await decodedPng(
+      bmpFixture({
+        width: 2,
+        height: 2,
+        bitDepth: 8,
+        compression: 1,
+        palette: colors,
+        data: Uint8Array.from([3, 1, 0, 0, 0, 4, 1, 0, 0, 0, 0, 1]),
+      }),
+    )
+    expect([pixel(image, 0, 1), pixel(image, 1, 1)]).toEqual([colors[1], colors[1]])
+    expect([pixel(image, 0, 0), pixel(image, 1, 0)]).toEqual([colors[1], colors[0]])
+  })
+
+  it('takes the first 256 colors of a longer palette and a palette without a count', async () => {
+    const palette = Array.from({ length: 300 }, (_, i): Rgba => [i & 255, i >> 8, 7, 255])
+    const input = bmpFixture({
+      width: 1,
+      height: 1,
+      bitDepth: 8,
+      palette,
+      data: Uint8Array.from([255, 0, 0, 0]),
+    })
+    expect(pixel(await decodedPng(input), 0, 0)).toEqual([255, 0, 7, 255])
+    const short = bmpFixture({
+      width: 1,
+      height: 1,
+      bitDepth: 8,
+      palette: palette.slice(0, 9),
+      data: Uint8Array.from([8, 0, 0, 0]),
+    })
+    new DataView(short.buffer).setUint32(46, 0, true)
+    expect(pixel(await decodedPng(short), 0, 0)).toEqual([8, 0, 7, 255])
   })
 })

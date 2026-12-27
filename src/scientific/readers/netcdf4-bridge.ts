@@ -17,7 +17,7 @@ import {
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
 import { type Hdf5DatasetObject, type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
-import { attributeMap } from '../formats/hdf5-reader.ts'
+import { attributeMap, leftOutNote } from '../formats/hdf5-reader.ts'
 import {
   netcdf4AttributeNumbers,
   netcdf4CoordinateAxis,
@@ -166,10 +166,11 @@ async function groupMappingPath(
 export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpenContext>) {
   throwIfAborted(context.signal)
   const { primary } = context
+  const leftOut: string[] = []
   const options = context.signal ? { signal: context.signal } : {}
-  const file = await openHdf5File(primary.source, options)
+  const file = await openHdf5File(primary.source, { ...options, allowExternalLinkMetadata: true })
   try {
-    const layouts = await netcdf4VariableLayouts(file, primary.id, 65536, options)
+    const layouts = await netcdf4VariableLayouts(file, primary.id, 65536, options, false, leftOut)
     const linked = await linkedCoordinates(file, layouts, primary.id, options)
     const variables = []
     for (const {
@@ -288,7 +289,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
     const root = await attributeMap(file, '/', ['_NCProperties'], options)
     const pixelArrays =
       variables.length || root.has('_NCProperties') ? [] : await legacyNetcdf4Arrays(file, options)
-    return { variables, pixelArrays, close: () => file.close() }
+    return { variables, pixelArrays, note: leftOutNote(leftOut), close: () => file.close() }
   } catch (error) {
     file.close()
     throw error
@@ -366,6 +367,7 @@ export async function storedNetcdf4Variables(
   resourceId: string,
   maximum: number,
   options: AbortOptions,
+  leftOut?: string[],
 ) {
   // Metadata that breaks a rule leaves a gap. The samples stay readable.
   const usable = async <T>(read: Promise<T>) => {
@@ -376,7 +378,7 @@ export async function storedNetcdf4Variables(
       throw error
     }
   }
-  const layouts = await netcdf4VariableLayouts(file, resourceId, maximum, options, true)
+  const layouts = await netcdf4VariableLayouts(file, resourceId, maximum, options, true, leftOut)
   const linked =
     (await usable(linkedCoordinates(file, layouts, resourceId, options))) ??
     new Map<bigint, LinkedCoordinate | undefined>()

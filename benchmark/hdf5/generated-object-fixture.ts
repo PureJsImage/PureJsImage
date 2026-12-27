@@ -1,4 +1,4 @@
-import { hdf5MetadataChecksum, type Hdf5IntegerWidth } from '../../src/scientific/formats/hdf5.ts'
+import { type Hdf5IntegerWidth, hdf5MetadataChecksum } from '../../src/scientific/formats/hdf5.ts'
 
 export interface GeneratedHdf5ObjectMessage {
   readonly type: number
@@ -53,10 +53,10 @@ export const createGeneratedSharedMessageLocator = (
   options: Readonly<GeneratedSharedMessageLocatorOptions>,
 ): Uint8Array<ArrayBuffer> => {
   if (options.version === 1) {
-    const output = new Uint8Array(4 + options.lengthSize + options.offsetSize)
+    const output = new Uint8Array(8 + options.lengthSize + options.offsetSize)
     output[0] = 1
     output[1] = options.type ?? 0
-    writeUnsigned(output, 4 + options.lengthSize, options.offsetSize, options.address)
+    writeUnsigned(output, 8 + options.lengthSize, options.offsetSize, options.address)
     return output
   }
   const locationBytes = options.version === 3 && options.type === 1 ? 8 : options.offsetSize

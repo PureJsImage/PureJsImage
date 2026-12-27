@@ -30,6 +30,14 @@ All notable changes to PureJsImage are documented in this file.
   each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
 - A [comparison with Astropy on real TESS files](benchmark/astronomy/TESS-ASTEROID.md) that follow an asteroid. The FITS table reader
   gives the same numbers in 18,373 rows, and sky coordinates give the same pixels within 0.000002 pixels.
+- A damaged or cut-off JPEG can be opened with `tolerantDecoding: 'partial'`, or `--tolerant-decoding partial`. You get the rows
+  that can be read, and the rest is gray. `image.damage` and the reports of `convert`, `openImage` and `view` say how many rows are
+  whole. Without the option such a file is still an error, which now gives this number and names the option.
+  [The guide](docs/image-pipeline.md#show-what-is-left-of-a-damaged-jpeg) explains the three settings.
+- TIFF files with WebP tiles open in `openImage`, `inspect` and `convert`. GDAL writes such files. For `openTiffDocument` and
+  `createTiffReader`, pass `embeddedCodecs: [webpCodec]`.
+- HDF5 and NetCDF-4 files list boolean and enum arrays, with the names of the values in the metadata. Before, they were left out
+  without a word. In such a file the index of the arrays after them changes. Their names stay the same.
 
 ### Changed
 
@@ -71,9 +79,43 @@ All notable changes to PureJsImage are documented in this file.
 - TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
 - PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
   arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.
+- Scans of scanning probe microscopes start with the top line, for every channel of a file. Before, heights and counts of the same
+  Bruker NanoScope channel had opposite orders, and JPK, Nanosurf NID, Nanonis 3DS and Asylum `.ibw` files were upside down without
+  saying so. The `y` axis now states `direction: 'up'` and has a negative step.
+  [The guide](docs/scientific-surface-formats.md#where-the-first-row-lies) lists the formats and how we checked them.
+- Nanonis SXM: backward scans were mirrored and upward scans upside down. Positions were off by half the scan, and the pixel size was
+  too large by one part in the number of pixels. All channels now show the same place at the same pixel.
+- CIELAB TIFF files use the white point of their `WhitePoint` tag, and D50 without one. Before, the reader took D65 and ignored the tag,
+  so most colors were a little off. White stays white. The change follows the
+  [TIFF notes of Adobe Photoshop](https://www.alternatiff.com/resources/TIFFphotoshop.pdf) and gives the same colors as LittleCMS.
+- `colorOutput: 'preserve'` with `toRaw()` keeps the stored samples of a PNG with up to 8 bits and `gAMA`, `cHRM` or `cICP`, and of one with
+  16 bits and `cHRM`. Before, only 16-bit samples with `gAMA` alone stayed unchanged. `colorSemantics` says what the samples mean.
+- The report of `openImage(file).pixels()` names what a decoder did to the colors: the profile, gamma, primaries or HDR curve that
+  became sRGB, CMYK and CIELAB, the limited range of video, and samples that have fewer or more bits than the file. HEIC files with
+  10 bits say that their samples have 8. For gray with 9 to 15 bits the report names the largest number.
+- A photo with a damaged name in its color profile opens. The name does not change the colors.
+- The GRIB1 reader lists every message of a file, with its parameter, level and time. Before, it read the first one and did not
+  mention the others. Missing points are NaN instead of 9999, which can also be a real value.
+- NetCDF-3 files list and read every numeric variable, as HDF5 and NetCDF-4 files do. Before, output of weather models such as WRF,
+  profiles, time series and covariances were refused or left out without a word. The files of SciPy with one record variable open too.
+- An HDF5 file opens when it links to other files or holds an array that we cannot read, such as references. Before, one of them
+  refused the whole file. The report names each array that is not listed and says why. Files from HDF5 1.2 with a shared data type,
+  and files with the newest format of enums, open too.
+- GIF files whose first frame is larger than the stated size open at the size of the frame, and later frames are cut at the edge.
+  BMP files open that have runs behind the end of a row, more than 256 colors or no number of colors. A BMP file whose pixels start
+  inside its color table is no longer called cut off. AVIF files open whose opacity has no size, as libheif wrote them before 1.12.
+- JPEG XL files without opacity can blend their frames. Splines are up to 2 of 255 levels closer to libjxl.
+- `inspect` names each dataset of HDF5, NetCDF, MATLAB, NPZ, Zarr, N5, ASDF, FITS and GRIB files, such as `T2` or `Temperature, 850 hPa`.
+  A geographic file that also holds arrays without a grid lists them after its maps.
+- Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.
+- JPEG photos of some cameras open that have zeros in the fields for progressive files, and three-color files whose Adobe marker
+  says YCCK. Both have the same pixels as in libjpeg.
+- The part of a JPEG that is lost behind a misplaced restart marker is gray, as in libjpeg. Before, it was green. A progressive JPEG
+  with a damaged restart marker is an error in the optional WebAssembly decoder too. Before, that decoder showed wrong pixels.
+- `openImage(file).pixels()` makes the same small repairs to a JPEG as `look()` and `convert`, and the report names them.
 - JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
   browsers follow it. Before, a white picture became pink without an error.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored

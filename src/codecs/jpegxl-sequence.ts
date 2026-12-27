@@ -172,7 +172,9 @@ const composite = (
     const alpha = layer[alphaIndex]
     const backgroundAlpha = background?.[alphaIndex]
     const associated = header.extraChannels[blend.alphaChannel]?.associatedAlpha ?? false
-    if ((blend.mode === 2 || blend.mode === 3) && !alpha)
+    // A picture without extra channels is opaque.
+    const opaque = header.extraChannels.length === 0
+    if ((blend.mode === 2 || blend.mode === 3) && !alpha && !opaque)
       throw invalidJpegXlInput('composition alpha channel is missing')
     const firstX = Math.max(0, -header.frameOriginX)
     const lastX = Math.min(header.frameWidth, header.width - header.frameOriginX)
@@ -190,7 +192,8 @@ const composite = (
         else if (blend.mode === 1) value = back + front
         else if (blend.mode === 4) value = back * (blend.clamp ? clampAlpha(front) : front)
         else {
-          const a = blend.clamp ? clampAlpha(alpha?.[source] ?? 0) : (alpha?.[source] ?? 0)
+          const stored = opaque ? 1 : (alpha?.[source] ?? 0)
+          const a = blend.clamp ? clampAlpha(stored) : stored
           const b = backgroundAlpha?.[target] ?? 0
           if (blend.mode === 3) value = channel === alphaIndex ? back : back + a * front
           else {
