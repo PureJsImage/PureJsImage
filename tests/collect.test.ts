@@ -802,3 +802,15 @@ describe('every value', () => {
     expect(answers.lines[0]?.notes.join(' ')).toContain('Peak power')
   })
 })
+
+it('allows for binary rounding in samples and means at a limit', async () => {
+  const file = npyFile(2, Float64Array.of(0.1, 0.2, 0.15000000000000002, 0.4))
+  const sample = { ...npyPlane, unit: '1', max: 0.15 }
+  const mean = { ...sample, region: { x: 0, y: 0, width: 2, height: 1 }, measure: 'mean' as const }
+  const { lines } = await ask(file, {
+    equal: mean,
+    over: { ...mean, max: 0.149999999999999 },
+    atLimit: { ...sample, point: { x: 0, y: 1 } },
+  })
+  expect(lines.map((line) => line.within)).toEqual(['yes', 'no', 'yes'])
+})

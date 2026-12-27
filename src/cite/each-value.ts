@@ -8,10 +8,10 @@ import { notesOfDrawing } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
-import { isNoNumber } from './printed.ts'
 import type { TableRow, TableValue } from './table-types.ts'
 import { type RowParts, tablesOf, usualCells } from './tables.ts'
 import type { Citation, CiteAnswer, CitedRegion, CiteOptions } from './types.ts'
+import { unitColumn } from './units.ts'
 
 /** Values of one question that are cited. */
 const mostValues = 500
@@ -56,7 +56,7 @@ async function cited(
   if (!place) return
   const citation = await citationOf(paper, file, place, { ...names, alone: true }, platform)
   // The question of the job has other names than the table, so all doubts of the table count.
-  const more = value.notes.filter((note) => !citation.notes.includes(note) && !isNoNumber(note))
+  const more = value.notes.filter((note) => !citation.notes.includes(note))
   return withNotes(citation, more)
 }
 
@@ -77,7 +77,7 @@ export async function citeEach(
   const { signal } = options
   const rows = new WeakMap<TableRow, RowParts>()
   const question = { page, asked, maxCells: usualCells }
-  const isUnit = ({ heading }: TableValue) => /^units?$/iu.test(heading.at(-1) ?? '')
+  const isUnit = ({ heading }: TableValue) => unitColumn.test(heading.at(-1) ?? '')
   const { tables, notes } = await tablesOf(paper, question, signal, {
     rows,
     beside: [...beside, ['Unit']],

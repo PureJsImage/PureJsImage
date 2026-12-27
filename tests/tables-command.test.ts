@@ -25,6 +25,13 @@ beforeAll(async () => {
     ['Peak power', '14.5', 'none'],
   ])
   await writeFile(at('all/b.pdf'), sheet(words, lines))
+  const zeros = drawn([40, 180, 320], 700, [
+    ['Test', 'Power', 'Limit'],
+    ['No load', '7.70', '2.54'],
+    ['Half load', '1,234.50', '3,188'],
+    ['Full load', '-23.0', '0.50 W'],
+  ])
+  await writeFile(at('zeros.pdf'), sheet(zeros.words, zeros.lines))
   await writeFile(at('all/broken.pdf'), 'no PDF')
   await writeFile(at('all/notes.txt'), 'words')
 })
@@ -73,6 +80,16 @@ describe('purejsimage tables', () => {
     expect(csv).not.toMatch(/(?:^|,|")[=@](?!")/mu)
     expect(csv).toContain("'=1+1")
     expect(csv).toContain('"a, ""b"""')
+  })
+
+  it('keeps the zeros of a printed number', async () => {
+    const [, ...lines] = (await run(at('zeros.pdf'), '--csv')).split('\r\n')
+    const cells = lines.map((line) => line.split(',').slice(5, 8))
+    expect(cells.slice(0, 3)).toEqual([
+      ['No load', '7.70', '2.54'],
+      ['Half load', '1234.50', '3188'],
+      ['Full load', '-23.0', '0.50'],
+    ])
   })
 
   it('writes a picture for each row', async () => {

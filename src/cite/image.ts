@@ -76,6 +76,9 @@ export async function lookAt(
       y: seen.height - 1,
     }
     const { toFile, fromFile, bytes, mimeType, tokens, shows, position } = seen
+    // Adjacent 64-bit integers can round to the same end of the display range.
+    const span = viewer.range
+    const flat = span && span[0] === span[1]
     const [other] = beside
     const more =
       other === undefined
@@ -85,12 +88,17 @@ export async function lookAt(
       size: { width, height },
       region: part,
       pixels,
-      range: viewer.range,
+      range: flat ? undefined : span,
       more,
       overviewTokens: overview({ width, height }, options),
       warning: viewer.warnings[0],
       notes: [
         ...viewer.notesAt(part),
+        ...(flat
+          ? [
+              'Black and white round to the same number. Check the stored samples before using this picture.',
+            ]
+          : []),
         ...(more === undefined ? [] : [more]),
         ...(small ? [] : ['This part is too large for a check of its pixels.']),
       ],

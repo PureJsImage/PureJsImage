@@ -248,7 +248,7 @@ export async function citeValue(
     )
     const { words } = await paper.text(number)
     const decimalMark = await decimalMarkAt(paper, number, cited.regions[0], match.text)
-    const read = !strikeNote(said) && printed(find, match, words, cited.regions, decimalMark)
+    const read = !strikeNote(said) && printed(find, match, words, context.number, decimalMark)
     citations.push({
       ...cited,
       ...(read && 'value' in read ? { value: read.value } : {}),

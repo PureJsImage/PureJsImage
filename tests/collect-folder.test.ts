@@ -297,3 +297,29 @@ describe('the evidence of each line', () => {
     },
   )
 })
+
+it('reads an unchanged header again when its data changes', async () => {
+  const header = out('map.hdr')
+  const data = out('map.img')
+  await writeFile(
+    header,
+    `ENVI
+samples = 2
+lines = 2
+bands = 1
+file type = ENVI Standard
+data type = 1
+interleave = bip
+byte order = 0
+`,
+  )
+  const folder = out('map-result')
+  const run = () => collectFolder(header, folder, { values: { sample: { point: { x: 0, y: 0 } } } })
+  await writeFile(data, Uint8Array.of(2, 3, 4, 5))
+  await run()
+  expect((await run()).kept).toBe(1)
+  await writeFile(data, Uint8Array.of(6, 3, 4, 5))
+  expect((await checkFolder(folder)).changed).toEqual(['map.hdr'])
+  expect((await run()).kept).toBe(0)
+  expect(await readFile(join(folder, 'table.csv'), 'utf8')).toContain(',6,')
+})
