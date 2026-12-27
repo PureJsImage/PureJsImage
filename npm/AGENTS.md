@@ -10,12 +10,12 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 
 | Task | Import | Guide |
 | --- | --- | --- |
-| Say what a file is | `inspect` from `purejsimage` | [inspect](docs/inspect.md) |
-| View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [inspect](docs/inspect.md) |
+| Look into a file, read values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [inspect](docs/inspect.md) |
 | Look at a large picture | `openView` from `purejsimage` | [view](docs/view.md) |
 | Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [pdf-pages](docs/pdf-pages.md) |
 | Cite or recheck a value | `cite`, `openCitation` from `purejsimage/cite` | [cite](docs/cite.md) |
-| One table of values from many files | `collectFolder` from `purejsimage/collect` | [evidence](docs/evidence.md) |
+| Tables of a PDF as data | `readTables` from `purejsimage/cite` | [tables](docs/tables.md) |
+| Same values from many files | `collectFolder` from `purejsimage/collect` | [evidence](docs/evidence.md) |
 | Find a copy or crop in pictures, PDF or PSD | `locate`, `findCopies` from `purejsimage` | [find-copies](docs/find-copies.md) |
 | What changed in folders, PDFs, pictures | `findChanges` from `purejsimage/changes` | [compare](docs/compare.md) |
 | Resize or change format | `convert` from `purejsimage` | [convert](docs/convert.md) |
@@ -39,7 +39,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-After `npx purejsimage` use `view FILE`, `text PDF`, `cite PDF --find TEXT` or `--row NAME --heading NAME`, `evidence FOLDER --job JOB.json --output NEW`, `convert FILE NEW.webp --width 480`,
+After `npx purejsimage` use `view FILE`, `text PDF`, `tables PDF`, `cite PDF --find TEXT` or `--row NAME --heading NAME`, `evidence FOLDER --job JOB.json --output NEW`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
@@ -49,6 +49,6 @@ After `npx purejsimage` use `view FILE`, `text PDF`, `cite PDF --find TEXT` or `
   and NPY keep measured values.
 - Check `notes` before using a value.
 - `look()` shows every step. `CHECK` lines in `report` name likely mistakes.
-- Block regions and areas use full-resolution pixels at every level.
+- Block regions and areas use full-resolution pixels.
 
 [All blocks and options](docs/index.md).

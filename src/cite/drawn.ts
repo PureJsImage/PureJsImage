@@ -1,6 +1,7 @@
 import { median, middleX, middleY } from './boxes.ts'
 import { type Cell, cellOf, type Line, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
+import { remembered } from './once.ts'
 import { type Rule, styleOf } from './rules.ts'
 import type { Look } from './table.ts'
 
@@ -14,17 +15,80 @@ export interface Box {
 
 const mostCells = 200
 
+type Side = 'left' | 'right' | 'up' | 'down'
+
 const grids = new WeakMap<Look, Grid>()
+
+/** A cell at a place. `isCut` says that the gap between words is its border, so it is for this place only. */
+interface Found {
+  readonly box?: Box | undefined
+  readonly isCut?: boolean
+}
+
+/** Numbers for the places between the ends of lines, and for the ends themselves. */
+class Steps {
+  readonly #ends: readonly number[]
+  readonly #known = new Map<number, number>()
+
+  constructor(ends: readonly number[]) {
+    this.#ends = [...new Set(ends)].sort((a, b) => a - b)
+  }
+
+  at(place: number) {
+    const known = this.#known.get(place)
+    if (known !== undefined) return known
+    let [low, high] = [0, this.#ends.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if ((this.#ends[middle] ?? 0) < place) low = middle + 1
+      else high = middle
+    }
+    const step = 2 * low + Number(this.#ends[low] !== place)
+    this.#known.set(place, step)
+    return step
+  }
+}
+
+// A box belongs to one grid.
+const lines = remembered<Box, readonly Line[]>()
+const columns = remembered<Box, readonly Box[]>()
+const rows = remembered<Box, readonly Box[]>()
+
+/** Some lines of the drawing in their order, and the same by their place, on and back. */
+interface Sorted {
+  readonly rules: readonly Rule[]
+  readonly on: readonly Rule[]
+  readonly back: readonly Rule[]
+}
+
+const sorted = (rules: readonly Rule[]): Sorted => ({
+  rules,
+  on: rules.toSorted((a, b) => a.at - b.at),
+  back: rules.toSorted((a, b) => b.at - a.at),
+})
+
+/** The lines that go through a height, or through a place from left to right. */
+function crossing(known: Map<number, Sorted>, rules: readonly Rule[], at: number) {
+  const old = known.get(at)
+  if (old) return old
+  const made = sorted(rules.filter(({ from, to }) => from <= at && to >= at))
+  known.set(at, made)
+  return made
+}
 
 /** The cells of a table whose rows and columns are drawn. */
 export class Grid {
   readonly look: Look
   /** Two edges of one line, or the lines of two cells next to each other, lie this close. */
   readonly near: number
-  readonly #words: readonly Placed[]
+  /** The words of each height, in the order of the page. */
+  readonly #words: ReadonlyMap<number, readonly (readonly [index: number, word: Placed])[]>
+  readonly #step: number
   readonly #cells = new Map<Box, Cell | undefined>()
   readonly #boxes = new Map<string, Box>()
-  readonly #points = new Map<number, Map<number, Box | undefined>>()
+  readonly #points = new Map<number, Map<number, Found>>()
+  readonly #across: Steps
+  readonly #down: Steps
 
   /** The cells of a page, which several places on it share. */
   static of(look: Look) {
@@ -36,10 +100,20 @@ export class Grid {
   constructor(look: Look) {
     this.look = look
     this.near = Math.max(7, 0.55 * look.letters)
-    this.#words = [
+    const { across, down } = look.rules
+    const places = (all: readonly Rule[], others: readonly Rule[]) =>
+      new Steps([...all.flatMap(({ from, to }) => [from, to]), ...others.map(({ at }) => at)])
+    this.#across = places(across, down)
+    this.#down = places(down, across)
+    this.#step = Math.max(4, look.letters)
+    const words = [
       ...look.lines.flatMap(({ cells }) => cells.flatMap(({ words }) => words)),
       ...look.sideways,
     ]
+    this.#words = Map.groupBy(
+      words.map((word, i) => [i, word] as const),
+      ([, word]) => Math.floor(middleY(word) / this.#step),
+    )
   }
 
   /**
@@ -47,48 +121,66 @@ export class Grid {
    * between two columns. The gap between the words is the border then.
    */
   at(x: number, y: number): Box | undefined {
-    const known = this.#points.get(x) ?? new Map<number, Box | undefined>()
-    this.#points.set(x, known)
-    if (!known.has(y)) known.set(y, this.#at(x, y))
-    return known.get(y)
+    return this.#find(x, y).box
   }
 
-  #at(x: number, y: number): Box | undefined {
+  #find(x: number, y: number): Found {
+    // All places between the same ends of lines are in one cell, unless words are its border.
+    const row = this.#down.at(y)
+    const known = this.#points.get(row) ?? new Map<number, Found>()
+    this.#points.set(row, known)
+    const column = this.#across.at(x)
+    const old = known.get(column)
+    if (old && !old.isCut) return old
+    const key = `${x} ${row}`
+    const cut = old && this.#cuts.get(key)
+    if (cut) return cut
+    const made = this.#at(x, y)
+    known.set(column, made)
+    if (made.isCut) this.#cuts.set(key, made)
+    return made
+  }
+
+  readonly #cuts = new Map<string, Found>()
+
+  readonly #columns = new Map<number, Sorted>()
+  readonly #rows = new Map<number, Sorted>()
+
+  #at(x: number, y: number): Found {
     const { across, down } = this.look.rules
-    const columns = down.filter(({ from, to }) => from <= y && to >= y)
-    const rows = this.#closed(
-      across.filter(({ from, to }) => from <= x && to >= x),
-      columns,
-      x,
-      y,
-    )
-    const tops = rows.filter(({ at }) => at <= y).sort((a, b) => b.at - a.at)
-    const bottoms = rows.filter(({ at }) => at > y).sort((a, b) => a.at - b.at)
-    const lefts = columns.filter(({ at }) => at <= x).sort((a, b) => b.at - a.at)
-    const rights = columns.filter(({ at }) => at > x).sort((a, b) => a.at - b.at)
+    const columns = crossing(this.#columns, down, y)
+    const open = crossing(this.#rows, across, x)
+    const closed = this.#closed(open.rules, columns.rules, x, y)
+    const rows = closed === open.rules ? open : sorted(closed)
+    let top = rows.back.findIndex(({ at }) => at <= y)
+    let bottom = rows.on.findIndex(({ at }) => at > y)
+    let left = columns.back.findIndex(({ at }) => at <= x)
+    let right = columns.on.findIndex(({ at }) => at > x)
     // Lines that end before the corner, such as the one under a word, are no side of a cell.
     for (let tries = 0; tries < 200; tries++) {
-      const [top, bottom, left, right] = [tops[0], bottoms[0], lefts[0], rights[0]]
-      if (!top || !bottom) return
+      const [a, b, c, d] = [rows.back[top], rows.on[bottom], columns.back[left], columns.on[right]]
+      if (!a || !b) return {}
       const reaches = ({ from, to }: Rule, start?: number, end?: number) =>
         (start === undefined || from <= start + this.near) &&
         (end === undefined || to >= end - this.near)
-      if (!reaches(top, left?.at, right?.at)) tops.shift()
-      else if (!reaches(bottom, left?.at, right?.at)) bottoms.shift()
-      else if (left && !reaches(left, top.at, bottom.at)) lefts.shift()
-      else if (right && !reaches(right, top.at, bottom.at)) rights.shift()
+      if (!reaches(a, c?.at, d?.at)) top++
+      else if (!reaches(b, c?.at, d?.at)) bottom++
+      else if (c && !reaches(c, a.at, b.at)) left++
+      else if (d && !reaches(d, a.at, b.at)) right++
       else {
-        if (!left && !right) return
+        if (!c && !d) return {}
         const box = {
-          left: left?.at ?? Math.max(top.from, bottom.from),
-          top: top.at,
-          right: right?.at ?? Math.min(top.to, bottom.to),
-          bottom: bottom.at,
+          left: c?.at ?? Math.max(a.from, b.from),
+          top: a.at,
+          right: d?.at ?? Math.min(a.to, b.to),
+          bottom: b.at,
         }
-        return this.known(left && right ? box : this.#cut(box, x))
+        return c && d
+          ? { box: this.known(box) }
+          : { box: this.known(this.#cut(box, x)), isCut: true }
       }
     }
-    return
+    return {}
   }
 
   /**
@@ -112,11 +204,11 @@ export class Grid {
 
   /** The space between two tables: the lines of the rows end on both sides of it. */
   #isGap(left: Rule, right: Rule, rows: readonly Rule[]) {
+    if (rows.length) return false
     const top = Math.max(left.from, right.from)
     const bottom = Math.min(left.to, right.to)
     const ends = this.look.rules.across.filter(({ at }) => at > top && at < bottom)
     return (
-      !rows.length &&
       ends.some(({ to }) => Math.abs(to - left.at) <= this.near) &&
       ends.some(({ from }) => Math.abs(from - right.at) <= this.near) &&
       !this.#inside({ left: left.at, right: right.at, top, bottom }).length
@@ -152,21 +244,35 @@ export class Grid {
   }
 
   #inside(box: Box) {
-    return this.#words.filter((word) => {
-      const [x, y] = [middleX(word), middleY(word)]
-      return x > box.left && x < box.right && y > box.top && y < box.bottom
-    })
+    const [first, last] = [Math.floor(box.top / this.#step), Math.floor(box.bottom / this.#step)]
+    const found: (readonly [index: number, word: Placed])[] = []
+    const add = (one: readonly [index: number, word: Placed]) => {
+      const [x, y] = [middleX(one[1]), middleY(one[1])]
+      if (x > box.left && x < box.right && y > box.top && y < box.bottom) found.push(one)
+    }
+    if (last - first > this.#words.size)
+      for (const words of this.#words.values()) words.forEach(add)
+    else for (let at = first; at <= last; at++) this.#words.get(at)?.forEach(add)
+    return found.sort(([a], [b]) => a - b).map(([, word]) => word)
+  }
+
+  /** The cell next to another one, at a place along the side between them. */
+  next(box: Box, side: Side, at: number) {
+    return this.#next(box, side, at).box
   }
 
   /** The next cell in a direction. Between two cells there can be a double line. */
-  next({ left, top, right, bottom }: Box, side: 'left' | 'right' | 'up' | 'down', at: number) {
+  #next({ left, top, right, bottom }: Box, side: Side, at: number): Found {
+    let isCut = false
     for (let step = 2; step <= this.near; step += 2) {
-      const box =
+      const found =
         side === 'left'
-          ? this.at(left - step, at)
+          ? this.#find(left - step, at)
           : side === 'right'
-            ? this.at(right + step, at)
-            : this.at(at, side === 'up' ? top - step : bottom + step)
+            ? this.#find(right + step, at)
+            : this.#find(at, side === 'up' ? top - step : bottom + step)
+      isCut ||= !!found.isCut
+      const { box } = found
       if (!box) continue
       const [size, gap] =
         side === 'left'
@@ -174,18 +280,40 @@ export class Grid {
           : side === 'right'
             ? [box.right - box.left, box.left - right]
             : [box.bottom - box.top, side === 'up' ? top - box.bottom : box.top - bottom]
-      if (size > this.near && gap > -2 && gap <= this.near) return box
+      if (size > this.near && gap > -2 && gap <= this.near) return { box, isCut }
     }
-    return
+    return { isCut }
   }
 
-  walk(from: Box, side: 'left' | 'right' | 'up' | 'down', at: number): readonly Box[] {
+  readonly #walks = {
+    left: new Map<Box, Map<number, readonly Box[]>>(),
+    right: new Map<Box, Map<number, readonly Box[]>>(),
+    up: new Map<Box, Map<number, readonly Box[]>>(),
+    down: new Map<Box, Map<number, readonly Box[]>>(),
+  }
+  walk(from: Box, side: Side, at: number): readonly Box[] {
+    const walks = this.#walks[side]
+    const place = (side === 'left' || side === 'right' ? this.#down : this.#across).at(at)
+    const known = walks.get(from)?.get(place)
+    if (known) return known
     const found: Box[] = []
     let last: Box | undefined = from
+    let isCut = false
     while (last && found.length < mostCells) {
-      last = this.next(last, side, at)
-      if (last) found.push(last)
+      const next = this.#next(last, side, at)
+      isCut ||= !!next.isCut
+      last = next.box
+      if (!last) break
+      found.push(last)
+      const rest = walks.get(last)?.get(place)
+      if (!rest) continue
+      found.push(...rest)
+      break
     }
+    if (found.length > mostCells) found.length = mostCells
+    // Where words are a border, each place can lead to other cells.
+    if (!isCut)
+      walks.set(from, (walks.get(from) ?? new Map<number, readonly Box[]>()).set(place, found))
     return found
   }
 
@@ -198,7 +326,7 @@ export class Grid {
   }
 
   lines(box: Box): readonly Line[] {
-    return linesOf(this.cell(box)?.words ?? [], [])
+    return lines(box, '', () => linesOf(this.cell(box)?.words ?? [], []))
   }
 
   /** Whether a cell has another background than another one. */
@@ -253,12 +381,14 @@ export class Grid {
 export const widthOf = ({ left, right }: Box) => right - left
 export const middleOf = ({ top, bottom }: Box) => (top + bottom) / 2
 
-export const columnOf = (grid: Grid, box: Box): readonly Box[] => {
-  const x = (box.left + box.right) / 2
-  return [...grid.walk(box, 'up', x).toReversed(), box, ...grid.walk(box, 'down', x)]
-}
+export const columnOf = (grid: Grid, box: Box): readonly Box[] =>
+  columns(box, '', () => {
+    const x = (box.left + box.right) / 2
+    return [...grid.walk(box, 'up', x).toReversed(), box, ...grid.walk(box, 'down', x)]
+  })
 
-export const rowOf = (grid: Grid, box: Box): readonly Box[] => {
-  const y = middleOf(box)
-  return [...grid.walk(box, 'left', y).toReversed(), box, ...grid.walk(box, 'right', y)]
-}
+export const rowOf = (grid: Grid, box: Box): readonly Box[] =>
+  rows(box, '', () => {
+    const y = middleOf(box)
+    return [...grid.walk(box, 'left', y).toReversed(), box, ...grid.walk(box, 'right', y)]
+  })

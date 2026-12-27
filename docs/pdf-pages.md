@@ -57,8 +57,9 @@ try {
 `notes` of a drawing are objects with a kind, a count and a box. Those of `text` are strings. They name
 fonts that were replaced, letters without a known character and parts that were skipped.
 
-- **Numbers in a table:** a line can hold several columns, and an empty cell has no word. Group the words
-  by `x`, not by counting them. Compare the sign and the decimal point with the drawing.
+- **Numbers in a table:** use [`readTables` or `npx purejsimage tables`](tables.md). It gives each value the names of its
+  row and column, also for merged cells. An empty cell has no word here. Compare the sign and the decimal point with the
+  drawing.
 - **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
   `hiddenText: true` for such a page. Empty `lines` mean that the area has no text to read. To
   read the picture, pass a function in `words`, or use `--words tesseract`.

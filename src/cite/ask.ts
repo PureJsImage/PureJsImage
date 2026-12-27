@@ -6,9 +6,11 @@ import { mostNames } from './check.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { words } from './cite.ts'
 import { strikeNote } from './crossed.ts'
-import { clear, Near, scoresOf } from './find.ts'
+import { decimalMarkAt } from './decimal-mark.ts'
+import type { Placed } from './direction.ts'
+import { clear, Near, scoresOf, termsOf, wantedTerms } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
-import type { Match } from './match.ts'
+import { type Match, plain } from './match.ts'
 import { mostRead } from './name-search.ts'
 import { isBesideRow } from './name-ties.ts'
 import { type Named, NamedPage, type NamedPlace, type OnPage } from './named-page.ts'
@@ -56,6 +58,30 @@ export function askedOf({ find, region, row, heading }: Names): Asked {
   if (region)
     throw invalidInput('Set "row" or "region", not both. "near" and "page" narrow a search.')
   return { row: namesIn(row, 'row'), heading: namesIn(heading, 'heading') }
+}
+
+/**
+ * How well the words of a page fit some names, before its tables are looked at: 3 for a name in one
+ * piece, 2 for all its words, 1 when short forms or parts of longer words are needed, 0 for less.
+ */
+export function wordsOn(words: readonly Placed[]) {
+  const all = words.map(({ text }) => text).join(' ')
+  const terms = [...new Set(termsOf(all))]
+  const letters = plain(all).replace(/\s/gu, '')
+  // "max." can stand for "maximum", and a file can store a word in parts.
+  const isLike = (term: string) =>
+    letters.includes(term) ||
+    (!/\d/u.test(term) &&
+      terms.some((word) =>
+        term.length < word.length ? word[0] === term[0] : word.length > 2 && term.startsWith(word),
+      ))
+  return (names: readonly string[]) => {
+    const short = names.map((name) => name.replace(/[([][^()[\]]*[)\]]/gu, ' '))
+    const wanted = short.flatMap(wantedTerms)
+    if (!wanted.every(isLike)) return 0
+    if (!wanted.every((term) => terms.includes(term))) return 1
+    return short.every((name) => letters.includes(plain(name).replace(/\s/gu, ''))) ? 3 : 2
+  }
 }
 
 export interface Searched {
@@ -346,9 +372,15 @@ const sharedBy = (a: Area, b: Area) =>
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
 /** The cell of a page that answers the question of a citation, at the place that it names. */
-export async function namedAt(paper: Paper, page: number, names: Names, area: Area) {
+export async function namedAt(
+  paper: Paper,
+  page: number,
+  names: Names,
+  area: Area,
+  known?: NamedPage,
+) {
   const asked = askedOf(names)
-  const one = await NamedPage.open(paper, page)
+  const one = known ?? (await NamedPage.open(paper, page))
   const { both, other } = await one.find(asked)
   let best: { readonly place: NamedPlace; readonly shared: number } | undefined
   for (const cell of [...both, ...other]) {
@@ -390,8 +422,17 @@ export async function citationOf(
     platform,
   )
   const { words } = await paper.text(page)
+  const { match } = place
   const read =
-    !strikeNote(own) && place.match && printed(place.match.text, place.match, words, cited.regions)
+    !strikeNote(own) &&
+    match &&
+    printed(
+      match.text,
+      match,
+      words,
+      cited.regions,
+      await decimalMarkAt(paper, page, cited.regions[0], match.text),
+    )
   return {
     ...cited,
     ...(read && 'value' in read ? { value: read.value } : {}),

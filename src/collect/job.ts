@@ -3,7 +3,7 @@ import { ImageError, invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { isRecord } from '../json-value.ts'
 import { choices } from '../picture.ts'
-import type { Ask, Job } from './types.ts'
+import type { Ask, Job, LimitInRow } from './types.ts'
 import { stepsBetween } from './units.ts'
 
 const questionFields = [
@@ -24,6 +24,12 @@ const mostAsks = 20
 /** These are also names of files. */
 const nameRule = /^[\p{L}\p{N}](?:[\p{L}\p{N} _-]{0,58}[\p{L}\p{N}_-])?$/u
 
+/** Names of the heading over the limit, from the wide one down. */
+export interface Beside {
+  readonly heading: readonly string[]
+}
+export type Bound = number | string | Beside
+
 export interface CheckedAsk {
   readonly options: Omit<Ask, 'each'>
   readonly each: string | undefined
@@ -33,8 +39,8 @@ export interface CheckedValue {
   readonly name: string
   readonly asks: readonly CheckedAsk[]
   readonly unit: string | undefined
-  readonly min: number | string | undefined
-  readonly max: number | string | undefined
+  readonly min: Bound | undefined
+  readonly max: Bound | undefined
 }
 export interface CheckedJob {
   /** The job as plain JSON, as it was given. */
@@ -59,11 +65,28 @@ function text(value: unknown, field: string, example: string) {
   return value.trim()
 }
 
-function bound(value: unknown, field: 'min' | 'max', own: string, names: readonly string[]) {
+const isLimit = (value: unknown): value is LimitInRow =>
+  isRecord(value) &&
+  (typeof value.heading === 'string' ||
+    (Array.isArray(value.heading) && value.heading.every((one) => typeof one === 'string')))
+
+async function bound(
+  value: unknown,
+  field: 'min' | 'max',
+  own: string,
+  names: readonly string[],
+): Promise<Bound | undefined> {
   if (value === undefined) return
   if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (isLimit(value)) {
+    checkKeys(value, ['heading'], `field of "${field}"`)
+    // The question checks these names as those of any other heading.
+    return { heading: (await questionOf({ heading: value.heading })).named?.heading ?? [] }
+  }
   if (typeof value !== 'string')
-    throw invalidInput(`Set "${field}" to a number or to the name of another value.`)
+    throw invalidInput(
+      `Set "${field}" to a number, to the name of another value, or to { "heading": "Limit" } for the limit in the same row.`,
+    )
   const others = names.filter((name) => name !== own)
   if (!others.includes(value))
     throw invalidInput(
@@ -76,7 +99,7 @@ const isAsk = (value: Readonly<Record<string, unknown>>): value is CheckedAsk['o
   Object.keys(value).every((key) => questionFields.some((field) => field === key))
 
 const eachOf = (value: unknown) =>
-  text(value, 'each', '"row", or the heading over the names of the rows')
+  text(value, 'each', '"value", "row", or the heading over the names of the rows')
 
 async function askOf(given: unknown, every: string | undefined): Promise<CheckedAsk> {
   if (!isRecord(given)) throw invalidInput('Write a question such as { "row": "Output power" }.')
@@ -95,12 +118,20 @@ async function askOf(given: unknown, every: string | undefined): Promise<Checked
       )
     if (value.object !== undefined)
       throw invalidInput('"each": "object" takes every object. Leave out "object".')
+  } else if (each === 'value') {
+    if (row === undefined && heading === undefined)
+      throw invalidInput('"each": "value" takes every value with these names. Set "row".')
+    const wrong = questionFields.find(
+      (key) => !['row', 'heading', 'page'].includes(key) && value[key] !== undefined,
+    )
+    if (wrong)
+      throw invalidInput(`"each": "value" takes "row", "heading" and "page". Leave out "${wrong}".`)
   } else if (each !== undefined) {
     if (heading === undefined)
       throw invalidInput('"each" takes every row below a heading. Set "heading".')
     if (row !== undefined)
       throw invalidInput(
-        '"each" takes every row. Leave out "row", and set "each" to the heading over the names of the rows.',
+        '"each" takes every row. Leave out "row", and set "each" to the heading over the names of the rows. For every value of one row, set "each" to "value".',
       )
   }
   return { options: value, each, question: await questionOf(value) }
@@ -112,7 +143,7 @@ async function checkedValue(name: string, value: unknown, names: readonly string
   const { ask, each: every, unit: unitOf, min: least, max: most, ...own } = value
   const each = eachOf(every)
   const unit = text(unitOf, 'unit', '"W"')
-  const [min, max] = [bound(least, 'min', name, names), bound(most, 'max', name, names)]
+  const [min, max] = [await bound(least, 'min', name, names), await bound(most, 'max', name, names)]
   if ((min ?? max) !== undefined && unit === undefined)
     throw invalidInput('Set "unit" for a comparison, such as "W", or "1" for a plain number.')
   if (typeof min === 'number' && typeof max === 'number' && min > max)
@@ -129,6 +160,13 @@ async function checkedValue(name: string, value: unknown, names: readonly string
       Array.isArray(ask)
         ? await named(`question ${i + 1}`, () => askOf(one, each))
         : await askOf(one, each),
+    )
+  if (
+    [min, max].some((one) => typeof one === 'object') &&
+    asks.some(({ each }) => each !== 'value')
+  )
+    throw invalidInput(
+      'A limit such as { "heading": "Limit" } is in the row of each value. Set "each" to "value".',
     )
   return { name, asks, unit, min, max }
 }

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'esbuild'
+import { powerReport } from '../tests/helpers/merged-table.ts'
 import { type GuideProgram, guideCommands, guidePrograms } from './package-guides.ts'
 
 // The guides name these files.
@@ -88,6 +89,7 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
     await mkdir(directory, { recursive: true })
     await writeFile(join(directory, 'package.json'), '{ "type": "module" }\n')
     for (const [name, source] of Object.entries(samples)) await cp(source, join(directory, name))
+    await writeFile(join(directory, 'power-report.pdf'), powerReport())
     for (const program of guidePrograms(guide, markdown)) {
       await runProgram(directory, program)
       examples++
@@ -95,7 +97,9 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
     for (const args of guideCommands(markdown)) {
       const command = join(consumerDirectory, 'node_modules/.bin/purejsimage')
       const printed = execFileSync(command, args, { cwd: directory, encoding: 'utf8' })
-      assert.equal(typeof JSON.parse(printed), 'object', args.join(' '))
+      // `tables` prints lines for a reader, unless it writes a file.
+      if (args[0] === 'tables' && !args.includes('--output')) assert.match(printed, /^Page \d/u)
+      else assert.equal(typeof JSON.parse(printed), 'object', args.join(' '))
       examples++
     }
   }

@@ -2,6 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { isUnit, units } from '../pdf-pages/units.ts'
 import { quoted } from './choose.ts'
 import { type Again, compareValues } from './compare-value.ts'
+import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { marks } from './number-marks.ts'
 import { decimal } from './number-words.ts'
@@ -13,6 +14,8 @@ import type { CitedRegion, CitedValue, CitedWords } from './types.ts'
 export type Printed = { readonly value: CitedWords } | { readonly why: string } | undefined
 
 const start = 'No number is given: '
+/** The note about a text that is no clear number. */
+export const noNumber = (text: string, why: string) => `${start}${quoted(text)} ${why}.`
 export const isNoNumber = (note: string) => note.startsWith(start)
 
 export { isUnit }
@@ -38,8 +41,21 @@ function isNumeric(text: string) {
 const factor =
   /[×x*]\s*10|\b10\s*[\^⁻⁰-⁹²³]|\b(?:thousands?|millions?|billions?)\b|(?<![\d,.])[’']?000s?\b/iu
 
-/** The digits as JavaScript reads them, or why they are not clear. */
-function digitsOf(text: string): { readonly digits: string } | { readonly why: string } {
+const marked = {
+  '.': /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)?(?:\.\d+)?$/u,
+  ',': /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:\.\d{3})+)?(?:,\d+)?$/u,
+}
+
+/**
+ * The digits as JavaScript reads them, or why they are not clear. `mark` is the decimal mark when
+ * other numbers of the table or the page show it.
+ */
+export function digitsOf(
+  text: string,
+  mark?: DecimalMark,
+): { readonly digits: string } | { readonly why: string } {
+  if (mark && marked[mark].test(text))
+    return { digits: text.replaceAll(mark === '.' ? ',' : '.', '').replace(',', '.') }
   const isGrouped = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u.test(text)
   // The dot of 1.234 can separate thousands. The dots of 0.385 and of 1234.567 cannot.
   if (/^[1-9]\d{0,2}\.\d{3}$/u.test(text))
@@ -89,15 +105,35 @@ function withoutBracket(text: string, words: readonly Word[], first: number | un
 /** Read the words of a match as a number. What can have two meanings has none. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes, mark }: Match,
+  match: Match,
   words: readonly Word[],
   regions: readonly (Area & Pick<CitedRegion, 'role'>)[],
+  decimalMark?: DecimalMark,
+): Printed {
+  const textsOf = (role: CitedRegion['role']) =>
+    regions.flatMap((part) =>
+      part.role === role
+        ? wordsIn(words, part)
+            .map(({ text }) => text)
+            .join(' ')
+        : [],
+    )
+  return numberIn(find, match, words, textsOf, decimalMark)
+}
+
+/** The same when the texts of the headings and of the title are known. */
+export function numberIn(
+  find: string,
+  { text, likeness, raised, apart, words: indexes, mark }: Match,
+  words: readonly Word[],
+  textsOf: (role: 'heading' | 'title') => readonly string[],
+  decimalMark?: DecimalMark,
 ): Printed {
   const first = words[indexes[0] ?? -1]
   mark ??= first && marks.get(first)
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
-  const no = (why: string) => ({ why: `${start}${quoted(text)} ${why}.` })
+  const no = (why: string) => ({ why: noNumber(text, why) })
   if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
   if (raised !== undefined || apart !== undefined) return no('has another mark beside it')
@@ -109,21 +145,13 @@ export function printed(
     return no('is not one plain number')
   const before = beside(words, indexes[0], -1)
   if (sign && /\d$/u.test(before)) return no('can be the end of a range')
-  const read = digitsOf(amount)
+  const read = digitsOf(amount, decimalMark)
   if ('why' in read) return no(read.why)
   const { digits } = read
   if (digits.replace('.', '').replace(/^0+/u, '').length > 15) return no('has too many digits')
   const value = Number(`${sign || inner}${digits}${power}`)
   if (!Number.isFinite(value) || (value === 0 && /[1-9]/u.test(digits)))
     return no('is outside the range of JavaScript numbers')
-  const textsOf = (role: CitedRegion['role']) =>
-    regions.flatMap((part) =>
-      part.role === role
-        ? wordsIn(words, part)
-            .map(({ text }) => text)
-            .join(' ')
-        : [],
-    )
   const headings = textsOf('heading')
   const times = [...headings, ...textsOf('title')].find((text) => factor.test(text))
   if (times !== undefined)

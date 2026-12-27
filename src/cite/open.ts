@@ -8,6 +8,7 @@ import { checkPicture, type Known, openPaper, pictureFields } from './cite.ts'
 import { aboutFile, compare } from './compare.ts'
 import { withNumber } from './compare-value.ts'
 import { strikeNote } from './crossed.ts'
+import { decimalMarkAt } from './decimal-mark.ts'
 import { placeAt } from './find.ts'
 import { type Host, identify, type OpenedFile, openFile } from './host.ts'
 import type { Match } from './match.ts'
@@ -214,7 +215,13 @@ async function reopenPage(
   const strike = strikeNote(now.notes)
   const number =
     !strike && match && asked !== undefined
-      ? printed(find ?? match.text, match, words, own)
+      ? printed(
+          find ?? match.text,
+          match,
+          words,
+          own,
+          await decimalMarkAt(paper, page, now.regions[0], match.text),
+        )
       : undefined
   const notes = [
     ...now.notes,

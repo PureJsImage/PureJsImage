@@ -1,7 +1,9 @@
+import type { PdfPages } from '../pdf-pages/index.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { browserInput } from '../view/browser-input.ts'
 import { citeWith } from './cite.ts'
+import type { TablesAnswer, TablesOptions } from './table-types.ts'
 import type {
   Citation,
   CiteAnswer,
@@ -11,6 +13,7 @@ import type {
 } from './types.ts'
 
 export { checkCitation } from './check.ts'
+export type * from './table-types.ts'
 export type * from './types.ts'
 
 export interface OpenCitationOptions extends PictureOptions {
@@ -34,4 +37,16 @@ export async function openCitation(
 ): Promise<ReopenedCitation> {
   const { reopenWith } = await import('./open.ts')
   return reopenWith(citation, browserInput(file), options)
+}
+
+/**
+ * Read all tables of a PDF. Every value has the names of its row and its column, its place and its
+ * doubts. A PDF from `openPdfPages` is not read again.
+ */
+export async function readTables(
+  file: ImageInput | URL | PdfPages,
+  options: TablesOptions = {},
+): Promise<TablesAnswer> {
+  const { readTablesWith } = await import('./tables.ts')
+  return readTablesWith(file, browserInput, options)
 }

@@ -59,12 +59,16 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | Field | Meaning |
 | --- | --- |
 | `ask` | Several questions for one value, when laboratories use other names. The first one with a `yes` counts. The table says which |
-| `each` | One line for each row of a table. Set it to the heading over the names of the rows, such as `"Fan"` |
+| `each` | One line for each row of a table. Set it to the heading over the names of the rows, such as `"Fan"`. `"value"` gives one line for each value |
 | `unit` | The unit in the table. `812 mW` becomes `0.812` for `"W"`. `"1"` is a number without a unit |
-| `min`, `max` | A number, or the name of another value. They need `unit` |
+| `min`, `max` | A number, the name of another value, or a heading of the same row. They need `unit` |
 
 - `each: "row"` is for a table whose names have no heading. `each: "object"` gives a line for each object that a
   [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
+- `each: "value"` takes every value of a row or a column, such as three units under three loads. Give `row`, `heading` or both. The
+  limit can stand in the same row, also as one merged cell for several rows:
+  `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with
+  [`tables`](tables.md) first.
 - When one name stands over several rows, the second name is added: `Weight (kg) > No load`. When a name stands several times in a
   table, the group above it is added: `Fan B, 30 cm > High`.
 - Each question in `ask` can have its own `each`, when laboratories name the first column in different ways. An `each` beside

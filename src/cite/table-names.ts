@@ -1,8 +1,8 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
-import { type Cell, cellOf, hasNumber, type Line, sameLine } from './cells.ts'
-import { holds } from './columns.ts'
+import { type Cell, cellOf, hasNumber, holds, type Line, sameLine } from './cells.ts'
 import { namesIn } from './labels.ts'
+import { remembered } from './once.ts'
 import type { Table } from './rows.ts'
 import type { Look } from './table.ts'
 import { boxOf } from './zone.ts'
@@ -10,8 +10,8 @@ import { boxOf } from './zone.ts'
 const mostName = 20
 
 /** The cells of the row, with the further lines of a cell that runs over several lines. */
-export function rowOf(table: Table, place: Area, body: number): readonly Cell[] {
-  const { lines, at, look, columns, numeric } = table
+export function rowOf(table: Table, at: number, place: Area, body: number): readonly Cell[] {
+  const { lines, look, columns, numeric } = table
   const own = lines[at]
   if (!own) return []
   const { top, bottom } = boxOf(look.rules, place)
@@ -31,24 +31,43 @@ export function rowOf(table: Table, place: Area, body: number): readonly Cell[] 
     if (several) [first, last] = [at, at]
   }
   const parts: Cell[] = []
+  const inside = Map.groupBy(
+    lines.slice(first, last + 1).flatMap(({ cells }) => cells),
+    (cell) => table.columnAt(middleX(cell)),
+  )
   for (const column of columns.keys()) {
-    const cells = lines
-      .slice(first, last + 1)
-      .flatMap(({ cells }) => cells.filter((cell) => table.columnAt(middleX(cell)) === column))
+    const cells = inside.get(column) ?? []
     if (numeric.size && !numeric.has(column) && first === last) continue
     if (cells.length) parts.push(cellOf(cells.flatMap(({ words }) => words)))
   }
   return parts
 }
 
+const firsts = remembered<Table, number>()
+const phrases = remembered<Table, boolean>()
+
+/** Whether the phrases of a column differ in their numbers only, as in "About 1500 sheets". */
+function holdsPhrases(table: Table, column: number, body: number) {
+  const cells = table.lines.slice(body).flatMap((one) => table.cellIn(one, column) ?? [])
+  const starts = cells.map(({ text }) =>
+    text
+      .replace(/\d[\d.,]*/gu, '0')
+      .split(' ', 2)
+      .join(' '),
+  )
+  const usual = Math.max(...starts.map((text) => starts.filter((one) => one === text).length))
+  return cells.filter(hasNumber).length > 0.5 * cells.length && usual > 0.5 * cells.length
+}
+
 /** The cells on the left that name a row. */
 export function labelOf(
   table: Table,
+  at: number,
   row: readonly Cell[],
   place: Area,
   body: number,
 ): readonly Cell[] {
-  const { lines, at, numeric, columns } = table
+  const { lines, numeric, columns } = table
   const own = table.columnAt(middleX(place))
   const line = lines[at]
   if (!line || own <= 0) return []
@@ -65,22 +84,12 @@ export function labelOf(
     const own = name ? cellOf([...name.words, ...near.words]) : near
     return group && /\p{L}:$/u.test(group.text) ? [group, own] : [own]
   }
-  const used = columns.findIndex((_, column) =>
-    lines.slice(body).some((one) => table.cellIn(one, column)),
+  const used = firsts(table, body, () =>
+    columns.findIndex((_, column) => lines.slice(body).some((one) => table.cellIn(one, column))),
   )
   if (used === own) return []
-  /** Whether the phrases of a column differ in their numbers only, as in "About 1500 sheets". */
-  const isOfValues = (column: number) => {
-    const cells = lines.slice(body).flatMap((one) => table.cellIn(one, column) ?? [])
-    const starts = cells.map(({ text }) =>
-      text
-        .replace(/\d[\d.,]*/gu, '0')
-        .split(' ', 2)
-        .join(' '),
-    )
-    const usual = Math.max(...starts.map((text) => starts.filter((one) => one === text).length))
-    return cells.filter(hasNumber).length > 0.5 * cells.length && usual > 0.5 * cells.length
-  }
+  const isOfValues = (column: number) =>
+    phrases(table, `${column} ${body}`, () => holdsPhrases(table, column, body))
   if (!numeric.size) {
     return row
       .filter((cell, i) => {
@@ -107,7 +116,7 @@ export function labelOf(
     if (column > used && numeric.has(column)) {
       // A name of several rows leaves open which one is meant. A column of "Yes" and "No" tells it.
       const own = several ? table.cellIn(line, column) : undefined
-      const names = lines.slice(body).flatMap((one) => table.cellIn(one, column) ?? [])
+      const names = own ? lines.slice(body).flatMap((one) => table.cellIn(one, column) ?? []) : []
       if (own && names.some(({ text }) => /\p{L}{2}/u.test(text))) cells.push(own)
       break
     }
@@ -159,23 +168,33 @@ export function ledFrom(look: Look, cells: readonly Cell[], led: number): readon
 }
 
 /** Marks and long texts beside a value are no name of its row. */
-export const named = (label: readonly Cell[]) =>
+export const withoutMarks = (label: readonly Cell[]) =>
   label.filter(({ text, words }) => /[\p{L}\d]/u.test(text) && words.length <= mostName)
 
 const isWrapped = ({ words }: Cell) =>
   words.some((word) => middleY(word) > bottomOf(words[0] ?? word))
 
+const wraps = remembered<Table, ReadonlySet<Cell['words'][number]>>()
+
 /** The name of a group of rows that has a line of its own. */
-export function sectionOf(table: Table, label: readonly Cell[], body: number): Cell | undefined {
-  const { lines, at, numeric } = table
+export function sectionOf(
+  table: Table,
+  at: number,
+  label: readonly Cell[],
+  body: number,
+): Cell | undefined {
+  const { lines, numeric } = table
   const words = new Set(label.flatMap((cell) => cell.words))
   // A line of a name with several lines stands alone too.
   let wrapped: ReadonlySet<Cell['words'][number]> | undefined
   for (let i = at - 1; i >= body; i--) {
     const [only, ...others] = lines[i]?.cells ?? []
     if (!only || others.length || only.value) continue
-    wrapped ??= new Set(
-      namesIn(table, 0, body).flatMap(({ cell }) => (isWrapped(cell) ? cell.words : [])),
+    wrapped ??= wraps(
+      table,
+      body,
+      () =>
+        new Set(namesIn(table, 0, body).flatMap(({ cell }) => (isWrapped(cell) ? cell.words : []))),
     )
     const parts = wrapped
     if (only.words.some((word) => parts.has(word))) continue

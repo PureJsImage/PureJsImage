@@ -3,6 +3,7 @@ import { ImageError, invalidInput } from '../errors.ts'
 import { sourceOptions } from '../inspect/flags.ts'
 import { pdfCounts } from '../inspect/pdf-hint.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
+import type { PdfPages } from '../pdf-pages/index.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import { commandArguments, onceEach } from './arguments.ts'
 import type { CommandHost } from './host.ts'
@@ -52,6 +53,13 @@ export async function pageText<File>(
   host: CommandHost<File>,
   args: readonly string[],
   signal: AbortSignal,
+  /** One more note about the page, when the command line has a better command for it. */
+  hint?: (page: {
+    readonly pages: PdfPages
+    readonly page: number
+    readonly path: string
+    readonly words: number
+  }) => Promise<string | undefined>,
 ) {
   const { positionals, values, tokens } = commandArguments('text', args, {
     page: string,
@@ -88,6 +96,13 @@ export async function pageText<File>(
     )
     if (options.page === undefined && pageCount > 1)
       notes.push(`This is page 1 of ${pageCount}. Use --page 2 for the next one.`)
+    const more = await hint?.({
+      pages: paper,
+      page: number,
+      path,
+      words: result.lines.reduce((sum, line) => sum + line.length, 0),
+    })
+    if (more) notes.push(more)
     const text = result.lines
       .map((line) => line.map((word) => word[0]).join(' '))
       .join('\n')

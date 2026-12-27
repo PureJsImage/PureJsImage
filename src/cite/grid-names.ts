@@ -1,5 +1,6 @@
 import { type Cell, hasNumber, isCode, numberOf } from './cells.ts'
 import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
+import { remembered } from './once.ts'
 
 /** Names and values are short. A cell with more words describes something. */
 const mostWords = 8
@@ -14,6 +15,8 @@ const rowsOf = (grid: Grid, box: Box, heads: readonly Box[]) =>
 
 const textIn = (grid: Grid, box: Box) => grid.cell(box)?.text ?? ''
 
+const headings = remembered<Box, string>()
+
 /**
  * The cells of a row that belong to a place when the same headings come again, as in
  * "Channel | Frequency | Channel | Frequency". Then the table has several halves beside each other.
@@ -24,15 +27,17 @@ export function halfOf(grid: Grid, row: readonly Box[], at: number, heads: reado
   const lowest = Math.max(...heads.map(({ bottom }) => bottom))
   // A line through the shade behind the letters can part one heading in some of the columns.
   const texts = row.map((box) =>
-    grid
-      .walk(box, 'up', (box.left + box.right) / 2)
-      .filter(
-        (one) => middleOf(one) < lowest && one.right - one.left < 1.5 * (box.right - box.left),
-      )
-      .map((one) => textIn(grid, one).toLowerCase())
-      .toReversed()
-      .join(' ')
-      .trim(),
+    headings(box, lowest, () =>
+      grid
+        .walk(box, 'up', (box.left + box.right) / 2)
+        .filter(
+          (one) => middleOf(one) < lowest && one.right - one.left < 1.5 * (box.right - box.left),
+        )
+        .map((one) => textIn(grid, one).toLowerCase())
+        .toReversed()
+        .join(' ')
+        .trim(),
+    ),
   )
   const size = texts.indexOf(texts[0] ?? '', 1)
   if (!texts[0] || size < 2 || row.length % size) return all
@@ -41,14 +46,16 @@ export function halfOf(grid: Grid, row: readonly Box[], at: number, heads: reado
   return { from, to: from + size }
 }
 
+const sections = remembered<Box, Box | undefined>()
+
 /** The first cell of a row when all others are empty. It names the rows below it. */
-export function sectionIn(grid: Grid, box: Box): Box | undefined {
-  const row = rowOf(grid, box)
-  const [name, ...others] = row
-  return name && others.length && grid.cell(name) && !others.some((one) => grid.cell(one))
-    ? name
-    : undefined
-}
+export const sectionIn = (grid: Grid, box: Box): Box | undefined =>
+  sections(box, '', () => {
+    const [name, ...others] = rowOf(grid, box)
+    return name && others.length && grid.cell(name) && !others.some((one) => grid.cell(one))
+      ? name
+      : undefined
+  })
 
 /** The cells of a column in the rows around a cell that have the same name above them. */
 function sectionAround(grid: Grid, own: Box, heads: readonly Box[]): readonly Box[] {
@@ -66,18 +73,25 @@ function sectionAround(grid: Grid, own: Box, heads: readonly Box[]): readonly Bo
 /** Rows on each side of a cell that show whether the numbers go on from one row to the next. */
 const nearRows = 6
 
+const rowNumbers = remembered<
+  Box,
+  { readonly count: number; readonly numbers: readonly number[] }
+>()
+
 /** Whether the numbers of all cells grow from left to right and from each row to the next one. */
 export function goesOnBelow(grid: Grid, own: Box, heads: readonly Box[]) {
   const column = rowsOf(grid, own, heads)
   const at = column.indexOf(own)
-  const rows = column
-    .slice(Math.max(0, at - nearRows), at + nearRows + 1)
-    .map((box) => rowOf(grid, box).flatMap((one) => grid.cell(one) ?? []))
-  const all = rows.flat()
-  const cells = all.filter(({ value }) => value)
-  if (rows.filter((row) => row.length > 2).length < 3 || cells.length < 0.9 * all.length)
-    return false
-  const numbers = cells.map(({ text }) => numberOf(text))
+  const near = column.slice(Math.max(0, at - nearRows), at + nearRows + 1).map((box) =>
+    rowNumbers(box, '', () => {
+      const cells = rowOf(grid, box).flatMap((one) => grid.cell(one) ?? [])
+      const values = cells.filter(({ value }) => value)
+      return { count: cells.length, numbers: values.map(({ text }) => numberOf(text)) }
+    }),
+  )
+  const numbers = near.flatMap((row) => row.numbers)
+  const count = near.reduce((sum, row) => sum + row.count, 0)
+  if (near.filter((row) => row.count > 2).length < 3 || numbers.length < 0.9 * count) return false
   const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
   // One number can be read wrong, which breaks two steps.
   return steps.filter((step) => step > 0).length >= Math.max(steps.length - 2, 0.9 * steps.length)
@@ -110,15 +124,17 @@ export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: read
   if (!first || !value) return
   if (!isWords(textsOf(name)) || !isWords(textsOf(first)) || !isNumbers(textsOf(value))) return
   // With headings the same ones come again, as in "Name | Price | Name | Price".
+  if (!heads.length) return name
+  const over = textOver(grid, heads, name)
+  return over && over === textOver(grid, heads, first) ? name : undefined
+}
+
+/** The text of the lowest heading over a cell of the table. */
+function textOver(grid: Grid, heads: readonly Box[], box: Box) {
   const [head] = heads.toReversed()
-  if (!head) return name
-  const x = (box: Box) => (box.left + box.right) / 2
-  const over = rowOf(grid, head)
-  const textOver = (box: Box) => {
-    const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
-    return found && grid.cell(found)?.text
-  }
-  return textOver(name) && textOver(name) === textOver(first) ? name : undefined
+  const x = (box.left + box.right) / 2
+  const found = head && rowOf(grid, head).find(({ left, right }) => x > left && x < right)
+  return found && grid.cell(found)?.text
 }
 
 /** Whether a cell is a name or a description, and no measured value. */
@@ -160,7 +176,16 @@ export function labelsOf(
   )
   // Numbers below the same wide heading as the value stand beside it and name nothing.
   const wide = heads.find((head) => head.right - head.left > own.right - own.left + grid.near)
-  const isBeside = (box: Box) => !!wide && box.left > wide.left - grid.near
+  const kindOver = (box: Box) => textOver(grid, heads, box)?.replace(/\d+/gu, '').trim()
+  const kind = kindOver(own)
+  // So do those below "Unit 1" and "Unit 2", or below the same heading, unless words stand between
+  // them: those name the second half of a table.
+  const isBeside = (box: Box) =>
+    (!!wide && box.left > wide.left - grid.near) ||
+    (!!kind &&
+      /\p{L}/u.test(kind) &&
+      kindOver(box) === kind &&
+      rest.slice(rest.indexOf(box) + 1).every((one) => !/\p{L}{2}/u.test(textIn(grid, one))))
   // The words of "50 | 32 | Keyboard" name the row, and not its number.
   const hasLetters = (box: Box) =>
     /^\P{N}*\p{L}{2}|^\d[\d.,]* ?(?:to|[-–]) ?[\d.,]+$/u.test(textIn(grid, box))
@@ -173,7 +198,9 @@ export function labelsOf(
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows.
     const isKey = same.length > 1 && fewer.length < same.length && cell.words.length <= mostWords
-    if (i > words && !isTall(last) && !isWords(cell) && !isKey && !isCode(cell)) break
+    // The name of a group needs the next cell, unless the names say already which row it is.
+    const isOpen = isTall(last) && same.length > 1
+    if (i > words && !isOpen && !isWords(cell) && !isKey && !isCode(cell)) break
     names.push(box)
     same = fewer
     last = box

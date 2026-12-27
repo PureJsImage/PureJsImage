@@ -10,11 +10,21 @@ const listed = (texts: readonly string[]) => {
 }
 const nameOf = (names: readonly string[]) => quoted(names.join(' > '))
 
+export const drawnOnly =
+  'This cell has no words, and something is drawn in it, such as a check mark. Look at the picture.'
+export const emptyCell = 'This cell is empty. The page has no words at this place.'
+export const noValue = (text: string) =>
+  `The cell says ${quoted(text)}, which can mean that it has no value.`
+
 /** Letters of a cell that is more than a value. */
 const longText = 60
 /** Marks and words that stand for no value. */
 const without =
   /^(?:[-\u2010-\u2015\u2212\u2026.*\u00b7_/\\ ]+|n\.?\s?[\\/]?\s?a\.?|n\.?\s?d\.?|nil|none|blank|tb[acd]|not (?:applicable|available|determined|tested|measured|specified))$/iu
+const overRows = 'This cell goes over '
+/** A merged cell. This is no doubt about a limit, which can hold for many rows. */
+export const isAboutRows = (note: string) => note.startsWith(overRows)
+
 export const saysNothing = (text: string) => without.test(text.trim())
 
 /** How the file names the row or the column, when these are not the words of the question. */
@@ -45,17 +55,13 @@ export function notesOfNames(
 ): readonly string[] {
   return [
     ...(empty
-      ? [
-          drawn
-            ? 'This cell has no words, and something is drawn in it, such as a check mark. Look at the picture.'
-            : 'This cell is empty. The page has no words at this place.',
-        ]
+      ? [drawn ? drawnOnly : emptyCell]
       : saysNothing(cell.text)
-        ? [`The cell says ${quoted(cell.text)}, which can mean that it has no value.`]
+        ? [noValue(cell.text)]
         : cell.text.length > longText
           ? ['This cell has a longer text, and a value can be any part of it.']
           : []),
-    ...(rows.length > 1 ? [`This cell goes over ${rows.length} rows: ${listed(rows)}.`] : []),
+    ...(rows.length > 1 ? [`${overRows}${rows.length} rows: ${listed(rows)}.`] : []),
     // The names of all these rows are said already.
     ...notesOfFit(
       rows.length > 1 && rows.some((text) => fitOf(asked.row, [text]).level === 3) ? [] : asked.row,

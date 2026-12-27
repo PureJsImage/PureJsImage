@@ -12,6 +12,9 @@ import { visibilityNote } from './visibility.ts'
 
 export const madeBy = `purejsimage ${measurementBuild.packageVersion}`
 
+export const notToSee =
+  'Nothing is to be seen at this place. Its words are stored in the file but do not show.'
+
 /** A part before its pixels are looked at. */
 export interface Part extends Area {
   readonly role: CitedRole
@@ -126,9 +129,7 @@ export async function citePage(
       ...notes,
       ...(strike ? [strike] : []),
       ...(long ? [`Only the first ${mostText} letters of the words of a part are kept.`] : []),
-      ...(pixels[0]?.empty && regions[0]?.text
-        ? ['Nothing is to be seen at this place. Its words are stored in the file but do not show.']
-        : []),
+      ...(pixels[0]?.empty && regions[0]?.text ? [notToSee] : []),
       ...(pixels.every(({ check }) => check)
         ? []
         : ['The pixels of a part cannot be checked later. It is too large, or it does not draw.']),

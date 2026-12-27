@@ -77,7 +77,7 @@ and the one below it.
 
 - Words can have another order, and a unit can be missing. For a shorter name, such as `Max. power`, `notes`
   gives the full one.
-- One name is enough when the table has no other.
+- One name is enough if the table has no other.
 - Two cells that fit are `unclear`. Add `near` or `page`.
 - `no` says which name is there, and lists the others.
 - Empty cells, dashes and shared cells are named. A visible line through a word can make any PDF citation `unclear`.
@@ -93,7 +93,7 @@ place of the value does not depend on it.
 | New tables of these designs, after fixes | 720 | 707 | 0 | 8 | 5 |
 | Public reports, posters and maps, first try | 59 | 7 | 8 | 37 | 7 |
 
-These counts are from 0.31.0.
+The counts are from 0.31.0. For all cells, use [tables](tables.md).
 
 - A row with a name and a code gives both. Lists have no heading.
 - A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives the reasons.
@@ -101,7 +101,7 @@ These counts are from 0.31.0.
 ## The size of the picture
 
 `maxTokens` is a hard limit for the picture. The parts go on top of each other, at a size that a model can read:
-the title, the headings, the name of the row and the value. When they do not fit, other columns go first, then
+the title, the headings, the row name and the value. When they do not fit, other columns go first, then
 the title, the headings and the name. `picture.shows` says what is in it and what was left out.
 `tokens` is an estimate by the rule of the model in `for`, as in [`openView`](view.md).
 
@@ -190,9 +190,9 @@ headings again, and draws the parts again from the file that you pass.
 | `unclear` | Another file shows the same, or something cannot be confirmed, such as pixels that are only nearly the same |
 | `no` | Something else stands there now, or the page is gone |
 
-`reason` names each difference and `checks` has each comparison. `picture` and `notes` are made from the file and
-not copied from the JSON. The command ends with exit code 1 for `no` or an error and 2 for `unclear`, so a script
-can test all citations of a document.
+`reason` names each difference and `checks` has each comparison. `picture` and `notes` come from the file and
+not from the JSON. The command ends with exit code 1 for `no` or an error and 2 for `unclear`, so a script
+can test all citations.
 
 For a number, `value` is what this file gives now. A mean, a ratio and a number of a table may differ by one part
 in 10⁹. Everything else must be equal: a sample, the unit, the counts and the hash of the samples. Another number is `no`.

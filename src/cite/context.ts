@@ -6,7 +6,7 @@ import type { Part } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
 import { rulesOf } from './rules.ts'
-import { noteOf } from './support.ts'
+import { noOthers, noteOf } from './support.ts'
 import { type Look, type OtherName, type TableParts, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
 import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
@@ -36,7 +36,7 @@ export interface Context {
   /** The names of the row and the column, each on its own. */
   readonly names: readonly string[]
   /** The names of other rows and columns of the table. */
-  readonly others: readonly OtherName[]
+  readonly others: () => readonly OtherName[]
   /** In running text, a few words before and after the place. */
   readonly line: string
   readonly table: boolean
@@ -167,7 +167,7 @@ export class Surroundings {
         headings: [],
         around: '',
         names: [],
-        others: [],
+        others: noOthers,
         line: text
           .slice(Math.max(0, from - 4), to + 5)
           .map((word) => word.text)
