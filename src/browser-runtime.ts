@@ -14,7 +14,7 @@ class BrowserDeflateEncoder implements DeflateEncoder {
 
   constructor(onData: (chunk: Uint8Array) => Promise<void>) {
     if (typeof CompressionStream !== 'function') {
-      throw unsupportedOperation('This browser does not provide CompressionStream')
+      throw unsupportedOperation('Provide CompressionStream to write Deflate data.')
     }
     const stream = new CompressionStream('deflate')
     this.#writer = stream.writable.getWriter()
