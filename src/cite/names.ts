@@ -43,7 +43,7 @@ const marksOf = (text: string) =>
       .normalize('NFKC')
       .replace(/[\u2032\u2019]/gu, "'")
       .replace(/[\u2033"]/gu, "''")
-      .match(/[%#]|(?<=\p{L}'*)'(?!\p{L})/gu) ?? []
+      .match(/[%#]|(?<=\p{L})'+(?!\p{L})/gu) ?? []
   ).join('')
 
 /** The signs of a text: "-3 dB" is another row than "+3 dB", and "D+" another one than "D-". */

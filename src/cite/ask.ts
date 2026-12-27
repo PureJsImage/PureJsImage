@@ -220,14 +220,27 @@ function missing(asked: Asked, found: Searched): string {
     : `No table was found with ${all}.`
 }
 
-const notLooked = (left: number) =>
-  `${left} more ${left === 1 ? 'page has' : 'pages have'} these words and ${left === 1 ? 'was' : 'were'} not looked at. Set "page".`
+/** Where another cell with these names can stand. */
+function open({ left, halves }: Searched): readonly string[] {
+  const pages = halves.filter(({ found }) => found.more).map(({ page }) => page)
+  const said =
+    left === 1
+      ? '1 more page has these words and was'
+      : `${left} more pages have these words and were`
+  return [
+    ...(left ? [`${said} not looked at. Set "page".`] : []),
+    ...(pages.length
+      ? [`Very many cells on ${pagesOf(pages)} have these words, and not all of them were read.`]
+      : []),
+  ]
+}
 
 function notFound(asked: Asked, found: Searched): CiteAnswer {
-  const { pagesWithoutWords, pagesNotRead, left } = found
+  const { pagesWithoutWords, pagesNotRead } = found
+  const rest = open(found)
   return {
-    found: pagesNotRead.length || left ? 'unclear' : 'no',
-    reason: [missing(asked, found), ...(left ? [notLooked(left)] : []), ...gaps(found)].join(' '),
+    found: pagesNotRead.length || rest.length ? 'unclear' : 'no',
+    reason: [missing(asked, found), ...rest, ...gaps(found)].join(' '),
     overviewTokens: 0,
     citations: [],
     pagesWithoutWords,
@@ -418,15 +431,15 @@ export async function citeNamed(
       }
     : judge(asked, near, places, cells.length, grids)
   const compared = near === undefined ? cells.length : mostCompared
-  const open = [
-    ...(found.left ? [notLooked(found.left)] : []),
+  const rest = [
+    ...open(found),
     ...(cells.length > compared
       ? [`Only ${compared} of ${cells.length} cells were compared with "near". Set "page".`]
       : []),
   ]
   return {
-    found: open.length ? 'unclear' : answer.found,
-    reason: [answer.reason, ...open].join(' '),
+    found: rest.length ? 'unclear' : answer.found,
+    reason: [answer.reason, ...rest].join(' '),
     picture,
     overviewTokens: pageTokens(await paper.grid(best.place.page), options),
     citations: [withNotes(first, more), ...others],

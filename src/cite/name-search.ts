@@ -17,8 +17,8 @@ import { fitOf } from './names.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { isCaption } from './title.ts'
 
-/** Cells of one page whose names are read. */
-const mostRead = 600
+/** Cells whose names are read at once. Each one costs more on a page with many cells. */
+const mostRead = (cells: number) => Math.max(60, Math.min(300, Math.round(300_000 / cells)))
 
 export interface Cells {
   /** Cells with all names that were asked for. */
@@ -30,6 +30,8 @@ export interface Cells {
   readonly other: readonly Read[]
   /** Cells that are the name of the row or the heading. */
   readonly names: readonly Cell[]
+  /** Other cells of the page have the words too, and were not read. */
+  readonly more: boolean
 }
 
 /** Cells with a word of some names. Those with the most words come first, in one group. */
@@ -50,6 +52,7 @@ export class Tables {
   readonly #cells: readonly Cell[]
   readonly #grid: Grid
   readonly #known = new Map<Cell, TableParts | undefined>()
+  #more = false
   /** Cells with nothing beside them. */
   readonly #alone: ReadonlySet<Cell>
 
@@ -61,7 +64,10 @@ export class Tables {
   }
 
   #read(cells: readonly Cell[], asked: Asked): readonly Read[] {
-    return [...new Set(cells)].slice(0, mostRead).flatMap((cell) => {
+    const all = [...new Set(cells)]
+    const most = mostRead(this.#cells.length)
+    this.#more ||= all.length > most
+    return all.slice(0, most).flatMap((cell) => {
       const table = this.#tableOf(cell)
       if (!table) return []
       return [{ cell, table, ...compared(asked, table, this.#beside(cell, table)), empty: false }]
@@ -170,6 +176,7 @@ export class Tables {
   }
 
   find(asked: Asked): Cells {
+    this.#more = false
     const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
     const headNames = asked.heading.length ? anchorsOf(this.#cells, asked.heading) : []
     const whole = [
@@ -206,7 +213,7 @@ export class Tables {
       const names = { rowNames: rowNames.flat(), headNames: headNames.flat() }
       const crossed = crossings(this.look, { rows, headings, ...names }, asked)
       if (!both.length && !crossed.both.length)
-        return { both, rows, headings, other: crossed.other, names: whole }
+        return { both, rows, headings, other: crossed.other, names: whole, more: this.#more }
       // A wide heading can have an open place beside the value.
       const known = new Set(both.map(({ table }) => namesOf(table)))
       for (const one of crossed.both) {
@@ -222,6 +229,7 @@ export class Tables {
       headings: [],
       other: [],
       names: whole,
+      more: this.#more,
     }
   }
 }

@@ -36,8 +36,10 @@ export function isStruck(plane: Plane, words: readonly Placed[]) {
 
 /** Whether something is drawn in a cell without words, such as a check mark. */
 export function isDrawn(look: Look, cell: Area) {
-  const box = Grid.of(look).at(middleX(cell), middleY(cell))
-  const isCell = box && box.bottom - box.top < 12 * look.letters
+  const grid = Grid.of(look)
+  const box = grid.at(middleX(cell), middleY(cell))
+  // Several rows can stand between two lines. Then only the place itself is looked at.
+  const isCell = box && box.bottom - box.top < 12 * look.letters && !grid.cell(box)
   const inner = isCell
     ? { left: box.left + 4, right: box.right - 4, top: box.top + 4, bottom: box.bottom - 4 }
     : { left: cell.x, right: rightOf(cell), top: cell.y, bottom: bottomOf(cell) }

@@ -289,4 +289,14 @@ describe('the options', () => {
     const { regions, value } = (await cite(file, question)).citations[0] ?? {}
     expect(inBrowser.citations[0]).toMatchObject({ regions, value })
   })
+
+  it('says when not all cells with a name were read', async () => {
+    const cells = Array.from(
+      { length: 18 * 18 },
+      (_, i): Written => ['1', 40 + 28 * (i % 18), 760 - 38 * Math.floor(i / 18)],
+    )
+    const answer = await cite(sheet(cells), { row: '1' })
+    expect(answer.found).toBe('unclear')
+    expect(answer.reason).toContain('Very many cells on page 1 have these words')
+  })
 })

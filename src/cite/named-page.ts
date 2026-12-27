@@ -5,10 +5,10 @@ import { type Placed, placed } from './direction.ts'
 import { type Asked, closestOf, type Read } from './fits.ts'
 import { isDrawn, isStruck } from './ink.ts'
 import { type Match, Search } from './match.ts'
-import { type Cells, Tables } from './name-search.ts'
+import { Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
 import type { Paper } from './paper.ts'
-import { firstRow, noteOf } from './support.ts'
+import { firstRow, noteOf, otherName } from './support.ts'
 import type { Turn } from './turn.ts'
 
 /** A cell that was found by its names, on its page. */
@@ -19,9 +19,12 @@ export interface Named extends Read {
   readonly scale: number
 }
 
-export type OnPage = Record<Exclude<keyof Cells, 'names'>, readonly Named[]> & {
+type Found = 'both' | 'rows' | 'headings' | 'other'
+export type OnPage = Record<Found, readonly Named[]> & {
   /** Whether a cell of the page is the name of the row or the heading. */
   readonly hasName: boolean
+  /** Not all cells with the words were read. */
+  readonly more: boolean
 }
 
 /** A cell with everything that its citation needs. */
@@ -71,13 +74,8 @@ export class NamedPage {
   }
 
   async find(asked: Asked): Promise<OnPage> {
-    const all: Omit<Record<keyof OnPage, Named[]>, 'hasName'> = {
-      both: [],
-      rows: [],
-      headings: [],
-      other: [],
-    }
-    let hasName = false
+    const all: Record<Found, Named[]> = { both: [], rows: [], headings: [], other: [] }
+    let [hasName, more] = [false, false]
     for (const turn of new Set(this.#words.map((word) => word.turn))) {
       const first = this.#words.find((word) => word.turn === turn)
       if (!first) continue
@@ -86,8 +84,9 @@ export class NamedPage {
       for (const key of ['both', 'rows', 'headings', 'other'] as const)
         all[key].push(...found[key].map((one) => ({ ...one, page: this.#page, turn, scale })))
       hasName ||= found.names.length > 0
+      more ||= found.more
     }
-    return { ...all, both: closestOf(all.both), hasName }
+    return { ...all, both: closestOf(all.both), hasName, more }
   }
 
   /** The parts of the page around a cell, and what a reader must know about its names. */
@@ -121,9 +120,12 @@ export class NamedPage {
       struck: !empty && isStruck(tables.look.plane, cell.words),
       drawn: empty && isDrawn(tables.look, cell),
     }
-    // The question agrees with both names, so most doubts about them say nothing more.
+    // The question agrees with both names, so most doubts about them say nothing more. These two can
+    // mean that the names belong to another table.
     const isSure = named.row?.level === 3 && named.heading?.level === 3
-    const doubts = isSure ? table.doubts.filter((doubt) => doubt === firstRow) : table.doubts
+    const doubts = isSure
+      ? table.doubts.filter((doubt) => doubt === firstRow || doubt === otherName)
+      : table.doubts
     return {
       page: this.#page,
       named,

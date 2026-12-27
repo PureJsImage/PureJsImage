@@ -11,7 +11,7 @@ export const moreName = 'its name can have more words'
 const noLines = 'no lines are drawn around its cells'
 const moreWords = 'more words stand right above the headings'
 const secondName = 'the cell beside the name can name the row too'
-const otherName = 'other words stand between the name and the value'
+export const otherName = 'other words stand between the name and the value'
 const turnedWords = 'words that run up or down stand above the value'
 const noName = 'the words beside the value are not taken for its name'
 
