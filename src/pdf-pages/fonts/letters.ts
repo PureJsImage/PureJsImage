@@ -5,7 +5,7 @@ import type { PageFont, PageGlyph } from '../font.ts'
 import { Room } from '../path.ts'
 import { agrees, bits, boxAgrees, capital, digit, known, looksLikeSign, scales } from './looks.ts'
 import { family as plainName } from './metrics.ts'
-import { symbolText } from './names.ts'
+import { gid, symbolText } from './names.ts'
 import { alphabets, arial, type Family, families, highest, type Order, shifted } from './orders.ts'
 import type { Painter } from './procedure.ts'
 import type { Program } from './program.ts'
@@ -49,9 +49,12 @@ function outlines({ face, composite, mapping, used }: Inside, room: Room): Entri
     return shapes.get(id)
   }
   const entries = new Map<number, Entry>()
-  const add = (key: number, id = 0) => {
+  const add = (key: number, id = 0, original?: number) => {
     if (id && face && id < face.count)
-      entries.set(key, { numbers: id === key ? [id] : [id, key], shape: () => shape(id) })
+      entries.set(key, {
+        numbers: original !== undefined ? [id, key, original] : id === key ? [id] : [id, key],
+        shape: () => shape(id),
+      })
   }
   const last = Math.min(highest, face?.count ?? 0)
   if (!composite) {
@@ -62,8 +65,11 @@ function outlines({ face, composite, mapping, used }: Inside, room: Room): Entri
     for (let cid = 1; cid < highest; cid++)
       add(cid, (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0))
   else for (let i = 1; i < (face?.cids ? highest : last); i++) add(i, face?.cids ? face.cids[i] : i)
-  for (const { key, id } of used.values()) {
-    add(key, id)
+  for (const { key, id, name } of used.values()) {
+    // A subset can renumber both codes and glyphs but keep the old number in a name like g53.
+    // Test that order against the outlines too. A number alone says nothing about a letter.
+    const original = name && face?.names?.get(name) === id ? gid(name) : undefined
+    add(key, id, original)
     // The first glyph stands for codes without a letter. It is often empty.
     if (id === 0 && shape(0) === blank) entries.set(key, { numbers: [], shape: () => blank })
   }
