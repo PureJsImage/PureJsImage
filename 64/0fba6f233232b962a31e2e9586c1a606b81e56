@@ -1,0 +1,57 @@
+docs-astro/public/demo-data/app/SOURCES.md
+  s_d4ca00bc3d30aa::t_17d2e3a4e1b421 108-114
+docs-astro/public/demo-data/app/lamps/full-load.json
+  s_d4ca00bc3d30aa::t_ab9e5f85656819 1-80
+docs-astro/public/demo-data/app/lamps/lamps.json
+  s_d4ca00bc3d30aa::t_01700f851c3416 1-20
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/power.json
+  s_d4ca00bc3d30aa::t_738d5100dc78ae 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_34f808dc848e00 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/power.json
+  s_d4ca00bc3d30aa::t_77a5446a4567b9 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_a0d19de372c4fe 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/power.json
+  s_d4ca00bc3d30aa::t_f1f79373cc948f 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_3f293527749c89 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/power.json
+  s_d4ca00bc3d30aa::t_ec937fb5d0c3ec 1-71
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_e298c75cec0904 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-105.pdf/power.json
+  s_d4ca00bc3d30aa::t_7d0a4864df4be8 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/power.json
+  s_d4ca00bc3d30aa::t_1d0c85d98c633e 1-73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_ad72254aa5d997 1-74
+docs-astro/public/demo-data/app/lamps/result/report.html
+  s_d4ca00bc3d30aa::t_4d89dffcb1b7cb 1-62
+docs-astro/public/demo-data/app/lamps/result/table.csv
+  s_d4ca00bc3d30aa::t_aabad2be505b09 1-15
+docs-astro/src/data/lamp-answers.json
+  s_d4ca00bc3d30aa::t_4effdf2541ac9b 1-6
+scripts/lamp-run.ts
+  s_d4ca00bc3d30aa::t_9de9bea5b54a51 1-25
+scripts/lamp-samples.ts
+  s_d4ca00bc3d30aa::t_5670146535a1d5 1-184
+tests/lamp-guides.test.ts
+  s_d4ca00bc3d30aa::t_573a29e973b555 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "640fba6f233232b962a31e2e9586c1a606b81e56",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
