@@ -22,7 +22,7 @@ import { readRasterBigIntSample, readRasterSample } from '../samples.ts'
 import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { hdf5StringAttributeValue } from './hdf5-attributes.ts'
-import { integerMarkers, packingFor, text } from './hdf5-cf.ts'
+import { integerMarkers, packingFor, scalar, text } from './hdf5-cf.ts'
 import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
 import {
@@ -291,14 +291,23 @@ export const hdf5NumericArrays = async (
             options,
           )
           const type = hdf5SampleType(datatype)
-          const packing = packingFor(attrs, type, type)
-          missing = storedMissing(
-            fill ?? packing?.marker,
-            packing?.mask,
-            packing?.lower,
-            packing?.upper,
-          )
-          meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
+          if (type === 'int64' || type === 'uint64') {
+            wide ??= integerMarkers(attrs, type, undefined)
+            meaning = storedUnit(
+              text(attrs, 'units'),
+              scalar(attrs, 'scale_factor'),
+              scalar(attrs, 'add_offset'),
+            )
+          } else {
+            const packing = packingFor(attrs, type, type)
+            missing = storedMissing(
+              fill ?? packing?.marker,
+              packing?.mask,
+              packing?.lower,
+              packing?.upper,
+            )
+            meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
+          }
         } catch (error) {
           // Generic HDF5 arrays can use these names for unrelated attributes.
           if (
