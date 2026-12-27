@@ -43,23 +43,21 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
   const usual = heights[heights.length >> 1] ?? 0
   // The strokes of letters below each other can join, but none of them is as long as a word is high,
   // and there are gaps between them. The lines between small rows are short, and nearly touch.
-  const long = (rules: Rule[], shortest: number) =>
-    merged(rules)
-      .filter(({ from, to, longest, covered }) => {
-        const length = to - from
-        const isWhole = length > 3 * usual && covered > 0.8 * length
-        return length >= shortest && (isWhole || longest > 1.05 * usual)
-      })
-      .map(({ at, from, to }): Rule => ({ at, from, to }))
+  const isLong = ({ from, to, longest, covered }: Joined, shortest: number) => {
+    const length = to - from
+    const isWhole = length > 3 * usual && covered > 0.8 * length
+    return length >= shortest && (isWhole || longest > 1.05 * usual)
+  }
+  const plain = ({ at, from, to }: Rule): Rule => ({ at, from, to })
   // The feet and strokes of letters are no lines of a table. They stay inside of words.
   const inWord = inside(words)
   const across = scan(data, width, height, 1, width, least, leastPiece.across)
   const down = scan(data, height, width, width, 1, least, leastPiece.down)
-  const rows = long(
-    withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))),
-    leastAcross,
-  )
-  const columns = long(
+  const rows = merged(withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))))
+    .filter((rule) => isLong(rule, leastAcross))
+    .map(plain)
+  const joins = joiner(rows, 3 * usual)
+  const columns = merged(
     withoutSeams(
       down.filter(({ at, from, to }) => {
         if (inWord(at, at, from, to)) return false
@@ -69,9 +67,31 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
         return !(joined && inWord(at, at, from, middle) && inWord(at, at, middle, to))
       }),
     ),
-    leastDown,
   )
+    .filter((rule) => isLong(rule, leastDown) || joins(rule))
+    .map(plain)
   return { across: rows, down: behindWords(columns, rows, words) }
+}
+
+/**
+ * Whether a line between two columns goes from one line of the rows to the next. It can be short when
+ * the row has one line of words. Both lines go on at each side of it. A small frame has none in its
+ * middle.
+ */
+function joiner(across: readonly Rule[], mostHigh: number) {
+  const reach = 3
+  const beside = 8
+  const byPlace = Map.groupBy(across, ({ at }) => Math.round(at))
+  const isEnd = (x: number, y: number) =>
+    Array.from({ length: 2 * reach + 1 }, (_, i) => Math.round(y) + i - reach).some((place) =>
+      byPlace.get(place)?.some(({ from, to }) => from <= x - beside && to >= x + beside),
+    )
+  return ({ at, from, to, longest }: Joined) =>
+    to - from < mostHigh &&
+    longest >= leastPiece.down &&
+    longest > 0.8 * (to - from) &&
+    isEnd(at, from) &&
+    isEnd(at, to)
 }
 
 /**
@@ -198,10 +218,14 @@ function scan(
   return found.sort((a, b) => b.to - b.from - (a.to - a.from)).slice(0, mostRules)
 }
 
+interface Joined extends Rule {
+  /** The longest piece, and how much all pieces cover. */
+  readonly longest: number
+  readonly covered: number
+}
+
 /** The edges of one line become one, and pieces of a dashed line join. */
-function merged(
-  rules: Rule[],
-): readonly (Rule & { readonly longest: number; readonly covered: number })[] {
+function merged(rules: Rule[]): readonly Joined[] {
   rules.sort((a, b) => a.at - b.at || a.from - b.from)
   const kept: {
     at: number

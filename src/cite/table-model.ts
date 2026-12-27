@@ -19,7 +19,16 @@ import { isDrawn } from './ink.ts'
 import { areRows, isOneCell, joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
-import { besideHeading, noRow, ofFigure, otherRow, sameNames, someGroups } from './support.ts'
+import {
+  besideHeading,
+  noHeading,
+  noLines,
+  noRow,
+  ofFigure,
+  otherRow,
+  sameNames,
+  someGroups,
+} from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { isCaption, isFigure } from './title.ts'
 import { boxOf } from './zone.ts'
@@ -260,10 +269,11 @@ function itemsOf(look: Look): readonly Item[] {
     const headings = table.headings.filter((heading) => !isBullets(heading))
     return [{ cell, table: { ...table, headings }, empty: false as const }]
   })
-  const isLine = lineOfHeadings(reads.flatMap(({ table }) => table.headings))
+  const known = withoutRowsAsHeadings(reads)
+  const isLine = lineOfHeadings(known.flatMap(({ table }) => table.headings))
   const inside = withNextLines(
     look,
-    withGroups(reads.filter(({ table }) => table.label.length || !table.headings.some(isLine))),
+    withGroups(known.filter(({ table }) => table.label.length || !table.headings.some(isLine))),
   )
   // The names of two rows are two cells, although they can stand as close as the lines of one.
   const labels = new Map(
@@ -282,6 +292,36 @@ function itemsOf(look: Look): readonly Item[] {
       const words = box && grid.cell(box)?.words
       return { ...one, box: words && words.length <= one.cell.words.length ? box : undefined }
     })
+}
+
+/**
+ * Lines around a cell show its names. Without them the closest row of words above a value can look
+ * like headings, although the lines show that it is a row too. The headings of that row are the right
+ * ones then.
+ */
+function withoutRowsAsHeadings<T extends { readonly cell: Cell; readonly table: TableParts }>(
+  reads: readonly T[],
+): readonly T[] {
+  const hasLines = ({ table }: T) => !table.list && !table.doubts.includes(noLines)
+  const rows = new Map(
+    reads.flatMap((one) =>
+      hasLines(one) && one.table.label.length && one.table.headings.length
+        ? one.cell.words.map((word) => [word, one] as const)
+        : [],
+    ),
+  )
+  return reads.map((one) => {
+    if (hasLines(one)) return one
+    const [row] = one.table.headings
+      .flatMap((heading) => {
+        const [word] = heading.words
+        return (word && rows.get(word)) || []
+      })
+      .toSorted((a, b) => b.cell.y - a.cell.y)
+    if (!row) return one
+    const { headings, corner } = row.table
+    return { ...one, table: { ...one.table, headings, corner } }
+  })
 }
 
 const placeOf = (cells: readonly Cell[]) =>
@@ -393,6 +433,29 @@ function isDrawing(columns: readonly Column[], rows: number, filled: readonly Va
 const isBoxed = (grid: Grid, cells: readonly Cell[]) =>
   cells.length > 0 && cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
 
+/**
+ * Cells with the same lowest heading are one column when no row has two of them, although the wide
+ * headings above it were found for some rows only. Those of most rows come first.
+ */
+function sameColumns(groups: readonly Item[][]): readonly (readonly Item[])[] {
+  const byLowest = Map.groupBy(groups, ([one]) => keyOf(one?.table.headings.slice(-1) ?? []))
+  return [...byLowest.values()].flatMap((same) => {
+    const kept: Item[][] = []
+    for (const own of same.toSorted((a, b) => b.length - a.length)) {
+      const other = kept.find(
+        (one) =>
+          one.length * own.length < 10_000 &&
+          own.every((a) =>
+            one.every((b) => !sameLine(a.cell, b.cell) && isOver(spanX(a), spanX(b))),
+          ),
+      )
+      if (other) other.push(...own)
+      else kept.push([...own])
+    }
+    return kept
+  })
+}
+
 /** The columns of a table by their headings. Cells without one are in the column where they stand. */
 function columnsOf(grid: Grid, items: readonly Item[], striped: boolean): readonly Column[] {
   const columnOf = (heading: Names, own: readonly Item[]): Column => {
@@ -419,9 +482,9 @@ function columnsOf(grid: Grid, items: readonly Item[], striped: boolean): readon
     }
   }
   const named = Map.groupBy(items, ({ table }) => keyOf(table.headings))
-  const columns = [...named].flatMap(([key, own]) =>
-    key && own[0] ? [columnOf(own[0].table.headings, own)] : [],
-  )
+  const columns = sameColumns(
+    [...named].flatMap(([key, own]) => (key && own[0] ? [[...own]] : [])),
+  ).map((own) => columnOf(own[0]?.table.headings ?? [], own))
   const rest: Item[][] = []
   const more = new Map<Column, Item[]>()
   for (const item of named.get('') ?? []) {
@@ -813,18 +876,23 @@ function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
 
 /** A row without values has only its names. The columns of names of the other rows say which these are. */
 function withNameColumns(rows: readonly Row[]): readonly Row[] {
-  const cells = Map.groupBy(
-    rows.flatMap(({ values }) => values.filter(({ empty }) => !empty)),
-    ({ column }) => column,
-  )
-  const areNames = (column: number) => {
-    const own = cells.get(column) ?? []
-    return own.length > 3 && own.filter(({ isName }) => isName).length > 0.8 * own.length
+  /** Whether nearly all other rows have a name at the place of this value. */
+  const areNames = ({ cell, column }: Value) => {
+    const isName = rows.map(
+      ({ names, values }) =>
+        names.some((name) => shared(spanOf(name), spanOf(cell)) > 0) ||
+        values.some((one) => one.isName && one.column === column),
+    )
+    const names = isName.filter(Boolean).length
+    const others = rows.filter(
+      ({ values }, i) => !isName[i] && values.some((one) => !one.empty && one.column === column),
+    ).length
+    return names > 3 && names > 0.8 * (names + others)
   }
   return rows.map((row) => {
     const filled = row.values.filter(({ empty }) => !empty)
     const [only] = filled
-    if (!only || filled.length > 1 || only.isName || !row.names.length || !areNames(only.column))
+    if (!only || filled.length > 1 || only.isName || !row.names.length || !areNames(only))
       return row
     if (row.names.some((name) => rightOf(name) > only.cell.x)) return row
     const names = [...row.names, only.cell]
@@ -837,8 +905,52 @@ function withNameColumns(rows: readonly Row[]): readonly Row[] {
   })
 }
 
-function modelOf(look: Look, read: readonly Item[]): Model | undefined {
+/** A heading stands above its value. One that stands further down is a cell of another row. */
+function withHeadingsAbove(value: Value): Value {
+  const { cell, table } = value
+  const headings = table.headings.filter((heading) => middleY(heading) < middleY(cell))
+  if (headings.length === table.headings.length) return value
+  const doubt = headings.length ? besideHeading : noHeading
+  return { ...value, table: { ...table, headings, doubts: [...table.doubts, doubt] } }
+}
+
+/**
+ * "Cell | T2504 | T2506" below columns of numbers: the first code is a value of its column and no
+ * name of the second one, because the other rows have values there.
+ */
+function withoutValuesAsNames(items: readonly Item[]): readonly Item[] {
+  const names = new Set(
+    items.flatMap(({ table: { label } }) => label.flatMap(({ words }) => words)),
+  )
+  const columns = Map.groupBy(items, ({ table }) => keyOf(table.headings))
+  const values = new Set(
+    [...columns].flatMap(([key, own]) => {
+      const others = own.filter(({ cell }) => !allIn(cell, names))
+      const isOfValues =
+        others.length > 0.6 * own.length && others.filter(({ cell }) => cell.value).length > 2
+      return key && isOfValues ? own.flatMap(({ cell }) => cell.words) : []
+    }),
+  )
+  if (!values.size) return items
+  const without = items.map(({ table }) => table.label.filter((name) => !allIn(name, values)))
+  // Names that tell two rows apart stay.
+  const keyAt = (i: number) =>
+    [keyOf(items[i]?.table.headings ?? []), ...(without[i] ?? []).map(({ text }) => text)].join(
+      '\n',
+    )
+  const known = Map.groupBy(items.keys(), keyAt)
+  return items.map((item, i) => {
+    const label = without[i] ?? []
+    const isLess = label.length > 0 && label.length < item.table.label.length
+    return isLess && known.get(keyAt(i))?.length === 1
+      ? { ...item, table: { ...item.table, label } }
+      : item
+  })
+}
+
+function modelOf(look: Look, own: readonly Item[]): Model | undefined {
   const grid = Grid.of(look)
+  const read = withoutValuesAsNames(own)
   const striped = isStriped(grid, read)
   const all = striped ? withoutSeams(read) : read
   const wordsOf = (cells: readonly (Cell | undefined)[]) =>
@@ -852,17 +964,20 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   )
   const labels = wordsOf(all.flatMap(({ table }) => table.label))
   // The name of a row can stand as a heading over the name below it. It is no heading of values.
-  const overValues = wordsOf(
-    all.flatMap(({ table: { label, headings, corner } }) =>
-      label.length && headings.length ? [...headings, ...corner] : [],
-    ),
-  )
   const isLabel = ({ cell }: Item) => allIn(cell, labels)
+  const overValues = wordsOf(
+    all.flatMap((item) => {
+      const { label, headings, corner } = item.table
+      return label.length && headings.length && !isLabel(item) ? [...headings, ...corner] : []
+    }),
+  )
   const headCells = all.filter(({ cell }) => allIn(cell, heads) && !allIn(cell, labels))
   // A heading over an empty column is no heading of any cell. It stands beside the other ones.
   const isHead = (item: Item) =>
     // In the row of the headings, the first one can be taken for the name of the others.
-    (item.table.label.some((name) => allIn(name, item.cell.value ? overValues : heads)) &&
+    (item.table.label.some((name) =>
+      allIn(name, item.cell.value || item.table.headings.length ? overValues : heads),
+    ) &&
       // A number below a heading is a value, also when its row is taken for headings elsewhere.
       !(item.cell.value && item.table.headings.length)) ||
     (!isLabel(item) &&
@@ -902,7 +1017,15 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
     values.map((item) => {
       const { box } = item
       const own = columnOf.get(item)
-      const under = box ? columns.filter(({ at }) => at > box.left && at < box.right) : []
+      // A column whose heading stands further down has begun there. This cell is above it.
+      const under = box
+        ? columns.filter(
+            ({ at, heading }) =>
+              at > box.left &&
+              at < box.right &&
+              heading.every((name) => middleY(name) < middleY(item.cell)),
+          )
+        : []
       return [item, under.length > 1 ? under : own ? [own] : under]
     }),
   )
@@ -944,6 +1067,9 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
     }),
   )
 
+  /** Only the gaps between words show this column, so it is not certain that other cells go over it. */
+  const isGuess = ({ items }: Column) =>
+    items.length > 0 && items.every(({ table }) => table.doubts.includes(noLines))
   const made = lines.map((line): Row => {
     const own = rowNames.get(line) ?? []
     const covering = highs.filter(({ item, covers }) => covers(line) && !line.items.includes(item))
@@ -955,19 +1081,25 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
     const found = columns.flatMap((column, index): readonly Value[] => {
       const here = at(column)
       if (here.length)
-        return here.map((item) => {
+        return here.map((item): Value => {
           const isOwn = line.items.includes(item)
           const isOther = isOwn && !!own.length && !doAgree(item.table.label, own)
           const under = wide.get(item) ?? []
           const over = coveredBy.get(item) ?? []
           const sure = high.get(item)?.sure ?? true
-          return {
+          return withHeadingsAbove({
             cell: withoutColon(item.cell) ?? item.cell,
             table: {
               ...item.table,
               label: isOwn && item.table.label.length ? item.table.label : own,
               headings: under.length > 1 ? column.heading : item.table.headings,
-              doubts: isOther ? [...item.table.doubts, otherRow] : item.table.doubts,
+              doubts: [
+                ...item.table.doubts,
+                ...(isOther ? [otherRow] : []),
+                ...(under.length > 1 && isGuess(column) && !item.table.doubts.includes(noLines)
+                  ? [noLines]
+                  : []),
+              ],
             },
             empty: false,
             column: index,
@@ -977,7 +1109,7 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
             isName: isLabel(item),
             shared: !isOwn && !sure,
             between: between.has(item),
-          }
+          })
         })
       const beside = rivals.get(column)
       if (!beside || column.top > middleOf(line.span) || column.end < middleOf(line.span)) return []
