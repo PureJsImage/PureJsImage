@@ -1,0 +1,23 @@
+tests/collect.test.ts
+  s_29478b9e1fdf01::t_d6c580054d33e8 806,813,815
+docs/evidence.md
+  s_29478b9e1fdf01::t_d6c580054d33e8 92
+src/collect/file.ts
+  s_29478b9e1fdf01::t_822d5f024f02c7 513,516
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3be959495eabad39dbd14f57fb93180921eaf52",
+  "prompts": {},
+  "sessions": {
+    "s_29478b9e1fdf01": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b744-6f40-7c71-bb83-804cd89d7f37",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
