@@ -1,0 +1,65 @@
+benchmark/hdf5/generated-object-fixture.ts
+  s_d4ca00bc3d30aa::t_8bb54f1bc83266 1,56,59
+src/codecs/avif-metadata.ts
+  s_d4ca00bc3d30aa::t_8ba7255f02a9e4 1616-1622
+src/codecs/bmp-pixels.ts
+  s_d4ca00bc3d30aa::t_8123fbc677fe07 138,174-175
+src/codecs/bmp.ts
+  s_d4ca00bc3d30aa::t_577cfd51ad6aab 204-209
+src/codecs/gif-pixels.ts
+  s_d4ca00bc3d30aa::t_7c6973d8154207 13,39-41,85-86,144-146,166-167,261-262,279,281,284-285,291-293,295,310,313
+src/codecs/gif.ts
+  s_d4ca00bc3d30aa::t_239508d8eac117 15-30,52-53,95-103
+src/codecs/jpegxl-sequence.ts
+  s_d4ca00bc3d30aa::t_caaa46cb5891ea 175-177,195-196
+src/codecs/jpegxl-splines.ts
+  s_d4ca00bc3d30aa::t_4e7a987eb5b012 19-20
+src/geo/readers/netcdf4.ts
+  s_d4ca00bc3d30aa::t_b7fb578384cc8e 249
+src/scientific/formats/hdf5-dataset.ts
+  s_d4ca00bc3d30aa::t_b83e3898e45907 349-351,833-843,899,902,905-906
+src/scientific/formats/hdf5-raster.ts
+  s_d4ca00bc3d30aa::t_5a4a5dffb961d9 30-34,180
+src/scientific/formats/hdf5-reader.ts
+  s_d4ca00bc3d30aa::t_b31ab64a468196 9,12,25-30,53,72,116-117,123,127,160,179,187-188,192,194-196,204-208,218,273-284,308-309,331-338,345,348-349,353,360-361,363-365,370,373
+src/scientific/formats/netcdf4-cf.ts
+  s_d4ca00bc3d30aa::t_b8a58278517ca4 162,172,280,282-289
+src/scientific/readers/netcdf4-bridge.ts
+  s_d4ca00bc3d30aa::t_5cfe7789a724bb 20,169,171,173,292,370,381
+src/scientific/readers/netcdf4.ts
+  s_d4ca00bc3d30aa::t_d60dbc7017e5dc 56,62
+tests/avif.test.ts
+  s_d4ca00bc3d30aa::t_c97e4cfe2b75c7 651-663
+tests/bmp.test.ts
+  s_d4ca00bc3d30aa::t_185723d7f04976 299-301,304-308,310-311,315-355
+tests/fixtures/jpegxl/m8-sequence/spline.frames.json
+  s_d4ca00bc3d30aa::t_93f156dcdd7bac 6,8,15,17,24,26,33,35,42,44,51,53,60,62,69,71,78,80,87,89,96,98,105,107,114,116,123,125,132,134,141,143,150,152,159,161,168,170,177,179,186,195,197,204,206,213,215,222,224,231,233,240,242,249,251,258,260,267,269,276,278,285,287,294,296,303,305,312,314,321,323,330,332,339,341,348,350,357,359,366,368,375,377,384,386,393,395,402,404,411,413,420,422,429,431,438,440,447,449,456,458,465,467,474,476,483,485,492,494,501,503,510,512,519,521,528,530,537,539
+tests/fixtures/scientific-containers/README.md
+  s_d4ca00bc3d30aa::t_123293c53f0448 16
+tests/gif.test.ts
+  s_d4ca00bc3d30aa::t_f6059f0db28fca 2,4,165-196
+tests/hdf5-dataset-metadata.test.ts
+  s_d4ca00bc3d30aa::t_bc3af3ffa9ffd0 16,286
+tests/jpegxl-m8-sequence.test.ts
+  s_d4ca00bc3d30aa::t_cfaf155107a7be 115-132
+tests/jpegxl-m8-static.test.ts
+  s_d4ca00bc3d30aa::t_4ad50a3308a602 21
+tests/scientific-containers.test.ts
+  s_d4ca00bc3d30aa::t_55d8cec0e03618 156-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2bec4c65ccf35233975c48617d44e1101702dbbc",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
