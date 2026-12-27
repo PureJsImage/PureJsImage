@@ -102,15 +102,17 @@ Names follow the rules of [`cite`](cite.md#ask-by-names), so both give the same.
 
 ## What can go wrong
 
-| Made reports with known values | Cells |
-| --- | ---: |
-| Right and `sure` | 1,394 |
-| Right, with a note | 991 |
-| Wrong, with a note | 395 |
-| Wrong, without a note | 0 |
-| Missing | 79 |
+We made PDF files with known values and compared every cell.
 
-These are 60 reports with merged cells in many designs. Real files have more designs, so look at some pictures.
+| Cells | 60 reports with merged cells | 360 tables with lines or striped rows |
+| --- | ---: | ---: |
+| Right and `sure` | 1,394 | 7,815 |
+| Right, with a note | 991 | 2,152 |
+| Wrong, with a note | 395 | 8 |
+| Wrong, without a note | 0 | 0 |
+| Missing | 79 | 70 |
+
+We used the 60 reports to correct mistakes, and the 360 tables only for this count. Real files have more designs, and a wrong name without a note is still possible. So look at some pictures.
 
 - Tables without lines have more notes, and most of the wrong and missing values.
 - **The next page:** a table that goes on there is a table of its own. When it has no headings there, a note says so.
