@@ -1,0 +1,59 @@
+src/cite/ask.ts
+  s_ec681ad54a0593::t_5567f85ade3907 26,95-96,195,268-269
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_78391f25e60a3d 43-44,304,330,396
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_de9c352ae2583c 8-10,135-136,231-235,258-275
+src/cite/tables.ts
+  s_ec681ad54a0593::t_1004575d683bd1 38,230,236,257
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_3225ddc61f67d0 41-47,55,62,64,80-84,104,122
+src/cli/text.ts
+  s_d4ca00bc3d30aa::t_67dd3e65f0a8bb 142,149-150,164,252-254,258
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_53cdbc28639f87 292-295
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_ff9655abdc630f 47-48,66-68,72-78,114,118-123
+src/pdf-pages/doubts.ts
+  s_d4ca00bc3d30aa::t_3483052e4a6797 8,19-25,29-30,88,121,135
+src/pdf-pages/picture-cover.ts
+  s_d4ca00bc3d30aa::t_1bf112c0d637c4 1-59
+src/pdf-pages/picture-words.ts
+  s_d4ca00bc3d30aa::t_eceae967eb0c94 10,13,30,66-74,87-89,91,93-96,100,103-104,113,115-116,118,121,130,132-133
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_d3ec4df668c1f4 934-935
+src/pdf-pages/read-many.ts
+  s_d4ca00bc3d30aa::t_d1f53a12264d42 15,17,113-130,138
+src/pdf-pages/text.ts
+  s_d4ca00bc3d30aa::t_6c71782a850f1c 12,57,341,365,390-391,418-420,437
+src/pdf-pages/unread.ts
+  s_d4ca00bc3d30aa::t_061e99e61273cf 1-211
+src/pdf-pages/word-lines.ts
+  s_d4ca00bc3d30aa::t_592a297f079acf 4,92-119,122-123,134,150-163,190,207-208,210-216
+tests/stamped-scan.test.ts
+  s_d4ca00bc3d30aa::t_16424e8e99252e 1-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "03d08a93394094085c43dbce137eba22d3582780",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
