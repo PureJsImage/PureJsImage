@@ -79,13 +79,24 @@ function coordinate(axis: ScientificAxisDescriptor, index: number) {
 
 const numeric = (n: number | undefined) => (n !== undefined && Number.isFinite(n) ? n : null)
 
-/** Keep only the requested page of each list. The tile owns the rest of the spectra. */
+/** One line of the table for a place. A place without a ratio gives the reason. */
+const lineOf = ({ x, y, stage, ratio, netA, netB, reason }: RatioPlace) =>
+  [x, y, stage?.x, stage?.y, stage?.unit, ratio, netA, netB, reason && `"${reason}"`]
+    .map((value) => value ?? '')
+    .join(',')
+const head = 'column,row,stage x,stage y,stage unit,ratio,net A,net B,reason'
+
+/**
+ * Spectra and details stay for the requested part of each list. The table has all matches and all
+ * places without a ratio, in about 100 bytes each.
+ */
 export async function scanPlaces(
   dataset: ScientificDataset,
   request: PeakRatioRequest,
   { bounds, take, offset, spectra }: ReturnType<typeof placeQuestion>,
   maxWorkingBytes: number,
   options: AbortOptions,
+  withTable = true,
 ) {
   const axes = dataset.descriptor.axes
   const xAxis = axes.find((a) => a.id === 'x')
@@ -144,6 +155,7 @@ export async function scanPlaces(
   const rows: RatioPlace[] = [],
     invalid: RatioPlace[] = [],
     traces: Float64Array[] = []
+  const table = withTable ? [head] : undefined
   let matches = 0,
     missing = 0,
     visited = 0
@@ -177,7 +189,8 @@ export async function scanPlaces(
         }
         if (!reason && !(ratio > above && ratio < below)) continue
         const index = reason ? missing++ : matches++
-        if (index < offset || index - offset >= take) continue
+        const isShown = index >= offset && index - offset < take
+        if (!isShown && !table) continue
         const x = tile.x + (i % tile.width),
           y = tile.y + Math.floor(i / tile.width)
         const stage =
@@ -200,6 +213,8 @@ export async function scanPlaces(
           ratio: reason ? null : ratio,
           ...(reason ? { reason } : {}),
         }
+        table?.push(lineOf(place))
+        if (!isShown) continue
         if (reason) invalid.push(place)
         else {
           rows.push(place)
@@ -225,6 +240,7 @@ export async function scanPlaces(
     centers,
     traces,
     missingSamples,
+    ...(table ? { table: `${table.join('\r\n')}\r\n` } : {}),
     ...(more ? { nextOffset: offset + take } : {}),
   }
 }

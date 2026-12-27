@@ -39,6 +39,15 @@ it('counts strict bounds, pages the matches and checks the actual sums and plot'
     channels: { peakA: [1, 2], backgroundA: [0], peakB: [3], backgroundB: [2] },
     csv: 'shift (cm⁻¹),"1,0"\r\n500,2\r\n525,12\r\n575,22\r\n610,32\r\n',
   })
+  // One place has details here, and the table has all of them.
+  expect(places?.table?.split('\r\n')).toEqual([
+    'column,row,stage x,stage y,stage unit,ratio,net A,net B,reason',
+    expect.stringMatching(/^1,0,.*,3,30,10,$/u),
+    expect.stringMatching(/^2,0,.*,3,30,10,$/u),
+    expect.stringMatching(/^1,1,.*,3,30,10,$/u),
+    expect.stringMatching(/^2,1,.*,3,30,10,$/u),
+    '',
+  ])
   expect(places?.pictures[0]?.tokens).toBeLessThan(1000)
   expect(Array.from(places?.pictures[0]?.bytes.slice(0, 4) ?? [])).toEqual([137, 80, 78, 71])
   const first = citations[0]
@@ -110,6 +119,7 @@ it('keeps invalid places separate on a descending axis with Y first and one sele
     { x: 1, y: 6, ratio: 1 },
   ])
   expect(places?.answer).toEqual({ visited: 7, matches: 2, invalid: 5, other: 0 })
+  expect(places?.table?.match(/"\r\n/gu)).toHaveLength(5)
   expect(places?.invalid.map((p) => p.reason)).toEqual(
     ['Background A', 'Peak B', 'Peak B', 'Missing', 'saturation'].map((s) =>
       expect.stringContaining(s),
@@ -176,6 +186,7 @@ it('saves spectra for run and for a job and checks the CSV', async () => {
       new AbortController().signal,
     )
     const csv = await readFile(join(output, 'spectra.csv'), 'utf8')
+    expect(await readFile(join(output, 'places.csv'), 'utf8')).toMatch(/^column,row,/u)
     expect(csv).toContain('"1,0","2,0"')
     const job = join(dir, 'job')
     const result = await collectFolder([file], job, {

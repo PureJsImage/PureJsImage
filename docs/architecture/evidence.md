@@ -406,7 +406,8 @@ The goal was at most 1 wrong of 100. The five tasks reach it, and real filings d
   the whole process. None of the 1,000 did, but every new start would stop at the same file.
 - **Request 2** works with [one command](../measurement-raman.md#find-places-above-a-limit). Add `above` or `below` to a
   peak ratio in `run --request`, `cite` or a job with `"each":"place"`. The first 16 matches and 16 invalid places
-  have citations. Use `offset` and `take` for more. The CSV and the plots cover the matches on that page.
+  have citations. Use `offset` and `take` for more. The spectra and the plots cover the matches on that page, and `places.csv` has
+  every match and every invalid place.
   The two Raman tasks gave all three wood matches, all seven stage matches and all three gaps. NumPy agreed on
   the calculations at all 27,020 places in those maps and the full wood file, reading WDF bytes directly.
   On the 150 by 150 map, a cold Node.js process took 55 ms to read the file once in 1 MiB pieces, 612 ms to

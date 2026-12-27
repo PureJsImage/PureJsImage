@@ -22,11 +22,12 @@ Use the [wood map](/measurements/v1/wood.wdf), a new output folder and a version
 
 - `rows` gives the zero-based column and row, the stage position when available, and the calculation. For each peak, subtract the mean background times the number of peak channels from the sum. Divide `netA` by `netB`. The zero-based indices in `channels` refer to the file order.
 - `invalid` lists places with a missing or saturated sample in a window, a negative corrected A or a nonpositive corrected B. Each has a reason. They never count toward `answer.other`. Set `saturation` to the first count that clips on your detector. Otherwise the check uses the storage limits.
+- `result/places.csv` has every match and every invalid place with its position, ratio and corrected peaks.
 - `result/spectra.csv` has one column per match after the channel centers. Each match has a plot with the four windows marked. Each match and each invalid place has a JSON citation. To check one against the original, run `npx purejsimage cite result/place-74-46.json wood.wdf` after the 2.6 run.
 
-The totals cover the whole rectangle. The command returns up to 16 places from each list. Set `take` from 1 to 32 and use `nextOffset` as `offset` for the next run in a new folder. Each run reads the region again in tiles. A separate pass hashes the file for citations. Set `"spectra":false` for numbers and citations alone, including on maps with more than 65,536 channels.
+The totals and `places.csv` cover the whole rectangle. Details, plots and citations come for up to 16 places from each list. Set `take` from 1 to 32 and use `nextOffset` as `offset` for the next run in a new folder. Each run reads the region again in tiles. A separate pass hashes the file for citations. Set `"spectra":false` for numbers and citations alone, including on maps with more than 65,536 channels.
 
-In Node.js or a browser, pass the same request as `measure` to `cite(file, { measure })` from `purejsimage/cite`. Read `places.rows`, `places.invalid`, `places.csv` and `places.pictures` on the answer. The citations follow the matches first, then the invalid places. Use `openCitation(citation, { file })` to recalculate one. In a [folder job](evidence.md), set `"each":"place"` beside `measure` and use unit `"1"`.
+In Node.js or a browser, pass the same request as `measure` to `cite(file, { measure })` from `purejsimage/cite`. Read `places.rows`, `places.invalid`, `places.table`, `places.csv` and `places.pictures` on the answer. The citations follow the matches first, then the invalid places. Use `openCitation(citation, { file })` to recalculate one. In a [folder job](evidence.md), set `"each":"place"` beside `measure` and use unit `"1"`.
 
 For another map, run `npx purejsimage inspect FILE` and replace the example windows and limit. Use the units of the file. ENVI wavelengths can be in nm and EDS energies in keV. BCF map positions are offsets from the first pixel.
 

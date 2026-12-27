@@ -21,6 +21,7 @@ import type {
 type Scan = Awaited<ReturnType<typeof scanPlaces>>
 export interface RatioPlaces extends Omit<Scan, 'traces' | 'centers' | 'missingSamples'> {
   readonly warnings: readonly string[]
+  /** The spectra of `rows`, with a column for each. */
   readonly csv?: string
   /** Same order as rows. */
   readonly pictures: readonly CitedPicture[]
@@ -39,6 +40,7 @@ async function evidence(
   { signal, limits: given = {} }: PictureOptions,
   known?: Known,
   skipPlots = false,
+  isAgain = false,
 ) {
   const question = placeQuestion(asked)
   const spectra = question.spectra && !skipPlots
@@ -93,6 +95,7 @@ async function evidence(
         { ...question, spectra },
         budget.maxWorkingBytes,
         abort,
+        !isAgain,
       ),
     )
     initial.meter.snapshot()
@@ -250,6 +253,7 @@ export async function reopenRatio(
       options,
       { identity },
       !!known || !then.value,
+      true,
     )
     const place = scan.rows[0] ?? scan.invalid[0]
     if (!place) throw invalidInput('No ratio at this place.')
