@@ -70,6 +70,18 @@ describe('values of a table', () => {
     expect(said(await compare(alpha('45', '', 'Pass'), narrow))).toEqual([])
   })
 
+  it('finds the mark that moved between equal marks', async () => {
+    const marks = (...gamma: string[]): Sheet => {
+      const rows = [head, ['Alpha', 'X', 'X', ''], ['Beta', 'X', '', 'X'], ['Gamma', ...gamma]]
+      // Some programs store a table column by column.
+      return { lines: table([...rows, ['Delta', '', 'X', 'X']]).toSorted((a, b) => a[0] - b[0]) }
+    }
+    const { words } = await compare([marks('X', '', 'X')], [marks('', 'X', 'X')])
+    expect(words).toMatchObject([
+      { kind: 'cell', was: 'Gamma, Power (W)', near: 'Gamma, Limit (W)' },
+    ])
+  })
+
   it('takes no cell of another row for the heading', async () => {
     const rows = (power: string): Sheet => ({
       lines: table([head, ['Alpha', 'Pending', '30', 'Pass'], ['Beta', power, '25', 'Pass']]),

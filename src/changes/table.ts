@@ -61,7 +61,11 @@ const mostRows = 60
  * The heading over a cell: the top row of its table, and a second line of the heading below it. Gives
  * nothing when it is not sure, because a cell of another row would name the wrong thing.
  */
-export function headingOf(cell: Phrase, at: number, rows: readonly Row[]): string | undefined {
+export function headingOf(
+  cell: Phrase,
+  at: number,
+  rows: readonly Row[],
+): { readonly text: string; readonly first: Phrase } | undefined {
   const own = rows[at]
   const label = own?.cells[0]
   if (!own || !label) return
@@ -104,5 +108,5 @@ export function headingOf(cell: Phrase, at: number, rows: readonly Row[]): strin
     .some((row) =>
       row.cells.some((one) => besides(one.box, cell.box) > 0 && textOf(one.words) === text),
     )
-  return again ? undefined : words
+  return again ? undefined : { text: words, first: found }
 }

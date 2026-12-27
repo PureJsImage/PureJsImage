@@ -15,7 +15,7 @@ function namesOf(tokens: readonly Token[], lines: readonly Line[]) {
   // A column of running text has more words beside the changed ones.
   if (cell.words.length > tokens.length + 2 && phrases([first.line]).length < 3) return
   const row = cell !== label ? textOf(label.words) : ''
-  const heading = tokens.length < 4 ? headingOf(cell, at, rows) : undefined
+  const heading = tokens.length < 4 ? headingOf(cell, at, rows)?.text : undefined
   if (cells.length < 3 && !heading) return
   return { row, heading }
 }

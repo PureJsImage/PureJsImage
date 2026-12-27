@@ -1,6 +1,6 @@
 import { type Line, type Phrase, type Token, textOf, type Word } from './lines.ts'
 import { nearOf } from './near.ts'
-import { besides, type Row, rowsOf } from './table.ts'
+import { besides, headingOf, type Row, rowsOf } from './table.ts'
 
 /** The same words of a table in both files. */
 interface Moved {
@@ -19,6 +19,8 @@ interface Page {
   readonly rows: readonly Row[]
   readonly places: ReadonlyMap<Word, Place>
   readonly tokens: ReadonlyMap<Word, Token>
+  /** How often each text is a cell. */
+  readonly texts: ReadonlyMap<string, number>
 }
 
 function pageOf(lines: readonly Line[], tokens: readonly Token[]): Page {
@@ -31,12 +33,18 @@ function pageOf(lines: readonly Line[], tokens: readonly Token[]): Page {
     const word = token.line.words[token.at]
     if (word) own.set(word, token)
   }
-  return { rows, places, tokens: own }
+  const texts = new Map<string, number>()
+  for (const { cells } of rows)
+    for (const { words } of cells) texts.set(textOf(words), (texts.get(textOf(words)) ?? 0) + 1)
+  return { rows, places, tokens: own, texts }
 }
 
 /** A longer cell is running text, which other words around it push to the side. */
 const mostWords = 5
 const mostRows = 60
+
+const isValue = ({ words }: Phrase) =>
+  words.length === 1 || words.some(({ text }) => /\d/u.test(text))
 
 /**
  * Finds the cells of tables whose words are the same while they stand below another heading or beside
@@ -67,10 +75,8 @@ export function movedCells(
 }
 
 function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>): Moved[] {
-  const told = new Set<Phrase>()
   /** Cells of one row that have no partner in the order of the text. */
   const inRow = new Map<Word, Word>()
-  const moved: Moved[] = []
   /** The same cell in the other file. */
   const partnerOf = ({ words }: Phrase, from: Page, to: Page): Place | undefined => {
     let place: Place | undefined
@@ -105,11 +111,14 @@ function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>):
       }
     }
   }
-  /** The nearest cell above that has a partner, with its place in the other file. */
+  /** The heading, or else the nearest cell above with words that the page has once. */
   const above = ({ at, cell }: Place, from: Page, to: Page) => {
+    const heading = headingOf(cell, at, from.rows)
+    const found = heading && partnerOf(heading.first, from, to)
+    if (found) return found.cell
     for (let k = at - 1; k >= Math.max(0, at - mostRows); k--)
       for (const other of from.rows[k]?.cells ?? []) {
-        if (told.has(other) || besides(other.box, cell.box) <= 0) continue
+        if (besides(other.box, cell.box) <= 0 || from.texts.get(textOf(other.words)) !== 1) continue
         const partner = partnerOf(other, from, to)
         if (partner) return partner.cell
       }
@@ -122,36 +131,84 @@ function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>):
     const partner = partnerOf(label, from, to)
     return !!partner && partner.row !== there.row
   }
-  for (const [at, row] of after.rows.entries()) {
-    if (row.cells.length < 2) continue
+  const isMoved = (here: Place, there: Place) => {
+    // Without a heading, two columns of running text look like a table too.
+    const sure =
+      isValue(here.cell) ||
+      (headingOf(here.cell, here.at, after.rows) && headingOf(there.cell, there.at, before.rows))
+    if (!sure) return false
+    if (otherName(here, there, after, before) && otherName(there, here, before, after)) return true
+    const beside = here.row.cells.some(
+      (one) => one !== here.cell && partnerOf(one, after, before)?.row === there.row,
+    )
+    if (!beside) return false
+    const [head, was] = [above(here, after, before), above(there, before, after)]
+    return (
+      !!head &&
+      !!was &&
+      besides(head.box, there.cell.box) <= 0 &&
+      besides(was.box, here.cell.box) <= 0
+    )
+  }
+  const pairs: { here: Place; there: Place; text: string }[] = []
+  for (const [at, row] of after.rows.entries())
     for (const cell of row.cells) {
-      if (cell.words.length > mostWords) continue
-      const here: Place = { row, at, cell }
       const there = partnerOf(cell, after, before)
-      if (!there || there.row.cells.length < 2) continue
-      const names =
-        cell !== row.cells[0] &&
-        otherName(here, there, after, before) &&
-        otherName(there, here, before, after)
-      const beside = row.cells.some(
-        (one) => one !== cell && partnerOf(one, after, before)?.row === there.row,
-      )
-      if (!names && !beside) continue
-      const [head, was] = [above(here, after, before), above(there, before, after)]
-      const heads =
-        beside &&
-        head &&
-        was &&
-        besides(head.box, there.cell.box) <= 0 &&
-        besides(was.box, cell.box) <= 0
-      if (!names && !heads) continue
-      told.add(cell).add(there.cell)
-      const tokensOf = (page: Page, { words }: Phrase) =>
-        words.flatMap((word) => page.tokens.get(word) ?? [])
-      moved.push({ old: tokensOf(before, there.cell), new: tokensOf(after, cell) })
+      if (!there || row.cells.length < 2 || there.row.cells.length < 2) continue
+      if (cell.words.length <= mostWords)
+        pairs.push({ here: { row, at, cell }, there, text: textOf(cell.words) })
+    }
+  // The order of the text pairs equal marks of a table in any way. A mark that stands below the same
+  // heading and beside the same name in both files did not move.
+  const [oldNames, newNames] = [namesIn(before), namesIn(after)]
+  const spare = Map.groupBy(
+    pairs.filter(({ there }) => !stands(there, before, newNames)),
+    ({ text }) => text,
+  )
+  const [moved, rest]: [Moved[], typeof pairs] = [[], []]
+  const add = (here: Place, there: Place) => {
+    if (!isMoved(here, there)) return
+    const tokensOf = (page: Page, { cell }: Place) =>
+      cell.words.flatMap((word) => page.tokens.get(word) ?? [])
+    moved.push({ old: tokensOf(before, there), new: tokensOf(after, here) })
+  }
+  for (const pair of pairs) {
+    if (stands(pair.here, after, oldNames)) continue
+    const own = spare.get(pair.text)
+    const at = own?.indexOf(pair) ?? -1
+    if (at < 0) rest.push(pair)
+    else {
+      own?.splice(at, 1)
+      add(pair.here, pair.there)
     }
   }
+  for (const { here, there, text } of rest) add(here, spare.get(text)?.shift()?.there ?? there)
   return moved
+}
+
+/** The name of the row, the text of the cell, and the headings that such cells have. */
+type Names = ReadonlyMap<string, ReadonlySet<string>>
+
+const keyOf = ({ row, cell }: Place) =>
+  `${textOf(row.cells[0]?.words ?? [])}\n${textOf(cell.words)}`
+
+function namesIn({ rows }: Page): Names {
+  const names = new Map<string, Set<string>>()
+  for (const [at, row] of rows.entries()) {
+    if (row.cells.length < 2) continue
+    for (const cell of row.cells) {
+      const key = keyOf({ row, at, cell })
+      const heads = names.get(key) ?? new Set()
+      names.set(key, heads.add(headingOf(cell, at, rows)?.text ?? ''))
+    }
+  }
+  return names
+}
+
+function stands(place: Place, { rows }: Page, others: Names) {
+  const heads = others.get(keyOf(place))
+  const heading = headingOf(place.cell, place.at, rows)?.text
+  return !!heading && !!heads?.has(heading)
 }
 
 /** Two different names of one value, or nothing when they do not say what moved. */

@@ -7,7 +7,6 @@ import {
   around,
   type Line,
   type PageLines,
-  phrases,
   sameSpot,
   type Token,
   textOf,
@@ -162,6 +161,7 @@ function withoutMoves(
   const texts = (tokens: readonly Token[]) =>
     Map.groupBy(new Set(tokens.map((token) => token.line)), (line) => textOf(line.words))
   const [from, to] = [texts(a), texts(b)]
+  const [oldPage, newPage] = [a, b].map((tokens) => Map.groupBy(tokens, ({ page }) => page))
   const tops = (tokens: readonly Token[]) =>
     new Map(tokens.toReversed().map((token) => [token.page, token.line.box[1]]))
   const [fromTop, toTop] = [tops(a), tops(b)]
@@ -174,8 +174,10 @@ function withoutMoves(
     if (((change.old ? back : origin).get(place.page)?.still ?? 1) > 0.9) return true
     const [here, there, top] = change.kind === 'gone' ? [from, to, fromTop] : [to, from, toTop]
     if (place.box[1] > (top.get(place.page) ?? 0) + 2) return true
-    const lines = here.get(place.text) ?? []
-    return !(lines.length > 1 && phrases(lines.slice(0, 1)).length > 1 && there.has(place.text))
+    // The page is gone with all its words.
+    const page = (change.old ? oldPage : newPage)?.get(place.page) ?? []
+    if (textOf(page) === place.text) return true
+    return !((here.get(place.text)?.length ?? 0) > 1 && there.has(place.text))
   })
   return { changes: kept, moved: dropped.size / 2 }
 }
