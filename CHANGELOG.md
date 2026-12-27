@@ -77,6 +77,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- NetCDF-4 skips missing 64-bit samples and coordinates. Zarr reads unsigned counts before applying a scale.
+- Time coordinates keep the reference date in inspections, point results and citations.
+- A folder scan flags damaged thumbnails and marks them in red on the sheet. Copy previews show the warning too.
+- Packed samples keep float64 when float32 would lose their range.
+- Resize keeps empty color cells missing, reports sums that overflow and rounds exact half pixels consistently.
+- Drawn PDF pages have a new reader version for the change in image placement.
 - Views and citations report damaged JPEG rows even after zooming. Citations mark the evidence as unclear.
 - NetCDF and Zarr readers check missing samples and coordinates before scaling. Repeated NetCDF dimensions
   keep distinct names. HDF5, MATLAB 7.3 and Zarr list arrays they skip and say why.
