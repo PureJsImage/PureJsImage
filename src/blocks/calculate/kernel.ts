@@ -1,5 +1,5 @@
 import {
-  createRasterBandMathPlan,
+  parseBandFormula,
   type RasterBandMathExpression,
   type RasterBandMathFunction,
 } from '../../analysis/raster-band-math.ts'
@@ -157,10 +157,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const taken = names.find((name) => functionNames.includes(name))
   if (taken) throw invalidInput(`"${taken}" is a function. Give the image another name.`)
   checkNames(text, names)
-  const { ast } = createRasterBandMathPlan({
-    expression: text,
-    inputs: names.map((name) => ({ name, valueMode: 'raw' })),
-  })
+  const ast = parseBandFormula(text, names)
   const { input, others } = sharedAll(context, whole)
   const steps = [input, ...others.values()]
   // One value per pixel is used for every color of the others.

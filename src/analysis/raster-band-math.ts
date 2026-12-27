@@ -5,15 +5,17 @@ import { numericTileSampleOffset } from '../scientific/numeric-tile.ts'
 import {
   admitRasterAllocation,
   assertTileCoversRegion,
+  defaultRasterOperationLimits,
   normalizeRasterNoData,
   normalizeRasterTileRegion,
   numericRasterPlanSchemaVersion,
-  rasterNoDataNumber,
-  rasterSampleIsNoData,
-  resolveRasterOperationLimits,
   type RasterNoData,
   type RasterOperationLimits,
   type RasterTileRegion,
+  type ResolvedRasterOperationLimits,
+  rasterNoDataNumber,
+  rasterSampleIsNoData,
+  resolveRasterOperationLimits,
 } from './raster-contracts.ts'
 
 export const rasterBandMathAlgorithm = Object.freeze({
@@ -344,21 +346,53 @@ const inputName = (value: string): string => {
   return value
 }
 
+function checkSize(expression: string, count: number, limits: ResolvedRasterOperationLimits) {
+  if (expression.length < 1 || expression.length > limits.maxExpressionLength) {
+    throw invalidInput('Band-math expression length is outside the configured limit')
+  }
+  if (count < 1 || count > limits.maxInputs) {
+    throw invalidInput('Band-math input count is outside the configured limit')
+  }
+}
+
+function addName(names: Map<string, number>, key: string, index: number) {
+  const name = inputName(key)
+  if (names.has(name)) throw invalidInput(`Duplicate band input ${name}`)
+  names.set(name, index)
+  return name
+}
+
+function parseExpression(
+  expression: string,
+  names: ReadonlyMap<string, number>,
+  limits: ResolvedRasterOperationLimits,
+) {
+  const parsed = new BandMathParser(tokenize(expression), names).parse()
+  if (parsed.depth > limits.maxExpressionDepth) {
+    throw invalidInput('Band-math expression exceeds maxExpressionDepth')
+  }
+  if (parsed.operations > limits.maxExpressionOperations) {
+    throw invalidInput('Band-math expression exceeds maxExpressionOperations')
+  }
+  return parsed
+}
+
+/** The calculate block has its own rows and needs only the checked expression. */
+export function parseBandFormula(expression: string, inputs: readonly string[]) {
+  checkSize(expression, inputs.length, defaultRasterOperationLimits)
+  const names = new Map<string, number>()
+  for (const [index, name] of inputs.entries()) addName(names, name, index)
+  return parseExpression(expression, names, defaultRasterOperationLimits).ast
+}
+
 export const createRasterBandMathPlan = (
   options: Readonly<CreateRasterBandMathPlanOptions>,
 ): RasterBandMathPlan => {
   const limits = resolveRasterOperationLimits(options.limits)
-  if (options.expression.length < 1 || options.expression.length > limits.maxExpressionLength) {
-    throw invalidInput('Band-math expression length is outside the configured limit')
-  }
-  if (options.inputs.length < 1 || options.inputs.length > limits.maxInputs) {
-    throw invalidInput('Band-math input count is outside the configured limit')
-  }
+  checkSize(options.expression, options.inputs.length, limits)
   const names = new Map<string, number>()
   const inputs = options.inputs.map((entry, index) => {
-    const name = inputName(entry.name)
-    if (names.has(name)) throw invalidInput(`Duplicate band input ${name}`)
-    names.set(name, index)
+    const name = addName(names, entry.name, index)
     const component = entry.component ?? 0
     if (!Number.isSafeInteger(component) || component < 0) {
       throw invalidInput(`Band input ${name} has an invalid component`)
@@ -375,13 +409,7 @@ export const createRasterBandMathPlan = (
       noData: normalizeRasterNoData(entry.noData ?? { kind: 'none' }),
     })
   })
-  const parsed = new BandMathParser(tokenize(options.expression), names).parse()
-  if (parsed.depth > limits.maxExpressionDepth) {
-    throw invalidInput('Band-math expression exceeds maxExpressionDepth')
-  }
-  if (parsed.operations > limits.maxExpressionOperations) {
-    throw invalidInput('Band-math expression exceeds maxExpressionOperations')
-  }
+  const parsed = parseExpression(options.expression, names, limits)
   const clamp = options.clamp
   if (
     clamp !== undefined &&
