@@ -24,6 +24,7 @@ import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf, earlierStart } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
+import { indexFor } from './page-search.ts'
 import { Paper, unionOf, type Word } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
@@ -112,6 +113,8 @@ export interface RowParts {
 export interface Wanted {
   readonly rows: WeakMap<TableRow, RowParts>
   readonly beside: readonly (readonly string[])[]
+  /** Only values with the asked heading are of use, so a page that cannot have it is not read. */
+  readonly headingOnly?: boolean
 }
 
 export interface OpenTables {
@@ -186,6 +189,9 @@ export async function tablesOf(
   let left = maxCells
   let stopped: number | undefined
   let last: { readonly page: number; readonly columns: number } | undefined
+  const heading = wanted?.headingOnly && page === undefined ? asked?.heading : undefined
+  /** The last page with the words of the heading, and the last one that was left out. */
+  let [named, passed] = [0, 0]
   for (const number of pages) {
     throwIfAborted(signal)
     const text = await paper.text(number)
@@ -204,6 +210,17 @@ export async function tablesOf(
       paper.forget(number)
       continue
     }
+    if (heading?.length) {
+      const { fit: hasWords } = indexFor(text)
+      // A table that goes on can have its heading on any page since the one with its headings.
+      const mayGoOn = carried?.page === number - 1 && named >= (carried.head?.page ?? 0)
+      if (hasWords(heading)) named = number
+      else if (!mayGoOn) {
+        passed = number
+        paper.forget(number)
+        continue
+      }
+    }
     // A name can stand on an earlier page. Filter rows only after joining the tables.
     if (asked && page !== undefined && page > 1) {
       const start = await earlierStart(paper, page, asked, signal)
@@ -217,7 +234,10 @@ export async function tablesOf(
     const lines = await running.on(number)
     if (!known) ends = undefined
     const before =
-      known ?? (page === undefined || asked ? undefined : await carriedInto(paper, running, number))
+      known ??
+      ((page !== undefined && !asked) || (passed && passed === number - 1)
+        ? await carriedInto(paper, running, number)
+        : undefined)
     const read = await readPage(paper, number, lines, before, asked, left, wanted)
     carried = read.carried
     if (ends && read.goesOn) {

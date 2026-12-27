@@ -145,6 +145,23 @@ it('asks for every row of a column, also when two rows have one name', async () 
   ])
 })
 
+it('asks for every row when most readings are texts', async () => {
+  const bands = [30, 130, 330]
+  await writeFile(
+    at('bands.pdf'),
+    sheets([
+      drawn(bands, 700, [
+        ['Band', 'Frequency', 'Mode'],
+        ['A', '2402 to 2480 MHz', 'DTS'],
+        ['B', '5150 to 5250 MHz', 'NII'],
+        ['C', '13.56', 'DXX'],
+      ]),
+    ]),
+  )
+  const { draft } = await findTableNames(at('bands.pdf'), { names: ['frequency'] })
+  expect(draft?.values).toEqual({ frequency: { ask: [{ each: 'row', heading: 'Frequency' }] } })
+})
+
 it('lists common names without a phrase, separates unread files and counts the missing ones', async () => {
   const common = await tablesCommand(
     [at('reports'), '--names', '--max-names', '1', '--json'],

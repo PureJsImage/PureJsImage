@@ -88,6 +88,40 @@ it('uses the printed heading once when the page repeats it', async () => {
   ).not.toHaveProperty('page')
 })
 
+it('stops looking for tables after the one with the heading', async () => {
+  const fans = drawn(x, 110, [
+    ['Fan', 'Speed', 'Noise'],
+    ['F1', '40', '41'],
+    ['F2', '42', '43'],
+    ['F3', '44', '45'],
+  ])
+  const last = drawn(x, 140, [
+    ['P7', '30', '31'],
+    ['P8', '32', '33'],
+    ['P9', '34', '35'],
+  ])
+  const whole = vi.spyOn(Paper.prototype, 'whole')
+  const lines = await ask(file(fans, fans, first, next, last, fans, fans), { each: 'row' })
+  const looked = new Set(whole.mock.calls.map(([page]) => page))
+  whole.mockRestore()
+  expect(lines.map((line) => `${line.page} ${line.item} ${line.text}`)).toEqual([
+    '3 P1 10',
+    '3 P2 12',
+    '3 P3 14',
+    '4 P4 20',
+    '4 P5 23',
+    '4 P6 24',
+    '5 P7 30',
+    '5 P8 32',
+    '5 P9 34',
+  ])
+  expect(lines[8]?.citations[0]?.regions).toContainEqual(
+    expect.objectContaining({ role: 'heading', page: 3, text: 'Power (W)' }),
+  )
+  // The page after the table can have more of it.
+  expect(Math.max(...looked)).toBe(6)
+})
+
 it('counts a split row once on the page with the value', () => {
   expect(report[2]).toMatchObject({ page: 2, item: 'P3', max: 15000, within: 'no' })
   expect(report[2]?.citations[1]?.picture.page).toBe(1)

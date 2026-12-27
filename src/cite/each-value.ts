@@ -132,6 +132,7 @@ export async function citeEach(
   const { tables, notes } = await tablesOf(paper, question, signal, {
     rows,
     beside: [...beside, ['Unit']],
+    headingOnly: true,
   })
   const { selected, uncertain } = nearTitle(tables, options.near)
   const { skipped, other } = splitCells(selected, rows)

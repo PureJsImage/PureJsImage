@@ -216,8 +216,8 @@ function longColumns({ rows }: PageTable) {
       count[score === 3 ? 'numbers' : 'texts']++
       counts.set(key, count)
     }
-  // Beside one number, a text is a remark.
-  const long = [...counts].filter(([, { numbers, texts }]) => (numbers || texts) > 1)
+  // One text beside one number is a remark.
+  const long = [...counts].filter(([, { numbers, texts }]) => numbers > 1 || texts > 1)
   return new Set(long.map(([key]) => key))
 }
 
