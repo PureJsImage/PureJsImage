@@ -28,6 +28,7 @@ import type { RasterBlock } from '../src/raster.ts'
 import { isOmeTiff, omeTiffProfile, openOmeTiff } from '../src/scientific/ome-tiff.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { omeTiffReader } from '../src/scientific/readers/ome-tiff.ts'
+import { tiffReader } from '../src/scientific/readers/tiff.ts'
 import { renderScientificPlane } from '../src/scientific/render.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
@@ -1235,6 +1236,62 @@ describe('TIFF codec', () => {
     )
     expect(pixel(cropped, 0, 0)).toEqual([0, 255, 0, 255])
     expect(pixel(cropped, 0, 1)).toEqual([255, 255, 255, 255])
+  })
+
+  it.each([false, true])(
+    'keeps a page and its smaller copies together (BigTIFF %s)',
+    async (big) => {
+      const input = tiffGraphFixture(
+        [8, 4, 2, 8, 4, 2].map((side, i) => ({
+          width: side,
+          height: side,
+          pixels: new Uint8Array(side * side).fill(20 + i),
+          newSubfileType: i % 3 ? 1 : 0,
+          ...(i < 5 && { next: i + 1 }),
+        })),
+        big,
+      )
+      const document = await openTiffDocument(new MemorySource(input))
+      expect(document.topLevelDirectories).toHaveLength(6)
+      const scientific = await tiffReader.open({
+        primary: { id: 'primary', source: new MemorySource(input) },
+      })
+      const { descriptor } = await scientific.openDataset('series-0')
+      expect(descriptor.levels).toHaveLength(3)
+      expect(descriptor.axes).toContainEqual(expect.objectContaining({ id: 'page', length: 2 }))
+      for (const frame of [0, 1]) {
+        for (const resolutionLevel of [0, 1, 2]) {
+          const image = await Image.open(input, { frame, resolutionLevel })
+          const side = 8 >> resolutionLevel
+          expect(await image.metadata()).toMatchObject({
+            frames: 2,
+            resolutionLevels: 3,
+            width: side,
+            height: side,
+          })
+          const png = PNG.sync.read(await image.png().toBuffer())
+          expect(png.width).toBe(side)
+          expect(png.data[0]).toBe(20 + 3 * frame + resolutionLevel)
+        }
+      }
+      await expect((await Image.open(input, { frame: 2 })).metadata()).rejects.toThrow(
+        'outside the 2-frame image',
+      )
+    },
+  )
+
+  it('keeps smaller pages that are not marked, or have another shape', async () => {
+    const input = tiffGraphFixture([
+      { width: 4, height: 4, pixels: new Uint8Array(16), next: 1 },
+      { width: 2, height: 2, pixels: new Uint8Array(4), next: 2 },
+      { width: 2, height: 1, pixels: new Uint8Array(2), newSubfileType: 1, next: 3 },
+      { width: 40, height: 40, pixels: new Uint8Array(1600), next: 4 },
+      { width: 30, height: 10, pixels: new Uint8Array(300), newSubfileType: 1 },
+    ])
+    expect(await (await Image.open(input)).metadata()).toMatchObject({
+      frames: 5,
+      resolutionLevels: 1,
+    })
   })
 
   it('selects top-level TIFF frames and reduced-resolution SubIFDs', async () => {

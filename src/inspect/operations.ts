@@ -1,6 +1,7 @@
 import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { MeasurementInput } from '../analysis/measurements/session.ts'
 import type { Program } from '../programs/types.ts'
+import { pageGrid } from '../view/page-grid.ts'
 import type { Session } from './inspect.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { InspectionOptions } from './types.ts'
@@ -49,9 +50,10 @@ function documentPages(
     datasetPage === undefined
       ? pages.find((p) => !p.unsupported && (p.text || p.hiddenText))
       : first
-  const scale = first.scan ? first.scale : 256 / Math.max(first.width, first.height)
-  const width = Math.max(1, Math.min(256, Math.floor(first.width * scale)))
-  const height = Math.max(1, Math.min(256, Math.floor(first.height * scale)))
+  const grid = first.scan ? undefined : pageGrid(first)
+  const scanSide = (points: number) => Math.max(1, Math.min(256, Math.floor(points * first.scale)))
+  const width = grid ? grid.width : scanSide(first.width)
+  const height = grid ? Math.ceil(grid.height / 2) : scanSide(first.height)
   return [
     { name: 'view', about: 'Draw the whole page.', options: { page } },
     words && (words.text || words.hiddenText)

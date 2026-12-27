@@ -78,7 +78,7 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
     }
     if (family === 'PDF') {
       file = source
-      await writeFile(file, sheet([['The sample', 6, 50]], '', '', '88 64'))
+      await writeFile(file, sheet([['The sample', 300, 600]]))
     }
     if (family === 'JPEG') {
       file = 'image.jpg'
@@ -104,7 +104,11 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
       expect(Object.keys(result).length).toBeGreaterThan(1)
       if (name === 'statistics') expect(result).toMatchObject({ rowCount: 1 })
       if (name === 'project') expect(result.rows).toMatchObject([{ mean: 42.5 }])
-      if (name === 'cite') expect(result.found).toBe('yes')
+      if (name === 'cite') {
+        // The upper half of a US Letter page in the same pixels as view.
+        expect(args).toContain('0,0,952,616')
+        expect(result.found).toBe('yes')
+      }
       if (name === 'peak-ratio')
         expect(result).toMatchObject({
           example: true,

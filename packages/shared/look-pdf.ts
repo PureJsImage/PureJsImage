@@ -135,6 +135,8 @@ async function openScan(call: Call, page: Page, zoom?: Area) {
 
 const openPaper = ({ file, library, options, signal }: Call) =>
   library.openPdfPages(file.input, {
+    ...('words' in options && { words: options.words }),
+    ...('hiddenWords' in options && { hiddenWords: options.hiddenWords }),
     ...(options.limits ? { limits: options.limits } : {}),
     signal,
   })
@@ -173,7 +175,9 @@ export async function showPage(call: Call, info: Inspection, pdf: Pdf): Promise<
       !zoom &&
         (page.text || page.hiddenText
           ? 'Call with "find" to get words and numbers of this PDF as text, with their place.'
-          : 'This page has no stored words, so "find" cannot search it.'),
+          : 'words' in options && options.words
+            ? 'Call with "find" to search the picture for words. Check the result by eye.'
+            : 'This page has no stored words, so "find" cannot search it.'),
       !zoom &&
         figures > 0 &&
         `Figures stored in this page: "dataset" ${first}${figures > 1 ? ` to ${first + figures - 1}` : ''}.`,
@@ -216,7 +220,7 @@ function pageList(numbers: readonly number[]) {
   return runs.length > 12 ? `${runs.slice(0, 12).join(', ')} and more` : runs.join(', ')
 }
 
-/** Look for words in the stored text, and show the place when there is only one. */
+/** Look for words in a PDF, and show the place when there is only one. */
 export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise<LookAnswer> {
   const { request, name, signal, until, options } = call
   const { find = '' } = request
@@ -224,6 +228,7 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
   const pattern = wordsPattern(find)
   const found: Found[] = []
   const onPages = new Set<number>()
+  const readers = new Set<string>()
   const silent: number[] = []
   const unsure: number[] = []
   const read: number[] = []
@@ -246,6 +251,7 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
         continue
       }
       read.push(page.page)
+      if ('readBy' in text && typeof text.readBy === 'string') readers.add(quoted(text.readBy, 80))
       if (!text.lines.length) silent.push(page.page)
       const notes = text.notes.join(' ')
       if (/unknown letter|character map/iu.test(notes)) unsure.push(page.page)
@@ -270,6 +276,9 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
     const rest =
       last < pdf.pageCount &&
       `The time limit stopped the search. Call again with "page": ${last + 1} to go on.`
+    const scans =
+      readers.size > 0 &&
+      `Text recognition by ${[...readers].slice(0, 3).join(', ')} can miss or misread words. Check the picture.`
     const gaps = [
       silent.length > 0 &&
         `No stored words on page ${pageList(silent)}, such as a scan. Look at them with "page" if the answer can be there.`,
@@ -284,9 +293,10 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
     if (!first)
       return {
         text: answerText([
-          failed.length
+          failed.length || scans
             ? `${words} was not found on the pages of ${name} that could be read. ${searched}`
             : `${words} is not in the stored words of ${name}. ${searched}`,
+          scans,
           rest,
           ...gaps,
           'Try fewer words or another form of the number.',
@@ -301,6 +311,7 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
       ),
     ]
     const warnings = [
+      scans,
       found.some((place) => place.recognized) &&
         'These words come from text recognition of a scan and can have mistakes. Compare them with the picture.',
       found.some((place) => place.joined) &&
@@ -315,7 +326,7 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
           head,
           rest,
           ...warnings,
-          'Call again with "page" and "zoom" of the place that fits the task. The stored lines are:',
+          'Call again with "page" and "zoom" of the place that fits the task. The lines are:',
           ...lines,
           total > found.length &&
             `${count(total - found.length)} more are not listed. Add a word to "find".`,

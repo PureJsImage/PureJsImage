@@ -813,15 +813,6 @@ const pageCompatibilityKey = (
           },
   })
 
-const isReducedResolutionDirectory = async (directory: TiffDirectory): Promise<boolean> => {
-  try {
-    const value = await directory.getTag(254, { maxBytes: 16 })
-    return value?.kind === 'numbers' && ((value.values[0] ?? 0) & 1) === 1
-  } catch {
-    return false
-  }
-}
-
 const describePage = async (
   directory: TiffDirectory,
   page: number,
@@ -1369,33 +1360,12 @@ const createDocument = async (
     maximumTagBytes: maximumMetadataTagBytes,
   }
   const pages: TiffPageDescription[] = []
-  const consumed = new Set<number>()
-  for (let page = 0; page < document.topLevelDirectories.length; page += 1) {
+  const { frameStarts, topLevelDirectories } = document
+  for (const [page, start] of frameStarts.entries()) {
     throwIfAborted(context.signal)
-    const directory = document.topLevelDirectories[page]
-    if (directory === undefined || consumed.has(directory.index)) continue
-    const extraOverviews: TiffDirectory[] = []
-    if (directory.subIfds.length === 0) {
-      let previousWidth = directory.width
-      let previousHeight = directory.height
-      for (let next = page + 1; next < document.topLevelDirectories.length; next += 1) {
-        const candidate = document.topLevelDirectories[next]
-        if (candidate === undefined || !(await isReducedResolutionDirectory(candidate))) break
-        if (
-          candidate.samplesPerPixel !== directory.samplesPerPixel ||
-          candidate.photometric !== directory.photometric ||
-          candidate.planar !== directory.planar ||
-          candidate.width >= previousWidth ||
-          candidate.height >= previousHeight
-        ) {
-          break
-        }
-        extraOverviews.push(candidate)
-        consumed.add(candidate.index)
-        previousWidth = candidate.width
-        previousHeight = candidate.height
-      }
-    }
+    const directory = topLevelDirectories[start]
+    if (!directory) continue
+    const extraOverviews = topLevelDirectories.slice(start + 1, frameStarts[page + 1])
     const directoryCalibration = calibration.value?.directories.find(
       ({ directoryIndex }) => directoryIndex === directory.index,
     )
