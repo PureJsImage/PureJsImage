@@ -31,37 +31,20 @@ A scan has no words. It gets one line that is `unclear`.
 
 ## Find the names first
 
-When the reports come from different laboratories, look at their row names and headings before you write the job.
-
 ```sh
-npx purejsimage tables reports --names "output power" --names "limit" > names.json
+npx purejsimage tables reports --names "output power" --names "limit" --output power.json
+npx purejsimage evidence reports --job power.json --output result
 ```
 
-1. Read `results` in the order of your phrases. Each group counts files once. The most common names come first.
-   `by` says which side matched. The row and heading are from the same cell. `also` lists other names on the opposite side.
-2. Check `example` for the file, page, text and whether the reader was sure. Check `ranges` separately for each unit.
-   An empty unit means none was read. The ranges cover the whole group, including cells with doubts.
-3. Copy the `draft` object into `power.json`. The questions of `q1` follow the groups of the first phrase, `q2` the second.
-   Each question uses one example. Remove questions about other quantities before you run the job.
-   For instance, a limit may be for temperature or for power.
-4. Look at `missing.files` next. These PDFs had no match for any phrase, even among the groups left out.
-   A scan or a missed table can cause this. Up to 20 paths are shown. A file that failed has a separate count.
+The first command samples up to 30 PDFs and 20 pages per file, spread from first to last. Add `--all` to read every page.
+Check the questions first. A limit can be for temperature or power. Ranges include other columns and doubtful cells.
+A `?` marks a doubt or a missing unit. Choose a new job file. The command refuses to replace one.
 
-All words must occur, in any order. Plurals and short forms such as `Pwr` for `power` count. Try fewer words to find more.
-A `numbered` group includes names like `Channel 1` and `Channel 2`. The draft asks about the printed example alone.
-With no phrase, `--names` lists common names and gives each group its own question. With no groups shown there is no draft.
+All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names.
+Use `--max-names 40` for more groups or `--json` for full names, missing files and the draft. A phrase with no match has no question.
+The job uses one example of numbered names like `Channel 1`. Each list of 20 questions starts a new value.
 
-The JSON counts groups left out in `omitted`. Add `--max-names 40` for up to 40 groups per phrase, up to 100.
-Each list of 20 questions after the first starts another value. For a sample, give several PDF paths in place of the folder.
-
-```js
-import { findTableNames } from 'purejsimage/cite'
-
-const { results, missing, draft } = await findTableNames('reports', { names: ['output power', 'limit'] })
-console.log(results, missing, JSON.stringify(draft))
-```
-
-In a browser pass the files of an input element. The same [table limits and reading errors](tables.md#what-can-go-wrong) apply.
+Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'], all: true }`.
 
 ## Write a job
 
