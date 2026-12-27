@@ -101,7 +101,11 @@ export interface Step {
   /** Read a chosen component before dividing the colors by opacity. */
   readonly image: EngineImage & {
     readonly associated?: EngineImage
-    readonly precise?: EngineImage
+    /**
+     * Both write float32 and compute in float64. Measurements on packed input have always
+     * returned float64. After a mask or a filter, keep the existing float32 output instead.
+     */
+    readonly compact?: 'packed' | 'filtered'
   }
   readonly components: readonly Component[]
   readonly layout: Layout
@@ -322,6 +326,11 @@ export function around(image: EngineImage, area: Area, reachX: number, reachY = 
   }
 }
 
+/** A filter that preserves the output type of its input. */
+export function filteredOutput(image: Step['image']) {
+  return image.compact ? { compact: 'filtered' as const } : {}
+}
+
 /** An image of one component whose pixels depend on one input and some neighbours. */
 export function pixelImage(
   context: Context,
@@ -432,7 +441,6 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
     ahead: _ahead,
     scratch: _scratch,
     associated,
-    precise,
     place,
     ...shape
   } = image
@@ -456,9 +464,6 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
           return { ...tile, x: part.x, y: part.y }
         },
       }),
-      ...(precise
-        ? { precise: cut(context, { ...step, image: precise }, `${key} float64`, area).image }
-        : {}),
       ...(associated
         ? { associated: cut(context, { ...step, image: associated }, `${key} stored`, area).image }
         : {}),
@@ -578,5 +583,11 @@ export function oneComponent(
   range?: Range,
 ): Step {
   const { ranges: _ranges, ...rest } = withoutObjects(input)
-  return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
+  const compact = input.image.compact === 'filtered' && image.type === 'float64'
+  return {
+    ...rest,
+    image: compact ? { ...image, compact: 'filtered' } : image,
+    components: [component],
+    ...(range ? { ranges: [range] } : {}),
+  }
 }

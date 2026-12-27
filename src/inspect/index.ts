@@ -76,16 +76,17 @@ export async function preview(
   const { browserPlatform } = await import('../browser-platform.ts')
   return previewWithPlatform(source.input, source.options, browserPlatform)
 }
-export {
-  type Inventory,
-  type InventoryEntry,
-  type InventoryMember,
-  type ScanOptions,
-  type SkippedInput,
-  scan,
-  selectInput,
-  thumbnailSelection,
+export type {
+  Inventory,
+  InventoryEntry,
+  InventoryMember,
+  ScanOptions,
+  SkippedInput,
 } from './collection.ts'
+export { selectInput, thumbnailSelection } from './selected.ts'
+
+export const scan: typeof import('./collection.ts').scan = async (files, options) =>
+  (await import('./collection.ts')).scan(files, options)
 
 export type { InspectionSession }
 

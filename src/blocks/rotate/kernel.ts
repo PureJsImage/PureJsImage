@@ -11,6 +11,7 @@ import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import {
   type Component,
   type Context,
+  filteredOutput,
   type Layout,
   ownImage,
   pictureLayout,
@@ -268,6 +269,7 @@ function slanted(context: Context, input: Step, key: string, degrees: number): S
     layout: turnedLayout(step, space, to),
     image: ownImage(context, {
       ...shape,
+      ...filteredOutput(image),
       ...to,
       key,
       type,

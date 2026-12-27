@@ -402,3 +402,20 @@ test('cleans a page and measures the ink in a browser', async ({ page }) => {
   expect(result.report).toContain('Sauvola')
   expect(result.report).toContain('Lines at 0 degrees')
 })
+
+test('keeps a packed value through a mask until pixels are requested', async ({ page }) => {
+  await servedBlocks(page)
+  const bytes = await readFile('tests/fixtures/values/classic.nc')
+  const result = await page.evaluate(
+    async ({ path, bytes }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const image = api
+        .openImage(new File([Uint8Array.from(bytes)], 'classic.nc'))
+        .region({ x: 23, y: 11, width: 1, height: 1 })
+      const kept = image.mask({ with: image.threshold({ above: 1 }) })
+      return [(await kept.statistics().table()).row(0).mean, (await kept.pixels()).data[0]]
+    },
+    { path: '/blocks/index.js', bytes: Array.from(bytes) },
+  )
+  expect(result).toEqual([290.005, Math.fround(290.005)])
+})

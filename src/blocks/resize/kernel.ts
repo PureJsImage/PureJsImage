@@ -17,12 +17,13 @@ import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
 } from '../../scientific/dataset.ts'
-import { digitsNote, preciseValues } from '../shared/measured.ts'
+import { digitsNote } from '../shared/measured.ts'
 import {
   type Component,
   type Context,
   cut,
   given,
+  isWide,
   type Layout,
   movedAxis,
   ownImage,
@@ -152,10 +153,11 @@ function reducer(
   const rows = y.list
   if (numbers) return { planes: 0, across: columns, down: rows, needed }
   const averager =
-    image.type.endsWith('64') && image.kind !== 'mask'
+    (isWide(image.type) && image.kind !== 'mask') ||
+    (image.type.startsWith('float') && image.kind === 'color')
       ? average64(components, columns, rows, image.type, image.kind === 'color')
       : image.kind === 'color'
-        ? averageColors(components, columns, rows, !image.type.startsWith('float'))
+        ? averageColors(components, columns, rows)
         : averageValues(components, columns, rows, image.kind === 'mask')
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }
@@ -302,8 +304,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   return { ...made, earlier }
 }
 
-export function shrink(source: Step, values: OperationJsonObject, context: Context): Step {
-  const input = preciseValues(source)
+export function shrink(input: Step, values: OperationJsonObject, context: Context): Step {
   const { width, height, background = '#ffffff' } = values
   const fit =
     values.fit === 'cover' || values.fit === 'contain' || values.fit === 'fill'
@@ -322,7 +323,7 @@ export function shrink(source: Step, values: OperationJsonObject, context: Conte
     },
     color,
   )
-  if (!size.resize) return source
+  if (!size.resize) return input
   const frame = sides(image, size.resize)
   const [across, down] = frame
   const { kind, place } = image
@@ -396,6 +397,7 @@ export function shrink(source: Step, values: OperationJsonObject, context: Conte
     channels: components.length,
     type,
     border: outside,
+    ...(image.compact === 'filtered' ? { compact: image.compact } : {}),
     kind: kind === 'mask' ? ('values' as const) : kind,
     ...(image.missing && type === image.type && kind !== 'values'
       ? { missing: image.missing }

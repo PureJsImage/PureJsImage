@@ -2,7 +2,6 @@ import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { browserInput } from '../view/browser-input.ts'
 import { citeWith } from './cite.ts'
-import { reopenWith } from './open.ts'
 import type {
   Citation,
   CiteAnswer,
@@ -33,5 +32,6 @@ export async function openCitation(
   citation: Citation | string,
   { file, ...options }: OpenCitationOptions,
 ): Promise<ReopenedCitation> {
+  const { reopenWith } = await import('./open.ts')
   return reopenWith(citation, browserInput(file), options)
 }

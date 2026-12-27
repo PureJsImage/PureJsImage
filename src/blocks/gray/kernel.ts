@@ -5,6 +5,7 @@ import type { Markers } from '../shared/window.ts'
 import {
   type Context,
   componentList,
+  filteredOutput,
   isWide,
   type NumberSamples,
   oneComponent,
@@ -68,7 +69,7 @@ export function gray(input: Step, context: Context): Step {
   const made = pixelImage(
     context,
     image,
-    { key: `${image.key}/gray`, type, kind: 'values' },
+    { key: `${image.key}/gray`, type, kind: 'values', ...filteredOutput(image) },
     (tile, _area, output) =>
       bytes ? grayBytes(tile, output) : graySamples(tile, output, missing, whole),
   )

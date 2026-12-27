@@ -842,7 +842,25 @@ export async function renderScientificPlane(
     }
     plane = resolveLegacyPlane(dataset, options)
   }
-  const measured = await measureResolvedPlane(plane, options)
+  return renderPlane(dataset, options, plane, await measureResolvedPlane(plane, options))
+}
+
+/** A preview needs only a range. It never requests a histogram or a table of statistics. */
+export async function renderPreview(
+  dataset: ScientificDataset,
+  options: ScientificPlaneRenderOptions,
+) {
+  const plane = resolveScientificPlane(dataset, options)
+  const measured = await scanRange(plane, options.range ?? { mode: 'percentile', low: 1, high: 99 })
+  return renderPlane(dataset, options, plane, measured)
+}
+
+function renderPlane(
+  dataset: MultidimensionalRasterDataset | ScientificDataset,
+  options: Readonly<LegacyScientificPlaneRenderOptions | ScientificPlaneRenderOptions>,
+  plane: ResolvedScalarPlane,
+  measured: RangeScan,
+): LegacyScientificRenderedPlane | ScientificRenderedPlane {
   const name = options.palette ?? 'grayscale'
   const own = 'colors' in options ? options.colors : undefined
   const table = own ?? scientificPaletteTable(name)

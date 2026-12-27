@@ -231,3 +231,27 @@ it('keeps small terms across groups of float32 samples', async () => {
   const result = await table({ data: npyFile(128, data), steps: [{ statistics: {} }] })
   expect(result.rows[0]?.mean).toBe(4 / data.length)
 })
+
+it.each([
+  [[1, 2 ** -53, 2 ** -110, 0], 0.25000000000000006],
+  [[-1, -(2 ** -53), -(2 ** -110), 0], -0.25000000000000006],
+  [[1, 2 ** -53, 0, 0], 0.25],
+  [[1, 3 * 2 ** -53, 0, 0], 0.2500000000000001],
+  [[1, 2 ** -53, 0], 0.33333333333333337],
+  [[1, Number.MIN_VALUE, -1, Number.MIN_VALUE], 0],
+  [[1, -Number.MIN_VALUE, -1], -0],
+] as const)('rounds the mean of %j after division', async (values, expected) => {
+  const data = npyFile(values.length, Float64Array.from(values))
+  expect((await table({ data, steps: [{ statistics: {} }] })).rows[0]?.mean).toBe(expected)
+})
+
+it('keeps a small term in a float32 box across rows and tiles', async () => {
+  for (const width of [3, 513]) {
+    const data = new Float32Array(width * 2).fill(NaN)
+    data[0] = 2 ** 120
+    data[1] = 1
+    data[data.length - 1] = -(2 ** 120)
+    const result = await pixels({ data: npyFile(width, data), steps: [{ resize: { width: 1 } }] })
+    expect(result.data).toEqual(Float32Array.of(1 / 3))
+  }
+})

@@ -1,5 +1,5 @@
 import type { OperationJsonValue } from '../operations/descriptor.ts'
-import { blocks } from './check.ts'
+import { blocks } from './catalog.ts'
 import { isObject } from './other.ts'
 
 /** Names that people try for a result, with the method that gives it. */

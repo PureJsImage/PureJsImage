@@ -3,7 +3,7 @@ import type { EngineValue, ImageKind, SampleType, Tile } from '../../engine/type
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { remainder } from '../../sample-sum.ts'
-import { digitsNote, preciseValues } from '../shared/measured.ts'
+import { digitsNote } from '../shared/measured.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
@@ -104,7 +104,7 @@ function startOf(type: SampleType, markers: Markers, larger: boolean) {
 }
 
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
-  const { planes, image, components } = preciseValues(input)
+  const { planes, image, components } = input
   if (!planes)
     throw invalidInput(
       'project needs every plane of an axis. Open the file with "at": { "z": "all" }, with the name of the axis from inspect.',
@@ -179,8 +179,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     })
   // Each pass waits for the one before it, so only one plane is read at a time.
   let last: EngineValue<Sums> = start
-  for (const [i, plane] of planes.steps.entries())
-    last = pass(preciseValues(plane), i, i ? [last] : [])
+  for (const [i, plane] of planes.steps.entries()) last = pass(plane, i, i ? [last] : [])
 
   const kind: ImageKind = mean && image.kind !== 'color' ? 'values' : image.kind
   const { planes: _planes, others, ranges, ...rest } = withoutObjects(input)
@@ -196,6 +195,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       channels,
       type,
       kind,
+      ...(!mean && image.compact === 'filtered' ? { compact: image.compact } : {}),
       ...(marked && image.missing ? { missing: image.missing } : {}),
       keep: false,
       inputs: [],

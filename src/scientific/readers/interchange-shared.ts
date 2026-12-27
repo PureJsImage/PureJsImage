@@ -113,25 +113,17 @@ const swapSamplesInto = (
     }
     return
   }
+  const source = new DataView(input.buffer, input.byteOffset, end)
+  const target = new DataView(output.buffer, output.byteOffset + outputOffset)
   if (bytesPerSample === 4) {
-    for (let offset = 0; offset < end; offset += 4) {
-      output[outputOffset + offset] = input[offset + 3] ?? 0
-      output[outputOffset + offset + 1] = input[offset + 2] ?? 0
-      output[outputOffset + offset + 2] = input[offset + 1] ?? 0
-      output[outputOffset + offset + 3] = input[offset] ?? 0
-    }
+    for (let i = 0; i < end; i += 4) target.setUint32(i, source.getUint32(i, true))
     return
   }
   if (bytesPerSample === 8) {
-    for (let offset = 0; offset < end; offset += 8) {
-      output[outputOffset + offset] = input[offset + 7] ?? 0
-      output[outputOffset + offset + 1] = input[offset + 6] ?? 0
-      output[outputOffset + offset + 2] = input[offset + 5] ?? 0
-      output[outputOffset + offset + 3] = input[offset + 4] ?? 0
-      output[outputOffset + offset + 4] = input[offset + 3] ?? 0
-      output[outputOffset + offset + 5] = input[offset + 2] ?? 0
-      output[outputOffset + offset + 6] = input[offset + 1] ?? 0
-      output[outputOffset + offset + 7] = input[offset] ?? 0
+    for (let i = 0; i < end; i += 8) {
+      const low = source.getUint32(i, true)
+      target.setUint32(i, source.getUint32(i + 4, true))
+      target.setUint32(i + 4, low)
     }
     return
   }

@@ -83,7 +83,10 @@ All notable changes to PureJsImage are documented in this file.
 - TIFF export reports lost positions and reversed axes. Reader versions changed where results changed.
 - Command hosts can refuse to replace a file that appeared during a write. just-bash reserves new names
   when the file system supports it.
-
+- Resizing float32 samples now keeps a correction for rounding across rows and tiles.
+- Statistics rounds the mean after division, including when small terms decide which way to round.
+- Image programs use float64 for packed values through every step. A mask that keeps a sample
+  now leaves its value unchanged. `pixels()` and sample files keep their compact output type.
 - `view` and `cite` protect input files even with `--overwrite`. `cite` checks both output names before writing either file.
 - Citations keep small terms in means, use the scale and offset of packed samples, and report when 64-bit integers can lose digits.
   Checking a saved program names unknown fields. Statistics use the sample type when checking for clipping.

@@ -6,6 +6,8 @@ import type {
 } from '../scientific/dataset.ts'
 import { readScalarStrips } from '../scientific/scalar-strips.ts'
 
+export { renderPreview, reversedColors } from '../scientific/render.ts'
+
 /** Match the black and white points of a program, with one bounded histogram. */
 export async function programRange(
   dataset: ScientificDataset,

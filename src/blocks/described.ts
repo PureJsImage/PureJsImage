@@ -72,7 +72,7 @@ function rules(components: readonly Component[], numbers: boolean) {
 /** The values that stored numbers stand for. A missing sample becomes NaN first. */
 function describe(
   { data: numbers, ...place }: Tile,
-  data: Float32Array | Float64Array,
+  data: Float64Array,
   components: readonly Component[],
   missing: readonly SampleNoData[],
 ): Tile {
@@ -114,15 +114,15 @@ export function valuesOf(
   /** `every` has the rules of all planes, which get the same type. */
   { ranged, every }: { readonly ranged: boolean; readonly every: readonly ScientificConversion[] },
 ) {
-  const type = every.every((item) => fitsFloat32(stored, item)) ? 'float32' : 'float64'
   return {
-    type,
+    type: 'float64',
     components: components.map(({ conversion, unit = conversion?.unit, ...item }) => ({
       ...item,
       ...(unit ? { unit } : {}),
       missing: [],
     })),
     image: {
+      ...(every.every((item) => fitsFloat32(stored, item)) ? { compact: 'packed' as const } : {}),
       ...(ranged || components.some(({ missing }) => missing.length)
         ? { missing: [Number.NaN] }
         : {}),
@@ -130,8 +130,8 @@ export function valuesOf(
       scratch: components.length * arrays[stored].BYTES_PER_ELEMENT,
     },
     cover: undefined,
-    convert: (tile: Tile, precise = false) =>
-      describe(tile, new arrays[precise ? 'float64' : type](tile.data.length), components, missing),
+    convert: (tile: Tile) =>
+      describe(tile, new Float64Array(tile.data.length), components, missing),
   } as const
 }
 

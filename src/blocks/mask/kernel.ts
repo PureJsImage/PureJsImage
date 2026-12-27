@@ -7,6 +7,7 @@ import { digitsNote } from '../shared/measured.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
+  filteredOutput,
   kindNames,
   type NumberSamples,
   ownImage,
@@ -87,6 +88,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       channels,
       type,
       kind: image.kind,
+      ...filteredOutput(image),
       ...(same && image.missing ? { missing: image.missing } : {}),
       keep: false,
       scratch: same ? 8 : 16,

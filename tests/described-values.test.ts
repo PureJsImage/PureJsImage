@@ -249,3 +249,32 @@ it('averages the same packed values when shrinking a region', async () => {
   const smaller = await part.resize({ width: 1 }).pixels()
   expect(smaller.data[0]).toBe((290.005 + 290.04) / 2)
 })
+
+it('keeps a packed value through a mask and rounds it only for output', async () => {
+  const part = openImage(`${folder}classic.nc`).region({ x: 23, y: 11, width: 1, height: 1 })
+  const masked = part.mask({ with: part.threshold({ above: 1 }) })
+  const mark = masked.threshold({ above: 290.005001 })
+  expect((await mark.pixels()).data[0]).toBe(0)
+  expect((await masked.statistics().table()).row(0).mean).toBe(290.005)
+  expect((await masked.calculate({ formula: 'image - 290.005' }).pixels()).data[0]).toBe(0)
+  expect((await masked.compare({ with: part }).table()).row(0).largest).toBe(0)
+  const objects = masked.threshold({ above: 1 }).objects({ measure: masked })
+  expect((await objects.table()).row(0).mean).toBe(290.005)
+  const rounded = Float32Array.of(290.005)
+  expect((await masked.pixels()).data).toEqual(rounded)
+  const saved = await masked.file({ format: 'npy' })
+  expect((await openImage(saved.bytes).pixels()).data).toEqual(rounded)
+})
+
+it('keeps compact filter outputs without rounding the input of the next step', async () => {
+  const part = openImage(packed).region({ x: 23, y: 11, width: 2, height: 1 })
+  const masked = part.mask({ with: part.threshold({ above: 1 }) })
+  const smaller = masked.resize({ width: 1 })
+  const mean = (290.005 + 290.04) / 2
+  expect((await smaller.pixels()).data).toEqual(Float32Array.of(mean))
+  expect((await smaller.statistics().table()).row(0).mean).toBe(mean)
+  expect((await masked.blur({ sigma: 1 }).pixels()).sampleType).toBe('float32')
+  expect((await masked.median({ radius: 1 }).pixels()).sampleType).toBe('float32')
+  expect((await part.sharpen({}).pixels()).sampleType).toBe('float32')
+  expect((await part.resize({ width: 1 }).pixels()).sampleType).toBe('float64')
+})

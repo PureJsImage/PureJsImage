@@ -23,7 +23,7 @@ import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { Change, OutputOptions } from '../programs/types.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,

@@ -9,7 +9,10 @@ import {
 import type { ScientificCompanionResolver } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
-import { planeIndices, previewLevel } from './describe.ts'
+import { folderOf, leafOf, maximumFiles } from './selected.ts'
+
+export { folderOf, leafOf, maximumFiles, selectInput, thumbnailSelection } from './selected.ts'
+
 import { discover } from './discover.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
@@ -22,7 +25,6 @@ export interface ScanOptions extends AbortOptions {
 }
 
 export const storeRoots = ['.zgroup', '.zarray', 'zarr.json'] as const
-export const maximumFiles = 8192
 export const maximumInventoryBytes = 16 * 1024 * 1024
 export const maximumDepth = 16
 
@@ -103,12 +105,6 @@ export interface ScanHooks {
 
 export function compareNames(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0
-}
-export function folderOf(path: string) {
-  return path.slice(0, path.lastIndexOf('/') + 1)
-}
-export function leafOf(path: string) {
-  return path.slice(path.lastIndexOf('/') + 1)
 }
 export function isStoreMarker(path: string) {
   return storeRoots.some((root) => root === leafOf(path))
@@ -195,27 +191,6 @@ export function collectionInput(
     folders: async (path) => foldersIn(sources.keys(), (base + path).replace(/\/$/u, '')),
   }
   return { input: file.source, name: leafOf(primary), companions }
-}
-
-/** Reopen an inventory primary using only the supplied files. Recheck its live metadata
- * before applying saved coordinates. The inventory itself never grants file access. */
-export function selectInput(files: readonly (File | NamedInput)[], primary: string) {
-  if (files.length > maximumFiles) throw limitExceeded('Select at most 8192 files')
-  const path = relativeName(primary)
-  const base = folderOf(path)
-  const companions: NamedInput[] = []
-  let selected: NamedInput | undefined
-  const names = new Set<string>()
-  for (const file of files) {
-    const item = namedInput(file)
-    if (!item.name.startsWith(base)) continue
-    if (names.has(item.name)) throw invalidInput('Duplicate selected file name')
-    names.add(item.name)
-    if (item.name === path) selected = item
-    else companions.push({ name: item.name.slice(base.length), input: item.input })
-  }
-  if (!selected) throw invalidInput('Select the matching local file to open this entry')
-  return { input: selected.input, name: leafOf(path), companions }
 }
 
 async function inspectGroup(
@@ -424,43 +399,4 @@ export async function scan(
   options: ScanOptions = {},
 ): Promise<Inventory> {
   return (await scanInputs(files, options)).inventory
-}
-/** Use the lower middle index for a gallery, only when a single X/Y dataset or main picture is known. */
-export function thumbnailSelection(
-  entry: Pick<Inspection, 'datasets' | 'datasetCount' | 'image' | 'status'>,
-  width: number,
-) {
-  // Compare roles only when the entry lists every dataset of the file.
-  const complete = entry.datasets.length === entry.datasetCount
-  const mains = complete ? entry.datasets.filter(({ role }) => role === 'main') : []
-  const dataset = entry.datasetCount === 1 ? entry.datasets[0] : mains[1] ? undefined : mains[0]
-  if (
-    entry.status !== 'open' ||
-    !dataset?.width ||
-    !dataset.height ||
-    !dataset.operations.includes('preview')
-  )
-    return
-  const middle = (length: number) => Math.floor((length - 1) / 2)
-  if (entry.image) {
-    return {
-      width,
-      height: width,
-      ...(dataset.frames && dataset.frames > 1 ? { frame: middle(dataset.frames) } : {}),
-    }
-  }
-  const [x, y] = planeIndices(dataset)
-  if (x < 0 || y < 0) return
-  const level = previewLevel(dataset, width)
-  const fixed: [string, number][] = []
-  for (const [i, axis] of dataset.axes.entries()) {
-    const n = level?.lengths[i] ?? axis.length
-    if (n > 1 && i !== x && i !== y) fixed.push([axis.id, middle(n)])
-  }
-  return {
-    width,
-    height: width,
-    ...(level ? { level: level.level } : {}),
-    ...(fixed.length ? { at: Object.fromEntries(fixed) } : {}),
-  }
 }
