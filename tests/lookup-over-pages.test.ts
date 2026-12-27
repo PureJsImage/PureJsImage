@@ -52,6 +52,8 @@ it('gives the printed page of the heading and leaves it out of the picture', asy
     expect.objectContaining({ role: 'heading', text: 'Power', page: 1 }),
   )
   expect(answer.picture?.shows).not.toContain('heading')
+  const reopened = await openCitation(JSON.stringify(answer.citations[0]), { file })
+  expect(reopened.same).toBe('yes')
   expect((await cite(file, { ...question, page: 3 })).citations).toEqual(answer.citations)
 })
 
@@ -142,7 +144,8 @@ it('reads a group on the page with the heading', async () => {
     ['B2', '22', '23'],
     ['B3', '24', '25'],
   ])
-  const file = sheets([{ ...first, lines: `${first.lines} 0.9 g 51 121 308 18 re f 0 g` }, next])
+  const grouped = { ...first, lines: `${first.lines} 0.9 g 51 121 308 18 re f 0 g` }
+  const file = sheets([grouped, next])
   const question = { row: ['Normal', 'B1'], heading: 'Power' }
   const result = await cite(file, question)
   expect(result.citations[0]?.regions).toContainEqual(
@@ -152,6 +155,17 @@ it('reads a group on the page with the heading', async () => {
   expect((await openCitation(JSON.stringify(result.citations[0]), { file })).same).toBe('yes')
   const filtered = await readTables(file, question)
   expect(filtered.tables).toMatchObject([{ page: 2, rows: [{ group: 'Normal', row: ['B1'] }] }])
+  // Repeated headings do not end a group.
+  const repeated = drawn(x, 740, [
+    ['Port', 'Power', 'Limit'],
+    ['B1', '20', '21'],
+    ['B2', '22', '23'],
+    ['B3', '24', '25'],
+  ])
+  const again = await cite(sheets([grouped, repeated]), { ...question, page: 2 })
+  expect(again.citations[0]?.regions).toContainEqual(
+    expect.objectContaining({ role: 'context', text: 'Normal', page: 1 }),
+  )
 })
 
 it('looks for the unit column on the page with the heading', async () => {

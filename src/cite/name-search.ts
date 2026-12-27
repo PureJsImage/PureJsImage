@@ -446,7 +446,8 @@ export async function earlierStart(
     throwIfAborted(signal)
     const text = await paper.text(previous)
     paper.forget(previous)
-    if (!text.words.length) break
+    // readPage needs at least three words in one direction to pass a table on.
+    if (text.words.length < 3) break
     const { fit: has } = indexFor(text)
     if (!heading.length || has(heading)) {
       start = previous
