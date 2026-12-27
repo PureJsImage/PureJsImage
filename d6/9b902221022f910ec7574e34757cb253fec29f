@@ -1,0 +1,23 @@
+src/blocks/index.ts
+  s_733fa708a09790::t_ab84cdf19404b5 1
+src/convert/index.ts
+  s_733fa708a09790::t_100385e725b9fa 61
+src/writers/folder-sink.ts
+  s_733fa708a09790::t_5993e4d2655a59 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d69b902221022f910ec7574e34757cb253fec29f",
+  "prompts": {},
+  "sessions": {
+    "s_733fa708a09790": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-766d-7323-a643-2050b0053bd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
