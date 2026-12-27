@@ -1,0 +1,27 @@
+0004-cite-Block-Diagram-Long-Term-Confidentiality-t400.json
+  s_d4ca00bc3d30aa::t_951ec24fc5821f 1-71
+src/cite/cells.ts
+  s_d4ca00bc3d30aa::t_b7ad2cdc8a9983 77-82,186-190
+src/cite/drawn.ts
+  s_d4ca00bc3d30aa::t_b25ca7d8658581 3,334
+src/cite/grid-heads.ts
+  s_d4ca00bc3d30aa::t_e0a769673f5d67 21-23,155,175-177
+tests/check-boxes.test.ts
+  s_d4ca00bc3d30aa::t_082fe2828c33ea 2,6,193-233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eeceef1415db5ee67ca40c5bb268a37d92e87a55",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
