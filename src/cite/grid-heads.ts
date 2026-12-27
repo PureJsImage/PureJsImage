@@ -18,6 +18,9 @@ export interface Heads {
 /** A heading with more words than that is a text in a row. */
 const mostHeading = 14
 
+/** The whole answer to a question. The heading of a column asks it. */
+const answer = /^(?:yes|no|pass(?:ed)?|fail(?:ed)?|[✓✔✗✘☐☑☒])$/iu
+
 /** Whether a text has a number of its own. "CH1" has none. */
 const holdsNumber = (text: string) => /(?:^|\s)[<>≤≥~±+−-]?\d/u.test(text)
 const withoutNumber = (text: string) => text.replace(/\d+/gu, '')
@@ -149,7 +152,7 @@ export function headsOf(
     if (!isOver(last, box) && box.bottom > depth) break
     boxes.push(box)
   }
-  // Nothing marks a first row of words, unless numbers stand below one of them.
+  // Nothing marks a first row of words, unless numbers or answers stand below one of them.
   const last = boxes.at(-1) ?? top
   /** "Unit 1 | Unit 2" are names, although they have a number. */
   const isCountedName = (text: string, all: readonly string[]) =>
@@ -169,7 +172,9 @@ export function headsOf(
       (!holdsNumber(name) || isCountedName(name, lowest)) &&
       // The rows of an earlier page have shown already that these are headings.
       texts.length > (body ? 0 : 1) &&
-      texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
+      [/\d/u, answer].some(
+        (kind) => texts.filter((text) => kind.test(text)).length > 0.8 * texts.length,
+      )
     )
   }
   // The empty cell over the names of the rows marks a first row of words too.

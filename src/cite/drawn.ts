@@ -1,6 +1,6 @@
 import { isBar } from './bars.ts'
 import { median, middleX, middleY } from './boxes.ts'
-import { type Cell, cellOf, type Line, linesOf } from './cells.ts'
+import { type Cell, cellBetween, type Line, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { remembered } from './once.ts'
 import { type Rule, styleOf } from './rules.ts'
@@ -331,7 +331,7 @@ export class Grid {
   cell(box: Box): Cell | undefined {
     if (this.#cells.has(box)) return this.#cells.get(box)
     const words = this.#inside(box)
-    const cell = words.length ? cellOf(words) : undefined
+    const cell = words.length ? cellBetween(words) : undefined
     this.#cells.set(box, cell)
     return cell
   }

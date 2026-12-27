@@ -74,6 +74,12 @@ export function cellOf(words: readonly Placed[]): Cell {
   return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(plainOf(words)) }
 }
 
+/** A cell with lines or gaps around it. A check box is its value. In a text it is no value. */
+export function cellBetween(words: readonly Placed[]): Cell {
+  const cell = cellOf(words)
+  return /^[☐☑☒]$/u.test(cell.text) ? { ...cell, value: true } : cell
+}
+
 /** Whether two boxes stand in one line of text. */
 export const sameLine = (a: Area, b: Area) =>
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) >=
@@ -177,7 +183,11 @@ export function linesOf(words: readonly Placed[], down: readonly Rule[]): readon
       const cells: Cell[] = []
       for (const [i, part] of withoutLeaders(row).entries()) {
         const from = cells.length
-        for (const piece of pieces(part, down)) {
+        for (const [j, piece] of pieces(part, down).entries()) {
+          if (j && piece.length === 1) {
+            cells.push(cellBetween(piece))
+            continue
+          }
           const wide = spaced(piece)
           let now: Placed[] = []
           for (const word of piece) {

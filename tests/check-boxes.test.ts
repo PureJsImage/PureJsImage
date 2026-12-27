@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { cite } from '../src/cite/index.ts'
+import { cite, readTables } from '../src/cite/index.ts'
 import { collect } from '../src/collect/index.ts'
 import { runCommand } from '../src/command/index.ts'
 import { readText, type TextPage } from '../src/pdf-pages/index.ts'
-import { sheet, type Written } from './helpers/cite.ts'
+import { drawn, sheet, type Written } from './helpers/cite.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 
@@ -188,6 +188,47 @@ describe('check boxes that are drawings', () => {
       'Schematics ☐ ☒',
       'Manual ☒ ☐',
     ])
+  })
+
+  it('keeps each row of a table whose values are boxes, and finds its headings', async () => {
+    // C is a chosen box and O an empty one.
+    const rows = [
+      'Label N N',
+      'Photos N O',
+      'Diagram C O',
+      'Schematics C O',
+      'Report N N',
+      'Letter O N',
+    ]
+    const cells = rows.map((row) => row.split(' '))
+    const { words, lines } = drawn([72, 182, 292, 402], 700, [
+      ['Exhibits', 'Long term', 'Short term'],
+      ...cells.map((row) => row.map((cell) => (cell === 'N' ? 'No' : cell.replace(/^[CO]$/u, '')))),
+    ])
+    const boxes = cells.flatMap((row, i) =>
+      row.slice(1).flatMap((cell, j) => {
+        const [left, bottom] = [230 + 110 * j, 665 - 20 * i]
+        if (cell === 'N') return []
+        return [square(left, bottom), ...(cell === 'C' ? [cross(left, bottom)] : [])]
+      }),
+    )
+    const { tables } = await readTables(sheet(words, `${lines} ${boxes.join(' ')}`))
+    expect(
+      tables.map(({ rows }) =>
+        rows.map(({ row, values }) => [row[0], ...values.map(({ text }) => text)]),
+      ),
+    ).toEqual([
+      [
+        ['Label', 'No', 'No'],
+        ['Photos', 'No', '☐'],
+        ['Diagram', '☒', '☐'],
+        ['Schematics', '☒', '☐'],
+        ['Report', 'No', 'No'],
+        ['Letter', '☐', 'No'],
+      ],
+    ])
+    const headings = tables[0]?.rows[2]?.values.map(({ heading }) => heading)
+    expect(headings).toEqual([['Long term'], ['Short term']])
   })
 
   it('says when it cannot tell what is in a box', async () => {
