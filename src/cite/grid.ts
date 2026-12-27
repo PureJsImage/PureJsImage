@@ -4,6 +4,7 @@ import { type Cell, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
 import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
+import { remembered } from './once.ts'
 import { firstRow, noHeading } from './support.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
@@ -16,6 +17,16 @@ const goesOn = (upper: string, lower: string) =>
 
 const holds = (cell: Cell, place: Area) =>
   sameLine(cell, place) && middleX(place) >= cell.x - 1 && middleX(place) <= cell.x + cell.width + 1
+
+const titles = remembered<Look, Cell | undefined>()
+const headLines = remembered<Look, Cell | undefined>()
+
+const linesIn = ({ lines }: Look, { left, top, right, bottom }: Box) =>
+  lines.flatMap((line) => {
+    if (middleY(line) < top || middleY(line) > bottom) return []
+    const cells = line.cells.filter((cell) => middleX(cell) > left && middleX(cell) < right)
+    return cells.length ? [{ ...line, cells }] : []
+  })
 
 /**
  * Parts of a table with drawn cells around a place, or nothing when its cells are not drawn. `single`
@@ -72,15 +83,9 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const isMissing = (heads.missing && !pair) || headings.length < cells.length
   const top = Math.min(own.top, ...above.map((box) => box.top))
   const bottom = Math.max(own.bottom, ...below.map((box) => box.bottom))
-  const inside = look.lines.flatMap((line) => {
-    if (middleY(line) < top || middleY(line) > bottom) return []
-    const cells = line.cells.filter((cell) => middleX(cell) > left && middleX(cell) < right)
-    return cells.length ? [{ ...line, cells }] : []
-  })
   // A first row over the whole width names the table.
   const first = above.at(-1)
   const caption = first && isFull(first) ? grid.cell(first) : undefined
-  const zone = { from: left, to: right }
   const lowest = Math.max(...heads.boxes.map(({ bottom }) => bottom))
   const isOver = (box: Box) => middleOf(box) < lowest
   const beside = heads.boxes.flatMap((box) => rowOf(grid, box))
@@ -89,28 +94,31 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const cellsIn = (boxes: readonly Box[]) => boxes.flatMap((box) => grid.cell(box) ?? [])
   const context = sectionOf(grid, own, above, before.at(-1), isFull, heads.boxes)
   const textsOf = (boxes: readonly Box[]) => cellsIn(boxes).map(({ text }) => text)
-  const [rowNames, columnNames] = [textsOf(labels), textsOf(heads.boxes)]
-  const otherColumns = heads.boxes.flatMap((head) => {
-    const own = grid.cell(head)?.text ?? ''
-    const exact = textsOf(heads.boxes.filter(({ bottom }) => bottom > middleOf(head)))
-    const others = rowOf(grid, head).filter((box) => !heads.boxes.includes(box) && !isCorner(box))
-    return textsOf(others).map((text): OtherName => ({ text, own, exact, across: rowNames }))
-  })
-  const firsts = isHalf ? all.filter((_, i) => i % (half.to - half.from) === 0) : []
-  const beyond = pair ? [...before, ...after] : firsts.filter((box) => !labels.includes(box))
-  const otherRows = [...labels, ...beyond].flatMap((name) => {
-    const mine = grid.cell(pair ?? (beyond.includes(name) ? (labels[0] ?? name) : name))
-    const right = textsOf(labels.filter((box) => box.right > name.left + grid.near))
-    return columnOf(grid, name).flatMap((box) => {
-      const cell = grid.cell(box)
-      if (!cell || cell === mine || isOver(box) || (cell.value && !mine?.value)) return []
-      // A row with one cell names a group of rows.
-      const alone = rowOf(grid, box).every((one) => one === box || !grid.cell(one))
-      const exact = alone ? rowNames : right
-      const own = (alone ? context : mine)?.text ?? ''
-      return textsOf([box]).map((text): OtherName => ({ text, own, exact, across: columnNames }))
+  const others = () => {
+    const [rowNames, columnNames] = [textsOf(labels), textsOf(heads.boxes)]
+    const otherColumns = heads.boxes.flatMap((head) => {
+      const own = grid.cell(head)?.text ?? ''
+      const exact = textsOf(heads.boxes.filter(({ bottom }) => bottom > middleOf(head)))
+      const others = rowOf(grid, head).filter((box) => !heads.boxes.includes(box) && !isCorner(box))
+      return textsOf(others).map((text): OtherName => ({ text, own, exact, across: rowNames }))
     })
-  })
+    const firsts = isHalf ? all.filter((_, i) => i % (half.to - half.from) === 0) : []
+    const beyond = pair ? [...before, ...after] : firsts.filter((box) => !labels.includes(box))
+    const otherRows = [...labels, ...beyond].flatMap((name) => {
+      const mine = grid.cell(pair ?? (beyond.includes(name) ? (labels[0] ?? name) : name))
+      const right = textsOf(labels.filter((box) => box.right > name.left + grid.near))
+      return columnOf(grid, name).flatMap((box) => {
+        const cell = grid.cell(box)
+        if (!cell || cell === mine || isOver(box) || (cell.value && !mine?.value)) return []
+        // A row with one cell names a group of rows.
+        const alone = rowOf(grid, box).every((one) => one === box || !grid.cell(one))
+        const exact = alone ? rowNames : right
+        const own = (alone ? context : mine)?.text ?? ''
+        return textsOf([box]).map((text): OtherName => ({ text, own, exact, across: columnNames }))
+      })
+    })
+    return [...otherColumns, ...otherRows]
+  }
   return {
     row: (pair ? [pair, own] : all.slice(half.from, half.to))
       .filter((box) => box.bottom - box.top < 6 * (own.bottom - own.top))
@@ -120,12 +128,16 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     headings,
     title:
       (caption && isCaption(caption.text) ? caption : undefined) ??
-      titleOf(look, zone, inside) ??
+      titles(look, `${left} ${top} ${right} ${bottom}`, () =>
+        titleOf(look, { from: left, to: right }, linesIn(look, { left, top, right, bottom })),
+      ) ??
       caption ??
-      headLineOf(look, { x: left, y: top, width: right - left, height: bottom - top }),
+      headLines(look, `${left} ${top} ${right} ${bottom}`, () =>
+        headLineOf(look, { x: left, y: top, width: right - left, height: bottom - top }),
+      ),
     context,
     corner: cellsIn([...beside.filter(isCorner), ...column.filter(isOver)]),
-    others: [...otherColumns, ...otherRows],
+    others,
     doubts: [...(isMissing ? [noHeading] : []), ...(heads.guess ? [firstRow] : [])],
     list: false,
   }

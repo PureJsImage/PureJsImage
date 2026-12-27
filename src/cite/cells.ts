@@ -1,4 +1,5 @@
 import type { Area } from '../engine/types.ts'
+import { shared, spanOf } from './boxes.ts'
 import type { Placed } from './direction.ts'
 import type { Rule } from './rules.ts'
 
@@ -77,6 +78,10 @@ export function cellOf(words: readonly Placed[]): Cell {
 export const sameLine = (a: Area, b: Area) =>
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) >=
   0.5 * Math.min(a.height, b.height)
+
+/** Whether a word of a cell stands at a place. */
+export const holds = ({ words }: Cell, place: Area) =>
+  words.some((word) => sameLine(word, place) && shared(spanOf(word), spanOf(place)) > 0)
 
 /** Whether a small word stands higher right behind another one. */
 export const isRaised = (word: Placed, before: Placed, most = 0.8) =>

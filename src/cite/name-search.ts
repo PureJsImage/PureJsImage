@@ -16,6 +16,7 @@ import {
 import { highCell } from './high-cells.ts'
 import { isBesideHeading, joined, keyOf, namesOf, nearest } from './name-ties.ts'
 import { fitOf } from './names.ts'
+import { noOthers } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { isCaption } from './title.ts'
 
@@ -145,7 +146,7 @@ export class Tables {
           title: undefined,
           context: undefined,
           corner: [],
-          others: [],
+          others: noOthers,
           ...found,
           label: [name],
           doubts: isNamed ? [] : ['its name and its value stand in one text'],

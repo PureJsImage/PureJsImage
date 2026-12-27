@@ -1,9 +1,9 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, median, middleX, rightOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
-import { holds } from './columns.ts'
 import { goesOn } from './headings.ts'
-import { moreName } from './support.ts'
+import { lineAt } from './places.ts'
+import { moreName, noOthers } from './support.ts'
 import type { Look, TableParts } from './table.ts'
 
 type Word = Cell['words'][number]
@@ -84,7 +84,7 @@ function entriesOf(cells: readonly Cell[], letters: number, leads: boolean): rea
  */
 export function entryOf(look: Look, place: Area): TableParts | undefined {
   const { letters } = look
-  const at = look.lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
+  const at = lineAt(look.lines, place)
   if (at < 0 || look.lines[at]?.cells.some(({ led }) => led)) return
   const isOwn = ({ pages }: Entry) =>
     pages.some(
@@ -135,7 +135,7 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
     title: isContents ? undefined : letterOver(look, own),
     context: undefined,
     corner: [],
-    others: [],
+    others: noOthers,
     doubts: unsure ? [moreName] : [],
     list: true,
   }

@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { middleX, middleY, rightOf, type Span } from './boxes.ts'
-import { type Cell, sameLine } from './cells.ts'
+import { type Cell, type Line, sameLine } from './cells.ts'
+import { remembered } from './once.ts'
 import type { Rule } from './rules.ts'
 import type { Look } from './table.ts'
 
@@ -21,11 +22,43 @@ interface Band {
  */
 export function banded(look: Look, place: Area): Look | undefined {
   const across = rowsAround(look, place)
-  const [first, last] = [across[0], across.at(-1)]
-  if (!first || !last || across.length <= leastBands) return
+  if (across.length <= leastBands) return
+  // All rows of a table have the same lines around them.
+  const known = tables(look, '', () => [])
+  const isSame = (one: Rule, i: number) => {
+    const other = across[i]
+    return one.at === other?.at && one.from === other.from && one.to === other.to
+  }
+  let table = known.find((one) => one.across.length === across.length && one.across.every(isSame))
+  if (!table) {
+    table = { across, inside: bandsIn(look, across) }
+    known.push(table)
+  }
+  if (!table.inside) return
+  const { bands, borders, drawn } = table.inside
+  const own = bands.find(({ top, bottom }) => middleY(place) > top && middleY(place) < bottom)
+  if (!own || holdsRows(own, borders)) return
+  return borders.some((x) => own.cells.some(crosses(x))) ? undefined : drawn
+}
+
+interface Banded {
+  readonly bands: readonly Band[]
+  readonly borders: readonly number[]
+  readonly drawn: Look
+}
+const tables = remembered<
+  Look,
+  { readonly across: readonly Rule[]; readonly inside: Banded | undefined }[]
+>()
+
+const crosses = (x: number) => (cell: Cell) => cell.x < x - 1 && rightOf(cell) > x + 1
+
+/** The bands between some lines, and the page with the borders between their columns. */
+function bandsIn(look: Look, across: readonly Rule[]): Banded | undefined {
+  const [first, second, third = second] = across
+  if (!first) return
   const table = { from: first.from, to: first.to }
   // A short line under a heading joins several columns, which this drawing does not show.
-  const [, second, third = second] = across
   const joins = look.rules.across.some(
     ({ at, from, to }) =>
       at > first.at + 0.5 * look.letters &&
@@ -46,20 +79,23 @@ export function banded(look: Look, place: Area): Look | undefined {
     return { top, bottom: rule.at, cells }
   })
   const borders = bordersOf(bands, table, look.letters)
-  const own = bands.find(({ top, bottom }) => middleY(place) > top && middleY(place) < bottom)
-  if (!borders.length || !own || holdsRows(own, borders)) return
+  if (!borders.length) return
   // The lines of a chart are no rows. Only one of them has numbers in most columns.
   const full = bands.filter(({ cells }) => cells.length > 1 && 2 * cells.length > borders.length)
   if (full.length < leastBands - 1) return
-  const crosses = (x: number) => (cell: Cell) => cell.x < x - 1 && rightOf(cell) > x + 1
-  if (borders.some((x) => own.cells.some(crosses(x)))) return
   const down: Rule[] = [table.from, ...borders, table.to].flatMap((at) => {
     // A name over all columns has no borders inside.
     const open = bands.filter(({ cells }) => !cells.some(crosses(at)))
     return open.map(({ top, bottom }) => ({ at, from: top, to: bottom }))
   })
-  return { ...look, rules: { across, down: joined(down) } }
+  return { bands, borders, drawn: { ...look, rules: { across, down: joined(down) } } }
 }
+
+/** Whether the space between a line and the next one of its table is a row. */
+const rows = remembered<
+  readonly Line[],
+  Map<Rule, { readonly next: Rule; readonly isRow: boolean }>
+>()
 
 /** All lines of one table that run over its whole width, from the top. */
 function rowsAround({ rules, letters, lines }: Look, place: Area): readonly Rule[] {
@@ -73,12 +109,18 @@ function rowsAround({ rules, letters, lines }: Look, place: Area): readonly Rule
   if (!isSame(above, below) || above.to - above.from < 12 * letters) return []
   const same = all.filter((rule) => isSame(rule, above))
   // Text or a drawing between two tables is no row.
+  const known = rows(lines, letters, () => new Map())
   const isRow = (a: Rule, b: Rule) => {
+    const old = known.get(a)
+    if (old?.next === b) return old.isRow
     const cells = lines.flatMap((line) =>
       middleY(line) > a.at && middleY(line) < b.at ? line.cells : [],
     )
-    if (cells.length < 2 && b.at - a.at > 4 * letters) return false
-    return !cells.some(({ width, words }) => width > 0.7 * (a.to - a.from) && words.length > 9)
+    const isRow =
+      (cells.length > 1 || b.at - a.at <= 4 * letters) &&
+      !cells.some(({ width, words }) => width > 0.7 * (a.to - a.from) && words.length > 9)
+    known.set(a, { next: b, isRow })
+    return isRow
   }
   const at = same.indexOf(above)
   let [from, to] = [at, at + 1]

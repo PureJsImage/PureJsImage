@@ -1,8 +1,8 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
-import { holds } from './columns.ts'
-import type { Look, TableParts } from './table.ts'
+import { cellAt, cellsBetween, cellsOf } from './places.ts'
+import type { Look, OtherName, TableParts } from './table.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
 export const noHeading = 'no heading was found'
@@ -30,6 +30,9 @@ const strong = new Set([
   noName,
 ])
 
+/** For a place that has no table around it, or a table with nothing to compare. */
+export const noOthers = (): readonly OtherName[] => []
+
 const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x)
 
 /**
@@ -39,8 +42,7 @@ const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.
  */
 export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'cells' | 'rows') {
   const { row, label, headings, title, context, corner, list } = table
-  const cells = look.lines.flatMap((line) => line.cells)
-  const own = cells.find((cell) => holds(cell, place)) ?? place
+  const own = cellAt(look.lines, place) ?? place
   const size = Math.max(place.height, look.letters)
   const x = middleX(own)
   const [lowest] = headings.toSorted((a, b) => bottomOf(b) - bottomOf(a))
@@ -48,6 +50,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
   const known = new Set(
     [...label, ...headings, ...corner, title, context].flatMap((cell) => cell?.words ?? []),
   )
+  const cellsAt = (y: number, height: number) => cellsBetween(look.lines, y, y + height)
   const isAbove = (cell: Cell) =>
     (drawn === 'rows' || lap(cell, own) > 0) &&
     bottomOf(cell) <= top + 0.3 * size &&
@@ -59,7 +62,8 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
   )
   const isNumber = label.length > 0 && !label.some(({ text }) => /\p{L}{2}/u.test(text))
   const end = label.length ? Math.max(...label.map(rightOf)) : Infinity
-  const between = cells
+  const beside = cellsAt(place.y, place.height)
+  const between = beside
     .filter(
       (cell) =>
         cell.x >= end && rightOf(cell) <= own.x && cell.words.some((word) => sameLine(word, place)),
@@ -71,16 +75,17 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
       lap(word, own) > 0 && bottomOf(word) < place.y && (!lowest || word.y > top - 6 * size),
   )
   const [name] = label
-  const isLed = cells.some(
-    (cell) =>
-      !!name &&
-      sameLine(cell, name) &&
-      !cell.words.some((word) => known.has(word)) &&
-      cell.x < name.x &&
-      name.x - rightOf(cell) < 3 * size,
-  )
+  const isLed =
+    !!name &&
+    cellsAt(name.y, name.height).some(
+      (cell) =>
+        sameLine(cell, name) &&
+        !cell.words.some((word) => known.has(word)) &&
+        cell.x < name.x &&
+        name.x - rightOf(cell) < 3 * size,
+    )
   // A value in the first column has nothing before it.
-  const isNamed = cells.some(
+  const isNamed = beside.some(
     (cell) => rightOf(cell) <= own.x && sameLine(cell, place) && /\p{L}{2}/u.test(cell.text),
   )
   const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
@@ -89,17 +94,14 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [!!lowest && !isRuled && !list, 'no line sets off the headings'],
     [!lowest && !list && new Set(row).size > 2 && !table.doubts.includes(noHeading), noHeading],
     [!title && !list, 'the table has no title'],
-    [cells.some(isAbove), moreWords],
+    [!!lowest && cellsAt(top - 1.2 * size, 1.5 * size).some(isAbove), moreWords],
     [isNumber, 'the name of the row is a number'],
     [list && isLed, 'other words stand right before the name'],
     [list && !!second?.value, 'another number stands between the name and the value'],
     [
       !!second &&
         !list &&
-        canName(
-          second,
-          cells.filter(({ y }) => !lowest || y > middleY(lowest)),
-        ),
+        canName(second, look, lowest ? middleY(lowest) : Number.NEGATIVE_INFINITY),
       secondName,
     ],
     [
@@ -114,11 +116,11 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
 }
 
 /** Words, or a whole number that no other row has, as in "Lake 3" beside "Lake 7". */
-function canName(cell: Cell, cells: readonly Cell[]) {
+function canName(cell: Cell, { lines }: Look, top: number) {
   if (!cell.value && /\p{L}/u.test(cell.text)) return true
   if (!/^\d+$/u.test(cell.text)) return false
-  const texts = cells
-    .filter((one) => lap(one, cell) > 0.3 * Math.min(one.width, cell.width))
+  const texts = cellsOf(lines)
+    .filter((one) => one.y > top && lap(one, cell) > 0.3 * Math.min(one.width, cell.width))
     .map(({ text }) => text)
   const whole = texts.filter((text) => /^\d+$/u.test(text))
   return (

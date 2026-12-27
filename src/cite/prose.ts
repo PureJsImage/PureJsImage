@@ -1,7 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, rightOf } from './boxes.ts'
-import { type Cell, cellOf, sameLine } from './cells.ts'
-import { holds } from './columns.ts'
+import { type Cell, cellOf, holds, sameLine } from './cells.ts'
 import type { Look } from './table.ts'
 
 /** Lines before and after the one with the place. A longer sentence is cut. */

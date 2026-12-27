@@ -1,9 +1,12 @@
 import { bottomOf, holdsX, middleX, middleY, ranked, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, hasNumber, type Line } from './cells.ts'
 import { goesOn } from './headings.ts'
+import { remembered } from './once.ts'
 import type { Table } from './rows.ts'
 
 const key = (line: Line) => line.cells.map(({ text }) => text.toLowerCase()).join('|')
+
+const counts = remembered<Table, ReadonlyMap<string, readonly Line[]>>()
 
 export interface Heads {
   readonly lines: readonly Line[]
@@ -11,13 +14,12 @@ export interface Heads {
 }
 
 /** The lines of the headings that belong to a row: the nearest block above it. */
-export function headingLines(table: Table): Heads {
-  const { lines, at, numeric } = table
+export function headingLines(table: Table, at: number): Heads {
+  const { lines, numeric } = table
   const none = { lines: [], first: at }
   const top = lines.findIndex(({ cells }) => cells.length > 1)
-  const count = new Map<string, number>()
-  for (const line of lines) count.set(key(line), (count.get(key(line)) ?? 0) + 1)
-  const again = (line: Line | undefined) => !!line && (count.get(key(line)) ?? 0) > 1
+  const count = counts(table, '', () => Map.groupBy(lines, key))
+  const again = (line: Line | undefined) => !!line && (count.get(key(line))?.length ?? 0) > 1
   /** Whether an earlier line is a row, so that a heading here would be a second one. */
   const later = (index: number) => lines.slice(0, index).some((line) => table.kind(line) === 'body')
   // A table that starts with a row of numbers can have rows of words, such as "Scan type | Active".
@@ -122,19 +124,18 @@ function countsOn(line: Line, next: Line | undefined) {
 const mostHeading = 14
 
 /**
- * Whether something ties the headings to the column of a place. Notes on a drawing or in a form can
+ * Whether something ties the headings to a column. Notes on a drawing or in a form can
  * stand above a number by chance. Then no heading is better than a wrong one.
  */
 export function areTied(
   table: Table,
   { lines: heads, first }: Heads,
   headings: readonly Cell[],
-  x: number,
+  column: number,
 ) {
   const { columns, look } = table
   if (headings.some(({ words, text }) => words.length > mostHeading || /^[•●▪■◦‣]/u.test(text)))
     return false
-  const column = table.columnAt(x)
   const named = columns.filter((_, i) => heads.some((line) => table.cellIn(line, i))).length
   const last = first + heads.length - 1
   const marked = table.stands(last) || table.ruleBelow(last)

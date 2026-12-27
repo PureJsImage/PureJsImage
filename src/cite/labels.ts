@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, holdsX, middleX, middleY, ranked, type Span } from './boxes.ts'
 import { type Cell, cellOf } from './cells.ts'
+import { remembered } from './once.ts'
 import type { Table } from './rows.ts'
 import { middleTo, runsOf } from './runs.ts'
 import { boxOf } from './zone.ts'
@@ -45,8 +46,13 @@ function valuesOf(table: Table, body: number): readonly Area[] {
   })
 }
 
+const known = remembered<Table, readonly Name[]>()
+
 /** The names in one column, for the rows of values of a table. */
-export function namesIn(table: Table, column: number, body: number): readonly Name[] {
+export const namesIn = (table: Table, column: number, body: number): readonly Name[] =>
+  known(table, `${column} ${body}`, () => namesOf(table, column, body))
+
+function namesOf(table: Table, column: number, body: number): readonly Name[] {
   const { rules, letters } = table.look
   const span = table.columns[column]
   if (!span || column > 8) return []

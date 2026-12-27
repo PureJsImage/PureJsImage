@@ -11,6 +11,7 @@ import {
   spanOf,
 } from './boxes.ts'
 import type { Cell, Line } from './cells.ts'
+import { remembered } from './once.ts'
 import type { Rule, Rules } from './rules.ts'
 import type { Look } from './table.ts'
 
@@ -91,6 +92,8 @@ export function spaceOf(lines: readonly Line[]): number {
   return median(inside(6)) ?? median(inside(2)) ?? 0
 }
 
+const textColumns = remembered<readonly Line[], readonly Span[]>()
+
 /** Columns of a page in which a table can lie. */
 export function zoneOf(look: Look, at: number, place: Area): Span {
   const { lines, rules, letters, width } = look
@@ -98,7 +101,7 @@ export function zoneOf(look: Look, at: number, place: Area): Span {
   const own = lines[at]
   if (!own) return all
   const { left, right, top, bottom } = boxOf(rules, place)
-  const columns = pageColumns(look)
+  const columns = textColumns(lines, width, () => pageColumns(look))
   const x = middleX(place)
   const column =
     columns.length > 1
@@ -135,14 +138,18 @@ export function zoneOf(look: Look, at: number, place: Area): Span {
   return { from: column.from - letters, to: column.to + letters }
 }
 
+const zones = remembered<readonly Line[], readonly Line[]>()
+
 /** The lines of a zone. A cell belongs to it with its middle. */
 export const within = (lines: readonly Line[], { from, to }: Span): readonly Line[] =>
-  lines.flatMap(({ cells }) => {
-    const own = cells.filter((cell) => middleX(cell) >= from && middleX(cell) <= to)
-    if (!own.length) return []
-    const y = Math.min(...own.map((cell) => cell.y))
-    return [{ y, height: Math.max(...own.map(bottomOf)) - y, cells: own }]
-  })
+  zones(lines, `${from} ${to}`, () =>
+    lines.flatMap(({ cells }) => {
+      const own = cells.filter((cell) => middleX(cell) >= from && middleX(cell) <= to)
+      if (!own.length) return []
+      const y = Math.min(...own.map((cell) => cell.y))
+      return [{ y, height: Math.max(...own.map(bottomOf)) - y, cells: own }]
+    }),
+  )
 
 /** Whether two lines have at least three cells each, which stand below each other. */
 function goesOn({ cells: a }: Line, { cells: b }: Line) {
@@ -173,6 +180,12 @@ function withPieces(down: readonly Rule[], y: number, gap: number): readonly Rul
   return found
 }
 
+/** What each line is on its own, whatever place is asked for. */
+const kinds = remembered<
+  readonly Line[],
+  readonly Readonly<Record<'isTitle' | 'isSection' | 'isText', boolean> & { middle: number }>[]
+>()
+
 /** The lines of the table around a line, by their distance. */
 export function extentOf(
   lines: readonly Line[],
@@ -182,8 +195,15 @@ export function extentOf(
   zone: Span,
   titles = true,
 ) {
-  const named = new Set(captions.flatMap(({ words }) => words))
-  const isTitle = ({ words }: Cell) => words.some((word) => named.has(word))
+  const known = kinds(lines, `${zone.from} ${zone.to}`, () => {
+    const named = new Set(captions.flatMap(({ words }) => words))
+    return lines.map((line) => ({
+      middle: middleY(line),
+      isTitle: line.cells.some(({ words }) => words.some((word) => named.has(word))),
+      isSection: isSection(line),
+      isText: line.cells.length === 1 && line.cells.some((cell) => isSentence(cell, zone)),
+    }))
+  })
   const y = middleY(place)
   const crossing = withPieces(
     rules.down.filter(({ at }) => at >= zone.from - letters && at <= zone.to + letters),
@@ -205,10 +225,10 @@ export function extentOf(
     const from = Math.min(...others.map((rule) => rule.from))
     const to = Math.max(...others.map((rule) => rule.to))
     // Only the headings can have vertical lines, and they are few.
-    const rows = lines.filter((line) => middleY(line) > from && middleY(line) < to)
     const x = middleX(place)
     const around = others.some((rule) => rule.at < x) && others.some((rule) => rule.at > x)
-    return around && others.length > 2 && rows.length > 5
+    if (!around || others.length < 3) return false
+    return known.filter(({ middle }) => middle > from && middle < to).length > 5
   }
   const gapOf = (i: number) => {
     const [a, b] = [lines[i - 1], lines[i]]
@@ -219,21 +239,20 @@ export function extentOf(
     if ((lines[i]?.cells.length ?? 0) > 1 && (lines[i - 1]?.cells.length ?? 0) > 1)
       near.push(gapOf(i))
   const most = Math.max(1.3 * letters, 2 * Math.max(0, ranked(near, 0.4) ?? 0) + 0.7 * letters)
-  const stops = (line: Line | undefined, gap: number, before: Line | undefined) => {
-    if (!line) return true
-    if (titles && line.cells.some(isTitle)) return true
-    const inside = crossing.length > 1 && middleY(line) > top && middleY(line) < bottom
-    if (inside) return false
-    if (isSection(line) || inOther(middleY(line))) return true
-    const [only, ...others] = line.cells
+  const stops = (index: number, gap: number, before: Line | undefined) => {
+    const [line, kind] = [lines[index], known[index]]
+    if (!line || !kind) return true
+    if (titles && kind.isTitle) return true
+    if (crossing.length > 1 && kind.middle > top && kind.middle < bottom) return false
+    if (kind.isSection || inOther(kind.middle)) return true
     // Long tables have a wider gap after every few rows. Their columns go on.
     const far = gap > most && !(gap < 4.5 * letters && before && goesOn(before, line))
-    return far || (!!only && !others.length && isSentence(only, zone))
+    return far || kind.isText
   }
   let first = at
-  while (first > 0 && !stops(lines[first - 1], gapOf(first), lines[first])) first--
+  while (first > 0 && !stops(first - 1, gapOf(first), lines[first])) first--
   let last = at
-  while (last < lines.length - 1 && !stops(lines[last + 1], gapOf(last + 1), lines[last])) last++
+  while (last < lines.length - 1 && !stops(last + 1, gapOf(last + 1), lines[last])) last++
   // Text below the last line of the drawing is no row.
   const isEnd = (i: number) => {
     const [a, b, c, d] = [lines[i - 1], lines[i], lines[i + 1], lines[i + 2]]

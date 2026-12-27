@@ -1,16 +1,8 @@
 import type { Area } from '../engine/types.ts'
-import {
-  bottomOf,
-  holdsX,
-  median,
-  middleX,
-  middleY,
-  rightOf,
-  type Span,
-  shared,
-  spanOf,
-} from './boxes.ts'
-import { type Cell, cellOf, isValue, isYear, type Line, sameLine } from './cells.ts'
+import { bottomOf, holdsX, median, middleX, middleY, rightOf, type Span } from './boxes.ts'
+import { type Cell, cellOf, isValue, isYear, type Line } from './cells.ts'
+import { remembered } from './once.ts'
+import { lineAt } from './places.ts'
 import type { Rules } from './rules.ts'
 import type { Look } from './table.ts'
 import { isCaption } from './title.ts'
@@ -28,22 +20,44 @@ export const hasValues = ({ cells }: Line) => {
   return cells.length > 1 && !years && values.length >= 0.4 * (cells.length - 1)
 }
 
+const columns = remembered<readonly Line[], readonly Span[]>()
+
 /** Where the columns of a table lie. The borders between them are in the middle of the gaps. */
 export function columnsOf(
   lines: readonly Line[],
   rules: Rules,
   place: Area,
   zone: Span,
-  { letters, space }: Pick<Look, 'letters' | 'space'>,
+  look: Pick<Look, 'letters' | 'space'>,
 ): readonly Span[] {
+  const drawn = drawnAt(rules, place, zone, look)
+  const key = [zone.from, zone.to, look.letters, look.space, ...drawn].join()
+  return columns(lines, key, () => columnsBetween(lines, drawn, zone, look))
+}
+
+/** The vertical lines at the height of a place. */
+function drawnAt(
+  rules: Rules,
+  place: Area,
+  zone: Span,
+  { letters }: Pick<Look, 'letters'>,
+): readonly number[] {
   const y = middleY(place)
-  const drawn = rules.down
+  return rules.down
     .filter(
       ({ at, from, to }) =>
         from <= y && to >= y && at >= zone.from - letters && at <= zone.to + letters,
     )
     .map(({ at }) => at)
     .sort((a, b) => a - b)
+}
+
+function columnsBetween(
+  lines: readonly Line[],
+  drawn: readonly number[],
+  zone: Span,
+  { letters, space }: Pick<Look, 'letters' | 'space'>,
+): readonly Span[] {
   // Rows with all their cells show the gaps. Headings can join columns or stand beside them.
   const values = lines.filter(hasValues)
   const used = values.length > 1 ? values : lines
@@ -157,20 +171,30 @@ export function parted({ y, height, cells }: Line, columns: readonly Span[]): Li
   return { y, height, cells: own }
 }
 
-export const holds = ({ words }: Cell, place: Area) =>
-  words.some((word) => sameLine(word, place) && shared(spanOf(word), spanOf(place)) > 0)
-
 /**
  * The part of the page that holds the table of a place when several tables stand beside each other.
  * Each of them has names of rows on its left and values behind them.
  */
 export function sides(block: readonly Line[], look: Look, zone: Span, place: Area): Span {
+  const key = [zone.from, zone.to, ...drawnAt(look.rules, place, zone, look)].join()
+  for (const x of parts(block, key, () => partsOf(block, look, zone, place))) {
+    const own = middleX(place) >= x ? { from: x, to: zone.to } : { from: zone.from, to: x }
+    const kept = within(block, own)
+    if (lineAt(kept, place) >= 0) return sides(kept, look, own, place)
+  }
+  return zone
+}
+
+const parts = remembered<readonly Line[], readonly number[]>()
+
+/** The places at which another table can start, the same for all places at the same vertical lines. */
+function partsOf(block: readonly Line[], look: Look, zone: Span, place: Area): readonly number[] {
   const { rules, letters } = look
   // Text above and below runs over all of the tables.
   const top = block.findIndex(hasValues)
   const lines = block.slice(top, block.findLastIndex(hasValues) + 1)
   const columns = columnsOf(lines, rules, place, zone, look)
-  if (columns.length < 4) return zone
+  if (columns.length < 4) return []
   const all = columns.map((span) =>
     lines.flatMap(({ cells }) =>
       cells.filter((cell) => holdsX(span, middleX(cell)) && !isCaption(cell.text)),
@@ -193,6 +217,7 @@ export function sides(block: readonly Line[], look: Look, zone: Span, place: Are
     (span) =>
       block[top - 1]?.cells.find((cell) => holdsX(span, middleX(cell)))?.text.toLowerCase() ?? '',
   )
+  const found: number[] = []
   for (let i = 2; i < columns.length - 1; i++) {
     const start = columns[i]
     const first = /\p{L}/u.test(above[0] ?? '') && above[i] === above[0]
@@ -230,10 +255,7 @@ export function sides(block: readonly Line[], look: Look, zone: Span, place: Are
       .map(sideOf)
     const titled = captions.includes('left') && captions.includes('right')
     if (!again && !uneven && !titled && (gap < 1.8 * usual || gap < 2 * letters)) continue
-    const own = middleX(place) >= x ? { from: x, to: zone.to } : { from: zone.from, to: x }
-    const kept = within(block, own)
-    if (kept.some(({ cells }) => cells.some((cell) => holds(cell, place))))
-      return sides(kept, look, own, place)
+    found.push(x)
   }
-  return zone
+  return found
 }

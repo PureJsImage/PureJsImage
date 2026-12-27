@@ -196,9 +196,9 @@ export class Near {
     const rest = storedTerms(context.rest)
     // "Total revenue" has a word of "the total net income", and "Net income" has more of them.
     // The "profit" of the row "Gross profit" does not count for the column "Profit".
-    const rivals = context.others.filter(
-      ({ text, own, across }) => this.#count(text, across) > this.#count(own, across),
-    )
+    const rivals = context
+      .others()
+      .filter(({ text, own, across }) => this.#count(text, across) > this.#count(own, across))
     // A title or a wide heading can name every column, as in "Power and noise". When another name has
     // the word, only a name of this place that is as exact says that it is meant.
     const isOther = (term: string, within: (text: string, term: string) => boolean) =>

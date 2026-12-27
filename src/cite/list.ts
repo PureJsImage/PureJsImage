@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, rightOf } from './boxes.ts'
 import { type Cell, cellOf, hasNumber, type Line } from './cells.ts'
-import { holds } from './columns.ts'
+import { cellAt, lineAt } from './places.ts'
 import type { Look, TableParts } from './table.ts'
 
 interface Pair {
@@ -24,9 +24,8 @@ const mostWords = 9
 export function listAt({ lines, letters, rules }: Look, place: Area): TableParts | undefined {
   const near = 0.6 * letters
   const isAt = (a: Cell, b: Cell) => Math.abs(a.x - b.x) < near
-  const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
-  const row = lines[at]?.cells ?? []
-  const own = row.find((cell) => holds(cell, place))
+  const at = lineAt(lines, place)
+  const own = cellAt(lines, place)
   if (!own) return
   const block = lines.slice(Math.max(0, at - around), at + around + 1)
   /** Whether two cells belong together. Those of another column of the page stand further away. */
@@ -99,9 +98,10 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
     title: undefined,
     context: undefined,
     corner: [],
-    others: names
-      .filter((one) => one !== name)
-      .map(({ text }) => ({ text, own: name.text, exact: [name.text], across: [] })),
+    others: () =>
+      names
+        .filter((one) => one !== name)
+        .map(({ text }) => ({ text, own: name.text, exact: [name.text], across: [] })),
     doubts: [],
     list: true,
   }

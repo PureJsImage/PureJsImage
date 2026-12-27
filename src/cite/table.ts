@@ -2,20 +2,22 @@ import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
 import { bottomOf, median, middleX, middleY, rightOf, type Span, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, hasNumber, isCode, type Line, sameLine } from './cells.ts'
-import { holds, sides } from './columns.ts'
+import { type Cell, cellOf, hasNumber, holds, isCode, type Line, sameLine } from './cells.ts'
+import { sides } from './columns.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import { entryOf } from './entries.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver } from './headings.ts'
 import { listAt } from './list.ts'
+import { remembered } from './once.ts'
 import type { Grid as Paper } from './paper.ts'
+import { cellAt, cellsBetween, cellsOf, lineAt } from './places.ts'
 import { Table } from './rows.ts'
 import type { Plane, Rules } from './rules.ts'
-import { doubtsOf, noHeading, wideHeading } from './support.ts'
-import { areTied, headingLines, namesTable } from './table-heads.ts'
-import { labelOf, ledFrom, named, rowOf, sectionOf } from './table-names.ts'
+import { doubtsOf, noHeading, noOthers, wideHeading } from './support.ts'
+import { areTied, type Heads, headingLines, namesTable } from './table-heads.ts'
+import { labelOf, ledFrom, rowOf, sectionOf, withoutMarks } from './table-names.ts'
 import { titleOf } from './title.ts'
 import { boxOf, extentOf, isSection, isSentence, within, zoneOf } from './zone.ts'
 
@@ -60,8 +62,8 @@ export interface TableParts {
   readonly context: Cell | undefined
   /** The headings over the names of the rows. */
   readonly corner: readonly Cell[]
-  /** The names of the other rows and the headings of the other columns. */
-  readonly others: readonly OtherName[]
+  /** The names of the other rows and the headings of the other columns. These are many. */
+  readonly others: () => readonly OtherName[]
   /** What the page leaves open about the names. */
   readonly doubts: readonly string[]
   /** Set for a list, which has no lines around its cells, no headings and no title. */
@@ -73,7 +75,7 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   const parts = partsAt(look, place)
   if (!parts) return
   const table = { ...parts, label: withoutUnit(parts) }
-  const own = look.lines.flatMap(({ cells }) => cells).find((cell) => holds(cell, place))
+  const own = cellAt(look.lines, place)
   const [name] = table.label
   // "4 = 0100" has the name of its value in the same cell.
   const sign = own?.words.findIndex(({ text }) => text === '=') ?? -1
@@ -96,25 +98,33 @@ function withoutUnit({ label, corner }: TableParts) {
   return label.filter((cell, i) => !i || !isUnit(cell))
 }
 
+const countOf = ({ text }: Cell) => Number(/^(\d{1,3})[.)]?(?= |$)/u.exec(text)?.[1])
+const counted = remembered<readonly Line[], readonly Cell[]>()
+const named = remembered<Cell, boolean>()
+
 /** Whether a place has the number of an entry, as "12" in "11 Flash | 12 Speaker | 13 Strap". */
 function isCounter({ lines, letters }: Look, place: Area) {
-  const cells = lines.flatMap((line) => line.cells)
-  const own = cells.find((cell) => holds(cell, place))
-  const number = ({ text }: Cell) => Number(/^(\d{1,3})[.)]?(?= |$)/u.exec(text)?.[1])
+  const own = cellAt(lines, place)
   if (!own || own.led) return false
-  const isEntry = (cell: Cell) =>
-    Math.min(Math.abs(cell.x - own.x), Math.abs(rightOf(cell) - rightOf(own))) < 0.6 * letters &&
-    ((cell.words.length > 1 && !hasNumber(cell)) ||
-      cells.some((name) => {
-        const gap = name.x - rightOf(cell)
-        return (
-          /^\P{N}*\p{L}{2}/u.test(name.text) && sameLine(name, cell) && gap > 0 && gap < 2 * letters
-        )
-      }))
-  const entries = cells.filter((cell) => number(cell) > 0 && isEntry(cell))
+  /** Whether words stand behind the number, in its cell or right beside it. */
+  const isNamed = (cell: Cell) =>
+    (cell.words.length > 1 && !hasNumber(cell)) ||
+    cellsBetween(lines, cell.y, bottomOf(cell)).some((name) => {
+      const gap = name.x - rightOf(cell)
+      return (
+        /^\P{N}*\p{L}{2}/u.test(name.text) && sameLine(name, cell) && gap > 0 && gap < 2 * letters
+      )
+    })
+  const entries = counted(lines, '', () =>
+    cellsOf(lines).filter((cell) => countOf(cell) > 0),
+  ).filter(
+    (cell) =>
+      Math.min(Math.abs(cell.x - own.x), Math.abs(rightOf(cell) - rightOf(own))) < 0.6 * letters &&
+      named(cell, letters, () => isNamed(cell)),
+  )
   const at = entries.indexOf(own)
   // The page numbers of a list of contents come again, or leave some out.
-  const counts = entries.slice(Math.max(0, at - 2), at + 3).map(number)
+  const counts = entries.slice(Math.max(0, at - 2), at + 3).map(countOf)
   return (
     at >= 0 && counts.length > 2 && counts.every((n, i) => !i || n === (counts[i - 1] ?? 0) + 1)
   )
@@ -151,6 +161,8 @@ function bandsAt(look: Look, place: Area): TableParts | undefined {
 
 /** A single entry of a contents page. */
 function entryAt(look: Look, place: Area): TableParts | undefined {
+  const near = cellsBetween(look.lines, place.y, bottomOf(place))
+  if (!near.some((cell) => cell.led && holds(cell, place))) return
   for (const { cells } of look.lines) {
     const led = cells.findIndex((cell) => cell.led && holds(cell, place))
     const own = cells[led]
@@ -164,7 +176,7 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
       title: undefined,
       context: undefined,
       corner: [],
-      others: [],
+      others: noOthers,
       doubts: [],
       list: true,
     }
@@ -173,7 +185,7 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
 }
 
 function columnsAt(look: Look, place: Area): Parts | undefined {
-  const line = look.lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
+  const line = lineAt(look.lines, place)
   if (line < 0) return
   // The letters of a table can be larger than the ones of the text around it.
   const height = median(
@@ -181,37 +193,47 @@ function columnsAt(look: Look, place: Area): Parts | undefined {
   )
   const tall = { ...look, letters: Math.max(look.letters, height ?? 0) }
   const zone = frameOf(look, place) ?? zoneOf(look, line, place)
-  const lines = within(look.lines, zone)
-  const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
+  const lines = inZone(look, `${zone.from} ${zone.to}`, () => within(look.lines, zone))
+  const at = lineAt(lines, place)
   const own = lines[at]
-  const cell = own?.cells.find((cell) => holds(cell, place))
+  const cell = cellAt(lines, place)
   if (!own || !cell) return
   const { left, right, top, bottom } = boxOf(look.rules, place)
   const boxed = !!left && !!right && !!top && !!bottom
   if (!boxed && (isSentence(cell, zone) || isSection(own))) return
   // The caption of a table beside this one is no border, so these are told apart first.
   const wide = extentOf(lines, at, tall, place, zone, false)
-  const side = sides(lines.slice(wide.first, wide.last + 1), look, zone, place)
+  const side = sides(partOf(lines, wide), look, zone, place)
   const near = side === zone ? lines : within(lines, side)
-  const now = near.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
+  const now = lineAt(near, place)
   const { first, last } = extentOf(near, now, tall, place, side)
-  const rows = { lines: near.slice(first, last + 1), at: now - first, zone: side }
+  const rows = { lines: partOf(near, { first, last }), at: now - first, zone: side }
   if (rows.lines.filter(({ cells }) => cells.length > 1).length < (own.cells.length > 1 ? 1 : 2))
     return
-  const table = new Table(look, rows.zone, rows.lines, rows.at, place)
+  const table = Table.of(look, rows.zone, rows.lines, rows.at, place)
   if (table.columns.length < 2) return
   if (!boxed && own.cells.length === 1 && cell.width > 0.6 * (rows.zone.to - rows.zone.from)) return
-  const parts = partsOf(table, place)
+  const parts = partsOf(table, rows.at, place)
   // A chart has its numbers beside the scale. A row of a table has a name, or three cells and a heading.
   const isNamed =
     parts.label.some(({ words }) => words.some(({ text }) => /\p{L}{2}/u.test(text))) ||
     (parts.headings.length > 0 && own.cells.length > 2)
   if (!isNamed && [cell, ...parts.label].some((one) => isScale(one, look))) return
-  return boxed || isTable(parts, table, place) ? parts : undefined
+  return boxed || isTable(parts, table, rows.at, place) ? parts : undefined
 }
 
+const inZone = remembered<Look, readonly Line[]>()
+const blocks = remembered<readonly Line[], readonly Line[]>()
+const partOf = (lines: readonly Line[], { first, last }: Record<'first' | 'last', number>) =>
+  blocks(lines, `${first} ${last}`, () => lines.slice(first, last + 1))
+
 /** Words side by side by chance have neither a name nor a heading, or stand in running text. */
-function isTable({ label, headings }: Parts, { lines, at, zone, look }: Table, place: Area) {
+function isTable(
+  { label, headings }: Parts,
+  { lines, zone, look }: Table,
+  at: number,
+  place: Area,
+) {
   const letters = look.letters
   const several = lines.filter(({ cells }) => cells.length > 1).length
   const full = lines.filter(({ cells }) => cells.length > 2).length
@@ -263,22 +285,13 @@ interface Parts extends TableParts {
   readonly marked: boolean
 }
 
-function partsOf(table: Table, place: Area): Parts {
-  const { lines, at, look, zone, held, numeric } = table
-  const own = lines[at]
-  const heads = headingLines(table)
-  const body = heads.first + heads.lines.length
-  const column = table.columnAt(middleX(place))
-  const title = titleOf(look, zone, lines)
-  const inHeading =
-    own &&
-    numeric.size > 0 &&
-    table.kind(own) === 'heading' &&
-    !lines.slice(0, at).some((line) => table.kind(line) === 'body')
-  // "Level 1" in the first row is a heading, although a number was looked for.
-  const isName =
-    own?.cells.some((cell) => holds(cell, place) && !cell.value) &&
-    !lines.slice(0, at).some(({ cells }) => cells.length > 1)
+const headsOf = remembered<Table, Heads>()
+const titles = remembered<Table, Cell | undefined>()
+const tops = remembered<Table, ReturnType<typeof topOf>>()
+
+/** The headings of a column, and the line above them that names the whole table. */
+function topOf(table: Table, heads: Heads, column: number) {
+  const { lines, look, held, numeric } = table
   // A line above the headings that stands alone names the table.
   const [above] = heads.lines
   const alone = above?.cells.length === 1 && heads.lines.length > 1 ? above.cells[0] : undefined
@@ -292,12 +305,33 @@ function partsOf(table: Table, place: Area): Parts {
     letters: look.letters,
     width: Math.max(...cells.map(rightOf)) - Math.min(...cells.map(({ x }) => x)),
   })
-  const tied = areTied(table, heads, found.cells, middleX(place))
+  return { names, found, tied: areTied(table, heads, found.cells, column) }
+}
+
+function partsOf(table: Table, at: number, place: Area): Parts {
+  const { lines, look, zone, numeric } = table
+  const own = lines[at]
+  const heads = headsOf(table, at, () => headingLines(table, at))
+  const body = heads.first + heads.lines.length
+  const column = table.columnAt(middleX(place))
+  const title = titles(table, '', () => titleOf(look, zone, lines))
+  const inHeading =
+    own &&
+    numeric.size > 0 &&
+    table.kind(own) === 'heading' &&
+    !lines.slice(0, at).some((line) => table.kind(line) === 'body')
+  // "Level 1" in the first row is a heading, although a number was looked for.
+  const isName =
+    own?.cells.some((cell) => holds(cell, place) && !cell.value) &&
+    !lines.slice(0, at).some(({ cells }) => cells.length > 1)
+  const { names, found, tied } = tops(table, `${heads.first} ${heads.lines.length} ${column}`, () =>
+    topOf(table, heads, column),
+  )
   // A line over all columns is a heading when the table has a title too.
   const wide = names && title && isShort(names) ? [names] : []
   const headings = tied ? [...wide, ...found.cells] : []
-  const row = rowOf(table, place, body)
-  const first = named(labelOf(table, row, place, body))
+  const row = rowOf(table, at, place, body)
+  const first = withoutMarks(labelOf(table, at, row, place, body))
   const last = first.length ? Math.max(...first.map(rightOf)) : Infinity
   const beside = (own?.cells ?? []).filter(
     (cell) => cell.x > last && rightOf(cell) < place.x && /[\p{L}\d]/u.test(cell.text),
@@ -321,32 +355,35 @@ function partsOf(table: Table, place: Area): Parts {
   const over = new Set(headings.flatMap(({ words }) => words))
   const isOwn = ({ words }: Cell) => words.some((word) => over.has(word))
   const corner = heading.flatMap(({ cells }) => cells.filter((one) => isCorner(one) && !isOwn(one)))
-  const context = sectionOf(table, label, body)
-  const textOf = ({ text }: Cell) => text
-  const [rowNames, columnNames] = [label.map(textOf), headings.map(textOf)]
-  const columns = heading.flatMap(({ cells, y, height }) => {
-    const own = cells.filter(isOwn).map(textOf)
-    const exact = headings.filter((cell) => bottomOf(cell) > y + height / 2).map(textOf)
-    return cells
-      .filter((cell) => !isCorner(cell) && !isOwn(cell))
-      .map(({ text }) => ({ text, own: own.join(' '), exact, across: rowNames }))
-  })
-  const ownNames = new Map(
-    [...nameColumns].map((column) => {
-      const own = label.find((one) => table.columnAt(middleX(one)) === column)?.text ?? ''
-      const right = label.filter((one) => table.columnAt(middleX(one)) >= column)
-      return [column, { own, exact: right.map(textOf) }]
-    }),
-  )
-  const all = { own: context?.text ?? '', exact: rowNames }
-  const rows = lines.slice(body).flatMap(({ cells }) =>
-    cells.filter(isCorner).map((cell) => ({
-      text: cell.text,
-      // A line with one cell names a group of rows.
-      ...((cells.length > 1 && ownNames.get(table.columnAt(middleX(cell)))) || all),
-      across: columnNames,
-    })),
-  )
+  const context = sectionOf(table, at, label, body)
+  const otherNames = () => {
+    const textOf = ({ text }: Cell) => text
+    const [rowNames, columnNames] = [label.map(textOf), headings.map(textOf)]
+    const columns = heading.flatMap(({ cells, y, height }) => {
+      const own = cells.filter(isOwn).map(textOf)
+      const exact = headings.filter((cell) => bottomOf(cell) > y + height / 2).map(textOf)
+      return cells
+        .filter((cell) => !isCorner(cell) && !isOwn(cell))
+        .map(({ text }) => ({ text, own: own.join(' '), exact, across: rowNames }))
+    })
+    const ownNames = new Map(
+      [...nameColumns].map((column) => {
+        const own = label.find((one) => table.columnAt(middleX(one)) === column)?.text ?? ''
+        const right = label.filter((one) => table.columnAt(middleX(one)) >= column)
+        return [column, { own, exact: right.map(textOf) }]
+      }),
+    )
+    const all = { own: context?.text ?? '', exact: rowNames }
+    const rows = lines.slice(body).flatMap(({ cells }) =>
+      cells.filter(isCorner).map((cell) => ({
+        text: cell.text,
+        // A line with one cell names a group of rows.
+        ...((cells.length > 1 && ownNames.get(table.columnAt(middleX(cell)))) || all),
+        across: columnNames,
+      })),
+    )
+    return [...columns, ...rows]
+  }
   return {
     row: numeric.size ? [...label, ...row] : row,
     rest: own?.cells.filter((cell) => !cell.value && !label.includes(cell)) ?? [],
@@ -355,7 +392,7 @@ function partsOf(table: Table, place: Area): Parts {
     title: title ?? names,
     context,
     corner,
-    others: [...columns, ...rows],
+    others: otherNames,
     doubts,
     list: false,
     marked: headings.length > 0 && (table.stands(body - 1) || table.ruleBelow(body - 1)),
