@@ -1,7 +1,17 @@
 import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
-import { bottomOf, median, middleX, middleY, rightOf, type Span, shared, spanOf } from './boxes.ts'
+import {
+  bottomOf,
+  holdsX,
+  median,
+  middleX,
+  middleY,
+  rightOf,
+  type Span,
+  shared,
+  spanOf,
+} from './boxes.ts'
 import { type Cell, cellOf, hasNumber, holds, isCode, type Line, sameLine } from './cells.ts'
 import { sides } from './columns.ts'
 import type { Placed } from './direction.ts'
@@ -314,6 +324,28 @@ function topOf(table: Table, heads: Heads, column: number) {
   return { names, found, tied: areTied(table, heads, found.cells, column) }
 }
 
+/**
+ * The headings with the one that a value stands exactly under, when the lowest of them stands beside
+ * the value. A merged cell can open a column of its own, and then the headings are one column off.
+ */
+function exactly(cells: readonly Cell[], heads: Heads, own: Area, letters: number) {
+  const lowest = cells.at(-1)
+  const [line, second] = heads.lines
+  if (!lowest || !line || second || shared(spanOf(lowest), spanOf(own)) > 0) return cells
+  const over = line.cells.find(
+    (cell) =>
+      (lowest.value || !cell.value) &&
+      holdsX(spanOf(cell), middleX(own)) &&
+      Math.min(
+        Math.abs(cell.x - own.x),
+        Math.abs(rightOf(cell) - rightOf(own)),
+        Math.abs(middleX(cell) - middleX(own)),
+      ) <
+        0.2 * letters,
+  )
+  return over ? [...cells.slice(0, -1), over] : cells
+}
+
 function partsOf(table: Table, at: number, place: Area): Parts {
   const { lines, look, zone, numeric } = table
   const own = lines[at]
@@ -335,7 +367,8 @@ function partsOf(table: Table, at: number, place: Area): Parts {
   )
   // A line over all columns is a heading when the table has a title too.
   const wide = names && title && isShort(names) ? [names] : []
-  const headings = tied ? [...wide, ...found.cells] : []
+  const value = own?.cells.find((cell) => holds(cell, place)) ?? place
+  const headings = tied ? [...wide, ...exactly(found.cells, heads, value, look.letters)] : []
   const row = rowOf(table, at, place, body)
   const first = withoutMarks(labelOf(table, at, row, place, body))
   const last = first.length ? Math.max(...first.map(rightOf)) : Infinity

@@ -1,5 +1,5 @@
 import type { Area } from '../engine/types.ts'
-import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
+import { bottomOf, holdsX, middleX, middleY, rightOf, spanOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
 import { Grid } from './drawn.ts'
 import { cellAt, cellsBetween, cellsOf } from './places.ts'
@@ -13,6 +13,7 @@ const noLines = 'no lines are drawn around its cells'
 const moreWords = 'more words stand right above the headings'
 export const secondName = 'the cell beside the name can name the row too'
 export const besideHeading = 'the heading does not stand right over the value'
+const otherHeading = 'another heading stands right over the value'
 export const otherName = 'other words stand between the name and the value'
 const turnedWords = 'words that run up or down stand above the value'
 const noName = 'the words beside the value are not taken for its name'
@@ -26,6 +27,7 @@ const strong = new Set([
   noLines,
   moreWords,
   secondName,
+  otherHeading,
   otherName,
   turnedWords,
   noName,
@@ -98,6 +100,12 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     (cell) => rightOf(cell) <= own.x && sameLine(cell, place) && /\p{L}{2}/u.test(cell.text),
   )
   const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
+  const isUnderOther =
+    !!lowest &&
+    lap(lowest, own) <= 0 &&
+    cellsAt(lowest.y, lowest.height).some(
+      (cell) => sameLine(cell, lowest) && !label.includes(cell) && holdsX(spanOf(cell), x),
+    )
   const found: readonly (readonly [boolean, string])[] = [
     [!drawn && !list, noLines],
     [!!lowest && !isRuled && !list, 'no line sets off the headings'],
@@ -121,6 +129,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [isTurned, turnedWords],
     [!label.length && isNamed, noName],
     [isBeside, besideHeading],
+    [isUnderOther, otherHeading],
   ]
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
 }

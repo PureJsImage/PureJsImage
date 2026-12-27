@@ -36,7 +36,13 @@ export function headsOf(
   const top = column.at(-1)
   if (!top) return none
   const textOf = (box: Box | undefined) => (box && grid.cell(box)?.text) ?? ''
-  const isValue = (box: Box | undefined) => !!box && !!grid.cell(box)?.value && !isYear(textOf(box))
+  /** A year is a heading, but no year when a number such as "1813" stands in its row. */
+  const isYearHere = (box: Box) =>
+    isYear(textOf(box)) &&
+    rowOf(grid, box)
+      .slice(1)
+      .every((other) => !grid.cell(other)?.value || isYear(textOf(other)))
+  const isValue = (box: Box | undefined) => !!box && !!grid.cell(box)?.value && !isYearHere(box)
   const hasLetters = (box: Box) => /\p{L}/u.test(textOf(box))
   const around = [own, ...below.slice(0, nearRows), ...column.slice(0, nearRows)]
   const isBolder = (box: Box) => grid.isBolder(box, own, around)
