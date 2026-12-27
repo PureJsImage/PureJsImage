@@ -11,7 +11,12 @@ export {
   renderEnviClassification,
 } from '../classification.ts'
 
-import type { ScientificDocument, ScientificOpenContext, ScientificReader } from '../reader.ts'
+import type {
+  ScientificDocument,
+  ScientificOpenContext,
+  ScientificReader,
+  ScientificResource,
+} from '../reader.ts'
 import { enviReaderDescriptor } from './envi-descriptor.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
@@ -37,13 +42,20 @@ const stem = (name: string): string => {
   return `${directory}${dot > 0 ? leaf.slice(0, dot) : leaf}`
 }
 
-const resolvePair = async (context: Readonly<ScientificOpenContext>, primaryProbe?: Uint8Array) => {
-  const probe =
-    primaryProbe ??
-    (await context.primary.source.read(0, Math.min(enviProbeBytes, context.primary.source.size), {
-      ...(context.signal === undefined ? {} : { signal: context.signal }),
-    }))
-  const headerPrimary = isEnviHeader(probe)
+async function hasHeader({ source }: ScientificResource, { signal }: ScientificOpenContext) {
+  return isEnviHeader(
+    await source.read(0, Math.min(enviProbeBytes, source.size), signal ? { signal } : {}),
+  )
+}
+
+function companionHeader(context: ScientificOpenContext, name: string) {
+  return context.companions?.resolve(
+    { kind: 'role', role: 'header', relativeName: `${stem(name)}.hdr` },
+    context.signal ? { signal: context.signal } : {},
+  )
+}
+
+const resolvePair = async (context: Readonly<ScientificOpenContext>, headerPrimary: boolean) => {
   const primaryName = context.primary.name
   if (context.companions === undefined) {
     throw invalidInput('ENVI requires a companion resolver for its header/data pair')
@@ -80,15 +92,10 @@ const resolvePair = async (context: Readonly<ScientificOpenContext>, primaryProb
   if (primaryName === undefined) {
     throw invalidInput('ENVI data-primary opening requires a primary resource name')
   }
-  const header = await context.companions.resolve(
-    { kind: 'role', role: 'header', relativeName: `${stem(primaryName)}.hdr` },
-    { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-  )
+  const header = await companionHeader(context, primaryName)
   if (header === undefined) throw invalidInput('ENVI header companion is missing')
-  const headerProbe = await header.source.read(0, Math.min(enviProbeBytes, header.source.size), {
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
-  })
-  if (!isEnviHeader(headerProbe)) throw invalidInput('Resolved ENVI header companion is invalid')
+  if (!(await hasHeader(header, context)))
+    throw invalidInput('Resolved ENVI header companion is invalid')
   return Object.freeze({ header, data: context.primary })
 }
 
@@ -110,12 +117,7 @@ export const enviReader: ScientificReader = Object.freeze({
   guide: { uncompressedRows: true, verboseAxes: true },
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
-    const primaryProbe = await context.primary.source.read(
-      0,
-      Math.min(enviProbeBytes, context.primary.source.size),
-      { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-    )
-    const headerPrimary = isEnviHeader(primaryProbe)
+    const headerPrimary = await hasHeader(context.primary, context)
     if (context.companions === undefined) {
       if (headerPrimary) {
         throw invalidInput('ENVI header is missing its binary companion resolver')
@@ -123,25 +125,17 @@ export const enviReader: ScientificReader = Object.freeze({
       return Object.freeze({ confidence: 0, reason: 'ENVI header/data pairing is unavailable' })
     }
     if (headerPrimary) {
-      await resolvePair(context, primaryProbe)
+      await resolvePair(context, true)
     } else {
       const primaryName = context.primary.name
       if (primaryName === undefined) {
         return Object.freeze({ confidence: 0, reason: 'ENVI data primary has no resolvable name' })
       }
-      const header = await context.companions.resolve(
-        { kind: 'role', role: 'header', relativeName: `${stem(primaryName)}.hdr` },
-        { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-      )
+      const header = await companionHeader(context, primaryName)
       if (header === undefined) {
         return Object.freeze({ confidence: 0, reason: 'ENVI header companion is absent' })
       }
-      const headerProbe = await header.source.read(
-        0,
-        Math.min(enviProbeBytes, header.source.size),
-        { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-      )
-      if (!isEnviHeader(headerProbe)) {
+      if (!(await hasHeader(header, context))) {
         return Object.freeze({ confidence: 0, reason: 'Resolved companion is not an ENVI header' })
       }
     }
@@ -159,7 +153,7 @@ export const enviReader: ScientificReader = Object.freeze({
   },
   async open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument> {
     throwIfAborted(context.signal)
-    const pair = await resolvePair(context)
+    const pair = await resolvePair(context, await hasHeader(context.primary, context))
     const legacy = await openEnvi({
       header: pair.header.source,
       ...(context.signal === undefined ? {} : { signal: context.signal }),

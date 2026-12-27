@@ -187,11 +187,28 @@ function reference(data: Scene) {
         const total = points.reduce((a, p) => a + p.value, 0)
         return kind === 'mean' ? total / points.length : total
       })
-      const [a, bgA, b, bgB] = raw
-      assert(a !== undefined && bgA !== undefined && b !== undefined && bgB !== undefined)
-      const left = a - (groups[0]?.length ?? 0) * bgA
-      const right = b - (groups[2]?.length ?? 0) * bgB
-      products.push(...raw, left, right, right === 0 ? Number.NaN : left / right)
+      // These float32 samples are multiples of 2^-26. With at most 17
+      // channels, the scaled integer sums and their cross products fit in 53 bits.
+      function fraction(i: number) {
+        const peak = groups[i],
+          bg = groups[i + 1]
+        assert(peak && bg)
+        let numerator = 0
+        for (const p of peak) numerator += read(p.index) * bg.length
+        for (const p of bg) numerator -= read(p.index) * peak.length
+        return {
+          numerator: Number.isFinite(numerator) ? numerator : Number.NaN,
+          divisor: bg.length,
+        }
+      }
+      const a = fraction(0),
+        b = fraction(2)
+      products.push(
+        ...raw,
+        a.numerator / a.divisor,
+        b.numerator / b.divisor,
+        b.numerator === 0 ? Number.NaN : (a.numerator * b.divisor) / (b.numerator * a.divisor),
+      )
     }
   return { union, products, samples }
 }

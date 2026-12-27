@@ -12,7 +12,10 @@ import {
   resolveScientificAxisAtResolutionLevel,
   type ScientificPlaneReadRequest,
 } from './dataset.ts'
+import { enviUnit } from './envi-unit.ts'
 import { isSignalAxis } from './spectral.ts'
+import { decimalCenter, inWindow, spectralCenter } from './spectral-center.ts'
+import { spectralNote } from './spectral-notes.ts'
 import { maximumSpectrumReadBytes } from './spectrum-runs.ts'
 
 export interface SpectralWindow {
@@ -139,7 +142,7 @@ export function resolveSpectralWindows(
     throw unsupportedOperation(
       `Axis ${spectralAxis} has no calibrated unit. Read raw indices with readPlane().`,
     )
-  if (axis.unit !== plainUnit(unit))
+  if (axis.unit !== (descriptor.metadata?.['purejsimage:envi'] ? enviUnit(unit) : plainUnit(unit)))
     throw invalidInput(`Axis ${spectralAxis} uses ${axis.unit}. Specify windows in that unit.`)
   if (axis.length > 1_000_000)
     throw limitExceeded('Spectral calibration exceeds 1,000,000 channels')
@@ -177,17 +180,16 @@ export function resolveSpectralWindows(
   }
   const selectedIndices: number[] = []
   const centers: number[] = []
-  const centerAt = (i: number) =>
-    coordinates.type === 'linear'
-      ? coordinates.origin + coordinates.step * i
-      : (coordinates.values[i] ?? Number.NaN)
+  const centerAt = spectralCenter(axis)
+  const decimalAt = decimalCenter(axis)
   let memberships = 0
   for (let i = 0; i < axis.length; i++) {
     const center = centerAt(i)
+    const decimal = decimalAt(i)
     if (!Number.isFinite(center))
       throw invalidInput('Spectral calibration contains a nonfinite center')
     for (const w of raw) {
-      if (center < w.from || center > w.to) continue
+      if (!inWindow(center, decimal, w.from, w.to)) continue
       if (++memberships > 131072) throw limitExceeded('Too many overlapping spectral contributions')
       if (selectedIndices.at(-1) !== i) {
         if (selectedIndices.length === budget.maxSelectedChannels)
@@ -263,7 +265,9 @@ export function resolveSpectralWindows(
   }
   if (!Number.isSafeInteger(selection.width * selection.height * outputs.length * 9))
     throw limitExceeded('Spectral output exceeds safe byte addressing')
+  const warning = spectralNote(descriptor, selectedIndices)
   return Object.freeze({
+    ...(warning ? { warning } : {}),
     selection,
     spectralAxis,
     unit,

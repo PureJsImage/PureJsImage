@@ -2,14 +2,13 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { createEvidenceSession, type EvidenceContext } from '../../evidence.ts'
 import { recordValue, type ScientificDataset } from '../../scientific/dataset.ts'
-import { createScientificLibrary } from '../../scientific/library.ts'
 import type {
   ScientificCompanionResolver,
   ScientificDatasetIdentity,
   ScientificDocument,
 } from '../../scientific/reader.ts'
 import { packedSpectra } from '../../scientific/spectra-source.ts'
-import { type ImageSource, withSourceSession } from '../../source.ts'
+import { bindImageSourceSignal, type ImageSource, withSourceSession } from '../../source.ts'
 import { AnalysisNodeExecutionError } from '../executor.ts'
 import type { AnalysisProjectV1 } from '../project.ts'
 import { dryRunMeasurement, executeMeasurement } from './graph.ts'
@@ -132,8 +131,14 @@ async function openSpectralInput(input: MeasurementInput, meter: ReadMeter, opti
     kind === 'wdf'
       ? (await import('../../scientific/readers/wdf.ts')).wdfReader
       : (await import('../../scientific/readers/bcf.ts')).bcfReader
-  const document = await createScientificLibrary({ readers: [reader] }).open({
-    primary: { id: 'primary', source: meter.measure(source) },
+  // The request already selected one reader. Acquisition owns the validated
+  // source session and the read meter, so there is no reader search here.
+  throwIfAborted(options.signal)
+  const document = await reader.open({
+    primary: {
+      id: 'primary',
+      source: bindImageSourceSignal(meter.measure(source), options.signal),
+    },
     readerId: reader.descriptor.id,
     ...options,
   })
