@@ -55,6 +55,7 @@ strong compression, a faint mark, or an icon on a page. Files that cannot be rea
 - `running` is a line at the top or bottom of the pages, such as a date. It is one entry, and `times` counts the pages.
 - Text that only moved to another line or page is counted in `summary` and not listed.
 - A page without stored words, such as a scan, is compared as a picture and gets the name `page 3`. A note lists these pages.
+  `--words tesseract` [reads its words](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) too.
 
 Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Prove both sides:
 

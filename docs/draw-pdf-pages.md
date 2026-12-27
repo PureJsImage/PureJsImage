@@ -234,7 +234,7 @@ include words from another line in the same span.
 Invisible scan text counts. Unknown letters appear as � with a count and font in
 `notes`. A note also names the words that a clip can hide in part. Missing character maps
 and unusual sizes give notes too. Some fonts [do not name their letters](pdf-page-fonts.md#letters-without-a-character-map).
-An empty `lines` array means the area has no readable text. A scan without a text layer needs a separate OCR tool.
+An empty `lines` array means the area has no readable text. For a scan without a text layer pass a function in `words`. [Read a scan](scans.md) shows how.
 
 ## Read a table
 

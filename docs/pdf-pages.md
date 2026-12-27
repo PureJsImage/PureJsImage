@@ -60,8 +60,9 @@ fonts that were replaced, letters without a known character and parts that were 
 - **Numbers in a table:** a line can hold several columns, and an empty cell has no word. Group the words
   by `x`, not by counting them. Compare the sign and the decimal point with the drawing.
 - **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
-  `hiddenText: true` for such a page. Empty `lines` mean that the area has no text to read. The library has
-  no text recognition (OCR).
+  `hiddenText: true` for such a page. Empty `lines` mean that the area has no text to read. To
+  read the picture, pass a function in `words`, or use `--words tesseract`.
+  [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows both. This needs a version after 0.31.0.
 - **Formulas:** a raised or lowered letter can join the word beside it. Look at the drawing.
 - **Forms:** values of fields count as words. A note says when a value and its saved picture differ.
 - **Search:** the text keeps hyphens at line ends. A phrase can run over two lines. For Chinese, Japanese

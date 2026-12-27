@@ -428,7 +428,7 @@ A part is ticked when its "Done when" is met. Parts 2.1, 2.4, 2.7 and 4 have a f
 - [ ] 2.3: ask by name
 - [ ] 2.4: rows and headings of real tables
 - [ ] 2.5: a folder of files
-- [ ] 2.6: words of scanned pages
+- [ ] 2.6: words of scanned pages. Built and measured with Tesseract. The example for a vision model has only met an answer written by hand
 - [ ] 2.7: two versions of a document
 - [ ] 3: be there when the agent starts
 - [ ] 4: compare with other readers
