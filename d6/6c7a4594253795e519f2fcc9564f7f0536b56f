@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_0385f4e7d770fd 113
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_05ef7e295d709b 40-42
+src/cite/folder-names.ts
+  s_d4ca00bc3d30aa::t_8c047cd89976a9 8-10,36,41-55,60,63-80,131-132,135,192,194,213-214
+src/cite/name-groups.ts
+  s_d4ca00bc3d30aa::t_b4bcce8a8815ab 2-3,5,7,9,42,58-132,134,136-166,170-177,226,240,255-300,310-312,314-315,318,320-327,345,359,387-389,411-412,421-442,468
+src/cli/tables.ts
+  s_d4ca00bc3d30aa::t_3dd6cfb580c2f5 148-164,168-170,183
+tests/folder-names.test.ts
+  s_d4ca00bc3d30aa::t_0e1a211760c57b 295-462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d66c7a4594253795e519f2fcc9564f7f0536b56f",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
