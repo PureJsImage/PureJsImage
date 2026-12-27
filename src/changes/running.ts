@@ -71,8 +71,11 @@ function withoutPageNumbers(group: readonly Repeated[], pages: number) {
   return { texts, ahead, others }
 }
 
-/** Splits lines at the top and bottom that come back on the pages from the rest of the text. */
-export function running(pages: readonly PageLines[]) {
+/**
+ * Splits lines at the top and bottom that come back on the pages from the rest of the text. `known`
+ * are the ones of the other file, which can have more pages with letters that can be read.
+ */
+export function running(pages: readonly PageLines[], known?: Heads) {
   const edge = pages.length > 1 ? 0.1 : 0.06
   const outer = pages.flatMap(({ page, lines, height }) =>
     lines.flatMap((line): Repeated[] => {
@@ -90,9 +93,10 @@ export function running(pages: readonly PageLines[]) {
     const same = Map.groupBy(group, ({ line }) => texts.get(line)?.join(' ') ?? '')
     for (const [text, lines] of same) {
       const [first] = lines
-      if (!first || lines.length < enough) continue
+      if (!first) continue
       const { key, page, line } = first
       const side = key.split(' ')[0] ?? ''
+      if (lines.length < enough && !known?.has(`${side} ${text}`)) continue
       heads.set(`${side} ${text}`, {
         key,
         pages: lines.length,
@@ -111,26 +115,33 @@ export function running(pages: readonly PageLines[]) {
       }
     }
   }
-  // Another program can store a page on its side, and then the title runs along the edge.
-  const titles = [...new Set(rows.map(({ side, text }) => text.slice(side.length).trim()))]
-  const onSide = ({ box, words }: Line) => {
-    if (box[3] < 4 * box[2]) return false
-    const text = textOf(words)
-    return titles.some(
-      (title) => title && text.includes(title) && /^\s*\d*\s*$/u.test(text.replace(title, '')),
-    )
-  }
   const tokens = pages.flatMap(({ page, lines }) =>
     lines.flatMap((line) =>
-      outside.has(line) || onSide(line)
-        ? []
-        : line.words.map((word, at): Token => ({ ...word, page, line, at })),
+      outside.has(line) ? [] : line.words.map((word, at): Token => ({ ...word, page, line, at })),
     ),
   )
   return { heads, tokens, rows }
 }
 
 type Heads = ReadonlyMap<string, Head>
+
+/**
+ * The words of titles that run along the edge of a page. Another program can store the page on its
+ * side, and then `other`, the same page of the other file, has the title above the text.
+ */
+export function sideTitles(
+  tokens: readonly Token[],
+  rows: readonly Row[],
+  other: (page: number) => number | undefined,
+): Token[] {
+  const titles = Map.groupBy(rows, ({ page }) => page)
+  return [...Map.groupBy(tokens, ({ line }) => line)].flatMap(([line, words]) => {
+    const page = other(words[0]?.page ?? 0)
+    if (page === undefined || line.box[3] < 4 * line.box[2]) return []
+    const text = textOf(line.words)
+    return titles.get(page)?.some((row) => textOf(row.line.words) === text) ? words : []
+  })
+}
 
 /** Changes of the lines that come back on each page. */
 export function runningChanges(old: Heads, next: Heads): WordChange[] {

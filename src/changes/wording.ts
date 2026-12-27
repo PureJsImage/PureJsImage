@@ -9,7 +9,7 @@ import { type PageLines, type Token, textOf, type Word } from './lines.ts'
 import { inOrder, mirrored } from './mirror.ts'
 import { type Origin, originOf, pagesOf, votesOf, wholePages } from './origin.ts'
 import type { Box } from './places.ts'
-import { rowChanges, running, runningChanges } from './running.ts'
+import { rowChanges, running, runningChanges, sideTitles } from './running.ts'
 import { alignPages } from './titles.ts'
 import { traded } from './trade.ts'
 import type { WordChange } from './types.ts'
@@ -177,6 +177,8 @@ export interface Matched {
   readonly sure: ReadonlySet<Token>
   /** True where the words around a word stand on their old places. */
   readonly calm: Both<(token: Token) => boolean>
+  /** Titles at the side of a page, which stand above the text in the other file. */
+  readonly sideways: ReadonlySet<Token>
   /** Changes of the lines that come back on the pages. */
   readonly heads: readonly WordChange[]
   /** The old page for each new one. No page is there twice. */
@@ -191,7 +193,8 @@ export interface Matched {
  */
 export function matchWords(old: readonly PageLines[], next: readonly PageLines[]): Matched {
   if (inOrder(old, next)) return joinedTexts(old, next)
-  const { tokens, partners, free, sure, calm, heads, pages, changes } = joinedTexts(next, old)
+  const matched = joinedTexts(next, old)
+  const { tokens, partners, free, sure, calm, heads, pages, changes } = matched
   const seen = new Map(heads.map((head) => [mirrored(head), head]))
   return {
     tokens: { old: tokens.new, new: tokens.old },
@@ -199,6 +202,7 @@ export function matchWords(old: readonly PageLines[], next: readonly PageLines[]
     free: { old: free.new, new: free.old },
     sure,
     calm: { old: calm.new, new: calm.old },
+    sideways: matched.sideways,
     heads: [...seen.keys()],
     pages: new Map([...pages].map(([page, own]) => [own.page, { ...own, page }])),
     changes(standing) {
@@ -215,7 +219,8 @@ export function matchWords(old: readonly PageLines[], next: readonly PageLines[]
 }
 
 function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Matched {
-  const [before, after] = [running(old), running(next)]
+  const before = running(old, running(next).heads)
+  const after = running(next, before.heads)
   const [a, b] = [before.tokens, after.tokens]
   const linesOf = (pages: readonly PageLines[]) =>
     new Map(pages.map(({ page, lines }) => [page, lines]))
@@ -296,6 +301,10 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     },
     sure,
     calm,
+    sideways: new Set([
+      ...sideTitles(a, after.rows, (page) => back.get(page)?.page),
+      ...sideTitles(b, before.rows, (page) => origin.get(page)?.page),
+    ]),
     heads,
     changes(standing) {
       const unread = { old: new Set<number>(), new: new Set<number>() }

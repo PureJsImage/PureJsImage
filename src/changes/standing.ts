@@ -89,7 +89,7 @@ function regrouped(
  * as shapes.
  */
 export function standing(
-  { tokens, partners, free, sure, calm, heads }: Matched,
+  { tokens, partners, free, sure, calm, sideways, heads }: Matched,
   pairs: ReadonlyMap<number, PagePair>,
 ): Set<Token | WordChange> {
   const found = new Set<Token | WordChange>()
@@ -102,6 +102,9 @@ export function standing(
     pair.strongest(box, side, 'word') < leastUnlike
   for (const pair of pairs.values()) {
     const changed = pair.spots.length > 0
+    // The other file has such a title above the text, where it does not count as text.
+    for (const token of pair.turn ? sideways : [])
+      if (token.page === (alone.old.has(token) ? pair.old : pair.new)) found.add(token)
     const olds = (byPage.old.get(pair.old) ?? []).map((token) => ({
       token,
       box: pair.toNew(token.box),

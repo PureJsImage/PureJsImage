@@ -85,7 +85,7 @@ function changedWords({ matched, wording }: Texts, one: Version, two: Version, p
   }
   const [old, next] = [sideOf('old'), sideOf('new')]
   const running = wording.changes.filter(({ kind }) => kind === 'running')
-  const pattern = ({ text }: Word) => text.replace(/\d+/gu, '#')
+  const pattern = ({ text }: Pick<Word, 'text'>) => text.replace(/\d+/gu, '#')
   const placeOf = new Map([...old.tokens, ...next.tokens].map(({ word, box }) => [word, box]))
   /** Programs move words by a hair. This is how far the words of a place moved. */
   const moveOf = (place: Box): Move | undefined => {
@@ -112,7 +112,11 @@ function changedWords({ matched, wording }: Texts, one: Version, two: Version, p
   const explained = (box: Box) =>
     [old, next].some(({ tokens, heads }, i) => {
       const others = (i ? old : next).heads
-      const told = running.flatMap((change) => (i ? change.new : change.old)?.text.split(' ') ?? [])
+      // One entry stands for the changed numbers of all pages.
+      const told = running.flatMap((change) => {
+        const words = (i ? change.new : change.old)?.text.split(' ') ?? []
+        return change.times ? words.flatMap((text) => [text, pattern({ text })]) : words
+      })
       return (
         tokens.some((own) => {
           if (!meets(own.box, box, 0)) return false
@@ -126,6 +130,7 @@ function changedWords({ matched, wording }: Texts, one: Version, two: Version, p
             meets(place, box, 0) &&
             !others.some((other) => other.word.text === word.text && sameSpot(other.box, place)) &&
             (told.includes(word.text) ||
+              told.includes(pattern(word)) ||
               // The number of the page.
               others.some(
                 (other) =>

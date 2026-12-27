@@ -209,7 +209,7 @@ describe('lines at the top of pages', () => {
       (title, i): Sheet => ({
         lines: [
           [72, 15, title],
-          [72, 150, `The text of part ${'ABCDE'[i]} is here`],
+          [72, 150, `The text of part ${'ABCDEFGHIJ'[i]} is here`],
         ],
       }),
     )
@@ -238,6 +238,18 @@ describe('lines at the top of pages', () => {
     expect(said(await compare(old, sheets([high, high, high, low, low])))).toEqual([
       ['running', low, high, undefined],
     ])
+  })
+
+  it('counts the pages that lost their number', async () => {
+    const pages = (from: number) =>
+      sheets(Array.from({ length: 10 }, (_, i) => (i < from ? '' : `${i + 1}`))).map(
+        ({ lines }) => ({
+          lines: lines.filter(([, , text]) => text),
+        }),
+      )
+    const { words, figures } = await compare(pages(0), pages(8))
+    expect(words).toMatchObject([{ kind: 'running', old: { text: '1' }, times: 8 }])
+    expect(figures).toEqual([])
   })
 
   it('says how many pages there were when equal ones are gone', async () => {
