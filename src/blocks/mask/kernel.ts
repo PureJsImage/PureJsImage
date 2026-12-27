@@ -87,6 +87,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       channels,
       type,
       kind: image.kind,
+      ...(image.compact ? { compact: true } : {}),
       ...(same && image.missing ? { missing: image.missing } : {}),
       keep: false,
       scratch: same ? 8 : 16,

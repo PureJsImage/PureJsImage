@@ -5,7 +5,7 @@ import { shared, withImage } from '../shared/align.ts'
 import { objectsOf } from '../shared/drawn.ts'
 import { Finding } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
-import { digitsNote, preciseValues } from '../shared/measured.ts'
+import { digitsNote } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
 import type { Reading } from '../shared/window.ts'
 import { summarize } from '../statistics/kernel.ts'
@@ -115,9 +115,8 @@ function positionText({ found: { kind, reason, scale } }: Alignment) {
 }
 
 /** Compare an image with another one. The table has the numbers, and the picture shows both. */
-export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
-  const whole = preciseValues(input)
-  const other = preciseValues(withImage(context))
+export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+  const other = withImage(context)
   const key = stepKey(whole, context, values)
   const fit = values.align === 'auto' ? alignment(context, `${key}/align`, whole, other) : undefined
   const [a, b] = fit

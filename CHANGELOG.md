@@ -77,6 +77,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Image programs use float64 for packed values through every step. A mask that keeps a sample
+  now leaves its value unchanged. `pixels()` and sample files keep their compact output type.
 - `view` and `cite` protect input files even with `--overwrite`. `cite` checks both output names before writing either file.
 - Citations keep small terms in means, use the scale and offset of packed samples, and report when 64-bit integers can lose digits.
   Checking a saved program names unknown fields. Statistics use the sample type when checking for clipping.

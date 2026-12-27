@@ -27,10 +27,6 @@ const grayAdvice = ({ step, block }: Context): Advice => ({
   text: `Step ${step} (${block}) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).`,
 })
 
-/** Use the original scale and offset before arithmetic. Exports can keep the compact type. */
-export const preciseValues = (step: Step): Step =>
-  step.image.precise ? { ...step, image: step.image.precise } : step
-
 /** Choose the value that a step works on. Colors give gray unless the step names a component. */
 export function measured(input: Step, values: OperationJsonObject, context: Context): Measured {
   const { image, components } = input
@@ -60,7 +56,7 @@ export function measured(input: Step, values: OperationJsonObject, context: Cont
       notes: [...step.notes, ...notes],
       ...(color ? { advice: [...(step.advice ?? []), grayAdvice(context)] } : {}),
     },
-    image: known && image.associated ? image.associated : (step.image.precise ?? step.image),
+    image: known && image.associated ? image.associated : step.image,
     channel,
     missing: component.missing,
     component,
