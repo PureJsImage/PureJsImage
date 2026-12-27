@@ -226,8 +226,19 @@ const openZarr = async (
       ...(omittedArrays ? { omittedArrays } : {}),
     })
     throwIfAborted(active)
+    const notes = [
+      ...(missingArrays
+        ? [`Arrays that the group lists but that were not found: ${missingArrays}.`]
+        : []),
+      ...(omittedArrays
+        ? [
+            `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
+          ]
+        : []),
+    ]
     return Object.freeze({
       ...doc,
+      ...(notes.length ? { note: notes.join(' ') } : {}),
       async openDataset(id: string, options?: Readonly<AbortOptions>) {
         throwIfAborted(active)
         return doc.openDataset(id, options)
@@ -264,6 +275,7 @@ export const createZarrReader = (options: Readonly<ZarrReaderOptions> = {}): Sci
   return Object.freeze({
     descriptor,
     matchesHeader: jsonPrefix,
+    guide: { names: true },
     async probe(context: Readonly<ScientificOpenContext>) {
       const { source, name } = context.primary
       const length = Math.min(

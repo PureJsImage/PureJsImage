@@ -65,13 +65,13 @@ If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `sta
 | --- | --- |
 | `format`, `reader.id` | The format in words and the reader that opened it |
 | `image` | Width, height, displayed size, bit depth and alpha of an ordinary image |
-| `datasets` | Size, axes with units, sample type, channels and `operations`, up to eight per call |
+| `datasets` | Name of an array, size, axes with units, sample type, channels and `operations`, up to eight per call |
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 | `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
 An `open` status covers the header only. Damaged pixel data shows up when it is read.
 
-The report leaves out names that the file gives to its channels, because they can identify people.
+The report leaves out the names of channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
 
 ## PDF files

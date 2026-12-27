@@ -204,6 +204,9 @@ export async function tiledRasterDocument(
     const arrays = bands.map((name, i) => ({ id: name, name, dataset: tileDataset(grid, i) }))
     return Object.freeze({
       ...base,
+      ...(bands[0] === 'palette'
+        ? { note: 'The samples are palette indexes, not brightness.' }
+        : {}),
       pixelSpace: await arrayDocument(context, reader, arrays, metadata),
       datasets: Object.freeze([]),
       async openDataset() {

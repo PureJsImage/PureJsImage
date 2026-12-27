@@ -1,5 +1,6 @@
 import { ImageError } from '../errors.ts'
 import { requiresOptIn } from '../input-format.ts'
+import { oneLine } from './describe.ts'
 import type { Discovery } from './discover.ts'
 
 // The message of a reader can include arbitrary data. A limit is reported by its known name only.
@@ -30,11 +31,7 @@ const longestReason = 240
  * no control characters and no marks that change the direction of the text around it.
  */
 function reasonOf({ message }: ImageError) {
-  const line = message
-    .slice(0, 4 * longestReason)
-    .replace(/[\p{C}\p{Z}]+/gu, ' ')
-    .trim()
-    .replace(/\.$/u, '')
+  const line = oneLine(message.slice(0, 4 * longestReason)).replace(/\.$/u, '')
   const letters = [...line]
   const short =
     letters.length > longestReason ? `${letters.slice(0, longestReason - 1).join('')}…` : line

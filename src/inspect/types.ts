@@ -92,6 +92,8 @@ export interface InspectedDataset {
   /** Suitable short identifiers from formats that provide opaque dataset keys. */
   readonly id?: string
   readonly index: number
+  /** The name of an array in the file, such as a variable of a NetCDF or HDF5 file. */
+  readonly name?: string
   /** What the picture is for. Operations use the only `main` dataset when `dataset` is not set. */
   readonly role?: ScientificDatasetRole
   readonly width?: number

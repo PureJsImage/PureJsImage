@@ -62,6 +62,7 @@ function spatialRole(axis: ScientificAxisDescriptor) {
 
 const reader: GeoRasterReader = {
   descriptor,
+  guide: { names: true },
   probe(context) {
     return probeHdf5Container(context, 'netcdf4', descriptor)
   },

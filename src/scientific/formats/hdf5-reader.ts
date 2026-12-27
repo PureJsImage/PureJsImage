@@ -294,6 +294,7 @@ export const createHdf5ContainerReader = (
   })
   return Object.freeze({
     descriptor,
+    guide: { names: true },
     probe(context: Readonly<ScientificOpenContext>) {
       return probeHdf5Container(context, kind, descriptor)
     },

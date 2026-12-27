@@ -302,6 +302,7 @@ export const createFitsReader = (
   const limits = Object.freeze({ ...options })
   return Object.freeze({
     descriptor: fitsReaderDescriptor,
+    guide: { names: true },
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const source = context.primary.source

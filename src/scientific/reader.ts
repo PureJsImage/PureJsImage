@@ -184,6 +184,8 @@ export interface ScientificDocument {
   readonly datasets: readonly ScientificDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<ScientificDataset>
   close?(): void | Promise<void>
+  /** @internal What a report says about the arrays. */
+  readonly note?: string
   /** @internal */
   readonly [asPicture]?: PictureOf | undefined
 }
