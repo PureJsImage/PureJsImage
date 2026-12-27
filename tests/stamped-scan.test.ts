@@ -10,30 +10,30 @@ import { readerOf, scanOf } from './helpers/scan.ts'
 
 const report = sheet(
   [
-    ['Test report 118', 72, 170],
-    ['Output power at full load 45.2 W', 72, 140],
-    ['Limit 30 W', 72, 120],
-    ['Result FAIL', 72, 100],
-    ['The unit was returned to the maker.', 72, 80],
+    ['Test report 118', 20, 170],
+    ['Output power at full load 45.2 W', 20, 140],
+    ['Limit 30 W', 20, 120],
+    ['Result FAIL', 20, 100],
+    ['The unit was returned to the maker.', 20, 80],
   ],
   '',
   '',
-  '300 210',
+  '230 210',
 )
-const stamp = '0 Tr /F 9 Tf 1 0 0 1 72 195 Tm (Case 23-0114 Document 7) Tj'
+const stamp = '0 Tr /F 9 Tf 1 0 0 1 20 195 Tm (Case 23-0114 Document 7) Tj'
 /** The words of the stamp and of the report, as a program sees them in the picture. */
 const seen = sheet(
   [
-    ['Case 23-0114 Document 7', 72, 195, 9],
-    ['Test report 118', 72, 170],
-    ['Output power at full load 45.2 W', 72, 140],
-    ['Limit 30 W', 72, 120],
-    ['Result FAIL', 72, 100],
-    ['The unit was returned to the maker.', 72, 80],
+    ['Case 23-0114 Document 7', 20, 195, 9],
+    ['Test report 118', 20, 170],
+    ['Output power at full load 45.2 W', 20, 140],
+    ['Limit 30 W', 20, 120],
+    ['Result FAIL', 20, 100],
+    ['The unit was returned to the maker.', 20, 80],
   ],
   '',
   '',
-  '300 210',
+  '230 210',
 )
 let scan: Uint8Array
 beforeAll(async () => {
@@ -51,22 +51,22 @@ const pagesOf = async (input: Uint8Array, more = {}) => {
 const rowsOf = ({ lines }: Pick<TextPage, 'lines'>) =>
   lines.map((line) => line.map(([text]) => text).join(' '))
 
-/** A page of 300 x 210 points with a gray picture on all of it, and more on top. */
+/** A page of 230 x 210 points with a gray picture on all of it, and more on top. */
 const onPicture = (gray: (x: number, y: number) => number, more: string) => {
-  const [width, height] = [150, 105]
+  const [width, height] = [115, 105]
   const data = Uint8Array.from({ length: width * height }, (_, i) =>
     gray(i % width, Math.floor(i / width)),
   )
   const dict = `/Type/XObject/Subtype/Image/Width ${width}/Height ${height}/BitsPerComponent 8/ColorSpace/DeviceGray/Filter/FlateDecode`
   return pageFile(
-    `q 300 0 0 210 0 0 cm /X Do Q ${more}`,
+    `q 230 0 0 210 0 0 cm /X Do Q ${more}`,
     '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>/XObject<</X 5 0 R>>',
     [
       `<<${dict}/Length ${deflateSync(data).length}>>stream\n${deflateSync(data).toString('latin1')}\nendstream`,
     ],
     '',
     '',
-    '300 210',
+    '230 210',
   )
 }
 
@@ -92,8 +92,6 @@ describe('a scan with one stored line', () => {
       expect(lines).toMatchObject([{ state: 'unclear' }])
       expect(lines[0]?.notes[0]).toMatch(/words that are not stored\. Look at the picture\.$/u)
     }
-    // A stored word is still found.
-    expect(await cite(scan, { find: '23-0114' })).toMatchObject({ found: 'yes' })
   })
 
   it('reads the picture and keeps the stored line once', async () => {
@@ -115,6 +113,7 @@ describe('a scan with one stored line', () => {
     expect(found.citations[0]?.notes.join()).toContain('read these words from the picture')
     // The reader did not give these words.
     const own = await cite(scan, { find: '23-0114', words: readerOf(seen) })
+    expect(own).toMatchObject({ found: 'yes' })
     expect(own.citations[0]?.notes.join()).not.toContain('read these words from the picture')
   })
 
@@ -134,7 +133,7 @@ describe('a scan with one stored line', () => {
 })
 
 describe('a page with stored text on a picture', () => {
-  const code = 'BT /F 12 Tf 1 0 0 1 72 170 Tm (Balance 145) Tj ET'
+  const code = 'BT /F 12 Tf 1 0 0 1 20 170 Tm (Balance 145) Tj ET'
   it.each([
     ['plain paper', () => 240],
     ['a photo', (x: number, y: number) => 120 + 100 * Math.sin(x / 9) * Math.cos(y / 7)],
@@ -150,7 +149,7 @@ describe('a page with stored text on a picture', () => {
 
   it('does not ask for the words again when the scan has all of them', async () => {
     const stored =
-      '0 Tr /F 12 Tf 1 0 0 1 72 170 Tm (Test report 118) Tj 1 0 0 1 72 140 Tm (Output power at full load 45.2 W) Tj 1 0 0 1 72 120 Tm (Limit 30 W) Tj 1 0 0 1 72 100 Tm (Result FAIL) Tj 1 0 0 1 72 80 Tm (The unit was returned to the maker.) Tj'
+      '0 Tr /F 12 Tf 1 0 0 1 20 170 Tm (Test report 118) Tj 1 0 0 1 20 140 Tm (Output power at full load 45.2 W) Tj 1 0 0 1 20 120 Tm (Limit 30 W) Tj 1 0 0 1 20 100 Tm (Result FAIL) Tj 1 0 0 1 20 80 Tm (The unit was returned to the maker.) Tj'
     let asked = 0
     const words = () => {
       asked++
