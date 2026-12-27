@@ -100,7 +100,11 @@ export class Surroundings {
     const gray = grayOf(
       plane ? turnPixels(plane.rgb, turn) : { width: 1, height: 1, data: new Uint8Array(3) },
     )
-    const rules = rulesOf(gray, words, scale < 1 ? scannedStep : drawnStep)
+    const key = `${this.#page} ${turn}`
+    const kept = this.#paper.rules.get(key)
+    const rules = kept ?? rulesOf(gray, words, scale < 1 ? scannedStep : drawnStep)
+    // On a very dense page the words are others for each place.
+    if (words.length < mostWords) this.#paper.rules.set(key, rules)
     const heights = words.map(({ height }) => height).sort((a, b) => a - b)
     const letters = heights[heights.length >> 1] ?? 12
     const lines = linesOf(words, rules.down)

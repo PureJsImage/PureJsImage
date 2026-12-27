@@ -7,7 +7,9 @@ import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
 import { pageSize, readPages } from '../readers/pdf/pages.ts'
+import { type Packed, packed, unpacked } from './packed.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
+import type { Rules } from './rules.ts'
 import type { CitedPixels, PictureOptions } from './types.ts'
 
 /** A stored word on the grid of the page. Its place is finer than one pixel. */
@@ -51,6 +53,8 @@ const mostWhole = 1400
 const mostAtOnce = 12_000
 /** Whole pages that stay in memory, with up to 8 MB each. */
 const keptPages = 4
+/** Other pages stay packed for more questions about the same file. That is about 80 pages of text. */
+const mostPacked = 24 << 20
 /** Word boxes come from a larger drawing, so that a place between two columns stays clear. */
 const finer = 4
 const mostTextPixels = 6e7
@@ -100,6 +104,10 @@ export class Paper {
   readonly #text = new Map<number, Promise<PageText>>()
   readonly #grids = new Map<number, Promise<Grid>>()
   readonly #wholes = new Map<number, Promise<WholePage | undefined>>()
+  readonly #packed = new Map<number, Omit<WholePage, 'rgb'> & { readonly rgb: Packed }>()
+  #packedLeft: number
+  /** Lines that were found on whole pages, for each direction of the words. */
+  readonly rules = new Map<string, Rules>()
   /** Checks of parts that were drawn before a citation asks for them. */
   readonly #seen = new Map<string, SeenPixels>()
   #scans: Promise<readonly (Grid | undefined)[]> | undefined
@@ -115,13 +123,14 @@ export class Paper {
     keep: number,
   ) {
     this.#left = keep
+    this.#packedLeft = keep ? mostPacked : 0
     this.#bytes = bytes
     this.#plain = plain
     this.#shown = shown
     this.#signal = signal
   }
 
-  /** `keep` is the number of words that stay for more questions about the same file. */
+  /** `keep` is the number of words that stay for more questions about the same file. Pages do too. */
   static async open(bytes: Uint8Array, { fonts, limits, signal }: PictureOptions, keep = 0) {
     const shared = { ...(limits ? { limits } : {}), ...(signal ? { signal } : {}) }
     const kept = Math.min(mostKept, (limits?.maxWorkingBytes ?? mostKept / keptShare) * keptShare)
@@ -233,6 +242,8 @@ export class Paper {
     this.#grids.set(page, Promise.resolve({ width, height }))
     this.#text.delete(page)
     this.#wholes.delete(page)
+    this.#packed.delete(page)
+    this.rules.clear()
     this.#seen.clear()
     return true
   }
@@ -260,9 +271,24 @@ export class Paper {
     // Places come in the order of the pages, so the oldest page is not needed again soon.
     const [oldest] = this.#wholes.keys()
     if (oldest !== undefined && this.#wholes.size >= keptPages) this.#wholes.delete(oldest)
-    const made = this.#drawWhole(page)
+    const small = this.#packed.get(page)
+    const made = small
+      ? Promise.resolve({ ...small, rgb: unpacked(small.rgb) })
+      : this.#drawWhole(page)
     this.#wholes.set(page, made)
+    if (!small && this.#packedLeft)
+      made.then(
+        (whole) => this.#pack(page, whole),
+        () => {},
+      )
     return made
+  }
+
+  #pack(page: number, whole: WholePage | undefined) {
+    const rgb = whole && packed(whole.rgb)
+    if (!rgb || rgb.runs.length > this.#packedLeft) return
+    this.#packedLeft -= rgb.runs.length
+    this.#packed.set(page, { ...whole, rgb })
   }
 
   async #drawWhole(page: number): Promise<WholePage | undefined> {
