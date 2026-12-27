@@ -172,7 +172,7 @@ export async function search(
     places.filter((one) => one.empty).map((one) => one.page),
     signal,
   )
-  const chain = new Continuations(paper)
+  const chain = new Continuations(paper, page === undefined)
   for (let number = first; number <= last; number++) {
     if (number === last && chain.carried?.page !== number - 1) break
     throwIfAborted(signal)

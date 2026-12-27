@@ -290,19 +290,20 @@ export class RunningLines {
 
   /**
    * Whether a table can go on from the page before: a line near the top of this page has two cells
-   * in the columns of a line near the bottom of that one. It is quick, and says yes too often.
+   * in the columns of a line near the bottom of that one. It is quick, and says yes too often. A long
+   * cell can go on alone. With `isRow` that does not count, because most texts look like one.
    */
-  async mayGoOn(page: number): Promise<boolean> {
+  async mayGoOn(page: number, isRow = false): Promise<boolean> {
     if (page < 2) return false
     const [before, own] = [await this.#edgesOf(page - 1), await this.#edgesOf(page)]
     return [...own].some(([turn, { top }]) => {
       const bottom = before.get(turn)?.bottom ?? []
       return top.some((line) =>
-        bottom.some(
-          ({ pieces }) =>
-            pieces.length > 1 &&
-            line.pieces.filter((a) => pieces.some((b) => isAligned(a, b, line.height))).length > 1,
-        ),
+        bottom.some(({ pieces }) => {
+          const over = line.pieces.filter((a) => pieces.some((b) => isAligned(a, b, line.height)))
+          if (isRow) return pieces.length > 1 && over.length > 1
+          return over.length > 1 || (over.length > 0 && over.length === line.pieces.length)
+        }),
       )
     })
   }

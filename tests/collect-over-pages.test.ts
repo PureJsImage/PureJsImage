@@ -206,3 +206,29 @@ it('takes the name of a merged cell for all its rows without a warning', async (
     ['P3', 14, 'yes'],
   ])
 })
+
+it('reads a page without a table that goes on only once for all questions', async () => {
+  const text = [
+    'The pump runs at full load.',
+    'Clean the pump each week.',
+    'Order spare parts here.',
+  ]
+  const prose = {
+    words: text.map((words, i): readonly [string, number, number] => [words, 16, 130 - 14 * i]),
+    lines: '',
+  }
+  const pages = Array.from({ length: 6 }, () => prose)
+  const drawings = vi.spyOn(Paper.prototype, 'whole')
+  const values = Object.fromEntries(
+    ['Pump', 'Load', 'Parts'].map((row) => [row.toLowerCase(), { row }]),
+  )
+  try {
+    const paper = file(...pages)
+    for await (const { lines } of collect([{ name: 'manual.pdf', input: paper }], { values }))
+      expect(lines.map(({ state }) => state)).not.toContain('yes')
+    const count = drawings.mock.calls.length
+    expect(count).toBeLessThanOrEqual(3 * pages.length)
+  } finally {
+    drawings.mockRestore()
+  }
+})

@@ -200,12 +200,13 @@ function breaksOf(paper: Paper): Breaks {
 }
 
 /**
- * Walk consecutive pages in the same order as readTables. Only the last table goes forward. Pages
- * without a table that can go on are not drawn.
+ * Walk consecutive pages in the same order as readTables. Only the last table goes forward. A search
+ * over a whole file is `quick`: it does not draw pages whose lines show no table that goes on.
  */
 export class Continuations {
   readonly #paper: Paper
   readonly #breaks: Breaks
+  readonly #isQuick: boolean
   #last: Carried | undefined
   /** The last table began on its page. */
   #isOwn = true
@@ -213,15 +214,17 @@ export class Continuations {
   /** Pages that were drawn and read. */
   count = 0
 
-  constructor(paper: Paper) {
+  constructor(paper: Paper, isQuick = false) {
     this.#paper = paper
     this.#breaks = breaksOf(paper)
+    this.#isQuick = isQuick
   }
 
   async #isOpen(page: number) {
     const { running, open } = this.#breaks
     if (page > this.#paper.count) return false
-    const known = open.get(page) ?? running.mayGoOn(page)
+    if (!this.#isQuick) return true
+    const known = open.get(page) ?? running.mayGoOn(page, true)
     open.set(page, known)
     return known
   }
