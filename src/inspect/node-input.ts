@@ -117,7 +117,11 @@ async function mainFile(directory: string, primary: string, missingData: boolean
 // Only a reader's exact, normalized relative requests reach the filesystem.
 // Never enumerate a directory to locate a companion. storeContent only learns whether the folder
 // holds anything besides metadata, and folders only names what is inside one folder of a store.
-export function pathResolver(directory: string, primary: string): LocalCompanions {
+export function pathResolver(
+  directory: string,
+  primary: string,
+  onRead?: (id: string) => void,
+): LocalCompanions {
   let content: ScientificStoreContent | undefined
   return {
     [mainFileHint]: (missingData) =>
@@ -161,6 +165,7 @@ export function pathResolver(directory: string, primary: string): LocalCompanion
         if (index === segments.length - 1) id = `${info.dev}:${info.ino}`
         if (index < segments.length - 1 ? !info.isDirectory() : !info.isFile()) return
       }
+      onRead?.(id)
       return { id: `member:${id}`, name, source: await FileSource.open(path, options) }
     },
   }
@@ -173,7 +178,11 @@ export function isPathInput(file: unknown) {
   )
 }
 
-export async function localInput<T extends InspectionOptions>(input: ImageInput | URL, options: T) {
+export async function localInput<T extends InspectionOptions>(
+  input: ImageInput | URL,
+  options: T,
+  onRead?: (id: string) => void,
+) {
   if (
     Array.isArray(input) ||
     (input && typeof input === 'object' && 'input' in input && !('read' in input))
@@ -205,6 +214,10 @@ export async function localInput<T extends InspectionOptions>(input: ImageInput 
         `"${input}" is a folder, but not a Zarr, N5 or Neuroglancer store. Select one file, or use scan.`,
       )
     path = matches[0]
+    if (onRead) {
+      const root = await fileInfo(path)
+      if (root) onRead(`${root.dev}:${root.ino}`)
+    }
   } else if (!info?.isFile()) throw invalidInput(`"${input}" is not a file`)
   const primary = basename(path)
   // Content stores keep files under a hash. The link then has the name that says the format.
@@ -215,7 +228,7 @@ export async function localInput<T extends InspectionOptions>(input: ImageInput 
     options: {
       ...options,
       name: options.name ?? name,
-      companions: options.companions ?? pathResolver(dirname(path), primary),
+      companions: options.companions ?? pathResolver(dirname(path), primary, onRead),
     },
   }
 }

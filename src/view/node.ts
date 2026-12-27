@@ -8,11 +8,14 @@ import type { OpenInput } from './open-file.ts'
 import { type OpenView, type OpenViewOptions, openViewOf } from './open-view.ts'
 
 /** What a view needs to open a local file, a Zarr root, a URL or bytes. */
-export const nodeInput = (input: DrawnPage | ImageInput | URL): Omit<OpenInput, 'select'> => ({
+export const nodeInput = (
+  input: DrawnPage | ImageInput | URL,
+  onRead?: (id: string) => void,
+): Omit<OpenInput, 'select'> => ({
   resolve: (options) =>
     isDrawnPage(input)
       ? Promise.resolve({ input: pageInput(input), options })
-      : localInput(input, options),
+      : localInput(input, options, onRead),
   platform: async () => nodeFormats,
   disk: nodeDisk,
 })
