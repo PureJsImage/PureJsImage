@@ -145,7 +145,8 @@ export class Paper {
     keep: number,
   ) {
     this.#left = keep
-    this.#packedLeft = keep ? mostPacked : 0
+    // A single page stays in memory anyway. Packing it would make another copy.
+    this.#packedLeft = keep && plain.pages.length > 1 ? mostPacked : 0
     this.#bytes = bytes
     this.#plain = plain
     this.#shown = shown
