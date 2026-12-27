@@ -149,7 +149,15 @@ export class CsvTable {
 
   add(file: string, table: PageTable, number: number, row: TableRow, picture: string | undefined) {
     const values = row.values.filter(({ isName }) => !isName)
-    const unit = unitIn(values)
+    const most = unitIn(values)
+    const numbers = values.filter(({ number }) => number !== undefined)
+    // A cell such as "0.5 W" beside milliwatts keeps its words. For "0.5" below "Limit (W)" the
+    // heading names the unit, and then the numbers of this line have several.
+    const isWords = ({ unit, text }: TableValue) =>
+      unit !== undefined && unit !== most && text.includes(unit)
+    const plain = numbers.filter((value) => !isWords(value))
+    const isMixed = plain.some(({ unit }) => unit !== undefined && unit !== most)
+    const without = most === undefined ? [] : plain.filter((value) => value.unit === undefined)
     const cells = new Map<string, string | number>()
     for (const value of row.values) {
       const heading = table.kind === 'list' ? 'value' : headingOf(value)
@@ -161,9 +169,8 @@ export class CsvTable {
       )
         name = `${heading} (${i})`
       this.#headings.add(name)
-      // Numbers of one line can be compared, because they have one unit. Others keep their words.
-      const isNumber = value.number !== undefined && !value.isName && (value.unit ?? unit) === unit
-      cells.set(name, isNumber && value.number !== undefined ? value.number : oneLine(value.text))
+      const isNumber = value.number !== undefined && plain.includes(value)
+      cells.set(name, isNumber ? value.number : oneLine(value.text))
     }
     if (this.#headings.size > mostHeadings)
       throw invalidInput(
@@ -185,9 +192,19 @@ export class CsvTable {
       number,
       row,
       cells,
-      ...(unit === undefined ? {} : { unit }),
+      ...(most === undefined || isMixed ? {} : { unit: most }),
       sure: row.values.every(({ sure }) => sure),
-      notes: [...notesOf(row.values, headingOf), ...merged, ...table.notes].map(oneLine),
+      notes: [
+        ...notesOf(row.values, headingOf),
+        ...merged,
+        ...(isMixed ? ['The numbers of this line have several units. See the headings.'] : []),
+        ...(without.length && !isMixed
+          ? [
+              `The file gives no unit for ${without.map((one) => quoted(headingOf(one))).join(', ')}.`,
+            ]
+          : []),
+        ...table.notes,
+      ].map(oneLine),
       picture,
     })
   }
