@@ -24,6 +24,8 @@ interface Found {
   /** Cells with words of the names. */
   readonly rowNames: readonly Cell[]
   readonly headNames: readonly Cell[]
+  /** Cells that have both names already. Then only empty cells are looked for. */
+  readonly both: readonly Read[]
 }
 
 export interface Crossed {
@@ -54,6 +56,7 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
   const both: Read[] = []
   const other: Read[] = []
   const tried: Area[] = []
+  const isKnown = (mark: Area) => found.both.some(({ cell }) => isOver(cell, mark))
   for (const line of lines)
     for (const column of columns) {
       const mark: Placed = {
@@ -66,6 +69,7 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
         height: letters,
       }
       if (tried.length >= mostCrossings || tried.some((area) => isOver(area, mark))) continue
+      if (found.both.length && (isKnown(mark) || words.some((word) => isOver(word, mark)))) continue
       tried.push(mark)
       const heading = column.names.at(-1)
       const wide = heading && wideCell(grid, mark, line.at, heading)
