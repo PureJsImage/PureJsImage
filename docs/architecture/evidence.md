@@ -184,6 +184,31 @@ median tokens:
 scanned pages and a Raman map with 30,000 places. The scorer counts items found, false answers and wrong places separately.
 The first trial above covers only the original 24 tasks.
 
+First run of the eight, 27 December 2026, GPT-6.1 Terra, one attempt in each group, with the branch as it was that day. Right answers, time and tokens:
+
+| Task | Common tools | With this branch |
+| --- | --- | --- |
+| `standby` | right, 117 s, 364,000 | right, 134 s, 600,000 |
+| `four-labs` | right, 35 s, 98,000 | right, 101 s, 256,000 |
+| `long-list` | right, 83 s, 341,000 | right, 69 s, 226,000 |
+| `new-edition` | right, 67 s, 190,000 | 32 of 33, 94 s, 279,000 |
+| `corrected` | right, 57 s, 152,000 | right, 134 s, 344,000 |
+| `big-map` | right, 46 s, 109,000 | right, 33 s, 99,000 |
+| `mixed-folder` | right, 41 s, 114,000 | 33 of 34, 59 s, 200,000 |
+| `scans` | right, 53 s, 139,000 | right, 165 s, 840,000 |
+| All | **8 of 8**, 499 s, 1,506,000 | **6 of 8**, 789 s, 2,843,000 |
+
+One attempt says little about chance, and the transcripts say a lot about the reasons:
+
+- The common tools were Poppler, Tesseract, NumPy and Pillow, all installed. On such a machine this agent does not need us for these tasks.
+- An agent reads the whole folder first. `text` took one page of one PDF per start, so 60 reports were 60 starts and 30 scanned pages were 30 more.
+- `compare` named a product by its price, which had changed. The agent matched the products by hand and forgot one photo.
+- `text` showed `6.16 5.44` and did not say that a line runs through `6.16`. `cite` knows that.
+- The header of each page became a heading of the table in the parts list, so every page got columns of its own. The headings stand only on
+  the first page of a section, and the next pages did not get them.
+- In `mixed-folder` both groups used Tesseract. One caption under a micrograph was not read, and only the agent with common tools looked at the picture.
+- The map took one command and was faster than with common tools.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
