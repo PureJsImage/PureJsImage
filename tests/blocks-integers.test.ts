@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { openImage, runMany } from '../src/blocks/node.ts'
 import { cite, openCitation } from '../src/cite/node.ts'
@@ -58,6 +59,10 @@ it('retains whole means across a tile edge and filters on the original extremum'
 it('preserves adjacent labels through filtering, including their pixels', async () => {
   const data = npyFile(4, BigUint64Array.of(high, high + 1n, high + 1n, 2n))
   const image = openImage(data, { kind: 'labels' }).objects()
+  const picture = await image.file()
+  expect(picture.exact).toBe(false)
+  const colors = await sharp(picture.bytes).raw().toBuffer()
+  expect(colors.subarray(0, 3)).not.toEqual(colors.subarray(3, 6))
   expect((await image.table()).toJSON().rows.map((r) => r.label)).toEqual([
     2,
     String(high),

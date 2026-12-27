@@ -257,7 +257,7 @@ export function answerOf(
   const warning = 'rowCount' in value ? value.precisionNotes() : []
   const reduced =
     (step.stored === 'int64' || step.stored === 'uint64') &&
-    changes.some(({ code }) => code === 'PRECISION_REDUCED')
+    changes.some(({ code }) => code === 'PRECISION_REDUCED' || code === 'VALUES_TO_COLORS')
   const report = reportOf({
     ...told,
     more: [

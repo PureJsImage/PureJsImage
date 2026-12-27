@@ -46,11 +46,14 @@ export const blackAndWhite = ({ components }: Step, low: number, high: number): 
   components[0]?.whiteIsZero ? [high, low] : [low, high]
 
 /** A bright color for each number. Zero is the background. */
-function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array) {
+function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array, missing: Markers) {
   for (let row = 0, to = 0; row < height; row++)
     for (let x = 0; x < width; x++, to += 3) {
-      const number = Number(data[row * stride + x])
-      if (!number) continue
+      const value = data[row * stride + x]
+      if (!value || (missing.length && missing.includes(value))) continue
+      // Mix both halves before converting a label to a 32-bit color key.
+      const number =
+        typeof value === 'bigint' ? Number(BigInt.asUintN(32, value ^ (value >> 32n))) : value
       // Neighbouring numbers get colors that are far apart.
       const mixed = Math.imul(number, 0x9e3779b1) >>> 0
       output[to] = 64 + ((mixed >>> 24) & 0xbf)
@@ -164,7 +167,7 @@ export function painter(step: Step, look: Look = {}) {
     const { width, height, stride, data } = tile
     const output = new Uint8Array(width * height * channels)
     if (image.kind === 'labels') {
-      paintNumbers(tile, output)
+      paintNumbers(tile, output, missing[0] ?? [])
       return output
     }
     if (image.kind !== 'color' && channels > 1) {
