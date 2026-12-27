@@ -86,11 +86,16 @@ function notFound(find: string, places: Places): CiteAnswer {
       : `the ${read} pages with ${readBy ? '' : 'stored '}words`
   return {
     // A program that reads pictures misses about one number of six.
-    found: pagesNotRead.length || readBy ? 'unclear' : 'no',
+    found: pagesNotRead.length || readBy || places.replacedOn ? 'unclear' : 'no',
     reason: [
       read
         ? `${quoted(find)} is not in the words of ${where}.`
         : `No words to look for ${quoted(find)} in.`,
+      ...(places.replacedOn
+        ? [
+            `On page ${places.replacedOn} ActualText differs from the printed value. Search for the printed words.`,
+          ]
+        : []),
       ...(longer.length
         ? [`Longer words contain it: ${longer.map(quoted).join(', ')}. They were not taken.`]
         : []),

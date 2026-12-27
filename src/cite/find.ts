@@ -34,6 +34,8 @@ export interface Places {
   readonly longer: readonly string[]
   readonly searched: readonly number[]
   readonly pagesWithoutWords: readonly number[]
+  /** First page whose printed value differs from ActualText. */
+  readonly replacedOn?: number
   /** Pages with letters that the file does not name. */
   readonly pagesWithUnknown: readonly number[]
   /** Pages whose words could not be read, for example because of a limit. */
@@ -293,6 +295,7 @@ export async function findPlaces(
   const searched =
     page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
   const pagesWithoutWords: number[] = []
+  let replacedOn: number | undefined
   const pagesWithUnknown: number[] = []
   const pagesNotRead: number[] = []
   const pagesFromPicture: number[] = []
@@ -302,7 +305,8 @@ export async function findPlaces(
   const hits: Hit[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    const { words: stored, unread, readBy, blank } = await paper.text(number)
+    const { words: stored, unread, readBy, blank, notes } = await paper.text(number)
+    if (notes.some((note) => note.includes('ActualText differs'))) replacedOn ??= number
     if (unread !== undefined) {
       pagesNotRead.push(number)
       whyNotRead ??= unread
@@ -382,6 +386,7 @@ export async function findPlaces(
     longer: [...longer].slice(0, 5),
     searched,
     pagesWithoutWords,
+    ...(replacedOn && { replacedOn }),
     pagesWithUnknown,
     pagesNotRead,
     whyNotRead,

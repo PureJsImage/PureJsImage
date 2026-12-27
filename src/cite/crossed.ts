@@ -7,9 +7,11 @@ import type { Colors, Word } from './paper.ts'
 import { type Rules, rulesOf } from './rules.ts'
 import type { Turn } from './turn.ts'
 import type { CitedRegion } from './types.ts'
+import { checkWords } from './visibility.ts'
 
 const warning = 'A line runs through it, so it can be crossed out.'
-export const strikeNote = (notes: readonly string[]) => notes.find((note) => note.endsWith(warning))
+export const strikeNote = (notes: readonly string[]) =>
+  notes.find((note) => note.endsWith(warning) || note.endsWith(checkWords))
 
 /** Widen only the picture. Keep the saved box and the comparison on the original words. */
 export function showNearby(parts: readonly CitedRegion[], words: readonly Word[], turn: Turn) {

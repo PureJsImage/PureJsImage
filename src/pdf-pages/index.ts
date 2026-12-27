@@ -12,6 +12,7 @@ import { createImageSource, type ImageInput, readExactly, withSourceSession } fr
 import { bands } from './bands.ts'
 import type { PageFontOptions } from './font.ts'
 import type { WordOptions } from './page-reader.ts'
+import { paintOrder } from './paint-order.ts'
 import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
@@ -170,10 +171,12 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
         const { marks, notes } = await program(file, root, leaf, region, room, settings)
         throwIfAborted(signal)
         const color = (background[0] << 16) | (background[1] << 8) | background[2]
+        const dataset = await bands(marks, { ...region }, color, room, signal)
+        paintOrder.set(dataset, marks)
         return {
           width: region.width,
           height: region.height,
-          dataset: await bands(marks, { ...region }, color, room, signal),
+          dataset,
           notes,
         }
       } catch (e) {
