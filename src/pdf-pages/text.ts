@@ -11,7 +11,7 @@ import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
 import { WordClip } from './word-clip.ts'
-import { type Letter, lines, union } from './words.ts'
+import { type Letter, lines, union, type Word } from './words.ts'
 
 interface View {
   file: File
@@ -258,7 +258,20 @@ function reader({ file, region, room }: View) {
     },
   }
 }
-export async function readText(view: View) {
+/** The words of a page or of a part of it. */
+export interface TextOfPage {
+  readonly width: number
+  readonly height: number
+  /** One list for each line, with one entry for each word. */
+  readonly lines: Word[][]
+  readonly notes: string[]
+  /** Who read the words from the picture, when the file stores none. */
+  readonly readBy?: string
+  /** How sure the reader is of each word in `lines`, from 0 to 1, or null when it does not say. */
+  readonly confidence?: (number | null)[][]
+}
+
+export async function readText(view: View): Promise<TextOfPage> {
   const { file, root, leaf, region, room, settings } = view
   const text = reader(view)
   const result = await program(file, root, leaf, region, room, settings, text)
@@ -282,7 +295,12 @@ export async function readText(view: View) {
       width: region.width,
       height: region.height,
       lines: rows,
-      notes: [['No text in this area. A scan needs OCR from another tool.', ...notes].join(' ')],
+      notes: [
+        [
+          'No text in this area. A scan needs OCR, which a function in "words" can do.',
+          ...notes,
+        ].join(' '),
+      ],
     }
   return { width: region.width, height: region.height, lines: rows, notes }
 }

@@ -13,6 +13,8 @@ export type ImageErrorCode =
   | 'NOT_AN_IMAGE'
   /** A result is not as an `expect` step of the program says. */
   | 'EXPECT_FAILED'
+  /** The function that was passed as `words` failed, or returned something that cannot be used. */
+  | 'WORDS_FAILED'
 
 export class ImageError extends Error {
   readonly code: ImageErrorCode

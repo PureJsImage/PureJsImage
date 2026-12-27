@@ -1,0 +1,134 @@
+import type { Area } from '../readers/pdf/pixels.ts'
+import type { ReadWord } from './page-reader.ts'
+import { type Letter, lines } from './words.ts'
+
+/**
+ * Where the ink of a letter starts and ends, in parts of the size of its font above the baseline.
+ * Programs give boxes around the ink, so `a` has a lower box than `b`. The rows and headings of a
+ * table need the size and the baseline.
+ */
+const shapes: readonly (readonly [letters: RegExp, top: number, bottom: number])[] = [
+  [/[gpqyçµ]/u, 0.52, -0.2],
+  [/[jQ()[\]{}|/\\§]/u, 0.72, -0.15],
+  [/[,;]/u, 0.1, -0.12],
+  [/[-‐-―−~=+<>×·÷•]/u, 0.35, 0.2],
+  [/[._…]/u, 0.1, 0],
+  [/["'*°^‘’“”´`²³¹]/u, 0.72, 0.42],
+  [/[acemnorsuvwxz:]/u, 0.52, 0],
+]
+const usual = [0.7, 0] as const
+/** A lower box does not show the size of the letters. */
+const leastShape = 0.4
+
+/** Wide and narrow letters, for the place of each word in a line that came as one piece. */
+const widthOf = (letter: string) =>
+  /[ijlItfr.,:;'!|()[\]\s]/u.test(letter) ? 0.5 : /[mwMW]/u.test(letter) ? 1.5 : 1
+
+/** Some programs give a whole line with one box. */
+function split(line: ReadWord): readonly ReadWord[] {
+  if (!/\s/u.test(line.text)) return [line]
+  const letters = [...line.text]
+  const unit = line.width / letters.reduce((sum, letter) => sum + widthOf(letter), 0)
+  const words: ReadWord[] = []
+  let [text, x, at] = ['', line.x, line.x]
+  for (const letter of [...letters, ' ']) {
+    if (/\s/u.test(letter)) {
+      if (text) words.push({ ...line, text, x, width: at - x })
+      text = ''
+    } else {
+      if (!text) x = at
+      text += letter
+    }
+    at += widthOf(letter) * unit
+  }
+  return words
+}
+
+interface Sized extends ReadWord {
+  /** Size of the font, when the letters show it. */
+  readonly size: number | undefined
+  readonly bottom: number
+  readonly tall: number
+}
+
+function sized(word: ReadWord): Sized {
+  let top = -1
+  let bottom = 1
+  for (const letter of word.text) {
+    const [, high, low] = shapes.find(([letters]) => letters.test(letter)) ?? [0, ...usual]
+    top = Math.max(top, high)
+    bottom = Math.min(bottom, low)
+  }
+  const tall = Math.max(0.1, top - bottom)
+  return { ...word, size: tall < leastShape ? undefined : word.height / tall, bottom, tall }
+}
+
+const middle = (values: readonly number[]) => [...values].sort((a, b) => a - b)[values.length >> 1]
+
+/** The angle of the lines on a page that was not straight in the scanner. */
+function tiltOf(words: readonly Sized[]) {
+  const angles: number[] = []
+  // Neighbors in the order of the reader are nearly always neighbors on the page.
+  for (const [i, word] of words.entries()) {
+    const next = words[i + 1]
+    if (!next || !word.size || !next.size) continue
+    const across = next.x + next.width / 2 - word.x - word.width / 2
+    const gap = next.x - word.x - word.width
+    const base = (one: Sized) => one.y + one.height + one.bottom * (one.size ?? 0)
+    const down = base(next) - base(word)
+    if (gap < -0.5 * word.size || gap > 2 * word.size || across < word.size) continue
+    if (Math.abs(down) < 0.12 * across) angles.push(down / across)
+  }
+  return angles.length < 8 ? 0 : Math.atan(middle(angles) ?? 0)
+}
+
+/** Put words from a picture into lines, in the same way as the stored words of a page. */
+export function wordLines(
+  words: readonly ReadWord[],
+  scale: number,
+  region: Area,
+  rotated: boolean,
+  warn: (message: string) => void,
+) {
+  const all = words.flatMap(split).map(sized)
+  const size = middle(all.flatMap((word) => word.size ?? [])) ?? middle(all.map((w) => w.height))
+  const tilt = tiltOf(all)
+  const [dx, dy] = [Math.cos(tilt), Math.sin(tilt)]
+  const letters: Letter[] = []
+  for (const word of all) {
+    const { text, x, y, width, height, bottom, tall, confidence, size: own = size ?? height } = word
+    // A dash has a flat box. Its middle says where the line is.
+    const flat = height / tall > 1.6 * own || height / tall < own / 1.6
+    const line = flat ? y + height / 2 + (bottom + tall / 2) * own : y + height + bottom * own
+    const [cx, high] = [x + width / 2, own * scale]
+    const left = x * scale
+    const right = (x + width) * scale
+    const [u, v] = [cx * scale, line * scale]
+    const box = {
+      left: Math.max(region.x, left),
+      right: Math.min(region.x + region.width, right),
+      top: Math.max(region.y, Math.min(y * scale, v - 0.8 * high)),
+      bottom: Math.min(region.y + region.height, Math.max((y + height) * scale, v + 0.2 * high)),
+    }
+    if (box.right <= box.left || box.bottom <= box.top) continue
+    const start = u * dx + v * dy - (right - left) / 2
+    const place = {
+      dx,
+      dy,
+      start,
+      end: start + right - left,
+      base: v * dx - u * dy,
+      size: high,
+      raised: false,
+      space: 0,
+      confidence,
+    }
+    // A space keeps the words of the reader apart.
+    letters.push({ ...box, ...place, text }, { ...box, ...place, text: ' ' })
+  }
+  const origins: Letter[][] = []
+  return {
+    lines: lines(letters, region, rotated, warn, origins),
+    confidence: origins.map((line) => line.map((word) => word.confidence ?? null)),
+  }
+}
