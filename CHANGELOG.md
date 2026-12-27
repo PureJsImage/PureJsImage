@@ -34,6 +34,8 @@ All notable changes to PureJsImage are documented in this file.
 ### Changed
 
 - For a drawn PDF page, the `cite` command in `inspect` covers the upper half of the page.
+- A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
+  mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
 - `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
   a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
@@ -62,6 +64,8 @@ All notable changes to PureJsImage are documented in this file.
 ### Fixed
 
 - TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
+- PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
+  arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.

@@ -180,7 +180,7 @@ async function readPage(
 
 const skipped = ({ notes }: Drawn) => notes.some(({ kind }) => kind.startsWith('Picture skipped'))
 
-/** The page for a reader. A scan in color with 600 dpi can only be drawn at a quarter of its size. */
+/** Try the requested size first. Large pictures can need a smaller page. */
 async function drawFor(
   paper: Paper,
   page: number,

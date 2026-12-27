@@ -1,5 +1,14 @@
 import { atOnce } from '../turns.ts'
-import { arithmetic, Bitmap, Budget, bad, bound, Input, unsupported } from './jbig2/core.ts'
+import {
+  arithmetic,
+  Bitmap,
+  Budget,
+  bad,
+  bound,
+  Input,
+  maxPixels,
+  unsupported,
+} from './jbig2/core.ts'
 import { halftone, type Patterns, patterns } from './jbig2/halftone.ts'
 import { customTable, type Table } from './jbig2/huffman.ts'
 import { genericSteps, mmr, offsets, refineSteps } from './jbig2/regions.ts'
@@ -42,6 +51,7 @@ export function* jbig2Steps(bytes: Uint8Array, options: Options = {}): Generator
     striped = false,
     line = 0,
     closed = false
+  let direct: Bitmap | undefined
   for (const s of all) {
     yield
     const { type, id } = s,
@@ -83,8 +93,25 @@ export function* jbig2Steps(bytes: Uint8Array, options: Options = {}): Generator
         (options.height !== undefined && h !== options.height)
       )
         bad('dimensions that disagree with the PDF')
-      page = new Bitmap(b, w, h, (flags >> 2) & 1)
-      b.work += 6 * w * h
+      // A 600 dpi scan can be one region on empty paper. Write its packed rows
+      // straight to the page. It needs one decision per pixel and no second bitmap.
+      if (w * h > maxPixels) {
+        const next = all[1]
+        bound(
+          all.length === 2 &&
+            s === all[0] &&
+            (next?.type === 38 || next?.type === 39) &&
+            next.page === number &&
+            next.data.length <= 1 << 20 &&
+            !(flags & 4),
+        )
+        page = new Bitmap(b, w, h, 0, undefined, 36_000_000)
+        direct = page
+        b.work += w * h
+      } else {
+        page = new Bitmap(b, w, h, (flags >> 2) & 1)
+        b.work += 6 * w * h
+      }
     } else if (type === 49) {
       if (!page || !s.page) bad()
       closed = true
@@ -106,6 +133,7 @@ export function* jbig2Steps(bytes: Uint8Array, options: Options = {}): Generator
         y = r.u32(),
         op = r.byte()
       if (op > 4) unsupported('a color or reserved region operator')
+      const combine = flags & 64 ? op : (flags >> 3) & 3
       let image: Bitmap
       if (type === 4 || type === 6 || type === 7) image = textRegion(b, r, w, h, dicts, tables)
       else if (type === 20 || type === 22 || type === 23) {
@@ -119,11 +147,31 @@ export function* jbig2Steps(bytes: Uint8Array, options: Options = {}): Generator
         const data = r.take(s.data.length - r.pos - (s.length === 0xffffffff ? 4 : 0))
         const rows = s.length === 0xffffffff ? r.u32() : h
         if (rows > h) bad('a wrong generic row count')
+        if (direct)
+          bound(
+            !f &&
+              !x &&
+              !y &&
+              w === direct.w &&
+              rows === direct.h &&
+              (combine === 0 || combine === 2 || combine === 4),
+          )
         if (f & 1) image = mmr(b, w, rows, data)
         else {
           b.reserve(65536)
           const contexts = new Uint8Array(65536)
-          image = yield* genericSteps(b, arithmetic(data), contexts, w, rows, t, a, !!(f & 8))
+          image = yield* genericSteps(
+            b,
+            arithmetic(data),
+            contexts,
+            w,
+            rows,
+            t,
+            a,
+            !!(f & 8),
+            undefined,
+            direct,
+          )
         }
       } else if (type === 40 || type === 42 || type === 43) {
         const f = r.byte(),
@@ -148,7 +196,7 @@ export function* jbig2Steps(bytes: Uint8Array, options: Options = {}): Generator
       } else unsupported(`segment type ${type}`)
       if (type & 2) {
         if (!page || !s.page) bad('a region without a page')
-        page.draw(b, image, x, y, flags & 64 ? op : (flags >> 3) & 3)
+        if (image !== page) page.draw(b, image, x, y, combine)
       } else resources.set(id, image)
     }
   }

@@ -151,7 +151,7 @@ it('draws a scan of 25 million bits, and skips a picture that is too large with 
   ])
 })
 
-it('draws color JPEGs above 24 million pixels at a quarter of their size or less', async () => {
+it('draws color JPEGs above 24 million pixels at half size and smaller', async () => {
   // As large as a color scan of 21 x 29 cm at 500 dpi.
   const size = { width: 4200, height: 5800 }
   const flat = (background: string, part = size) =>
@@ -171,14 +171,17 @@ it('draws color JPEGs above 24 million pixels at a quarter of their size or less
   const rgb = page(await sharp(both).jpeg().toBuffer(), 'DeviceRGB')
   const near = (value: number, color: number) =>
     [16, 8, 0].every((bit) => Math.abs(((value >> bit) & 255) - ((color >> bit) & 255)) < 4)
-  for (const width of [100, 700]) {
+  for (const width of [100, 700, 1200, 2100]) {
     const { at, notes } = await drawn(rgb, { width })
     expect(notes).toEqual([])
     expect(near(at(width * 0.2, width * 0.5), 0xc83214)).toBe(true)
     expect(near(at(width * 0.8, width * 0.5), 0x1450c8)).toBe(true)
   }
+  await expect(drawn(rgb, { width: 2100, limits: { maxWorkingBytes: 16 << 20 } })).rejects.toThrow(
+    /working bytes/,
+  )
   const large = 'It has 4200 x 5800 pixels'
-  await expect(drawn(rgb, { width: 1200 })).rejects.toThrow(`${large}. Draw the page at a smaller`)
+  await expect(drawn(rgb, { width: 2101 })).rejects.toThrow(`${large}. Draw the page at a smaller`)
   // A JPEG 2000 picture of that size is left out. The rest of the page is drawn.
   const other = streamObject(
     '/Subtype/Image/Width 4200/Height 5800/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/JPXDecode',

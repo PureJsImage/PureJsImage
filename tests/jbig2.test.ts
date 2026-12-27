@@ -60,6 +60,29 @@ const header = region(16, 10)
 const picture = (s: number[]) => Buffer.from(decode([...page(16, 10), ...s])).toString('hex')
 const generic = (i: number, type = 38) =>
   segment(2, type, [...header, i * 2, ...(i % 4 ? [i % 4 === 1 ? 3 : 2, -1] : at), ...entropy])
+it('decodes one large region straight into the packed page', () => {
+  const w = 5001,
+    h = 4800
+  const scan = (x: number, op: number, template = at) =>
+    segment(2, 38, [...region(w, h, x, 0, op), 0, ...template, ...new Uint8Array(8192), 255, 172])
+  const whole = scan(0, 2)
+  const { data, work } = decodeJbig2(Uint8Array.from([...page(w, h), ...whole]))
+  expect(work).toBe(w * h)
+  // Poppler pdfimages, without the PBM header.
+  expect(createHash('sha256').update(data).digest('hex')).toBe(
+    '77a486cf81e5b738961303eab16a3c524bf4572f52e17250a739d5f7289b3305',
+  )
+  for (const body of [
+    scan(1, 2),
+    scan(0, 1),
+    scan(0, 0, [1, ...at.slice(1)]),
+    [...whole, ...mmr(3)],
+  ])
+    expect(() => decode([...page(w, h), ...body])).toThrow(/limit/)
+  expect(() => decode([...page(6001, 6000), ...whole])).toThrow(/limit/)
+  expect(() => decode([...page(w, h, 68), ...whole])).toThrow(/limit/)
+})
+
 it('reads four templates with and without typical prediction', () => {
   const expected = [
     '666db659eaf044fbc22320154617529a6b0471dd',
