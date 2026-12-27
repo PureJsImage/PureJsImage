@@ -1,0 +1,27 @@
+src/scientific/formats/ome-zarr.ts
+  s_999e13bc0df47b::t_c28abbbd2f856f 59,1643
+src/scientific/formats/zarr-coordinates.ts
+  s_999e13bc0df47b::t_314f4fbad16b2b 13,15,50,99-107,163,168
+src/scientific/formats/zarr-values.ts
+  s_999e13bc0df47b::t_06dfa99f63c9f1 3,19,22-33
+src/scientific/readers/zarr.ts
+  s_999e13bc0df47b::t_251a6eb8d9e283 98,184,190,203,243
+tests/zarr-groups.test.ts
+  s_999e13bc0df47b::t_0aa7c9c34086c0 5,225-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e188e9cd537582335b8626b0df9e6965b45a6e8b",
+  "prompts": {},
+  "sessions": {
+    "s_999e13bc0df47b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-7547-7b22-ae36-fdcb34e3104a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
