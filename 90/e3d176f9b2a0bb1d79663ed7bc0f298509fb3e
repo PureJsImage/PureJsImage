@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_0c6c613d022b3c::t_d8e67f776ff5f7 9
+packages/ai-sdk/CHANGELOG.md
+  s_0c6c613d022b3c::t_2802ab132536fd 5
+packages/ai-sdk/README.md
+  s_0c6c613d022b3c::t_5766da8569dfd1 133-137
+packages/just-bash/CHANGELOG.md
+  s_0c6c613d022b3c::t_3109aa5087b57f 5
+packages/just-bash/README.md
+  s_0c6c613d022b3c::t_506c7cd3c04b78 61-64
+packages/just-bash/index.ts
+  s_0c6c613d022b3c::t_3e37c0c49b32a8 4-6,34,36,77
+packages/pi/CHANGELOG.md
+  s_0c6c613d022b3c::t_55fc965026d500 5
+packages/pi/README.md
+  s_0c6c613d022b3c::t_c6cec5cc5ea070 111,114-118
+packages/pi/index.ts
+  s_0c6c613d022b3c::t_a9dd866d11c54b 3,22,48-52
+packages/shared/look-pdf.ts
+  s_0c6c613d022b3c::t_16ed15690ae1bb 138-139,178-180,223,231,254,279-281,296,299,314,329
+packages/shared/look.ts
+  s_0c6c613d022b3c::t_878c5c2d8857a1 9,15-18,74
+tests/integration-scans.test.ts
+  s_0c6c613d022b3c::t_ed92712f5afb1c 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90e3d176f9b2a0bb1d79663ed7bc0f298509fb3e",
+  "prompts": {},
+  "sessions": {
+    "s_0c6c613d022b3c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5a0-9280-7121-bb61-81b706ba5520",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
