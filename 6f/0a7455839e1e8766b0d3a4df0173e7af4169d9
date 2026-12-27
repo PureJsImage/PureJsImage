@@ -1,0 +1,19 @@
+src/scientific/readers/wdf.ts
+  s_ec681ad54a0593::t_3bf4eb05908026 439,449-450,452-453,477,510
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6f0a7455839e1e8766b0d3a4df0173e7af4169d9",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
