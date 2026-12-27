@@ -27,7 +27,6 @@ function gapTo([x, y, w, h]: Box, side: Side, [px, py, pw, ph]: Box) {
 
 /** The lines on one side of each picture. A line belongs to the nearest picture only. */
 function besideAll(figures: readonly Figure[], side: Side, lines: readonly Phrase[]) {
-  const blocks = new Map<Figure, { gap: number; lines: Phrase[] }>()
   const first = new Map<Figure, { phrase: Phrase; gap: number }[]>()
   for (const phrase of lines) {
     let best: { figure: Figure; gap: number } | undefined
@@ -41,38 +40,53 @@ function besideAll(figures: readonly Figure[], side: Side, lines: readonly Phras
     first.set(best.figure, own)
   }
   const upright = side === 'below' || side === 'above'
-  for (const [figure, near] of first) {
+  const blocks = [...first].map(([figure, near]) => {
     const gap = Math.min(...near.map((one) => one.gap))
-    const start = near.filter((one) => (upright ? one.gap === gap : true)).map((one) => one.phrase)
-    const others = upright ? figures.filter((one) => one !== figure) : []
-    blocks.set(figure, { gap, lines: grown(start, lines, others) })
-  }
-  return blocks
+    const start = near.filter((one) => !upright || one.gap === gap).map((one) => one.phrase)
+    return { figure, gap, lines: start }
+  })
+  grow(blocks, lines, upright ? figures : [])
+  return new Map(blocks.map(({ figure, gap, lines }) => [figure, { gap, lines }]))
 }
 
 /**
- * Adds the lines that follow above and below, until a gap ends the block. In a narrow catalog the
- * name of the next product follows closely too, but it stands nearer to its own picture.
+ * Adds the lines that follow above and below, the closest ones first, until a gap ends the block. In a
+ * narrow catalog the name of the next product follows closely too, but it stands nearer to its own
+ * picture.
  */
-function grown(start: readonly Phrase[], lines: readonly Phrase[], others: readonly Figure[]) {
-  const block = [...start]
-  const left = new Set(lines.filter((line) => !block.includes(line)))
-  for (let more = true; more && block.length <= mostLines; ) {
-    more = false
-    const [x, y, w, h] = around(block.map(({ box }) => box))
-    for (const line of left) {
+function grow(
+  blocks: readonly { readonly figure: Figure; readonly lines: Phrase[] }[],
+  lines: readonly Phrase[],
+  figures: readonly Figure[],
+) {
+  const taken = new Set(blocks.flatMap((block) => block.lines))
+  const left = new Map<Phrase, { gap: number; block: (typeof blocks)[number] }>()
+  const reachOut = (block: (typeof blocks)[number]) => {
+    if (block.lines.length > mostLines) return
+    const [x, y, w, h] = around(block.lines.map(({ box }) => box))
+    for (const line of lines) {
+      if (taken.has(line)) continue
       const [px, py, pw, ph] = line.box
-      if (overlap(x, w, px, pw) < 0.3 * Math.min(w, pw)) continue
       const gap = Math.max(py - y - h, y - py - ph)
-      if (gap > lineGap * ph) continue
+      if (gap > lineGap * ph || gap >= (left.get(line)?.gap ?? Number.POSITIVE_INFINITY)) continue
+      if (overlap(x, w, px, pw) < 0.3 * Math.min(w, pw)) continue
       const side = py > y ? 'above' : 'below'
-      if (others.some((figure) => (gapTo(figure.box, side, line.box) ?? gap) < gap)) continue
-      left.delete(line)
-      block.push(line)
-      more = true
+      const isNearer = (one: Figure) =>
+        one !== block.figure && (gapTo(one.box, side, line.box) ?? gap) < gap
+      if (!figures.some(isNearer)) left.set(line, { gap, block })
     }
   }
-  return block
+  for (const block of blocks) reachOut(block)
+  while (left.size) {
+    const [next] = [...left].sort(([, a], [, b]) => a.gap - b.gap)
+    if (!next) return
+    const [line, { block }] = next
+    left.delete(line)
+    if (block.lines.length > mostLines) continue
+    taken.add(line)
+    block.lines.push(line)
+    reachOut(block)
+  }
 }
 
 const inOrder = (lines: readonly Phrase[]) =>
@@ -95,14 +109,10 @@ function withoutRunning(pages: ReadonlyMap<number, readonly Line[]>) {
       ({ box }) => Math.abs(box[1] - y) < h,
     )
     if (same.length < 0.8 * (places.get(textOf(line.words))?.length ?? 1)) return false
-    return !all.some(({ box: [px, py, pw, ph], words }) => {
+    return !all.some(({ box: [px, py, pw, ph] }) => {
       const gap = Math.max(py - y - h, y - py - ph)
       return (
-        words !== line.words &&
-        gap > -0.5 * h &&
-        gap < 0.5 * h &&
-        Math.abs(ph - h) < 0.1 * h &&
-        overlap(x, w, px, pw) > 0
+        gap > -0.5 * h && gap < 0.5 * h && Math.abs(ph - h) < 0.1 * h && overlap(x, w, px, pw) > 0
       )
     })
   }

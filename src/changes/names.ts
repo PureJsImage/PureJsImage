@@ -75,21 +75,29 @@ const canName = (shape: string, words: readonly Word[]) =>
   /(?:^| )a(?: |$)/u.test(shape) ||
   (shape.includes('#') && !words.some(({ text }) => currency.test(text)))
 
-function candidatesOf<T extends Named>(items: readonly T[], common: ReadonlySet<string>) {
+function candidatesOf<T extends Named>(
+  items: readonly T[],
+  others: readonly T[],
+  common: ReadonlySet<string>,
+) {
   const count = new Map<string, number>()
   for (const { words } of items.flatMap(({ lines }) => lines))
     count.set(keyOf(words), (count.get(keyOf(words)) ?? 0) + 1)
   const often = Math.max(2, 0.04 * items.length)
   const isRare = ({ words }: Phrase) => (count.get(keyOf(words)) ?? 0) <= often
   const isFull = fullLines(items)
+  /** The other writer can have a broken line in one piece. */
+  const whole = new Set(others.flatMap(({ lines }) => lines.map(({ words }) => keyOf(words))))
   const all = items.flatMap((item): Candidate<T>[] =>
     item.lines.flatMap((_, at) =>
       [1, 2, 3].flatMap((count) => {
         const parts = item.lines.slice(at, at + count)
         const words = parts.flatMap((part) => part.words)
-        if (parts.length < count || !parts.some(isRare)) return []
+        if (parts.length < count) return []
+        const isWhole = count > 1 && whole.has(keyOf(words))
+        const isBroken = parts.every((part, i) => isFull(part, parts[i + 1]))
+        if (!isWhole && !(isBroken && parts.some(isRare))) return []
         if (count > 1 && words.some(isValue)) return []
-        if (!parts.every((part, i) => isFull(part, parts[i + 1]))) return []
         return [{ item, words, parts, key: keyOf(words), shape: shapeOf(words, common) }]
       }),
     ),
@@ -177,7 +185,7 @@ const leastTrust = 0.25
  */
 export function pairNames<T extends Named>(olds: readonly T[], news: readonly T[]): Pairing<T> {
   const common = commonWords([...olds, ...news])
-  const [before, after] = [candidatesOf(olds, common), candidatesOf(news, common)]
+  const [before, after] = [candidatesOf(olds, news, common), candidatesOf(news, olds, common)]
   const [from, to] = [once(before), once(after)]
   const trusted = (kind: (one: Candidate<T>) => string) => {
     /** The number of products that have such a line. */
