@@ -31,7 +31,7 @@ use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`. [`inspect
   place without words, such as for a signature.
 - `--json` prints one line per page with `lines`, `notes` and `doubts`. A doubt names its `line` and `word`, counted
   from zero. A file that fails has an `error`, and the exit code is 2.
-- `--words tesseract` reads photos and scans too, when Tesseract is installed.
+- `--words tesseract` reads photos and scans with Tesseract.
 
 ```js
 import { readText } from 'purejsimage/pdf-pages'
