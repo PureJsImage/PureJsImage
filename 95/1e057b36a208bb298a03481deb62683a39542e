@@ -1,0 +1,37 @@
+src/changes/documents.ts
+  s_ec681ad54a0593::t_7284da81b3ea68 23,236,244-246
+src/changes/figures.ts
+  s_d4ca00bc3d30aa::t_f9cd2cc9b3fc40 116,197,285
+src/changes/inplace.ts
+  s_d4ca00bc3d30aa::t_4deda411c4ad05 2-11,13,44-49,126,141-142
+src/changes/judge.ts
+  s_d4ca00bc3d30aa::t_52082599e89615 49-51,305
+src/changes/overwords.ts
+  s_d4ca00bc3d30aa::t_b89b6e023dc96c 1-84
+tests/changes-catalog.test.ts
+  s_d4ca00bc3d30aa::t_909f7df1df3c1a 4,208-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "951e057b36a208bb298a03481deb62683a39542e",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
