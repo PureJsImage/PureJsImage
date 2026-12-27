@@ -1,0 +1,87 @@
+browser-tests/compatibility-harness.ts
+  s_d4ca00bc3d30aa::t_590b429b27bbb9 1319,1964,1969-1977,4453,4456,4505
+src/blocks/compare/kernel.ts
+  s_d4ca00bc3d30aa::t_ffe319637b0c00 4
+src/blocks/match/kernel.ts
+  s_d4ca00bc3d30aa::t_57dc9da95fe026 5,9
+src/blocks/matchColor/kernel.ts
+  s_d4ca00bc3d30aa::t_c90a6eca9f29e2 4
+src/blocks/native-source.ts
+  s_d4ca00bc3d30aa::t_7dddbb0c51c43e 6-7
+src/blocks/other.ts
+  s_d4ca00bc3d30aa::t_c8059aa6e9418b 3,5
+src/blocks/overlay/kernel.ts
+  s_d4ca00bc3d30aa::t_7c7cdb1a7fb91a 6
+src/blocks/photo-source.ts
+  s_d4ca00bc3d30aa::t_091de345bdf89f 241-249,253-255,258
+src/blocks/pieces.ts
+  s_d4ca00bc3d30aa::t_457b39c9d81d70 5-6
+src/blocks/resize/kernel.ts
+  s_d4ca00bc3d30aa::t_57a77fb72c0c8e 1
+src/blocks/results/model.ts
+  s_d4ca00bc3d30aa::t_30cd09fc0bfe7c 1
+src/blocks/shared/align.ts
+  s_d4ca00bc3d30aa::t_8e51ca3e8acb5a 7-13
+src/blocks/source.ts
+  s_d4ca00bc3d30aa::t_2c39933af2598c 11
+src/canvas-color.ts
+  s_d4ca00bc3d30aa::t_2920d3aba23658 2,5,88-109
+src/codec.ts
+  s_d4ca00bc3d30aa::t_bb5a0c65fae8fb 165-166
+src/codecs/jpeg-decode.ts
+  s_d4ca00bc3d30aa::t_b4c7f0360d6af5 101-106,118,135,215,234
+src/convert.ts
+  s_d4ca00bc3d30aa::t_57381d8f76ca0f 3,6
+src/convert/recipe.ts
+  s_d4ca00bc3d30aa::t_1796f5ef47ad2f 3
+src/input-keys.ts
+  s_d4ca00bc3d30aa::t_a0df8806bcf2b5 32-34
+src/inspect/component.ts
+  s_d4ca00bc3d30aa::t_ca7eb65b583e97 2
+src/inspect/discover.ts
+  s_d4ca00bc3d30aa::t_7bb3f649e02401 21,216
+src/inspect/embedded-codecs.ts
+  s_d4ca00bc3d30aa::t_76804d385fa894 1-20
+src/inspect/failure.ts
+  s_d4ca00bc3d30aa::t_cd4aa751134188 5-7
+src/inspect/image-codec.ts
+  s_d4ca00bc3d30aa::t_c3bbbbad2d067d 26-29,48
+src/inspect/inspect.ts
+  s_d4ca00bc3d30aa::t_cea8ab8e03c5b2 12
+src/inspect/native.ts
+  s_d4ca00bc3d30aa::t_4add63018a2107 3-4
+src/inspect/preview.ts
+  s_d4ca00bc3d30aa::t_dbff6b1e8b2efb 14
+src/inspect/selection.ts
+  s_d4ca00bc3d30aa::t_d55feb74b7eee6 6
+src/precision-plan.ts
+  s_d4ca00bc3d30aa::t_db687f828478ef 1
+src/raster.ts
+  s_d4ca00bc3d30aa::t_700f6e87f5c1f2 7
+src/resize.ts
+  s_d4ca00bc3d30aa::t_ea148f1a1792f1 5,7,14
+src/rotate.ts
+  s_d4ca00bc3d30aa::t_0cfdc21ef5dfa5 1,11
+src/scientific/samples.ts
+  s_d4ca00bc3d30aa::t_0fe235818b0931 2,4-5,7-38,90-142
+src/view/open-view.ts
+  s_d4ca00bc3d30aa::t_f65ebb5b3d8b17 9
+tests/jpeg-damage.test.ts
+  s_d4ca00bc3d30aa::t_33082c9e8905f7 157-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "56131be02aebc2199bedb9d1e76a4d310c274e3c",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
