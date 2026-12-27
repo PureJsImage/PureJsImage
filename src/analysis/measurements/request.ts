@@ -1,7 +1,7 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import { validNames } from '../../input-keys.ts'
-import { enviUnit } from '../../scientific/envi-unit.ts'
 import {
+  enviUnit,
   finiteNumber,
   positiveInteger,
   recordValue,

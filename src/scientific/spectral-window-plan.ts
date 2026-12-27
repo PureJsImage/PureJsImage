@@ -12,7 +12,7 @@ import {
   resolveScientificAxisAtResolutionLevel,
   type ScientificPlaneReadRequest,
 } from './dataset.ts'
-import { enviUnit } from './envi-unit.ts'
+import { enviUnit } from './input-values.ts'
 import { isSignalAxis } from './spectral.ts'
 import { decimalCenter, inWindow, spectralCenter } from './spectral-center.ts'
 import { spectralNote } from './spectral-notes.ts'

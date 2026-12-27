@@ -14,7 +14,7 @@ import {
   stableSourceBuffers,
 } from '../../source.ts'
 import type { ScientificPlaneStorage } from '../dataset.ts'
-import { enviUnit } from '../envi-unit.ts'
+import { enviUnit } from '../input-values.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,

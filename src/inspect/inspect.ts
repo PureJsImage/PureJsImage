@@ -1,7 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
-import { spectralNote } from '../scientific/spectral-notes.ts'
 import {
   bindImageSourceSignal,
   type ImageInput,
@@ -240,9 +239,13 @@ async function prepare(
               issue,
             )
       const first = opened.kind === 'native' ? opened.document.datasets[0] : undefined
+      const spectral =
+        first && !('diagnostics' in first)
+          ? (await import('../scientific/spectral-notes.ts')).spectralNote(first.descriptor)
+          : undefined
       const message = [
         state.note,
-        first && !('diagnostics' in first) ? spectralNote(first.descriptor) : undefined,
+        spectral,
         unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,
         advice?.message ?? issue,
         opened.kind === 'image' && dataset === undefined ? opened.metadata.note : undefined,
