@@ -3,6 +3,8 @@ import type { Line } from './types.ts'
 
 /** Where the files of a line are, in the folder of the result. */
 export interface Saved {
+  readonly spectra?: string
+  readonly spectraSha256?: string
   readonly citation: string
   readonly citationSha256: string
   readonly pictureSha256?: string
