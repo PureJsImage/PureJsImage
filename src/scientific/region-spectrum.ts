@@ -13,6 +13,7 @@ import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.
 import { readScalarStrips } from './scalar-strips.ts'
 import { supportsScientificSeriesRead } from './series.ts'
 import { isSignalAxis } from './spectral.ts'
+import { spectralCenter } from './spectral-center.ts'
 
 export interface RegionSpectrumOptions extends ScientificPlaneReadRequest {
   /** Leave this axis out of fixedIndices. Each returned value represents one channel. */
@@ -89,8 +90,10 @@ export async function readRegionSpectrum(
     throw limitExceeded('Region spectrum exceeds safe pixel count or 1,000,000 channels')
   const coordinates = new Float64Array(axis.length)
   if (calibration.type === 'lookup') coordinates.set(calibration.values)
-  else
-    for (let i = 0; i < axis.length; i++) coordinates[i] = calibration.origin + calibration.step * i
+  else {
+    const centerAt = spectralCenter(axis)
+    for (let i = 0; i < axis.length; i++) coordinates[i] = centerAt(i)
+  }
   const values = new Float64Array(axis.length)
   const { signal, displayAxes, resolutionLevel } = first
   const missing = scalarNoData(descriptor, resolutionLevel)

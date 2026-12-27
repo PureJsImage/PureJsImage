@@ -6,9 +6,10 @@ import { measurementJson } from '../analysis/measurements/request.ts'
 import { acquireMeasurement, withResourceSessions } from '../analysis/measurements/session.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { companionSet } from '../inspect/source.ts'
+import { spectralNote } from '../scientific/spectral-notes.ts'
 import type { Known } from './cite.ts'
 import { identify, type OpenedFile } from './host.ts'
-import { byName, exact } from './measurement.ts'
+import { byName, exactWindows } from './measurement.ts'
 import { madeBy } from './page.ts'
 import type {
   Citation,
@@ -105,14 +106,8 @@ async function evidence(
     initial.meter.snapshot()
     const { selection } = prepared.specification
     if (selection.kind !== 'spectral') throw invalidInput('Choose a spectral map.')
-    const { centers } = selection
-    const windows = {
-      ...request,
-      peakA: exact(request.peakA, centers),
-      backgroundA: exact(request.backgroundA, centers),
-      peakB: exact(request.peakB, centers),
-      backgroundB: exact(request.backgroundB, centers),
-    }
+    const warning = spectralNote(prepared.dataset.descriptor, selection.selectedIndices)
+    const windows = exactWindows(request, selection)
     const dataset = initial.inspection.datasets.findIndex((d) => d.id === request.datasetId)
     function citation(place: RatioPlace, legacy = false): Citation {
       // Earlier citations contain only the reason, without a channel or a rejection rule.
@@ -150,11 +145,12 @@ async function evidence(
           calculation: legacy ? earlier : place,
           channels: scan.channels,
         },
-        notes: reason ? [reason] : [],
+        notes: [...(reason ? [reason] : []), ...(warning ? [warning] : [])],
         madeBy,
       }
     }
-    const warnings = [...initial.inspection.warnings]
+    const general = spectralNote(prepared.dataset.descriptor)
+    const warnings = initial.inspection.warnings.filter((w) => w !== general)
     const counts = initial.inspection.bcfCounts
     if (counts && counts.spatialCounts !== counts.summedCounts)
       scan.cautions.push('Stored spectrum and map counts differ. Check the map events.')

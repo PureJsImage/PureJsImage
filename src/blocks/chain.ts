@@ -368,7 +368,10 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
         const { tableFile } = await import('./results/table-file.ts')
         return [
           name,
-          { ...tableFile(value, format), ...this.#facts(answer, { [name]: { format } }) },
+          {
+            ...tableFile(value, format, answer.exact),
+            ...this.#facts(answer, { [name]: { format } }),
+          },
         ]
       }),
     )

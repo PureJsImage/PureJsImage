@@ -53,7 +53,7 @@ const cases = [
   ['JPEG', 'geo/synthetic-rmf-tile.jpg', 'view statistics'],
   ['animation', 'apng/valid/2frame_simple.png', 'view statistics'],
   ['layers', 'psd/layer-name-emoji.psd', 'view statistics'],
-  ['PDF', 'report.pdf', 'view text cite'],
+  ['PDF', 'report.pdf', 'view text tables cite'],
   ['Raman', 'scientific-containers/raman.wdf', `peak-ratio cite ${plane}`],
   ['channels', 'scientific-containers/imagej.tif', 'view statistics project point extract'],
   ['EDS', bcf, `peak-ratio cite ${plane}`],
@@ -110,7 +110,9 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
       ).toBeLessThanOrEqual(300)
     for (const [index, args] of argumentsOf(can).entries()) {
       const { name } = recordValue(can[index], 'operation')
-      const result = await cli(...args)
+      // These two print text for people.
+      const plain = name === 'text' || name === 'tables'
+      const result = await cli(...args, ...(plain ? ['--json'] : []))
       expect(Object.keys(result).length).toBeGreaterThan(1)
       if (name === 'statistics') expect(result).toMatchObject({ rowCount: 1 })
       if (name === 'project') expect(result.rows).toMatchObject([{ mean: 42.5 }])
@@ -147,7 +149,7 @@ it('says when a measurement lacks calibration or a scan needs OCR', async () => 
   )
   expect(JSON.stringify(info.can)).not.toContain('private')
   expect((await inspect('tests/fixtures/pdf/rotated.pdf')).can).toContainEqual(
-    expect.objectContaining({ name: 'text', reason: expect.stringContaining('OCR') }),
+    expect.objectContaining({ name: 'text', scan: true, options: { page: 1 } }),
   )
 })
 

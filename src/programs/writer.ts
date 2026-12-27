@@ -4,6 +4,8 @@ import type { Change } from './types.ts'
 
 /** What a writer that keeps values needs to know before the first tile. */
 export interface WrittenImage extends ImageShape {
+  /** Markers that do not fit in numeric metadata. Keep them out of overview averages. */
+  readonly wideMissing?: readonly bigint[]
   /** Size of a pixel when `place` is not a physical unit. */
   readonly pixelSize?: { readonly x: number; readonly y: number; readonly unit: string }
   /** EPSG code or WKT text of `place.space`. */

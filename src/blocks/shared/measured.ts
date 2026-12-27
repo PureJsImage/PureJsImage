@@ -7,7 +7,7 @@ import {
   type Component,
   type Context,
   componentList,
-  isWide,
+  digitsNote,
   type Range,
   type Step,
 } from '../step.ts'
@@ -64,10 +64,4 @@ export function measured(input: Step, values: OperationJsonObject, context: Cont
   }
 }
 
-/** Kernels calculate in float64. Say so when that can lose digits. */
-export const digitsNote = ({ type }: EngineImage, { step, block }: Context) =>
-  isWide(type)
-    ? [
-        `Step ${step} (${block}) calculates in float64. Whole numbers above 9,007,199,254,740,992 lose their last digits.`,
-      ]
-    : []
+export { digitsNote }

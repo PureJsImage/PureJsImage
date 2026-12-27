@@ -32,6 +32,7 @@ export interface Letter extends Box {
   text: string
   /** How sure a reader of the picture is. Stored words have none. */
   confidence?: number | undefined
+  shapeWarning?: string | undefined
 }
 export function union(a: Box, b: Box) {
   a.left = Math.min(a.left, b.left)

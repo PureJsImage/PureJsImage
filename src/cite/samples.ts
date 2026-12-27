@@ -1,4 +1,5 @@
 import { createEntry } from '../blocks/entry.ts'
+import { unpackInteger } from '../blocks/shared/packed.ts'
 import { short } from '../blocks/shared/words.ts'
 import type { TableRow } from '../blocks/table.ts'
 import { invalidInput } from '../errors.ts'
@@ -68,7 +69,7 @@ async function measured(
     throw invalidInput(
       `Each pixel here has ${components.length} numbers. Set "component" to choose one: ${components.map(({ id }, i) => `${i} (${id})`).join(', ')}.`,
     )
-  return { component, data, small, row: table.row(0), report: table.report }
+  return { component, data, small, row: table.printedRow(0), report: table.report }
 }
 
 const none = (region: CropOptions, what: string) => ({
@@ -101,10 +102,25 @@ export async function sampleAt(
   const { conversion } = component
   const rule = choice.stored ? undefined : conversion
   const unit = component.unit ?? rule?.unit
+  const scaled = rule
+    ? typeof sample === 'bigint'
+      ? unpackInteger(rule.scale, rule.offset)(sample)
+      : sample * rule.scale + rule.offset
+    : stored
+  const value =
+    typeof scaled === 'bigint'
+      ? Number.isSafeInteger(Number(scaled))
+        ? Number(scaled)
+        : String(scaled)
+      : scaled
+  if (typeof value === 'number' && !Number.isFinite(value))
+    throw invalidInput(
+      'The unpacked value exceeds float64. Set stored to true for the original integers.',
+    )
   return {
     value: {
       kind: 'sample',
-      value: rule ? Number(sample) * rule.scale + rule.offset : stored,
+      value,
       ...(unit ? { unit } : {}),
       ...(rule ? { stored } : {}),
     },
@@ -125,31 +141,18 @@ export async function statisticOf(
   options: Reading,
 ): Promise<Found<CitedStatistic> & { readonly notes: readonly string[] }> {
   const { component, data, small, row, report } = await measured(file, choice, region, options)
-  const { finiteCount: valid = 0, invalidCount: missing = 0, [statistics[kind]]: raw } = row
+  const valid = Number(row.finiteCount),
+    missing = Number(row.invalidCount),
+    raw = row[statistics[kind]]
   if (!valid || raw === undefined) return { ...none(region, kind), notes: [] }
   const { unit } = component
-  let value: number | string = raw
-  if (!Number.isFinite(value))
+  const value = raw
+  if (typeof value === 'number' && !Number.isFinite(value))
     throw invalidInput('The result exceeds float64. Rescale the samples before measuring.')
-  let notes = precisionNotes(report)
-  if (
-    small &&
-    kind !== 'mean' &&
-    (data instanceof BigInt64Array || data instanceof BigUint64Array)
-  ) {
-    // The hash needs these samples anyway. Keep the original integer even across a range
-    // too wide for the differences in the statistics table.
-    let best: bigint | undefined
-    for (let i = 0; i < data.length; i++) {
-      const n = data[i]
-      if (n === undefined || component.missing?.includes(n)) continue
-      if (best === undefined || (kind === 'minimum' ? n < best : n > best)) best = n
-    }
-    if (best !== undefined) {
-      value = Number.isSafeInteger(Number(best)) ? Number(best) : String(best)
-      notes = []
-    }
-  }
+  const notes = precisionNotes(report).filter(
+    (line) =>
+      !line.startsWith('The numeric table') || (kind === 'mean' && typeof value === 'number'),
+  )
   let sha256: string | undefined
   if (small) {
     const hash = file.platform.sha256?.() ?? new IncrementalSha256()
@@ -208,7 +211,12 @@ export async function objectsOf(
   const table = await tableOf(file, choice, asked, options)
   if (!table.columns.some(({ name }) => name === 'label'))
     throw invalidInput('The table of this program has no "label", so it has no objects.')
-  return [...table.column('label')]
+  const labels = table.column('label')
+  if (!labels.every(Number.isSafeInteger))
+    throw invalidInput(
+      'A label exceeds the safe integer range. Read the labels as text in the JSON table.',
+    )
+  return [...labels]
 }
 
 /** A number from the table of a program, with the place that its row describes. */
@@ -226,12 +234,14 @@ export async function tableNumber(
   // The report has the line that a reader must look at, such as objects that the edge cuts.
   const notes = [
     ...precisionNotes(report),
-    ...(exact ? [] : ['The table was measured on a smaller copy, so its numbers are estimates.']),
+    ...(exact || precisionNotes(report).length
+      ? []
+      : ['The table has estimates. Check its report before using the numbers.']),
     ...report.split('\n').flatMap((line) => (line.startsWith('CHECK ') ? [line.slice(6)] : [])),
   ]
   const names = columns.map(({ name }) => name)
   const saved = savedProgram(table.program)
-  const found = (value: number, row?: TableRow, unit?: string) => ({
+  const found = (value: number | string, row?: TableRow, unit?: string) => ({
     value: {
       kind: 'table' as const,
       value,
@@ -260,12 +270,15 @@ export async function tableNumber(
         ? `This table has ${rows} rows. Set "object" to the "label" of one, or leave out "column" to cite the number of rows.`
         : `This table has ${rows} row${rows === 1 ? '' : 's'} without a "label", so "object" cannot choose one.`,
     )
+  if (labels && object !== undefined && !Number.isSafeInteger(object))
+    throw invalidInput('Choose a safe integer label. Read larger labels as text in the JSON table.')
   const index = labels && object !== undefined ? labels.indexOf(object) : 0
   if (index < 0) return { why: `The table has no object ${object}. It has ${rows} rows.`, notes }
   const value = values[index]
   if (value === undefined || !Number.isFinite(value))
     return { why: `"${column}" has no number in this row.`, notes }
-  return found(value, table.row(index), unit)
+  const row = table.row(index)
+  return found(table.printedRow(index)[column] ?? value, row, unit)
 }
 
 /** The steps with the numbers that were found. What they open is in the citation itself. */

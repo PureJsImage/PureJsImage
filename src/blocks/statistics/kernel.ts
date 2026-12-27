@@ -3,8 +3,8 @@ import type { Scan, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { SampleSum } from '../../sample-sum.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
-import { digitsNote, measured } from '../shared/measured.ts'
-import { meanOf, type Reading, Reference, readWindow, scratch } from '../shared/window.ts'
+import { measured } from '../shared/measured.ts'
+import { type Reading, Reference, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
   derived,
@@ -17,8 +17,10 @@ import {
   wholeArea,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { IntegerStatistics } from './integers.ts'
 
 export interface Summary {
+  readonly integers?: Readonly<Record<string, bigint>>
   readonly count: number
   readonly finiteCount: number
   readonly invalidCount: number
@@ -40,6 +42,7 @@ class Scanned {
 /** Measure the samples that are present. Without any, only the counts have a value. */
 export function summarize(reading: Reading): Scan<Summary> {
   const buffer = scratch()
+  let integers: IntegerStatistics | undefined
   let count = 0
   let present = 0
   let minimum = Number.POSITIVE_INFINITY
@@ -52,19 +55,20 @@ export function summarize(reading: Reading): Scan<Summary> {
   let scale = 1
   return {
     add(tile: Tile) {
-      const base = origin.find(tile, reading)
-      // Compare numeric extrema in their original units even if the range exceeds 53 bits.
-      const integer = typeof base === 'bigint'
-      const shift = integer ? 0 : base
       const { data } = tile
+      if (is64Bit(data)) {
+        integers ??= new IntegerStatistics()
+        integers.add(tile, data, reading)
+        return
+      }
+      const shift = Number(origin.find(tile, reading))
       const samples =
         !reading.missing.length &&
         tile.channels === 1 &&
         tile.stride === tile.width &&
-        data.length === tile.width * tile.height &&
-        !is64Bit(data)
+        data.length === tile.width * tile.height
           ? data
-          : readWindow(tile, tile, reading, 0, 0, buffer, integer ? base : 0).samples
+          : readWindow(tile, tile, reading, 0, 0, buffer).samples
       count += samples.length
       // Keep the shifted sum for variance. Subtracting the origin can erase a small sample from the mean.
       let total = sum
@@ -95,7 +99,6 @@ export function summarize(reading: Reading): Scan<Summary> {
           }
         }
 
-        if (integer) continue
         const wide =
           data instanceof Float32Array && Math.max(-low, high) * (end - start) > smallest * 2 ** 28
         if (wide || data instanceof Float64Array)
@@ -128,36 +131,27 @@ export function summarize(reading: Reading): Scan<Summary> {
       }
       squares = squared
     },
-    finish: () => ({
-      count,
-      finiteCount: present,
-      invalidCount: count - present,
-      min: present
-        ? typeof origin.value === 'bigint'
-          ? origin.restore(minimum)
-          : minimum
-        : Number.NaN,
-      max: present
-        ? typeof origin.value === 'bigint'
-          ? origin.restore(maximum)
-          : maximum
-        : Number.NaN,
-      mean: present
-        ? typeof origin.value === 'bigint'
-          ? meanOf(origin.value, sum, present)
-          : exact.mean(present)
-        : Number.NaN,
-      populationStandardDeviation:
-        present && Number.isFinite(sum)
-          ? scale * Math.sqrt(Math.max(0, squares / present - (sum / present / scale) ** 2))
-          : Number.NaN,
-      atMaximum,
-    }),
+    finish: () =>
+      integers
+        ? integers.finish()
+        : {
+            count,
+            finiteCount: present,
+            invalidCount: count - present,
+            min: present ? minimum : Number.NaN,
+            max: present ? maximum : Number.NaN,
+            mean: present ? exact.mean(present) : Number.NaN,
+            populationStandardDeviation:
+              present && Number.isFinite(sum)
+                ? scale * Math.sqrt(Math.max(0, squares / present - (sum / present / scale) ** 2))
+                : Number.NaN,
+            atMaximum,
+          },
   }
 }
 
 function statisticsTable(
-  { atMaximum: _, ...summary }: Summary,
+  { atMaximum: _, integers, ...summary }: Summary,
   layout: Layout,
   area: ReturnType<typeof wholeArea>,
   unit?: string,
@@ -166,6 +160,12 @@ function statisticsTable(
   const column = (name: string, value: number, unit?: string): TableColumn => ({
     name,
     values: Float64Array.of(value),
+    ...(integers?.[name] !== undefined && Number.isFinite(value)
+      ? {
+          integers:
+            value < 0 ? BigInt64Array.of(integers[name]) : BigUint64Array.of(integers[name]),
+        }
+      : {}),
     ...(unit ? { unit } : {}),
   })
   return new Table(
@@ -209,6 +209,11 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     const { max, atMaximum, finiteCount } = given(made, Scanned).summary
     return new Finding('', clippedAdvice(max, atMaximum, finiteCount, image.type, range?.[1]))
   })
-  const notes = [...step.notes, ...digitsNote(image, context)]
-  return { ...input, table, found, notes, ...(step.advice ? { advice: step.advice } : {}) }
+  return {
+    ...input,
+    table,
+    found,
+    notes: step.notes,
+    ...(step.advice ? { advice: step.advice } : {}),
+  }
 }

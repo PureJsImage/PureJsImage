@@ -559,7 +559,7 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
         const header = new Blob([
           'ENVI\nsamples = 4\nlines = 3\nbands = 8\nheader offset = 3\nfile type = ENVI Standard\ndata type = 4\ninterleave = ' +
             order +
-            '\nbyte order = 1\nwavelength = {500,501,502,503,504,505,506,507}\nwavelength units = nm\n',
+            '\nbyte order = 1\nwavelength = {500,501,502,503,504,505,506,507}\nwavelength units = Nanometers\n',
         ])
         const values = new Uint8Array(3 + 4 * 3 * 8 * 4)
         const view = new DataView(values.buffer)

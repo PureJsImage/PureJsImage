@@ -60,7 +60,7 @@ export async function inspectCommand(
   }
   const report = cliReport(await inspect(input, options))
   if (!report.can) return report
-  const can = commands(report.can, path)
+  const can = commands(report.can, path, { page: options.page })
   // For a long photo path, print it only once.
   if (
     report.format === 'JPEG' &&

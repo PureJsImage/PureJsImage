@@ -59,7 +59,7 @@ const usage = {
   text: {
     line: 'text FOLDER|FILE...: read PDFs and pictures as lines or words with positions',
     commands: [
-      'text FOLDER|FILE|URL ... [--page N | --pages all|2-9|3,5] [--json] [--output NEW.txt|NEW.jsonl] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
+      'text FOLDER|FILE|URL ... [--page N | --pages all|2-9|3,5] [--json] [--output NEW.txt|NEW.jsonl] [--check NEW.png] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
     ],
     examples: [
       'purejsimage text reports --output words.txt',
@@ -67,7 +67,7 @@ const usage = {
       'purejsimage text scan.pdf --page 3 --words tesseract',
     ],
     result:
-      'Read the first 20 pages of one PDF or every page in a folder or list. Use --pages all to go past page 20. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
+      'Read the first 20 pages of one PDF or every page in a folder or list. Use --pages all to go past page 20. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. --check NEW.png shows marked words on up to eight sheets. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
   },
   cite: {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
@@ -137,7 +137,7 @@ const usage = {
   tables: {
     line: 'tables FILE|FOLDER: every table of a PDF, each value with its row, heading and doubts',
     commands: [
-      'tables FILE|URL [--page N] [--row NAME] [--heading NAME] [--csv | --json] [--output NEW.csv|NEW.json] [--pictures NEW_FOLDER] [--max-tokens N] [--for MODEL] [--max-cells N] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE] [--overwrite]',
+      'tables FILE|URL [--page N] [--row NAME] [--heading NAME] [--csv | --json] [--output NEW.csv|NEW.json] [--pictures NEW_FOLDER] [--check NEW.png] [--max-tokens N] [--for MODEL] [--max-cells N] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE] [--overwrite]',
       'tables FOLDER|FILE... [the same flags without --page]',
       'tables FOLDER|FILE... --names [PHRASE] [--names PHRASE] [--max-names N] [--all] [--json] [--output JOB.json]',
     ],
@@ -146,20 +146,20 @@ const usage = {
       "purejsimage tables reports --row 'Standby power' --output power.csv --pictures power",
     ],
     result:
-      'Print each table with a line for each row and the names of merged cells in every row. ? marks a value that is not sure, and the reason stands below. --csv gives one line for each row of all files, with a column for each heading, so two columns such as Measured and Limit can be compared. A number stands without its unit only when it has the unit in "unit of numbers", and "sure" says no when any cell of the line has a doubt. --row and --heading keep the rows and columns with this name, by the rules of cite. Repeat them for names from the group down. Use --row alone to keep the limit beside the readings. --pictures writes a small picture of each kept row. A folder gives CSV. --names lists common names of rows and headings, or finds each phrase in all files. --output JOB.json saves them as a job for evidence. Without a phrase it reads a sample, unless --all is given. Exit code 2 means that a file could not be read.',
+      'Merged cells repeat in every row. ? marks a doubt explained below. --csv gives one line for each row of all files, with one column per heading. See "unit of numbers" for shared units. "sure" says no for a row with a doubt. --row and --heading keep the rows and columns with this name, by the rules of cite. Repeat them for names from the group down. Use --row alone to keep the limit beside the readings. --pictures saves each row. --check NEW.png shows uncertain cells. A folder gives CSV. --names lists common names of rows and headings, or finds each phrase in all files. --output JOB.json saves them as a job for evidence. Without a phrase it reads a sample, unless --all is given. Exit code 2 means that a file could not be read.',
   },
   [commandName]: {
     line: `${commandName} FOLDER --job JOB.json: one table of values from many files, each with a citation`,
     commands: [
-      `${commandName} FOLDER|FILE... --job JOB.json --output RESULT [--max-seconds N] [--fonts DIR|none] [--limits FILE]`,
-      `${commandName} RESULT [FOLDER] --check`,
+      `${commandName} FOLDER|FILE... --job JOB.json --output RESULT [--check NEW.png] [--max-seconds N] [--fonts DIR|none] [--limits FILE]`,
+      `${commandName} RESULT [FOLDER] --check [NEW.png]`,
     ],
     examples: [
       `purejsimage ${commandName} reports --job power.json --output result`,
       `purejsimage ${commandName} result --check`,
     ],
     result:
-      'JOB.json names each value and asks for it with the words of cite, such as {"values":{"power":{"row":"Output power","heading":"Measured","unit":"W","max":"limit"},"limit":{"row":"Output power","heading":"Limit","unit":"W"}}}. "ask" takes a list of questions for reports that use other names, and the first one with a certain answer counts. "each" gives a line for every row of a table: set it to the heading over the names of the rows. {"row":"Standby power","each":"value","unit":"W","max":{"heading":"Limit"}} gives a line for every value of the row, and compares it with the limit in the same row, also when that is one cell for several rows. "unit" converts prefixes, and "min" and "max" take a number, the name of another value or such a heading. RESULT gets table.csv, report.html, and a citation and a picture for each value. The state of a line is yes, look (found, with a note), unclear, no or failed. A limit is compared only when both numbers are yes. A person must look at look, unclear and failed, and these come first in the report. Run the same command again after a stop, and finished files are not read again. --check opens every citation again. Exit code 2 means that something needs a person. Exit code 1 means that a value is missing or a citation is wrong, or an error.',
+      'JOB.json asks for values as cite does, for example {"values":{"power":{"row":"Output power","heading":"Measured","unit":"W","max":"limit"},"limit":{"row":"Output power","heading":"Limit","unit":"W"}}}. "ask" tries questions until one has a certain answer. "each" gives a line for every row of a table: set it to the heading over the names of the rows. {"row":"Standby power","each":"value","unit":"W","max":{"heading":"Limit"}} compares each reading with its limit, even in a merged cell. "unit" converts prefixes, and "min" and "max" take a number, the name of another value or such a heading. RESULT gets table.csv, report.html, and a citation and a picture for each value. States are yes, look (found with a note), unclear, no and failed. A limit is compared only when both numbers are yes. --check NEW.png shows places for look, unclear and no. Repeat a stopped job to resume. Bare --check reopens every citation. Exit 2 calls for a person. Exit 1 means a missing value, wrong citation or error.',
   },
   copies: {
     line: 'copies FOLDER: group copies, or find every place of one picture',

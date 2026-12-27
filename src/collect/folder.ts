@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { mkdir, open } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
+import { checkCitation } from '../cite/check.ts'
+import type { CheckPlaces } from '../cite/check-places.ts'
 import { quoted } from '../cite/choose.ts'
 import { openPaper } from '../cite/cite.ts'
 import { identify, openFile } from '../cite/host.ts'
@@ -198,6 +200,7 @@ export async function collectFolder(
   output: string,
   checked: CheckedJob,
   options: FolderOptions,
+  plan?: CheckPlaces,
 ): Promise<Collected> {
   const { signal, onProgress } = options
   const inputs = typeof input === 'string' ? [input] : input
@@ -246,8 +249,10 @@ export async function collectFolder(
         // What failed can work with more time or another right to read.
         before.lines.every(({ state }) => state !== 'failed') &&
         (await unchanged(path, before, signal).catch(() => false))
-      if (isDone) kept++
-      else {
+      if (isDone) {
+        kept++
+        if (plan) await savedPlaces(plan, folder, before, path, signal)
+      } else {
         await folder.forget(name)
         const start = performance.now()
         const beside = new Set<string>()
@@ -266,6 +271,17 @@ export async function collectFolder(
         // A broken PDF can fail before it has an identity. Its bytes still count.
         const sha256 = answers.sha256 ?? (await hashFile(path, signal).catch(() => undefined))
         await saveFile(folder, key, sha256 ? { ...answers, sha256 } : answers, companions)
+        if (plan)
+          plan.evidence(
+            { name, open: () => FileSource.open(path, options) },
+            answers.lines.flatMap((line) =>
+              wanted(line.state)
+                ? line.state === 'unclear'
+                  ? line.citations
+                  : line.citations.slice(0, 1)
+                : [],
+            ),
+          )
         const seconds = Math.round(performance.now() - start) / 1000
         if (seconds > (slowest?.seconds ?? -1)) slowest = { file: name, seconds }
       }
@@ -392,10 +408,41 @@ export interface CheckOptions extends Reading {
   readonly input?: string
 }
 
+const wanted = (state: State) => state === 'look' || state === 'unclear' || state === 'no'
+
+/** The source path comes from the input folder. A saved citation never chooses a file. */
+async function savedPlaces(
+  plan: CheckPlaces,
+  folder: Folder,
+  done: Done,
+  path: string,
+  signal?: AbortSignal,
+) {
+  const places = []
+  for (const { saved, state } of done.lines) {
+    if (!saved || !wanted(state)) continue
+    throwIfAborted(signal)
+    const all = await citationsIn(folder, saved)
+    if (!all.length)
+      throw invalidInput('A citation is missing or changed. Run the job in a new folder.')
+    for (const value of state === 'unclear' ? all : all.slice(0, 1)) {
+      const citation = checkCitation(value)
+      if (citation.file.sha256 !== done.sha256)
+        throw invalidInput('A citation belongs to another file. Run the job in a new folder.')
+      places.push(citation)
+    }
+  }
+  plan.evidence(
+    { name: done.file, open: () => FileSource.open(path, signal ? { signal } : {}) },
+    places,
+  )
+}
+
 /** Open every citation of a result again, and say which files are gone, new or other ones. */
 export async function checkFolder(
   output: string,
   { input, ...options }: CheckOptions,
+  plan?: CheckPlaces,
 ): Promise<Checked> {
   const { signal } = options
   const { folder, head } = await Folder.open(output)
@@ -419,13 +466,21 @@ export async function checkFolder(
     known.add(name)
     table.update(tableLines(done.lines, done.sha256))
     const path = paths.get(name)
+    const matches =
+      path !== undefined &&
+      done.job === job &&
+      (await unchanged(path, done, signal).catch(() => false))
+    if (plan && !matches) {
+      plan.total += done.lines.filter(({ saved, state }) => saved && wanted(state)).length
+      plan.notes.add('Restore missing or changed files before checking their pictures.')
+    }
     if (path === undefined) {
       if (!missing.has(name)) gone.push(name)
       else if (done.skipped !== missing.get(name) || done.job !== job) changed.push(name)
       continue
     }
-    if (done.job !== job || !(await unchanged(path, done, signal).catch(() => false)))
-      changed.push(name)
+    if (!matches) changed.push(name)
+    else if (plan) await savedPlaces(plan, folder, done, path, signal)
     const places = done.lines.flatMap(({ saved }) => saved ?? [])
     if (places.length)
       await reopened(folder, path, places, options, (citation, answer) => {

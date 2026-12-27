@@ -8,14 +8,18 @@ const bandBytes = 2 ** 18
  * One gray byte for each pixel as a PNG file. The PNG codec has much more, and an app that passes no
  * function would load a part of it.
  */
-export async function grayPng({ data, width, height }: Gray): Promise<Uint8Array> {
+export const grayPng = (gray: Gray) => pagePng(gray, 1)
+
+/** The same rows in color for sheets of marked words. */
+export async function pagePng({ data, width, height }: Gray, channels: 1 | 3): Promise<Uint8Array> {
   const header = new Uint8Array(13)
   const view = new DataView(header.buffer)
   view.setUint32(0, width)
   view.setUint32(4, height)
-  // Eight bits, gray.
+  // Eight bits per channel.
   header[8] = 8
-  const pixels = await packed(data, width, height)
+  header[9] = channels === 3 ? 2 : 0
+  const pixels = await packed(data, width * channels, height)
   const parts = [
     Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
     ...chunk('IHDR', header),

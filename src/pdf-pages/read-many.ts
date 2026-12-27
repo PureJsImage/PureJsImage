@@ -56,6 +56,8 @@ export function selection(pages: string | undefined) {
 export interface Batch {
   /** Only the CLI may overlap calls to its external program. */
   jobs?: number
+  /** Keep the input for a page until its marks have been read. */
+  sources?: WeakMap<TextPage, TextFile>
   short?: boolean
   remaining?: (file: string, pages: string) => string
   hint?: (pdf: PdfPages, page: number, result: TextOfPage) => void
@@ -201,13 +203,15 @@ export async function* readMany(
             answer
               .then(async (result) => {
                 if (page === 1 && remaining) result.notes.push(remaining)
-                return {
+                const pageResult = {
                   file: file.name,
                   page,
                   pageCount,
                   ...result,
                   doubts: doubts ?? (await doubtsOf(result, page, undefined, signal, gray)),
                 }
+                batch.sources?.set(pageResult, file)
+                return pageResult
               })
               .catch((error) => failed(error, page)),
           )

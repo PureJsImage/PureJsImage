@@ -2,44 +2,65 @@ import { is64Bit } from '../../engine/tile.ts'
 import type { EngineValue, SampleType, Tile } from '../../engine/types.ts'
 import { remainder } from '../../sample-sum.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
-import { digitsNote, measured } from '../shared/measured.ts'
+import { integerMean } from '../shared/integer-mean.ts'
+import { measured } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
-import { difference, meanOf, type Reading, readWindow, scratch } from '../shared/window.ts'
+import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Advice, type Context, derived, given, ownValue, type Step } from '../step.ts'
 import { Table } from '../table.ts'
 
 /** The samples of another image inside each object. */
 class Brightness {
-  /** First integer for wide samples, or the rounding correction for other samples. */
-  readonly origins: Float64Array | BigInt64Array | BigUint64Array
-  readonly sums: Float64Array
   readonly counts: Float64Array
-  readonly minima: Float64Array
-  readonly maxima: Float64Array
-  /** The largest sample in all objects, and how many samples have it. */
-  top = Number.NEGATIVE_INFINITY
+  readonly narrow?: {
+    corrections: Float64Array
+    sums: Float64Array
+    minima: Float64Array
+    maxima: Float64Array
+  }
+  readonly wide?: {
+    low: BigUint64Array
+    high: BigInt64Array
+    minima: BigInt64Array | BigUint64Array
+    maxima: BigInt64Array | BigUint64Array
+  }
+  top: number | bigint = Number.NEGATIVE_INFINITY
   atTop = 0
   constructor(objects: number, type: SampleType) {
-    const Type =
-      type === 'int64' ? BigInt64Array : type === 'uint64' ? BigUint64Array : Float64Array
-    this.origins = new Type(objects)
-    this.sums = new Float64Array(objects)
     this.counts = new Float64Array(objects)
-    this.minima = new Float64Array(objects).fill(Number.POSITIVE_INFINITY)
-    this.maxima = new Float64Array(objects).fill(Number.NEGATIVE_INFINITY)
+    if (type === 'int64' || type === 'uint64') {
+      const Type = type === 'int64' ? BigInt64Array : BigUint64Array
+      this.wide = {
+        low: new BigUint64Array(objects),
+        high: new BigInt64Array(objects),
+        minima: new Type(objects),
+        maxima: new Type(objects),
+      }
+    } else {
+      this.narrow = {
+        corrections: new Float64Array(objects),
+        sums: new Float64Array(objects),
+        minima: new Float64Array(objects).fill(Number.POSITIVE_INFINITY),
+        maxima: new Float64Array(objects).fill(Number.NEGATIVE_INFINITY),
+      }
+    }
   }
+}
+
+/** A signed 128-bit sum per object. Keep it in two words between runs and tiles. */
+function total({ low, high }: NonNullable<Brightness['wide']>, i: number) {
+  return ((high[i] ?? 0n) << 64n) + (low[i] ?? 0n)
 }
 
 /** Add the samples of a tile to the objects under them. Missing samples are left out. */
 function collect(
   { first, from, to, object }: Runs,
   { x, y, width, height, data, channels, stride }: Tile,
-  channel: number,
-  samples: Float64Array,
+  { channel, missing }: Reading,
+  samples: Float64Array | undefined,
   found: Brightness,
 ) {
-  const { origins, sums, counts, minima, maxima } = found
-  const wide = is64Bit(data)
+  const { wide, narrow, counts } = found
   let { top, atTop } = found
   const right = x + width
   for (let row = 0; row < height; row++) {
@@ -56,25 +77,48 @@ function collect(
     for (let run = low; run < end && (from[run] ?? 0) < right; run++) {
       const i = (object[run] ?? 0) - 1
       const last = line + Math.min(right, to[run] ?? 0)
-      let sum = sums[i] ?? 0
+      const start = line + Math.max(x, from[run] ?? 0)
       let count = counts[i] ?? 0
-      let origin = origins[i] ?? 0
+      if (wide && is64Bit(data)) {
+        let sum = total(wide, i)
+        let least = wide.minima[i] ?? 0n
+        let most = wide.maxima[i] ?? 0n
+        for (
+          let at = start, j = row * stride + (start - row * width) * channels + channel;
+          at < last;
+          at++, j += channels
+        ) {
+          const sample = data[j] ?? 0n
+          if (missing.length && missing.includes(sample)) continue
+          if (!count || sample < least) least = sample
+          if (!count || sample > most) most = sample
+          if (sample > top) {
+            top = sample
+            atTop = 0
+          }
+          if (sample === top) atTop++
+          sum += sample
+          count++
+        }
+        wide.low[i] = sum
+        wide.high[i] = sum >> 64n
+        wide.minima[i] = least
+        wide.maxima[i] = most
+        counts[i] = count
+        continue
+      }
+      if (!narrow || !samples) continue
+      const { sums, corrections, minima, maxima } = narrow
+      let sum = sums[i] ?? 0
+      let correction = corrections[i] ?? 0
       let least = minima[i] ?? 0
       let most = maxima[i] ?? 0
-      for (let at = line + Math.max(x, from[run] ?? 0); at < last; at++) {
+      for (let at = start; at < last; at++) {
         const sample = samples[at] ?? 0
         if (Number.isNaN(sample)) continue
-        const value = wide
-          ? (data[row * stride + (at - row * width) * channels + channel] ?? 0n)
-          : sample
-        if (wide) {
-          if (!count) origins[i] = origin = value
-          sum += difference(value, origin)
-        } else {
-          const next = sum + sample
-          origin = Number(origin) + remainder(sum, sample, next)
-          sum = next
-        }
+        const next = sum + sample
+        correction += remainder(sum, sample, next)
+        sum = next
         count++
         if (sample < least) least = sample
         if (sample > most) most = sample
@@ -84,7 +128,7 @@ function collect(
         }
         if (sample === top) atTop++
       }
-      if (!wide) origins[i] = origin
+      corrections[i] = correction
       sums[i] = sum
       counts[i] = count
       minima[i] = least
@@ -121,38 +165,68 @@ export function measure(
           collect(
             objects,
             tile,
-            channel,
-            readWindow(tile, tile, reading, 0, 0, buffer).samples,
+            reading,
+            found.wide ? undefined : readWindow(tile, tile, reading, 0, 0, buffer).samples,
             found,
           ),
         finish: () => found,
       }
     },
   })
-  const table = derived(context, `${key}:measured`, [shapes, brightness], ([one, two]) => {
+  const table = derived(context, `${key}:measured`, [shapes, brightness], ([one, two], grow) => {
     const { rowCount, columns, axes } = given(one, Table)
-    const { origins, sums, counts, minima, maxima } = given(two, Brightness)
+    const { wide, narrow, counts } = given(two, Brightness)
     const { unit } = component
-    const column = (name: string, values: Float64Array) => ({
+    const column = (
+      name: string,
+      values: Float64Array,
+      integers?: BigInt64Array | BigUint64Array,
+    ) => ({
       name,
-      // An object without a sample has no answer.
-      values: values.map((value, i) => (counts[i] ? value : Number.NaN)),
+      values,
+      ...(integers ? { integers } : {}),
       ...(unit ? { unit } : {}),
     })
+    if (wide) {
+      grow(rowCount * 4 * 8)
+      const { minima, maxima } = wide
+      const means =
+        minima instanceof BigInt64Array ? new BigInt64Array(rowCount) : new BigUint64Array(rowCount)
+      const mean = counts.map((count, i) => {
+        if (!count) return NaN
+        const sum = total(wide, i)
+        const n = BigInt(count)
+        if (sum % n) return integerMean(sum, count)
+        const value = sum / n
+        means[i] = value
+        return Number(value)
+      })
+      const numbers = (values: BigInt64Array | BigUint64Array) =>
+        counts.map((n, i) => (n ? Number(values[i]) : NaN))
+      return new Table(
+        rowCount,
+        [
+          ...columns,
+          column('mean', mean, means),
+          column('min', numbers(minima), minima),
+          column('max', numbers(maxima), maxima),
+        ],
+        axes,
+      )
+    }
+    if (!narrow) throw new Error('Missing object measurements')
+    const { sums, corrections, minima, maxima } = narrow
+    const present = (values: Float64Array) => values.map((v, i) => (counts[i] ? v : NaN))
     return new Table(
       rowCount,
       [
         ...columns,
         column(
           'mean',
-          sums.map((sum, i) => {
-            const origin = origins[i] ?? 0
-            const count = counts[i] ?? 0
-            return typeof origin === 'bigint' ? meanOf(origin, sum, count) : (sum + origin) / count
-          }),
+          sums.map((sum, i) => (sum + (corrections[i] ?? 0)) / (counts[i] ?? 0)),
         ),
-        column('min', minima),
-        column('max', maxima),
+        column('min', present(minima)),
+        column('max', present(maxima)),
       ],
       axes,
     )
@@ -162,7 +236,7 @@ export function measure(
     return new Finding(
       '',
       clippedAdvice(
-        top,
+        Number(top),
         atTop,
         counts.reduce((sum, value) => sum + value, 0),
         image.type,
@@ -180,5 +254,5 @@ export function measure(
           },
         ]
       : []
-  return { table, found, notes: digitsNote(image, context), advice }
+  return { table, found, advice }
 }

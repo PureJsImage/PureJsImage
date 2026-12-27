@@ -58,8 +58,8 @@ async function inspectWith<File>(
   const { can, ...report } = await host.inspect(await host.open(path, signal), options)
   const { commands } = await import('../inspect/commands.ts')
   // The command line can also run programs and extract samples.
-  const here = commands(can ?? [], path, host.program).filter(({ name }) =>
-    commandNames.some((known) => known === name),
+  const here = commands(can ?? [], path, { program: host.program, inShell: true }).filter(
+    ({ name }) => commandNames.some((known) => known === name),
   )
   return cliReport({ ...withNext(report), ...(here.length && { can: here }) })
 }

@@ -7,6 +7,7 @@ import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import type { PlaceQuestion } from '../src/cite/node.ts'
 
 const load = createRequire(import.meta.url)
+const { inspect }: typeof import('../src/inspect/node.ts') = load('../src/inspect/node.ts')
 const { cite, openCitation }: typeof import('../src/cite/node.ts') = load('../src/cite/node.ts')
 const { collectFolder, checkFolder }: typeof import('../src/collect/node.ts') =
   load('../src/collect/node.ts')
@@ -135,7 +136,7 @@ it('keeps invalid places separate on a descending axis with Y first and one sele
 
 it('reads one row of an ENVI cube and checks its data file and missing sample', async () => {
   const header = new TextEncoder().encode(
-    'ENVI\nsamples = 3\nlines = 1\nbands = 4\nfile type = ENVI Standard\ndata type = 12\ninterleave = bip\nbyte order = 0\ndata ignore value = 65534\nwavelength = {510,500,470,450}\nwavelength units = nm\n',
+    'ENVI\nsamples = 3\nlines = 1\nbands = 4\nfile type = ENVI Standard\ndata type = 12\ninterleave = bip\nbyte order = 0\ndata ignore value = 65534\nwavelength = {510,500,470,450}\nwavelength units = Nanometers\nbbl = {0,1,1,0}\n',
   )
   const data = new Uint8Array(new Uint16Array([9, 1, 3, 1, 9, 1, 65534, 1, 65535, 1, 4, 1]).buffer)
   const options = { name: 'test.hdr', companions: [{ name: 'test.bin', input: data }] }
@@ -154,6 +155,10 @@ it('reads one row of an ENVI cube and checks its data file and missing sample', 
       take: 3,
     },
   })
+  expect((await inspect(header, options)).message).toContain('indices 0, 3')
+  expect((await inspect(header, { name: 'test.hdr' })).message).toContain('indices 0, 3')
+  expect(result.places?.cautions[0]).toContain('indices 0, 3')
+  expect(result.citations[0]?.notes[0]).toContain('indices 0, 3')
   expect(result.places?.rows).toMatchObject([{ ratio: 4 }])
   expect(result.places?.invalid).toMatchObject([
     { x: 1, reason: expect.stringContaining('Missing') },
@@ -373,4 +378,80 @@ it('checks an ENVI ignore value outside the windows at a single place', async ()
     measure: { ...q, reject: 'spectrum', spectra: false },
   })
   expect(strict.places?.invalid[0]?.sample).toEqual({ channel: 2, position: 502, value: 65534 })
+})
+
+it('keeps exact ties out of strict searches and writes both tables row by row', async () => {
+  const { bytes, dataOffset } = wdfMap(2, 2, 8, 'y')
+  const view = new DataView(bytes.buffer)
+  for (let i = 0; i < 4; i++) {
+    const spectrum = [3, 1, 2, 2, 6, 5, 5, 4]
+    for (const [k, v] of spectrum.entries()) view.setFloat32(dataOffset + 4 * (8 * i + k), v, true)
+  }
+  const request = {
+    ...measure,
+    roi: { x: 0, y: 0, width: 2, height: 2 },
+    above: 0,
+    take: 4,
+    peakA: point(500),
+    backgroundA: { from: 501, to: 503 },
+    peakB: point(504),
+    backgroundB: { from: 505, to: 507 },
+    order: 'file' as const,
+    spectra: false,
+  }
+  const { places } = await cite(bytes, { measure: request })
+  expect(places?.rows.map((p) => [p.x, p.y])).toEqual([
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1],
+  ])
+  for (const csv of [places?.matchesCsv, places?.table]) {
+    expect(
+      csv
+        ?.split('\r\n')
+        .slice(1, -1)
+        .map((line) => line.slice(0, 3)),
+    ).toEqual(['0,0', '1,0', '0,1', '1,1'])
+  }
+  expect((await cite(bytes, { measure: { ...request, below: 1 } })).places?.answer.other).toBe(4)
+})
+
+it('excludes a zero corrected denominator from matches, their CSV and the regional mean', async () => {
+  const { bytes, dataOffset } = wdfMap(2, 2, 24, 'x')
+  bytes.fill(0, dataOffset)
+  const view = new DataView(bytes.buffer)
+  for (let i = 0; i < 4; i++) {
+    const start = dataOffset + 96 * i
+    view.setFloat32(start, 2, true)
+    view.setFloat32(start + 8, i === 0 ? 15 : 16, true)
+    view.setFloat32(start + 52, 15, true)
+  }
+  const request = {
+    schemaVersion: 1,
+    operation: 'peak-ratio',
+    datasetId: 'image',
+    spectralAxis: 'shift',
+    unit: 'cm⁻¹',
+    roi: { x: 0, y: 0, width: 2, height: 2 },
+    peakA: point(500),
+    backgroundA: point(501),
+    peakB: { from: 502, to: 512 },
+    backgroundB: { from: 513, to: 523 },
+  } as const
+  const { places } = await cite(bytes, { measure: { ...request, above: 0, spectra: false } })
+  expect(places?.answer).toMatchObject({ matches: 3, invalid: 1 })
+  expect(places?.invalid[0]).toMatchObject({
+    x: 0,
+    y: 0,
+    netB: 0,
+    reason: expect.stringContaining('Peak B'),
+  })
+  expect(
+    places?.matchesCsv
+      ?.split('\r\n')
+      .slice(1, -1)
+      .map((line) => line.slice(0, 3)),
+  ).toEqual(['1,0', '0,1', '1,1'])
+  expect((await cite(bytes, { measure: request })).citations[0]?.value?.value).toBe(2)
 })

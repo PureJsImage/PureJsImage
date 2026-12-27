@@ -2,9 +2,21 @@ import { isHttpInput } from './flags.ts'
 import type { Operation } from './operations.ts'
 import { quoted } from './pdf-hint.ts'
 
+interface CommandForm {
+  readonly program?: string | undefined
+  readonly inShell?: boolean
+  /** The page that the user asked about. */
+  readonly page?: number | undefined
+}
+
 export const fileArgument = (path: string) => (path.startsWith('-') ? `./${path}` : path)
 
-export function commands(entries: readonly Operation[], path: string, program = 'npx purejsimage') {
+/** `inShell` is a shell without programs, where the host reads scans and `text` takes one page. */
+export function commands(
+  entries: readonly Operation[],
+  path: string,
+  { program = 'npx purejsimage', inShell = false, page: asked }: CommandForm = {},
+) {
   const file = isHttpInput(path) ? 'INPUT' : fileArgument(path)
   return entries.map((entry) => {
     const { name, about } = entry
@@ -35,8 +47,13 @@ export function commands(entries: readonly Operation[], path: string, program = 
       )
     }
     if ('program' in entry) return run('run', JSON.stringify(entry.program), file)
-    if (entry.name === 'text')
-      return run('text', file, '--page', String(entry.options.page), '--json')
+    if (entry.name === 'text' || entry.name === 'tables') {
+      const chosen = ['--page', String(entry.options.page)]
+      if (entry.name === 'tables') return run('tables', file, ...(asked ? chosen : []))
+      if (inShell) return run('text', file, ...chosen, '--json')
+      const reader = entry.scan ? ['--words', 'tesseract'] : []
+      return run('text', file, ...(asked ? chosen : []), ...reader)
+    }
     if (entry.name === 'cite') {
       const {
         page,

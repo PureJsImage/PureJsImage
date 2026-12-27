@@ -153,7 +153,14 @@ it('gives the answers and files of the command line', async () => {
       const { next: _next, message: _message, can: every, ...facts } = JSON.parse(theirs.stdout)
       const { next, message: _said, can, ...found } = JSON.parse(String(ours.stdout))
       expect(found, args.join(' ')).toEqual(facts)
-      const here = every.filter(({ name }: { name: string }) => /^(?:view|text|cite)$/u.test(name))
+      // There, `text` reads a whole file. Here it takes one page.
+      const here = every
+        .filter(({ name }: { name: string }) => /^(?:view|text|cite)$/u.test(name))
+        .map((entry: { name: string }) =>
+          entry.name === 'text'
+            ? { ...entry, command: expect.stringMatching(/ --page \d+ --json$/u) }
+            : entry,
+        )
       expect(can, args.join(' ')).toEqual(here)
       for (const { command, reason } of can) {
         if (reason) continue

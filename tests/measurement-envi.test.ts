@@ -152,11 +152,55 @@ describe('ENVI wavelength measurements', () => {
     })
   }
 
+  it('keeps the native wavelength scale in saved jobs and subset replay', async () => {
+    const { header, data } = cube()
+    for (const name of ['nAnOmEtErS', 'NM', 'Micrometers', 'UM', 'μm']) {
+      const unit = name.toLowerCase().startsWith('n') ? 'nm' : 'µm'
+      const session = await openMeasurement(
+        pair(header.replace('units = nm', `units = ${name}`), data),
+      )
+      try {
+        const job = await session.plan({ ...request, unit: name })
+        expect(job.selection).toMatchObject({ axis: { unit } })
+        const result = await session.run(job, { embedSubset: true })
+        const { files } = await createMeasurementBundle(result)
+        expect((await verifyMeasurement(files, { mode: 'subset' })).verified).toBe(true)
+      } finally {
+        await session.close()
+      }
+    }
+  })
+  it.each([
+    ['0,1,1,1,1,1', 'index 0'],
+    ['1,1,0,1,0,1', 'indices 2, 4'],
+    ['1,1,1,0,1,1', null],
+    ['1,1,1,1,1,1', null],
+    ['1,0,1', 'Ignored invalid'],
+    ['1,,1,1,1,1', 'Ignored invalid'],
+    ['1,0,1,2,1,1', 'Ignored invalid'],
+    ['1,0,1,1,1,1,1', 'Ignored invalid'],
+  ] as const)('checks the full bbl before using it (%s)', async (bbl, expected) => {
+    const { header, data } = cube()
+    const session = await openMeasurement(pair(`${header}bbl = {${bbl}}\n`, data))
+    try {
+      const job = await session.plan(request)
+      if (expected) expect(job.warnings[0]).toContain(expected)
+      else expect(job.warnings.join(' ')).not.toContain('bbl')
+      const result = await session.run(job)
+      expect(result.values[24]).toBe(2)
+    } finally {
+      await session.close()
+    }
+  })
+
   it('keeps unitless cubes available for raw planes and refuses unsupported calibration', async () => {
     const { header, data } = cube()
     for (const [text, diagnostic] of [
-      [header.replace('wavelength units = nm', ''), /explicit nm units/u],
-      [header.replace('units = nm', 'units = um'), /explicit nm units/u],
+      [header.replace('wavelength units = nm', ''), /wavelengths in nm/u],
+      ...['Wavenumber', 'mHz', 'INDEX', 'Unknown'].map(
+        (u) =>
+          [header.replace('units = nm', `units = ${u}`), /wavelengths in nm.*readPlane/u] as const,
+      ),
       [header.replace('-32768', '-32769'), /ignore value/u],
     ] as const) {
       const session = await openMeasurement(pair(text, data))

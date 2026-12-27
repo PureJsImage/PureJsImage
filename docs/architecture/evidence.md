@@ -212,6 +212,19 @@ One attempt says little about chance, and the transcripts say a lot about the re
   channel of its spectrum is saturated or missing. It also could not list the highest ratios first.
   Both are possible since then: the command gives the 726 places and the 273 without a usable ratio, equal to NumPy, in half a second.
 
+A second look the same day, after the merge of `text` for whole folders, one attempt with this branch only. It shows a direction, and no more:
+
+| Task | Before | After |
+| --- | --- | --- |
+| `corrected` | right, 134 s, 344,000 | right, 57 s, 252,000 |
+| `four-labs` | right, 101 s, 256,000 | right, 48 s, 129,000 |
+| `mixed-folder` | 33 of 34, 59 s, 200,000 | right, 49 s, 179,000 |
+| `scans` | right, 165 s, 840,000 | 27 of 28 and one false, 140 s, 703,000 |
+
+- In `scans` `inspect` said that a scan needs OCR and named no command. The agent drew 30 pages one by one and used Tesseract itself. Tesseract read `370` as `310` on a clean page,
+  with a score of 0.87. Our own command had the same number without a mark. `inspect` names the command now. A check of digits by their shape is in work.
+- In `corrected` the agent drew 11 pages with 11 commands to look at the marked values. One picture with all marked places is in work.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
@@ -609,6 +622,16 @@ the first users, so one of the two can go on while part 2 is built.
 4. Agent tests can use GPT-6.1 Terra through the Codex command line. The budget for other models in part 5 is open.
 
 Still open: the name `evidence` for the command.
+
+## For the next cycle
+
+The scope of this release is closed since 2026-12-27. These wait:
+
+- `tables FOLDER --names PHRASE`: when the phrase names a column, draft a question for every row of it (`each`). Today the draft asks one row, and two rows with one name
+  give `unclear`. On the sample reports the hand-written job with `each` answers 12 of 12.
+- `compare`: a report page and `--check`, as folder jobs have them.
+- `tables` in the browser shell and on the website.
+- Read the scale bar of microscope pictures.
 
 ## Progress
 

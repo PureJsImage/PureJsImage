@@ -14,7 +14,7 @@ import {
   type SourceSet,
   type Sources,
 } from './sources.ts'
-import { type Context, failureAt, type Step } from './step.ts'
+import { type Context, digitsNote, failureAt, isWide, type Step } from './step.ts'
 
 type Path = readonly (string | number)[]
 
@@ -42,7 +42,17 @@ function withOther(
       : {}),
     ...(checks.length ? { checks: [...(step.checks ?? []), ...checks] } : {}),
     ...(advice.length ? { advice: [...(step.advice ?? []), ...advice] } : {}),
-    notes: [...step.notes, ...notes.map(placed)],
+    notes: [
+      ...step.notes,
+      ...notes.map((note) =>
+        typeof note === 'string'
+          ? placed(note)
+          : () => {
+              const text = note()
+              return text && placed(text)
+            },
+      ),
+    ],
     ...(onceRead.length
       ? {
           onceRead: [
@@ -146,6 +156,9 @@ export function connector(
       try {
         const found = await second(item, context)
         const { connect } = await (definition.load?.(sources.load) ?? sources.load(block))
+        const inputs = [input, ...found.values()]
+        if (inputs.some((step) => isWide(step.image.type)))
+          context = { ...context, precision: { inputs, check: false, rounded: false } }
         const all = others.length
           ? { ...context, others: found, written: writtenIn(item) }
           : context
@@ -157,6 +170,16 @@ export function connector(
         } else {
           for (const [id, { planes }] of found) if (planes) throw planesError(planes, id)
           next = await connect(input, values, all)
+        }
+        // Drawing blocks use floating point windows for the colors of a measured image.
+        if (
+          context.precision &&
+          !context.precision.check &&
+          next.image.kind === 'color' &&
+          next.image.type === 'uint8'
+        ) {
+          const wide = inputs.find(({ image }) => isWide(image.type) && image.kind !== 'labels')
+          if (wide) next = { ...next, notes: [...next.notes, ...digitsNote(wide.image, context)] }
         }
         for (const other of others) {
           const step = found.get(other.id)

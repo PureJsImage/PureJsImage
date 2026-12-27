@@ -1,7 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import type { SkippedInput } from '../../inspect/collection.ts'
 import type { Program } from '../../programs/types.ts'
-import { csv } from '../results/table-file.ts'
+import { csv, tableValue } from '../results/table-file.ts'
 import { count } from '../shared/words.ts'
 import type { Table } from '../table.ts'
 
@@ -9,6 +9,7 @@ export interface ManyColumn {
   readonly name: string
   /** `file` holds names. Every other column holds numbers, and `NaN` where a file has none. */
   readonly values: Float64Array | Uint32Array | readonly string[]
+  readonly text?: ReadonlyMap<number, string>
   readonly unit?: string
 }
 
@@ -52,13 +53,16 @@ export interface Part extends ManyResult {
 function join(parts: readonly Part[], rowCount: number, named: boolean, each: string | undefined) {
   const files: string[] = []
   const positions = new Uint32Array(each === undefined ? 0 : rowCount)
-  const numbers = new Map<string, ManyColumn & { readonly values: Float64Array | Uint32Array }>()
+  const numbers = new Map<
+    string,
+    ManyColumn & { text?: Map<number, string>; readonly values: Float64Array | Uint32Array }
+  >()
   let start = 0
   for (const { file, position = 0, table } of parts) {
     const end = start + table.rowCount
     if (named) for (let row = start; row < end; row++) files.push(file)
     if (each !== undefined) positions.fill(position, start, end)
-    for (const { name, unit, values } of table.columns) {
+    for (const { name, unit, values, integers } of table.columns) {
       let column = numbers.get(name)
       if (!column) {
         const whole = parts.every(
@@ -72,6 +76,14 @@ function join(parts: readonly Part[], rowCount: number, named: boolean, each: st
         numbers.set(name, column)
       }
       column.values.set(values, start)
+      if (integers)
+        for (let i = 0; i < values.length; i++) {
+          const value = tableValue({ name, values, integers }, i)
+          if (typeof value === 'string') {
+            column.text ??= new Map()
+            column.text.set(start + i, value)
+          }
+        }
     }
     start = end
   }
@@ -115,8 +127,10 @@ interface Run {
 
 function reportOf(parts: readonly Part[], { failed, skipped, files, each }: Run, rowCount: number) {
   const warnings = parts.flatMap((part) => {
-    const text = part.report.split('\n').find((line) => line.startsWith('CHECK '))
-    return text ? [{ place: placeOf(part, each), text: text.slice('CHECK '.length) }] : []
+    const text = part.report
+      .split('\n')
+      .find((line) => line.startsWith('CHECK ') || line.includes('calculates in float64'))
+    return text ? [{ place: placeOf(part, each), text: text.replace(/^CHECK /u, '') }] : []
   })
   const [first] = warnings
   const empty = parts.filter((part) => !part.rowCount).length
@@ -179,7 +193,7 @@ export class ManyTable {
   /** Rows by column name, all of them or the first ones. */
   rows(limit = this.rowCount): readonly Readonly<Record<string, number | string>>[] {
     return Array.from({ length: Math.min(limit, this.rowCount) }, (_, row) =>
-      Object.fromEntries(this.columns.map(({ name, values }) => [name, values[row] ?? Number.NaN])),
+      Object.fromEntries(this.columns.map((column) => [column.name, tableValue(column, row)])),
     )
   }
 
