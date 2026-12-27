@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import type { Program } from '../src/blocks/index.ts'
 import { answersOf } from '../src/collect/file.ts'
 import { checkedJob } from '../src/collect/job.ts'
 import type { Job, JobValue } from '../src/collect/types.ts'
 import { moved, stepsBetween } from '../src/collect/units.ts'
+import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { browserInput } from '../src/view/browser-input.ts'
 import { drawn, line, sheet, sheets, type Written } from './helpers/cite.ts'
 
@@ -202,6 +204,29 @@ describe('one file', () => {
     const stopped = ask(report, { a: { row: 'Model' } }, { signal: AbortSignal.abort('enough') })
     await expect(stopped).rejects.toBe('enough')
   })
+})
+
+it('gives a line for each object of measured data', async () => {
+  // Three bright squares of different sizes.
+  const values = Float32Array.from({ length: 40 * 12 }, (_, i) => {
+    const [x, y] = [i % 40, Math.floor(i / 40)]
+    const [square, inside] = [Math.floor(x / 12), x % 12]
+    return square < 3 && inside >= 2 && y >= 2 && inside < 5 + square && y < 5 + square ? 9 : 1
+  })
+  const input = encodeGsf({ width: 40, height: 12, values })
+  const steps = [{ threshold: { above: 5 } }, { objects: {} }]
+  const measure: Program = { version: 1, steps }
+  const { lines } = await ask(input, {
+    area: { measure, each: 'object', column: 'area', unit: 'pixel²', min: 10 },
+    mean: { region: { x: 2, y: 2, width: 2, height: 2 }, measure: 'mean', unit: '1' },
+  })
+  expect(lines.map(({ item, state, value, within }) => [item, state, value, within])).toEqual([
+    ['1', 'yes', 9, 'no'],
+    ['2', 'yes', 16, 'yes'],
+    ['3', 'yes', 25, 'yes'],
+    [undefined, 'yes', 9, undefined],
+  ])
+  expect(lines[2]?.citations[0]?.value).toMatchObject({ kind: 'table', object: 3 })
 })
 
 describe('each row', () => {

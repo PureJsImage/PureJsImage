@@ -2,7 +2,7 @@ import { combineAbortSignals } from '../abort.ts'
 import { quoted } from '../cite/choose.ts'
 import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
 import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
-import { isAboutFont } from '../cite/notes.ts'
+import { isAboutPicture } from '../cite/notes.ts'
 import { isNoNumber, printed } from '../cite/printed.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -187,14 +187,14 @@ async function lineOf(
     return {
       ...facts,
       state: 'unclear',
-      notes: [reason, ...first.notes.filter((one) => !isAboutFont(one))],
+      notes: [reason, ...first.notes.filter((one) => !isAboutPicture(one))],
       citations,
     }
   const { note, citation, ...number } = await numberOf(opened, first, unit)
   const notes = [
     ...first.notes.filter(
       // The citation keeps these. Without a unit in the job, the words are the answer.
-      (one) => !isAboutFont(one) && !(unit === undefined && isNoNumber(one)),
+      (one) => !isAboutPicture(one) && !(unit === undefined && isNoNumber(one)),
     ),
     ...(note === undefined ? [] : [note]),
   ]

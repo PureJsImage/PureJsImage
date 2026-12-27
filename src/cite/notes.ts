@@ -48,8 +48,9 @@ const subject = (note: string) =>
     note,
   )?.[1] ?? note
 
-/** The words are the ones of the file. Only the picture shows other letters. */
-export const isAboutFont = (note: string) => subject(note) !== note
+/** The value is the one of the file. Only the picture shows other letters or, for a ratio, one channel. */
+export const isAboutPicture = (note: string) =>
+  subject(note) !== note || note.startsWith('The picture shows ')
 
 /** How the notes of a citation differ from the ones that the file gives now. */
 export function compareNotes(then: readonly string[], now: readonly string[]) {
