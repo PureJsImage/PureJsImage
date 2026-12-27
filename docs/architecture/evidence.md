@@ -361,6 +361,20 @@ Built: `purejsimage evidence FOLDER --job JOB.json --output RESULT` and `--check
 | Wrong with `yes`, 200 public filings with 10 questions | 3 of 66, all of them words. No number with a unit was `yes` there |
 | `--check` of these 200 filings | All 384 citations open with the same answer |
 
+**A trial with an agent, 27 December 2026.** GPT-6.1 Terra got 120 made test reports and the first request at the top: list each reading of the
+standby power over its limit, 66 in all, with a small picture for each. Half of the tables have merged cells, with one name and one limit for several loads.
+Two attempts in each group:
+
+| | First | Second |
+| --- | --- | --- |
+| Common tools | 66 of 66 in 190 s, 186,000 tokens | It gave up and wrote no table, 139 s |
+| With this version | 63 of 66 in 302 s, 818,000 tokens | 57 of 66 and 2 wrong, 95 s, 206,000 tokens |
+
+Two attempts prove nothing about the groups, but they show how an agent works. It read the guide for the folder job and did not use the job, which
+needed 13 questions for this request. It took the words of the pages with their places and wrote its own reader for tables, and that
+reader failed on merged cells. The names of all cells are known to `cite`, and nothing gave them out at once. So the next
+step is a function and a command that give the tables of a page as data, with the names, the place and the doubts of each value.
+
 The goal was at most 1 wrong of 100. The five tasks reach it, and real filings do not. What is open:
 
 - The limit for memory is met by a small margin. Files that need more than others start from what earlier files left behind, because
