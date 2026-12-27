@@ -1,0 +1,27 @@
+src/scientific/spectral-notes.ts
+  s_ec681ad54a0593::t_d9dded779e701a 33-35
+tests/scientific-wdf.test.ts
+  s_ec681ad54a0593::t_d9dded779e701a 3,222-251,257
+src/scientific/readers/wdf.ts
+  s_ec681ad54a0593::t_d9dded779e701a 79-80,84-86,112-113,339,350,437-441,450-459,483-486,508-529,535-540,542
+CHANGELOG.md
+  s_ec681ad54a0593::t_4360ef01e112a8 109-110
+docs/measurement-raman.md
+  s_ec681ad54a0593::t_a2e07b107ef818 46-48,133,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "07e0ec3879d3239acc0849ffe9ac890379426875",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
