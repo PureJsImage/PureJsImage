@@ -4,6 +4,7 @@ import { findChanges } from '../src/changes/node.ts'
 import type { DocumentChanges, FolderChanges } from '../src/changes/types.ts'
 import { paper, scene, signed } from './helpers/changes.ts'
 import { objects, streamObject } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 
 async function documents(old: Buffer, next: Buffer): Promise<DocumentChanges> {
   const changes = await findChanges(old, next)
@@ -182,6 +183,45 @@ describe('a report that another program saved', () => {
     }
     expect((await documents(page(true), page(false))).words).toEqual([])
     expect((await documents(page(true), page(false, 1234568))).words.length).toBeGreaterThan(0)
+  })
+
+  it('finds small marks far apart on a scan, and none in a copy that lies a little aside', async () => {
+    const marks = [180, 900].flatMap((x) => [200, 700, 1200, 1450].map((y) => [x, y] as const))
+    const scan = async (quality: number, shown: typeof marks, shift = 0) => {
+      const rows = Array.from({ length: 34 }, (_, i) =>
+        Array.from({ length: 9 }, (_, k) => {
+          const [x, wide] = [110 + 115 * k, 40 + ((i * 7 + k * 13) % 5) * 12]
+          return `<rect x="${x}" y="${100 + 40 * i}" width="${wide}" height="11" fill="#333"/>`
+        }).join(''),
+      )
+      const more = shown.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#999"/>`)
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1224" height="1584"><rect width="100%"
+        height="100%" fill="#f4f2ee"/>${rows.join('')}${more.join('')}</svg>`
+      const data = await sharp(Buffer.from(svg)).removeAlpha().jpeg({ quality }).toBuffer()
+      const image = '/Subtype/Image/Width 1224/Height 1584/BitsPerComponent 8/ColorSpace/DeviceRGB'
+      const picture = streamObject(`${image}/Filter/DCTDecode`, data.toString('latin1'))
+      const words = Array.from(
+        { length: 34 },
+        (_, i) => `1 0 0 1 55 ${736 - 20 * i} Tm (Line ${i}) Tj`,
+      )
+      const hidden = `BT 3 Tr /F 6 Tf ${words.join(' ')} ET`
+      const place = `q 612 0 0 792 ${shift} ${shift} cm /X Do Q ${hidden}`
+      const font = '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>'
+      return pageFile(place, `${font}/XObject<</X 5 0 R>>`, [picture], '', '', '612 792')
+    }
+    const old = await scan(92, [])
+    expect(other(await documents(old, await scan(70, [], 0.12)))).toEqual([])
+    const [found] = other(await documents(old, await scan(70, marks, 0.12)))
+    expect(found?.verdict).toBe('edited')
+    const by = 952 / 1224
+    const missed = marks.filter(
+      ([x, y]) =>
+        !found?.changes?.some(({ new: [left, top, wide, high] }) => {
+          const [u, v] = [x * by, y * by]
+          return u > left && u < left + wide && v > top && v < top + high
+        }),
+    )
+    expect(missed).toEqual([])
   })
 
   it('does not call the rings of a strong JPEG an edit of a plot', async () => {

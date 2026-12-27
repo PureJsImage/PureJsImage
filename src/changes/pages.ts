@@ -91,6 +91,34 @@ interface Side {
 
 /** More places come from one drawing of the area around all of them. */
 const mostDrawings = 4
+/** One more drawing of a scan takes as long as this many pixels of the page grid. */
+const drawingCost = 20_000
+
+const area = ([, , w, h]: Box) => w * h
+
+/**
+ * Puts places of a scan into groups for one drawing each. A scan has many pixels and few commands, so
+ * a few small drawings are faster than a large one.
+ */
+function groupsOf(places: readonly Box[]): readonly (readonly Box[])[] {
+  let groups = places.map((place) => ({ box: place, places: [place] }))
+  for (let count = 0; count !== groups.length; ) {
+    count = groups.length
+    const joined: typeof groups = []
+    for (const one of groups) {
+      const near = joined.find(
+        ({ box }) => area(around([box, one.box])) < area(box) + area(one.box) + drawingCost,
+      )
+      if (near) {
+        near.box = around([near.box, one.box])
+        near.places.push(...one.places)
+      } else joined.push(one)
+    }
+    groups = joined
+  }
+  const cost = groups.reduce((sum, { box }) => sum + area(box) + drawingCost, 0)
+  return cost < area(around(places)) ? groups.map((group) => group.places) : [places]
+}
 
 /** Fewer words at their old place say that the text runs in another way. */
 const leastStill = 0.2
@@ -178,7 +206,8 @@ export class Looks {
         return
       }
     }
-    const found = await lookAt([from, before.grid], [page, after.grid], look, part, () => [
+    const isScan = !before.words && !after.words
+    const found = await lookAt([from, before.grid], [page, after.grid], look, part, isScan, () => [
       one.boxes.get(from) ?? [],
       two.boxes.get(page) ?? [],
     ])
@@ -234,6 +263,7 @@ async function lookAt(
   [page, two]: readonly [number, Grid],
   look: (side: 'old' | 'new', width: number) => Promise<Look | undefined>,
   part: Part,
+  isScan: boolean,
   words: () => readonly [readonly Box[], readonly Box[]],
 ) {
   const fits = (w: number, h: number) => Math.abs(w - two[0]) < 2 && Math.abs(h - two[1]) < 3
@@ -288,6 +318,7 @@ async function lookAt(
     rough: before.rough || after.rough,
     drift,
     part,
+    isScan,
   })
   const missing = [
     ...before.missing.map(({ box }) => [box, 'old'] as const),
@@ -324,6 +355,7 @@ interface Seen {
   /** In pixels of the drawing. */
   readonly drift: Drift | undefined
   readonly part: Part
+  readonly isScan: boolean
 }
 
 const steps = [-1, 0, 1]
@@ -342,7 +374,20 @@ function fitted(view: Planes, turn: number, planes: Planes): Planes {
 
 /** Answers questions about two pages. It lives on, so it must not hold the drawings. */
 function pairOf(seen: Seen): PagePair {
-  const { grid, turn, scale, found, quiet, sharp, spots, covered, otherLetters, drift, part } = seen
+  const {
+    grid,
+    turn,
+    scale,
+    found,
+    quiet,
+    sharp,
+    spots,
+    covered,
+    otherLetters,
+    drift,
+    part,
+    isScan,
+  } = seen
   const [wide, high] = grid
   const { toNew, toOld } = turnedBy(turn, grid)
   const drawn = ([x, y, w, h]: Box, room: number): Box => [
@@ -376,8 +421,17 @@ function pairOf(seen: Seen): PagePair {
     })
   }
   const lookAgain = async (places: readonly Box[], moves: Moves) => {
+    const results = places.map(() => 255)
     const many = places.length > mostDrawings
-    const results = many ? await drawAgain(around(places), places, moves) : places.map(() => 255)
+    for (const group of !many ? [] : isScan ? groupsOf(places) : [places]) {
+      const at = group.map((place) => places.indexOf(place))
+      const found = await drawAgain(
+        around(group),
+        group,
+        at.map((i) => moves[i]),
+      )
+      for (const [k, i] of at.entries()) results[i] = found[k] ?? 0
+    }
     const left = places.filter((_, i) => (results[i] ?? 0) >= leastUnlike)
     // Parts of a turned page do not all lie on the same pixels.
     if (left.length <= mostDrawings)
@@ -399,7 +453,10 @@ function pairOf(seen: Seen): PagePair {
       strongest(what === 'word' ? found : quiet, drawn(side === 'old' ? toNew(box) : box, 1)),
     share: (box) => shareOf(quiet, sharp, drawn(box, 0), leastUnlike),
     async closer(boxes, moves = []) {
-      const fresh = boxes.filter((box) => !known.has(box.join()))
+      // The old and the new picture on one place ask for the same.
+      const fresh = [...new Map(boxes.map((box) => [box.join(), box])).values()].filter(
+        (box) => !known.has(box.join()),
+      )
       const near = fresh.map(([x, y, w, h]): Box => {
         const [left, top] = [Math.max(0, Math.floor(x) - 6), Math.max(0, Math.floor(y) - 6)]
         const [right, bottom] = [Math.ceil(x + w) + 6, Math.ceil(y + h) + 6]
