@@ -357,9 +357,15 @@ const sharedBy = (a: Area, b: Area) =>
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
 /** The cell of a page that answers the question of a citation, at the place that it names. */
-export async function namedAt(paper: Paper, page: number, names: Names, area: Area) {
+export async function namedAt(
+  paper: Paper,
+  page: number,
+  names: Names,
+  area: Area,
+  known?: NamedPage,
+) {
   const asked = askedOf(names)
-  const one = await NamedPage.open(paper, page)
+  const one = known ?? (await NamedPage.open(paper, page))
   const { both, other } = await one.find(asked)
   let best: { readonly place: NamedPlace; readonly shared: number } | undefined
   for (const cell of [...both, ...other]) {

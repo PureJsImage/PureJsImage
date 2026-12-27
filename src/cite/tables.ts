@@ -31,7 +31,7 @@ export const noPdf = 'This file is no PDF. Tables are read from the stored words
 
 /** Words of one direction that are looked at, those next to its first one. */
 const mostWords = 6000
-const usualCells = 20_000
+export const usualCells = 20_000
 /** Names of rows that a note shows. */
 const mostNamed = 5
 /** Pairs of a name and a value that make a list. One of them is a line of a text. */
@@ -87,11 +87,22 @@ export async function readTablesWith<Input>(
   return answer
 }
 
-/** The parts of a page that show a row: its values, names and headings, and the title. */
-interface RowParts {
+/** What a caller can need of a row besides the answer. */
+export interface RowParts {
   readonly page: number
   readonly turn: Turn
+  /** The parts of the page that show its values, names and headings, and the title. */
   readonly regions: readonly CitedRegion[]
+  /** For each heading of `beside`, the values of the whole row that fit it best. */
+  readonly beside: readonly (readonly TableValue[])[]
+  /** The columns that have a number in some row of the table. */
+  readonly numeric: ReadonlySet<number>
+}
+
+/** Collects these parts for the rows of an answer. */
+export interface Wanted {
+  readonly rows: WeakMap<TableRow, RowParts>
+  readonly beside: readonly (readonly string[])[]
 }
 
 export interface OpenTables {
@@ -113,12 +124,12 @@ export async function openTables(
   const file = await openFile(host, options)
   if (!file.pdf) throw invalidInput(noPdf)
   const { paper, identity } = await openPaper(file, { ...options, ...(fonts ? { fonts } : {}) })
-  const parts = new WeakMap<TableRow, RowParts>()
+  const rows = new WeakMap<TableRow, RowParts>()
   try {
     return {
-      answer: await tablesOf(paper, question, options.signal, parts),
+      answer: await tablesOf(paper, question, options.signal, { rows, beside: [] }),
       async picture(row, size) {
-        const found = parts.get(row)
+        const found = rows.get(row)
         if (!found) return
         const { page, turn, regions } = found
         const cited = {
@@ -145,11 +156,11 @@ interface Fitted {
   readonly levels: readonly number[]
 }
 
-async function tablesOf(
+export async function tablesOf(
   paper: Paper,
   { page, asked, maxCells }: ReturnType<typeof questionOf>,
   signal: AbortSignal | undefined,
-  parts?: WeakMap<TableRow, RowParts>,
+  wanted?: Wanted,
 ): Promise<TablesAnswer> {
   if (page !== undefined) paper.points(page)
   const pages = page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
@@ -181,7 +192,7 @@ async function tablesOf(
         continue
       }
     }
-    const read = await readPage(paper, number, asked, left, parts)
+    const read = await readPage(paper, number, asked, left, wanted)
     if (read.dense) dense?.push(number)
     if (!read.any) noTable?.push(number)
     for (const [i, one] of read.tables.entries()) {
@@ -292,7 +303,7 @@ async function readPage(
   page: number,
   asked: Asked | undefined,
   most: number,
-  parts: WeakMap<TableRow, RowParts> | undefined,
+  wanted: Wanted | undefined,
 ) {
   const grid = await paper.grid(page)
   const text = await paper.text(page)
@@ -313,7 +324,9 @@ async function readPage(
       const kind = kindOf(model)
       if (!kind) continue
       any = true
-      const kept: Fitting = asked ? fitting(look, model, asked) : { rows: model.rows, levels: [] }
+      const kept: Fitting = asked
+        ? fitting(look, model.rows, asked)
+        : { rows: model.rows, levels: [], from: model.rows }
       if (!kept.rows.length) continue
       const count = kept.rows.flatMap(({ values }) => values).length
       if (cells + count > most) {
@@ -327,11 +340,28 @@ async function readPage(
       )
       const table = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts)
       tables.push({ levels: kept.levels, table })
-      if (parts)
-        for (const [i, row] of table.rows.entries()) {
-          const own = kept.rows[i]
-          if (own) parts.set(row, { page, turn, regions: regionsOf(own, row, model, reader) })
-        }
+      if (!wanted) continue
+      const numeric = new Set(
+        model.rows.flatMap(({ values }) =>
+          values.flatMap(({ cell, column }) => (cell.value ? column + 1 : [])),
+        ),
+      )
+      for (const [i, row] of table.rows.entries()) {
+        const [own, whole] = [kept.rows[i], kept.from[i]]
+        if (!own || !whole) continue
+        wanted.rows.set(row, {
+          page,
+          turn,
+          regions: regionsOf(own, row, model, reader),
+          beside: wanted.beside.map((heading) =>
+            closestIn(look, whole, heading).map((value) => ({
+              ...reader.read(value, model.title),
+              column: value.column + 1,
+            })),
+          ),
+          numeric,
+        })
+      }
     }
     if (stopped) break
   }
@@ -406,13 +436,28 @@ function kindOf(model: Model): PageTable['kind'] | undefined {
 interface Fitting {
   readonly rows: readonly Row[]
   readonly levels: readonly number[]
+  /** The same rows with all of their values. */
+  readonly from: readonly Row[]
+}
+
+/** The values of a row whose headings fit best. */
+function closestIn(look: Look, row: Row, heading: readonly string[]) {
+  const all = row.values.flatMap((value) => {
+    const { rows, levels } = fitting(look, [{ ...row, values: [value] }], { row: [], heading })
+    return rows.flatMap(({ values }, i) =>
+      values.map((one) => ({ value: one, level: levels[i] ?? 0 })),
+    )
+  })
+  const best = Math.max(0, ...all.map(({ level }) => level))
+  return all.flatMap(({ value, level }) => (level === best ? [value] : []))
 }
 
 /** The rows and values with the asked names, each row with how well it fits. */
-function fitting(look: Look, { rows }: Model, asked: Asked): Fitting {
+function fitting(look: Look, rows: readonly Row[], asked: Asked): Fitting {
   const cells = cellsOf(look.lines)
   const alone = aloneIn(look)
   const kept: Row[] = []
+  const from: Row[] = []
   const levels: number[] = []
   for (const row of rows) {
     let level = 0
@@ -434,9 +479,10 @@ function fitting(look: Look, { rows }: Model, asked: Asked): Fitting {
     })
     if (!values.length) continue
     kept.push({ ...row, values })
+    from.push(row)
     levels.push(level)
   }
-  return { rows: kept, levels }
+  return { rows: kept, levels, from }
 }
 
 function tableOf(

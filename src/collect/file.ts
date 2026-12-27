@@ -3,11 +3,12 @@ import { quoted } from '../cite/choose.ts'
 import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
 import { strikeNote } from '../cite/crossed.ts'
 import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
+import { isAboutRows } from '../cite/names-notes.ts'
 import { isAboutPicture } from '../cite/notes.ts'
 import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import type { CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
+import type { Beside, CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
 import { compareNumbers, moved, stepsBetween } from './units.ts'
 
@@ -30,7 +31,10 @@ interface Opened {
   readonly known: Known
   readonly options: Reading
 }
-type Draft = Omit<Answer, 'file' | 'name' | 'min' | 'max' | 'within'>
+interface Draft extends Omit<Answer, 'file' | 'name' | 'min' | 'max' | 'within'> {
+  /** The limits in its own row, when the job gives their headings. */
+  readonly limits?: { readonly min?: Draft; readonly max?: Draft }
+}
 
 const textsOf = ({ regions }: Citation, role: CitedRole) =>
   regions.flatMap((part) => (part.role === role && part.text ? [part.text] : []))
@@ -263,14 +267,94 @@ interface Tried {
 }
 const fitting = (...lines: readonly Draft[]): Tried => ({ lines, fits: true })
 
-/** One question. With `each` it has a line for every row or object. */
+const isInRow = (bound: CheckedValue['min']): bound is Beside => typeof bound === 'object'
+
+/** The limit in the row of a value. Several places under its heading give none. */
+async function limitIn(
+  opened: Opened,
+  places: readonly (Citation | undefined)[],
+  unit: string | undefined,
+): Promise<Draft | undefined> {
+  const [first, ...others] = places
+  if (!first || others.length) return
+  // One limit for several rows is usual.
+  const limit = { ...first, notes: first.notes.filter((note) => !isAboutRows(note)) }
+  const strike = strikeNote(limit.notes)
+  return lineOf(
+    opened,
+    { found: strike ? 'unclear' : 'yes', reason: strike ?? '', citations: [limit] },
+    unit,
+  )
+}
+
+/** A line for each value of a table with the names of the question, and the limits of its row. */
+async function valuesOf(
+  opened: Opened,
+  { options: asked, question }: Pick<CheckedAsk, 'options' | 'question'>,
+  { unit, min, max }: Pick<CheckedValue, 'unit' | 'min' | 'max'>,
+): Promise<Tried> {
+  const { file, known, options } = opened
+  if (!known.paper)
+    throw invalidInput('"each": "value" reads the tables of PDF pages. This file has none.')
+  const { citeEach } = await import('../cite/each-value.ts')
+  const sides = [
+    ['min', min],
+    ['max', max],
+  ] as const
+  const beside = sides.flatMap(([side, bound]) =>
+    isInRow(bound) ? [{ side, heading: bound.heading }] : [],
+  )
+  const { values, rest } = await citeEach(
+    known.paper,
+    known.identity,
+    question.named ?? { row: [], heading: [] },
+    beside.map(({ heading }) => heading),
+    asked.page,
+    // A voltage in the row of a power is another quantity.
+    (value) =>
+      unit !== undefined &&
+      value.unit !== undefined &&
+      stepsBetween(value.unit, unit) === undefined,
+    file.platform,
+    { ...asked, ...options },
+  )
+  const lines: Draft[] = []
+  for (const { citation, value, page, beside: found, ...one } of values) {
+    const line = await lineOf(opened, { ...one, citations: citation ? [citation] : [] }, unit)
+    const limits: { min?: Draft; max?: Draft } = {}
+    for (const [i, { side }] of beside.entries()) {
+      const limit = await limitIn(opened, found[i] ?? [], unit)
+      if (limit) limits[side] = limit
+    }
+    lines.push({
+      ...line,
+      // Without a citation, the line still says what stands there.
+      ...(citation ? {} : { page, text: value.text }),
+      limits,
+      citations: [
+        ...line.citations,
+        ...Object.values(limits).flatMap((limit) => limit.citations.slice(0, 1)),
+      ],
+    })
+  }
+  if (rest || !lines.length)
+    lines.push({
+      state: lines.length ? 'unclear' : await absent(opened),
+      notes: [rest],
+      citations: [],
+    })
+  return { lines, fits: values.length > 0 }
+}
+
+/** One question. With `each` it has a line for every row, value or object. */
 async function linesOf(
   opened: Opened,
   { options: asked, each, question }: CheckedAsk,
-  { unit }: CheckedValue,
+  { unit, min, max }: CheckedValue,
 ): Promise<Tried> {
   const { file, known, options } = opened
   const whole = { ...asked, ...options }
+  if (each === 'value') return valuesOf(opened, { options: asked, question }, { unit, min, max })
   if (each === undefined) {
     const answer = await askFile(file, question, whole, known)
     // The other places of a clear answer fit less well.
@@ -394,7 +478,7 @@ function limitFor(line: Draft, lines: readonly Draft[], value: CheckedValue, oth
 /** Compare a value with its limits. An uncertain number gives no answer, only a hint for the reader. */
 function compared(
   value: CheckedValue,
-  line: Draft,
+  { limits, ...line }: Draft,
   all: ReadonlyMap<string, readonly Draft[]>,
   job: CheckedJob,
 ) {
@@ -410,11 +494,21 @@ function compared(
     ['max', max],
   ] as const) {
     if (bound === undefined) continue
-    let limit: number | string = bound
-    if (typeof bound === 'string') {
-      const other = job.values.find(({ name }) => name === bound)
-      const found = other && limitFor(line, all.get(bound) ?? [], value, other)
+    let limit: number | string
+    if (typeof bound === 'number') limit = bound
+    else {
+      const isOwn = isInRow(bound)
+      const name = isInRow(bound) ? bound.heading.join(' > ') : bound
+      const other = isOwn ? value : job.values.find((one) => one.name === bound)
+      const found = isOwn
+        ? limits?.[side]
+        : other && limitFor(line, all.get(name) ?? [], value, other)
       const steps = stepsBetween(other?.unit ?? '1', unit)
+      // A limit of this row has no line that could say what is open about it.
+      if (isOwn && found && found.state !== 'yes') {
+        isOpen = true
+        notes.push(...found.notes.map((note) => `The limit ${quoted(name)}: ${note}`))
+      }
       if (
         !found ||
         found.value === undefined ||
@@ -423,8 +517,10 @@ function compared(
       ) {
         notes.push(
           found
-            ? `Check the number and unit of ${quoted(bound)} before comparing.`
-            : `No single limit named ${quoted(bound)} matches this row. Check the row and column names.`,
+            ? `Check the number and unit of ${quoted(name)} before comparing.`
+            : isOwn
+              ? `No single limit under ${quoted(name)} was found in this row. Look at the page.`
+              : `No single limit named ${quoted(name)} matches this row. Check the row and column names.`,
         )
         isSure = false
         isKnown = false
@@ -439,7 +535,7 @@ function compared(
         isOpen = true
       }
       if (found.state !== 'yes') {
-        notes.push(`Not compared, because ${quoted(bound)} is not certain.`)
+        notes.push(`Not compared, because ${quoted(name)} is not certain.`)
         isSure = false
       }
     }
