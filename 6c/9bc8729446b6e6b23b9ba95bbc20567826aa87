@@ -1,0 +1,21 @@
+src/blocks/results/table-file.ts
+  s_fabd58d1411148::t_ce7a05819db345 5-7,22-25
+src/collect/table.ts
+  s_fabd58d1411148::t_3b49c8bc0002ca 1,31-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c9bc8729446b6e6b23b9ba95bbc20567826aa87",
+  "prompts": {},
+  "sessions": {
+    "s_fabd58d1411148": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5fc-ba40-7220-8af2-eed42cfec2a9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
