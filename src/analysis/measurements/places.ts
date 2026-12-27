@@ -4,7 +4,7 @@ import type { ScientificAxisDescriptor, ScientificDataset } from '../../scientif
 import { finiteNumber, recordValue } from '../../scientific/input-values.ts'
 import { scalarNoData } from '../../scientific/scalar-no-data.ts'
 import { spectralStorage } from '../../scientific/spectra-source.ts'
-import { spectralCenter } from '../../scientific/spectral-center.ts'
+import { decimalCenter, spectralCenter } from '../../scientific/spectral-center.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import {
   type PreparedSpectralWindows,
@@ -260,10 +260,11 @@ export async function scanPlaces(
     high = -Infinity
   const centers: number[] = []
   const centerAt = spectralCenter(axis)
+  const decimalAt = decimalCenter(axis)
   for (let i = 0; i < axis.length; i++) {
     const v = centerAt(i)
-    low = Math.min(low, v)
-    high = Math.max(high, v)
+    low = Math.min(low, v, decimalAt(i))
+    high = Math.max(high, v, decimalAt(i))
     if (full) centers.push(v)
   }
   const cautions: string[] = resolved.warning ? [resolved.warning] : []

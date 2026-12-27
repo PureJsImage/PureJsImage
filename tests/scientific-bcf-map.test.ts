@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { createEvidenceSession } from '../src/evidence.ts'
@@ -12,6 +13,10 @@ import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { bcfReader } from '../src/scientific/readers/bcf.ts'
 import { MemorySource } from '../src/source.ts'
 import { uncalibratedBcf } from './helpers/bcf.ts'
+
+const { cite, openCitation }: typeof import('../src/cite/node.ts') = createRequire(import.meta.url)(
+  '../src/cite/node.ts',
+)
 
 const bytes = () =>
   Uint8Array.from(readFileSync('tests/fixtures/scientific-containers/bcf-map.bcf'))
@@ -438,7 +443,9 @@ it('counts decimal centers at either edge without admitting adjacent out-of-rang
     [0.2, 0.3, [1, 2]],
     [0.3, 0.3, [2]],
     [0.2, 0.29999999999999993, [1]],
-    [0.30000000000000004, 0.4, [3]],
+    // What 0.1 + 2 * 0.1 gives in a program is the channel at 0.3.
+    [0.1 + 2 * 0.1, 0.4, [2, 3]],
+    [0.3000001, 0.4, [3]],
   ] as const) {
     const window = { name: 'peak', from, to, reduction: 'sum' } as const
     const plan = prepareSpectralWindows(map, { ...counts, windows: [window] }).plan
@@ -446,4 +453,38 @@ it('counts decimal centers at either edge without admitting adjacent out-of-rang
     expect(reduceSpectralRange(map, { spectralAxis, ...window }).sourceIndices).toEqual(indices)
     expect(integrateSpectralRange(map, { spectralAxis, from, to }).sourceIndices).toEqual(indices)
   }
+})
+
+it('checks a citation again that holds a calculated energy', async () => {
+  const data = bytes()
+  const xml = new TextDecoder('latin1').decode(data)
+  for (const [field, value] of [
+    ['CalibAbs', '0.10'],
+    ['CalibLin', '0.100'],
+  ] as const) {
+    const tag = `<${field}>`
+    data.set(new TextEncoder().encode(value), xml.indexOf(tag) + tag.length)
+  }
+  const file = new File([data], 'bcf-map.bcf')
+  const point = (v: number) => ({ from: v, to: v })
+  const measure = {
+    schemaVersion: 1,
+    operation: 'peak-ratio',
+    datasetId: 'map/0',
+    spectralAxis: 'energy',
+    unit: 'keV',
+    roi: { x: 0, y: 1, width: 2, height: 1 },
+    peakA: { from: 0.2, to: 0.3 },
+    backgroundA: point(0.1),
+    peakB: point(0.2),
+    backgroundB: point(0.4),
+  } as const
+  const { citations } = await cite(file, { measure })
+  const [saved] = citations
+  // Version 0.31 saved the same number, and its citations must stay valid.
+  const native = 0.1 + 2 * 0.1
+  expect(native).not.toBe(0.3)
+  expect(saved?.value).toMatchObject({ request: { peakA: { from: 0.2, to: native } } })
+  const again = await openCitation(JSON.stringify(saved), { file })
+  expect(again).toMatchObject({ same: 'yes' })
 })

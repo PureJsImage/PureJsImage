@@ -1,10 +1,14 @@
 import { measurementAnswer } from '../analysis/measurements/answer.ts'
-import type { MeasurementPlan } from '../analysis/measurements/model.ts'
+import type {
+  MeasurementPlan,
+  SpectralMeasurementSelection,
+} from '../analysis/measurements/model.ts'
 import { parseQuestion, type Question } from '../analysis/measurements/question.ts'
 import type {
   MeasurementRequest,
   MeasurementRoi,
   MeasurementWindow,
+  PeakRatioRequest,
 } from '../analysis/measurements/request.ts'
 import { type MeasurementInput, openMeasurement } from '../analysis/measurements/session.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
@@ -84,35 +88,41 @@ export const byName = (files: ScientificCompanionResolver): ScientificCompanionR
   },
 })
 
-/** The first and the last channel of a window, so that any other edge is a change. */
-export function exact(
-  { from, to }: MeasurementWindow,
-  centers: readonly number[],
-): MeasurementWindow {
-  const inside = centers.filter((center) => center >= from && center <= to)
-  return inside.length ? { from: Math.min(...inside), to: Math.max(...inside) } : { from, to }
-}
-
-function exactRequest({ request, selection }: MeasurementPlan): MeasurementRequest {
-  if (request.operation !== 'peak-ratio' || selection.kind !== 'spectral') return request
-  const { centers } = selection
+/** The windows from their first to their last channel, so that any other edge is a change. */
+export function exactWindows(
+  request: PeakRatioRequest,
+  {
+    outputs,
+    selectedIndices,
+    centers,
+  }: Pick<SpectralMeasurementSelection, 'outputs' | 'selectedIndices' | 'centers'>,
+): PeakRatioRequest {
+  const at = new Map(selectedIndices.map((index, i) => [index, centers[i] ?? Number.NaN]))
+  function exact(name: string, asked: MeasurementWindow): MeasurementWindow {
+    const inside = windowChannels(outputs, name).map((index) => at.get(index) ?? Number.NaN)
+    return inside.length ? { from: Math.min(...inside), to: Math.max(...inside) } : asked
+  }
   return {
     ...request,
-    peakA: exact(request.peakA, centers),
-    backgroundA: exact(request.backgroundA, centers),
-    peakB: exact(request.peakB, centers),
-    backgroundB: exact(request.backgroundB, centers),
+    peakA: exact('sumA', request.peakA),
+    backgroundA: exact('meanA', request.backgroundA),
+    peakB: exact('sumB', request.peakB),
+    backgroundB: exact('meanB', request.backgroundB),
   }
 }
+
+const windowChannels = (outputs: SpectralMeasurementSelection['outputs'], name: string) =>
+  outputs.flatMap((one) => (one.kind === 'window' && one.name === name ? one.indices : []))
+
+const exactRequest = ({ request, selection }: MeasurementPlan): MeasurementRequest =>
+  request.operation === 'peak-ratio' && selection.kind === 'spectral'
+    ? exactWindows(request, selection)
+    : request
 
 /** The channel in the middle of the first peak. */
 function shownChannel({ request, selection }: MeasurementPlan) {
   if (request.operation !== 'peak-ratio' || selection.kind !== 'spectral') return
-  const { from, to } = request.peakA
-  const inside = selection.selectedIndices.filter((_, i) => {
-    const center = selection.centers[i] ?? Number.NaN
-    return center >= from && center <= to
-  })
+  const inside = windowChannels(selection.outputs, 'sumA')
   return inside[Math.floor(inside.length / 2)]
 }
 

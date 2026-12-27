@@ -14,7 +14,7 @@ import {
 } from './dataset.ts'
 import { enviUnit } from './envi-unit.ts'
 import { isSignalAxis } from './spectral.ts'
-import { spectralCenter } from './spectral-center.ts'
+import { decimalCenter, inWindow, spectralCenter } from './spectral-center.ts'
 import { spectralNote } from './spectral-notes.ts'
 import { maximumSpectrumReadBytes } from './spectrum-runs.ts'
 
@@ -181,13 +181,15 @@ export function resolveSpectralWindows(
   const selectedIndices: number[] = []
   const centers: number[] = []
   const centerAt = spectralCenter(axis)
+  const decimalAt = decimalCenter(axis)
   let memberships = 0
   for (let i = 0; i < axis.length; i++) {
     const center = centerAt(i)
+    const decimal = decimalAt(i)
     if (!Number.isFinite(center))
       throw invalidInput('Spectral calibration contains a nonfinite center')
     for (const w of raw) {
-      if (center < w.from || center > w.to) continue
+      if (!inWindow(center, decimal, w.from, w.to)) continue
       if (++memberships > 131072) throw limitExceeded('Too many overlapping spectral contributions')
       if (selectedIndices.at(-1) !== i) {
         if (selectedIndices.length === budget.maxSelectedChannels)

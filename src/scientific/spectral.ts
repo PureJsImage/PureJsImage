@@ -37,7 +37,7 @@ import {
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { inheritSpectralStorage } from './spectra-source.ts'
-import { spectralCenter } from './spectral-center.ts'
+import { decimalCenter, inWindow, spectralCenter } from './spectral-center.ts'
 import {
   accumulateSpectrumRun,
   planSpectralPlanes,
@@ -861,9 +861,9 @@ export const reduceSpectralRange = (
   const { coordinates } = axis
   if (coordinates.type === 'linear' || coordinates.type === 'lookup') {
     const centerAt = spectralCenter(axis)
+    const decimalAt = decimalCenter(axis)
     for (let i = 0; i < axis.length; i++) {
-      const center = centerAt(i)
-      if (center >= from && center <= to) indices.push(i)
+      if (inWindow(centerAt(i), decimalAt(i), from, to)) indices.push(i)
     }
   } else {
     for (const { center, channel } of scientificSpectralChannels(dataset, spectralAxis)) {
@@ -896,16 +896,21 @@ export function integrateSpectralRange(
     throw invalidInput('Spectral integration range requires finite from <= to')
   }
   let allChannels: readonly SpectralChannel[]
+  let decimalAt: ((channel: number) => number) | undefined
   if (isScientificDataset(dataset)) {
     if (!('spectralAxis' in options)) {
       throw invalidInput('Labeled spectral integration requires spectralAxis')
     }
     allChannels = scientificSpectralChannels(dataset, options.spectralAxis)
+    const axis = dataset.descriptor.axes.find(({ id }) => id === options.spectralAxis)
+    if (axis?.coordinates.type === 'linear') decimalAt = decimalCenter(axis)
   } else {
     allChannels = spectralChannels(dataset)
   }
   const channels = allChannels
-    .filter(({ center }) => center >= options.from && center <= options.to)
+    .filter(({ center, channel }) =>
+      inWindow(center, decimalAt?.(channel) ?? center, options.from, options.to),
+    )
     .sort((left, right) => left.center - right.center)
   if (channels.length === 0) throw invalidInput('Spectral integration range contains no channels')
   if (isScientificDataset(dataset)) {

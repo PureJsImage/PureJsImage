@@ -479,9 +479,11 @@ it('counts a decimal energy at an inclusive bound just like its bin index', asyn
     roi,
     windows: [
       { name: 'edge', from: 0.3, to: 0.3, unit: 'keV' },
+      // The same channel as a program calculates it: 0.30000000000000004.
+      { name: 'sum', from: 0.2 + 0.1, to: 0.2 + 0.1, unit: 'keV' },
       { name: 'both', from: 0.2, to: 0.3, unit: 'keV' },
       { name: 'last', from: 1, to: 1, unit: 'bin' },
     ],
   })
-  expect((await plan.run()).totals.map((w) => w.counts)).toEqual([44, 748, 44])
+  expect((await plan.run()).totals.map((w) => w.counts)).toEqual([44, 44, 748, 44])
 })

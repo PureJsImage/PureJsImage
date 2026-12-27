@@ -9,7 +9,7 @@ import { companionSet } from '../inspect/source.ts'
 import { spectralNote } from '../scientific/spectral-notes.ts'
 import type { Known } from './cite.ts'
 import { identify, type OpenedFile } from './host.ts'
-import { byName, exact } from './measurement.ts'
+import { byName, exactWindows } from './measurement.ts'
 import { madeBy } from './page.ts'
 import type {
   Citation,
@@ -107,14 +107,7 @@ async function evidence(
     const { selection } = prepared.specification
     if (selection.kind !== 'spectral') throw invalidInput('Choose a spectral map.')
     const warning = spectralNote(prepared.dataset.descriptor, selection.selectedIndices)
-    const { centers } = selection
-    const windows = {
-      ...request,
-      peakA: exact(request.peakA, centers),
-      backgroundA: exact(request.backgroundA, centers),
-      peakB: exact(request.peakB, centers),
-      backgroundB: exact(request.backgroundB, centers),
-    }
+    const windows = exactWindows(request, selection)
     const dataset = initial.inspection.datasets.findIndex((d) => d.id === request.datasetId)
     function citation(place: RatioPlace, legacy = false): Citation {
       // Earlier citations contain only the reason, without a channel or a rejection rule.
