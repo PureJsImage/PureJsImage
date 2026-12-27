@@ -36,7 +36,9 @@ it.each(['over 45', '45 to 50', 'minus 45', '45 27'])(
       ['look', undefined],
     ])
     expect(lines[0]?.notes.join(' ')).toContain(text)
-    expect(await first(file)).toMatchObject({ sure: false })
+    // The table gives the words of the cell and claims no number.
+    const value = await first(file)
+    expect([value?.text, value?.number]).toEqual([text, undefined])
   },
 )
 

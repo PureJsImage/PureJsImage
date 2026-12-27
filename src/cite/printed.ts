@@ -85,9 +85,13 @@ function withoutBracket(text: string, words: readonly Word[], first: number | un
   return /[([][^)\]]*$/u.test(before) ? text.replace(/[)\]][.,;:]*$/u, '') : text
 }
 
-/** A number, a space and a word. The name of a month makes it a date. */
-export const withWord =
+/** A number, a space and a word. A month makes it a date, and one small letter can be a footnote. */
+const counted =
   /^([-+\u2212]?)([\d.,]*\d) (?!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\p{L}[\p{L}/²³]{0,7})$/iu
+export function withWord(text: string) {
+  const parts = counted.exec(text)
+  return parts && !/^\p{Ll}$/u.test(parts[3] ?? '') ? parts : undefined
+}
 
 const footnote =
   /^[-+−]?(?:\d[.,\d]*)(?:\s*[a-zA-Z%µμ]+)?\s*([*†‡]+|[a-z]\)|\(\d+\)|\[\d+\]|[¹²³⁰⁴-⁹]+)$/u
@@ -143,9 +147,9 @@ export function printed(
   }
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
-    if (isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
+    if (longer && isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
     // Tables can infer an unfamiliar unit when it occurs in several cells.
-    const word = facts && withWord.exec(text)?.[3]
+    const word = facts && withWord(text)?.[3]
     if (word) {
       const { why } = unitOf(text, word, facts)
       if (why) return { why: start + why }

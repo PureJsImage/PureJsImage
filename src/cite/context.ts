@@ -179,9 +179,7 @@ export class Surroundings {
           .join(' '),
         table: false,
         // A comma can separate list items. Words on the same line can qualify a number.
-        ...(cell && isQualified(cell)
-          ? { number: { cell, headings: [], titles: [], columns: [] } }
-          : {}),
+        ...(cell && isQualified(cell) ? { number: { cell, headings: [], titles: [] } } : {}),
       }
     }
     const { row, label, headings, title, context, corner } = table

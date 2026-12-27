@@ -111,10 +111,12 @@ export function unitsIn(text: string) {
     if (isUnit(unit) || /^Δ[°℃℉]/u.test(unit)) found.add(unit)
   }
   // "(min)" can say that these are the minimum values, and "(A or B)" names two things.
+  // A raised 3 can stand somewhere else for "(ft /s)".
   for (const [, word = '', after = ''] of text.matchAll(
     /[([]\s*(?:in\s+)?([^\s()[\],;:]+)\s*(.?)/giu,
   ))
-    if (word !== 'min' && (word.length > 1 || /^[)\],;]?$/u.test(after))) add(word)
+    if (word !== 'min' && (word.length > 1 ? !/[\d/]/u.test(after) : /^[)\],;]?$/u.test(after)))
+      add(word)
   for (const [, word = ''] of text.matchAll(/\b(?:in|units?\s*[:=])\s*([^\s()[\],;:]+)/giu))
     add(word)
   const [, sign, last = ''] = /(,|\s\/|)\s*(\S+)\s*$/u.exec(text) ?? []
@@ -138,8 +140,6 @@ export function unitOf(text: string, inline: string | undefined, facts?: NumberC
         : `${quoted(name)} says that this is only a part of the value.`
     else if (hasDivisor(name)) issue = `Check the divisor in ${place} before using ${cell}.`
   }
-  for (const name of facts.columns)
-    sources.push({ unit: name, place: `the unit column ${quoted(name)}` })
   for (const name of facts.headings) {
     const place = `the heading ${quoted(name)}`
     for (const unit of unitsIn(name)) sources.push({ unit, place })
@@ -149,11 +149,15 @@ export function unitOf(text: string, inline: string | undefined, facts?: NumberC
     if (last && sources.some(({ unit }) => stepsBetween(unit, last)))
       sources.push({ unit: last, place })
   }
+  // These can be about other columns. They count when they have the same unit with another prefix.
+  const compare = (unit: string | undefined, place: string) => {
+    if (unit && sources.some((one) => stepsBetween(one.unit, unit))) sources.push({ unit, place })
+  }
+  if (facts.column) compare(facts.column, `the unit column ${quoted(facts.column)}`)
   for (const name of facts.titles) {
     const place = `the title or line above the table ${quoted(name)}`
-    // Other columns can have the unit of a title. It counts when it is the same unit with another prefix.
-    for (const unit of unitsIn(name))
-      if (sources.some((one) => stepsBetween(one.unit, unit))) sources.push({ unit, place })
+    const [unit, ...others] = unitsIn(name)
+    if (!others.length) compare(unit, place)
     doubt(name, place)
   }
   return issue ? { why: issue } : commonUnit(sources)

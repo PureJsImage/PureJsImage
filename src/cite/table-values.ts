@@ -260,7 +260,7 @@ export function withOwnUnits(
 ): readonly TableValue[] {
   const wordOf = ({ number, text, notes }: TableValue) =>
     number === undefined && !strikeNote(notes) && !notes.some(isNoNumber)
-      ? withWord.exec(text)
+      ? withWord(text)
       : undefined
   const words = values.map(wordOf)
   const counts = Map.groupBy(
