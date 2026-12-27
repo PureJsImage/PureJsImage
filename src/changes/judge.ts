@@ -87,9 +87,6 @@ export async function comparePictures(old: View, next: View): Promise<Judgement>
   }
 }
 
-/** Both pictures show the same shapes here, so that this small difference comes from compression. */
-const isTrace = ({ peak, unlike, color }: Place) => !color && unlike < 0.2 && peak < 3.2
-
 export function judge(old: View, next: View, lined: Lined): Judgement {
   const { grid, source, oldGrid, alike, known: found, on, exact } = lined
   if (!on)
@@ -241,7 +238,8 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       verdict: 'edited',
       reason: `The whole picture is much ${brighter > 0 ? 'brighter' : 'darker'}.`,
     }
-  const weak = places.every(isTrace) ? [] : listed(5, doubtful)
+  // A changed letter of 4 by 6 pixels differs as much as a trace of compression, so neither is sure.
+  const weak = listed(5, doubtful)
   if (weak.length)
     return {
       ...known,
