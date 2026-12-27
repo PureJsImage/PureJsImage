@@ -18,6 +18,9 @@ export interface Heads {
 /** A heading with more words than that is a text in a row. */
 const mostHeading = 14
 
+/** More rows beside a high cell are rows of the table. */
+const mostDeep = 3
+
 /** The whole answer to a question. The heading of a column asks it. */
 const answer = /^(?:yes|no|pass(?:ed)?|fail(?:ed)?|[✓✔✗✘☐☑☒])$/iu
 
@@ -83,7 +86,15 @@ export function headsOf(
       even >= (isBolder(box) ? 0.5 : 1) * steps.length
     )
   }
-  if (isCounted(top)) return { ...none, boxes: [top] }
+  if (isCounted(top)) {
+    // "CH | 1 | 2" can come again below as "CH | 36 | 38", over rows of its own.
+    const nameOf = (box: Box) => textOf(rowOf(grid, box)[0])
+    const isAgain = (box: Box) => nameOf(box) === nameOf(top)
+    if (isAgain(own)) return none
+    return column.slice(0, -1).some(isAgain)
+      ? { ...none, missing: true }
+      : { ...none, boxes: [top] }
+  }
   /** Words such as "About 1500 sheets" have more ink than the numbers below them. */
   const isPhrase = (box: Box) => {
     const cell = grid.cell(box)
@@ -205,11 +216,14 @@ function depthOf(grid: Grid, top: Box, columns: readonly Box[]) {
   const [first] = columns
   const ends = others.map(({ bottom }) => bottom)
   const least = Math.min(...ends)
+  const lower = grid.walk(top, 'down', (top.left + top.right) / 2)
   const isTall =
     first !== top &&
     ends.length > 0 &&
     least > top.bottom + grid.near &&
     Math.max(...ends) - least <= grid.near &&
+    // "Dimensions" beside ten rows of numbers names these rows.
+    lower.filter(({ bottom }) => bottom <= least + grid.near).length < mostDeep &&
     others.every((box) => grid.cell(box) && !grid.cell(box)?.value)
   return isTall ? least + grid.near : 0
 }

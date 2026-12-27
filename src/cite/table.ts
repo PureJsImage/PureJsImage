@@ -118,7 +118,10 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   const [name] = table.label
   // "4 = 0100" has the name of its value in the same cell.
   const sign = own?.words.findIndex(({ text }) => text === '=') ?? -1
-  if (own && sign > 0 && (own.words[sign]?.x ?? Infinity) < place.x)
+  // "n = 49 | n = 15" says the same in each column, and names no value.
+  const starts = own && sign > 0 ? `${cellOf(own.words.slice(0, sign)).text} =` : ''
+  const isSame = table.row.some((cell) => cell !== own && starts && cell.text.startsWith(starts))
+  if (own && sign > 0 && !isSame && (own.words[sign]?.x ?? Infinity) < place.x)
     return { ...table, label: [cellOf(own.words.slice(0, sign))], doubts: [], list: true }
   // A row of "2412 MHz | 5180 MHz" has values only.
   const unit = ({ text }: Cell) => /^[\d.,]+ ?(\p{L}+)$/u.exec(text)?.[1]

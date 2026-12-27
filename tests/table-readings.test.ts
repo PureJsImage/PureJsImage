@@ -569,3 +569,58 @@ describe('two tables close below each other', () => {
     expect(all.find((row) => row.startsWith('Radiated'))).toContain('Class B')
   })
 })
+
+describe('names of values', () => {
+  const named = async (file: Uint8Array, find: string) =>
+    (await cite(file, { find, maxTokens: 64 })).reason
+
+  it('come from the high cell beside many rows, and not from its first rows', async () => {
+    const sizes = [
+      'A : 36.5 x 46.6',
+      'B : 68.3 x 33.9',
+      'C : 80.8 x 41',
+      'D : 81.0 x 39.5',
+      'E : 97.1',
+    ]
+    const lines = [line(72, 700, 420, 700), line(72, 600, 420, 600), line(72, 560, 420, 560)]
+    for (const at of [680, 660, 640, 620, 580]) lines.push(line(200, at, 420, at))
+    for (const at of [72, 200, 420]) lines.push(line(at, 560, at, 700))
+    const file = sheet(
+      [
+        ['Size (mm)', 90, 646],
+        ['Weight', 90, 576],
+        ...sizes.map((text, i): Written => [text, 206, 686 - 20 * i]),
+        ['A : 17.3g', 206, 586],
+        ['B : 28.0g', 206, 566],
+      ],
+      lines.join(' '),
+    )
+    const [table] = await read(file)
+    expect(rowsOf(table)?.filter((row) => row.startsWith('Size'))).toHaveLength(5)
+    for (const find of ['46.6', '39.5', '97.1'])
+      expect(await named(file, find)).toBe(`"${find}" stands on page 1 in the row "Size (mm)".`)
+  })
+
+  it('come from the row and the heading, where "n =" stands in each column', async () => {
+    const file = one(
+      ['Season', 'Spring', 'Summer', 'Fall'],
+      ['Mean', '4.71', '4.58', '4.53'],
+      ['Responses, n', 'n = 59', 'n = 48', 'n = 15'],
+    )
+    expect(await named(file, '59')).toContain('in the row "Responses, n" under "Spring"')
+  })
+
+  it('come from no first row above a row of headings that comes again', async () => {
+    const file = one(
+      ['CH', '1', '2', '3'],
+      ['Frequency', '2412', '2417', '2422'],
+      ['CH', '36', '38', '40'],
+      ['Frequency', '5180', '5190', '5200'],
+    )
+    expect(await named(file, '2417')).toContain('in the row "Frequency" under "2"')
+    expect(await named(file, '38')).toBe('"38" stands on page 1 in the row "CH".')
+    const below = await cite(file, { find: '5190', maxTokens: 64 })
+    expect(below.reason).not.toContain('under')
+    expect(JSON.stringify(below)).toContain('no heading was found')
+  })
+})
