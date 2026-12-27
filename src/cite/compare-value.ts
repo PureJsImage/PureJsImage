@@ -27,7 +27,7 @@ const shown = (value: Leaf | undefined) =>
   value === undefined ? 'missing' : typeof value === 'string' ? quoted(value) : `${value}`
 
 /** These say how the number was made. When only they differ, the number itself can be right. */
-const isSource = (path: string) => /^(?:request|files)\.|sha256$/u.test(path)
+const isSource = (path: string) => /^(?:request|files)\./u.test(path) || path.endsWith('sha256')
 
 /** What the citation says about its number and the file does not. */
 export function compareValues(then: CitedValue, now: CitedValue) {
@@ -37,7 +37,7 @@ export function compareValues(then: CitedValue, now: CitedValue) {
       !isSame(before.get(path), after.get(path), path === 'value' && calculated.has(now.kind)),
   )
   const text = (path: string) =>
-    /sha256$/u.test(path) && before.has(path)
+    path.endsWith('sha256') && before.has(path)
       ? `${quoted(path)} is another hash than this check finds.`
       : `${quoted(path)} is ${shown(before.get(path))} in the citation, and this file gives ${after.has(path) ? shown(after.get(path)) : 'none'}.`
   // A citation without its unit says less than the file, and nothing wrong.

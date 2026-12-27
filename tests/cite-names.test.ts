@@ -440,6 +440,14 @@ describe('lists', () => {
     expect(await named(sheet(contents), '26')).toEqual(sure(['4.', 'Problems'], []))
   })
 
+  it('reads a long row of zeros in a made file as fast as other words', async () => {
+    const zeros = `A.${'0'.repeat(60)}x`
+    const words = contents.map(
+      ([text, x, y]): Written => (text === '2.2' ? [zeros, x, y, 1] : [text, x, y]),
+    )
+    expect((await named(sheet(words), '26')).row).toContain('Problems')
+  }, 10_000)
+
   it('gives both lines of an entry', async () => {
     const { row, headings } = await named(sheet(contents), '11')
     expect(row.join(' ')).toBe(

@@ -207,7 +207,7 @@ describe('purejsimage cite with a number', () => {
     const cli = resolve('src/analysis/measurements/cli.ts')
     await writeFile(at('raman.wdf'), await readFile(map))
     await writeFile(at('bright.json'), '{"version":1,"steps":[{"statistics":{}}]}')
-    const args = ['--at', 'shift=1', '--measure', 'bright.json', '--column', 'count']
+    const args = ['--at', 'shift=1', '--measure', './bright.json', '--column', 'count']
     const { stdout, stderr } = spawnSync(process.execPath, [cli, 'cite', 'raman.wdf', ...args], {
       cwd: folder,
       encoding: 'utf8',

@@ -21,7 +21,8 @@ interface Entry extends Area {
 const around = 14
 const fewest = 5
 const isPage = (text: string) => /^\d{1,4}(?:[-–]\d{1,4})?,?$/u.test(text)
-const isNumber = ({ text }: Cell) => /^(?:\d+(?:\.\d+)+\.?|\d+\.|[A-Z]\.(?:\d+\.?)*)$/u.test(text)
+const isNumber = ({ text }: Cell) =>
+  /^(?:\d+(?:\.\d+)+\.?|\d+\.|[A-Z]\.(?:\d+(?:\.\d+)*\.?)?)$/u.test(text)
 const hasLetters = (text: string) => /\p{L}/u.test(text)
 const pageOf = ({ pages }: Entry) => Number.parseInt(pages[0]?.text ?? '', 10)
 

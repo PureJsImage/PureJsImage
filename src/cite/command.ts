@@ -77,7 +77,10 @@ function stemOf(file: string, values: Values) {
   const stem = file.replace(/\.[a-z0-9]{1,8}$/iu, '').replace(/[^\p{L}\p{N}._-]+/gu, '-')
   const { page, dataset, at = [], channel, frame, component, find, near, region } = values
   const { point, measure, object, column, row = [], heading = [] } = values
-  const [recipe = ''] = /[^\\/]*$/u.exec(measure?.replace(/\.json$/iu, '') ?? '') ?? []
+  const recipe = measure
+    ?.replace(/\.json$/iu, '')
+    .split(/[\\/]/u)
+    .at(-1)
   return [
     stem.slice(0, 100) || 'image',
     'cite',

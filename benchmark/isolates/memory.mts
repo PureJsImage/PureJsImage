@@ -76,8 +76,9 @@ export async function inspect(port: number, name: string) {
     const message: unknown = JSON.parse(data)
     assert(record(message))
     if (typeof message.id === 'number') {
-      pending.get(message.id)?.(message.result)
+      const resolve = pending.get(message.id)
       pending.delete(message.id)
+      if (typeof resolve === 'function') resolve(message.result)
     } else if (message.method === 'Debugger.paused') {
       await sample()
       await send('Debugger.resume')

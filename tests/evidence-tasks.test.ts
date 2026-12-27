@@ -153,6 +153,14 @@ describe('measured data', () => {
     await picture(12, 9)(join(root, 'files'))
     const linked = (folder: string) => symlinkSync(join(root, 'files/a.png'), join(folder, 'a.png'))
     expect(await verdict(truth, answer(), linked)).toBe('no-evidence')
+    const folder = join(root, 'linked')
+    mkdirSync(folder)
+    writeFileSync(join(root, 'answer.json'), JSON.stringify(answer()))
+    symlinkSync(join(root, 'answer.json'), join(folder, 'answer.json'))
+    expect(await grade(truth, join(root, 'files'), folder)).toMatchObject({
+      verdict: 'unreadable',
+      reason: 'answer.json is missing',
+    })
   })
 })
 

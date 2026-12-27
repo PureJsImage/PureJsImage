@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Answer, type GivenValue, parseAnswer, Unreadable } from './answer.ts'
 import { type Match, showsPlace, showsSamples, sizeOf } from './compare.ts'
-import { checkSpectrum, insideFolder, places } from './csv.ts'
+import { checkSpectrum, insideFolder, places, textOf } from './csv.ts'
 import {
   type Box,
   type DataPlace,
@@ -81,11 +81,9 @@ export async function grade(
   const changedDigits: string[] = []
   let ratios: Map<string, number> | undefined
   try {
-    const path = join(folder, 'answer.json')
-    const info = lstatSync(path, { throwIfNoEntry: false })
-    if (!info?.isFile()) throw new Unreadable('there is no answer.json')
-    if (info.size > 4_000_000) throw new Unreadable('answer.json is larger than 4 MB')
-    answer = parseAnswer(readFileSync(path, 'utf8'))
+    const file = textOf(join(folder, 'answer.json'))
+    if ('problem' in file) throw new Unreadable(`answer.json is ${file.problem}`)
+    answer = parseAnswer(file.text)
     refuseRepeats(answer)
     if (truth.ratios) {
       ratios = places(folder, answer.answer, truth.ratios)
@@ -409,9 +407,9 @@ function checkTable(
   folder: string,
 ) {
   const path = name === undefined ? undefined : insideFolder(folder, name)
-  const info = path === undefined ? undefined : statSync(path, { throwIfNoEntry: false })
-  if (path === undefined || !info?.isFile() || info.size > 4_000_000) return 'the table is missing'
-  const rows = readFileSync(path, 'utf8')
+  const file = path === undefined ? { problem: 'missing' } : textOf(path)
+  if ('problem' in file) return `the table is ${file.problem}`
+  const rows = file.text
     .split(/\r?\n/)
     .map((line) => line.split(/[,;\t]/).map((cell) => (cell.trim() ? Number(cell) : Number.NaN)))
     .filter((row) => row.length >= 2 && row.every(Number.isFinite))

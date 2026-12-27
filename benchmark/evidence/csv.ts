@@ -1,7 +1,28 @@
-import { lstatSync, readFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs'
 import { isAbsolute, join, normalize } from 'node:path'
 import { Unreadable } from './answer.ts'
 import type { Grid } from './truth.ts'
+
+/**
+ * The text of a plain file of up to 4 MB. The checks and the read use one open file, so it cannot
+ * change in between. A link or a pipe is not opened.
+ */
+export function textOf(path: string): { readonly text: string } | { readonly problem: string } {
+  let file: number
+  try {
+    file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  } catch {
+    return { problem: 'missing' }
+  }
+  try {
+    const info = fstatSync(file)
+    if (!info.isFile()) return { problem: 'missing' }
+    if (info.size > 4_000_000) return { problem: 'larger than 4 MB' }
+    return { text: readFileSync(file, 'utf8') }
+  } finally {
+    closeSync(file)
+  }
+}
 
 export function insideFolder(folder: string, name: string) {
   const path = normalize(name)
@@ -20,12 +41,9 @@ export function insideFolder(folder: string, name: string) {
 
 function rows(folder: string, name: string, header: string, max: number) {
   const path = insideFolder(folder, name)
-  const info = path ? lstatSync(path) : undefined
-  if (!path || !info?.isFile() || info.size > 4_000_000)
-    throw new Unreadable(`Missing or oversized table ${name}`)
-  const lines = readFileSync(path, 'utf8')
-    .trim()
-    .split(/\r?\n/, max + 2)
+  const file = path ? textOf(path) : { problem: 'missing' }
+  if ('problem' in file) throw new Unreadable(`The table ${name} is ${file.problem}`)
+  const lines = file.text.trim().split(/\r?\n/, max + 2)
   const cells = (line: string) => line.split(',', 4).map((v) => v.trim().replace(/^"(.*)"$/, '$1'))
   if (cells(lines.shift() ?? '').join(',') !== header || lines.length > max)
     throw new Unreadable(`Expected ${header} and up to ${max} rows in ${name}`)
