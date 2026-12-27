@@ -206,8 +206,10 @@ One attempt says little about chance, and the transcripts say a lot about the re
 - `text` showed `6.16 5.44` and did not say that a line runs through `6.16`. `cite` knows that.
 - The header of each page became a heading of the table in the parts list, so every page got columns of its own. The headings stand only on
   the first page of a section, and the next pages did not get them.
-- In `mixed-folder` both groups used Tesseract. One caption under a micrograph was not read, and only the agent with common tools looked at the picture.
-- The map took one command and was faster than with common tools.
+- In `mixed-folder` both groups used Tesseract. One caption under a micrograph was not read, and only the agent with common tools looked at all micrographs in one sheet.
+- In `big-map` the agent did not use our ratio command. It read the source of our WDF reader to learn the format, and calculated in
+  Python. The command would have found 728 places instead of 726, because it checks only the channels in the four windows. The task rejects a place when any
+  channel of its spectrum is saturated or missing. It also could not list the highest ratios first.
 
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
