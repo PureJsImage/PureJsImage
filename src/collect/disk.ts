@@ -95,6 +95,7 @@ export interface Done {
   readonly file: string
   readonly bytes?: number
   readonly sha256?: string
+  readonly companions?: readonly { readonly name: string; readonly sha256: string }[]
   readonly skipped?: SkippedInput['reason']
   readonly lines: readonly SavedLine[]
 }
@@ -110,7 +111,7 @@ export interface Head {
 }
 
 export const hashOf = (text: string | Uint8Array) => createHash('sha256').update(text).digest('hex')
-export const keyOf = (job: CheckedJob['job']) => hashOf(JSON.stringify([madeBy, job]))
+export const keyOf = (job: CheckedJob['job']) => hashOf(JSON.stringify([madeBy, job, 'companions']))
 
 const states: readonly State[] = ['yes', 'look', 'unclear', 'no', 'failed']
 const isLine = (value: unknown): value is SavedLine =>
@@ -142,6 +143,12 @@ const isDone = (value: unknown): value is Done =>
   isRecord(value) &&
   typeof value.job === 'string' &&
   isInside(value.file) &&
+  (value.companions === undefined ||
+    (Array.isArray(value.companions) &&
+      value.companions.length <= 8192 &&
+      value.companions.every(
+        (one: unknown) => isRecord(one) && isInside(one.name) && typeof one.sha256 === 'string',
+      ))) &&
   Array.isArray(value.lines) &&
   value.lines.length > 0 &&
   value.lines.every((line) => isLine(line) && line.file === value.file)

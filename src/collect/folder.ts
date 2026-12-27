@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdir, open } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { quoted } from '../cite/choose.ts'
 import { openPaper } from '../cite/cite.ts'
@@ -11,8 +11,10 @@ import type { ReopenedCitation } from '../cite/types.ts'
 import { lock } from '../copies/lock.ts'
 import { invalidInput } from '../errors.ts'
 import { compareNames, type SkippedInput } from '../inspect/collection.ts'
+import { pathResolver } from '../inspect/node-input.ts'
+import { FileSource } from '../node-source.ts'
 import { nodeInput } from '../view/node.ts'
-import { Folder, hashOf, keyOf, type SavedLine, sourcesOf } from './disk.ts'
+import { type Done, Folder, hashOf, keyOf, type SavedLine, sourcesOf } from './disk.ts'
 import { answersOf, reasonOf } from './file.ts'
 import type { CheckedJob } from './job.ts'
 import {
@@ -72,15 +74,41 @@ const hashFile = async (path: string, signal: AbortSignal | undefined) => {
   }
 }
 
+/** Saved names are untrusted. Use the same checks for paths and links as the reader. */
+async function companionHash(path: string, name: string, signal?: AbortSignal) {
+  const resolver = pathResolver(dirname(path), basename(path))
+  const file = await resolver.resolve({ kind: 'relative-name', name }, signal ? { signal } : {})
+  if (!(file?.source instanceof FileSource)) return
+  return hashFile(file.source.path, signal)
+}
+
+async function unchanged(path: string, done: Done, signal?: AbortSignal) {
+  if (!done.sha256 || done.sha256 !== (await hashFile(path, signal))) return false
+  for (const { name, sha256 } of done.companions ?? [])
+    if (sha256 !== (await companionHash(path, name, signal))) return false
+  return true
+}
+
 /** Write the citations and pictures of a file, and then the record that it is finished. */
-async function saveFile(folder: Folder, job: string, { file, lines, ...facts }: FileAnswers) {
+async function saveFile(
+  folder: Folder,
+  job: string,
+  { file, lines, ...facts }: FileAnswers,
+  companions: Done['companions'],
+) {
   const counts = new Map<string, number>()
   const saved: SavedLine[] = []
   for (const line of lines) {
     const { citations, picture, ...rest } = line
     saved.push({ ...rest, ...(await saveEvidence(folder, line, counts)) })
   }
-  await folder.finish({ job, file, ...facts, lines: saved })
+  await folder.finish({
+    job,
+    file,
+    ...facts,
+    ...(companions?.length ? { companions } : {}),
+    lines: saved,
+  })
 }
 
 async function saveEvidence(
@@ -211,16 +239,27 @@ export async function collectFolder(
         before?.job === key &&
         // What failed can work with more time or another right to read.
         before.lines.every(({ state }) => state !== 'failed') &&
-        before.sha256 !== undefined &&
-        before.sha256 === (await hashFile(path, signal).catch(() => undefined))
+        (await unchanged(path, before, signal).catch(() => false))
       if (isDone) kept++
       else {
         await folder.forget(name)
         const start = performance.now()
-        const answers = await answersOf({ name, host: nodeInput(path) }, checked, options)
+        const beside = new Set<string>()
+        const answers = await answersOf(
+          { name, host: nodeInput(path), companions: beside },
+          checked,
+          options,
+        )
+        const companions = []
+        for (const name of [...beside].sort()) {
+          throwIfAborted(signal)
+          // An unreadable companion must never allow reuse.
+          const sha256 = await companionHash(path, name, signal).catch(() => undefined)
+          companions.push({ name, sha256: sha256 ?? '' })
+        }
         // A broken PDF can fail before it has an identity. Its bytes still count.
         const sha256 = answers.sha256 ?? (await hashFile(path, signal).catch(() => undefined))
-        await saveFile(folder, key, sha256 ? { ...answers, sha256 } : answers)
+        await saveFile(folder, key, sha256 ? { ...answers, sha256 } : answers, companions)
         const seconds = Math.round(performance.now() - start) / 1000
         if (seconds > (slowest?.seconds ?? -1)) slowest = { file: name, seconds }
       }
@@ -368,11 +407,7 @@ export async function checkFolder(
       else if (done.skipped !== missing.get(name) || done.job !== job) changed.push(name)
       continue
     }
-    if (
-      done.job !== job ||
-      !done.sha256 ||
-      done.sha256 !== (await hashFile(path, signal).catch(() => undefined))
-    )
+    if (done.job !== job || !(await unchanged(path, done, signal).catch(() => false)))
       changed.push(name)
     const places = done.lines.flatMap(({ saved }) => saved ?? [])
     if (places.length)

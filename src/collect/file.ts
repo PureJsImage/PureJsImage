@@ -18,6 +18,7 @@ export interface Entry {
   /** Its name in the folder. */
   readonly name: string
   readonly host: Host
+  readonly companions?: Set<string>
 }
 
 const defaultSeconds = 300
@@ -613,7 +614,7 @@ const failed = (note: string): Draft => ({ state: 'failed', notes: [note], citat
 
 /** Ask all questions of a job about one file, which is opened once. */
 export async function answersOf(
-  { name, host }: Entry,
+  { name, host, companions }: Entry,
   job: CheckedJob,
   { limits, fonts, signal: outer, maxSeconds = defaultSeconds }: CollectOptions,
 ): Promise<FileAnswers> {
@@ -675,6 +676,7 @@ export async function answersOf(
     }
   } finally {
     opened.known.paper?.close()
+    if (companions) for (const name of opened.file.beside) companions.add(name)
   }
   if (isEmpty)
     return whole(
