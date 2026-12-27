@@ -1,0 +1,19 @@
+src/node-runtime.ts
+  s_733fa708a09790::t_2fdcae0b04b6f0 9,21-25,116,246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fcfaa3e36d4ec5a0d9be1f93d6eb722423ee3794",
+  "prompts": {},
+  "sessions": {
+    "s_733fa708a09790": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-766d-7323-a643-2050b0053bd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
