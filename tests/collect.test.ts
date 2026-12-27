@@ -7,6 +7,7 @@ import { moved, stepsBetween } from '../src/collect/units.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { browserInput } from '../src/view/browser-input.ts'
 import { drawn, line, sheet, sheets, type Written } from './helpers/cite.ts'
+import { npyFile, npyPlane } from './helpers/engine-job.ts'
 
 const page = (rows: readonly (readonly string[])[], more: readonly Written[] = [], mark = '') => {
   const table = drawn([72, 172, 272, 372, 472], 700, rows)
@@ -134,7 +135,7 @@ describe('one file', () => {
       ['look', 2.5, undefined],
       ['look', 2.5, undefined],
       ['look', 0.812, undefined],
-      ['yes', 0.51, undefined],
+      ['look', 0.51, undefined],
       ['look', '2,50', undefined],
     ])
     expect(lines[1]?.notes).toEqual([
@@ -510,4 +511,63 @@ describe('each row', () => {
     const near = { power: { ...values.power, near: '115 V' } }
     expect(short(await ask(file, near), 'value', 'state')).toEqual([[2.5, 'yes']])
   })
+})
+
+it('matches limits by name when two tables put their rows in different orders', async () => {
+  const first = drawn([40, 110, 180], 700, [
+    ['Fan', 'Power (W)'],
+    ['Alpha', '45'],
+    ['Beta', '26'],
+  ])
+  const second = drawn([300, 380, 460], 700, [
+    ['Fan', 'Limit (W)'],
+    ['Beta', '20'],
+    ['Alpha', '30'],
+  ])
+  const values = {
+    power: { each: 'Fan', heading: 'Power', unit: 'W', max: 'cap' },
+    cap: { each: 'Fan', heading: 'Limit', unit: 'W' },
+  }
+  const { lines } = await ask(
+    sheet([...first.words, ...second.words], first.lines + ' ' + second.lines),
+    values,
+  )
+  expect(lines.slice(0, 2)).toMatchObject([
+    { item: 'Alpha', max: 30 },
+    { item: 'Beta', max: 20 },
+  ])
+  const twice = await ask(sheets([first, second, second]), values)
+  expect(twice.lines[0]?.state).toBe('look')
+  expect(twice.lines[0]?.within).toBeUndefined()
+})
+
+it('compares exact integer samples and extrema above 2^53', async () => {
+  const data = npyFile(3, new BigInt64Array([9007199254740993n, 9007199254740992n, 0n]))
+  const sample = { ...npyPlane, unit: '1' }
+  const { lines } = await ask(data, {
+    p: { ...sample, point: { x: 0, y: 0 }, max: 'cap' },
+    cap: { ...sample, point: { x: 1, y: 0 } },
+    top: { ...sample, measure: 'maximum', max: 'cap' },
+  })
+  expect(lines.map((l) => l.within)).toEqual(['no', undefined, 'no'])
+})
+
+it.each([
+  ['1e300 TW', '1e312'],
+  ['1e-320 pW', '1e-332'],
+])('keeps %s as decimal text when watts are out of range', async (text, exact) => {
+  const { lines } = await ask(
+    page([
+      ['Fan', 'Power', 'Limit'],
+      ['Alpha', text, '0 W'],
+      ['Beta', '0.1 mW', '0.0001 W'],
+    ]),
+    {
+      p: { each: 'Fan', heading: 'Power', unit: 'W', max: 'cap' },
+      cap: { each: 'Fan', heading: 'Limit', unit: 'W' },
+    },
+  )
+  expect(lines[0]).toMatchObject({ state: 'look', value: exact })
+  expect(lines[0]?.within).toBeUndefined()
+  expect(lines[1]).toMatchObject({ value: 0.0001, within: 'yes' })
 })
