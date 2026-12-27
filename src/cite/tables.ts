@@ -5,7 +5,7 @@ import { checkKeys } from '../input-keys.ts'
 import type { PdfPages } from '../pdf-pages/index.ts'
 import { openedBytes } from '../pdf-pages/opened.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
-import { askedOf, wordsOn } from './ask.ts'
+import { askedOf } from './ask.ts'
 import { bottomOf, middleX, shared, spanOf } from './boxes.ts'
 import type { Carried, Rest } from './carried.ts'
 import type { Cell } from './cells.ts'
@@ -21,7 +21,7 @@ import {
 } from './decimal-mark.ts'
 import { type Asked, compared, isFit } from './fits.ts'
 import { type Host, openFile } from './host.ts'
-import { aloneIn, besideOf } from './name-search.ts'
+import { aloneIn, besideOf, earlierStart } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
 import { Paper, unionOf, type Word } from './paper.ts'
@@ -31,7 +31,7 @@ import { notRunning, type Running, RunningLines } from './running.ts'
 import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
 import type { Model, Row, Value } from './table-model.ts'
-import { type GoesOn, goOn, withOpenTop } from './table-pages.ts'
+import { type GoesOn, goOn, type More, withOpenTop } from './table-pages.ts'
 import { carriedInto, carriedOf, lowestOf, partsOf, readersOf, sidesOf } from './table-sides.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
 import { type CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
@@ -204,20 +204,20 @@ export async function tablesOf(
       paper.forget(number)
       continue
     }
-    const known = carried?.page === number - 1 ? carried : undefined
-    if (asked) {
-      // A table can only have the names when the page has their words.
-      const has = wordsOn(text.words.map((word) => ({ ...word, turn: 0 })))
-      if ((asked.row.length && !has(asked.row)) || (asked.heading.length && !has(asked.heading))) {
-        paper.forget(number)
-        continue
+    // A name can stand on an earlier page. Filter rows only after joining the tables.
+    if (asked && page !== undefined && page > 1) {
+      const start = await earlierStart(paper, page, asked, signal)
+      for (let i = start ?? page; i < page; i++) {
+        throwIfAborted(signal)
+        carried = (await readPage(paper, i, await running.on(i), carried)).carried
+        paper.forget(i)
       }
     }
+    const known = carried?.page === number - 1 ? carried : undefined
     const lines = await running.on(number)
     if (!known) ends = undefined
     const before =
-      known ??
-      (page === undefined && !asked ? undefined : await carriedInto(paper, running, number))
+      known ?? (page === undefined || asked ? undefined : await carriedInto(paper, running, number))
     const read = await readPage(paper, number, lines, before, asked, left, wanted)
     carried = read.carried
     if (ends && read.goesOn) {
@@ -360,15 +360,17 @@ function closest(found: readonly Fitted[], asked: Asked) {
   }
 }
 
-async function readPage(
+export async function readPage(
   paper: Paper,
   page: number,
   running: Running,
   before: Carried | undefined,
-  asked: Asked | undefined,
-  most: number,
-  wanted: Wanted | undefined,
+  asked?: Asked,
+  /** Omit to follow the table without reading its values. */
+  most?: number,
+  wanted?: Wanted,
 ) {
+  let continuation: { more: More; scale: number } | undefined
   const { grid, text, turns, sideOf } = await sidesOf(paper, page, running)
   const tables: Fitted[] = []
   let [cells, any, stopped] = [0, false, false]
@@ -395,6 +397,8 @@ async function readPage(
       mostOwn = own.length
       carried = carriedOf(read, parts, before, readerFor)
     }
+    if (more) continuation = { more, scale: read.scale }
+    if (most === undefined) continue
     for (const [i, part] of parts.entries()) {
       const { kind, look } = part
       const reader = readerFor(part)
@@ -457,7 +461,7 @@ async function readPage(
     if (stopped) break
   }
   const dense = [...turns.values()].some(({ length }) => length > mostWords)
-  return { tables, cells, any, stopped, dense, carried, ends, goesOn, cut }
+  return { tables, cells, any, stopped, dense, carried, ends, goesOn, cut, continuation }
 }
 
 const perhaps = ({ page }: GoesOn) =>
@@ -634,7 +638,8 @@ function fitting(look: Look, rows: readonly Row[], asked: Asked): Fitting {
     let level = 0
     const values = row.values.flatMap((value): Value[] => {
       const { cell, table } = value
-      const fits = compared(asked, table, besideOf(cells, alone, cell, table))
+      const names = row.group ? { ...table, context: row.group } : table
+      const fits = compared(asked, names, besideOf(cells, alone, cell, names))
       if (!isFit(fits.row) || !isFit(fits.heading)) return []
       const own = Math.min(fits.row?.level ?? 3, fits.heading?.level ?? 3)
       level = Math.max(level, own)

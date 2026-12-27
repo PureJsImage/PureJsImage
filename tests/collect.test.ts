@@ -342,6 +342,7 @@ describe('each row', () => {
     ).toEqual([
       ['F-1 > North', 'yes'],
       ['F-2 > South', 'yes'],
+      ['F-3 > East', 'look'],
       ['F-4 > West', 'unclear'],
     ])
     expect(lines.find(({ name }) => name === 'wrong')?.notes).toContain(

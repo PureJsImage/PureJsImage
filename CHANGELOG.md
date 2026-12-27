@@ -116,6 +116,8 @@ All notable changes to PureJsImage are documented in this file.
   soft mask that is set around it. Both were applied before.
 - PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
   U+FFFF. A dash in `8–10` was left out without a note.
+- `openCitation` checks names on earlier pages. `cite --find` points to the earlier table. `evidence` counts a row split across pages once.
+- `cite`, `tables` and `evidence` follow row names and headings across PDF pages. A repeated row can give more than one answer.
 - Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
 - ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.
 - `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.

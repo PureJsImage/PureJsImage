@@ -3,12 +3,13 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { citationOf, namedAt } from './ask.ts'
 import { strikeNote } from './crossed.ts'
 import type { Asked } from './fits.ts'
-import { NamedPage } from './named-page.ts'
+import { Continuations, type Continued, NamedPage } from './named-page.ts'
+import { fitOf } from './names.ts'
 import { notesOfDrawing } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
-import type { TableRow, TableValue } from './table-types.ts'
+import type { PageTable, TableRow, TableValue } from './table-types.ts'
 import { type RowParts, tablesOf, usualCells } from './tables.ts'
 import type { Citation, CiteAnswer, CitedRegion, CiteOptions } from './types.ts'
 import { unitColumn } from './units.ts'
@@ -46,18 +47,68 @@ async function cited(
   value: TableValue,
   named: NamedPage,
   platform: FormatPlatform,
+  more: Continued | undefined,
 ): Promise<Citation | undefined> {
   const names = {
     ...(value.row.length ? { row: value.row } : {}),
     ...(value.heading.length ? { heading: value.heading } : {}),
   }
   if (!value.row.length && !value.heading.length) return
-  const place = await namedAt(paper, page, names, value.region, named)
+  const place = await namedAt(paper, page, names, value.region, named, more)
   if (!place) return
   const citation = await citationOf(paper, file, place, { ...names, alone: true }, platform)
   // The question of the job has other names than the table, so all doubts of the table count.
-  const more = value.notes.filter((note) => !citation.notes.includes(note))
-  return withNotes(citation, more)
+  return withNotes(
+    citation,
+    value.notes.filter((note) => !citation.notes.includes(note)),
+  )
+}
+
+/** One row can have its name above the break and its reading below it. */
+function splitCells(tables: readonly PageTable[], rowsOf: WeakMap<TableRow, RowParts>) {
+  const other = new Map<TableRow, RowParts>()
+  const skipped = new Set<TableValue>()
+  const ends = new Map<number, TableRow>()
+  for (const { page, rows } of tables) {
+    for (const row of rows) {
+      const before = row.startsOn ? ends.get(row.startsOn) : undefined
+      if (before?.goesOnTo === page) {
+        const first = rowsOf.get(before)
+        const last = rowsOf.get(row)
+        if (first && last) {
+          other.set(row, first)
+          other.set(before, last)
+        }
+        for (const value of row.values) {
+          const above = before.values.find((one) => one.column === value.column)
+          if (!above) continue
+          const below =
+            value.text &&
+            (!above.text || (value.number !== undefined && above.number === undefined))
+          skipped.add(below ? above : value)
+        }
+      }
+      if (row.goesOnTo) ends.set(page, row)
+    }
+  }
+  return { skipped, other }
+}
+
+/** Keep all pages of a table when its title fits "near". */
+function nearTitle(tables: readonly PageTable[], near: string | undefined) {
+  if (!near) return { selected: tables, uncertain: false }
+  const groups: PageTable[][] = []
+  for (const table of tables) {
+    const last = groups.at(-1)
+    if (last && table.goesOnFrom === last.at(-1)?.page) last.push(table)
+    else groups.push([table])
+  }
+  const scores = groups.map((group) =>
+    Math.max(...group.map((table) => (table.title ? fitOf([near], [table.title]).level : 0))),
+  )
+  const best = Math.max(0, ...scores)
+  const selected = groups.filter((_, i) => scores[i] === best)
+  return { selected: selected.flat(), uncertain: selected.length > 1 }
 }
 
 /**
@@ -82,7 +133,9 @@ export async function citeEach(
     rows,
     beside: [...beside, ['Unit']],
   })
-  const all = tables.flatMap((table) =>
+  const { selected, uncertain } = nearTitle(tables, options.near)
+  const { skipped, other } = splitCells(selected, rows)
+  const all = selected.flatMap((table) =>
     table.rows.flatMap((row) => {
       const parts = rows.get(row)
       if (!parts) return []
@@ -93,7 +146,15 @@ export async function citeEach(
           parts.numeric.has(value.column) &&
           !limits.has(middle(value)) &&
           !isOther(value))
-      return row.values.filter(isWanted).map((value) => ({ value, parts, group: row.group }))
+      return row.values
+        .filter((value) => !skipped.has(value) && isWanted(value))
+        .map((value) => ({
+          value,
+          parts,
+          group: row.group,
+          rest: other.get(row),
+          table,
+        }))
     }),
   )
   // A cell over several rows is one reading. It stands once in the answer.
@@ -103,26 +164,52 @@ export async function citeEach(
     return !seen.has(key) && seen.add(key)
   })
   const values: EachValue[] = []
+  const chain = new Continuations(paper)
+  let joined: Continued | undefined
   let [last, named]: [number, NamedPage | undefined] = [0, undefined]
   /** A limit over several rows is cited once for each name of a row. */
   const known = new Map<string, Citation | undefined>()
-  for (const { value, parts, group } of once.slice(0, mostValues)) {
+  for (const { value, parts, group, table, rest } of once.slice(0, mostValues)) {
     throwIfAborted(signal)
     const { page: number } = parts
     if (!named || last !== number) {
       if (last) paper.forget(last)
       known.clear()
+      const from = table.headingsOn ?? table.goesOnFrom
+      joined =
+        from === undefined
+          ? undefined
+          : chain.carried?.page === number - 1
+            ? await chain.read(number)
+            : await chain.through(from, number)
       named = await NamedPage.open(paper, number)
       last = number
     }
+    const continuation = table.goesOnFrom ? joined : undefined
     const others: (Citation | undefined)[][] = []
     for (const [i, places] of parts.beside.entries()) {
-      const wanted = i < beside.length ? places : places.filter(isUnit)
+      const across = rest?.beside[i] ?? []
+      const useOther = rest && !places.some((one) => one.text) && across.some((one) => one.text)
+      const cells = useOther ? across : places
+      const source = useOther ? rest.page : number
+      const wanted = i < beside.length ? cells : cells.filter(isUnit)
       const own = new Map(wanted.map((one) => [middle(one), one]))
       const made: (Citation | undefined)[] = []
       for (const [place, one] of own) {
-        const key = `${place} ${one.row.join('\n')}`
-        if (!known.has(key)) known.set(key, await cited(paper, file, number, one, named, platform))
+        const key = `${source} ${place} ${one.row.join('\n')}`
+        if (!known.has(key)) {
+          const side = useOther ? await NamedPage.open(paper, source) : named
+          const found = await cited(
+            paper,
+            file,
+            source,
+            one,
+            side,
+            platform,
+            useOther ? undefined : continuation,
+          )
+          known.set(key, found)
+        }
         made.push(known.get(key))
       }
       others.push(made)
@@ -135,7 +222,7 @@ export async function citeEach(
       beside: others.slice(0, beside.length),
       units: others.at(-1) ?? [],
     }
-    const first = await cited(paper, file, number, value, named, platform)
+    const first = await cited(paper, file, number, value, named, platform, continuation)
     if (!first) {
       const reason =
         'Its names do not lead back to this cell, so it has no citation. Look at the page.'
@@ -145,6 +232,7 @@ export async function citeEach(
     // The limit can stand between two lines of a merged cell, and its heading over another column.
     const limits = others
       .flat()
+      .filter((one) => one?.picture.page === number)
       .flatMap((one) =>
         (one?.regions ?? []).flatMap(({ role, ...area }): CitedRegion[] =>
           role === 'heading'
@@ -154,10 +242,18 @@ export async function citeEach(
               : [],
         ),
       )
-    const shown = { ...first, regions: [...first.regions, ...limits] }
+    const own = first.regions.filter((part) => !part.page)
+    const shown = { ...first, regions: [...own, ...limits.filter((part) => !part.page)] }
     const { picture, warnings } = await drawCited(paper, shown, platform, options, signal)
-    const more = await notesOfDrawing(paper, number, first.regions, warnings)
-    const strike = strikeNote(first.notes)
+    const more = [
+      ...table.notes.filter((note) => !first.notes.includes(note)),
+      ...(await notesOfDrawing(paper, number, own, warnings)),
+    ]
+    const strike =
+      strikeNote(first.notes) ??
+      (uncertain
+        ? 'Several tables fit. Set "near" to words of one title, or set "page".'
+        : undefined)
     values.push({
       ...facts,
       found: strike ? 'unclear' : 'yes',
