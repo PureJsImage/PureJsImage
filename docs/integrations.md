@@ -105,7 +105,8 @@ Create and write the file in one operation if possible. In Node, use `writeFile(
 An older host that ignores the option can replace a file created after its last check.
 With `createExclusive`, just-bash reserves the name first. Writing the bytes takes a second call.
 A failed write can leave an empty file. Use a private folder if another writer could remove or replace the
-entry between calls. A file system without `createExclusive`, or core 0.31.0, has only the earlier check.
+entry between calls. A file system without `createExclusive` has only the earlier check.
+With core 0.31.0, just-bash checks the arguments for `--overwrite`.
 Pi and the AI SDK only read files.
 
 `purejsimage/command` needs core 0.31.0 or newer. If a package needs a core that npm does not have yet, add an entry such as

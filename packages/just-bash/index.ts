@@ -70,7 +70,8 @@ async function execute(
       }),
     write: (path, data, options?: { readonly exclusive: boolean }) =>
       asked(path, async (full) => {
-        if (options?.exclusive && fs.createExclusive)
+        // Core 0.31.0 passes only the path and bytes.
+        if (fs.createExclusive && (options?.exclusive ?? !args.includes('--overwrite')))
           await fs.createExclusive(full, { mode: 0o600 })
         await fs.writeFile(full, data)
       }),
