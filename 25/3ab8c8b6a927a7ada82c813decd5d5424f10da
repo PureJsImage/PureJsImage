@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_7fd8271fd00e35::t_a146c2934ec91a 9
+docs/architecture/evidence.md
+  s_7fd8271fd00e35::t_4883b45b2643e7 350
+docs/cite.md
+  s_d4ca00bc3d30aa::t_36be69a76e9fbb 83
+docs/evidence.md
+  s_7fd8271fd00e35::t_f77e8f2af62bea 97,105
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_9f9782068be0f8 8,399-400,459,461
+src/cite/cite.ts
+  s_d4ca00bc3d30aa::t_bba0df1d8b2118 10,255,257-258
+src/cite/crossed.ts
+  s_d4ca00bc3d30aa::t_472213225c808c 1-208
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_27c6ae122bcc99 6
+src/cite/names-notes.ts
+  s_d4ca00bc3d30aa::t_853322f89dc1fa 44
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_d6aa473ad7e663 10,214,216-218,240
+src/cite/page.ts
+  s_d4ca00bc3d30aa::t_891e95390589c3 6-7,83,85,89-92,110
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_f0844b2eb24430 56-57,64-65,68,130,312-315,352,368-371,377-380
+src/cite/picture.ts
+  s_d4ca00bc3d30aa::t_5f5a7a5b93f3f8 14,155,166,168
+src/cite/rows-below.ts
+  s_d4ca00bc3d30aa::t_8553e3fb053d14 16,412,414
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_b655be8b4864c6 3,244,259,265-266
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_187478bf20d647 190
+tests/cite-crossed.test.ts
+  s_d4ca00bc3d30aa::t_98c435f3433473 1-259
+tests/collect.test.ts
+  s_7fd8271fd00e35::t_6c26aaa1316a0e 262-275,296-303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "253ab8c8b6a927a7ada82c813decd5d5424f10da",
+  "prompts": {},
+  "sessions": {
+    "s_7fd8271fd00e35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b65c-e091-78a3-b04f-d64bc29da6a4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
