@@ -1,0 +1,23 @@
+tests/text-many.test.ts
+  s_d4ca00bc3d30aa::t_ac8c29a16cd86e 353-380
+src/pdf-pages/columns.ts
+  s_d4ca00bc3d30aa::t_393ee676b60318 50-51
+src/pdf-pages/doubts.ts
+  s_d4ca00bc3d30aa::t_0727e2e1389f20 59,70-72,117,180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7481c6d012e0d4b58d2a262e60a3dba8ab5f63e7",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
