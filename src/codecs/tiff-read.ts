@@ -862,6 +862,8 @@ interface TiffIfdGraph {
   readonly littleEndian: boolean
   readonly layout: TiffLayout
   readonly topLevel: readonly TiffIfd[]
+  /** Index of each page in the physical chain. Smaller copies can follow it. */
+  readonly frameStarts: readonly number[]
   readonly directories: ReadonlyMap<number, TiffIfd>
   readonly descendants: ReadonlyMap<number, readonly TiffIfd[]>
 }
@@ -889,6 +891,34 @@ const subIfdOffsets = async (
     throw invalidInput('TIFF SubIFDs must contain IFD offsets')
   }
   return entryValues(source, entry, littleEndian, 330, maximumCount)
+}
+
+/** An overview shrinks both sides and keeps the page's sample layout. */
+async function followsPage(
+  source: ImageSource,
+  littleEndian: boolean,
+  root: TiffIfd,
+  previous: TiffIfd,
+  current: TiffIfd,
+) {
+  const value = (ifd: TiffIfd, tag: number, fallback?: number) =>
+    singleValue(source, ifd, littleEndian, tag, fallback)
+  try {
+    const type = await readPublicTag(source, current, littleEndian, 254, { maxBytes: 16 })
+    return (
+      type?.kind === 'numbers' &&
+      ((type.values[0] ?? 0) & 1) === 1 &&
+      (await value(current, 256)) < (await value(previous, 256)) &&
+      (await value(current, 257)) < (await value(previous, 257)) &&
+      (await value(current, 277, 1)) === (await value(root, 277, 1)) &&
+      (await value(current, 262)) === (await value(root, 262)) &&
+      ((await value(current, 284, 1)) === 2) === ((await value(root, 284, 1)) === 2)
+    )
+  } catch (error) {
+    // A damaged directory is still a page. Report its error when it is selected.
+    if (error instanceof ImageError) return false
+    throw error
+  }
 }
 
 const readTiffIfdGraph = async (
@@ -963,7 +993,30 @@ const readTiffIfdGraph = async (
     for (const offset of offsets) await visit(offset)
     descendants.set(root.offset, levels)
   }
-  return { littleEndian, layout, topLevel, directories, descendants }
+  // Some writers put the levels after the page instead of in SubIFDs.
+  const frameStarts: number[] = []
+  let root: TiffIfd | undefined
+  for (const [index, current] of topLevel.entries()) {
+    const previous = topLevel[index - 1]
+    if (
+      previous &&
+      root &&
+      !descendants.get(root.offset)?.length &&
+      current.entries.has(254) &&
+      (await followsPage(source, littleEndian, root, previous, current))
+    )
+      continue
+    root = current
+    frameStarts.push(index)
+  }
+  return {
+    littleEndian,
+    layout,
+    topLevel,
+    directories,
+    descendants,
+    frameStarts: Object.freeze(frameStarts),
+  }
 }
 
 const openGraphs = new WeakMap<object, TiffIfdGraph>()
@@ -1058,9 +1111,14 @@ export async function tiffScan(source: ImageSource, blob?: Blob): Promise<Scan |
 }
 
 export async function tiffPageSizes(source: ImageSource, count: number) {
-  const { topLevel, littleEndian } = await tiffGraph(source, resolveLimits({ maxFrames: 16_384 }))
+  const { topLevel, frameStarts, littleEndian } = await tiffGraph(
+    source,
+    resolveLimits({ maxFrames: 16_384 }),
+  )
   const sizes = []
-  for (const [frame, page] of topLevel.slice(0, count).entries()) {
+  for (const [frame, start] of frameStarts.slice(0, count).entries()) {
+    const page = topLevel[start]
+    if (!page) continue
     const width = await singleValue(source, page, littleEndian, 256)
     const height = await singleValue(source, page, littleEndian, 257)
     const orientation = await singleValue(source, page, littleEndian, 274, 1)
@@ -1082,7 +1140,7 @@ export async function heldTiffTags(source: ImageSource, frame: number, signal?: 
     bindImageSourceSignal(source, signal),
     resolveLimits({ maxFrames: 16_384 }),
   )
-  const tags = graph.topLevel[frame]?.entries
+  const tags = graph.topLevel[graph.frameStarts[frame] ?? -1]?.entries
   const has = (tag: number) => tags?.has(tag) === true
   return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
 }
@@ -1100,9 +1158,10 @@ const selectTiffIfd = async (
   if (!Number.isSafeInteger(resolutionLevel) || resolutionLevel < 0) {
     throw invalidInput('TIFF resolutionLevel must be a non-negative safe integer')
   }
-  const root = graph.topLevel[frame]
+  const start = graph.frameStarts[frame] ?? -1
+  const root = graph.topLevel[start]
   if (!root) {
-    throw invalidInput(`TIFF frame ${frame} is outside the ${graph.topLevel.length}-frame image`)
+    throw invalidInput(`TIFF frame ${frame} is outside the ${graph.frameStarts.length}-frame image`)
   }
   const rootWidth = await singleValue(source, root, graph.littleEndian, 256)
   const rootHeight = await singleValue(source, root, graph.littleEndian, 257)
@@ -1122,7 +1181,9 @@ const selectTiffIfd = async (
   reduced.sort((left, right) =>
     left.pixels === right.pixels ? 0 : left.pixels > right.pixels ? -1 : 1,
   )
-  const levels = [root, ...reduced.map((level) => level.ifd)]
+  const levels = reduced.length
+    ? [root, ...reduced.map((level) => level.ifd)]
+    : graph.topLevel.slice(start, graph.frameStarts[frame + 1])
   const ifd = levels[resolutionLevel]
   if (!ifd) {
     throw invalidInput(
@@ -1131,7 +1192,7 @@ const selectTiffIfd = async (
   }
   return {
     ifd,
-    frames: graph.topLevel.length,
+    frames: graph.frameStarts.length,
     resolutionLevels: levels.length,
   }
 }
@@ -5436,6 +5497,11 @@ class PublicTiffDocument<Directory extends DirectoryInfo> {
   readonly topLevelDirectories: readonly Directory[]
   readonly #source: ImageSource
   readonly #byOffset: ReadonlyMap<number, Directory>
+  readonly #frameStarts: readonly number[]
+
+  get frameStarts() {
+    return this.#frameStarts
+  }
 
   constructor(
     source: ImageSource,
@@ -5446,6 +5512,7 @@ class PublicTiffDocument<Directory extends DirectoryInfo> {
   ) {
     this.#source = source
     this.#byOffset = byOffset
+    this.#frameStarts = graph.frameStarts
     this.littleEndian = graph.littleEndian
     this.bigTiff = graph.layout.bigTiff
     this.directories = Object.freeze([...directories])
@@ -5544,7 +5611,8 @@ export const readTiffTags = (
 export const readTiffDocument = (
   source: ImageSource,
   options?: Readonly<TiffDocumentOptions>,
-): Promise<TiffDocument> => directoriesOf(PublicTiffDirectory, source, options)
+): Promise<TiffDocument & Pick<TiffIfdGraph, 'frameStarts'>> =>
+  directoriesOf(PublicTiffDirectory, source, options)
 
 export const readTiffMetadata = async (
   source: ImageSource,

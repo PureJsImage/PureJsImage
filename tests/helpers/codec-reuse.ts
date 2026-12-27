@@ -7,6 +7,7 @@ import type { ImageSource } from '../../src/source.ts'
 
 export { openGifAnimation } from '../../src/codec-entries/gif.ts'
 export { reusedSource } from '../hostile-source.ts'
+export { defaultImageLimits, tiffCodec }
 
 // ImageSource promises each view only until the next read. Bypass library read-ahead
 // so every codec read invalidates the previous one.
