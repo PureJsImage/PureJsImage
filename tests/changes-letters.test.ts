@@ -85,4 +85,15 @@ describe('signs and spaces inside of words', () => {
     if (changes.kind !== 'documents') throw new Error('Expected documents')
     expect([changes.words, changes.moved]).toEqual([[], 1])
   })
+
+  it('says nothing about more dots in a table of contents', async () => {
+    const dots = '.'.repeat(60)
+    const old: Lines = [
+      [72, 60, 'Contents of the manual'],
+      [72, 80, `Abstract ${dots} 1`],
+      [118, 80, '...'],
+    ]
+    expect(await words(old, old.slice(0, 2))).toEqual([])
+    expect(await words(old.slice(0, 2), old)).toEqual([])
+  })
 })

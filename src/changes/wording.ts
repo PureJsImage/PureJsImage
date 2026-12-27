@@ -205,7 +205,7 @@ function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordCh
     new: next.filter((token) => !standing.has(token)),
   }
   const [all, rest] = [old.length + next.length, left.old.length + left.new.length]
-  return rest > all / 2 || sameText(old, next) ? { old, new: next } : left
+  return rest > all / 2 ? { old, new: next } : left
 }
 
 const isUnread = ({ text }: Word) => text.includes(unknownLetter)
@@ -430,6 +430,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         return found
       }
       const changes = parts.flatMap(({ pages, ...part }) => {
+        if (sameText(part.old, part.new)) return []
         const sides = without(part, standing)
         const [one, two] = [joined(sides.old), joined(sides.new)]
         if ([one, two].some((text) => text.includes(unknownLetter))) {
