@@ -3,7 +3,7 @@ import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import type { Block } from '../definitions.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
-import { around, type Connect, ownImage, stepKey, withoutObjects } from '../step.ts'
+import { around, type Connect, digitsNote, ownImage, stepKey, withoutObjects } from '../step.ts'
 
 const checkGuard = 64
 
@@ -70,6 +70,7 @@ export function customConnect({ neighbours, apply }: Block, id: number): Connect
 
     return {
       ...rest,
+      notes: [...rest.notes, ...digitsNote(image, context)],
       // The loop can compute anything, so units and markers of the input no longer hold.
       components: components.map(({ id, kind, name }) => ({
         id,

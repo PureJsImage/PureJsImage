@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
-import { openImage, runMany } from '../src/blocks/node.ts'
+import { defineBlock, openImage, runMany } from '../src/blocks/node.ts'
 import { cite, openCitation } from '../src/cite/node.ts'
 import { npyFile } from './helpers/engine-job.ts'
 import { files, pixels } from './helpers/second-image.ts'
@@ -111,4 +111,27 @@ it('opens a citation of an exact object maximum again', async () => {
   const [saved] = result.citations
   expect(saved?.value?.value).toBe(String(high))
   expect((await openCitation(JSON.stringify(saved), { file: mixed })).same).toBe('yes')
+})
+
+it('draws the boundary between adjacent large labels', async () => {
+  const labels = BigUint64Array.from({ length: 48 }, (_, i) => (i % 8 < 4 ? high : high + 1n))
+  const image = openImage(npyFile(8, labels), { kind: 'labels' })
+  const { data } = await image.outline({ width: 1, color: '#00ff00' }).pixels()
+  const edge = (2 * 8 + 3) * 3
+  expect([...data.slice(edge, edge + 6)]).toEqual([0, 255, 0, 0, 255, 0])
+})
+
+it('reports wide values rounded by a custom block or a merge', async () => {
+  const copy = defineBlock({
+    name: 'test.copy',
+    neighbours: 0,
+    parameters: {},
+    run(input, output, _, { width, height, stride, start }) {
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) output[y * width + x] = input[start + y * stride + x] ?? 0
+    },
+  })
+  const image = openImage(mixed)
+  expect((await image.use(copy).pixels()).exact).toBe(false)
+  expect((await image.merge({ red: 'source' }).pixels()).report).toContain('calculates in float64')
 })

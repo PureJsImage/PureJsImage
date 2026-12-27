@@ -14,7 +14,7 @@ import {
   type SourceSet,
   type Sources,
 } from './sources.ts'
-import { type Context, failureAt, isWide, type Step } from './step.ts'
+import { type Context, digitsNote, failureAt, isWide, type Step } from './step.ts'
 
 type Path = readonly (string | number)[]
 
@@ -170,6 +170,16 @@ export function connector(
         } else {
           for (const [id, { planes }] of found) if (planes) throw planesError(planes, id)
           next = await connect(input, values, all)
+        }
+        // Drawing blocks use floating point windows for the colors of a measured image.
+        if (
+          context.precision &&
+          !context.precision.check &&
+          next.image.kind === 'color' &&
+          next.image.type === 'uint8'
+        ) {
+          const wide = inputs.find(({ image }) => isWide(image.type) && image.kind !== 'labels')
+          if (wide) next = { ...next, notes: [...next.notes, ...digitsNote(wide.image, context)] }
         }
         for (const other of others) {
           const step = found.get(other.id)
