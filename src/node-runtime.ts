@@ -6,7 +6,7 @@ import { getDefaultHighWaterMark } from 'node:stream'
 import { constants, createDeflate, createInflate, deflateSync, type ZlibOptions } from 'node:zlib'
 
 import { ImageError, invalidInput, limitExceeded } from './errors.ts'
-import { MemoryTemporaryStore } from './memory-temporary-store.ts'
+import type { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import type { NodeImageLibraryOptions } from './node-options.ts'
 import { forgottenFiles } from './open-files.ts'
 import type {
@@ -17,6 +17,11 @@ import type {
   TemporaryStore,
   TemporaryStoreOptions,
 } from './runtime.ts'
+
+async function memoryStore(expectedBytes: number, maxMemoryBytes?: number) {
+  const { MemoryTemporaryStore } = await import('./memory-temporary-store.ts')
+  return new MemoryTemporaryStore(expectedBytes, maxMemoryBytes)
+}
 
 interface NodeTemporaryFile {
   close(): Promise<void>
@@ -108,7 +113,7 @@ export class NodeTemporaryStore implements TemporaryStore {
 
   async #switchToMemory(): Promise<MemoryTemporaryStore> {
     if (this.#memory) return this.#memory
-    const memory = new MemoryTemporaryStore(this.#expectedBytes, this.#maxMemoryBytes)
+    const memory = await memoryStore(this.#expectedBytes, this.#maxMemoryBytes)
     const scratch = new Uint8Array(Math.min(1024 * 1024, this.#maximumWrittenEnd))
     for (let position = 0; position < this.#maximumWrittenEnd; position += scratch.byteLength) {
       const amount = Math.min(scratch.byteLength, this.#maximumWrittenEnd - position)
@@ -238,7 +243,7 @@ const createTemporaryStoreFactory = (
         // File storage is an optional optimization. Preserve portable memory behavior.
       }
     }
-    return new MemoryTemporaryStore(options.expectedBytes, options.maxMemoryBytes)
+    return memoryStore(options.expectedBytes, options.maxMemoryBytes)
   }
 }
 
