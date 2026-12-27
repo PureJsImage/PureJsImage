@@ -1,0 +1,21 @@
+src/cite/grid-heads.ts
+  s_d4ca00bc3d30aa::t_1940aab38ec1cf 3,21,76-80,95,133-137,142-143,146,155-156,160,163-166
+src/cite/grid-names.ts
+  s_d4ca00bc3d30aa::t_c246f7d6cc2584 127-133,135-137,179-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e34c6389fd7cc4df0098d2dee4b571bf33aaa6cb",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
