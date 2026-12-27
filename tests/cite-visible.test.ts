@@ -104,6 +104,12 @@ it('checks a small picture only when it follows the word', async () => {
 it('warns about a white patch over part of one digit', async () => {
   expect((await find(report(`${value} 1 g 113 55 4 6 re f`))).reason).toContain('covered')
 })
+it('accepts a background that is painted as a frame around the words', async () => {
+  const frame = '90 45 60 30 re 104 53 20 14 re W* n .8 g 90 45 60 30 re f'
+  expect((await find(report(`${value} q ${frame} Q`))).found).toBe('yes')
+  const whole = '90 45 60 30 re W* n .8 g 90 45 60 30 re f'
+  expect((await find(report(`${value} q ${whole} Q`))).reason).toContain('covered')
+})
 it('warns about a drawn decimal point between digits', async () => {
   const input = report('BT /F 10 Tf 106 56 Td 3 Tc (45) Tj ET 113 56 1.5 1.5 re f')
   expect((await find(input)).reason).toContain('decimal point')

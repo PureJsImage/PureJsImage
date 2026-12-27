@@ -42,6 +42,8 @@ function changedValue(tag: string, drawn: string) {
       .replace(/[\s\u00ad\u200b]/gu, '')
       .replace(/[‐‑−]/gu, '-')
   if (plain(tag) === plain(drawn)) return false
+  // A program can start the dots of a list of contents with a space.
+  if (/^\.+$/u.test(tag) && !drawn.trim()) return false
   const value = (s: string) =>
     /[\p{N}+−±%‰$€£¥<>≤≥]|^[-.,]$/u.test(s) || s.split(/[\s()[\],:]+/u).some(isUnit)
   return value(tag) || value(drawn)

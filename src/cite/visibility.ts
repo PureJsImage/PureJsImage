@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { paintOrder } from '../pdf-pages/paint-order.ts'
-import { type Extent, extent, intersect, type Mark } from '../pdf-pages/scan.ts'
+import { type Clip, type Extent, extent, intersect, type Mark } from '../pdf-pages/scan.ts'
 import type { DrawnPage } from '../picture.ts'
 import { bottomOf, rightOf } from './boxes.ts'
 import { quoted } from './choose.ts'
@@ -23,11 +23,30 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
   const found: Obstacle[] = []
   // A page can be printed twice, each time with its background first.
   const visible = new Map<number, string>()
-  const bands = new Map<number, Extent[]>()
+  const bands = new Map<number, { readonly box: Extent; readonly clip: Clip | undefined }[]>()
   const band = (y: number) => Math.floor(y / 32)
   // Bound both the number of stored boxes and the work on a dense drawing.
   let entries = 32_768
   let left = 500_000
+  // A frame around a cell has a hole for its words. A clip that is no list of lines hides nothing.
+  function isInside(clip: Clip | undefined, x: number, y: number) {
+    for (let c = clip; c; c = c.parent) {
+      const { shape } = c
+      if (shape.rectangle) continue
+      if (shape.mask || shape.cover) return false
+      const { data, length, odd } = shape
+      left -= length / 5
+      let turns = 0
+      // Each line has its upper end, its slope, its lower end and its direction.
+      for (let i = 0; left > 0 && i < length; i += 5) {
+        const top = data[i + 1] ?? 0
+        if (y < top || y >= (data[i + 3] ?? 0)) continue
+        if ((data[i] ?? 0) + (y - top) * (data[i + 2] ?? 0) <= x) turns += data[i + 4] ?? 0
+      }
+      if (!(odd ? turns & 1 : turns)) return false
+    }
+    return true
+  }
   function visit(list: readonly Mark[], parent?: Extent) {
     for (let i = list.length - 1; i >= 0; i--) {
       const m = list[i]
@@ -53,11 +72,12 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
         else if (bands.size) {
           const row = bands.get(band(y))
           if (row)
-            for (const patch of row) {
+            for (const { box: patch, clip } of row) {
               if (--left < 0) return
               if (
                 Math.min(right, patch.right) - Math.max(x0, patch.left) > w * 0.35 &&
-                Math.min(bottom, patch.bottom) - Math.max(top, patch.top) > h * 0.35
+                Math.min(bottom, patch.bottom) - Math.max(top, patch.top) > h * 0.35 &&
+                isInside(clip, x, y)
               ) {
                 found.push({ x, y, size: 0, why: covered })
                 break
@@ -73,8 +93,8 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
         for (let k = band(Math.max(top, area.y)); k <= end; k++) {
           if (--entries < 0) return
           const row = bands.get(k)
-          if (row) row.push(box)
-          else bands.set(k, [box])
+          if (row) row.push({ box, clip: m.clip })
+          else bands.set(k, [{ box, clip: m.clip }])
         }
       }
     }
