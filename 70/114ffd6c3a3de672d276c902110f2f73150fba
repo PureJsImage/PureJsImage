@@ -1,0 +1,111 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_b3a83e8bc6f47c 68-70
+browser-tests/cite.pw.ts
+  s_d4ca00bc3d30aa::t_84a485972a246e 7,184-211
+src/analysis/builtin-result-operations.ts
+  s_d4ca00bc3d30aa::t_a6d0e764cce9ae 19,815,846,858,1041-1042,1115,1118-1125,1132,1134-1137,1205
+src/analysis/measurements/command.ts
+  s_d4ca00bc3d30aa::t_062bb8fbbe0139 1,13,145-149
+src/analysis/raster-sampling.ts
+  s_d4ca00bc3d30aa::t_0a81315324e59c 3,9,18-20,156,172,192,315,329-332,335
+src/blocks/calculate/kernel.ts
+  s_d4ca00bc3d30aa::t_8d74231da30c94 177
+src/blocks/cli/run.ts
+  s_d4ca00bc3d30aa::t_2b85789714527d 225-228
+src/blocks/compare/cli.ts
+  s_d4ca00bc3d30aa::t_a1f33343153597 55-56
+src/blocks/compare/kernel.ts
+  s_d4ca00bc3d30aa::t_fd168bcd47e004 8,118-122,153-157
+src/blocks/described.ts
+  s_d4ca00bc3d30aa::t_4e3b8054fe210b 133-134
+src/blocks/native-source.ts
+  s_d4ca00bc3d30aa::t_dbf061d2adcc95 343-348,363,366,369-370,418-431
+src/blocks/objects/measure.ts
+  s_d4ca00bc3d30aa::t_c8564e7e457cf7 2,12,69-76,86,105,147-151,167-168
+src/blocks/project/kernel.ts
+  s_d4ca00bc3d30aa::t_e41a3c740bacc9 5-6,28-35,76,88-91,107,125,151,154-155,183-184,206,217-219
+src/blocks/resize/average.ts
+  s_d4ca00bc3d30aa::t_1e88539f1ce4cf 2,103,162-171,188-189
+src/blocks/resize/kernel.ts
+  s_d4ca00bc3d30aa::t_4f3b4e1908611e 19,307-308,329
+src/blocks/shared/findings.ts
+  s_d4ca00bc3d30aa::t_77d36aae2cac87 1,269-280,284
+src/blocks/shared/measured.ts
+  s_d4ca00bc3d30aa::t_4bb01bf1cfd7e9 30-33,63
+src/blocks/statistics/kernel.ts
+  s_d4ca00bc3d30aa::t_865ac1fab8c536 3,48,68,75-104,106-119,158-160,198,221
+src/blocks/step.ts
+  s_d4ca00bc3d30aa::t_ddae17f71805ec 102-105,436,460-462
+src/cite/command.ts
+  s_d4ca00bc3d30aa::t_111ada35f537fc 209,230-236,271,276-279
+src/cite/number.ts
+  s_d4ca00bc3d30aa::t_df947ba1f430f0 46-49
+src/cite/recipe.ts
+  s_d4ca00bc3d30aa::t_228d22cdeed642 3,52-54,56,129
+src/cite/samples.ts
+  s_d4ca00bc3d30aa::t_7dee998ced2891 70,113-115,125-128,130-151,159,188,249
+src/cli/files.ts
+  s_d4ca00bc3d30aa::t_11e47b5beed916 1,11-12
+src/cli/host.ts
+  s_d4ca00bc3d30aa::t_72fe6957817070 51-55
+src/cli/node-host.ts
+  s_d4ca00bc3d30aa::t_0c7a7cba0bbc71 2,6,12-21,80-105,107,109-112,114-116,119
+src/cli/picture.ts
+  s_d4ca00bc3d30aa::t_a5ab089c023cda 5-7,15,22,24-37
+src/command/host.ts
+  s_d4ca00bc3d30aa::t_0c823c33e3690d 3,14-25,101-111,138,142-148,219-227,229-230
+src/command/types.ts
+  s_d4ca00bc3d30aa::t_bb66dbd5740f56 9-17
+src/convert/command.ts
+  s_d4ca00bc3d30aa::t_5348c6d6047e32 134
+src/inspect/node-input.ts
+  s_d4ca00bc3d30aa::t_e437761a226f66 120-124,168,181-185,217-220,231
+src/sample-sum.ts
+  s_d4ca00bc3d30aa::t_45b4628c2826c1 1-35
+src/view/command.ts
+  s_d4ca00bc3d30aa::t_399d4c6972d184 101,113,192-196,210
+src/view/node.ts
+  s_d4ca00bc3d30aa::t_84a10932fe0863 11-14,18
+tests/analysis-builtin-result-operations.test.ts
+  s_d4ca00bc3d30aa::t_10c6ad02f1399b 2,15-16,33,88,691-724
+tests/analysis-raster-operations.test.ts
+  s_d4ca00bc3d30aa::t_dbb73f89910e77 14-15,374-387
+tests/blocks-precision.test.ts
+  s_d4ca00bc3d30aa::t_e1aea189ece3e5 204-233
+tests/blocks-report.test.ts
+  s_d4ca00bc3d30aa::t_db833438ba2964 212-222
+tests/cite-values.test.ts
+  s_d4ca00bc3d30aa::t_f1a80372024d0f 14,506-565
+tests/command.test.ts
+  s_d4ca00bc3d30aa::t_d9a80b0ff994fd 1,368-482
+tests/described-values.test.ts
+  s_d4ca00bc3d30aa::t_26c19656d07821 71-73,221-251
+tests/fixtures/analysis-formats.txt
+  s_0f7ee5fe4520df::t_1818cce48848d3 17,27,42,116,186,188
+tests/program-commands.test.ts
+  s_d4ca00bc3d30aa::t_08c6be0f1219b2 429-454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70114ffd6c3a3de672d276c902110f2f73150fba",
+  "prompts": {},
+  "sessions": {
+    "s_0f7ee5fe4520df": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5e8-a8ce-7b43-adc7-74ff39c08a01",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
