@@ -204,6 +204,16 @@ export class Continuations {
     if (before && continuation) return { page, before, groupPage, ...continuation }
   }
 
+  /** Follow the table from the first cited name to the page with the value. */
+  async through(from: number, page: number) {
+    for (let number = from; number < page; number++) {
+      const more = await this.read(number)
+      this.#paper.forget(number)
+      if (!this.#last || (number > from && !more)) return
+    }
+    return this.read(page)
+  }
+
   get carried() {
     return this.#last
   }

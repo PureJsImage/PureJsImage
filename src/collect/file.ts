@@ -1,5 +1,5 @@
 import { combineAbortSignals } from '../abort.ts'
-import { sourcePage } from '../cite/ask.ts'
+import { sourcePage } from '../cite/check.ts'
 import { quoted } from '../cite/choose.ts'
 import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
 import { strikeNote } from '../cite/crossed.ts'

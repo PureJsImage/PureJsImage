@@ -2,7 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import type { Area } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { mostNames } from './check.ts'
+import { mostNames, sourcePage } from './check.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { words } from './cite.ts'
 import { strikeNote } from './crossed.ts'
@@ -87,7 +87,6 @@ export async function search(
   paper: Paper,
   asked: Asked,
   page: number | undefined,
-  _most: number,
   signal: AbortSignal | undefined,
 ): Promise<Searched> {
   const searched =
@@ -402,10 +401,15 @@ export async function namedAt(
   names: Names,
   area: Area,
   known?: NamedPage,
+  from?: number,
 ) {
   const asked = askedOf(names)
   const one = known ?? (await NamedPage.open(paper, page))
-  const { both, other } = await one.find(asked)
+  const more = from && (await new Continuations(paper).through(from, page))
+  if (from && !more) return
+  const { both, other } = more
+    ? { both: continuedCells(more, asked), other: [] }
+    : await one.find(asked)
   let best: { readonly place: NamedPlace; readonly shared: number } | undefined
   for (const cell of [...both, ...other]) {
     const place = await one.place(cell, asked)
@@ -414,8 +418,8 @@ export async function namedAt(
     )
     if (shared > (best?.shared ?? 0)) best = { place, shared }
   }
-  if (page > 1 && (!best || !both.length)) {
-    const result = await search(paper, asked, page, 1, undefined)
+  if (!more && page > 1 && (!best || !both.length)) {
+    const result = await search(paper, asked, page, undefined)
     for (const cell of result.places) {
       if (!cell.continued) continue
       const place = await one.place(cell, asked)
@@ -425,8 +429,6 @@ export async function namedAt(
   }
   return best?.place
 }
-
-export const sourcePage = (part: Area & { readonly page?: number }) => part.page
 
 function originsOf({ regions }: Citation) {
   const names = { heading: 'heading', label: 'row name', context: 'group', title: 'title' }
@@ -438,22 +440,24 @@ function originsOf({ regions }: Citation) {
   })
 }
 
-/** The citation of a cell. Only a cell that is looked at `alone` has the warnings for its parts. */
-export async function citationOf(
+/** Read each name on its own page, keeping the order in which the names were given. */
+export async function citeParts(
   paper: Paper,
   file: Citation['file'],
-  place: NamedPlace,
+  page: number,
+  all: readonly CitedRegion[],
+  turn: Citation['turn'],
+  notesOfPlace: readonly string[],
   { alone, ...names }: Pick<Names, 'row' | 'heading'> & { readonly alone: boolean },
   platform: FormatPlatform,
 ): Promise<Citation> {
-  const { page } = place
   const grid = await paper.grid(page)
-  const parts = place.context.parts
+  const parts = all
     .filter((part) => sourcePage(part) === undefined)
     .map((part) => ({ role: part.role, ...outward(part, grid) }))
-  const earlier = place.context.parts.filter((part) => sourcePage(part) !== undefined)
+  const earlier = all.filter((part) => sourcePage(part) !== undefined)
   const notes = [
-    ...place.notes,
+    ...notesOfPlace,
     ...(alone
       ? await notesOfWords(paper, page, parts)
       : (await hasNotes(paper, page))
@@ -464,11 +468,7 @@ export async function citationOf(
     madeBy,
     notes: own,
     ...cited
-  } = await citePage(
-    paper,
-    { file, page, parts, ...names, turn: place.context.turn, notes },
-    platform,
-  )
+  } = await citePage(paper, { file, page, parts, ...names, turn, notes }, platform)
   const other = new Map<Area, CitedRegion & { page: number }>()
   const allNotes = [...own]
   for (const [number, parts] of Map.groupBy(earlier, sourcePage)) {
@@ -480,7 +480,7 @@ export async function citationOf(
         page: number,
         parts,
         ...names,
-        turn: place.context.turn,
+        turn,
         notes: await notesOfWords(paper, number, parts),
       },
       platform,
@@ -493,8 +493,32 @@ export async function citationOf(
   }
   // Keep the order of the names. The outer name of a row can stand on the page before.
   let at = 0
-  const regions = place.context.parts.flatMap(
-    (part) => other.get(part) ?? cited.regions[at++] ?? [],
+  const regions = all.flatMap((part) => other.get(part) ?? cited.regions[at++] ?? [])
+  return { ...cited, regions, notes: allNotes, madeBy }
+}
+
+/** The citation of a cell. Only a cell that is looked at `alone` has the warnings for its parts. */
+export async function citationOf(
+  paper: Paper,
+  file: Citation['file'],
+  place: NamedPlace,
+  names: Pick<Names, 'row' | 'heading'> & { readonly alone: boolean },
+  platform: FormatPlatform,
+): Promise<Citation> {
+  const { page } = place
+  const {
+    madeBy,
+    notes: allNotes,
+    ...cited
+  } = await citeParts(
+    paper,
+    file,
+    page,
+    place.context.parts,
+    place.context.turn,
+    place.notes,
+    names,
+    platform,
   )
   const { words } = await paper.text(page)
   const { match } = place
@@ -511,7 +535,6 @@ export async function citationOf(
   return {
     ...cited,
     ...(read && 'value' in read ? { value: read.value } : {}),
-    regions,
     notes: read && 'why' in read ? [...allNotes, read.why] : allNotes,
     madeBy,
   }
@@ -555,7 +578,7 @@ export async function citeNamed(
 ): Promise<CiteAnswer> {
   const { signal, row, heading } = options
   const most = near === undefined ? mostCitations : mostCompared
-  const found = await search(paper, asked, page, most, signal)
+  const found = await search(paper, asked, page, signal)
   const crossed = found.places.length ? [] : found.halves.flatMap((one) => one.found.other)
   const cells = found.places.length ? found.places : crossed
   const shown = cells[0]?.page ?? page ?? 1
