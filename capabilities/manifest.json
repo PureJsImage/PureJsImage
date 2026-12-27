@@ -62,7 +62,7 @@
       "resourceModel": "single",
       "datasetKinds": ["surface"],
       "directRangeReads": true,
-      "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and Y remains in top-to-bottom file order with a negative calibrated step.",
+      "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and every image starts with the top line at its left edge, also for upward and backward scans. Y has a negative calibrated step.",
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": [
         "tests/fixtures/scientific-surface/nanonis-afm-generic4.sxm",
