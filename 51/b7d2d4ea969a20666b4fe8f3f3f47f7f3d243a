@@ -1,0 +1,25 @@
+src/changes/cellmoves.ts
+  s_d4ca00bc3d30aa::t_010226c9346ec7 3-4,53-55,140,152,168-169
+src/changes/grid.ts
+  s_d4ca00bc3d30aa::t_f1305b3e2b27e3 2,40-41
+src/changes/running.ts
+  s_d4ca00bc3d30aa::t_11005c1c6fa9d7 114-122,125-127
+src/changes/table.ts
+  s_d4ca00bc3d30aa::t_cd4d85a35c4632 4-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51b7d2d4ea969a20666b4fe8f3f3f47f7f3d243a",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
