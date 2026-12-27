@@ -4,6 +4,7 @@ import { availableParallelism } from 'node:os'
 import { invalidInput } from '../errors.ts'
 import { escaped } from '../escaped.ts'
 import { isHttpInput } from '../inspect/flags.ts'
+import { writeNewFiles } from '../inspect/output.ts'
 import { quoted } from '../inspect/pdf-hint.ts'
 import { textFiles } from '../pdf-pages/text-files.ts'
 import { nodeHost } from './node-host.ts'
@@ -63,6 +64,7 @@ export async function textCommand(args: string[], signal: AbortSignal) {
       nodeHost.scanHint,
       emit,
       note,
+      (files) => writeNewFiles(files, signal),
     )
     if (tables) note(tables)
     if (result.failures) process.exitCode = 2

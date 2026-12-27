@@ -9,7 +9,9 @@ import { reasons } from '../collect/folder.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { isHttpInput } from '../inspect/cli.ts'
 import { indexArgument } from '../inspect/flags.ts'
+import { writeNewFiles } from '../inspect/output.ts'
 import { commandArguments, onceEach } from './arguments.ts'
+import { checkAgain, checkName, saveSheets } from './check.ts'
 import { escaped } from './escaped.ts'
 import { nodeHost } from './node-host.ts'
 import { CsvTable, tableText } from './table-text.ts'
@@ -26,6 +28,7 @@ const flags = {
   json: { type: 'boolean' },
   output: string,
   pictures: string,
+  check: string,
   'max-tokens': string,
   for: string,
   'max-cells': string,
@@ -163,6 +166,10 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
   if (values.all) throw invalidInput('Use --all with --names.')
   if (values['max-names'] !== undefined) throw invalidInput('Use --max-names with --names.')
   const { page, row, heading, output, pictures, overwrite = false, for: model } = values
+  const check = checkName(values.check)
+  const plan = check ? new (await import('../cite/check-places.ts')).CheckPlaces() : undefined
+  if (check && output && /\.png$/iu.test(output))
+    throw invalidInput('Use --output NEW.csv or NEW.json and --check NEW.png with different names.')
   const tokensOf = values['max-tokens']
   const { isMany, files, skipped, others } = await filesOf(positionals, output, signal)
   const form = formOf(values.csv === true, values.json === true, output, isMany)
@@ -189,7 +196,7 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
     ...(maxCells === false ? {} : { maxCells }),
     ...(limits ? { limits } : {}),
     ...(await host.words(values.words, values['hidden-words'])),
-    ...(pictures ? await host.fonts(values.fonts) : {}),
+    ...(pictures || check ? await host.fonts(values.fonts) : {}),
   }
   const size = {
     ...(tokensOf === undefined ? {} : { maxTokens: indexArgument(tokensOf, '--max-tokens') }),
@@ -202,12 +209,17 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
   for (const [i, { name, path }] of files.entries()) {
     throwIfAborted(signal)
     try {
-      const tables = await openTables(host.viewed(await host.open(path, signal)), {
+      const input = host.viewed(await host.open(path, signal))
+      const tables = await openTables(input, {
         ...options,
         name,
       })
       try {
         const { answer } = tables
+        if (plan) {
+          const { sheetFile } = await import('../cite/check-sheets.ts')
+          plan.tables(sheetFile(name, input, options), answer)
+        }
         reads.push({ file: name, answer })
         for (const [t, table] of answer.tables.entries())
           for (const [r, one] of table.rows.entries()) {
@@ -270,13 +282,24 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
         ]
       : []),
   ]
+  if (check && plan)
+    notes.push(
+      await saveSheets(
+        check,
+        plan,
+        options,
+        (files) => writeNewFiles(files, signal),
+        'Choose fewer files or use --page on one file.',
+      ),
+    )
+  else if (notSure) process.stderr.write(`${escaped(JSON.stringify(checkAgain('tables', args)))}\n`)
   const text = {
     text: () => textOf(reads, names, isMany),
     csv: () => csvOf(reads, names, pictures !== undefined),
     json: () => jsonOf(reads, names, notes),
   }[form]()
   if (output === undefined) {
-    for (const note of notes) process.stderr.write(`${JSON.stringify(note)}\n`)
+    for (const note of notes) process.stderr.write(`${escaped(JSON.stringify(note))}\n`)
     if (failed) process.exitCode = 2
     return text
   }

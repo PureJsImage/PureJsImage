@@ -12,6 +12,7 @@ import {
   type TextPage,
 } from '../pdf-pages/read-many.ts'
 import { commandArguments, onceEach } from './arguments.ts'
+import { checkAgain, checkName, type SheetFile, saveSheets } from './check.ts'
 import type { CommandHost } from './host.ts'
 
 const string = { type: 'string' } as const
@@ -32,6 +33,7 @@ export async function textOptions<File>(
     'hidden-words': string,
     limits: string,
     output: string,
+    check: string,
     json: { type: 'boolean' },
   })
   onceEach(tokens)
@@ -56,6 +58,8 @@ export async function textOptions<File>(
   }
   return {
     paths,
+    check: checkName(values.check),
+    hint: () => checkAgain('text', args),
     options,
     json: !!values.json || /\.jsonl$/iu.test(output ?? ''),
     output,
@@ -180,7 +184,7 @@ class Notes {
       files.add(file, 3)
     }
   }
-  flush() {
+  flush(again?: () => string) {
     this.gaps()
     let left = 1150
     const summary = (line: string) => {
@@ -191,9 +195,10 @@ class Notes {
         this.write(line)
       }
     }
-    if (this.marked.count)
+    if (again && (this.marked.count || this.words)) this.write(again())
+    if (again && this.marked.count)
       summary(`Check ~~crossed out~~ and [hidden words] in the pictures of ${this.marked.list()}.`)
-    if (this.words) {
+    if (again && this.words) {
       const count = this.uncertain.count
       summary(
         `[? word] marks uncertain readings. Check ${this.words} word${this.words === 1 ? '' : 's'} in ${count} file${count === 1 ? '' : 's'}.`,
@@ -213,16 +218,25 @@ export async function printText(
   scanHint: string,
   emit: (text: string) => Promise<void>,
   note: (text: string) => void,
+  write: (files: SheetFile[]) => Promise<void>,
   shell = false,
 ) {
   const { one, options, json, output } = settings
   let pages = 0,
     failures = 0
   const notes = new Notes(note)
+  const plan = settings.check
+    ? new (await import('../cite/check-places.ts')).CheckPlaces()
+    : undefined
+  const sources = new WeakMap<TextPage, TextFile>()
   const scan = !options.words && scanHint.includes('--words tesseract')
   const remaining = (file: string, pages: string) =>
     `Skipped ${pages.includes('-') ? 'pages' : 'page'} ${pages}. Run ${command(settings.paths[0] ?? file, pages, settings.again)}`
-  for await (const result of readMany(files, options, { ...batch, remaining })) {
+  for await (const result of readMany(files, options, {
+    ...batch,
+    remaining,
+    ...(plan && { sources }),
+  })) {
     if ('error' in result) {
       failures++
       if (shell && result.code === 'WORDS_FAILED' && batch.short)
@@ -242,6 +256,11 @@ export async function printText(
         note(`${result.file + (result.page ? ` p. ${result.page}` : '')}  ${error}`)
       continue
     }
+    if (plan) {
+      const source = sources.get(result)
+      if (!source) throw invalidInput('Read the file again to check the picture.')
+      plan.text(source, result)
+    }
     pages++
     const { file, page } = result
     result.notes.splice(
@@ -259,7 +278,17 @@ export async function printText(
       : plain(result, (!one || !batch.short) && file !== '-')
     if (text) await emit(text)
   }
-  notes.flush()
+  if (settings.check && plan)
+    note(
+      await saveSheets(
+        settings.check,
+        plan,
+        options,
+        write,
+        'Choose fewer files or use --pages 2-5.',
+      ),
+    )
+  notes.flush(plan ? undefined : settings.hint)
   return { pages, failures }
 }
 
@@ -331,6 +360,12 @@ export async function pageText<File>(
       chunks.push(text)
     },
     (note) => notes.push(note),
+    async (files) => {
+      for (const { path } of files)
+        if ((await host.present(path)) !== 'nothing')
+          throw invalidInput(`Choose a new name for ${path}.`)
+      for (const { path, data } of files) await host.write(path, data, false, signal)
+    },
     true,
   )
   const text = chunks.join('\n')
