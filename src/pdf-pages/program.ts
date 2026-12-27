@@ -86,6 +86,7 @@ export async function program(
 ) {
   let marks: Mark[] = []
   let glyphNumber = 0
+  let ofLetter = false
   const pageRegion = region
   type Entry = Note & { sources?: readonly string[] }
   const notes = new Map<string, Entry>()
@@ -250,6 +251,7 @@ export async function program(
       ...(s.ais && { ais: true }),
       ...(group && { group }),
       ...(picture ? { picture } : {}),
+      ...(ofLetter && { ofLetter }),
     })
   }
   async function image(obj: Stream, s: State, resources: Dict, letter: boolean) {
@@ -562,7 +564,13 @@ export async function program(
             // A glyph of a Type 3 font paints with its own small program. Text modes do not apply.
             const matrix = multiply(m, procedure.matrix)
             const own = procedure.resources ?? resources
-            await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
+            const outer = ofLetter
+            ofLetter = true
+            try {
+              await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
+            } finally {
+              ofLetter = outer
+            }
           } else if (outline?.length) {
             const at = x || y ? translate(m, -x, -y) : m
             // A repeated warning about a letter of a pattern cell has no place of its own.

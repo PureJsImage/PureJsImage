@@ -125,6 +125,6 @@ The 360 tables are only for this count. Real files have more designs. Look at so
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.
 - **Groups:** when some rows have the name of a group and others have none, all of them have a note. So has a total
   that can belong to the last group or to the table.
-- **Figures:** a table has notes when its caption calls it a figure. Most drawings with words are left out.
-- A line through a value gives a note. Thin or short ones can be missed.
+- **Figures:** a table has notes when its caption says so. Most drawings are left out.
+- A line through a value gives a note. In a scan, a thin or dashed one can be missed.
 - `maxCells` stops at 20,000 cells, with a note.

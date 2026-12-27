@@ -57,25 +57,6 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
   if (strongest < 48) return
   const ink = (i: number, j: number, least = 0.37) =>
     x + i >= 0 && x + i < width && contrast(stride * ((y + j) * width + x + i)) > least * strongest
-  let inked = 0
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (ink(i, j)) inked++
-
-  // A line through every column, or two diagonals that meet inside the digits.
-  const through = (middle: number, rise: number) => {
-    for (let i = 0; i < w; i++) {
-      const j = Math.round(middle + rise * ((i + 0.5) / w - 0.5))
-      if (!ink(i, j) && !(rise && (ink(i, j - 1) || ink(i, j + 1)))) return false
-    }
-    return true
-  }
-  if (w >= h) {
-    for (let j = Math.floor(0.24 * h); j < 0.68 * h; j++)
-      if (through(j, 0)) return 'has a line through it'
-    if (inked < 0.65 * w * h)
-      for (let j = 0.3 * h; j <= 0.61 * h; j += 0.04 * h)
-        for (let rise = 0.5 * h; rise <= 1.16 * h; rise += 0.06 * h)
-          if (through(j, rise) && through(j, -rise)) return 'has a cross through it'
-  }
 
   // A white patch can erase just the sign or one digit. Leave room for the
   // narrower sign in a proportional font, and for a minus that is thin and pale.
@@ -93,7 +74,10 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
   }
   // A short bar with another number centered just below it can be a fraction.
   for (let j = Math.round(0.76 * h); j <= 1.1 * h; j++) {
-    if (!through(j, 0) || ink(-Math.ceil(h / 2), j) || ink(w + Math.ceil(h / 2), j)) continue
+    if (ink(-Math.ceil(h / 2), j) || ink(w + Math.ceil(h / 2), j)) continue
+    let i = 0
+    while (i < w && ink(i, j)) i++
+    if (i < w) continue
     if (
       words.some(
         (other) =>
