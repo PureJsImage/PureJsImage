@@ -30,7 +30,8 @@ All notable changes to PureJsImage are documented in this file.
 - `purejsimage evidence FOLDER --job JOB.json --output RESULT` asks many files the same questions and writes one table. Each value
   has its page, a small picture and a citation that opens again, and `report.html` shows them next to each other. A value is
   compared with its limit when both are certain. Missing, doubtful and failed ones keep their line. A stopped run goes on when it is
-  started again, and `--check` opens all citations again. In code it is `collectFolder` from `purejsimage/collect`, and `collect`
+  started again. `--check` checks each picture and citation against the table and opens the citations again.
+  In code it is `collectFolder` from `purejsimage/collect`, and `collect`
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
