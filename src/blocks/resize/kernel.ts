@@ -23,6 +23,7 @@ import {
   type Context,
   cut,
   given,
+  isWide,
   type Layout,
   movedAxis,
   ownImage,
@@ -152,10 +153,11 @@ function reducer(
   const rows = y.list
   if (numbers) return { planes: 0, across: columns, down: rows, needed }
   const averager =
-    image.type.endsWith('64') && image.kind !== 'mask'
+    (isWide(image.type) && image.kind !== 'mask') ||
+    (image.type.startsWith('float') && image.kind === 'color')
       ? average64(components, columns, rows, image.type, image.kind === 'color')
       : image.kind === 'color'
-        ? averageColors(components, columns, rows, !image.type.startsWith('float'))
+        ? averageColors(components, columns, rows)
         : averageValues(components, columns, rows, image.kind === 'mask')
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }

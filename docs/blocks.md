@@ -56,7 +56,13 @@ Use `labels` for a file of object numbers or classes. Its objects need no thresh
 
 Some files store numbers with a scale, an offset and a unit. Steps use the values, so
 `threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
-marks as missing or invalid are left out.
+marks as missing or invalid are left out. Steps read packed values in float64. When the scale and
+offset allow it, `pixels()` and sample files store them in float32.
+
+For a mean of floating point samples, `statistics` keeps the parts of the sum and rounds after
+division. `resize`, `project` and `objects` keep one float64 correction per sum to bound memory.
+When large positive and negative values cancel, a small term can still be lost. For example,
+the mean of `[2**120, 2**60, 1, -(2**60), -(2**120)]` can come out as 0 instead of 0.2.
 
 If a file needs a selection, the error lists `choices` and gives a program in `suggested`.
 Check the report for default selections.

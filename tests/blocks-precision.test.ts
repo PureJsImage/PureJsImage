@@ -243,3 +243,14 @@ it.each([
   const data = npyFile(values.length, Float64Array.from(values))
   expect((await table({ data, steps: [{ statistics: {} }] })).rows[0]?.mean).toBe(expected)
 })
+
+it('keeps a small term in a float32 box across rows and tiles', async () => {
+  for (const width of [3, 513]) {
+    const data = new Float32Array(width * 2).fill(NaN)
+    data[0] = 2 ** 120
+    data[1] = 1
+    data[data.length - 1] = -(2 ** 120)
+    const result = await pixels({ data: npyFile(width, data), steps: [{ resize: { width: 1 } }] })
+    expect(result.data).toEqual(Float32Array.of(1 / 3))
+  }
+})

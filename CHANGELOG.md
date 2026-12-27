@@ -77,6 +77,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Resizing float32 samples now keeps a correction for rounding across rows and tiles.
 - Statistics rounds the mean after division, including when small terms decide which way to round.
 - Image programs use float64 for packed values through every step. A mask that keeps a sample
   now leaves its value unchanged. `pixels()` and sample files keep their compact output type.

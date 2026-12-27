@@ -68,20 +68,6 @@ function addSamples(
   }
 }
 
-/** Weights of 0 for missing samples, which become 0 themselves. */
-function weigh(samples: Float64Array, weights: Float64Array) {
-  for (let i = 0; i < samples.length; i++) {
-    const missing = Number.isNaN(samples[i])
-    weights[i] = missing ? 0 : 1
-    if (missing) samples[i] = 0
-  }
-  return weights
-}
-
-const count = (samples: Float64Array) => {
-  for (let i = 0; i < samples.length; i++) if (samples[i]) samples[i] = 1
-}
-
 /** Averages of the source samples in each output pixel. */
 export interface Averager {
   /** Float64 numbers for each output pixel. */
@@ -204,34 +190,57 @@ export function averageValues(
   marked: boolean,
 ): Averager {
   const channels = components.length
-  const read = scratch()
-  const work = scratch()
   return {
-    planes: 2 * channels,
-    add(tile, cells, sums) {
+    planes: 3 * channels,
+    add({ x, y, width, height, data, stride }, cells, sums) {
       const size = cells.width * cells.height
+      let first = cells.x
+      const right = first + cells.width
+      while (first < right && (across[first + 1] ?? 0) <= x) first++
+      const bottom = cells.y + cells.height
       for (let channel = 0; channel < channels; channel++) {
         const missing = components[channel]?.missing ?? never
-        const { samples, holes } = readWindow(tile, tile, { channel, missing }, 0, 0, read)
-        const weights = holes ? weigh(samples, work(samples.length)) : undefined
-        if (marked) count(samples)
-        const plane = (i: number) => sums.subarray(i * size, (i + 1) * size)
-        const totals = plane(2 * channel + 1)
-        addSamples(tile, samples, weights, across, down, cells, plane(2 * channel), totals)
+        let row = cells.y
+        for (let line = 0; line < height; line++) {
+          while (row < bottom && (down[row + 1] ?? 0) <= y + line) row++
+          if (row === bottom) break
+          if ((down[row] ?? 0) > y + line) continue
+          let at = line * stride + channel
+          let cell = (3 * channel * cells.height + row - cells.y) * cells.width + first - cells.x
+          for (let col = first; col < right && (across[col] ?? 0) < x + width; col++, cell++) {
+            const end = line * stride + Math.min(width, (across[col + 1] ?? 0) - x) * channels
+            let sum = sums[cell] ?? 0
+            let total = sums[cell + size] ?? 0
+            let low = sums[cell + 2 * size] ?? 0
+            for (; at < end; at += channels) {
+              const raw = data[at] ?? 0
+              const sample = Number(raw)
+              if (!Number.isFinite(sample) || (missing.length && missing.includes(raw))) continue
+              const value = marked ? Number(sample !== 0) : sample
+              const next = sum + value
+              low += remainder(sum, value, next)
+              sum = next
+              total++
+            }
+            sums[cell] = sum
+            sums[cell + size] = total
+            sums[cell + 2 * size] = low
+          }
+        }
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
       const to: { [index: number]: number | bigint } = output
       const size = width * height
       for (let channel = 0; channel < channels; channel++)
-        for (let row = 0, i = 2 * channel * size; row < rows; row++)
+        for (let row = 0, i = 3 * channel * size; row < rows; row++)
           for (
             let x = 0, at = start + row * stride + channel;
             x < width;
             x++, i++, at += channels
           ) {
             const total = sums[i + size] ?? 0
-            to[at] = total ? (sums[i] ?? 0) / total : Number.NaN
+            to[at] = total ? ((sums[i] ?? 0) + (sums[i + 2 * size] ?? 0)) / total : Number.NaN
           }
     },
   }
@@ -245,7 +254,6 @@ export function averageColors(
   components: readonly Component[],
   across: Int32Array,
   down: Int32Array,
-  whole: boolean,
 ): Averager {
   const channels = components.length
   const missing = components.slice(0, 3).map((component) => component.missing)
@@ -274,18 +282,12 @@ export function averageColors(
       const pixels = width * height
       const size = cells.width * cells.height
       const plane = (i: number) => sums.subarray(i * size, (i + 1) * size)
-      const all = marked || alpha || !whole ? work(2 * pixels) : undefined
+      const all = marked || alpha ? work(2 * pixels) : undefined
       const present = all?.subarray(0, pixels).fill(1)
       const weights = all?.subarray(pixels)
       if (present && marked) presence(tile, present)
       const samples = (channel: number) =>
         readWindow(tile, tile, { channel, missing: never }, 0, 0, read).samples
-      // A color that is not a number would spoil the whole average.
-      if (present && !whole)
-        for (let c = 0; c < channels; c++) {
-          const found = samples(c)
-          for (let i = 0; i < pixels; i++) if (Number.isNaN(found[i])) present[i] = 0
-        }
       if (weights && present) {
         if (alpha) {
           const opacity = samples(3)
@@ -296,14 +298,13 @@ export function averageColors(
       }
       for (let c = 0; c < 3; c++) {
         const found = samples(c)
-        if (present && !whole) for (let i = 0; i < pixels; i++) if (!present[i]) found[i] = 0
         addSamples(tile, found, weights, across, down, cells, plane(c), c ? undefined : plane(3))
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
       const to: { [index: number]: number | bigint } = output
       const size = width * height
-      const round = (value: number) => (whole ? Math.floor(value + 0.5) : value)
+      const round = (value: number) => Math.floor(value + 0.5)
       for (let row = 0, i = 0; row < rows; row++)
         for (let x = 0, at = start + row * stride; x < width; x++, i++, at += channels) {
           const total = sums[3 * size + i] ?? 0
