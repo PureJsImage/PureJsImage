@@ -461,3 +461,22 @@ it('uses the file identity that the shell gives for a second name', async () => 
   })
   expect(answer.stderr).toMatch(/photo.png.*--output/)
 })
+
+it('checks replacement through a linked directory before creating the other file', async () => {
+  const alias = join(folder, 'linked')
+  await symlink(folder, alias)
+  await writeFile(join(folder, 'linked.json'), '{}')
+  const answer = await commandLine([
+    'cite',
+    join(folder, 'photo.png'),
+    '--point',
+    '1,2',
+    '--component',
+    '1',
+    '--output',
+    join(alias, 'linked.png'),
+    '--overwrite',
+  ])
+  expect(answer.exitCode).toBe(1)
+  expect(await readdir(folder)).not.toContain('linked.png')
+})

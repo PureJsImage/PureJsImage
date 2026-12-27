@@ -1,4 +1,4 @@
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { invalidInput } from '../errors.ts'
 import { fileInfo } from '../inspect/node-input.ts'
 import { writeNewFiles } from '../inspect/output.ts'
@@ -8,7 +8,8 @@ export * from './endings.ts'
 /** Refuse a name that cannot be written before the work starts. */
 export async function checkNewFile(path: string) {
   if (path.length > 1024) throw invalidInput('Choose a shorter output name.')
-  if (await fileInfo(path)) throw invalidInput(`"${path}" exists already. Choose a new name.`)
+  if (await fileInfo(resolve(path)))
+    throw invalidInput(`"${path}" exists already. Choose a new name.`)
 }
 
 /** The same for a picture that a command always writes as PNG. */

@@ -129,7 +129,6 @@ async function runOne(
   signal: AbortSignal,
 ) {
   const { targets, wanted } = targetsOf(list, program)
-  for (const { path } of targets) await checkNewFile(path)
   const chain = run(commandInput(file), program, options)
   const measures = program.steps.some((step) =>
     Object.keys(step).some((name) => blocks.get(name)?.table),
@@ -182,7 +181,6 @@ async function runAll(
   const [target, ...others] = targets
   if (others.length || (target && target.format !== 'csv' && target.format !== 'json'))
     throw invalidInput('Several files give one table. Use --out table=NEW.csv or table=NEW.json.')
-  if (target) await checkNewFile(target.path)
   const [first = '', ...more] = files
   const table = await runMany(
     more.length ? files.map(commandInput) : commandInput(first),
@@ -224,6 +222,10 @@ export async function runCommand(args: string[], signal: AbortSignal) {
   if (!path || !first)
     throw invalidInput('Use purejsimage run PROGRAM.json FILE [--out NAME=FILE].')
   const { out = [], each, ...rest } = values
+  for (const text of out) {
+    const [, destination] = named(text, '--out', exampleOf(text))
+    await checkNewFile(destination)
+  }
   const job = await programOf(path, rest, signal)
   try {
     const { isFolder } = await import('../many/folder.ts')

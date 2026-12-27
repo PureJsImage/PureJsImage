@@ -426,3 +426,29 @@ describe('compare command', () => {
     )
   })
 })
+
+it('rejects an output that names the program or job before reading malformed JSON', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'job-'))
+  try {
+    const job = join(folder, 'broken.json')
+    await writeFile(job, '{')
+    await expect(runCommand([job, 'missing.png', '--out', `table=${job}`], signal)).rejects.toThrow(
+      /broken.json.*exists already/,
+    )
+    const args = [
+      'run',
+      '--reader',
+      'wdf',
+      '--input',
+      'missing.wdf',
+      '--plan',
+      job,
+      '--output',
+      job,
+    ]
+    const { command } = await import('../src/analysis/measurements/command.ts')
+    await expect(command(args, signal)).rejects.toThrow(/broken.json.*--output/)
+  } finally {
+    await rm(folder, { recursive: true })
+  }
+})

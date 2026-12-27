@@ -1,9 +1,9 @@
 import { readFile, stat } from 'node:fs/promises'
-import { basename, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { invalidInput } from '../errors.ts'
 import { commandInput, isHttpInput, limitsFrom } from '../inspect/cli.ts'
 import { inspect } from '../inspect/node.ts'
-import { fileInfo, missing } from '../inspect/node-input.ts'
+import { checkDirectory, fileInfo, missing } from '../inspect/node-input.ts'
 import { replaceManaged, writeNewFile, writeNewFiles } from '../inspect/output.ts'
 import { inspectionInput } from '../inspect/source.ts'
 import { nodeInput } from '../view/node.ts'
@@ -111,7 +111,9 @@ export const nodeHost: CommandHost<string | URL> = {
         `"${path}" is a link, folder or special file. Choose another --output name.`,
       )
     const equal = data && known.isFile() && known.size === BigInt(data.length)
-    return equal && Buffer.compare(await readFile(resolve(path)), data) === 0 ? 'same' : 'other'
+    if (equal && Buffer.compare(await readFile(resolve(path)), data) === 0) return 'same'
+    if (data) await checkDirectory(dirname(resolve(path)))
+    return 'other'
   },
   write: (path, data, replace, signal) =>
     replace ? replaceManaged(resolve(path), data, signal) : writeNewFiles([{ path, data }], signal),
