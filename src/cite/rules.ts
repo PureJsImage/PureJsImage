@@ -26,6 +26,8 @@ const leastAcross = 28
 const leastDown = 16
 /** Pieces of a line between two crossings. The feet of letters are shorter. */
 const leastPiece = { across: 12, down: 10 }
+/** A piece from one line of the rows to the next is as high as a small row. */
+const leastJoin = 6
 /** A break between two pieces of a line, such as a crossing or a gap of a dashed line. */
 const mostBreak = 6
 /** The two edges of one thin line. */
@@ -52,14 +54,16 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
   // The feet and strokes of letters are no lines of a table. They stay inside of words.
   const inWord = inside(words)
   const across = scan(data, width, height, 1, width, least, leastPiece.across)
-  const down = scan(data, height, width, width, 1, least, leastPiece.down)
+  const down = scan(data, height, width, width, 1, least, leastJoin)
   const rows = merged(withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))))
     .filter((rule) => isLong(rule, leastAcross))
     .map(plain)
-  const joins = joiner(rows, 3 * usual)
+  const isEnd = endsAt(rows)
+  const joins = joiner(isEnd, 3 * usual)
   const columns = merged(
     withoutSeams(
       down.filter(({ at, from, to }) => {
+        if (to - from <= leastPiece.down && !(isEnd(at, from) && isEnd(at, to))) return false
         if (inWord(at, at, from, to)) return false
         // The stroke of a "p" can run into the one of a "b" in the next line.
         const middle = (from + to) / 2
@@ -78,20 +82,20 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
  * the row has one line of words. Both lines go on at each side of it. A small frame has none in its
  * middle.
  */
-function joiner(across: readonly Rule[], mostHigh: number) {
+function joiner(isEnd: (x: number, y: number) => boolean, mostHigh: number) {
+  return ({ at, from, to, longest }: Joined) =>
+    to - from < mostHigh && longest > 0.8 * (to - from) && isEnd(at, from) && isEnd(at, to)
+}
+
+/** Whether a line of the rows is near a height, and goes on at both sides of a place. */
+function endsAt(across: readonly Rule[]) {
   const reach = 3
   const beside = 8
   const byPlace = Map.groupBy(across, ({ at }) => Math.round(at))
-  const isEnd = (x: number, y: number) =>
+  return (x: number, y: number) =>
     Array.from({ length: 2 * reach + 1 }, (_, i) => Math.round(y) + i - reach).some((place) =>
       byPlace.get(place)?.some(({ from, to }) => from <= x - beside && to >= x + beside),
     )
-  return ({ at, from, to, longest }: Joined) =>
-    to - from < mostHigh &&
-    longest >= leastPiece.down &&
-    longest > 0.8 * (to - from) &&
-    isEnd(at, from) &&
-    isEnd(at, to)
 }
 
 /**
