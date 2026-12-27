@@ -1,0 +1,19 @@
+tests/cite-crossed.test.ts
+  s_1aac7e6b6809b7::t_6f4d20a995252a 72-77,138,144,149-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "50e46e2e876183be55bb229181c2989085086aff",
+  "prompts": {},
+  "sessions": {
+    "s_1aac7e6b6809b7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b651-5f3c-76b3-8ae1-3f00f4fed9f0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
