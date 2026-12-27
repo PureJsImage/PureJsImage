@@ -1,0 +1,27 @@
+src/cite/folder-names.ts
+  s_d4ca00bc3d30aa::t_2258106474749d 133-138,140-141
+src/cite/name-groups.ts
+  s_d4ca00bc3d30aa::t_fb58537b19cb7a 202-223,231-232,283,288,325,387,396,406,411-412,440-446,448,480,485-492,526
+src/cli/table-names.ts
+  s_d4ca00bc3d30aa::t_5fe642ac1257bd 21,37,40
+src/cli/tables.ts
+  s_d4ca00bc3d30aa::t_a756b47ebfd280 160
+tests/folder-names.test.ts
+  s_d4ca00bc3d30aa::t_3100c2e006b9bb 9,50,56,76-77,90,100-147,211,218,357-360,472
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39b31768072f60ed99f986de7668c5d2a848e062",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
