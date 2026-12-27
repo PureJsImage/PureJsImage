@@ -18,6 +18,7 @@ import type { MeasurementReads } from './source.ts'
 /** Display only. No recorded identity, graph, project or embedded samples. */
 export interface MeasurementPreview {
   readonly schemaVersion: 1
+  readonly warnings: readonly string[]
   readonly status: 'unverified'
   readonly request: MeasurementRequest
   readonly selection: MeasurementPlan['selection']
@@ -145,6 +146,7 @@ export async function openMeasurementPreview(
         return {
           schemaVersion: 1,
           status: 'unverified',
+          warnings: prepared.specification.warnings,
           request,
           selection,
           output,

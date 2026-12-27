@@ -266,7 +266,7 @@ export async function scanPlaces(
     high = Math.max(high, v)
     if (full) centers.push(v)
   }
-  const cautions: string[] = []
+  const cautions: string[] = resolved.warning ? [resolved.warning] : []
   const channels: Record<string, readonly number[]> = {}
   for (const output of resolved.outputs) {
     if (output.kind !== 'window') continue

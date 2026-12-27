@@ -12,6 +12,7 @@ import { axisKey } from '../inspect/describe.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { companionSet } from '../inspect/source.ts'
 import type { ScientificCompanionResolver } from '../scientific/reader.ts'
+import { spectralNote } from '../scientific/spectral-notes.ts'
 import type { Point } from '../view/positions.ts'
 import type { OpenedFile } from './host.ts'
 import type { Found } from './samples.ts'
@@ -52,7 +53,11 @@ async function datasetOf(
       const axes = dataset && !('diagnostics' in dataset) ? dataset.descriptor.axes : []
       const at = axes.findIndex(({ id }) => id === spectralAxis)
       const axis = axes[at]
-      return { kind: kinds.get(reader.id), index, axis: axis ? axisKey(axis, at) : undefined }
+      const note =
+        dataset && !('diagnostics' in dataset)
+          ? (selected: readonly number[]) => spectralNote(dataset.descriptor, selected)
+          : undefined
+      return { note, kind: kinds.get(reader.id), index, axis: axis ? axisKey(axis, at) : undefined }
     },
     await platform.formats.discover(),
   )
@@ -62,7 +67,13 @@ async function datasetOf(
     )
   if (known.index < 0)
     throw invalidInput(`This file has no dataset ${JSON.stringify(datasetId.slice(0, 64))}.`)
-  return { kind: known.kind, index: known.index, axis: known.axis, companions: options.companions }
+  return {
+    note: known.note,
+    kind: known.kind,
+    index: known.index,
+    axis: known.axis,
+    companions: options.companions,
+  }
 }
 
 /** The readers of measurements ask for the exact name of each file beside the first one. */
@@ -123,7 +134,7 @@ export async function measureRequest(
 ): Promise<Measured> {
   const whole = parseQuestion(asked)
   const question = point ? onePosition(whole, point) : whole
-  const { kind, index, axis, companions } = await datasetOf(file, question, signal)
+  const { note, kind, index, axis, companions } = await datasetOf(file, question, signal)
   const { resolver } = companionSet(companions)
   const abort = signal ? { signal } : {}
   const {
@@ -147,6 +158,8 @@ export async function measureRequest(
     const result = await session.run(await session.plan(question, abort), abort)
     const { job, project } = result
     const { answer } = measurementAnswer(result, false)
+    const warning =
+      job.selection.kind === 'spectral' ? note?.(job.selection.selectedIndices) : undefined
     const channel = shownChannel(job)
     const ndvi = job.request.operation === 'ndvi'
     const { valid, invalid: missing, mean, unit } = answer
@@ -181,6 +194,7 @@ export async function measureRequest(
       },
       region: job.request.roi,
       notes: [
+        ...(warning ? [warning] : []),
         ndvi
           ? 'The picture shows the red band B04 and not the NDVI.'
           : 'The picture shows one channel of the first peak and not the ratio.',

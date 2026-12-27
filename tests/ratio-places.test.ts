@@ -7,6 +7,7 @@ import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import type { PlaceQuestion } from '../src/cite/node.ts'
 
 const load = createRequire(import.meta.url)
+const { inspect }: typeof import('../src/inspect/node.ts') = load('../src/inspect/node.ts')
 const { cite, openCitation }: typeof import('../src/cite/node.ts') = load('../src/cite/node.ts')
 const { collectFolder, checkFolder }: typeof import('../src/collect/node.ts') =
   load('../src/collect/node.ts')
@@ -135,7 +136,7 @@ it('keeps invalid places separate on a descending axis with Y first and one sele
 
 it('reads one row of an ENVI cube and checks its data file and missing sample', async () => {
   const header = new TextEncoder().encode(
-    'ENVI\nsamples = 3\nlines = 1\nbands = 4\nfile type = ENVI Standard\ndata type = 12\ninterleave = bip\nbyte order = 0\ndata ignore value = 65534\nwavelength = {510,500,470,450}\nwavelength units = nm\n',
+    'ENVI\nsamples = 3\nlines = 1\nbands = 4\nfile type = ENVI Standard\ndata type = 12\ninterleave = bip\nbyte order = 0\ndata ignore value = 65534\nwavelength = {510,500,470,450}\nwavelength units = Nanometers\nbbl = {0,1,1,0}\n',
   )
   const data = new Uint8Array(new Uint16Array([9, 1, 3, 1, 9, 1, 65534, 1, 65535, 1, 4, 1]).buffer)
   const options = { name: 'test.hdr', companions: [{ name: 'test.bin', input: data }] }
@@ -154,6 +155,10 @@ it('reads one row of an ENVI cube and checks its data file and missing sample', 
       take: 3,
     },
   })
+  expect((await inspect(header, options)).message).toContain('indices 0, 3')
+  expect((await inspect(header, { name: 'test.hdr' })).message).toContain('indices 0, 3')
+  expect(result.places?.cautions[0]).toContain('indices 0, 3')
+  expect(result.citations[0]?.notes[0]).toContain('indices 0, 3')
   expect(result.places?.rows).toMatchObject([{ ratio: 4 }])
   expect(result.places?.invalid).toMatchObject([
     { x: 1, reason: expect.stringContaining('Missing') },

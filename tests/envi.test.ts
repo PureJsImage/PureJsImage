@@ -869,19 +869,19 @@ custom laboratory field = retained
           id: 'Band:1',
           name: 'Blue',
           samplesPerPixel: 1,
-          spectral: { center: 450.5, unit: 'Nanometers', fwhm: 10 },
+          spectral: { center: 450.5, unit: 'nm', fwhm: 10 },
         },
         {
           id: 'Band:2',
           name: 'Green',
           samplesPerPixel: 1,
-          spectral: { center: 550.25, unit: 'Nanometers', fwhm: 11 },
+          spectral: { center: 550.25, unit: 'nm', fwhm: 11 },
         },
         {
           id: 'Band:3',
           name: 'Red',
           samplesPerPixel: 1,
-          spectral: { center: 650.75, unit: 'Nanometers', fwhm: 12 },
+          spectral: { center: 650.75, unit: 'nm', fwhm: 12 },
         },
       ],
     })

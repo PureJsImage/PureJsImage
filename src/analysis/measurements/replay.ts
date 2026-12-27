@@ -122,7 +122,7 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
     if (
       request.datasetId !== 'raster' ||
       request.spectralAxis !== 'channel' ||
-      request.unit !== 'nm' ||
+      (request.unit !== 'nm' && request.unit !== 'µm') ||
       length < 2 ||
       length > defaultImageLimits.maxFrames
     )

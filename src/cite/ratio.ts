@@ -6,6 +6,7 @@ import { measurementJson } from '../analysis/measurements/request.ts'
 import { acquireMeasurement, withResourceSessions } from '../analysis/measurements/session.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { companionSet } from '../inspect/source.ts'
+import { spectralNote } from '../scientific/spectral-notes.ts'
 import type { Known } from './cite.ts'
 import { identify, type OpenedFile } from './host.ts'
 import { byName, exact } from './measurement.ts'
@@ -105,6 +106,7 @@ async function evidence(
     initial.meter.snapshot()
     const { selection } = prepared.specification
     if (selection.kind !== 'spectral') throw invalidInput('Choose a spectral map.')
+    const warning = spectralNote(prepared.dataset.descriptor, selection.selectedIndices)
     const { centers } = selection
     const windows = {
       ...request,
@@ -150,11 +152,12 @@ async function evidence(
           calculation: legacy ? earlier : place,
           channels: scan.channels,
         },
-        notes: reason ? [reason] : [],
+        notes: [...(reason ? [reason] : []), ...(warning ? [warning] : [])],
         madeBy,
       }
     }
-    const warnings = [...initial.inspection.warnings]
+    const general = spectralNote(prepared.dataset.descriptor)
+    const warnings = initial.inspection.warnings.filter((w) => w !== general)
     const counts = initial.inspection.bcfCounts
     if (counts && counts.spatialCounts !== counts.summedCounts)
       scan.cautions.push('Stored spectrum and map counts differ. Check the map events.')
