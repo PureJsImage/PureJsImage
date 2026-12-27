@@ -1,0 +1,15 @@
+file,name,item,state,value,unit,min,max,within,text,unit in file,page,row,heading,question,notes,citation,picture
+lamp-101.pdf,power,,yes,11.2,W,,12,yes,11.2 W,W,1,Power at full load,Measured value,1,,citations/lamp-101.pdf/power.json,pictures/lamp-101.pdf/power.png
+lamp-101.pdf,temperature,,yes,48,°C,,60,yes,48 °C,°C,1,Surface temperature after 2 h,Measured value,1,,citations/lamp-101.pdf/temperature.json,pictures/lamp-101.pdf/temperature.png
+lamp-102.pdf,power,,yes,12.6,W,,12,no,12.6 W,W,1,Power at full load,Measured value,1,,citations/lamp-102.pdf/power.json,pictures/lamp-102.pdf/power.png
+lamp-102.pdf,temperature,,yes,52,°C,,60,yes,52 °C,°C,1,Surface temperature after 2 h,Measured value,1,,citations/lamp-102.pdf/temperature.json,pictures/lamp-102.pdf/temperature.png
+lamp-103.pdf,power,,yes,9.4,W,,12,yes,9400 mW,mW,1,Full load,Reading,2,,citations/lamp-103.pdf/power.json,pictures/lamp-103.pdf/power.png
+lamp-103.pdf,temperature,,yes,47,°C,,60,yes,47 °C,°C,1,Warmest surface,Reading,2,,citations/lamp-103.pdf/temperature.json,pictures/lamp-103.pdf/temperature.png
+lamp-104.pdf,power,,unclear,,,,,,11.8 W,,1,Power at full load,Measured value,1,"""11.8 W"" stands on page 1 in the row ""Power at full load"" under ""Measured value"". Look at ""11.8"". A line runs through it, so it can be crossed out.",citations/lamp-104.pdf/power.json,pictures/lamp-104.pdf/power.png
+lamp-104.pdf,temperature,,yes,51,°C,,60,yes,51 °C,°C,1,Surface temperature after 2 h,Measured value,1,,citations/lamp-104.pdf/temperature.json,pictures/lamp-104.pdf/temperature.png
+lamp-105.pdf,power,,yes,10.7,W,,12,yes,10.7 W,W,1,Full load,Reading,2,,citations/lamp-105.pdf/power.json,pictures/lamp-105.pdf/power.png
+lamp-105.pdf,temperature,,no,,,,,,,,,,,,"Question 1: No table was found with the row ""Surface temperature after 2 h"" and the heading ""Measured value"". Question 2: The heading ""Reading"" is on page 1. No row there says ""Warmest surface"". The rows are ""Standby"", ""Full load"", ""Light, 50 cm"".",,
+lamp-106.pdf,power,,look,11.5,,,12,,11.5,,1,Power at full load,Measured value,1,"No unit was found for this number. Look whether it is in ""W"".",citations/lamp-106.pdf/power.json,pictures/lamp-106.pdf/power.png
+lamp-106.pdf,temperature,,yes,49,°C,,60,yes,49 °C,°C,1,Surface temperature after 2 h,Measured value,1,,citations/lamp-106.pdf/temperature.json,pictures/lamp-106.pdf/temperature.png
+lamp-107.pdf,,,failed,,,,,,,,,,,,Invalid PDF structure. Save a new copy with a PDF program.,,
+lamp-108.pdf,,,unclear,,,,,,,,,,,,"No page of this file has stored words, so nothing can be found in it. Look at its pages.",,

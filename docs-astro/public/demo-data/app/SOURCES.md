@@ -105,3 +105,10 @@ Run `node scripts/cite-sample.ts` to make the files in `cite/`. The script needs
   `openCitation` drew it.
 - The PDFs contain the letters they use from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
   under the [SIL Open Font License 1.1](https://openfontlicense.org/).
+
+## lamps
+
+Eight short reports about desk lamps, for `/guides/one-table-from-many-reports/` and `/guides/read-scanned-pdf/`.
+`scripts/lamp-samples.ts --draw` makes them. All laboratories, lamps and numbers are invented. `result`, `full-load.png`
+and `full-load.json` are the output of the commands on these pages, stored by the same script. MIT, as the library.
+Font: Lato by Łukasz Dziedzic, SIL Open Font License 1.1.

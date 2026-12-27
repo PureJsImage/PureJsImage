@@ -1,0 +1,74 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "lamp-103.pdf",
+    "bytes": 13089,
+    "sha256": "4d1569a731fd2ad4894e980bfaf368d1a0d04308a60f525201a63e84631e9a2b"
+  },
+  "picture": {
+    "page": 1
+  },
+  "size": {
+    "width": 924,
+    "height": 1309
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 476,
+      "y": 582,
+      "width": 59,
+      "height": 29,
+      "text": "47 °C",
+      "pixels": {
+        "sha256": "266fa57f243f01979dae12959aad831e426f759b8c751d872ff85dfd1fbf0907",
+        "fingerprint": "db65f49aa1670f10"
+      }
+    },
+    {
+      "role": "label",
+      "x": 127,
+      "y": 582,
+      "width": 172,
+      "height": 29,
+      "text": "Warmest surface",
+      "pixels": {
+        "sha256": "f938ff321f7f425f0ca22cc1dbd6c5e1c1cc0e852e6331602e28944d4f073759",
+        "fingerprint": "8382f67d78678281"
+      }
+    },
+    {
+      "role": "row",
+      "x": 127,
+      "y": 582,
+      "width": 408,
+      "height": 29,
+      "text": "Warmest surface 47 °C",
+      "pixels": {
+        "sha256": "cf1c7531128462782c0b440e6a8b2ea8e9a0d35a1dc9dc0f8a061540ee6b1a3d",
+        "fingerprint": "90e4ef1aab15c0c6"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 476,
+      "y": 414,
+      "width": 82,
+      "height": 29,
+      "text": "Reading",
+      "pixels": {
+        "sha256": "f5d3625c6dbfdfef3d9db7b189d4f34d5ee2a5f9dc79bc4db50eb1dd08a754ff",
+        "fingerprint": "8789d07bda748385"
+      }
+    }
+  ],
+  "row": "Warmest surface",
+  "heading": "Reading",
+  "value": {
+    "kind": "words",
+    "value": 47,
+    "unit": "°C"
+  },
+  "notes": [],
+  "madeBy": "purejsimage 0.31.0"
+}

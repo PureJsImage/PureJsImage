@@ -1,0 +1,20 @@
+{
+  "values": {
+    "power": {
+      "ask": [
+        { "row": "Power at full load", "heading": "Measured value" },
+        { "row": "Full load", "heading": "Reading" }
+      ],
+      "unit": "W",
+      "max": 12
+    },
+    "temperature": {
+      "ask": [
+        { "row": "Surface temperature after 2 h", "heading": "Measured value" },
+        { "row": "Warmest surface", "heading": "Reading" }
+      ],
+      "unit": "°C",
+      "max": 60
+    }
+  }
+}
