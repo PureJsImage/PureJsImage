@@ -95,7 +95,7 @@ it('keeps the reading below a page break once for each row and each value', asyn
       readings: { each: 'value', heading: 'Power', unit: '1', max: { heading: 'Limit' } },
     },
   }
-  const [result] = await Array.fromAsync(collect([{ name: 'ports.pdf', input }], job))
+  const { value: result } = await collect([{ name: 'ports.pdf', input }], job).next()
   if (!result) throw new Error('No report for ports.pdf.')
   for (const name of ['rows', 'readings']) {
     const lines = result.lines.filter((line) => line.name === name)
