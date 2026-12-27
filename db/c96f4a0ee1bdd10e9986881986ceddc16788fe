@@ -1,0 +1,27 @@
+src/blocks/calculate/kernel.ts
+  s_72ccae2817c2c8::t_6dfc8bf17c4385 6,12,188-192,208-252,300-303
+tests/blocks-integers.test.ts
+  s_72ccae2817c2c8::t_a48b9f3a866395 1-109
+CHANGELOG.md
+  s_72ccae2817c2c8::t_87589be651d8b9 108-110
+src/blocks/compare/difference.ts
+  s_72ccae2817c2c8::t_5388772013f875 4,230,280,294
+src/blocks/shared/window.ts
+  s_72ccae2817c2c8::t_b36a86a264e8e4 59-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dbc96f4a0ee1bdd10e9986881986ceddc16788fe",
+  "prompts": {},
+  "sessions": {
+    "s_72ccae2817c2c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7d5-2a92-7381-902d-dcfa8b1b6aa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
