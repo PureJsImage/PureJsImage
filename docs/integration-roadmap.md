@@ -43,6 +43,33 @@ assets for delivery. The Next.js example in the table targets static exports.
 For React, Next.js, Multer, the CLI and AI inputs, start with documentation
 and npm. The review found no dedicated official directory for these helpers.
 
+## Isolates for agents
+
+Some sandboxes run the code of an agent in a V8 isolate and not in a container. An isolate starts fast and costs little, but it has no
+shell, no native programs and often no network. An image library for it must be plain JavaScript that arrives as text.
+This suits PureJsImage, because Sharp and command line tools cannot run there.
+
+[Cloudflare Dynamic Workers](https://developers.cloudflare.com/dynamic-workers/) are the first host to support. A Worker passes modules
+[as strings](https://developers.cloudflare.com/dynamic-workers/api-reference/) and can turn the network off. They need the Workers Paid plan.
+
+First try, on 2026-12-26 in workerd on our own machine with the network off: `inspect`, `convert`, `text` and `view` from
+`purejsimage/command` worked on a 24 MP JPEG and a PDF page without any change of the library. All commands in one file are 5.5 MB,
+or 1.9 MB with gzip. A JPEG thumbnail alone needs 0.25 MB. We have not measured memory and did not deploy anything.
+
+1. **Files that are ready to pass.** An isolate cannot run `npm install`. Offer small modules for common jobs, such as thumbnails, PDF pages and
+   all commands, and check their size in each release. First test what
+   [`@cloudflare/worker-bundler`](https://www.npmjs.com/package/@cloudflare/worker-bundler) makes of the npm package.
+2. **A tested example.** A host Worker gives an agent one file, the library and no network. The agent returns a picture or a cited value.
+   Compare two designs: the library in the isolate of the agent, or in the host behind a binding with a few methods.
+3. **A benchmark.** Time to load in a new and in a warm isolate, CPU time and peak memory for a thumbnail, a PDF page, a table value and one
+   plane of a large TIFF. State which files fit in 128 MB. Then repeat it on Cloudflare, because workerd on our machine does not
+   enforce that limit. The deployed run needs an account and approval of its cost.
+4. **Other hosts.** Try [`secure-exec`](https://www.npmjs.com/package/secure-exec) and [`isolated-vm`](https://www.npmjs.com/package/isolated-vm) with the same
+   test. Run it in CI with every global removed that an isolate may lack.
+5. **Instructions.** A page and a text for agents that say how to load the library in such a sandbox.
+
+Done when: the example runs in workerd in CI, the measurements of a deployed Worker are published, and a second host passes the same test.
+
 ## What would justify a package?
 
 The ranking favors a distinct task, a working example, a way to reach
