@@ -156,6 +156,9 @@ export function fitOf(
   const asNames = new Set(
     asked.flatMap((part) => {
       const terms: readonly string[] = termsOf(part)
+      // The A of "Pump A" tells it from pump B, and is no article.
+      const [letter] = /(?<=[\p{L}\d)] )[A-Z](?=[,;:)]|$)/u.exec(part.trim()) ?? []
+      if (letter) return [letter.toLowerCase()]
       return terms.every((term) => small.has(term)) ? terms : []
     }),
   )
