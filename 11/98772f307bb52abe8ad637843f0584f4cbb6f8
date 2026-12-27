@@ -1,0 +1,53 @@
+src/scientific/formats/hdf5-reader.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 21,25,38-43,55-59,77,241,246,249-256,319
+src/inspect/describe-dataset.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 75-79
+src/scientific/formats/netcdf4-cf.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 15,121,124-128
+  s_7fd8271fd00e35::t_1a8a2c32dfdf70 129,131
+src/inspect/describe.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 12-18
+  s_7fd8271fd00e35::t_088fa451ee7703 22-23
+  s_7fd8271fd00e35::t_2cb5a3d0096e2b 11,19
+tests/geo-netcdf4-reader.test.ts
+  s_7fd8271fd00e35::t_058c224fd20d82 365-374
+src/scientific/formats/hdf5-cf.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 4,16,35,38-42,47-71,83-91
+  s_7fd8271fd00e35::t_23c9f37b0c13c8 92-94
+src/scientific/formats/hdf5-raster.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 195-204
+src/scientific/ome-zarr/plan.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 55
+src/scientific/dataset.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 1252-1256
+  s_7fd8271fd00e35::t_fe28187b44e1c4 230-231,1249-1251,1257-1259
+tests/netcdf-conventions.test.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 3-4,376-428
+  s_7fd8271fd00e35::t_eee10185f7df7e 429
+src/view/open-view.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 12,297-311,351
+  s_7fd8271fd00e35::t_088fa451ee7703 312
+  s_7fd8271fd00e35::t_343a1b33097076 313-316
+src/cite/image.ts
+  s_7fd8271fd00e35::t_32249dfff05510 93
+src/scientific/readers/netcdf4-bridge.ts
+  s_7fd8271fd00e35::t_edc9b09af9ecf9 185,253-255,278
+src/scientific/scalar-no-data.ts
+  s_7fd8271fd00e35::t_91ead38cd24c2f 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1198772f307bb52abe8ad637843f0584f4cbb6f8",
+  "prompts": {},
+  "sessions": {
+    "s_7fd8271fd00e35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b65c-e091-78a3-b04f-d64bc29da6a4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
