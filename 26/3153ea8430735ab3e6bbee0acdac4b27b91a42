@@ -1,0 +1,21 @@
+tests/blocks-precision.test.ts
+  s_733fa708a09790::t_a1d33c5663b517 242
+src/sample-sum.ts
+  s_733fa708a09790::t_95c9f3f56efb25 51-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "263153ea8430735ab3e6bbee0acdac4b27b91a42",
+  "prompts": {},
+  "sessions": {
+    "s_733fa708a09790": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-766d-7323-a643-2050b0053bd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
