@@ -143,9 +143,9 @@ We counted wrong answers with `yes`:
 | Files | `yes` | Wrong |
 | --- | --- | --- |
 | 9 sets of made reports with known numbers | 172 | 0 |
-| 200 real reports, 10 questions about words and numbers | 66, all of them words | 3. Two took other words, and one had words too many |
+| 394 real reports, 12 questions about names, dates and types | 225 | 2. One name lost its second line, and one ID has extra spaces |
 
-Real reports have many names for the same thing. In these 200, only 58 had a `yes`, and most answers were `no`. Try the
+Real reports have many names for the same thing, so most of these answers were `no`. Try the
 job on a few of your files first, and add the names that they use to `ask`.
 
 ## Many files

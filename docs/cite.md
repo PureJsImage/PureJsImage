@@ -88,13 +88,15 @@ and the one below it.
 `cite` reads them from the layout of the page, and this can go wrong. Look at the picture. With `find`, the
 place of the value does not depend on it.
 
-| Values in tables that were new to it | Values | Right | Right, with extra words | With a note | Wrong without a note |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Generated tables with other designs, first try | 180 | 155 | 3 | 14 | 8 |
-| New tables of these designs, after fixes | 720 | 707 | 0 | 8 | 5 |
-| Public reports, posters and maps, first try | 59 | 7 | 8 | 37 | 7 |
+| 492 values in tables of 300 real files that were new to it | 0.31.0 | Now |
+| --- | ---: | ---: |
+| Right | 288 | 291 |
+| Right, with extra words | 30 | 46 |
+| Not right, with a note | 102 | 119 |
+| Wrong without a note | 52 | 17 |
+| Not found | 20 | 19 |
 
-The counts are from 0.31.0. For all cells, use [tables](tables.md).
+[Asked by names](#ask-by-names), 7 of 2,637 answers were wrong without a note. For all cells, use [tables](tables.md).
 
 - A row with a name and a code gives both. Lists have no heading.
 - A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives reasons.

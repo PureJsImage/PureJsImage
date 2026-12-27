@@ -624,3 +624,70 @@ describe('names of values', () => {
     expect(JSON.stringify(below)).toContain('no heading was found')
   })
 })
+
+describe('a name in the middle of a high cell', () => {
+  it('keeps the group of its rows', async () => {
+    const lines = [700, 680, 660, 620, 600, 560].map((at) => line(72, at, 490, at))
+    for (const at of [640, 580]) lines.push(line(182, at, 420, at))
+    for (const at of [72, 490]) lines.push(line(at, 560, at, 700))
+    for (const at of [182, 292, 420])
+      lines.push(line(at, 680, at, 700), line(at, 620, at, 660), line(at, 560, at, 600))
+    const file = sheet(
+      [
+        ['Test', 78, 686],
+        ['State', 188, 686],
+        ['Pump A', 298, 686],
+        ['Unit', 430, 686],
+        ['Before storage', 78, 666],
+        ['Idle', 188, 646],
+        ['70.3', 298, 646],
+        ['Pressure', 78, 636],
+        ['bar', 430, 636],
+        ['Half speed', 188, 626],
+        ['37.1', 298, 626],
+        ['After storage', 78, 606],
+        ['Idle', 188, 586],
+        ['52', 298, 586],
+        ['Noise', 78, 576],
+        ['dB', 430, 576],
+        ['Half speed', 188, 566],
+        ['71', 298, 566],
+      ],
+      `0.8 g 72 680 418 20 re f 0 g ${lines.join(' ')}`,
+    )
+    expect((await read(file)).flatMap((table) => rowsOf(table) ?? [])).toEqual([
+      'Before storage / Pressure > Idle: 70.3 bar',
+      'Before storage / Pressure > Half speed: 37.1 bar',
+      'After storage / Noise > Idle: 52 dB',
+      'After storage / Noise > Half speed: 71 dB',
+    ])
+  })
+})
+
+describe('a title at the end of the page', () => {
+  it('leaves the table above it its own title', async () => {
+    const file = page(
+      [
+        {
+          top: 640,
+          rows: [
+            ['Mode', 'Mass'],
+            ['Low', '45'],
+            ['High', '82'],
+          ],
+        },
+      ],
+      [
+        ['Order:', 78, 690],
+        ['R-86', 188, 690],
+        ['Place:', 78, 676],
+        ['Porto', 188, 676],
+        ['Table 1. Mass in kg', 72, 648],
+        ['The limits below are those of the buyer in all of the tables.', 72, 562],
+        ['Table 2. Current in mA', 72, 545],
+      ],
+    )
+    const tables = (await read(file)).filter(({ kind }) => kind === 'table')
+    expect(tables.map(({ title }) => title)).toEqual(['Table 1. Mass in kg'])
+  })
+})

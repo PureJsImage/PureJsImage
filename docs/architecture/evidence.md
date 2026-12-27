@@ -304,8 +304,19 @@ Second round (2026-12-27), on the same pages, and on made tables that the author
 | The same tables, exact names, 474 questions: right | 399 | 463 |
 | 60 made test reports, 720 questions: wrong without a note | 8 | 0 |
 
-The 8 that are left ask for a name that the table has twice, and name only one of the two places. The last count, on pages that are still closed, decides
-whether this part is done.
+The 8 that are left ask for a name that the table has twice, and name only one of the two places.
+
+**The last count** (27 December 2026), on 300 files that were closed until then, with 2,637 questions, each page template once:
+
+| | Private | Public |
+| --- | ---: | ---: |
+| Exact names: right | 29% | 31% |
+| Exact names: right, with a note | 20% | 20% |
+| Exact names: unclear, with the value in the list | 28% | 24% |
+| A name that the page does not have: said so | 99.5% | 99.6% |
+| **Wrong without a note, all four kinds** | **0.59%** | **0.14%** |
+
+The goal of 1 in 100 is met. For exact names alone it is 1.9% on private pages and 0.3% on public ones.
 
 ### 2.4 Rows and headings of real tables
 
@@ -377,6 +388,27 @@ which page they are. 400 made documents from three programs, with 2 to 6 pages, 
   A list of 54 pumps over two pages is complete now. Before, 28 rows were only counted.
 - We compared 1,153 cells of real pages that had no doubt before. 1,086 are the same. Most of the others had a wrong heading and have the right one now,
   such as a battery code over a column of weights.
+
+**The last count** (27 December 2026). 492 values in tables with headings, in 300 files that were closed until then. 0.31.0 read the same files:
+
+| | Private, 0.31.0 | Private, now | Public, 0.31.0 | Public, now |
+| --- | ---: | ---: | ---: | ---: |
+| Values | 295 | 295 | 197 | 197 |
+| Right | 167 | 186 | 121 | 105 |
+| Right, with extra words | 18 | 23 | 12 | 23 |
+| Not right, with a note | 60 | 65 | 42 | 54 |
+| Wrong without a note | 39 | 11 | 13 | 6 |
+| Not found | 11 | 10 | 9 | 9 |
+
+- Wrong without a note went from 10.6 to 3.5 of 100. The first goal is 1, so it is **not met**. The second goal of 70 exactly right is not met either: it is 59.
+- So the names of rows and columns stay experimental in this release, and the guide says so. The place of a value that is searched with `find` does not depend on them.
+- On public reports, 16 fewer values are exactly right than before. 13 values have the second cell of the row in their name now, such as the time of an event.
+- After the count we repaired what 0.31.0 had right and this version did not: a high cell beside many rows, a row of headings that comes again, and
+  `n = 59` in a row that has a name. That leaves 13 of 492. These files are not unseen any more, so this is no count.
+- 394 fresh filings with 12 questions each gave 225 times `yes`. We looked at every picture. 223 are right, one name lost its second line, and one ID has the extra
+  spaces that the file stores.
+- A repeated count of 60 made reports found that the reading over many pages had lost the names of groups in 6 of them, without a note, in 212 of 2,859 values. All
+  other tests had missed it. It is repaired. **This count now belongs to the gates of each version.**
 
 Done when: both goals hold on the documents that were set aside, counted once at the end.
 
@@ -555,6 +587,9 @@ Built: `purejsimage compare OLD NEW` and `findChanges` from `purejsimage/changes
 folders and 202 unchanged photos. No change was called `same`, and no unchanged picture was called `edited`. The PDF pairs are made
 for the test, with real photos. Pairs of public documents are still missing.
 
+61 pairs of private filings in two editions, closed until the end, all gave an answer. An independent text reader listed the words that differ. Where the report had
+room for the full text (55 pairs), it named 95% of the added words and 83% of the removed ones. Long new parts are cut after 4,000 letters, with their number of lines.
+
 A second test, made with other photos and another program, has 169 pairs in one folder. All 73 edits were found at the right place, no
 unchanged picture was called edited, and 7 answers were `unclear`.
 
@@ -699,19 +734,21 @@ The scope of this release is closed since 2026-12-27. These wait:
 - A tick that a form draws without a box leaves no trace in `text`.
 - `text` over many pages: say when the headings of a table differ from the page before. An agent that parses the output itself took those of page 1 for all.
 - A footnote mark beside a heading, such as "NOTE 2" at the end of its cell, can take the heading away.
+- Two rows between the edges of one shade can be read as one row, when each of them lacks another value. One of 60 made reports had this in 2 of 2,859 values.
+- A value that goes on in the next line of a form without lines gets only its first line.
 - `compare`: a turned table with repeated headings can list a heading that did not change. Catalogs without codes are often `unclear`. JPEG 2000 pictures with a palette are skipped.
 
 ## Progress
 
-A part is ticked when its "Done when" is met. Parts 2.1, 2.3, 2.4, 2.7 and 4 have a first version on the branch.
+A part is ticked when its "Done when" is met. Parts 2.1, 2.4, 2.6, 2.7 and 4 are built, and a part of their "Done when" is open.
 
 - [x] 0: clean up
 - [x] 1: the file says what you can do with it
 - [ ] 2.1: the test set, and the first run with 0.31.0
 - [x] 2.2: citations with numbers
-- [ ] 2.3: ask by name
-- [ ] 2.4: rows and headings of real tables
-- [ ] 2.5: a folder of files
+- [x] 2.3: ask by name
+- [ ] 2.4: rows and headings of real tables. The last count missed both goals, so the names stay experimental
+- [x] 2.5: a folder of files
 - [ ] 2.6: words of scanned pages. Built and measured with Tesseract. The example for a vision model has only met an answer written by hand
 - [ ] 2.7: two versions of a document
 - [ ] 3: be there when the agent starts

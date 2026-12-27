@@ -109,11 +109,11 @@ We made PDF files with known values and compared every cell.
 
 | Cells | 60 reports with merged cells | 360 tables with lines or striped rows |
 | --- | ---: | ---: |
-| Right and `sure` | 1,389 | 8,293 |
-| Right, with a note | 996 | 1,936 |
-| Wrong, with a note | 395 | 4 |
-| Wrong, without a note | 0 | 3 |
-| Missing | 79 | 44 |
+| Right and `sure` | 1,389 | 8,291 |
+| Right, with a note | 1,011 | 1,932 |
+| Wrong, with a note | 380 | 4 |
+| Wrong, without a note | 2 | 3 |
+| Missing | 77 | 50 |
 
 The 360 tables are only for this count. Real files have more designs. Look at some pictures.
 

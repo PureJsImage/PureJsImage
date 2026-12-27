@@ -140,6 +140,7 @@ function placesOf(look: Look, group: Cell, top: number) {
   )
   const below = lines.slice(at + 1, at + 1 + mostRows)
   const isRemarked = remarksOf(look)
+  const grid = Grid.of(look)
   const breaks = below.flatMap(({ cells: [only] }) =>
     only?.words[0] && isRemarked.has(only.words[0]) ? [only] : [],
   )
@@ -155,7 +156,11 @@ function placesOf(look: Look, group: Cell, top: number) {
     let place: Place = last
     if (upper && last !== 'out') {
       const names = own.slice(-6).map((one) => one.name)
+      // A name in the middle of a high cell stands lower than the first row that it names.
+      const box = grid.at(middleX(name), middleY(name))
+      const isBeside = !!box && box.top < middleY(upper.name)
       const isOut =
+        !isBeside &&
         Math.abs(name.x - group.x) < 0.3 * letters &&
         names.every((one) => one.x > group.x + 0.5 * letters)
       // The letters of the row are those of the name of the group, and other rows have thinner ones.

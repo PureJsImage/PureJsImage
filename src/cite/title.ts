@@ -7,6 +7,9 @@ import type { Look } from './table.ts'
 const caption =
   /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|(?<!\p{L})(?:[ivxlc]+|[a-z])\b)(?=(.*)$)/iu
 
+/** A line right below a table with more words is no note of it. */
+const mostNote = 7
+
 /** "Table 2: Datasets" is a caption, and "Table 2 shows" is the start of a sentence. */
 export function isCaption(text: string) {
   if (/^[表図圖图]\s*[\d一二三四五六七八九十]/u.test(text.trim().normalize('NFKC'))) return true
@@ -80,9 +83,18 @@ export function titleOf(
   // Captions of two tables can stand at the same distance. Their page has one habit: the first one
   // has no rows above it, or the last one has none below it.
   let habit = 0
+  /** A title below its table stands right below it, and not behind a sentence of the text. */
+  const isBehindText = (cell: Cell) => {
+    const before = all.findLast(
+      (line) =>
+        bottomOf(line) < cell.y + 0.3 * letters && line.cells.some((one) => overlaps(one, zone)),
+    )
+    const [text, ...others] = before?.cells ?? []
+    return !!text && !others.length && text.words.length > mostNote && !isCaption(text.text)
+  }
   for (const cell of captions) {
     if (!overlaps(cell, zone) || isFigure(cell.text) || !isCaption(cell.text)) continue
-    habit += Number(beside(cell, false)) - Number(beside(cell, true))
+    habit += Number(beside(cell, false)) - Number(beside(cell, true) && !isBehindText(cell))
   }
   const heads: { cell: Cell; cost: number }[] = []
   for (const cell of captions) {
