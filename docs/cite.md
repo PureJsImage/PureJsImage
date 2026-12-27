@@ -53,8 +53,7 @@ the command on the files of another shell.
 | `unclear` | Several places fit, or something is in doubt | Set `near` to words that `reason` names, or set `page` |
 | `no` | The words are not there | Read `reason` and `pagesWithoutWords` |
 
-- `find` also matches other ways to write a number, such as `1,234` for `1234`, and says so in `notes`,
-  and never a part of a longer number.
+- `find` matches `1,234` or `1 234` for `1234` and says so in `notes`. Ask for the whole number.
 - A number that can mean something else is `unclear`: `23.4` where the file says `-23.4`, `(23.4)`,
   `23.4 × 10³` or `23.4-25`, and `5 m` where it says `5 m/s`.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
@@ -174,8 +173,8 @@ npx purejsimage cite raman.wdf --measure raman.json --point 2,1
 
 - A photo has several numbers for each pixel. Choose one with `component`.
 - A statistic keeps the SHA-256 of its samples, row by row and little endian, for parts of up to 4 million pixels.
-- **Words of a PDF** get `value` too, when their number is certain. `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`
-  and `±1.2` have no `value`, and a note says why. The unit must stand beside the number or in its heading.
+- **PDF words** can give a number, as in `4 × 10²` for 400. A unit can stand beside it or in its heading.
+  For `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`, `±1.2` or `1e400`, a note explains why `value` is missing.
 
 ## Open a citation again
 
