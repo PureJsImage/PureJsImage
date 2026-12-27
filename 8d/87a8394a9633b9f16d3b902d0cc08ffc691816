@@ -1,0 +1,33 @@
+src/pdf-pages/page-reader.ts
+  s_d4ca00bc3d30aa::t_765adc8b01cf2d 50-52
+tests/helpers/scan.ts
+  s_d4ca00bc3d30aa::t_95ec004d7aa998 49-50
+tests/picture-words.test.ts
+  s_d4ca00bc3d30aa::t_a6d4b146bb6866 256-263
+src/pdf-pages/word-lines.ts
+  s_c5a57abba7eda8::t_b19316edfeaef2 24-29,125-128,132,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8d87a8394a9633b9f16d3b902d0cc08ffc691816",
+  "prompts": {},
+  "sessions": {
+    "s_c5a57abba7eda8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7427d7b002ef1692",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
