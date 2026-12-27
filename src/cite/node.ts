@@ -1,4 +1,5 @@
 import type { ImageInput } from '../node-source.ts'
+import type { PdfPages } from '../pdf-pages/index.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
 import { nodeInput } from '../view/node.ts'
 import { citeWith } from './cite.ts'
@@ -38,11 +39,14 @@ export async function openCitation(
   return reopenWith(citation, nodeInput(file), options)
 }
 
-/** Read all tables of a PDF. Every value has the names of its row and its column, its place and its doubts. */
+/**
+ * Read all tables of a PDF. Every value has the names of its row and its column, its place and its
+ * doubts. A PDF from `openPdfPages` is not read again.
+ */
 export async function readTables(
-  file: ImageInput | URL,
+  file: ImageInput | URL | PdfPages,
   options: TablesOptions = {},
 ): Promise<TablesAnswer> {
   const { readTablesWith } = await import('./tables.ts')
-  return readTablesWith(nodeInput(file), options)
+  return readTablesWith(file, nodeInput, options)
 }

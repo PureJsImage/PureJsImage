@@ -166,6 +166,11 @@ export class Paper {
     return new Paper(bytes, plain, shown, signal, keep)
   }
 
+  /** A PDF that a caller has open. It stays open. */
+  static over(bytes: Uint8Array, pages: PdfPages, signal: AbortSignal | undefined) {
+    return new Paper(bytes, pages, pages, signal, 0)
+  }
+
   get count() {
     return this.#plain.pages.length
   }

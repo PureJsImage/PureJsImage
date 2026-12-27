@@ -1,6 +1,8 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
+import type { PdfPages } from '../pdf-pages/index.ts'
+import { openedBytes } from '../pdf-pages/opened.ts'
 import { askedOf, wordsOn } from './ask.ts'
 import { quoted } from './choose.ts'
 import { openPaper } from './cite.ts'
@@ -11,7 +13,7 @@ import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
-import type { Paper } from './paper.ts'
+import { Paper } from './paper.ts'
 import { cellsOf } from './places.ts'
 import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
@@ -54,10 +56,26 @@ function questionOf(options: TablesOptions) {
   return { page, asked, maxCells }
 }
 
-/** All tables of a PDF with the names of each cell. */
-export async function readTablesWith(host: Host, options: TablesOptions): Promise<TablesAnswer> {
+const isOpen = (input: unknown): input is PdfPages =>
+  typeof input === 'object' && input !== null && 'draw' in input && 'pages' in input
+
+/** All tables of a PDF with the names of each cell. The PDF can be open already. */
+export async function readTablesWith<Input>(
+  input: Input | PdfPages,
+  hostOf: (input: Input) => Host,
+  options: TablesOptions,
+): Promise<TablesAnswer> {
   const question = questionOf(options)
-  const file = await openFile(host, options)
+  if (isOpen(input)) {
+    const bytes = openedBytes.get(input)
+    if (!bytes) throw invalidInput('This PDF is closed. Open it again.')
+    if (options.limits || options.words || options.hiddenWords)
+      throw invalidInput(
+        'This PDF is open already. Pass "limits", "words" and "hiddenWords" to openPdfPages.',
+      )
+    return tablesOf(Paper.over(bytes, input, options.signal), question, options.signal)
+  }
+  const file = await openFile(hostOf(input), options)
   if (!file.pdf)
     throw invalidInput('This file is no PDF. Tables are read from the stored words of PDF pages.')
   const { paper } = await openPaper(file, options)
