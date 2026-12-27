@@ -1,5 +1,6 @@
 import { middleX, rightOf } from './boxes.ts'
 import { type Cell, cellOf, type Line } from './cells.ts'
+import type { Placed } from './direction.ts'
 
 /** Lines on each side of a line that show where the columns are. */
 const nearLines = 5
@@ -9,7 +10,9 @@ export const numberBehindGap = ({ words }: Cell, letters: number) =>
   words.findIndex((word, i) => {
     const before = words[i - 1]
     return (
-      !!before && word.x - rightOf(before) >= 0.45 * letters && cellOf(words.slice(i, i + 1)).value
+      !!before &&
+      word.x - rightOf(before) >= 0.45 * Math.max(letters, word.height) &&
+      cellOf(words.slice(i, i + 1)).value
     )
   })
 
@@ -18,8 +21,10 @@ export const numberBehindGap = ({ words }: Cell, letters: number) =>
  * lines around show the gap between them, and that both stand at a column.
  */
 export function withCloseCells(lines: readonly Line[], letters: number): readonly Line[] {
-  const least = 0.38 * letters
   const near = 0.3 * letters
+  /** The space between two words is wider in large letters. */
+  const isWide = (before: Placed, after: Placed, part = 0.38) =>
+    after.x - rightOf(before) >= part * Math.max(letters, before.height, after.height)
   /** Whether two cells start, end or have their middle at one place. */
   const isLevel = (a: Cell, b: Cell) =>
     Math.min(
@@ -36,7 +41,7 @@ export function withCloseCells(lines: readonly Line[], letters: number): readonl
           const next = one.words[i + 1]
           return (
             !!next &&
-            next.x - rightOf(word) >= least &&
+            isWide(word, next) &&
             (isLevel(cellOf(one.words.slice(0, i + 1)), part) ||
               isLevel(cellOf(one.words.slice(i + 1)), part))
           )
@@ -55,12 +60,11 @@ export function withCloseCells(lines: readonly Line[], letters: number): readonl
     let sides: readonly (readonly Line[])[] | undefined
     const cells = line.cells.flatMap((cell) => {
       const { words } = cell
-      const gaps = words.slice(1).map((word, i) => word.x - rightOf(words[i] ?? word))
-      if (!gaps.some((gap) => gap >= least)) return [cell]
+      const pairs = words.slice(1).map((word, i) => [words[i] ?? word, word] as const)
+      if (!pairs.some(([before, after]) => isWide(before, after))) return [cell]
       sides ??= around(at, line)
-      const cuts = gaps.flatMap((gap, i) => {
-        const [before, after] = [words[i], words[i + 1]]
-        if (gap < least || !before || !after) return []
+      const cuts = pairs.flatMap(([before, after], i) => {
+        if (!isWide(before, after)) return []
         const [from, to] = [rightOf(before), after.x]
         const x = (from + to) / 2
         // The columns of all rows can stand that close. Then the gaps of several lines are one gap.
@@ -68,18 +72,12 @@ export function withCloseCells(lines: readonly Line[], letters: number): readonl
           const all = cells.flatMap((one) => one.words)
           const next = all.findIndex((word) => middleX(word) > x)
           const [left, right] = [all[next - 1], all[next]]
-          return (
-            !!left &&
-            !!right &&
-            rightOf(left) < x &&
-            right.x > x &&
-            right.x - rightOf(left) >= least
-          )
+          return !!left && !!right && rightOf(left) < x && right.x > x && isWide(left, right)
         }
         const isClosed = ({ cells }: Line) =>
           cells.some((one) => one.words.some((word) => word.x < x && rightOf(word) > x))
         // A gap twice as wide as between words sets off a number, also when longer names reach over it.
-        const isNumber = gap >= 0.45 * letters && cellOf(words.slice(i + 1)).value
+        const isNumber = isWide(before, after, 0.45) && cellOf(words.slice(i + 1)).value
         const isGap = sides?.some((some) => {
           const open = some.filter(isOpen).length
           const closed = some.filter(isClosed).length

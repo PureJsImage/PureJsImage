@@ -97,14 +97,24 @@ function bandOf(
       one.cells.flatMap(({ words }) => words),
     ).paper
   const own = paper(line)
+  /** Whether a line of the drawing runs down on each side of a line of cells. */
+  const isFramed = (at: number, { from, to }: Span) => {
+    const down = rules.down.filter((rule) => rule.from <= at && rule.to >= at)
+    return down.some((rule) => rule.at < from) && down.some((rule) => rule.at > to)
+  }
+  const [frame, near] = [extent(row), below ?? line]
   const differs = (other: Line | undefined) => !other || Math.abs(paper(other) - own) >= 8
   return {
     /** No line of the drawing stands between its cells. */
     isOpen: !inside(y, { from, to }),
     /** Lines stand between the columns above or below. */
     hasColumns: [above, below].some((one) => one && inside(middleY(one), extent(row)) > 0),
+    // A title between two tables with a frame stands outside of both.
     isClosed:
-      (above ? ruled(middleY(above), y) : ruled(0, y)) && !!below && ruled(y, middleY(below)),
+      (above ? ruled(middleY(above), y) : ruled(0, y)) &&
+      !!below &&
+      ruled(y, middleY(below)) &&
+      (isFramed(y, { from, to }) || !isFramed(middleY(near), frame)),
     isShaded: (!!above || !!below) && differs(above) && differs(below),
   }
 }
@@ -140,20 +150,23 @@ export function withBars(lines: readonly Line[], look: Drawing): Barred {
     const row = fullest(around)
     const [above, below] = [over[0], under[0]]
     if (!row || !below || row.cells.length < 2) return false
+    // The headings can have several lines, and a group can stand above the first row.
+    const first = under.findIndex((one) => one.cells.length > 1 && !one.cells.every(isWords))
+    const isOverHeads =
+      first > 0 && under.slice(0, first).some((one) => one.cells.length >= cells.length)
+    // Above the headings of all columns.
+    const isTop = !above || above.cells.length === 1 || line.y - bottomOf(above) > letters
     if (cells.length === 1) {
       const [only] = cells
       if (!only || row.cells.length < 3) return false
       if (offMiddle(line, row, look) > 0.8 * letters) return false
       if (only.x < extent(row).from + 2 * letters) return false
+      if (isTop && isOverHeads && offMiddle(line, row, look) < 0.15 * letters) return true
       const band = bandOf(line, above, below, row, look)
       return band.isOpen && (band.isClosed || band.isShaded)
     }
     if (row.cells.length < cells.length || !cells.slice(1).every(isWords)) return false
     const fits = isAligned(line, around, letters)
-    // The headings can have several lines, and a group can stand above the first row.
-    const first = under.findIndex((one) => one.cells.length > 1 && !one.cells.every(isWords))
-    const isOverHeads =
-      first > 0 && under.slice(0, first).some((one) => one.cells.length >= cells.length)
     const band = bandOf(line, above, below, row, look)
     if (!band.isOpen) return false
     // Headings without lines between them stand at most of the columns, and have none below them.
@@ -163,8 +176,6 @@ export function withBars(lines: readonly Line[], look: Drawing): Barred {
     if (band.isClosed && isOverHeads && offMiddle(line, row, look) < 0.15 * letters) return true
     if (fits) return false
     if (band.isShaded) return true
-    // Above the headings of all columns.
-    const isTop = !above || above.cells.length === 1 || line.y - bottomOf(above) > letters
     return isTop && isOverHeads
   }
   const made = lines.map((line, at): Line => {
@@ -178,8 +189,9 @@ export function withBars(lines: readonly Line[], look: Drawing): Barred {
 }
 
 /**
- * Titles without a number. One stands alone in thick or large letters between the rows of a table and
- * the headings of the next one.
+ * Titles without a number. One stands alone between the rows of a table and the headings of the next
+ * one, which start with the same word as the ones before, or are marked while the title is in thick or
+ * large letters.
  */
 export function headLines(
   lines: readonly Line[],
@@ -200,8 +212,17 @@ export function headLines(
   }
   const isRow = (line: Line | undefined) =>
     !!line && line.cells.length > 1 && line.cells.some(({ value }) => value)
+  /** The first words of all headings so far. */
+  const firsts = new Set<string>()
   return lines.flatMap((line, at) => {
     const [only, ...others] = line.cells
+    if (
+      only &&
+      others.length > 1 &&
+      line.cells.every(isWords) &&
+      lines.slice(at + 1, at + 4).some(isRow)
+    )
+      firsts.add(only.text)
     if (!only || others.length || only.value || only.words.length > 14) return []
     if (!/\p{L}{2}/u.test(only.text) || /[.;,:]$/u.test(only.text)) return []
     const [over, under] = [near(lines, at, -1, letters), near(lines, at, 1, letters)]
@@ -209,6 +230,7 @@ export function headLines(
     const row = rows.find(isRow)
     if (!isRow(over[0]) || !heads || !row || heads.cells.length < 2) return []
     if (!heads.cells.every(isWords)) return []
+    if (heads.cells.length > 2 && firsts.has(heads.cells[0]?.text ?? '')) return [only]
     const area: Area = { x: 0, width: 0, y: only.y, height: only.height }
     // The headings are in thick letters, on a background or above a line of their own.
     const isMarked =

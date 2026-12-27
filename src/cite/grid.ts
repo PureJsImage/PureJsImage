@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { middleX, middleY, rightOf } from './boxes.ts'
-import { type Cell, sameLine } from './cells.ts'
+import { type Cell, isLoose, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
 import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
@@ -125,7 +125,8 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const isWide =
     single &&
     !!lowestHead &&
-    heads.boxes.some((box) => box !== lowestHead && countIn(box) < countIn(lowestHead))
+    (heads.boxes.some((box) => box !== lowestHead && countIn(box) < countIn(lowestHead)) ||
+      headings.some((cell) => isLoose(cell, look.letters)))
   const isRowBelow = heads.boxes.some((box) => {
     const lines = grid.lines(box)
     const [value] = lines.at(-1)?.cells ?? []

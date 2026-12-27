@@ -250,7 +250,10 @@ function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
   ].map((all) => ({
     all,
     list: all.every(({ table }) => table.list),
-    area: all.find(({ table }) => table.area)?.table.area,
+    area: usual(
+      all.flatMap(({ table }) => table.area ?? []),
+      ({ x, y, width, height }) => `${x} ${y} ${width} ${height}`,
+    ),
     place: around(all.map(({ cell }) => cell)),
   }))
   // Rows without a heading and without a common name have only their place in common.
@@ -636,8 +639,13 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   const all = striped ? withoutSeams(read) : read
   const wordsOf = (cells: readonly (Cell | undefined)[]) =>
     new Set(cells.flatMap((cell) => cell?.words ?? []))
-  const heads = wordsOf(all.flatMap(({ table }) => [...table.headings, ...table.corner]))
   const above = wordsOf(all.flatMap(({ table }) => [table.title, table.context]))
+  // The name of a group has no heading. The row above it can look like one.
+  const heads = wordsOf(
+    all.flatMap(({ cell, table }) =>
+      allIn(cell, above) ? [] : [...table.headings, ...table.corner],
+    ),
+  )
   const labels = wordsOf(all.flatMap(({ table }) => table.label))
   // The name of a row can stand as a heading over the name below it. It is no heading of values.
   const overValues = wordsOf(
