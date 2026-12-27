@@ -89,8 +89,11 @@ export class NamedPage {
     return { ...all, both: closestOf(all.both), hasName, more }
   }
 
-  /** The parts of the page around a cell, and what a reader must know about its names. */
-  async place(named: Named, asked: Asked): Promise<NamedPlace> {
+  /**
+   * The parts of the page around a cell, and what a reader must know about its names. `isRow` says
+   * that the row is known.
+   */
+  async place(named: Named, asked: Asked, isRow = named.row?.level === 3): Promise<NamedPlace> {
     const { cell, table, scale, turn, empty } = named
     const inside = (one: Area): Area => ({
       x: one.x / scale,
@@ -122,7 +125,7 @@ export class NamedPage {
     }
     // The question agrees with both names, so most doubts about them say nothing more. These two can
     // mean that the names belong to another table.
-    const isSure = named.row?.level === 3 && named.heading?.level === 3
+    const isSure = isRow && named.heading?.level === 3
     const doubts = isSure
       ? table.doubts.filter((doubt) => doubt === firstRow || doubt === otherName)
       : table.doubts

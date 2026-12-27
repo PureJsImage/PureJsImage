@@ -1,0 +1,442 @@
+import { combineAbortSignals } from '../abort.ts'
+import { quoted } from '../cite/choose.ts'
+import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
+import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
+import { isAboutFont } from '../cite/notes.ts'
+import { isNoNumber, printed } from '../cite/printed.ts'
+import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
+import { ImageError, invalidInput } from '../errors.ts'
+import type { CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
+import type { Answer, CollectOptions, FileAnswers } from './types.ts'
+import { moved, stepsBetween } from './units.ts'
+
+/** A file of a run. */
+export interface Entry {
+  /** Its name in the folder. */
+  readonly name: string
+  readonly host: Host
+}
+
+const defaultSeconds = 300
+/** Words of all pages of a file that stay in memory for the next question. */
+const keptWords = 200_000
+const mostObjects = 500
+
+type Reading = Pick<CiteOptions, 'limits' | 'fonts' | 'signal' | 'name'>
+interface Opened {
+  readonly file: OpenedFile
+  readonly known: Known
+  readonly options: Reading
+}
+type Draft = Omit<Answer, 'file' | 'name' | 'min' | 'max' | 'within'>
+
+const textsOf = ({ regions }: Citation, role: CitedRole) =>
+  regions.flatMap((part) => (part.role === role && part.text ? [part.text] : []))
+
+/** Whether two places of a page stand in one row. */
+function isBeside(a: Citation, b: Citation) {
+  const [[one], [other]] = [a.regions, b.regions]
+  if (!one || !other || a.picture.page !== b.picture.page || a.turn !== b.turn) return false
+  const side = a.turn === 90 || a.turn === 270
+  const [from, to] = side ? [one.x, one.x + one.width] : [one.y, one.y + one.height]
+  const [start, end] = side ? [other.x, other.x + other.width] : [other.y, other.y + other.height]
+  return Math.min(to, end) - Math.max(from, start) > 0.5 * Math.min(to - from, end - start)
+}
+
+/** Look for the unit in a column of its own, in the row of a number. */
+async function unitBeside({ file, known, options }: Opened, citation: Citation) {
+  const row = textsOf(citation, 'label')
+  const { page } = citation.picture
+  if (!row.length || page === undefined) return
+  const asked = { ...options, row, heading: 'Unit', page }
+  const { found, citations } = await askFile(file, await questionOf(asked), asked, known)
+  const [unit] = citations
+  const text = unit?.regions[0]?.text
+  if (found !== 'yes' || !unit || !text || !isBeside(citation, unit)) return
+  return { text, citation: unit }
+}
+
+/** "Input power in W at 115 V" gives the unit of a whole table. */
+function unitSaid(citation: Citation, wanted: string) {
+  const texts = [...textsOf(citation, 'heading'), ...textsOf(citation, 'title')]
+  const units = texts.flatMap((text) =>
+    [...text.matchAll(/\bin (\S+?)[,;:.)]*(?=\s|$)/gu)].flatMap(([, word = '']) =>
+      stepsBetween(word, wanted) === undefined ? [] : [word],
+    ),
+  )
+  const [unit, ...others] = new Set(units)
+  return others.length ? undefined : unit
+}
+
+/** The number at the start of a longer text, as in "1.0 W in this band." */
+function startOf(text: string) {
+  const words = text.trim().split(/\s+/u)
+  for (const count of [2, 1]) {
+    const part = words.slice(0, count).join(' ')
+    const read =
+      words.length > count && printed(part, { text: part, likeness: 'same', words: [] }, [], [])
+    if (read && 'value' in read) return read.value
+  }
+  return
+}
+
+interface Read {
+  readonly value?: number | string
+  readonly unit?: string
+  readonly fileUnit?: string
+  /** Why it is not certain. */
+  readonly note?: string
+  readonly citation?: Citation
+}
+
+/** The number of a place in the unit of the job. */
+async function numberOf(
+  opened: Opened,
+  citation: Citation,
+  wanted: string | undefined,
+): Promise<Read> {
+  const { value: read, regions } = citation
+  const text = regions[0]?.text
+  if (wanted === undefined) {
+    const { value = text, unit } = read ?? {}
+    return { ...(value === undefined ? {} : { value }), ...(unit ? { unit } : {}) }
+  }
+  if (!read) {
+    const start = startOf(text ?? '')
+    const steps = stepsBetween(start?.unit ?? '1', wanted)
+    const note = 'The job asks for a number, and this is not one number.'
+    if (!start || steps === undefined) return { ...(text ? { value: text } : {}), note }
+    return {
+      value: moved(start.value, steps),
+      unit: wanted,
+      ...(start.unit ? { fileUnit: start.unit } : {}),
+      note: `${note} The first one in it is in the table.`,
+    }
+  }
+  const { value } = read
+  const isPure = read.unit === undefined || read.unit === '1' || read.unit === 'ratio'
+  const beside = isPure && read.kind === 'words' ? await unitBeside(opened, citation) : undefined
+  if (wanted === '1' && isPure && !beside) return { value, unit: wanted }
+  const fileUnit = beside?.text ?? (isPure ? unitSaid(citation, wanted) : read.unit)
+  if (fileUnit === undefined)
+    return {
+      value,
+      note: `No unit was found for this number. Look whether it is in ${quoted(wanted)}.`,
+    }
+  const steps = stepsBetween(fileUnit, wanted)
+  const more = { fileUnit, ...(beside ? { citation: beside.citation } : {}) }
+  if (steps === undefined)
+    return {
+      value,
+      unit: fileUnit,
+      ...more,
+      note:
+        wanted === '1'
+          ? `The file gives ${quoted(fileUnit)}, and the job says that this number has no unit.`
+          : `The file gives ${quoted(fileUnit)}, and this cannot be converted to ${quoted(wanted)}.`,
+    }
+  return { value: moved(value, steps), unit: wanted, ...more }
+}
+
+interface Found extends Pick<CiteAnswer, 'found' | 'reason' | 'picture'> {
+  readonly item?: string
+  readonly citations: readonly Citation[]
+}
+
+/** One answer of `cite` as a line of the table. */
+async function lineOf(
+  opened: Opened,
+  { found, reason, item, picture, citations }: Found,
+  unit: string | undefined,
+): Promise<Draft> {
+  const [first] = citations
+  const named = item === undefined ? {} : { item }
+  if (found === 'no' || !first) {
+    // A file of scans says nothing about what is in it.
+    const isScan = opened.known.paper !== undefined && !(await hasWords(opened))
+    return {
+      ...named,
+      state: found === 'no' && !isScan ? 'no' : 'unclear',
+      notes: [reason],
+      citations: [],
+    }
+  }
+  const { page } = first.picture
+  const [text, row, heading] = [
+    first.regions[0]?.text,
+    textsOf(first, 'label').join(' > '),
+    textsOf(first, 'heading').join(' > '),
+  ]
+  const facts = {
+    ...named,
+    ...(text === undefined ? {} : { text }),
+    ...(page === undefined ? {} : { page }),
+    ...(row ? { row } : {}),
+    ...(heading ? { heading } : {}),
+    ...(picture ? { picture } : {}),
+  }
+  // No number stands for several places.
+  if (found === 'unclear')
+    return {
+      ...facts,
+      state: 'unclear',
+      notes: [reason, ...first.notes.filter((one) => !isAboutFont(one))],
+      citations,
+    }
+  const { note, citation, ...number } = await numberOf(opened, first, unit)
+  const notes = [
+    ...first.notes.filter(
+      // The citation keeps these. Without a unit in the job, the words are the answer.
+      (one) => !isAboutFont(one) && !(unit === undefined && isNoNumber(one)),
+    ),
+    ...(note === undefined ? [] : [note]),
+  ]
+  return {
+    ...facts,
+    ...number,
+    state: notes.length ? 'look' : 'yes',
+    notes,
+    citations: [first, ...(citation ? [citation] : [])],
+  }
+}
+
+async function hasWords({ known: { paper } }: Opened) {
+  for (let page = 1; paper && page <= paper.count; page++)
+    if ((await paper.text(page)).words.length) return true
+  return false
+}
+
+/** One question. With `each` it has a line for every row or object. */
+async function linesOf(
+  opened: Opened,
+  { options: asked, question }: CheckedAsk,
+  { each, unit }: CheckedValue,
+): Promise<readonly Draft[]> {
+  const { file, known, options } = opened
+  const whole = { ...asked, ...options }
+  if (each === undefined) {
+    const answer = await askFile(file, question, whole, known)
+    // The other places of a clear answer fit less well.
+    const citations = answer.found === 'yes' ? answer.citations.slice(0, 1) : answer.citations
+    return [await lineOf(opened, { ...answer, citations }, unit)]
+  }
+  const lines: Draft[] = []
+  if (each === 'object') {
+    const { recipe } = question
+    if (recipe?.by !== 'program') throw invalidInput('"each": "object" needs a program.')
+    const { objectsOf } = await import('../cite/samples.ts')
+    const objects = await objectsOf(file, recipe.choice, recipe, options)
+    for (const object of objects.slice(0, mostObjects)) {
+      const one = { ...whole, object }
+      const answer = await askFile(file, await questionOf(one), one, known)
+      lines.push(await lineOf(opened, { ...answer, item: `${object}` }, unit))
+    }
+    if (!objects.length)
+      lines.push({ state: 'no', notes: ['The program found no object.'], citations: [] })
+    if (objects.length > mostObjects)
+      lines.push({
+        state: 'unclear',
+        notes: [`Only the first ${mostObjects} of ${objects.length} objects are here.`],
+        citations: [],
+      })
+    return lines
+  }
+  if (!known.paper)
+    throw invalidInput('"each" with a heading reads the tables of PDF pages. This file has none.')
+  const { citeRows } = await import('../cite/rows-below.ts')
+  const { near, page } = whole
+  const { rows, rest } = await citeRows(
+    known.paper,
+    known.identity,
+    question.named?.heading ?? [],
+    each === 'row' ? undefined : each,
+    { near, page },
+    file.platform,
+    whole,
+  )
+  for (const { citation, ...row } of rows)
+    lines.push(await lineOf(opened, { ...row, citations: citation ? [citation] : [] }, unit))
+  if (rest || !lines.length)
+    lines.push({ state: lines.length ? 'unclear' : 'no', notes: [rest], citations: [] })
+  return lines
+}
+
+const order = ['yes', 'look', 'unclear', 'no', 'failed'] as const
+const rankOf = (lines: readonly Draft[]) =>
+  Math.min(...lines.map(({ state }) => order.indexOf(state)))
+
+/** Try the questions of a value in their order until one has a certain answer. */
+async function drafted(opened: Opened, value: CheckedValue): Promise<readonly Draft[]> {
+  const tried: (readonly Draft[])[] = []
+  for (const ask of value.asks) {
+    tried.push(await linesOf(opened, ask, value))
+    if (tried.at(-1)?.some(({ state }) => state === 'yes')) break
+  }
+  const ranks = tried.map(rankOf)
+  const at = ranks.indexOf(Math.min(...ranks))
+  const best = tried[at] ?? []
+  if (value.asks.length < 2) return best
+  if (ranks[at] !== order.indexOf('no')) return best.map((line) => ({ ...line, question: at + 1 }))
+  const notes = tried.flatMap((lines, i) =>
+    lines.flatMap((line) => line.notes.map((note) => `Question ${i + 1}: ${note}`)),
+  )
+  return [{ state: 'no', notes, citations: [] }]
+}
+
+/** The line of another value that belongs to this one: in the same row, or of the same item. */
+function limitFor(line: Draft, lines: readonly Draft[], isEach: boolean) {
+  if (!isEach) return lines[0]
+  const [place] = line.citations
+  const beside = lines.filter(
+    ({ citations: [other] }) =>
+      place && other && place.value?.kind !== 'table' && isBeside(place, other),
+  )
+  const [only, ...more] = beside.length
+    ? beside
+    : lines.filter(({ item }) => item !== undefined && item === line.item)
+  return more.length ? undefined : only
+}
+
+const isNumber = (line: Draft | undefined, unit: string | undefined) =>
+  line?.value !== undefined && line.unit === unit && Number.isFinite(Number(line.value))
+
+/** Compare a value with its limits. An uncertain number gives no answer, only a hint for the reader. */
+function compared(
+  value: CheckedValue,
+  line: Draft,
+  all: ReadonlyMap<string, readonly Draft[]>,
+  job: CheckedJob,
+) {
+  const { min, max, unit = '1' } = value
+  if ((min ?? max) === undefined || line.value === undefined) return line
+  const bounds: Partial<Record<'min' | 'max', number | string>> = {}
+  const notes: string[] = []
+  let [isSure, isKnown, isWithin] = [line.state === 'yes', isNumber(line, unit), true]
+  for (const [side, bound] of [
+    ['min', min],
+    ['max', max],
+  ] as const) {
+    if (bound === undefined) continue
+    let limit: number | string = bound
+    if (typeof bound === 'string') {
+      const other = job.values.find(({ name }) => name === bound)
+      const found = limitFor(line, all.get(bound) ?? [], other?.each !== undefined)
+      const steps = stepsBetween(other?.unit ?? '1', unit)
+      if (
+        !found ||
+        found.value === undefined ||
+        !isNumber(found, other?.unit) ||
+        steps === undefined
+      ) {
+        notes.push(`Not compared, because ${quoted(bound)} has no number for it.`)
+        isSure = false
+        isKnown = false
+        continue
+      }
+      limit = moved(found.value, steps)
+      if (found.state !== 'yes') {
+        notes.push(`Not compared, because ${quoted(bound)} is not certain.`)
+        isSure = false
+      }
+    }
+    bounds[side] = limit
+    const number = Number(line.value)
+    if (side === 'min' ? number < Number(limit) : number > Number(limit)) isWithin = false
+  }
+  if (isSure) return { ...line, ...bounds, within: isWithin ? ('yes' as const) : ('no' as const) }
+  return {
+    ...line,
+    ...bounds,
+    notes: [
+      ...line.notes,
+      ...notes,
+      ...(isKnown && !isWithin
+        ? ['If these numbers are right, the value is outside its limit.']
+        : []),
+    ],
+  }
+}
+
+/** Timers run only between two tasks, and the clock of a file is one. */
+const pause = () => new Promise<void>((done) => setTimeout(done))
+
+/** An error as a note. Messages of the system can name folders of this computer. */
+function reasonOf(error: unknown) {
+  if (error instanceof ImageError) return error.message
+  const code = error instanceof Error && 'code' in error ? ` (${error.code})` : ''
+  const name = error instanceof Error ? error.name : 'unknown'
+  return code ? `The file could not be read${code}.` : `The file could not be read: ${name}.`
+}
+
+const failed = (note: string): Draft => ({ state: 'failed', notes: [note], citations: [] })
+
+/** Ask all questions of a job about one file, which is opened once. */
+export async function answersOf(
+  { name, host }: Entry,
+  job: CheckedJob,
+  { limits, fonts, signal: outer, maxSeconds = defaultSeconds }: CollectOptions,
+): Promise<FileAnswers> {
+  const clock = AbortSignal.timeout(1000 * maxSeconds)
+  const signal = combineAbortSignals(clock, outer)
+  const options: Reading = {
+    signal,
+    ...(limits ? { limits } : {}),
+    ...(fonts ? { fonts } : {}),
+  }
+  const why = (error: unknown) => {
+    outer?.throwIfAborted()
+    return clock.aborted
+      ? `This file takes longer than ${maxSeconds} seconds. Give it more time, or split it.`
+      : reasonOf(error)
+  }
+  const whole = (note: string, facts = {}): FileAnswers => ({
+    file: name,
+    ...facts,
+    lines: [{ file: name, ...failed(note) }],
+  })
+  let opened: Opened
+  try {
+    const file = await openFile(host, options)
+    const known: Known = file.pdf
+      ? await openPaper(file, options, keptWords)
+      : { identity: await identify(file, signal) }
+    opened = { file, known, options }
+  } catch (error) {
+    return whole(why(error))
+  }
+  const { bytes, sha256 } = opened.known.identity
+  const all = new Map<string, readonly Draft[]>()
+  try {
+    for (const value of job.values) {
+      await pause()
+      try {
+        signal.throwIfAborted()
+        all.set(value.name, await drafted(opened, value))
+      } catch (error) {
+        all.set(value.name, [failed(why(error))])
+      }
+    }
+  } finally {
+    opened.known.paper?.close()
+  }
+  const drafts = [...all.values()].flat()
+  const [first] = drafts
+  // One error for all questions is about the file.
+  if (
+    first?.state === 'failed' &&
+    drafts.every(({ state, notes }) => state === 'failed' && notes[0] === first.notes[0])
+  )
+    return whole(first.notes[0] ?? '', { bytes, sha256 })
+  return {
+    file: name,
+    bytes,
+    sha256,
+    lines: job.values.flatMap((value) =>
+      (all.get(value.name) ?? []).map((line) => ({
+        file: name,
+        name: value.name,
+        ...compared(value, line, all, job),
+      })),
+    ),
+  }
+}

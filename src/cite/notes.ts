@@ -48,6 +48,9 @@ const subject = (note: string) =>
     note,
   )?.[1] ?? note
 
+/** The words are the ones of the file. Only the picture shows other letters. */
+export const isAboutFont = (note: string) => subject(note) !== note
+
 /** How the notes of a citation differ from the ones that the file gives now. */
 export function compareNotes(then: readonly string[], now: readonly string[]) {
   const [before, after] = [new Set(then.map(subject)), new Set(now.map(subject))]

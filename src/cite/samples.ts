@@ -143,20 +143,59 @@ export async function statisticOf(
 
 const listed = (names: readonly string[]) => names.join(', ')
 
+type Asked = Pick<CitedTable, 'program' | 'object' | 'column'>
+
+async function runProgram(
+  file: OpenedFile,
+  choice: PictureChoice,
+  program: Program,
+  options: Reading,
+) {
+  // A citation comes from anywhere, so its program is checked before it runs.
+  const { open, ...recipe } = checkedProgram({ ...program })
+  return entryOf(file)
+    .run(file.source, { ...recipe, open: { ...open, ...choice } }, readingOf(options))
+    .table()
+}
+
+/** The last table of a file that is open, so that several numbers of it need one run. */
+const tables = new WeakMap<
+  OpenedFile,
+  { readonly key: string; readonly table: ReturnType<typeof runProgram> }
+>()
+function tableOf(file: OpenedFile, choice: PictureChoice, { program }: Asked, options: Reading) {
+  const key = JSON.stringify([program, choice])
+  const known = tables.get(file)
+  if (known?.key === key) return known.table
+  const table = runProgram(file, choice, program, options)
+  tables.set(file, { key, table })
+  return table
+}
+
+/** The `label` of each object in the table of a program. */
+export async function objectsOf(
+  file: OpenedFile,
+  choice: PictureChoice,
+  asked: Asked,
+  options: Reading,
+): Promise<readonly number[]> {
+  const table = await tableOf(file, choice, asked, options)
+  if (!table.columns.some(({ name }) => name === 'label'))
+    throw invalidInput('The table of this program has no "label", so it has no objects.')
+  return [...table.column('label')]
+}
+
 /** A number from the table of a program, with the place that its row describes. */
 export async function tableNumber(
   file: OpenedFile,
   choice: PictureChoice,
-  { program, object, column }: Pick<CitedTable, 'program' | 'object' | 'column'>,
+  asked: Asked,
   options: Reading,
 ): Promise<
   Found<CitedTable> & { readonly region?: CropOptions; readonly notes: readonly string[] }
 > {
-  // A citation comes from anywhere, so its program is checked before it runs.
-  const { open, ...recipe } = checkedProgram({ ...program })
-  const table = await entryOf(file)
-    .run(file.source, { ...recipe, open: { ...open, ...choice } }, readingOf(options))
-    .table()
+  const { object, column } = asked
+  const table = await tableOf(file, choice, asked, options)
   const { rowCount: rows, columns, report, exact } = table
   // The report has the line that a reader must look at, such as objects that the edge cuts.
   const notes = [

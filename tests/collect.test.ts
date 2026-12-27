@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest'
+import { answersOf } from '../src/collect/file.ts'
+import { checkedJob } from '../src/collect/job.ts'
+import type { Job, JobValue } from '../src/collect/types.ts'
+import { moved, stepsBetween } from '../src/collect/units.ts'
+import { browserInput } from '../src/view/browser-input.ts'
+import { drawn, line, sheet, type Written } from './helpers/cite.ts'
+
+const page = (rows: readonly (readonly string[])[], more: readonly Written[] = [], mark = '') => {
+  const table = drawn([72, 172, 272, 372, 472], 700, rows)
+  return sheet([...table.words, ...more], `${table.lines} ${mark}`)
+}
+const report = page([
+  ['Quantity', 'Limit', 'Measured', 'Unit'],
+  ['Output power', '1000', '812', 'mW'],
+  ['Idle power', '0.50', '0.51', 'W'],
+  ['Current', '2,50', '1,250', 'A'],
+  ['Gain', '3', '2.5', 'dBi'],
+  ['Model', '', 'PX-7', ''],
+])
+
+async function ask(input: Uint8Array | string, values: Job['values'], options = {}) {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input
+  const job = await checkedJob({ values })
+  return answersOf({ name: 'a/one.pdf', host: browserInput(bytes) }, job, options)
+}
+/** The parts of a line that a test names. */
+const short = ({ lines }: Awaited<ReturnType<typeof ask>>, ...keys: string[]) =>
+  lines.map((line) =>
+    Object.entries(line).flatMap(([key, value]) => (keys.includes(key) ? [value] : [])),
+  )
+
+describe('a job', () => {
+  it('fails before a file is read, with the field and what to write there', async () => {
+    const wrong: readonly (readonly [unknown, RegExp])[] = [
+      [{}, /A job is \{ "values"/u],
+      [{ values: {} }, /1 to 100 values/u],
+      [{ values: { a: { row: 'x' } }, files: 1 }, /Unknown field of the job "files"/u],
+      [{ values: { a: { rows: 'x' } } }, /^Value "a": Unknown field "rows"\. Valid fields: row,/u],
+      [{ values: { a: {} } }, /^Value "a": It has no question\./u],
+      [{ values: { a: 'power' } }, /^Value "a": Write a question/u],
+      [{ values: { '../a': { row: 'x' } } }, /is no name for a value/u],
+      [{ values: { a: { row: 'x' }, A: { row: 'y' } } }, /differ in more than case/u],
+      [{ values: { a: { row: 'x', find: '3' } } }, /^Value "a": Set "find" for a value/u],
+      [{ values: { a: { row: 'x', max: 3 } } }, /^Value "a": Set "unit" for a comparison/u],
+      [{ values: { a: { row: 'x', unit: 'W', max: 'b' } } }, /"max" is "b", and no other value/u],
+      [
+        { values: { a: { row: 'x', unit: 'W', max: 'b' }, b: { row: 'y', unit: 'V' } } },
+        /^Value "b": "V" cannot be converted to "W", because "a" is compared with it/u,
+      ],
+      [{ values: { a: { row: 'x', unit: 'W', min: 3, max: 2 } } }, /"min" is larger than "max"/u],
+      [
+        { values: { a: { ask: [{ row: 'x' }, { near: 'y' }] } } },
+        /^Value "a": question 2: "near"/u,
+      ],
+      [{ values: { a: { ask: [{ row: 'x' }], heading: 'y' } } }, /Put "heading" into each one/u],
+      [{ values: { a: { each: 'row', row: 'x' } } }, /Set "heading"/u],
+      [{ values: { a: { each: 'object', measure: 'mean' } } }, /needs a program in "measure"/u],
+    ]
+    for (const [job, message] of wrong)
+      await expect(checkedJob(job)).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.stringMatching(message),
+      })
+  })
+
+  it('converts prefixes of a unit exactly, and nothing else', () => {
+    const given = (value: number | string, from: string, to: string) => {
+      const steps = stepsBetween(from, to)
+      return steps === undefined ? undefined : moved(value, steps)
+    }
+    expect([
+      given(812, 'mW', 'W'),
+      given(0.1, 'W', 'mW'),
+      given(2402.3, 'MHZ', 'GHz'),
+      given(1.5e-7, 'F', 'nF'),
+      given('12345678901234567890', 'B', 'B'),
+      given(5, '\u03bcV', '\u00b5V'),
+    ]).toEqual([0.812, 100, 2.4023, 150, '12345678901234567890', 5])
+    expect([given(1, 'dBm', 'W'), given(1, 'MW', 'mw'), given(1, 'min', 'm')]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+})
+
+describe('one file', () => {
+  it('answers all questions, with units from another column and a comparison', async () => {
+    const both = (row: string): Record<string, JobValue> => ({
+      value: { row, heading: 'Measured', unit: 'W', max: 'limit' },
+      limit: { row, heading: 'Limit', unit: 'W' },
+    })
+    const power = await ask(report, both('Output power'))
+    expect(power.lines).toMatchObject([
+      {
+        file: 'a/one.pdf',
+        name: 'value',
+        state: 'yes',
+        value: 0.812,
+        unit: 'W',
+        fileUnit: 'mW',
+        text: '812',
+        max: 1,
+        within: 'yes',
+        page: 1,
+        row: 'Output power',
+        heading: 'Measured',
+        notes: [],
+        citations: [{ value: { value: 812 } }, { heading: 'Unit' }],
+      },
+      { name: 'limit', state: 'yes', value: 1 },
+    ])
+    expect(power.sha256).toBe(power.lines[0]?.citations[0]?.file.sha256)
+    expect(short(await ask(report, both('Idle power')), 'within', 'value')).toEqual([
+      [0.51, 'no'],
+      [0.5],
+    ])
+  })
+
+  it('never compares a number that is not certain', async () => {
+    const { lines } = await ask(report, {
+      comma: { row: 'Current', heading: 'Measured', unit: 'A', max: 5 },
+      other: { row: 'Gain', heading: 'Measured', unit: 'dBm', max: 5 },
+      bare: { row: 'Gain', heading: 'Measured', unit: '1', max: 5 },
+      loose: { row: 'Out. power', heading: 'Measured', unit: 'W', max: 0.5 },
+      open: { row: 'Idle power', heading: 'Measured', unit: 'W', max: 'comma2' },
+      comma2: { row: 'Current', heading: 'Limit', unit: 'W' },
+    })
+    expect(lines.map(({ state, value, within }) => [state, value, within])).toEqual([
+      ['look', '1,250', undefined],
+      ['look', 2.5, undefined],
+      ['look', 2.5, undefined],
+      ['look', 0.812, undefined],
+      ['yes', 0.51, undefined],
+      ['look', '2,50', undefined],
+    ])
+    expect(lines[1]?.notes).toEqual([
+      'The file gives "dBi", and this cannot be converted to "dBm".',
+    ])
+    expect(lines[3]?.notes.at(-1)).toBe(
+      'If these numbers are right, the value is outside its limit.',
+    )
+  })
+
+  it('takes the first question with an answer, and says when none has one', async () => {
+    const { lines } = await ask(report, {
+      model: { ask: [{ row: 'Type' }, { row: 'Model', heading: 'Measured' }] },
+      serial: { ask: [{ row: 'Serial number' }, { row: 'S/N' }] },
+    })
+    expect(lines).toMatchObject([
+      { state: 'yes', value: 'PX-7', question: 2 },
+      {
+        state: 'no',
+        notes: [/^Question 1: No table/u, /^Question 2: No table/u].map((text) =>
+          expect.stringMatching(text),
+        ),
+      },
+    ])
+    expect(lines[1]).not.toHaveProperty('question')
+  })
+
+  it('keeps a file that does not open as one line, and the other values when one question fails', async () => {
+    const values = { power: { row: 'Output power' }, gain: { find: '2.5' } }
+    const broken = await ask('%PDF-1.7 nothing in here', values)
+    expect(broken.lines).toMatchObject([
+      { state: 'failed', notes: [expect.stringMatching(/PDF/u)] },
+    ])
+    expect(broken.lines[0]).not.toHaveProperty('name')
+    const some = await ask(report, {
+      ...values,
+      colour: { page: 1, channel: 2, region: { x: 0, y: 0, width: 9, height: 9 } },
+    })
+    expect(some.lines.map(({ name, state }) => [name, state])).toEqual([
+      ['power', 'unclear'],
+      ['gain', 'yes'],
+      ['colour', 'failed'],
+    ])
+    const late = await ask(report, values, { maxSeconds: 0 })
+    expect(late.lines).toMatchObject([
+      { state: 'failed', notes: [expect.stringMatching(/longer than 0 seconds/u)] },
+    ])
+  })
+
+  it('stops when the caller does', async () => {
+    const stopped = ask(report, { a: { row: 'Model' } }, { signal: AbortSignal.abort('enough') })
+    await expect(stopped).rejects.toBe('enough')
+  })
+})
+
+describe('each row', () => {
+  const fans = page(
+    [
+      ['Fan', 'Site', 'Power (W)', 'Limit (W)'],
+      ['F-1', 'North', '41.5', '45.0'],
+      ['F-2', 'South', '46.1', '45.0'],
+      ['F-3', 'East', '', '50.0'],
+      ['F-4', 'West', '40.0', '45.0'],
+    ],
+    [['Table 1. Fans at full speed', 72, 712]],
+    // A line through the last number.
+    line(276, 609, 300, 609),
+  )
+
+  it('has a line for each name below a heading, and compares within a row', async () => {
+    const answers = await ask(fans, {
+      power: { each: 'Fan', heading: 'Power', unit: 'W', max: 'limit' },
+      limit: { each: 'Fan', heading: 'Limit', unit: 'W' },
+    })
+    const power = answers.lines.filter(({ name }) => name === 'power')
+    expect(power.map(({ item, state, value, within }) => [item, state, value, within])).toEqual([
+      ['F-1', 'yes', 41.5, 'yes'],
+      ['F-2', 'yes', 46.1, 'no'],
+      ['F-3', 'look', undefined, undefined],
+      ['F-4', 'unclear', undefined, undefined],
+    ])
+    expect(power[2]?.notes[0]).toMatch(/^This cell is empty/u)
+    expect(power[0]?.citations[0]).toMatchObject({
+      row: ['F-1', 'North'],
+      heading: ['Power'],
+    })
+  })
+
+  it('says when no heading names the rows', async () => {
+    const { lines } = await ask(fans, {
+      power: { each: 'row', heading: 'Power', unit: 'W' },
+      wrong: { each: 'Pump', heading: 'Power', unit: 'W' },
+      none: { each: 'Fan', heading: 'Noise' },
+    })
+    expect(
+      lines.filter(({ name }) => name === 'power').map(({ item, state }) => [item, state]),
+    ).toEqual([
+      ['F-1 > North', 'yes'],
+      ['F-2 > South', 'yes'],
+      ['F-4 > West', 'unclear'],
+    ])
+    expect(lines.find(({ name }) => name === 'wrong')?.notes).toContain(
+      'No name was found under "Pump" in the line of this value.',
+    )
+    expect(lines.at(-1)).toMatchObject({ name: 'none', state: 'no' })
+  })
+
+  it('takes the table that "near" describes', async () => {
+    const one = drawn([72, 172, 272], 700, [
+      ['Mode', 'Power (W)'],
+      ['Idle', '1.5'],
+    ])
+    const two = drawn([72, 172, 272], 500, [
+      ['Mode', 'Power (W)'],
+      ['Idle', '2.5'],
+    ])
+    const file = sheet(
+      [...one.words, ['Table 1. At 230 V', 72, 710], ...two.words, ['Table 2. At 115 V', 72, 510]],
+      `${one.lines} ${two.lines}`,
+    )
+    const values = { power: { each: 'Mode', heading: 'Power', unit: 'W' } }
+    expect(short(await ask(file, values), 'value')).toEqual([[1.5], [2.5]])
+    const near = { power: { ...values.power, near: '115 V' } }
+    expect(short(await ask(file, near), 'value', 'state')).toEqual([[2.5, 'yes']])
+  })
+})

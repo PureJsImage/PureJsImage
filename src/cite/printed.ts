@@ -77,6 +77,17 @@ function beside(words: readonly Word[], index: number | undefined, step: 1 | -1)
   return gap < 0.6 * Math.min(a.width, a.height) ? b.text.replace(/[.,;:)]+$/u, '') : ''
 }
 
+/** "(limit: 45.0 W)" ends with a bracket that is no part of its number. */
+function withoutBracket(text: string, words: readonly Word[], first: number | undefined) {
+  const line = words[first ?? -1]?.line
+  if (line === undefined || !/^[^([]*[)\]][.,;:]*$/u.test(text)) return text
+  const before = words
+    .slice(0, first)
+    .map((word) => (word.line === line ? word.text : ''))
+    .join(' ')
+  return /[([][^)\]]*$/u.test(before) ? text.replace(/[)\]][.,;:]*$/u, '') : text
+}
+
 /** Read the words of a match as a number. What can have two meanings has none. */
 export function printed(
   find: string,
@@ -89,7 +100,7 @@ export function printed(
   if (likeness === 'meaning') return no('can mean something else here')
   if (raised !== undefined || apart !== undefined) return no('has another mark beside it')
   const [, sign = '', currency = '', inner = '', amount = '', power = '', gap = '', rest = ''] =
-    parts.exec(plain(text)) ?? []
+    parts.exec(plain(withoutBracket(text, words, indexes[0]))) ?? []
   // The A of 23A can be a part of a name.
   const isName = !gap && /^[A-Z]$/u.test(rest) && !/^[VW]$/u.test(rest)
   if (!amount || (sign && inner) || (rest && (currency || isName || !isUnit(rest))))
