@@ -1,0 +1,51 @@
+benchmark/evidence/make/reports.ts
+  s_d8d6ef834be051::t_f1cf5dee568ef0 53
+benchmark/evidence/truth.ts
+  s_d8d6ef834be051::t_2db69384f419d2 22-26
+  s_d8d6ef834be051::t_f1cf5dee568ef0 27,54
+benchmark/evidence/build.ts
+  s_d8d6ef834be051::t_2db69384f419d2 19,22-24,27,33-34,44-51,168,180-182
+benchmark/evidence/make/books.ts
+  s_d8d6ef834be051::t_2db69384f419d2 1-2,4-8,10-43,45-52,54-82,88-97,99,102-105,107-134,136-202,208-213,217-219,221
+  s_d8d6ef834be051::t_04576bd7ecef55 3,9,44,53,83-87,98,100-101,106,135,203-207,214-216,220,222
+benchmark/evidence/requests.ts
+  s_d8d6ef834be051::t_2db69384f419d2 9-12,15-17,19-21,25-31,34-48,51-61,65-81,84-102,106-113,116-134
+  s_d8d6ef834be051::t_2eee0bedcefa1f 18
+  s_d8d6ef834be051::t_c5dcac952d203f 1-8,13-14,22-24,32-33,49-50,62-64,82-83,103-105,114-115
+benchmark/evidence/make/map.ts
+  s_d8d6ef834be051::t_2db69384f419d2 1-5,7-8,10-11,15-43,45-52,54-64,66-78,80-83,85-90,92-117,119-124
+  s_d8d6ef834be051::t_235290353a0b97 6,9,12-14,44,53,65,79,84,91,118,125-126
+benchmark/evidence/make/folders.ts
+  s_d8d6ef834be051::t_f1cf5dee568ef0 1-3,5,7,17-18,39,45-46,48,51,57-58,97-98,101-103,108,183-185,188-189,200,250-252,254,257
+  s_d8d6ef834be051::t_2db69384f419d2 4,6,8-16,19-25,27-38,44,47,49-50,52-56,59-96,99-100,104-107,109-182,186-187,190-199,201-249,253,255-256
+  s_d8d6ef834be051::t_2eee0bedcefa1f 26,40-43
+benchmark/evidence/make/document.ts
+  s_d8d6ef834be051::t_f1cf5dee568ef0 153
+benchmark/evidence/make/series.ts
+  s_d8d6ef834be051::t_f1cf5dee568ef0 1-13,15-19,21-26,45-50,58
+  s_d8d6ef834be051::t_2db69384f419d2 14,20,27-44,51-57
+benchmark/evidence/make/paper.ts
+  s_d8d6ef834be051::t_ceeb4c86c5594b 3,7,30,40-41,45,56,75-76,78-83,99-100,107-108,111-113,126,129-130,147-148,161,170,175,185,194-196,210,214,217,224,228
+  s_d8d6ef834be051::t_2db69384f419d2 1-2,4-6,8-29,31-39,43-44,46-55,57-74,77,84-98,101-106,109-110,114-125,127-128,131-146,149-160,162-169,171-174,176-184,186-193,197-209,211-213,215-216,218-223,225-227
+  s_d8d6ef834be051::t_1487eacac842b1 42
+benchmark/evidence/tasks.ts
+  s_d8d6ef834be051::t_2db69384f419d2 1,20-30,53,406,411-414,419-435,473,475-490
+benchmark/evidence/longer-hashes.json
+  s_d8d6ef834be051::t_e6e43074f999fa 1-338
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "123f3e7ac98ee37a0d3da2c8785788eefd002fb0",
+  "prompts": {},
+  "sessions": {
+    "s_d8d6ef834be051": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b77e-53cd-73b3-9393-aa2b2f5a93a6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
