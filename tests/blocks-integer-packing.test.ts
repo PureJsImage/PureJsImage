@@ -16,7 +16,7 @@ import { npyFile } from './helpers/engine-job.ts'
 import { zarrV3ArrayMetadata } from './helpers/zarr-metadata-fixtures.ts'
 
 const max = (1n << 64n) - 1n
-function hdf5() {
+function hdf5(width = 3) {
   const { bytes, rootObjectOffset } = createGeneratedHdf5Fixture({ version: 2, fileBytes: 8192 })
   const datatype = createGeneratedIntegerDatatypeMessage({ byteLength: 8 })
   const space = (...dimensions: bigint[]) =>
@@ -37,7 +37,7 @@ function hdf5() {
   }
   bytes.set(
     createGeneratedVersion2ObjectHeader([
-      { type: 1, data: space(1n, 3n) },
+      { type: 1, data: space(1n, BigInt(width)) },
       { type: 3, data: datatype },
       {
         type: 8,
@@ -47,7 +47,7 @@ function hdf5() {
           lengthSize: 8,
           dimensions: [],
           address: 4096n,
-          storageBytes: 24n,
+          storageBytes: 8n * BigInt(width),
         }),
       },
       attribute('_FillValue', max),
@@ -65,10 +65,25 @@ it('applies an HDF5 fill marker before scale and offset', async () => {
   const result = await openImage(data).statistics().table()
   expect(result.row(0)).toMatchObject({ finiteCount: 2, min: 5, max: 7, mean: 6 })
   expect(result.report).not.toContain('calculates in float64')
+  const saved = await openImage(data, { stored: true }).file({ format: 'npy' })
+  expect(saved.report).toContain(String(max))
+  expect(saved.report).not.toContain(String(Number(max)))
+  expect((await openImage(saved.bytes).pixels()).data[0]).toBe(max)
   expect((await openImage(data, { stored: true }).statistics().table()).row(0)).toMatchObject({
     min: 2,
     max: 3,
   })
+})
+
+it('leaves the full marker out of averages in a smaller level', async () => {
+  const result = await openImage(hdf5(257), { stored: true }).file({ format: 'ome-zarr' })
+  expect(result.report).toContain(String(max))
+  const level = await openImage(result.bytes, {
+    name: 'image.zarr.zip',
+    level: 1,
+    stored: true,
+  }).pixels()
+  expect(level.data[0]).toBe(2n)
 })
 
 it('reads the digits of a Zarr fill and subtracts the offset before rounding', async () => {

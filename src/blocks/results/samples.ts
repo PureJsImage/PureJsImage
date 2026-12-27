@@ -12,7 +12,15 @@ import { isFloat } from '../../writers/tiles.ts'
 import { conversionsOf, lengthUnit } from '../../writers/units.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { northFirst } from '../shared/turn.ts'
-import { type Context, given, imageBytes, ownValue, pixelImage, type Step } from '../step.ts'
+import {
+  type Context,
+  given,
+  imageBytes,
+  isWide,
+  ownValue,
+  pixelImage,
+  type Step,
+} from '../step.ts'
 import { northMessage, sizeChanges } from './changes.ts'
 import type { WrittenFile } from './file.ts'
 import { numberOf, onceOnly } from './once.ts'
@@ -197,7 +205,22 @@ export async function samplesOf(
     format === 'ome-tiff' || format === 'ome-zarr'
       ? stackOf(input, format)
       : { axes: [], changes: [] }
-  const written = writtenImage(step, stack.axes, format)
+  // Writer metadata accepts numbers only. A rounded marker can hide a different, valid sample.
+  const dropped = new Set<bigint>()
+  if (isWide(image.type))
+    for (const plane of planes)
+      for (const { missing } of plane.components)
+        for (const marker of missing)
+          if (typeof marker === 'bigint' && !Number.isSafeInteger(Number(marker)))
+            dropped.add(marker)
+  const original = writtenImage(step, stack.axes, format)
+  const written = dropped.size
+    ? {
+        ...original,
+        wideMissing: [...dropped],
+        missing: original.missing?.filter(Number.isSafeInteger) ?? [],
+      }
+    : original
 
   async function create(target: Target): Promise<Open> {
     if (format !== 'ome-zarr') {
@@ -266,6 +289,13 @@ export async function samplesOf(
     const { writer, output } = file
     const bytes = output.bytes()
     const changes = [...lost(step, format, turned), ...stack.changes, ...writer.changes]
+    if (dropped.size)
+      changes.push(
+        change(
+          'METADATA_DROPPED',
+          `The file keeps the samples but does not mark ${[...dropped].join(', ')} as missing.`,
+        ),
+      )
     if (format === 'npy' && step.southFirst) {
       const index = changes.findIndex((item) => item.code === 'POSITION_DROPPED')
       const order = 'The first row is the southern one, as in the file.'
