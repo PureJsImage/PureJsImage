@@ -7,6 +7,7 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - [Check marked words and values](docs/evidence.md#check-the-pictures) with `--check NEW.png` in `text`, `tables` and `evidence`, or use `checkSheets` in Node.js and browsers.
+- [Tesseract](docs/scans.md) checks numbers on pictures and short scans at another size. When the readings differ, `text` and `cite` keep the original reading and warn about it.
 - [Numbers read from scans](docs/scans.md) get a warning when a digit looks more like another digit in the file. The reading stays as it was.
 - [Read text from folders and page ranges](docs/pdf-pages.md) with `text` or `readText`. Read up to 20 pages of one PDF or use `--pages all`. The summary names pages without words. Save every note with `--json`. Use `--words tesseract` for pictures and scans. It also reads the caption strip of microscope pictures.
 - [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
