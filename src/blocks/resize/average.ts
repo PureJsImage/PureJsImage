@@ -1,7 +1,7 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
 import { remainder } from '../../sample-sum.ts'
 import { presentColor } from '../shared/markers.ts'
-import { difference, type Markers, meanOf, readWindow, scratch } from '../shared/window.ts'
+import { difference, type Markers, meanOf } from '../shared/window.ts'
 import type { Component } from '../step.ts'
 
 /**
@@ -19,53 +19,6 @@ export function middles(from: number, to: number): Int32Array {
   return Int32Array.from({ length: to }, (_, i) =>
     Math.min(from - 1, Math.floor((i + 0.5) * scale)),
   )
-}
-
-/**
- * Add samples to the sums of the output pixels that they fall into. `cells` are the output pixels
- * that `sums` and `totals` hold. Without `weights`, every sample counts once.
- */
-function addSamples(
-  { x, y, width, height }: Area,
-  samples: Float64Array,
-  weights: Float64Array | undefined,
-  across: Int32Array,
-  down: Int32Array,
-  cells: Area,
-  sums: Float64Array,
-  totals: Float64Array | undefined,
-) {
-  let first = cells.x
-  while (first + 1 < across.length && (across[first + 1] ?? 0) <= x) first++
-  let last = first
-  while (last < cells.x + cells.width && (across[last] ?? 0) < x + width) last++
-  const bottom = cells.y + cells.height
-  let row = cells.y
-  for (let line = 0; line < height; line++) {
-    while (row < bottom && (down[row + 1] ?? 0) <= y + line) row++
-    if (row === bottom) return
-    if ((down[row] ?? 0) > y + line) continue
-    let to = (row - cells.y) * cells.width + first - cells.x
-    for (let column = first; column < last; column++, to++) {
-      const start = line * width - x
-      const end = start + Math.min(x + width, across[column + 1] ?? 0)
-      let i = start + Math.max(x, across[column] ?? 0)
-      let sum = 0
-      let total = 0
-      if (weights)
-        for (; i < end; i++) {
-          const weight = weights[i] ?? 0
-          sum += (samples[i] ?? 0) * weight
-          total += weight
-        }
-      else {
-        total = end - i
-        for (; i < end; i++) sum += samples[i] ?? 0
-      }
-      sums[to] = (sums[to] ?? 0) + sum
-      if (totals) totals[to] = (totals[to] ?? 0) + total
-    }
-  }
 }
 
 /** Averages of the source samples in each output pixel. */
@@ -259,46 +212,57 @@ export function averageColors(
   const missing = components.slice(0, 3).map((component) => component.missing)
   const marked = missing.some((markers) => markers.length)
   const alpha = channels === 4
-  const read = scratch()
-  const work = scratch()
   const fill = components.map((component) => Number(component.missing[0] ?? 0))
 
-  /** 1 for a pixel that is present and 0 for a missing one. */
-  function presence({ data, stride, width, height }: Tile, weights: Float64Array) {
-    for (let row = 0, i = 0; row < height; row++)
-      for (let x = 0, at = row * stride; x < width; x++, i++, at += channels) {
-        let present = 0
-        for (let c = 0; c < 3 && !present; c++)
-          present = missing[c]?.includes(data[at + c] ?? 0) ? 0 : 1
-        weights[i] = present
-      }
-  }
-
   return {
-    // Three colors with their weight, and then the opacity with its own.
-    planes: alpha ? 6 : 4,
-    add(tile, cells, sums) {
-      const { width, height } = tile
-      const pixels = width * height
+    // Three colors, their combined weight and, for alpha, the count of present pixels.
+    planes: alpha ? 5 : 4,
+    add({ x, y, width, height, data, stride }, cells, sums) {
       const size = cells.width * cells.height
-      const plane = (i: number) => sums.subarray(i * size, (i + 1) * size)
-      const all = marked || alpha ? work(2 * pixels) : undefined
-      const present = all?.subarray(0, pixels).fill(1)
-      const weights = all?.subarray(pixels)
-      if (present && marked) presence(tile, present)
-      const samples = (channel: number) =>
-        readWindow(tile, tile, { channel, missing: never }, 0, 0, read).samples
-      if (weights && present) {
-        if (alpha) {
-          const opacity = samples(3)
-          for (let i = 0; i < pixels; i++) weights[i] = present[i] ? (opacity[i] ?? 0) : 0
-          for (let i = 0; i < pixels; i++) if (!present[i]) opacity[i] = 0
-          addSamples(tile, opacity, present, across, down, cells, plane(4), plane(5))
-        } else weights.set(present)
-      }
-      for (let c = 0; c < 3; c++) {
-        const found = samples(c)
-        addSamples(tile, found, weights, across, down, cells, plane(c), c ? undefined : plane(3))
+      const right = cells.x + cells.width
+      const bottom = cells.y + cells.height
+      let first = cells.x
+      while (first < right && (across[first + 1] ?? 0) <= x) first++
+      let row = cells.y
+      for (let line = 0; line < height; line++) {
+        while (row < bottom && (down[row + 1] ?? 0) <= y + line) row++
+        if (row === bottom) break
+        if ((down[row] ?? 0) > y + line) continue
+        let at = line * stride
+        let cell = (row - cells.y) * cells.width + first - cells.x
+        for (let col = first; col < right && (across[col] ?? 0) < x + width; col++, cell++) {
+          const end = line * stride + Math.min(width, (across[col + 1] ?? 0) - x) * channels
+          let red = 0
+          let green = 0
+          let blue = 0
+          let weight = 0
+          let pixels = 0
+          for (; at < end; at += channels) {
+            const r = data[at] ?? 0
+            const g = data[at + 1] ?? 0
+            const b = data[at + 2] ?? 0
+            if (
+              marked &&
+              missing[0]?.includes(r) &&
+              missing[1]?.includes(g) &&
+              missing[2]?.includes(b)
+            )
+              continue
+            const opacity = alpha ? Number(data[at + 3]) : 1
+            red += Number(r) * opacity
+            green += Number(g) * opacity
+            blue += Number(b) * opacity
+            weight += opacity
+            pixels++
+          }
+          sums[cell] = (sums[cell] ?? 0) + red
+          sums[cell + size] = (sums[cell + size] ?? 0) + green
+          sums[cell + 2 * size] = (sums[cell + 2 * size] ?? 0) + blue
+          sums[cell + 3 * size] = (sums[cell + 3 * size] ?? 0) + weight
+          if (alpha) {
+            sums[cell + 4 * size] = (sums[cell + 4 * size] ?? 0) + pixels
+          }
+        }
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
@@ -308,7 +272,7 @@ export function averageColors(
       for (let row = 0, i = 0; row < rows; row++)
         for (let x = 0, at = start + row * stride; x < width; x++, i++, at += channels) {
           const total = sums[3 * size + i] ?? 0
-          const pixels = alpha ? (sums[5 * size + i] ?? 0) : total
+          const pixels = alpha ? (sums[4 * size + i] ?? 0) : total
           for (let c = 0; c < 3; c++)
             to[at + c] = total
               ? round((sums[c * size + i] ?? 0) / total)
@@ -316,7 +280,7 @@ export function averageColors(
                 ? 0
                 : (fill[c] ?? 0)
           if (marked && total) presentColor(output, at, missing, (sums[i] ?? 0) / total)
-          if (alpha) to[at + 3] = pixels ? round((sums[4 * size + i] ?? 0) / pixels) : 0
+          if (alpha) to[at + 3] = pixels ? round(total / pixels) : 0
         }
     },
   }
