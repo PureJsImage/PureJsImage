@@ -86,6 +86,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
+  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon.
 - The command line explains how to fix repeated flags and trailing commas in JSON files.
   `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
 - `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.

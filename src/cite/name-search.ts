@@ -1,5 +1,5 @@
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, isValue, sameLine } from './cells.ts'
+import { type Cell, cellOf, isValue, nameIn, sameLine } from './cells.ts'
 import { crossings } from './crossings.ts'
 import { type Box, Grid } from './drawn.ts'
 import {
@@ -157,6 +157,34 @@ export class Tables {
     })
   }
 
+  /** A tab can put the colon on either side of the gap in a single field. */
+  #acrossGap(names: readonly Cell[], asked: Asked) {
+    const exact = new Set(names.filter((name) => fitOf(asked.row, [nameIn(name)]).level === 3))
+    if (!exact.size) return []
+    const fields: Cell[] = []
+    for (const { cells } of this.look.lines) {
+      const [name, next, last] = cells
+      if (!name || !next || !exact.has(name) || cells.length > 3) continue
+      if (last ? !/^:$/u.test(next.text) : !/:$/u.test(name.text) && !/^: /u.test(next.text))
+        continue
+      const value = last ?? next
+      // A bare word across a gap can be the next label. Require a single code.
+      const code = value.text.replace(/^: /u, '')
+      if (!/^[\p{L}\d._/-]+$/u.test(code) || !/\d/u.test(code) || !/\p{L}/u.test(code)) continue
+      if (value.x - rightOf(name) > 6 * name.height || !sameLine(name, value)) continue
+      if (
+        this.look.rules.down.some(
+          ({ at, from, to }) =>
+            at > rightOf(name) && at < value.x && from < middleY(name) && to > middleY(name),
+        )
+      )
+        continue
+      fields.push(cellOf(cells.flatMap((cell) => cell.words)))
+      if (fields.length >= this.#most()) return []
+    }
+    return this.#inText(fields, asked).filter(({ table }) => !table.headings.length)
+  }
+
   /** Cells in the row of a name. A drawn cell can be higher than its name. */
   #inRow = (name: Cell) => {
     const box = this.#grid.at(middleX(name), middleY(name))
@@ -250,6 +278,16 @@ export class Tables {
               if (other.value && other.x !== cell.x && sameLine(cell, other)) extra.add(other)
         }
         if (extra.size) reads.push(...this.#read([...extra], asked))
+      }
+      if (asked.row.length && !asked.heading.length) {
+        const fields = this.#acrossGap(names, asked)
+        if (fields.length) {
+          reads.push(...fields)
+          // The same label can also stand in one piece with its value.
+          for (const group of rowNames) {
+            if (group !== names) reads.push(...this.#inText(group, asked))
+          }
+        }
       }
       const fits = reads.filter(
         (read) =>
