@@ -2361,8 +2361,8 @@
       "mediaTypes": ["application/x-grib1"],
       "resourceModel": "single",
       "datasetKinds": ["image"],
-      "directRangeReads": false,
-      "boundary": "Read the first simply packed regular latitude/longitude field with explicit increments and optional inline bitmap. Missing points use 9999. No predefined grids or bitmaps. Limit 32 MiB and 8,388,608 samples.",
+      "directRangeReads": true,
+      "boundary": "Read every message of a file as its own field: simply packed values on a regular latitude/longitude grid with explicit increments and an optional inline bitmap. Missing points are NaN. Common parameters of the international table have a name and a unit, and others keep their numbers. No predefined grids or bitmaps. At most 1,024 messages, each with up to 8,388,608 samples.",
       "evidence": ["tests/scientific-instrument-arrays.test.ts"],
       "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
     },

@@ -181,7 +181,7 @@ Independent value comparisons apply to the selected samples.
 | FIT2D (2), mask (1), GE (1), KCD (1), MPA (1) | 6 | FIT2D uses the declared byte order. KCD adds all readouts into signed 32-bit counts. |
 | AL3D (1), BCRF (1), DATX (2), FRT (2), LEXT (2), MDT (1), MI (1), OPD (2), OPDx (2), PLU (1), PLU-X (1), SDF (2), VK (3) | 21 | Height maps and a line profile. Check the component units before combining heights. DATX returns stored doubles including invalid-value sentinels. LEXT uses pixel indices laterally and micrometres for height. |
 | MINC1 (2), MINC2 (1), DICOM (1) | 4 | MINC1 exposes stored unsigned bytes. MINC2 can read dimension order from a dense HDF5 attribute index. The DICOM case exposes palette indices without applying a color table. |
-| GRIB1 (1) | 1 | First simply packed latitude/longitude field. Inline bitmap gaps use the ecCodes default missing value of 9999. |
+| GRIB1 (1) | 1 | Every simply packed latitude/longitude field of the file. Inline bitmap gaps are NaN. |
 
 The ARINA file contains only zero counts. Its master supplies a trigger count but no
 scan dimensions. The reader follows the RosettaSciIO square scan convention, with Y

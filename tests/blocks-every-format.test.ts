@@ -153,7 +153,8 @@ it.each(everyFormat)('$id', async (item) => {
     const { width, height, channels, values, valid } = await plain(direct)
     const first = (direct.y * width + direct.x) * channels
     for (const [i, value] of item.pixels.entries())
-      expect(values[first + i * channels]).toBeCloseTo(value, 5)
+      if (Number.isNaN(value)) expect(values[first + i * channels]).toBeNaN()
+      else expect(values[first + i * channels]).toBeCloseTo(value, 5)
 
     // Choose the plane by the names that inspect gives. An ordinary picture has only one.
     const [shown] = (await inspect(primary.source, { ...files, dataset: direct.index })).datasets

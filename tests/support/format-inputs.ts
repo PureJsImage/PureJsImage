@@ -312,7 +312,7 @@ export const scientificPixels: Readonly<Record<string, readonly number[]>> = {
   sdf: [-0.5, 0.5],
   minc1: [4, 5],
   arina: [12, 13],
-  grib1: [0.3, 9999],
+  grib1: [0.3, Number.NaN],
   datx: [-1, 2],
   lext: [0, 0.5],
   opdx: [-0.5, 0],

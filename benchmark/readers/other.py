@@ -710,7 +710,8 @@ def grib(path, out):
         number = 0
         while (handle := eccodes.codes_grib_new_from_file(file)) is not None:
             try:
-                eccodes.codes_set(handle, "missingValue", 9999)
+                # The default of 9999 can also be a real value.
+                eccodes.codes_set(handle, "missingValue", 1e34)
                 values = eccodes.codes_get_values(handle)
                 nx, ny = (eccodes.codes_get_long(handle, key) for key in ("Nx", "Ny"))
                 column = eccodes.codes_get_long(handle, "jPointsAreConsecutive")
@@ -718,7 +719,7 @@ def grib(path, out):
                 if eccodes.codes_get_long(handle, "alternativeRowScanning"):
                     # The values are in the order of the file, where every second row runs backwards.
                     data[1::2] = data[1::2, ::-1]
-                data[data == 9999] = np.nan
+                data[data == 1e34] = np.nan
                 out.put(data, ["i", "j"] if column else ["j", "i"], str(number), unit=eccodes.codes_get(handle, "units"))
             finally:
                 eccodes.codes_release(handle)

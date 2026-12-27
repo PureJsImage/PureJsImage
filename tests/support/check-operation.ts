@@ -107,7 +107,7 @@ export async function checkInput(sample: FormatSample, input: OpenedSample) {
     const actual = Number(values[i * dataset.descriptor.components.length])
     const tolerance = Number.isInteger(expected) ? 0 : Math.abs(expected) * 1e-7
     assert(
-      Math.abs(actual - expected) <= tolerance,
+      Object.is(actual, expected) || Math.abs(actual - expected) <= tolerance,
       `${sample.id} at ${x + i},${y} expected ${expected}, got ${actual}`,
     )
   }

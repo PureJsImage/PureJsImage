@@ -65,6 +65,8 @@ All notable changes to PureJsImage are documented in this file.
   became sRGB, CMYK and CIELAB, the limited range of video, and samples that have fewer or more bits than the file. HEIC files with
   10 bits say that their samples have 8. For gray with 9 to 15 bits the report names the largest number.
 - A photo with a damaged name in its color profile opens. The name does not change the colors.
+- The GRIB1 reader lists every message of a file, with its parameter, level and time. Before, it read the first one and did not
+  mention the others. Missing points are NaN instead of 9999, which can also be a real value.
 - Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
