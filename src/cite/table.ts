@@ -23,11 +23,13 @@ import {
   type Line,
   sameLine,
 } from './cells.ts'
+import { isColumnCount, isQuantity } from './column-kinds.ts'
 import { sides } from './columns.ts'
 import type { Placed } from './direction.ts'
 import { rowOf as cellsBeside, Grid } from './drawn.ts'
 import { entryOf } from './entries.ts'
 import { gridAt } from './grid.ts'
+import { withGroupEnd } from './group-end.ts'
 import { headingsOver } from './headings.ts'
 import { listAt } from './list.ts'
 import { remembered } from './once.ts'
@@ -87,6 +89,10 @@ export interface TableParts {
   readonly title: Cell | undefined
   /** The heading of the group of rows. */
   readonly context: Cell | undefined
+  /** Set for a row below the last group that belongs to none, such as the total of all rows. */
+  readonly outside?: true
+  /** Set for a quantity in the first column: the names of its row stand behind it. */
+  readonly behind?: true
   /** The headings over the names of the rows. */
   readonly corner: readonly Cell[]
   /** The names of the other rows and the headings of the other columns. These are many. */
@@ -103,9 +109,11 @@ export interface TableParts {
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
+  const cell = cellAt(look.lines, place)
+  if (isColumnCount(look, cell)) return
   const parts = partsAt(look, place)
   if (!parts) return
-  const table = { ...parts, label: withoutUnit(parts) }
+  const table = withGroupEnd(look, besideFirst(look, cell, { ...parts, label: withoutUnit(parts) }))
   const own = cellAt(look.lines, place)
   const [name] = table.label
   // "4 = 0100" has the name of its value in the same cell.
@@ -119,6 +127,23 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   return isAlike || isEntry
     ? { ...table, label: [], doubts: [], list: isEntry || table.list }
     : table
+}
+
+/**
+ * "Load (kg) | Fan | Current (A)": a quantity in the first column is a value too. The names behind it
+ * name its row.
+ */
+function besideFirst(look: Look, own: Cell | undefined, table: TableParts): TableParts {
+  const heading = table.headings.at(-1)
+  if (!own?.value || table.label.length || table.list || !heading) return table
+  if (!isQuantity(heading.text)) return table
+  const last = cellsBetween(look.lines, own.y, bottomOf(own)).findLast(
+    (cell) => cell.x > rightOf(own) && cell.value && sameLine(cell, own),
+  )
+  const names = last && partsAt(look, last)?.label
+  if (!names?.some((name) => holds(name, own))) return table
+  const label = names.filter((name) => !holds(name, own))
+  return label.length ? { ...table, label, behind: true } : table
 }
 
 /** "mW" below "Unit" says how the row is measured, and is no second name of it. */

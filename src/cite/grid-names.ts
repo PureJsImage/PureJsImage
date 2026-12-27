@@ -1,4 +1,5 @@
 import { type Cell, hasNumber, isCode, numberOf } from './cells.ts'
+import { isReading } from './column-kinds.ts'
 import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
 import { isDrawn } from './ink.ts'
 import { remembered } from './once.ts'
@@ -198,6 +199,8 @@ export function labelsOf(
     const cell = grid.cell(box)
     if (!cell || !/[\p{L}\d]/u.test(cell.text)) continue
     if (!/\p{L}/u.test(cell.text) && isBeside(box)) break
+    // Readings make repeated names unique too, and stay values.
+    if (i > words && cell.value && isReading(textOver(grid, heads, box) ?? '')) break
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows. A plain
     // number does that only for rows that follow each other. Others are rows of several groups.

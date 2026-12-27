@@ -107,7 +107,8 @@ export function tableText(
         .join(' / '),
     )
     const picture = pictureOf(row)
-    const head = row.group !== group && row.group ? [`[${oneLine(row.group)}]`] : []
+    const isNew = row.group !== group
+    const head = isNew ? [row.group ? `[${oneLine(row.group)}]` : '[no group]'] : []
     group = row.group
     const name = [
       oneLine(named(row.row)) || '(no name)',

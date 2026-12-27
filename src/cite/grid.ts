@@ -4,6 +4,7 @@ import { type Cell, isLoose, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
 import { goesOnBelow, halfOf, labelsOf, namesAbove, pairsOf, sectionIn } from './grid-names.ts'
+import { isRemark } from './group-end.ts'
 import { remembered } from './once.ts'
 import {
   crossedLine,
@@ -244,12 +245,13 @@ function sectionOf(
     const cell = grid.cell(box)
     if (partsOf(grid, box, own)) continue
     if (isFull(box)) {
-      if (cell && box !== above.at(-1)) return cell
+      if (cell && box !== above.at(-1) && !isRemark(cell)) return cell
       continue
     }
     const name = first && sectionIn(grid, box)
-    if (name && name.left < first.right && name.bottom <= own.top + grid.near)
-      return grid.cell(name)
+    const text = name && grid.cell(name)
+    if (text && name.left < first.right && name.bottom <= own.top + grid.near && !isRemark(text))
+      return text
   }
   return
 }

@@ -11,9 +11,11 @@ import {
   shared,
   spanOf,
 } from './boxes.ts'
-import { type Cell, sameLine, withoutColon } from './cells.ts'
+import { type Cell, cellOf, sameLine, withoutColon } from './cells.ts'
+import { isColumnCount } from './column-kinds.ts'
 import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
+import { isRemark } from './group-end.ts'
 import { highCell, isParted, levelIn } from './high-cells.ts'
 import { isDrawn } from './ink.ts'
 import { areRows, isOneCell, joined, keyOf, namesOf } from './name-ties.ts'
@@ -70,6 +72,10 @@ export interface Model {
   readonly drawn: boolean
   readonly area: Area
   readonly title: Cell | undefined
+  /** Cells that found no place in a row. */
+  readonly left: readonly Cell[]
+  /** Lines between its rows that are no rows: a remark over all columns, or the counts of the columns. */
+  readonly remarks: readonly Cell[]
   readonly columns: readonly Names[]
   readonly rows: readonly Row[]
 }
@@ -193,7 +199,7 @@ const marksOf = ({ lines, letters }: Look, isMark: (cell: Cell) => boolean) =>
     ),
   )
 
-/** Titles, names over all columns, and a line that stands alone between two tables with drawn cells. */
+/** Titles, remarks, names over all columns, and a line that stands alone between two tables with drawn cells. */
 function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
   const { lines, titles } = look
   const isBoxed = (line: { readonly cells: readonly Cell[] } | undefined) =>
@@ -207,7 +213,10 @@ function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
       return only && isApart
         ? [only]
         : cells.filter(
-            (cell) => isBar(look, cell) || cell.words.slice(0, 1).some((word) => titles.has(word)),
+            (cell) =>
+              isBar(look, cell) ||
+              (!others.length && isRemark(cell)) ||
+              cell.words.slice(0, 1).some((word) => titles.has(word)),
           )
     }),
   )
@@ -267,9 +276,11 @@ function itemsOf(look: Look): readonly Item[] {
     // "2." before the text of a list. Below a heading it is the number of a row.
     if (counts.has(cell) && !table.headings.length) return []
     const headings = table.headings.filter((heading) => !isBullets(heading))
-    return [{ cell, table: { ...table, headings }, empty: false as const }]
+    // The quantity is the first name of its row here, and the names behind it follow.
+    const label = table.behind ? [] : table.label
+    return [{ cell, table: { ...table, label, headings }, empty: false as const }]
   })
-  const known = withoutRowsAsHeadings(reads)
+  const known = withoutRowsAsHeadings(withoutTitles(reads))
   const isLine = lineOfHeadings(known.flatMap(({ table }) => table.headings))
   const inside = withNextLines(
     look,
@@ -292,6 +303,26 @@ function itemsOf(look: Look): readonly Item[] {
       const words = box && grid.cell(box)?.words
       return { ...one, box: words && words.length <= one.cell.words.length ? box : undefined }
     })
+}
+
+/**
+ * A title is no value of the table above it. Read as one, it would make one table of two and take the
+ * last rows of the upper one for its headings.
+ */
+function withoutTitles<T extends { readonly cell: Cell; readonly table: TableParts }>(
+  reads: readonly T[],
+): readonly T[] {
+  const uses = new Map<Placed, number>()
+  const names = new Set<Placed>()
+  for (const { cell, table } of reads) {
+    for (const word of table.title?.words ?? []) uses.set(word, (uses.get(word) ?? 0) + 1)
+    for (const { words } of [...table.label, ...table.headings])
+      for (const one of words) if (!cell.words.includes(one)) names.add(one)
+  }
+  return reads.filter(
+    ({ cell }) =>
+      cell.value || cell.words.some((word) => (uses.get(word) ?? 0) < 2 || names.has(word)),
+  )
 }
 
 /**
@@ -456,6 +487,10 @@ function sameColumns(groups: readonly Item[][]): readonly (readonly Item[])[] {
   })
 }
 
+/** A column whose heading stands further down than a cell begins below it. */
+const hasBegun = ({ heading }: Pick<Column, 'heading'>, cell: Cell) =>
+  heading.every((name) => middleY(name) < middleY(cell))
+
 /** The columns of a table by their headings. Cells without one are in the column where they stand. */
 function columnsOf(grid: Grid, items: readonly Item[], striped: boolean): readonly Column[] {
   const columnOf = (heading: Names, own: readonly Item[]): Column => {
@@ -520,7 +555,10 @@ function columnsOf(grid: Grid, items: readonly Item[], striped: boolean): readon
   // A cell over several columns can have all their headings, and is no column of its own.
   const isOwn = ({ items: own }: Column) =>
     own.some(
-      ({ box }) => !box || all.filter(({ at }) => at > box.left && at < box.right).length < 3,
+      ({ box, cell }) =>
+        !box ||
+        all.filter((one) => one.at > box.left && one.at < box.right && hasBegun(one, cell)).length <
+          3,
     )
   return all.filter(isOwn).sort((a, b) => a.at - b.at)
 }
@@ -830,7 +868,11 @@ function repeatedBlocks(names: readonly string[]): ReadonlySet<number> {
 /** What the rows of a table say about each other. One row alone does not show that its group is lost. */
 function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
   const from = rows.findIndex(({ group }) => group)
-  const isMixed = from >= 0 && rows.slice(from).some(({ group }) => !group)
+  const isMixed =
+    from >= 0 &&
+    rows
+      .slice(from)
+      .some(({ group, values }) => !group && !values.some(({ table }) => table.outside))
   const namesOf = ({ names, group }: Row) =>
     names.length ? [...(group ? [group] : []), ...names].map(({ text }) => text) : []
   const all = rows.map((row) => namesOf(row).join('\n'))
@@ -965,11 +1007,20 @@ function modelOf(look: Look, own: readonly Item[]): Model | undefined {
   const labels = wordsOf(all.flatMap(({ table }) => table.label))
   // The name of a row can stand as a heading over the name below it. It is no heading of values.
   const isLabel = ({ cell }: Item) => allIn(cell, labels)
-  const overValues = wordsOf(
-    all.flatMap((item) => {
-      const { label, headings, corner } = item.table
-      return label.length && headings.length && !isLabel(item) ? [...headings, ...corner] : []
-    }),
+  /** How many cells take a word for a heading, and how many have it in the name of their row. */
+  const [asHeading, asName] = [new Map<Placed, number>(), new Map<Placed, number>()]
+  const count = (uses: Map<Placed, number>, cells: readonly Cell[]) => {
+    for (const word of wordsOf(cells)) uses.set(word, (uses.get(word) ?? 0) + 1)
+  }
+  for (const item of all) {
+    const { label, headings, corner } = item.table
+    if (!label.length || !headings.length) continue
+    count(asName, label)
+    if (!isLabel(item)) count(asHeading, [...headings, ...corner])
+  }
+  // One text below the table can take its last rows for headings. The cells of these rows know better.
+  const overValues = new Set(
+    [...asHeading].flatMap(([word, uses]) => (uses >= (asName.get(word) ?? 0) ? [word] : [])),
   )
   const headCells = all.filter(({ cell }) => allIn(cell, heads) && !allIn(cell, labels))
   // A heading over an empty column is no heading of any cell. It stands beside the other ones.
@@ -989,7 +1040,8 @@ function modelOf(look: Look, own: readonly Item[]): Model | undefined {
   const rest = all.filter((item) => !allIn(item.cell, heads) && !allIn(item.cell, above))
   const besideHeads = headCells.length <= mostColumns ? rest.filter(isHead) : []
   const body = rest.filter((item) => !besideHeads.includes(item))
-  const isFirst = (item: Item) => isLabel(item) && !item.table.label.length
+  // A quantity with names behind it is a value of its column too.
+  const isFirst = (item: Item) => isLabel(item) && !item.table.label.length && !item.table.behind
   const names = body.filter(isFirst)
   const nameSpans = names.map(spanX)
   /** The name of a row that has no value at all. */
@@ -1017,13 +1069,9 @@ function modelOf(look: Look, own: readonly Item[]): Model | undefined {
     values.map((item) => {
       const { box } = item
       const own = columnOf.get(item)
-      // A column whose heading stands further down has begun there. This cell is above it.
       const under = box
         ? columns.filter(
-            ({ at, heading }) =>
-              at > box.left &&
-              at < box.right &&
-              heading.every((name) => middleY(name) < middleY(item.cell)),
+            (one) => one.at > box.left && one.at < box.right && hasBegun(one, item.cell),
           )
         : []
       return [item, under.length > 1 ? under : own ? [own] : under]
@@ -1106,7 +1154,11 @@ function modelOf(look: Look, own: readonly Item[]): Model | undefined {
             drawn: false,
             rows: sure && over.length > 1 ? over.map((one) => rowNames.get(one) ?? []) : [],
             headings: under.length > 1 ? under.map(({ heading }) => heading) : [],
-            isName: isLabel(item),
+            // A name of other rows only is a value of its own row.
+            isName:
+              isLabel(item) &&
+              (!isOwn ||
+                own.some(({ words }) => words.some((word) => item.cell.words.includes(word)))),
             shared: !isOwn && !sure,
             between: between.has(item),
           })
@@ -1146,14 +1198,41 @@ function modelOf(look: Look, own: readonly Item[]): Model | undefined {
   if (!rows.some(({ values }) => values.some(isNamed))) return
   const filled = rows.flatMap(({ values }) => values.filter(({ empty }) => !empty))
   if (isDrawing(columns, rows.length, filled)) return
+  const first = Math.min(...values.map(({ cell }) => cell.y))
   return {
     list: all.every(({ table }) => table.list),
     drawn: 2 * filled.filter(({ cell }) => isBoxed(grid, [cell])).length >= filled.length,
     area,
     title,
+    left: leftOut(all, rows, columns),
+    remarks: look.lines.flatMap(({ cells }) => {
+      const [only, ...others] = cells
+      const isIn =
+        !!only && only.y > area.y && bottomOf(only) < bottomOf(area) && only.x < rightOf(area)
+      if (!isIn || rightOf(cells.at(-1) ?? only) <= area.x) return []
+      if (isColumnCount(look, only)) return [cellOf(cells.flatMap(({ words }) => words))]
+      return !others.length && only.y > first && isRemark(only) ? [only] : []
+    }),
     columns: columns.map(({ heading }) => heading),
     rows,
   }
+}
+
+/** The cells that stand in no row and in no heading, although they say something. */
+function leftOut(all: readonly Item[], rows: readonly Row[], columns: readonly Column[]) {
+  const used = new Set<Placed>()
+  const use = (cells: readonly (Cell | undefined)[]) => {
+    for (const cell of cells) for (const word of cell?.words ?? []) used.add(word)
+  }
+  for (const { heading } of columns) use(heading)
+  for (const { names, group, values } of rows) {
+    use([...names, group])
+    for (const { cell, table } of values)
+      use([cell, table.title, table.context, ...table.label, ...table.headings, ...table.corner])
+  }
+  return all.flatMap(({ cell }) =>
+    saysNothing(cell.text) || cell.words.some((word) => used.has(word)) ? [] : [cell],
+  )
 }
 
 /** The place of a row in a column where no words stand. */

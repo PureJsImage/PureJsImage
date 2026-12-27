@@ -524,6 +524,13 @@ function withPages(
   }
 }
 
+/** The first texts of some cells, and how many more there are. */
+const someOf = (cells: readonly Cell[]) =>
+  [
+    ...cells.slice(0, mostNamed).map(({ text }) => quoted(text)),
+    ...(cells.length > mostNamed ? [`and ${cells.length - mostNamed} more`] : []),
+  ].join(', ')
+
 /** The columns in which a row can go on with a text of the page before. */
 const textColumns = (rest: Rest | undefined, row: Row | undefined): ReadonlySet<number> =>
   new Set(
@@ -688,7 +695,7 @@ function tableOf(
   doubts: readonly string[],
   mark: DecimalMark | undefined,
 ): PageTable {
-  const { title, columns } = model
+  const { title, columns, remarks, left } = model
   const all = withOwnUnits(
     kept.flatMap(({ values }) =>
       values.map((value): TableValue => {
@@ -742,6 +749,8 @@ function tableOf(
     rows,
     notes: [
       ...doubts,
+      ...(remarks.length ? [`Not read as rows: ${someOf(remarks)}.`] : []),
+      ...(left.length ? [`These texts found no place in the table: ${someOf(left)}.`] : []),
       ...(names.length
         ? [`${shown.join(', ')}${names.length > mostNamed ? ' and others too' : ''}.`]
         : []),
