@@ -1,0 +1,19 @@
+tests/scientific-ome-zarr.test.ts
+  s_7fd8271fd00e35::t_4a5c4a53e61af3 139-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b056bdf01b961b13b28bf20dd699d2a290e91580",
+  "prompts": {},
+  "sessions": {
+    "s_7fd8271fd00e35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b65c-e091-78a3-b04f-d64bc29da6a4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
