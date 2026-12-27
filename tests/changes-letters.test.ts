@@ -96,4 +96,27 @@ describe('signs and spaces inside of words', () => {
     expect(await words(old, old.slice(0, 2))).toEqual([])
     expect(await words(old.slice(0, 2), old)).toEqual([])
   })
+
+  it('reads the raised digits of a formula also when one string holds them', async () => {
+    const show = (x: number, y: number, text: string, size: number, more = '') =>
+      `BT /F ${size} Tf ${more} ${x} ${300 - y} Td (${text}) Tj ET`
+    const formula = (...raised: readonly string[]) =>
+      paper(
+        [
+          {
+            lines: [],
+            shapes: [show(60, 60, 'u', 11), show(70, 60, 'y + u', 11), ...raised].join('\n'),
+          },
+        ],
+        300,
+      )
+    const old = formula(show(66.5, 56, '22', 4, '26 Tc'))
+    const two = (digit: string) => formula(show(66.5, 56, '2', 4), show(94.7, 56, digit, 4))
+    const said = async (next: Buffer) => {
+      const changes = await findChanges(old, next)
+      return changes.kind === 'documents' && changes.words.map((word) => word.new?.text).join(' ')
+    }
+    expect(await said(two('2'))).toBe('')
+    expect(await said(two('3'))).toContain('3')
+  })
 })
