@@ -1,0 +1,44 @@
+src/analysis/measurements/places.ts
+  s_ec681ad54a0593::t_3b1af8c79140b4 7
+  s_ec681ad54a0593::t_7090b9304b314b 262,264,365
+src/scientific/region-spectrum.ts
+  s_ec681ad54a0593::t_3b1af8c79140b4 16,94
+  s_ec681ad54a0593::t_7090b9304b314b 93,95-96
+src/scientific/spectral-window-plan.ts
+  s_ec681ad54a0593::t_3b1af8c79140b4 16
+  s_ec681ad54a0593::t_7090b9304b314b 181
+src/inspect/measurement.ts
+  s_ec681ad54a0593::t_7090b9304b314b 84
+  s_ec681ad54a0593::t_3b1af8c79140b4 6,81,85
+src/analysis/measurements/question.ts
+  s_ec681ad54a0593::t_7090b9304b314b 40,42
+  s_ec681ad54a0593::t_3b1af8c79140b4 4,43
+src/scientific/spectral-center.ts
+  s_ec681ad54a0593::t_7090b9304b314b 1-6,8,20,22
+  s_ec681ad54a0593::t_3b1af8c79140b4 7,9-19,21
+src/scientific/spectral.ts
+  s_ec681ad54a0593::t_3b1af8c79140b4 40
+  s_ec681ad54a0593::t_7090b9304b314b 113,116,863,865-866
+tests/scientific-bcf-map.test.ts
+  s_ec681ad54a0593::t_3b1af8c79140b4 424-431,433-449
+  s_ec681ad54a0593::t_abfe3ef0758762 432
+src/analysis/measurements/cost-preview.ts
+  s_ec681ad54a0593::t_3b1af8c79140b4 5,76
+  s_ec681ad54a0593::t_7090b9304b314b 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9248de02c8d624addce757598c40e5654a32af60",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
