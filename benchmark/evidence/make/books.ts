@@ -88,7 +88,7 @@ export const longList: Maker = async (tools, folder) => {
   const places = await writePdf(tools, folder, file, 'Parts register', { by: 'reportlab', sheets })
   const values: TrueValue[] = []
   for (const { item, stock, minimum } of orders) {
-    const placesForStock = marked(places, item)
+    const placesForStock = marked(places, item).map((place) => ({ ...place, upright: true }))
     const page = placesForStock[0]?.page
     if (!page) throw new Error(`No stock for ${item}`)
     values.push(

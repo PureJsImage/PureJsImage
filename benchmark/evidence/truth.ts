@@ -9,6 +9,8 @@ export interface PagePlace {
   readonly page?: number
   readonly box: Box
   readonly whole?: boolean
+  /** A single digit can be taller than it is wide on an upright page. */
+  readonly upright?: boolean
 }
 /** A place in measured data. `map` names a grid of true samples that the picture is compared with. */
 export interface DataPlace {
@@ -52,6 +54,8 @@ export interface Grid {
 }
 export interface Truth {
   readonly ratios?: Grid
+  /** Values known to be absent when the request does not ask for an individual gap. */
+  readonly absent?: readonly { readonly item: string; readonly name: string }[]
   /** The items that answer the question, in any order. */
   readonly answer: readonly string[]
   readonly values: readonly TrueValue[]

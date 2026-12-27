@@ -9,6 +9,7 @@ export const standby: Maker = async (tools, folder) => {
   mkdirSync(join(folder, 'reports'))
   const jobs = []
   const { draw, shuffle, code } = series(778)
+  const absent: { item: string; name: string }[] = []
   const values: TrueValue[] = [],
     gaps: TrueGap[] = [],
     items: string[] = [],
@@ -20,6 +21,7 @@ export const standby: Maker = async (tools, folder) => {
     const units = merged ? shuffle(['Unit 1', 'Unit 2', 'Unit 3']) : ['Measured']
     const loads = merged ? ['Low', 'Medium', 'High'] : ['']
     const columns = shuffle([...units, 'Limit'])
+    const order = columns.filter((column) => column !== 'Limit')
     const rows: Parameters<typeof table>[3][number][] = [
       ['Test (W)', ...(merged ? ['Load'] : []), ...columns],
     ]
@@ -37,10 +39,8 @@ export const standby: Maker = async (tools, folder) => {
           const reading = (power / 100).toFixed(2)
           if (mode !== 'Standby') return reading
           items.push(item)
-          if (
-            index % 16 === 2 &&
-            row * units.length + columns.filter((c) => c !== 'Limit').indexOf(column) === blank
-          ) {
+          if (index % 16 === 2 && row * units.length + order.indexOf(column) === blank) {
+            absent.push({ item, name: 'power' })
             gaps.push({ item: base, name: 'power', reasons: ['not-stated'] })
             return ''
           }
@@ -97,7 +97,7 @@ export const standby: Maker = async (tools, folder) => {
     }
   }
   reports(tools, jobs)
-  return { items, answer, gaps, values }
+  return { items, answer, gaps, values, absent }
 }
 
 const labs = [
@@ -253,5 +253,8 @@ export const corrected: Maker = async (tools, folder) => {
     jobs.push({ out: join(folder, file), title: 'Cell test', sheets: [sheet(ops)] })
   }
   reports(tools, jobs)
-  return { items, answer, gaps: [], values }
+  const absent = items
+    .filter((item) => !answer.includes(item))
+    .map((item) => ({ item, name: 'old' }))
+  return { items, answer, gaps: [], values, absent }
 }
