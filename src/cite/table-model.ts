@@ -10,12 +10,13 @@ import {
   shared,
   spanOf,
 } from './boxes.ts'
-import { type Cell, sameLine } from './cells.ts'
+import { type Cell, sameLine, withoutColon } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
 import { highCell, isParted, levelIn } from './high-cells.ts'
 import { isDrawn } from './ink.ts'
 import { joined, keyOf, namesOf } from './name-ties.ts'
+import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
 import { besideHeading } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
@@ -74,6 +75,8 @@ interface Column {
   readonly top: number
   readonly end: number
   readonly items: readonly Item[]
+  /** Whether lines go around each of its cells. */
+  readonly drawn: boolean
 }
 
 interface Line {
@@ -160,7 +163,9 @@ function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
   const reads = cellsOf(look.lines).flatMap((cell) => {
     const table = tableAt(look, cell)
-    return table && !table.contents ? [{ cell, table, empty: false as const }] : []
+    return table && !table.contents && withoutColon(cell)
+      ? [{ cell, table, empty: false as const }]
+      : []
   })
   // The names of two rows are two cells, although they can stand as close as the lines of one.
   const labels = new Map(
@@ -212,8 +217,11 @@ function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
   )
 }
 
+const isBoxed = (grid: Grid, cells: readonly Cell[]) =>
+  cells.length > 0 && cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
+
 /** The columns of a table by their headings. Cells without one are in the column where they stand. */
-function columnsOf(items: readonly Item[]): readonly Column[] {
+function columnsOf(grid: Grid, items: readonly Item[]): readonly Column[] {
   const columnOf = (heading: Names, own: readonly Item[]): Column => {
     const spans = own.map(spanX)
     const size = median(spans.map(({ from, to }) => to - from)) ?? 0
@@ -226,6 +234,7 @@ function columnsOf(items: readonly Item[]): readonly Column[] {
     return {
       heading,
       items: own,
+      drawn: isBoxed(grid, own.length ? own.map(({ cell }) => cell) : heading.slice(-1)),
       span,
       at: median(narrow.map(middleOf)) ?? middleOf(span),
       ...(heading.length
@@ -265,13 +274,25 @@ function columnsOf(items: readonly Item[]): readonly Column[] {
 }
 
 /** Headings over nothing but empty cells: they stand beside the other headings. */
-function emptyColumns(heads: readonly Item[], known: readonly Column[]): readonly Column[] {
+function emptyColumns(
+  grid: Grid,
+  heads: readonly Item[],
+  known: readonly Column[],
+): readonly Column[] {
   return heads.flatMap((item) => {
     const span = spanX(item)
     if (known.some((one) => isOver(one.span, span))) return []
     const heading = [...item.table.headings, item.cell]
     return [
-      { heading, items: [], span, at: middleOf(span), top: bottomOf(item.cell), end: Infinity },
+      {
+        heading,
+        items: [],
+        drawn: isBoxed(grid, [item.cell]),
+        span,
+        at: middleOf(span),
+        top: bottomOf(item.cell),
+        end: Infinity,
+      },
     ]
   })
 }
@@ -476,8 +497,8 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
     (item) =>
       !isFirst(item) && !alone.includes(item) && (item.table.label.length || !item.table.list),
   )
-  const known = columnsOf(values)
-  const columns = [...known, ...emptyColumns(besideHeads, known)].sort((a, b) => a.at - b.at)
+  const known = columnsOf(grid, values)
+  const columns = [...known, ...emptyColumns(grid, besideHeads, known)].sort((a, b) => a.at - b.at)
   const columnOf = new Map(known.flatMap((one) => one.items.map((item) => [item, one] as const)))
   const high = highCells(look, values, columnOf)
   const lines = linesOf(
@@ -532,7 +553,7 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
           const over = coveredBy.get(item) ?? []
           const sure = high.get(item)?.sure ?? true
           return {
-            cell: item.cell,
+            cell: withoutColon(item.cell) ?? item.cell,
             table: {
               ...item.table,
               label: isOwn && item.table.label.length ? item.table.label : own,
@@ -565,7 +586,11 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
       values: found,
     }
   })
-  const rows = made.filter(({ values }) => values.length > 0)
+  // A bullet of a text has no name, and it says nothing.
+  const says = ({ cell: { text } }: Value) => !!text && !saysNothing(text)
+  const rows = made.filter(
+    ({ names, values }) => values.some(says) || (names.length && values.length),
+  )
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
   if (!rows.some(({ values }) => values.some(isNamed))) return
   return {
@@ -584,6 +609,8 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
 function emptyAt(look: Look, grid: Grid, line: Line, column: Column, names: Names) {
   const y = middleOf(line.span)
   const box = grid.at(column.at, y)
+  // Below the last line of a drawn column there is no cell of it, and no empty one.
+  if (!box && column.drawn) return
   const place: Area = {
     x: column.span.from,
     y: y - look.letters / 2,

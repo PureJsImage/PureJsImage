@@ -1,5 +1,5 @@
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, isValue, nameIn, sameLine } from './cells.ts'
+import { type Cell, cellOf, isValue, nameIn, sameLine, withoutColon } from './cells.ts'
 import { crossings } from './crossings.ts'
 import { type Box, Grid } from './drawn.ts'
 import {
@@ -106,11 +106,8 @@ export class Tables {
   #read(cells: readonly Cell[], asked: Asked): readonly Read[] {
     return [...new Set(cells)].slice(0, this.#most()).flatMap((one) => {
       const table = this.#tableOf(one)
-      // A colon with a gap before it belongs to the name of a field.
-      const [first, ...rest] = one.words
-      const isApart = /^[:：]$/u.test(first?.text ?? '')
-      if (!table || (isApart && !rest.length)) return []
-      const cell = isApart ? cellOf(rest) : one
+      const cell = withoutColon(one)
+      if (!table || !cell) return []
       return [{ cell, table, ...compared(asked, table, this.#beside(cell, table)), empty: false }]
     })
   }

@@ -286,3 +286,10 @@ function splits(
   if (gap > 0.15 && decimal.test(last.text) && decimal.test(word.text)) return true
   return gap > numberGap && isValue(word.text) && isValue(cell.map(({ text }) => text).join(' '))
 }
+
+/** A cell without a colon that a gap keeps apart from it: that belongs to the name of a field. */
+export function withoutColon(cell: Cell): Cell | undefined {
+  const [first, ...rest] = cell.words
+  if (!/^[:：]$/u.test(first?.text ?? '')) return cell
+  return rest.length ? cellOf(rest) : undefined
+}

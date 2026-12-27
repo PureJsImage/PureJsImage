@@ -251,10 +251,25 @@ async function readPage(paper: Paper, page: number, asked: Asked | undefined, mo
 /** Another font changes the picture. The words are those of the file. */
 const isAboutFont = (note: string) => note.startsWith('The file omits the font')
 
-function isTable({ list, rows }: Model) {
+/** "Contents" over a list, or dots from the names to numbers that grow from row to row. */
+function isContents({ title, columns, rows }: Model) {
+  if (
+    [title, ...columns.flat()].some((cell) => cell && /^(?:table of )?contents$/iu.test(cell.text))
+  )
+    return true
+  const dotted = rows.filter(({ names }) => names.some(({ text }) => /\.{5}/u.test(text))).length
+  const pages = rows.flatMap(({ values }) => values.flatMap(({ cell: { text } }) => text || []))
+  return (
+    dotted > 0 &&
+    pages.every((text, i) => /^\d{1,4}$/u.test(text) && !(+text < +(pages[i - 1] ?? 0)))
+  )
+}
+
+function isTable(model: Model) {
+  const { list, rows } = model
   const values = rows.flatMap((row) => row.values)
   if (list) return values.filter(({ table }) => table.label.length).length >= leastPairs
-  return values.some(({ empty }) => !empty) && values.length > 1
+  return values.some(({ empty }) => !empty) && values.length > 1 && !isContents(model)
 }
 
 interface Fitting {
