@@ -16,11 +16,9 @@ const file = (...pages: Parameters<typeof sheets>[0]) => sheets(pages, '270 165'
 
 async function ask(input: Uint8Array, options: JobValue = {}) {
   const power = { each: 'Pump', heading: 'Power (W)', ...options }
-  const [result] = await Array.fromAsync(
-    collect([{ name: 'pumps.pdf', input }], { values: { power } }),
-  )
-  if (!result) throw new Error('Missing report')
-  return result.lines
+  for await (const result of collect([{ name: 'pumps.pdf', input }], { values: { power } }))
+    return result.lines
+  throw new Error('Missing report')
 }
 
 it('keeps the heading on its page when citing a value two pages later', async () => {
