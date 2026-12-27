@@ -105,6 +105,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Statistics and object measurements keep small samples beside large 64-bit integers. JSON, CSV and citations keep the full digits of integer results. Use `table.printedRow(0)` for the same text in code.
+- HDF5, NetCDF-4 and Zarr check 64-bit fill values before applying a scale and offset.
+
 - Folder jobs check the whole cell, units and footnote marks before comparing a limit. A resumed job checks companion files too.
 - PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
   Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
