@@ -108,13 +108,13 @@ We made PDF files with known values and compared every cell.
 
 | Cells | 60 reports with merged cells | 360 tables with lines or striped rows |
 | --- | ---: | ---: |
-| Right and `sure` | 1,394 | 7,815 |
-| Right, with a note | 991 | 2,152 |
-| Wrong, with a note | 395 | 8 |
-| Wrong, without a note | 0 | 0 |
-| Missing | 79 | 70 |
+| Right and `sure` | 1,389 | 8,293 |
+| Right, with a note | 996 | 1,936 |
+| Wrong, with a note | 395 | 4 |
+| Wrong, without a note | 0 | 3 |
+| Missing | 79 | 44 |
 
-We used the 60 reports to correct mistakes, and the 360 tables only for this count. Real files have more designs, and a wrong name without a note is still possible. So look at some pictures.
+We used the 60 reports to correct mistakes, and the 360 tables only for this count. The three wrong values stand in the middle of two columns. Real files have more designs, so look at some pictures.
 
 - Tables without lines have more notes, and most of the wrong and missing values.
 - **The next page:** a table that goes on there is a table of its own. When it has no headings there, a note says so.
