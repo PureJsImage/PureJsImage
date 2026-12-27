@@ -93,7 +93,12 @@ export const isRaised = (word: Placed, before: Placed, most = 0.8) =>
  * nearly as large as the letters. A small number behind "m" is an exponent.
  */
 const isNote = (word: Placed, before: Placed) =>
-  isRaised(word, before, 0.9) && isMark(word) && /\p{L}{3}|\)$/u.test(before.text)
+  isRaised(word, before, 0.9) &&
+  // A digit right behind "(02)" is lower than the parentheses, and ends higher than they do.
+  word.y < before.y + 0.03 * before.height &&
+  word.y + word.height < before.y + 0.72 * before.height &&
+  isMark(word) &&
+  /[\p{Lu}\p{Ll}]{3}|\)$/u.test(before.text)
 const isMark = ({ text }: Placed) => /^[\d*\u2020\u2021\u00a7]{1,2}$/u.test(text)
 
 /** The text of a name without the numbers of its footnotes. */

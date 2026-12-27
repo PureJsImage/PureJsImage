@@ -90,6 +90,8 @@ export function labelOf(
       .slice(0, 2)
   }
   const index = table.rows(body).indexOf(line)
+  const value = line.cells.find((cell) => holds(cell, place))
+  const isPlain = index < 0 && at >= body && !!value && value.words.length < 5
   const cells: Cell[] = []
   let several = false
   for (let column = used; column < own && cells.length < 3; column++) {
@@ -109,11 +111,9 @@ export function labelOf(
       continue
     }
     // "Model | BF 17": a row whose value has no number, below rows with numbers.
-    const own = index < 0 && at >= body && table.cellIn(line, column)
-    const isPart = names.some(
-      ({ cell }) => own && cell.words.some((word) => own.words.includes(word)),
-    )
-    if (own && !isPart) cells.push(own)
+    const own = isPlain && !cells.length ? table.cellIn(line, column) : undefined
+    const isPart = names.some(({ cell }) => cell.words.some((word) => own?.words.includes(word)))
+    if (own && !isPart && /\p{L}{2}/u.test(own.text)) cells.push(own)
   }
   return cells
 }
