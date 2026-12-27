@@ -1,0 +1,25 @@
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_30e00ee1601a25 190,1769,1775,1790
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_6cdd07712c069a 251
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_b4aa86e9cd719a 190,1769,1775,1790
+src/cite/samples.ts
+  s_d4ca00bc3d30aa::t_313abe285c6ded 2,248,250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8e6e52df0d0118265838dfb348cc96ff858ffb30",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
