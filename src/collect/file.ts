@@ -5,6 +5,7 @@ import { strikeNote } from '../cite/crossed.ts'
 import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
 import { isAboutRows } from '../cite/names-notes.ts'
 import { isAboutPicture } from '../cite/notes.ts'
+import { namesOnly } from '../cite/page-search.ts'
 import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -276,13 +277,21 @@ async function lineOf(
   }
 }
 
-async function isScan({ known: { paper } }: Opened) {
-  for (let page = 1; paper && page <= paper.count; page++)
-    if ((await paper.text(page)).words.length) return false
-  return paper !== undefined
+/** Whether a page has words, and whether the words of a page stayed unread. A scan has neither. */
+async function wordsOf({ known: { paper } }: Opened) {
+  let [some, unread] = [!paper, false]
+  for (let page = 1; paper && page <= paper.count; page++) {
+    const text = await paper.text(page)
+    some ||= text.words.length > 0
+    unread ||= text.unread !== undefined
+  }
+  return { some, unread }
 }
-/** A file of scans says nothing about what is in it. */
-const absent = async (opened: Opened) => ((await isScan(opened)) ? 'unclear' : 'no')
+/** Without all of its words, a file does not say what is missing in it. */
+async function absent(opened: Opened) {
+  const { some, unread } = await wordsOf(opened)
+  return some && !unread ? 'no' : 'unclear'
+}
 
 interface Tried {
   readonly lines: readonly Draft[]
@@ -640,6 +649,8 @@ export async function answersOf(
     const known: Known = file.pdf
       ? await openPaper(file, options, keptWords)
       : { identity: await identify(file, signal) }
+    if (known.paper && job.values.every(({ asks }) => asks.every(({ question }) => question.named)))
+      namesOnly.set(known.paper, {})
     opened = { file, known, options }
   } catch (error) {
     return whole(why(error))
@@ -658,9 +669,10 @@ export async function answersOf(
       }
     }
     const found = [...all.values()].flat()
-    isEmpty =
-      found.every(({ state, citations }) => state === 'unclear' && !citations.length) &&
-      (await isScan(opened))
+    if (found.every(({ state, citations }) => state === 'unclear' && !citations.length)) {
+      const { some, unread } = await wordsOf(opened)
+      isEmpty = !some && !unread
+    }
   } finally {
     opened.known.paper?.close()
   }

@@ -80,7 +80,7 @@ console.log(photo.report)
 | Resize, crop or convert | [Convert](docs/convert.md) · [Thumbnails](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
 | Identify a file and read values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
 | Draw PDF pages and read words | [`openPdfPages`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [PDF](https://purejsimage.com/pdf/) |
-| Check an answer against its page in a PDF | [`cite`](docs/cite.md) · [One table from many reports](docs/evidence.md) | [Check a citation](https://purejsimage.com/cite/) |
+| Check an answer against its page in a PDF | [`cite`](docs/cite.md) · [scans](https://purejsimage.com/guides/read-scanned-pdf/) · [many reports](docs/evidence.md) | [Check a citation](https://purejsimage.com/cite/) |
 | Find copies or crops | [`findCopies`](docs/find-copies.md) · [`locate`](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
 | Compare pictures, folders or PDFs | [Compare](docs/compare.md) | [What changed](https://purejsimage.com/compare/) |
 | Show a picture to a model | [`openView`](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |

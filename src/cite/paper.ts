@@ -3,6 +3,7 @@ import { ImageError, invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { pageWidth } from '../pdf-pages/detail.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
+import { clippedWords } from '../pdf-pages/paint-order.ts'
 import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
@@ -12,12 +13,14 @@ import { colorsOf, type Packed, packed } from './packed.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
 import type { Rules } from './rules.ts'
 import type { CitedPixels, PictureOptions } from './types.ts'
+import { type Obstacle, obstacles } from './visibility.ts'
 
 /** A stored word on the grid of the page. Its place is finer than one pixel. */
 export interface Word extends CropOptions {
   readonly text: string
   /** Words of one stored line have the same number. */
   readonly line: number
+  readonly clipped?: boolean
   /** How sure the reader of a picture is. Stored words have none. */
   readonly confidence?: number
 }
@@ -53,6 +56,7 @@ export interface Grid {
 /** A whole page in built-in letters. */
 export interface WholePage {
   readonly rgb: Rgb | Packed
+  readonly obstacles?: readonly Obstacle[]
   /** Single StrikeOut annotations. The reader combines repeated ones into one large box. */
   readonly strikes: readonly CropOptions[]
   /** Pixels of this drawing for each pixel of the grid. */
@@ -145,7 +149,8 @@ export class Paper {
     keep: number,
   ) {
     this.#left = keep
-    this.#packedLeft = keep ? mostPacked : 0
+    // A single page stays in memory anyway. Packing it would make another copy.
+    this.#packedLeft = keep && plain.pages.length > 1 ? mostPacked : 0
     this.#bytes = bytes
     this.#plain = plain
     this.#shown = shown
@@ -221,7 +226,8 @@ export class Paper {
     const scale = (await this.grid(page)).width / width
     const words: Word[] = []
     for (const [line, row] of lines.entries())
-      for (const [i, [text, x, y, w, h]] of row.entries()) {
+      for (const [i, entry] of row.entries()) {
+        const [text, x, y, w, h] = entry
         const sure = confidence?.[line]?.[i]
         words.push({
           text,
@@ -230,6 +236,7 @@ export class Paper {
           width: w * scale,
           height: h * scale,
           line,
+          ...(clippedWords.has(entry) && { clipped: true }),
           ...(typeof sure === 'number' ? { confidence: sure } : {}),
         })
       }
@@ -322,8 +329,10 @@ export class Paper {
 
   #pack(page: number, whole: WholePage | undefined) {
     const rgb = this.#packedLeft && whole ? packed(colorsOf(whole.rgb)) : undefined
-    if (!whole || !rgb || rgb.runs.length > this.#packedLeft) return whole
-    this.#packedLeft -= rgb.runs.length
+    if (!whole || !rgb) return whole
+    const bytes = rgb.runs.length + 96 * (whole.obstacles?.length ?? 0)
+    if (bytes > this.#packedLeft) return whole
+    this.#packedLeft -= bytes
     this.#packed.add(page)
     return { ...whole, rgb }
   }
@@ -354,6 +363,7 @@ export class Paper {
     }
     return {
       rgb: { data, width, height },
+      obstacles: parts.flatMap((part) => part.obstacles),
       strikes: parts.flatMap(({ strike }) => strike ?? []),
       notes: parts.flatMap(({ notes }) => notes),
       scale: width / full,
@@ -371,7 +381,12 @@ export class Paper {
     to: number,
     halves: number,
   ): Promise<
-    | readonly { data: Uint8Array; notes: readonly string[]; strike: CropOptions | undefined }[]
+    | readonly {
+        data: Uint8Array
+        notes: readonly string[]
+        obstacles: Obstacle[]
+        strike: CropOptions | undefined
+      }[]
     | undefined
   > {
     const region = { x: 0, y: from, width, height: to - from }
@@ -382,7 +397,7 @@ export class Paper {
       const strike = drawn.notes.find(
         ({ kind, count }) => count === 1 && kind.startsWith('StrikeOut drawn from corners'),
       )?.box
-      return [{ data, notes: textsOf(drawn), strike }]
+      return [{ data, notes: textsOf(drawn), strike, obstacles: obstacles(drawn.dataset, region) }]
     } catch (error) {
       throwIfAborted(this.#signal)
       if (!isGone(error)) throw error

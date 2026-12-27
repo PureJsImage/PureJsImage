@@ -8,6 +8,7 @@ import type { Paper } from './paper.ts'
 import { wordsIn } from './picture.ts'
 import type { Turn } from './turn.ts'
 import type { Citation, CitedRegion, CitedRole } from './types.ts'
+import { visibilityNote } from './visibility.ts'
 
 export const madeBy = `purejsimage ${measurementBuild.packageVersion}`
 
@@ -94,9 +95,15 @@ export async function citePage(
       !strike &&
       inside.length &&
       (role === 'place' ||
-        ((row || heading) && (role === 'label' || role === 'heading' || role === 'title')))
+        role === 'label' ||
+        role === 'heading' ||
+        ((row || heading) && role === 'title'))
     ) {
-      const note = crossing(drawing, inside, turn, paper.rules.get(`${page} 0`))
+      const line =
+        role === 'place' || row || heading
+          ? crossing(drawing, inside, turn, paper.rules.get(`${page} 0`))
+          : undefined
+      const note = line ?? visibilityNote(drawing, inside, words)
       strike =
         note && role !== 'place'
           ? `Check the ${role === 'label' ? 'row name' : role}. ${note}`

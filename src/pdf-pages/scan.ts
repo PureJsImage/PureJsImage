@@ -52,7 +52,10 @@ export interface SoftMask {
   background: number | undefined
   transfer: Uint8Array | undefined
 }
+
 export interface Mark {
+  /** The text of a painted glyph. An empty string means an unknown letter. */
+  letter?: string | undefined
   blend?: number
   ais?: boolean
   soft?: SoftMask

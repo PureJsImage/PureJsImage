@@ -11,11 +11,14 @@ import type { Placed } from './direction.ts'
 import { clear, Near, scoresOf, termsOf, wantedTerms } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
 import { type Match, plain } from './match.ts'
+import { mostRead } from './name-search.ts'
 import { isBesideRow } from './name-ties.ts'
 import { type Named, NamedPage, type NamedPlace, type OnPage } from './named-page.ts'
+import { mayName } from './names.ts'
 import { saysNothing } from './names-notes.ts'
 import { hasNotes, notesOfDrawing, notesOfWords, notSeen } from './notes.ts'
 import { citePage, outward, pageTokens, withNotes } from './page.ts'
+import { indexFor, namesOnly } from './page-search.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { printed } from './printed.ts'
@@ -117,7 +120,8 @@ export async function search(
   const half: number[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    const { words, unread, readBy, blank } = await paper.text(number)
+    const text = await paper.text(number)
+    const { words, unread, readBy, blank } = text
     if (unread !== undefined) {
       pagesNotRead.push(number)
       whyNotRead ??= unread
@@ -128,7 +132,7 @@ export async function search(
       reader = readBy
     } else if (!words.length && !blank) pagesWithoutWords.push(number)
     if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
-    const has = wordsOn(words.map((word) => ({ ...word, turn: 0 })))
+    const { fit: has } = indexFor(text)
     const [row, heading] = [has(asked.row), has(asked.heading)]
     if (words.length && row && heading) whole.push({ number, fit: Math.min(row, heading) })
     else if (words.length && ((asked.row.length && row) || (asked.heading.length && heading)))
@@ -137,8 +141,18 @@ export async function search(
   }
   const pages = new Map<number, NamedPage>()
   const results: { readonly page: number; readonly found: OnPage }[] = []
+  const possible = namesOnly.has(paper) && !asked.heading.length && mayName(asked.row)
   const look = async (number: number) => {
     throwIfAborted(signal)
+    // Count even a weak match toward the page limit. It can still have no candidate cell.
+    if (possible) {
+      const text = await paper.text(number)
+      const count = text.words.length
+      if (!possible(indexFor(text).terms, count > mostRead(count))) {
+        paper.forget(number)
+        return
+      }
+    }
     const one = await NamedPage.open(paper, number)
     const found = await one.find(asked)
     results.push({ page: number, found })
@@ -427,6 +441,26 @@ export async function citationOf(
   }
 }
 
+/** Two ways to ask can show the same place. A job uses one picture size and format. */
+async function showCell(
+  paper: Paper,
+  first: Citation,
+  platform: FormatPlatform,
+  options: CiteOptions,
+) {
+  const job = options.fonts ? undefined : namesOnly.get(paper)
+  const { page = 1 } = first.picture
+  const key = job && JSON.stringify([page, first.turn, first.regions, strikeNote(first.notes)])
+  if (job?.last && job.last.key === key) {
+    const { picture, more } = job.last
+    return { picture: { ...picture, bytes: picture.bytes.slice() }, more }
+  }
+  const { picture, warnings } = await drawCited(paper, first, platform, options, options.signal)
+  const more = await notesOfDrawing(paper, page, first.regions, warnings)
+  if (job && key && picture.bytes.length <= 1 << 20) job.last = { key, picture, more }
+  return { picture, more }
+}
+
 /** Find a value in a PDF by the names of its row and its column. */
 export async function citeNamed(
   paper: Paper,
@@ -464,8 +498,7 @@ export async function citeNamed(
   if (!first || !best) return { ...notFound(asked, found), overviewTokens: 0 }
   const grids = new Map<number, Grid>()
   for (const { place } of places) grids.set(place.page, await paper.grid(place.page))
-  const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
-  const more = await notesOfDrawing(paper, best.place.page, first.regions, warnings)
+  const { picture, more } = await showCell(paper, first, platform, options)
   const answer = crossed.length
     ? {
         found: 'unclear' as const,

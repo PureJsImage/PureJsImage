@@ -9,6 +9,7 @@ import { type Match, Search } from './match.ts'
 import { Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
 import { cellNumber } from './number-marks.ts'
+import { lastPage } from './page-search.ts'
 import type { Paper } from './paper.ts'
 import { isUnit } from './printed.ts'
 import { besideHeading, firstRow, noteOf, otherName, secondName } from './support.ts'
@@ -63,9 +64,13 @@ export class NamedPage {
 
   static async open(paper: Paper, page: number) {
     const grid = await paper.grid(page)
-    const { words: stored } = await paper.text(page)
-    const words = placed(stored, grid)
-    return new NamedPage(page, new Surroundings(paper, page, grid, words), words)
+    const text = await paper.text(page)
+    const last = lastPage.get(paper)
+    if (last?.text === text) return last.page
+    const words = placed(text.words, grid)
+    const one = new NamedPage(page, new Surroundings(paper, page, grid, words), words)
+    lastPage.set(paper, { text, page: one })
+    return one
   }
 
   async #tablesOf(turn: Turn, place: Area) {

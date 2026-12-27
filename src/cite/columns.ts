@@ -94,8 +94,11 @@ function columnsBetween(
   const high = single
     .map(({ cells }) => cells.slice(1))
     .flatMap((cells) => (cells.every(({ value }) => value) ? cells : []))
-  const isAlike = (all: readonly number[], x: number) =>
-    all.filter((one) => Math.abs(one - x) < 0.3 * letters).length > 1
+  const isAlike = (all: readonly number[], x: number) => {
+    let count = 0
+    for (const one of all) if (Math.abs(one - x) < 0.3 * letters && ++count === 2) return true
+    return false
+  }
   const known = cover.slice()
   const [lefts, rights] = [high.map(({ x }) => x), high.map(rightOf)]
   const isInLine = (cell: Cell) =>

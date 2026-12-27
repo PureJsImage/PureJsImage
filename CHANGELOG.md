@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
 - `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
 - [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
   only JavaScript. The PDF and TIFF examples name the extra APIs to provide.
@@ -63,6 +64,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `evidence` reuses the layout of the last PDF page. Jobs that ask by name skip drawing pages
+  whose words cannot answer a row question.
 - For a drawn PDF page, the `cite` command in `inspect` covers the upper half of the page.
 - A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
   mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
@@ -97,8 +100,14 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
+  Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
+  against the outlines and reads more accented letters and small plus and minus signs.
 - When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
-  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon.
+  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon,
+  leaves that colon out of the value, and warns about a bracket that ends without a start.
+- PDF pages that a program drew in stripes have whole words. Before, the letter at the edge of a stripe stood twice, as in
+  "Au ugust". About 1 of 120 real files that we tried is drawn like this. This applies to `text`, `cite`, `compare` and `find`.
 - The command line explains how to fix repeated flags and trailing commas in JSON files.
   `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
 - `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.
