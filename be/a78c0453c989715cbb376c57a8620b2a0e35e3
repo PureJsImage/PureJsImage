@@ -1,0 +1,29 @@
+src/analysis/measurements/command.ts
+  s_d4ca00bc3d30aa::t_149e87902058f2 79
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_53ce93c880873b 136-148,325
+src/cli/table-text.ts
+  s_d4ca00bc3d30aa::t_17538d658fff93 1-214
+src/cli/tables.ts
+  s_d4ca00bc3d30aa::t_b7828c45b4f768 1-283
+src/collect/folder.ts
+  s_d4ca00bc3d30aa::t_0641f8a53af6f2 106
+src/collect/table.ts
+  s_d4ca00bc3d30aa::t_a1accf08d07b45 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bea78c0453c989715cbb376c57a8620b2a0e35e3",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
