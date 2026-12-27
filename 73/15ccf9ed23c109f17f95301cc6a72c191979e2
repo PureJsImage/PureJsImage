@@ -1,0 +1,211 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_efa8c97c7d4a19 9,37-43,67-68,107
+browser-tests/cite.pw.ts
+  s_d4ca00bc3d30aa::t_f4a0ede79ab8a0 5-9,12,29,88-103,233-256
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_3ebf95da12fc00 359,377-400
+docs/cite.md
+  s_d4ca00bc3d30aa::t_f31a76e1ba2a6d 80,96,104,193-195
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_e31647e8a06468 62,64,68-71,92,122
+docs/index.md
+  s_d4ca00bc3d30aa::t_06957a140b5185 76
+docs/measurement-cli.md
+  s_d4ca00bc3d30aa::t_fc94795efb1a1b 30
+docs/pdf-pages.md
+  s_d4ca00bc3d30aa::t_d61882a3cd2937 60-62
+docs/tables.md
+  s_d4ca00bc3d30aa::t_427d9946648ec5 1-124
+npm/AGENTS.md
+  s_d4ca00bc3d30aa::t_96d0101cf90a60 13,17-18,42,52
+package.json
+  s_d4ca00bc3d30aa::t_9f62690884849f 102
+scripts/check-package-guides.ts
+  s_d4ca00bc3d30aa::t_d104891c31501a 6,92,100-102
+scripts/render-docs-index.ts
+  s_d4ca00bc3d30aa::t_4d22d9fa66cfac 142
+src/analysis/measurements/command.ts
+  s_d4ca00bc3d30aa::t_e06c893d596553 79
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_10bc2f0b674932 9,14,17,21,67,123-124,135,144,147-155,375-381,383,425,427-435,444-463,501
+src/cite/bands.ts
+  s_d4ca00bc3d30aa::t_ca8da48f455e36 3-4,25-59,71-82,93,102,105-110,123,125-126,130-134,176-179
+src/cite/cells.ts
+  s_d4ca00bc3d30aa::t_f49213c9e43ddb 2,82-85,289-295
+src/cite/columns.ts
+  s_d4ca00bc3d30aa::t_193506bdd90bcb 2-5,23-24,31,33-44,46,53-60,97-101,182-194,200,223,261,263
+src/cite/context.ts
+  s_d4ca00bc3d30aa::t_25e5c5d0ede508 4,8,11,41,45,153,158,175,181-182,214-223
+src/cite/crossed.ts
+  s_d4ca00bc3d30aa::t_60b81fce0b50ba 10,13-14
+src/cite/decimal-mark.ts
+  s_d4ca00bc3d30aa::t_1195d56e283935 1-110
+src/cite/drawn.ts
+  s_d4ca00bc3d30aa::t_c254c97c8be65d 4,18-19,22-78,84-86,89-91,103-109,113-116,124-141,144-149,151-158,161-162,166-169,171,173-176,178-180,183,207,247-261,265-266,268,270,272-275,283,285,288-298,301,303-311,313-316,329,384-388,390-394
+src/cite/each-value.ts
+  s_d4ca00bc3d30aa::t_339ae4b83c9170 1-178
+src/cite/entries.ts
+  s_d4ca00bc3d30aa::t_993a7b61939919 5-6,87,138,141
+src/cite/field.ts
+  s_d4ca00bc3d30aa::t_4381568a4662e1 70-73
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_ac150699be4d0a 37-38,201-203,298,308-309,389
+src/cite/grid-heads.ts
+  s_d4ca00bc3d30aa::t_50a13ed6ed117b 3,21,39-45,82-86,101,139-143,148-149,152,161-162,166,169-172
+src/cite/grid-names.ts
+  s_d4ca00bc3d30aa::t_21328e3ddd7ad8 3,18-19,30-40,49-50,52-58,76-80,85-94,127-133,135-137,179-188,201-203
+src/cite/grid.ts
+  s_d4ca00bc3d30aa::t_ef9ebe43903c97 7,21-30,97-103,105-121,131-133,135-137,140,143
+src/cite/high-cells.ts
+  s_d4ca00bc3d30aa::t_bdc7abb16226cd 16-17,54-55,57,59,66-79,81-83,86-89,99,107-109,129
+src/cite/image.ts
+  s_d4ca00bc3d30aa::t_7111ff26a71e96 79-81,91,97-101
+src/cite/index.ts
+  s_d4ca00bc3d30aa::t_24c393889a95ac 1,6,16,41-52
+src/cite/ink.ts
+  s_d4ca00bc3d30aa::t_336e41783369fc 2,10,13-26,38
+src/cite/labels.ts
+  s_d4ca00bc3d30aa::t_e9794bcb6fd3e2 4,49-50,52-55
+src/cite/list.ts
+  s_d4ca00bc3d30aa::t_3b22fda63e7f2f 4,27-28,101-104,107
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_9235c327dc4fc0 2,5,19-20,25,46,48,58-88,102,112-113,123,127,165
+src/cite/name-ties.ts
+  s_d4ca00bc3d30aa::t_d51e83d3aa6104 13-28,30,42-44
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_55247ecfea54be 12,50,67-73,159
+src/cite/names-notes.ts
+  s_d4ca00bc3d30aa::t_44723a6ddd9ae7 13-18,24-27,58,60,64
+src/cite/names.ts
+  s_d4ca00bc3d30aa::t_857feabf5938b7 159-161,237-262
+src/cite/node.ts
+  s_d4ca00bc3d30aa::t_aa5fb3ba4a42fa 2,7,17,41-52
+src/cite/number-context.ts
+  s_d4ca00bc3d30aa::t_465c214aac144d 1-97
+src/cite/once.ts
+  s_d4ca00bc3d30aa::t_8d3feebb62d6d3 1-19
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_90007eb8ab1afd 11,16,97,138,215,219-225
+src/cite/page-search.ts
+  s_d4ca00bc3d30aa::t_f3b96e4b211a5f 1-50
+src/cite/page.ts
+  s_d4ca00bc3d30aa::t_52519c2d437535 11,15-17,98-100,102-106,132
+src/cite/pair-lines.ts
+  s_d4ca00bc3d30aa::t_35f166ab412fbc 1-86
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_278329bf689bd1 6,16,23,59,152-153,174-178,229-230,239,332-335,366,384-389,400
+src/cite/places.ts
+  s_d4ca00bc3d30aa::t_20d3d4df2791d9 1-84
+src/cite/printed.ts
+  s_d4ca00bc3d30aa::t_d15712edae7470 3,5,9-10,16-17,20-21,39-42,44-53,88-127,132-133,137-147,149-159,162,171,179,183-185
+src/cite/prose.ts
+  s_d4ca00bc3d30aa::t_c591081325e608 3
+src/cite/rows.ts
+  s_d4ca00bc3d30aa::t_55f9d8a9aa323a 6,16-21,36-41,43-54,56-73,98-100,121,124,126-132,135,138-140,144-145,175,178-185,227,230-237,252-260,284-324
+src/cite/rules.ts
+  s_d4ca00bc3d30aa::t_8eadd9d1d72f26 60,64-72,97-124,137-138,144,146-148,151-155,160,164,167
+src/cite/support.ts
+  s_d4ca00bc3d30aa::t_5e4e9291f2f732 2,4-6,16,30,36-38,48,56,68-69,75-83,89-97,99,103-108,114,121-122,132,137-172,174,177-178
+src/cite/table-heads.ts
+  s_d4ca00bc3d30aa::t_f152ac5acde14a 4,9-10,17-18,21-22,127,134
+src/cite/table-model.ts
+  s_d4ca00bc3d30aa::t_563e5afafc76f7 1-813
+src/cite/table-names.ts
+  s_d4ca00bc3d30aa::t_de15ec84ccc01d 3,5,13-14,34-37,39,46-61,65,70,87-88,91-92,119,171,177-178,180-186,189,193-200
+src/cite/table-types.ts
+  s_d4ca00bc3d30aa::t_b29fd8b63438a7 1-82
+src/cite/table-values.ts
+  s_d4ca00bc3d30aa::t_93f3122ae5ee7b 1-290
+src/cite/table.ts
+  s_d4ca00bc3d30aa::t_02cacee3564cd3 4-16,23,25,28-30,32,76-77,82-85,93,110,116-119,122,124-139,142,179-180,194,197,204,212-213,215,222,224,226,229,232,238,241-245,247-252,304-311,325-368,371-374,398-426,435,438-440
+src/cite/tables.ts
+  s_d4ca00bc3d30aa::t_767c1462c8d195 1-636
+src/cite/units.ts
+  s_d4ca00bc3d30aa::t_23d3609fdefbfe 1-164
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_f976126f7bd33e 4,90,95-99,250-251
+src/cite/visibility.ts
+  s_d4ca00bc3d30aa::t_a4b3968d9aee02 1-197
+src/cite/zone.ts
+  s_d4ca00bc3d30aa::t_0eb4c2d9c968aa 14,95-96,104,141-142,145-152,183-188,198-206,230-231,242-247,250,253,255
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_d9562fea755a80 136-148,160,325
+src/cli/page.ts
+  s_d4ca00bc3d30aa::t_11f3f6f19d5559 6,56-62,99-105
+src/cli/pdf.ts
+  s_d4ca00bc3d30aa::t_50081895c7059b 31-33,35-51
+src/cli/table-text.ts
+  s_d4ca00bc3d30aa::t_96db38181b9070 1-241
+src/cli/tables.ts
+  s_d4ca00bc3d30aa::t_03cdba6bf276bf 1-283
+src/collect/disk.ts
+  s_d4ca00bc3d30aa::t_1f2501972a42d9 98,114,146-151
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_5151ec1fbce7f6 6,8,10,12,14,23,38-41,56-78,80-83,89,96,114,133-137,143,158,174-175,178-186,221-222,228,262,302-382,386,390,511-516,520,536-545,547-551,560-563,570,579,584-593,632,668-669,694
+src/collect/folder.ts
+  s_d4ca00bc3d30aa::t_3501886917d70c 3,14-15,17,77-91,93-98,105-111,134,242,247-259,262,410
+src/collect/job.ts
+  s_d4ca00bc3d30aa::t_1ec57c755747c6 6,27-32,42-43,68-78,81-85,87-89,102,121-128,134,146,164-170
+src/collect/table.ts
+  s_d4ca00bc3d30aa::t_38c5626cc6923c 45
+src/collect/types.ts
+  s_d4ca00bc3d30aa::t_fbe56fb43c8ee4 21-23,29-33,44-47,95
+src/collect/units.ts
+  s_d4ca00bc3d30aa::t_c780efafe44122 1
+src/pdf-pages/index.ts
+  s_d4ca00bc3d30aa::t_990dd23d12c8d2 14,16,157,177-178,182,195
+src/pdf-pages/opened.ts
+  s_d4ca00bc3d30aa::t_fad3fd092cd12e 1-2
+src/pdf-pages/paint-order.ts
+  s_d4ca00bc3d30aa::t_b2cfbd020cd5d7 1-8
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_cfa52c1d8f9ef5 199-206,241,582-584
+src/pdf-pages/scan.ts
+  s_d4ca00bc3d30aa::t_944af0031105c1 55,57-58
+src/pdf-pages/text.ts
+  s_d4ca00bc3d30aa::t_5d3045e3446d23 13,36-51,64-73,75-82,99,104,222-233,238-254,279,298,311
+src/pdf-pages/units.ts
+  s_d4ca00bc3d30aa::t_0cfaf84d840024 1-6
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_54f1b354ecd9d3 4,26-27,308,377,420,508,530,536-538
+tests/cite-units.test.ts
+  s_d4ca00bc3d30aa::t_d3bc58fdeaf47d 1-82
+tests/cite-values.test.ts
+  s_d4ca00bc3d30aa::t_46fd7b85471374 566-574
+tests/cite-visible.test.ts
+  s_d4ca00bc3d30aa::t_8a43282e096cc8 1-189
+tests/collect-folder.test.ts
+  s_d4ca00bc3d30aa::t_149f45cd76c074 300-325
+tests/collect-limits.test.ts
+  s_d4ca00bc3d30aa::t_1cd3d993e9fc79 1-119
+tests/collect-names.test.ts
+  s_d4ca00bc3d30aa::t_c82f9959d998da 1-46
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_7f3245ef4a1951 3,12,64-77,738-816
+tests/helpers/merged-table.ts
+  s_d4ca00bc3d30aa::t_641132c50d2244 1-76
+tests/package-guides.test.ts
+  s_d4ca00bc3d30aa::t_a6cf5c01b35dc4 55
+tests/program-commands.test.ts
+  s_d4ca00bc3d30aa::t_2306ae8fac8cd3 299-301
+tests/read-tables.test.ts
+  s_d4ca00bc3d30aa::t_4f69f42211d9f0 1-478
+tests/tables-command.test.ts
+  s_d4ca00bc3d30aa::t_dde423d26381a5 1-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7315ccf9ed23c109f17f95301cc6a72c191979e2",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
