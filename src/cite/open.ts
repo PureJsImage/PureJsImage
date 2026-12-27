@@ -46,6 +46,10 @@ export async function reopenIn(
   checkKeys(options, pictureFields, 'option')
   checkPicture(options)
   const file = await open()
+  if (citation.spectrum) {
+    const { reopenRatio } = await import('./ratio.ts')
+    return reopenRatio(file, citation, options, known, unknown)
+  }
   const { page } = citation.picture
   if (page === undefined) return reopenPicture(citation, file, options, others, known)
   if (!file.pdf) {

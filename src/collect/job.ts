@@ -1,4 +1,4 @@
-import { type Question, questionOf } from '../cite/cite.ts'
+import { asksPlaces, type Question, questionOf } from '../cite/cite.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { isRecord } from '../json-value.ts'
@@ -111,7 +111,14 @@ async function askOf(given: unknown, every: string | undefined): Promise<Checked
       'It has no question. Set "row" and "heading", "find", "region", "point" or "measure".',
     )
   const { row, heading, measure } = value
-  if (each === 'object') {
+  if (asksPlaces(measure) || (each === 'place' && heading === undefined)) {
+    if (each !== 'place' || value.point !== undefined || row !== undefined || heading !== undefined)
+      throw invalidInput(
+        'Use "each": "place" with a peak ratio and leave out point, row and heading.',
+      )
+    const { placeQuestion } = await import('../analysis/measurements/places.ts')
+    placeQuestion(measure)
+  } else if (each === 'object') {
     if (!isRecord(measure) || !('steps' in measure) || value.column === undefined)
       throw invalidInput(
         '"each": "object" needs a program in "measure", and a "column" of its table.',
@@ -168,6 +175,12 @@ async function checkedValue(name: string, value: unknown, names: readonly string
     throw invalidInput(
       'A limit such as { "heading": "Limit" } is in the row of each value. Set "each" to "value".',
     )
+  if (
+    unit !== undefined &&
+    unit !== '1' &&
+    asks.some((a) => a.each === 'place' && a.question.recipe?.by === 'request')
+  )
+    throw invalidInput('Use unit "1" for peak ratios.')
   return { name, asks, unit, min, max }
 }
 

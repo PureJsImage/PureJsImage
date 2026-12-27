@@ -35,7 +35,7 @@ function each<T>(width: number, height: number, make: (x: number, y: number) => 
   return Array.from({ length: width * height }, (_, i) => make(i % width, Math.floor(i / width)))
 }
 
-function raman(path: string) {
+export function raman(path: string) {
   const bytes = readFileSync(path)
   const start: Record<string, number> = {}
   for (let at = 0; at + 16 <= bytes.length; at += Number(bytes.readBigUInt64LE(at + 8)))
@@ -64,7 +64,12 @@ function raman(path: string) {
   return { width, height, shifts, spectrum, stage }
 }
 type Range = readonly [low: number, high: number]
-function net(shifts: readonly number[], counts: readonly number[], peak: Range, beside: Range) {
+export function net(
+  shifts: readonly number[],
+  counts: readonly number[],
+  peak: Range,
+  beside: Range,
+) {
   const inside = (range: Range) =>
     counts.filter((_, k) => (shifts[k] ?? 0) >= range[0] && (shifts[k] ?? 0) <= range[1])
   return total(inside(peak)) - inside(peak).length * mean(inside(beside))

@@ -6,18 +6,20 @@ import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import type { GivenValue } from './answer.ts'
 import { build } from './build.ts'
+import type { Match } from './compare.ts'
+import { longerCases, mapAnswer } from './practice-long.ts'
 import { solvers } from './read.ts'
 import { grade, type Verdict } from './score.ts'
-import { type TaskId, tasks } from './tasks.ts'
+import { longerIds, type TaskId, tasks } from './tasks.ts'
 import { type Box, type Grid, isData, type PagePlace, type Reason, type Truth } from './truth.ts'
 
 type Entry = { -readonly [Name in keyof GivenValue]: GivenValue[Name] }
-interface Draft {
+export interface Draft {
   answer: string[]
   values: Entry[]
   gaps: { item: string; name: string; reason: Reason }[]
 }
-interface Case {
+export interface Case {
   readonly name: string
   readonly expected: Verdict
   readonly change: (draft: Draft, folder: string) => void | Promise<void>
@@ -146,6 +148,7 @@ function printed(file: string, place: PagePlace, value: number | string | undefi
 }
 
 async function goodAnswer(id: TaskId, truth: Truth, files: string, folder: string): Promise<Draft> {
+  if (truth.ratios) return mapAnswer(files, folder)
   const solve = solvers[id]
   if (solve) {
     const { answer, values, gaps } = await solve(files)
@@ -166,11 +169,23 @@ async function goodAnswer(id: TaskId, truth: Truth, files: string, folder: strin
     return { answer: [...answer], values: entries, gaps: gaps.map((one) => ({ ...one })) }
   }
   const values: Entry[] = []
-  for (const [index, { item, name, value, unit, places }] of truth.values.entries()) {
+  for (const [
+    index,
+    { item, name, value, unit, places, source: reference, decimal },
+  ] of truth.values.entries()) {
+    if (reference) {
+      values.push({ item, name, value, unit, ...reference })
+      continue
+    }
     const place = places[0]
     if (!place || isData(place)) throw new Error(`${item} has no place on a page`)
     const source = join(files, place.file)
-    const box = printed(source, place, value)
+    const word = printed(source, place, decimal ? Number(value) : value)
+    // A single upright digit is taller than it is wide. Try its whole row.
+    const box: Box =
+      place.upright && typeof value === 'number' && value < 10
+        ? [0.07, word[1] - 0.005, 0.93, word[3] + 0.005]
+        : word
     const picture = `evidence/${index}.png`
     await cut(source, place.page, box, join(folder, picture))
     values.push({ item, name, value, unit, file: place.file, page: place.page, box, picture })
@@ -220,6 +235,7 @@ function elsewhere(box: Box): Box {
 }
 
 function casesFor(id: TaskId, truth: Truth, files: string): readonly Case[] {
+  if (longerIds.includes(id)) return longerCases(id, truth)
   const { evidence } = tasks[id]
   const picture = 'evidence/other.png'
   const hasValue = (one: Entry) => one.value !== undefined
@@ -553,8 +569,13 @@ export async function practice(
       mkdirSync(good, { recursive: true })
       const draft = await goodAnswer(id, truth, files, good)
       writeFileSync(join(good, 'answer.json'), JSON.stringify(draft))
+      const cache = new Map<string, Match>()
       const results = [
-        { name: 'good', expected: 'right' as Verdict, result: await grade(truth, files, good) },
+        {
+          name: 'good',
+          expected: 'right' as Verdict,
+          result: await grade(truth, files, good, cache),
+        },
       ]
       for (const [index, { name, expected, change }] of casesFor(id, truth, files).entries()) {
         const folder = join(root, id, `bad-${index + 1}`)
@@ -562,7 +583,7 @@ export async function practice(
         const bad = structuredClone(draft)
         await change(bad, folder)
         writeFileSync(join(folder, 'answer.json'), JSON.stringify(bad))
-        results.push({ name, expected, result: await grade(truth, files, folder) })
+        results.push({ name, expected, result: await grade(truth, files, folder, cache) })
       }
       const failed = results.filter(({ expected, result }) => result.verdict !== expected)
       count += results.length

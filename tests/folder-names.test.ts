@@ -1,0 +1,294 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { cite, findTableNames } from '../src/cite/node.ts'
+import { nodeHost } from '../src/cli/node-host.ts'
+import { tablesCommand } from '../src/cli/tables.ts'
+import { collectCommand } from '../src/collect/command.ts'
+import { drawn, sheets } from './helpers/cite.ts'
+import { type Merged, mergedTable, powerReport } from './helpers/merged-table.ts'
+
+const signal = new AbortController().signal
+let root = ''
+const at = (name: string) => join(root, name)
+const page = (heading: string, unit = 'W') =>
+  drawn([30, 180, 330, 490], 700, [
+    ['Mode', heading, 'Limit'],
+    ['Channel 1', `12.50 ${unit}`, `23 ${unit}`],
+    ['Channel 2', `-1 ${unit}`, `27 ${unit}`],
+  ])
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), 'folder-names-'))
+  await mkdir(at('reports'))
+  await writeFile(at('reports/a.pdf'), sheets([page('Output power'), page('Output power', 'mW')]))
+  await writeFile(at('reports/b.pdf'), sheets([page('Output power')]))
+  await writeFile(at('reports/c.pdf'), sheets([page('Pwr outputs')]))
+  await writeFile(at('reports/d.pdf'), sheets([page('Total power supply unit')]))
+  await writeFile(at('reports/text.txt'), 'other')
+  await writeFile(at('broken.pdf'), 'not a pdf')
+  await writeFile(at('merged.pdf'), powerReport())
+})
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+it('counts files once, keeps units apart and matches every word in either order', async () => {
+  const result = await findTableNames(at('reports'), { names: ['output power', 'channel'] })
+  expect(result).toMatchObject({ files: 4, skipped: 1, missing: { count: 0 } })
+  const [power, channel] = result.results
+  expect(power).toMatchObject({
+    files: 3,
+    omitted: 0,
+    groups: [
+      {
+        by: 'heading',
+        heading: 'Output power',
+        files: 2,
+        why: 'same words',
+        row: 'Channel 1',
+        numbered: true,
+        ranges: [
+          { unit: 'W', min: -1, max: 12.5 },
+          { unit: 'mW', min: -1, max: 12.5 },
+        ],
+        example: { file: 'a.pdf', page: 1, text: '12.50 W' },
+      },
+      { by: 'heading', heading: 'Pwr outputs', files: 1, why: 'outputs / output, pwr / power' },
+    ],
+  })
+  expect(channel?.groups).toMatchObject([
+    {
+      by: 'row',
+      numbered: true,
+      files: 4,
+      heading: 'Output power',
+      pairFiles: 2,
+      also: [
+        { name: 'Pwr outputs' },
+        { name: 'Total power supply unit' },
+        { name: 'Limit', files: 4 },
+      ],
+    },
+  ])
+  expect(result.draft?.values['output power']?.ask).toEqual([
+    { row: 'Channel 1', heading: 'Output power' },
+    { row: 'Channel 1', heading: 'Pwr outputs' },
+  ])
+})
+
+it('runs the draft of the command as printed and keeps merged names', async () => {
+  const input = at('merged.pdf')
+  const json = await tablesCommand(
+    [input, '--names', 'measured', '--names', 'limit', '--json'],
+    signal,
+  )
+  const result = await findTableNames(input, { names: ['measured', 'limit'] })
+  expect(json).toEqual(JSON.stringify(result))
+  expect(result.draft?.values.measured?.ask).toEqual([
+    { row: ['Standby power', 'No load'], heading: ['Measured (mW)', 'Unit 1'] },
+  ])
+  const answer = await collectCommand(
+    nodeHost,
+    [input, '--job', JSON.stringify(result.draft), '--output', at('job')],
+    signal,
+  )
+  expect(answer).toMatchObject({ files: 1, found: { failed: 0, no: 0 } })
+})
+
+it('lists common names without a phrase, separates unread files and counts the missing ones', async () => {
+  const common = await tablesCommand(
+    [at('reports'), '--names', '--max-names', '1', '--json'],
+    signal,
+  )
+  const report: unknown = JSON.parse(String(common))
+  expect(report).toMatchObject({
+    results: [{ phrase: '', files: 4, omitted: 4, groups: [{ files: 4 }] }],
+  })
+  const result = await findTableNames([at('reports'), at('broken.pdf')], {
+    names: ['output power'],
+    maxNames: 1,
+  })
+  expect(result).toMatchObject({
+    failed: 1,
+    problems: [{ file: 'broken.pdf' }],
+    missing: { count: 1, files: ['reports/d.pdf'] },
+    results: [{ files: 3, omitted: 1 }],
+  })
+  const absent = await findTableNames(at('merged.pdf'), { names: ['absent'] })
+  expect(absent.draft).toBeUndefined()
+})
+
+it('counts groups left out and splits long drafts into lists the job can run', async () => {
+  const input = at('many.pdf')
+  const rows = Array.from({ length: 22 }, (_, i) => [`Fan ${String.fromCharCode(65 + i)}`, '12 W'])
+  await writeFile(input, sheets([drawn([30, 180, 330], 700, [['Fan', 'Power'], ...rows])]))
+  const text = String(await tablesCommand([input, '--names', 'fan'], signal))
+  expect(Buffer.byteLength(text)).toBeLessThan(2000)
+  expect(text).toContain('12 more groups')
+  const all = await findTableNames(input, { names: ['fan'], maxNames: 22 })
+  expect(all.results[0]?.omitted).toBe(0)
+  expect(all.draft?.values.fan?.ask).toHaveLength(20)
+  expect(all.draft?.values['fan part 2']?.ask).toHaveLength(2)
+})
+
+it('checks the request and honors cancellation', async () => {
+  await expect(findTableNames(at('reports'), { names: [' '] })).rejects.toThrow(/phrases/u)
+  await expect(findTableNames(at('reports'), { maxNames: 0 })).rejects.toThrow(/maxNames/u)
+  await expect(findTableNames(at('reports'), { signal: AbortSignal.abort() })).rejects.toThrow(
+    /abort/iu,
+  )
+  await expect(tablesCommand([root, '--all'], signal)).rejects.toThrow(/with --names/u)
+  await expect(
+    tablesCommand([at('merged.pdf'), '--names', 'absent', '--output', at('empty.json')], signal),
+  ).rejects.toThrow(/No job/u)
+  await expect(readFile(at('empty.json'))).rejects.toMatchObject({ code: 'ENOENT' })
+  await expect(tablesCommand([root, '--names', '--csv'], signal)).rejects.toThrow(/--csv/u)
+  await expect(tablesCommand([root, '--max-names', '1'], signal)).rejects.toThrow(/with --names/u)
+})
+
+it('samples both ends of the folder and the page list and counts misses by phrase', async () => {
+  const folder = at('spread')
+  await mkdir(folder)
+  const file = sheets([{ words: [['Other words', 30, 700]], lines: '' }])
+  for (let i = 0; i < 30; i++)
+    await writeFile(join(folder, `${String(i).padStart(2, '0')}.pdf`), file)
+  const pages = Array.from({ length: 21 }, (_, i) =>
+    page(i === 10 ? 'Current' : i === 20 ? 'Power' : 'Distance'),
+  )
+  await writeFile(join(folder, '30.pdf'), sheets(pages))
+  const text = await tablesCommand([folder, '--names'], signal)
+  expect(text).toContain('Sample of 30/31 PDFs, up to 20 pages')
+  expect(text).toContain('30.pdf p. 21: 12.50 W')
+  expect(text).toContain('No names in 29 files: 00.pdf, 01.pdf, 02.pdf and others.')
+  expect(text).not.toContain('Current')
+  expect(await tablesCommand([folder, '--names', '--all'], signal)).toContain('Current')
+  // A search reads the page that the sample left out.
+  const found = await tablesCommand([folder, '--names', 'power', '--names', 'current'], signal)
+  expect(found).toContain('All 31 PDFs')
+  expect(found).toContain('30.pdf p. 11: 12.50 W')
+  expect(found).toContain('No match in 30 files')
+})
+
+it('counts spellings, drops row numbers and keeps the unit in each question', async () => {
+  const folder = at('units')
+  await mkdir(folder)
+  const names = [
+    'Output power (W)',
+    'Output power (W)',
+    'Output power [dBm]',
+    'Output Power',
+    'Output power (peak)',
+  ]
+  for (const [i, name] of names.entries()) {
+    const data =
+      i < 2
+        ? drawn([30, 90, 260, 390], 700, [
+            ['No', 'Test', 'Actual'],
+            [String(7 + i * 2), name, '123'],
+            ['11', 'Current', '456'],
+          ])
+        : drawn([30, 260, 390], 700, [
+            ['Test', 'Actual'],
+            [name, '123'],
+            ['Current', '456'],
+          ])
+    await writeFile(join(folder, `${i}.pdf`), sheets([data]))
+  }
+  const result = await findTableNames(folder, { names: ['output power'] })
+  expect(result.results[0]?.groups).toMatchObject([
+    {
+      files: 4,
+      row: 'Output power (W)',
+      spellings: [
+        { name: names[0], files: 2 },
+        { name: names[2], files: 1 },
+        { name: names[3], files: 1 },
+      ],
+    },
+    { files: 1, row: names[4] },
+  ])
+  const asks = result.draft?.values['output power']?.ask
+  expect(asks?.map((a) => a.row)).toEqual([names[0], ...names.slice(2)])
+  for (const i of [0, 1]) {
+    const answer = await cite(join(folder, `${i}.pdf`), asks?.[0])
+    expect(answer.found).toBe('yes')
+    expect(answer.citations[0]?.regions[0]?.text).toBe('123')
+  }
+  const common = await findTableNames(folder)
+  for (const group of common.results[0]?.groups ?? [])
+    expect(String(group[group.by])).toMatch(/\p{L}/u)
+  const text = await tablesCommand([folder, '--names', 'output power'], signal)
+  expect(text).toContain('Output power (W) in 2')
+})
+
+it('writes a job for four laboratories that reads the measurements beside the limits', async () => {
+  const folder = at('labs')
+  await mkdir(folder)
+  const labs = [
+    drawn([30, 190, 300, 410, 520], 700, [
+      ['Test', 'Unit', 'Measured', 'Limit'],
+      ['Output power', 'W', '100', '999'],
+      ['Input current', 'A', '200', '999'],
+      ['Supply voltage', 'V', '300', '999'],
+    ]),
+    drawn([30, 190, 320, 460], 700, [
+      ['Quantity', 'Reading', 'Limit'],
+      ['Pwr output', '101 W', '999'],
+      ['Current input', '201 A', '999'],
+      ['Voltage supply', '301 V', '999'],
+    ]),
+    drawn([30, 80, 240, 370, 500], 700, [
+      ['No', 'Test', 'Actual', 'Limit'],
+      ['3', 'Output Power (W)', '102', '999'],
+      ['4', 'Input Current (A)', '202', '999'],
+      ['5', 'Supply Voltage (V)', '302', '999'],
+    ]),
+    mergedTable([30, 140, 290, 425, 565], 700, [
+      ['Mode', 0, 0, 2],
+      ['Results', 0, 1, 1, 3],
+      ...['Max output power (W)', 'Max input current (A)', 'Max supply voltage (V)'].map(
+        (name, j): Merged => [name, 1, j + 1],
+      ),
+      ['Full load', 2, 0],
+      ['103', 2, 1],
+      ['203', 2, 2],
+      ['303', 2, 3],
+      ['Limit', 3, 0],
+      ['999', 3, 1],
+      ['999', 3, 2],
+      ['999', 3, 3],
+    ]),
+  ]
+  for (const [i, lab] of labs.entries()) await writeFile(join(folder, `${i}.pdf`), sheets([lab]))
+  const job = at('my job.json')
+  const quantities = ['output power', 'input current', 'supply voltage']
+  const args = [folder, ...quantities.flatMap((q) => ['--names', q]), '--output', job]
+  const text = await tablesCommand(args, signal)
+  expect(text).toContain(`purejsimage evidence ${folder} --job '${job}' --output RESULT`)
+  expect(text).toContain('Full load | Results > Max output power (W)')
+  await expect(tablesCommand(args, signal)).rejects.toThrow(/exists/u)
+  await expect(tablesCommand([...args, '--overwrite'], signal)).rejects.toThrow(/--overwrite/u)
+  const output = at('answers')
+  const answer = await collectCommand(nodeHost, [folder, '--job', job, '--output', output], signal)
+  expect(answer).toMatchObject({ found: { yes: 9, look: 3 } })
+  const csv = await readFile(join(output, 'table.csv'), 'utf8')
+  for (const [i] of labs.entries())
+    for (const [j, q] of quantities.entries())
+      expect(csv).toContain(`${i}.pdf,${q},,${i === 2 ? 'look' : 'yes'},${100 * (j + 1) + i},`)
+})
+
+it('shows five groups per phrase and keeps distinct job names after punctuation is removed', async () => {
+  const file = at('ten.pdf')
+  const rows = ['Output power', 'Gain'].flatMap((name) =>
+    ['A', 'B', 'C', 'D', 'E'].map((letter) => [`${name} ${letter}`, '12 W']),
+  )
+  await writeFile(file, sheets([drawn([30, 180, 330], 700, [['Test', 'Reading'], ...rows])]))
+  const text = String(
+    await tablesCommand([file, '--names', 'output power', '--names', 'gain'], signal),
+  )
+  expect(text.match(/^1 \| /gmu)).toHaveLength(10)
+  expect(Buffer.byteLength(text)).toBeLessThan(1000)
+  const result = await findTableNames(file, { names: ['gain!', 'GAIN?'] })
+  expect(Object.keys(result.draft?.values ?? {})).toEqual(['gain', 'GAIN 2'])
+})

@@ -14,6 +14,8 @@ export function commands(entries: readonly Operation[], path: string, program = 
       command: [program, ...args.map(quoted)].join(' '),
     })
     if ('reason' in entry) return entry
+    if ('measure' in entry)
+      return run('cite', file, '--example', '--measure', JSON.stringify(entry.measure))
     if ('request' in entry) {
       if (isHttpInput(path))
         return {

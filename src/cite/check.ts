@@ -1,5 +1,6 @@
 import { selection } from '../copies/address.ts'
 import { invalidInput } from '../errors.ts'
+import { normalizeOperationJsonObject } from '../json-value.ts'
 import { recordValue } from '../scientific/input-values.ts'
 import { readValue } from './check-value.ts'
 import { hex, list, optional, record, text, whole, wrong } from './fields.ts'
@@ -146,6 +147,14 @@ function citationOf(input: unknown): Citation {
     throw wrong('"madeBy" must be "purejsimage" and its version')
   return {
     citation: 1,
+    ...(given.spectrum === undefined
+      ? {}
+      : {
+          spectrum: normalizeOperationJsonObject(given.spectrum, {
+            maxDepth: 8,
+            maxInspectedValues: 18000,
+          }),
+        }),
     file: {
       ...(name === undefined ? {} : { name }),
       bytes: whole(file.bytes, 'file.bytes', 0, Number.MAX_SAFE_INTEGER),

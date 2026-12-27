@@ -3,6 +3,7 @@ import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { browserInput } from '../view/browser-input.ts'
 import { citeWith } from './cite.ts'
+import type { TableNameOptions, TableNames } from './folder-names.ts'
 import type { TablesAnswer, TablesOptions } from './table-types.ts'
 import type {
   Citation,
@@ -13,6 +14,7 @@ import type {
 } from './types.ts'
 
 export { checkCitation } from './check.ts'
+export type { TableNameOptions, TableNames } from './folder-names.ts'
 export type * from './table-types.ts'
 export type * from './types.ts'
 
@@ -49,4 +51,12 @@ export async function readTables(
 ): Promise<TablesAnswer> {
   const { readTablesWith } = await import('./tables.ts')
   return readTablesWith(file, browserInput, options)
+}
+
+/** Find row names and headings in the PDF files of a selection. */
+export async function findTableNames(
+  files: ArrayLike<File>,
+  options: TableNameOptions = {},
+): Promise<TableNames> {
+  return (await import('./folder-names.ts')).inSelection(files, browserInput, options)
 }

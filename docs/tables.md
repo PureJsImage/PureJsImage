@@ -14,6 +14,8 @@ npx purejsimage tables reports --row High --output power.csv --pictures power
 
 It works for PDF files with stored words. This needs a version after 0.31.0.
 
+Use [`tables reports --names "power"`](evidence.md#find-the-names-first) to find names across files and draft a job.
+
 ## In code
 
 This finds every reading of the standby power over its limit. The limit is one merged cell for three rows.

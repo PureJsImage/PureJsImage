@@ -25,7 +25,7 @@ import { aloneIn, besideOf } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
 import { pairLines } from './pair-lines.ts'
-import { Paper, unionOf } from './paper.ts'
+import { Paper, unionOf, type Word } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
 import { firstRow } from './support.ts'
@@ -171,9 +171,12 @@ export async function tablesOf(
   { page, asked, maxCells }: ReturnType<typeof questionOf>,
   signal: AbortSignal | undefined,
   wanted?: Wanted,
+  include?: (words: readonly Word[]) => boolean,
+  sample?: readonly number[],
 ): Promise<TablesAnswer> {
   if (page !== undefined) paper.points(page)
-  const pages = page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
+  const pages =
+    sample ?? (page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page])
   const found: Fitted[] = []
   const [without, notRead, unknown, pictured, dense, noTable]: number[][] = [[], [], [], [], [], []]
   let [whyNotRead, readBy]: (string | undefined)[] = []
@@ -194,6 +197,10 @@ export async function tablesOf(
     } else if (!text.words.length && !text.blank) without?.push(number)
     if (!text.words.length) continue
     if (text.words.some((word) => word.text.includes('\ufffd'))) unknown?.push(number)
+    if (include && !include(text.words)) {
+      paper.forget(number)
+      continue
+    }
     if (asked) {
       // A table can only have the names when the page has their words.
       const has = wordsOn(text.words.map((word) => ({ ...word, turn: 0 })))
@@ -228,7 +235,9 @@ export async function tablesOf(
     pagesNotRead: notRead ?? [],
     notes: [
       // A page without words says so itself.
-      ...(tables.length || isScan || notRead?.length ? [] : [asked ? noneWith(asked) : noneFound]),
+      ...(include || tables.length || isScan || notRead?.length
+        ? []
+        : [asked ? noneWith(asked) : noneFound]),
       ...(stopped === undefined
         ? []
         : [

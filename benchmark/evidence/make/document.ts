@@ -150,7 +150,7 @@ export async function writePdf(
   return findMarks(twin, file, ids)
 }
 
-async function print(browser: Browser, html: string, target: string) {
+export async function print(browser: Browser, html: string, target: string) {
   const page = await browser.newPage()
   try {
     await page.setContent(html, { waitUntil: 'load' })

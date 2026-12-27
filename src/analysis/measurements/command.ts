@@ -14,7 +14,7 @@ import { inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts
 import { fileInfo } from '../../inspect/node-input.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
-import { measurementJson } from './request.ts'
+import { measurementJson, measurementKeys } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
 
 const string = { type: 'string' } as const
@@ -182,13 +182,12 @@ export async function command(args: string[], signal: AbortSignal) {
     throw invalidInput('Choose --reader wdf, bcf, envi or sentinel2')
   const path = required(values.input, 'input')
   const direct = action === 'run' && values.request !== undefined
-  if (
-    direct &&
-    (values.plan !== undefined || values.output !== undefined || values['embed-subset'])
-  )
+  if (direct && (values.plan !== undefined || values['embed-subset']))
     throw invalidInput(
       'Use --request alone for numbers, or save a plan and use --plan with --output.',
     )
+  if (values.example && values.output !== undefined)
+    throw invalidInput('Remove --example before saving the results.')
   if (values.example && !direct) throw invalidInput('Use --example with --request.')
   const plan =
     action === 'run' && !direct
@@ -205,6 +204,74 @@ export async function command(args: string[], signal: AbortSignal) {
   if (recorded && measurementJson(limits) !== measurementJson(recorded))
     throw invalidInput('Limits differ from the saved job. Plan again to change the budgets.')
   const output = action === 'run' && !direct ? required(values.output, 'output') : undefined
+  const text = direct || action === 'plan' ? required(values.request, 'request') : undefined
+  const asked =
+    text === undefined
+      ? undefined
+      : text.trimStart().startsWith('{')
+        ? parseMeasurementJson(new TextEncoder().encode(text))
+        : await readJobJson(text, { signal })
+  const places =
+    direct && values.reader !== 'sentinel2' ? await import('../../cite/cite.ts') : undefined
+  if (places) {
+    if (
+      !asked ||
+      typeof asked !== 'object' ||
+      !('schemaVersion' in asked) ||
+      asked.schemaVersion !== 1 ||
+      !('operation' in asked) ||
+      asked.operation !== 'peak-ratio'
+    )
+      throw invalidInput(
+        'Set "schemaVersion":1 and "operation":"peak-ratio". Start with inspect FILE.',
+      )
+    measurementKeys(
+      asked,
+      [
+        'schemaVersion',
+        'operation',
+        'datasetId',
+        'roi',
+        'spectralAxis',
+        'unit',
+        'peakA',
+        'backgroundA',
+        'peakB',
+        'backgroundB',
+        ...places.placeFields,
+      ],
+      'peak-ratio request',
+    )
+  }
+  if (places?.asksPlaces(asked)) {
+    const { placeQuestion } = await import('./places.ts')
+    const { readerOf, citeRatios } = await import('../../cite/ratio.ts')
+    const { ratioOutput } = await import('../../cite/ratio-output.ts')
+    const { nodeHost } = await import('../../cli/node-host.ts')
+    const { openFile } = await import('../../cite/host.ts')
+    const kind = readerOf(placeQuestion(asked).request.datasetId)
+    if (values.reader !== kind) throw invalidInput(`Use --reader ${kind} for this dataset.`)
+    const options = { limits, signal }
+    const file = await openFile(nodeHost.viewed(path), options)
+    const result = await citeRatios(file, asked, options)
+    if (values.output) {
+      const { mkdir } = await import('node:fs/promises')
+      await mkdir(values.output, { mode: 0o700 }).catch(() => {
+        throw invalidInput('Choose a new --output directory in a writable folder.')
+      })
+    }
+    return ratioOutput(
+      nodeHost,
+      result,
+      values.output ? `${values.output}/` : undefined,
+      signal,
+      values.example,
+    )
+  }
+  if (direct && values.output !== undefined)
+    throw invalidInput(
+      'Use --request alone for a mean. Add above, below or order (highest, lowest or file) for spectra with --output.',
+    )
   const session: MeasurementSession = await openMeasurementFile(values.reader, path, {
     limits,
     verbose: values.verbose === true,
@@ -213,13 +280,8 @@ export async function command(args: string[], signal: AbortSignal) {
   try {
     if (action === 'inspect') return session.inspection
     if (action === 'plan' || direct) {
-      const text = required(values.request, 'request')
       const { parseQuestion } = await import('./question.ts')
-      const request = parseQuestion(
-        text.trimStart().startsWith('{')
-          ? parseMeasurementJson(new TextEncoder().encode(text))
-          : await readJobJson(text, { signal }),
-      )
+      const request = parseQuestion(asked)
       const job = await session.plan(request, { signal })
       if (!direct) return job
       const { measurementAnswer } = await import('./answer.ts')

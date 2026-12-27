@@ -101,7 +101,7 @@ export function measurement(
   const area = width * height > maxPixels ? ' in the upper left' : ''
   return {
     name,
-    about: `For the mean of A/B ratios${area}, replace all four example windows in ${unit} (use {"nearest":position} for a single peak and inclusive bounds for backgrounds) and remove --example.`,
+    about: `Mean A/B${area}. Set all four windows in ${unit} (inclusive) and remove --example. Use {"nearest":position} for a single peak.`,
     reader,
     example: true,
     request: {

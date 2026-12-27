@@ -4,15 +4,17 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, closeBrowser, stage, writeHashes } from './build.ts'
 import { grade } from './score.ts'
-import { ids, isTask, tasks } from './tasks.ts'
+import { allIds as ids, isTask, longerIds, ids as original, tasks } from './tasks.ts'
 
 const help = `Use one of these:
-  list                     the ids of the 24 tasks
+  list                     the ids of the 32 tasks
   stage TASK FOLDER        write the files and the text of a task into a new folder
+  stage longer FOLDER      the eight tasks for folders, long documents and the large map
   stage all FOLDER         the same for all tasks, each in a folder of its own
   score TASK FOLDER        check answer.json in this folder and print one line. --json prints an object
   practice                 score good, bad and tricky answers to all tasks. --only TASK takes one, --keep FOLDER keeps them
-  hashes                   make all files and write their hashes to hashes.json
+                           --shard I/N takes one of N parts starting at 0. --only longer takes the eight new tasks
+  hashes                   make all files and write both lists of hashes
 --other-versions uses files that other versions of Chrome, Ghostscript or Python made.`
 
 async function main() {
@@ -21,6 +23,7 @@ async function main() {
     options: {
       json: { type: 'boolean', default: false },
       'other-versions': { type: 'boolean', default: false },
+      shard: { type: 'string' },
       only: { type: 'string' },
       keep: { type: 'string' },
     },
@@ -37,18 +40,35 @@ async function main() {
     }
     return
   }
-  if (command === 'hashes' && !id) return writeHashes(ids)
+  if (command === 'hashes' && !id) {
+    await writeHashes(original)
+    return writeHashes(longerIds)
+  }
   if (command === 'practice' && !id) {
     const { practice } = await import('./practice.ts')
     const only = values.only
-    if (only !== undefined && !isTask(only)) throw new Error(`There is no task ${only}`)
-    if (!(await practice(only ? [only] : ids, values.keep, other))) process.exitCode = 1
+    if (only !== undefined && only !== 'longer' && !isTask(only))
+      throw new Error(`There is no task ${only}`)
+    const selected = only === 'longer' ? longerIds : only ? [only] : ids
+    const shard = values.shard ?? '0/1'
+    const [index = -1, total = 0] = shard.split('/').map(Number)
+    if (!/^\d+\/\d+$/.test(shard) || index >= total || total > selected.length)
+      throw new Error('Use --shard I/N, starting at 0, with at least one task per shard')
+    if (
+      !(await practice(
+        selected.filter((_, i) => i % total === index),
+        values.keep,
+        other,
+      ))
+    )
+      process.exitCode = 1
     return
   }
-  if (command === 'stage' && id === 'all' && folder) {
+  if (command === 'stage' && (id === 'all' || id === 'longer') && folder) {
     mkdirSync(folder, { recursive: true })
-    for (const one of ids) await stage(one, join(folder, one), other)
-    return console.log(`${ids.length} tasks are in ${resolve(folder)}`)
+    const selected = id === 'all' ? ids : longerIds
+    for (const one of selected) await stage(one, join(folder, one), other)
+    return console.log(`${selected.length} tasks are in ${resolve(folder)}`)
   }
   if (!id || !folder) throw new Error(help)
   if (!isTask(id)) throw new Error(`There is no task ${id}. The command list shows them.`)

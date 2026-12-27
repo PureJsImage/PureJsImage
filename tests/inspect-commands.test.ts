@@ -54,10 +54,10 @@ const cases = [
   ['animation', 'apng/valid/2frame_simple.png', 'view statistics'],
   ['layers', 'psd/layer-name-emoji.psd', 'view statistics'],
   ['PDF', 'report.pdf', 'view text cite'],
-  ['Raman', 'scientific-containers/raman.wdf', `peak-ratio ${plane}`],
+  ['Raman', 'scientific-containers/raman.wdf', `peak-ratio cite ${plane}`],
   ['channels', 'scientific-containers/imagej.tif', 'view statistics project point extract'],
-  ['EDS', bcf, `peak-ratio ${plane}`],
-  ['ENVI', 'measurement-envi/signal.hdr', `peak-ratio ${plane}`],
+  ['EDS', bcf, `peak-ratio cite ${plane}`],
+  ['ENVI', 'measurement-envi/signal.hdr', `peak-ratio cite ${plane}`],
   ['GeoTIFF', 'cog/classic-packbits-gray.tif', plane],
   ['heights', "-it's $(false).gsf", plane],
   ['datasets', 'datasets/sizes.tif', plane],
@@ -80,6 +80,10 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
       file = source
       await writeFile(file, sheet([['The sample', 300, 600]]))
     }
+    if (family === 'Raman') {
+      file = 'sample.wdf'
+      await writeFile(file, await readFile(resolve(root, 'tests/fixtures', source)))
+    }
     if (family === 'JPEG') {
       file = 'image.jpg'
       await writeFile(file, await readFile(resolve(root, 'tests/fixtures', source)))
@@ -89,6 +93,12 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
     if (!Array.isArray(can)) throw new Error('Missing can')
     expect(can.map((e) => recordValue(e, 'operation').name)).toEqual(names.split(' '))
     expect(can.length).toBeLessThanOrEqual(6)
+    if (family === 'Raman') {
+      expect(JSON.stringify(report).length).toBeLessThan(3700)
+      expect(can[1]).toMatchObject({
+        about: expect.stringMatching(/highest.*take.*spectrum.*saturation.*CSV/u),
+      })
+    }
     if (family === 'layers')
       expect(can[0]).toMatchObject({
         about: 'Show layer 0.',
@@ -104,12 +114,12 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
       expect(Object.keys(result).length).toBeGreaterThan(1)
       if (name === 'statistics') expect(result).toMatchObject({ rowCount: 1 })
       if (name === 'project') expect(result.rows).toMatchObject([{ mean: 42.5 }])
-      if (name === 'cite') {
+      if (name === 'cite' && family === 'PDF') {
         // The upper half of a US Letter page in the same pixels as view.
         expect(args).toContain('0,0,952,616')
         expect(result.found).toBe('yes')
       }
-      if (name === 'peak-ratio')
+      if (name === 'peak-ratio' || (name === 'cite' && family !== 'PDF'))
         expect(result).toMatchObject({
           example: true,
           warnings: expect.arrayContaining([expect.stringContaining('Example only')]),

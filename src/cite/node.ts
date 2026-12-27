@@ -3,6 +3,7 @@ import type { PdfPages } from '../pdf-pages/index.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
 import { nodeInput } from '../view/node.ts'
 import { citeWith } from './cite.ts'
+import type { TableNameOptions, TableNames } from './folder-names.ts'
 import { reopenWith } from './open.ts'
 import type { TablesAnswer, TablesOptions } from './table-types.ts'
 import type {
@@ -14,6 +15,7 @@ import type {
 } from './types.ts'
 
 export { checkCitation } from './check.ts'
+export type { TableNameOptions, TableNames } from './folder-names.ts'
 export type * from './table-types.ts'
 export type * from './types.ts'
 
@@ -49,4 +51,12 @@ export async function readTables(
 ): Promise<TablesAnswer> {
   const { readTablesWith } = await import('./tables.ts')
   return readTablesWith(file, nodeInput, options)
+}
+
+/** Find row names and headings in a folder or a list of PDF paths. */
+export async function findTableNames(
+  input: string | readonly string[],
+  options: TableNameOptions = {},
+): Promise<TableNames> {
+  return (await import('./folder-node.ts')).inFolder(input, options)
 }

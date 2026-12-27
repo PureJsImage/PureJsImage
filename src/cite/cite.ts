@@ -158,6 +158,10 @@ export async function askFile(
     throw invalidInput(
       `"${named ? 'row' : 'find'}" searches the stored words of PDF pages. ${file.pdf ? 'A figure has none, so set "page" in place of "dataset"' : 'This file has none, so set "region"'}.`,
     )
+  if (recipe?.by === 'request' && asksPlaces(recipe.request)) {
+    if (recipe.point) throw invalidInput('Set roi for a search by ratio. Leave out point.')
+    return (await import('./ratio.ts')).citeRatios(file, recipe.request, options, known)
+  }
   const made: Seen | { readonly why: string } =
     number && recipe
       ? await number.citeNumber(file, recipe, options)
@@ -263,3 +267,17 @@ async function citePdf(
     pagesNotRead: [],
   }
 }
+
+export const placeFields = [
+  'above',
+  'below',
+  'order',
+  'reject',
+  'saturation',
+  'take',
+  'offset',
+  'spectra',
+] as const
+
+export const asksPlaces = (value: unknown) =>
+  typeof value === 'object' && value !== null && placeFields.some((field) => field in value)

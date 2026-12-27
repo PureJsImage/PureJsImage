@@ -50,7 +50,7 @@ interface Cell {
   readonly rows?: number
 }
 type Row = readonly (Cell | string | undefined)[]
-function table(
+export function table(
   x: number,
   y: number,
   widths: readonly number[],
