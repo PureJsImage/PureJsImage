@@ -510,10 +510,10 @@ function limitFor(line: Draft, lines: readonly Draft[], value: CheckedValue, oth
   return matches.length === 1 ? matches[0] : undefined
 }
 
-/** Only calculated values can carry rounding from the arithmetic. */
+/** A reader can apply a scale before it returns a sample. Printed digits stay exact. */
 function calculated(line: Draft) {
   const value = line.citations[0]?.value
-  return value && value.kind !== 'words' && (value.kind !== 'sample' || value.stored !== undefined)
+  return value && value.kind !== 'words'
 }
 
 /** Compare a value with its limits. An uncertain number gives no answer, only a hint for the reader. */

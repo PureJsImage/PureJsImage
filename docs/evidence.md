@@ -89,7 +89,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 - Nothing is left out. A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
-- Written numbers and integers compare exactly, while calculated fractions count as equal within twice `Number.EPSILON` times the larger absolute value.
+- Written numbers and integers compare exactly, while fractional samples and calculations count as equal within twice `Number.EPSILON` times the larger absolute value.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
 - A large whole number can be text. Comparisons keep its digits. If a conversion would give zero or infinity for a nonzero
   number, the table keeps the digits and gives `look`.
