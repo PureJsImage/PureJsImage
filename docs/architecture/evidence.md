@@ -64,15 +64,14 @@ Three conclusions follow.
 - [x] `check:pictures` of the corpus with the current build: 211 of 217 pictures match the other decoders. Three 12-bit
       JPEG 2000 files differ by less than half a step, because `toRaw()` gives 8 bits. One JPEG XL file with a spot color is
       refused. Two maps differ in the next point.
-- [ ] `metadata().frames` counts the smaller copies in a TIFF as frames. A map with one picture and seven smaller copies
-      says 8. `inspect` and `convert` read the same file right.
+- [x] `metadata().frames` counted the smaller copies in a TIFF as frames. A map with one picture and seven smaller copies
+      said 8. It now says 1, by the same rule as `inspect`, and `resolutionLevel` selects a copy.
 - [x] `inspect` left out the unit `cm⁻¹` of Raman files, because its list of allowed characters had `²` and `³` and not
       `¹`. The thermal radiance bands of Landsat lost their unit too. Both are given now.
 - [x] The PDF skill explains `cite`, on a local branch of the skills repository. It is published after the release.
-- [ ] Browser tests that fail now and then. On 26 December three different ones failed because a page was still empty or
-      showed the file before: `jpegxl-workbench.pw.ts` in WebKit in the nightly run, `four-d-stem.pw.ts` in Firefox on
-      `main`, and `measurement-verifier.spec.ts` in WebKit in the corpus. The Firefox test had passed on the same code
-      before the merge. Find out whether the pages or the tests are too slow. Do not only raise the time limits.
+- [x] Browser tests that failed now and then. Part of it was a fault of the pages: a sample that arrived late replaced the file that
+      a person had chosen, in three pages, and the result of the last file stayed while the next one loaded. Both are fixed.
+      WebKit also lost the upload of a folder in 1 or 2 of 100 tests. The 4D-STEM page needs 0.25 s for its first map instead of 0.55 s.
 - [x] One roadmap. [`ROADMAP.md`](../../ROADMAP.md) went from 808 to 201 lines after a check of 179 items against the code:
       117 were done, 53 are open and 9 were dropped. Each older plan says at its top what became of it.
 
@@ -313,6 +312,18 @@ limit that is written down before it is built.
 Done when: an example with Tesseract and one with a vision model work on public scans, and the import of an app that
 passes no function does not grow.
 
+Built (2026-12-26): `words` in `openPdfPages`, `cite`, `openCitation`, `findChanges` and `runCommand`, `--words tesseract` in a shell, and
+[a guide](../scans.md) with both examples. A shell for agents never starts a program. Only the person who sets it up can give it a function.
+
+- On 679 scans made from pages with known words, about 1 of 1,000 numbers that are not on the page got a `yes`.
+- On 60 other scans of made test reports, 720 questions by the names of row and column: 284 of 473 values right, 7 wrong with a
+  note, and one that lacked only a space without one. The rest was `unclear`. A name that the page does not have was `unclear` in 120 of 120.
+- A program reads the lines of a table as `|`. That joined cells in 51 of the 60 scans, until these were left out.
+- Row and headings of a value that was searched with `find` are wrong with only the general note in 4 of 100 scans. That is above
+  the goal of 1.
+- `cite` grows by 1.2 kB on its first load, also for an app that passes no function.
+- Not done: the example for a vision model has never met the real service.
+
 ### 2.7 Two versions of a document
 
 - List the values and words that changed between two PDF files, with a citation on each side.
@@ -435,7 +446,7 @@ Still open: the name `evidence` for the command.
 
 A part is ticked when its "Done when" is met. Parts 2.1, 2.3, 2.4, 2.7 and 4 have a first version on the branch.
 
-- [ ] 0: clean up
+- [x] 0: clean up
 - [x] 1: the file says what you can do with it
 - [ ] 2.1: the test set, and the first run with 0.31.0
 - [x] 2.2: citations with numbers
