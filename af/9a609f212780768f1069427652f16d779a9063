@@ -1,0 +1,21 @@
+.github/workflows/ci.yml
+  s_fabd58d1411148::t_3269a010840d7f 134-143
+examples/cloudflare-dynamic-worker/package-lock.json
+  s_fabd58d1411148::t_92b49094fbee09 1-1576
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "af9a609f212780768f1069427652f16d779a9063",
+  "prompts": {},
+  "sessions": {
+    "s_fabd58d1411148": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5fc-ba40-7220-8af2-eed42cfec2a9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
