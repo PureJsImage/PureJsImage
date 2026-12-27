@@ -181,26 +181,67 @@ export function matchOf(words: readonly Placed[], indexes: readonly number[]): M
   return found ? { ...found, text, likeness: 'same' } : plain
 }
 
-/** Walk consecutive pages in the same order as readTables. Only the last table goes forward. */
+/** What is known about the page breaks of a file, for all questions about it. */
+interface Breaks {
+  readonly running: RunningLines
+  /** Whether a table can go on at the top of a page. */
+  readonly open: Map<number, Promise<boolean>>
+  /** Pages without a table of their own that goes on. */
+  readonly closed: Set<number>
+}
+const breaks = new WeakMap<Paper, Breaks>()
+
+function breaksOf(paper: Paper): Breaks {
+  const known = breaks.get(paper)
+  if (known) return known
+  const made = { running: new RunningLines(paper), open: new Map(), closed: new Set<number>() }
+  breaks.set(paper, made)
+  return made
+}
+
+/**
+ * Walk consecutive pages in the same order as readTables. Only the last table goes forward. Pages
+ * without a table that can go on are not drawn.
+ */
 export class Continuations {
   readonly #paper: Paper
-  readonly #running: RunningLines
+  readonly #breaks: Breaks
   #last: Carried | undefined
+  /** The last table began on its page. */
+  #isOwn = true
   #groupPage = 0
+  /** Pages that were drawn and read. */
+  count = 0
 
   constructor(paper: Paper) {
     this.#paper = paper
-    this.#running = new RunningLines(paper)
+    this.#breaks = breaksOf(paper)
+  }
+
+  async #isOpen(page: number) {
+    const { running, open } = this.#breaks
+    if (page > this.#paper.count) return false
+    const known = open.get(page) ?? running.mayGoOn(page)
+    open.set(page, known)
+    return known
   }
 
   async read(page: number) {
+    const { running, closed } = this.#breaks
+    const last = this.#last?.page === page - 1 ? this.#last : undefined
+    const before = last && (await this.#isOpen(page)) ? last : undefined
+    this.#last = undefined
+    if (!before && (closed.has(page) || !(await this.#isOpen(page + 1)))) return
+    this.count++
     const { readPage } = await import('./tables.ts')
-    const before = this.#last?.page === page - 1 ? this.#last : undefined
-    const lines = await this.#running.on(page)
+    const lines = await running.on(page)
     const { carried, continuation } = await readPage(this.#paper, page, lines, before)
+    if (before && !continuation && this.#isOwn) closed.add(page - 1)
+    if (!before && !carried) closed.add(page)
     const groupPage = this.#groupPage
     if (!before || carried?.group !== before.group) this.#groupPage = page
     this.#last = carried
+    this.#isOwn = !continuation
     if (before && continuation) return { page, before, groupPage, ...continuation }
   }
 

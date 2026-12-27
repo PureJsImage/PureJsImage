@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { Look } from '../src/cite/line-look.ts'
 import { cite, readTables } from '../src/cite/node.ts'
 import { readText } from '../src/pdf-pages/node.ts'
 import { line, sheet, type Written } from './helpers/cite.ts'
@@ -123,6 +124,36 @@ it('leaves numbers alone that no line goes through', async () => {
       { name: 'fraction', text: '4', draw: (w) => `.5 w ${line(-1, -2, w + 1, -2)}` },
     ]),
   ).toEqual([])
+})
+
+it('looks only at the words that a shape around the page comes near', async () => {
+  // All crop marks of a print file are one path.
+  const corners = [
+    [10, 780, 30, 780],
+    [582, 780, 602, 780],
+    [10, 12, 30, 12],
+    [582, 12, 602, 12],
+    [20, 380, 20, 420],
+    [592, 380, 592, 420],
+  ] as const
+  const path = (more: string) =>
+    `q 1 0 0 1 -200 -740 cm .8 w ${corners.map(([a, b, c, d]) => `${a} ${b} m ${c} ${d} l`).join(' ')} ${more} S Q`
+  const rows = (more: string) =>
+    ['12.4', '35.1', '47.2'].map((text, i) => ({
+      name: text,
+      text,
+      ...(i ? {} : { draw: () => path(more) }),
+    }))
+  const look = vi.spyOn(Look.prototype, 'isThrough')
+  try {
+    expect(await marked(rows(''))).toEqual([])
+    expect(look).not.toHaveBeenCalled()
+    // The ends of this line are far from the word that it goes through.
+    expect(await marked(rows('100 719.5 m 290 719.5 l'))).toEqual(['35.1 crossed'])
+    expect(look.mock.calls.length).toBeLessThan(12)
+  } finally {
+    look.mockRestore()
+  }
 })
 
 it('finds annotations with a dashed line and a line by hand', async () => {

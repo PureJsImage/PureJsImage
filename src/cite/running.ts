@@ -298,10 +298,11 @@ export class RunningLines {
     return [...own].some(([turn, { top }]) => {
       const bottom = before.get(turn)?.bottom ?? []
       return top.some((line) =>
-        bottom.some(({ pieces }) => {
-          const over = line.pieces.filter((a) => pieces.some((b) => isAligned(a, b, line.height)))
-          return over.length > 1 || (over.length > 0 && over.length === line.pieces.length)
-        }),
+        bottom.some(
+          ({ pieces }) =>
+            pieces.length > 1 &&
+            line.pieces.filter((a) => pieces.some((b) => isAligned(a, b, line.height))).length > 1,
+        ),
       )
     })
   }

@@ -332,6 +332,42 @@ const apart = (a: number, b: number) =>
     Math.abs((a & 255) - (b & 255)),
   )
 
+/** Edges beside a word at which a shape is looked at without a closer test. */
+const mostBeside = 16
+
+/**
+ * Whether a shape lies around a word and does not touch it. Print files draw all crop marks of a page
+ * as one shape, and its box has every word in it.
+ */
+export function isAround({ data, length, mask, cover, odd }: Edges, one: Area) {
+  if (mask || cover || length <= 20) return false
+  const room = 0.8 * Math.min(one.height, 2 * one.width) + 2
+  const [left, right] = [one.x - room, one.x + one.width + room]
+  const [top, bottom] = [one.y - room, one.y + one.height + room]
+  const beside: number[] = []
+  for (let i = 0; i < length; i += 5) {
+    const [y0, y1] = [Number(data[i + 1]), Number(data[i + 3])]
+    if (y1 <= top || y0 >= bottom) continue
+    const at = (y: number) => Number(data[i]) + Number(data[i + 2]) * (y - y0)
+    const [a, b] = [at(Math.max(y0, top)), at(Math.min(y1, bottom))]
+    if (Math.min(a, b) >= right) continue
+    if (Math.max(a, b) > left || beside.length === mostBeside) return false
+    beside.push(i)
+  }
+  // The inside of a shape begins at an edge and ends at the next one. That can change at both ends of
+  // an edge. Level edges are not in the list.
+  return beside.every((from) =>
+    [1, 3].every((end) => {
+      const y = Math.max(top, Number(data[from + end]))
+      if (y >= bottom) return true
+      let turns = 0
+      for (const i of beside)
+        if (Number(data[i + 1]) <= y && Number(data[i + 3]) > y) turns += Number(data[i + 4])
+      return odd ? turns % 2 === 0 : turns === 0
+    }),
+  )
+}
+
 /** Whether a shape has two upright sides that are as high as the letters. Each has two edges. */
 function isFrame({ data, length }: Edges, size: number) {
   let sides = 0

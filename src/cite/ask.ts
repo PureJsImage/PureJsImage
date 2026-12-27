@@ -173,13 +173,12 @@ export async function search(
     signal,
   )
   const chain = new Continuations(paper)
-  let read = 0
   for (let number = first; number <= last; number++) {
     if (number === last && chain.carried?.page !== number - 1) break
     throwIfAborted(signal)
     const before = chain.carried
     if (!starts.has(number) && before?.page !== number - 1) continue
-    if (read++ >= mostPages) {
+    if (chain.count >= mostPages) {
       left += [...targets].filter((target) => target >= number).length
       break
     }

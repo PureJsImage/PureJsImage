@@ -1,5 +1,5 @@
 import { type Extent, extent, intersect, type Mark } from '../pdf-pages/scan.ts'
-import { bandOf, Look, mostLines, type Seen } from './line-look.ts'
+import { bandOf, isAround, Look, mostLines, type Seen } from './line-look.ts'
 import type { Word } from './paper.ts'
 import type { Rgb } from './pixels.ts'
 
@@ -135,7 +135,7 @@ export function drawnLines(
           } else if (pattern && (thick || one.picture)) {
             // A picture beside the word can touch its box.
             if (top < y + 0.7 * h && bottom > y + 0.3 * h) one.picture = true
-          } else if (!(thick && m.shape.rectangle))
+          } else if (!(thick && m.shape.rectangle) && (pattern || !isAround(m.shape, one)))
             one.lines.push({
               shape: m.shape,
               box,
