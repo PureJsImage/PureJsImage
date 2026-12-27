@@ -453,7 +453,7 @@ export const createImageSource = async (
 ): Promise<ImageSource> => {
   throwIfAborted(options.signal)
   let source: ImageSource
-  if (input instanceof Blob) source = new BlobSource(input)
+  if (typeof Blob === 'function' && input instanceof Blob) source = new BlobSource(input)
   else if (input instanceof Uint8Array || input instanceof ArrayBuffer)
     source = new MemorySource(input)
   else if (

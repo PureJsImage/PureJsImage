@@ -1,0 +1,111 @@
+---
+import cite from '../../../../examples/cloudflare-dynamic-worker/jobs/cite.ts?raw'
+import page from '../../../../examples/cloudflare-dynamic-worker/jobs/page.ts?raw'
+import plane from '../../../../examples/cloudflare-dynamic-worker/jobs/plane.ts?raw'
+import thumbnail from '../../../../examples/cloudflare-dynamic-worker/jobs/thumbnail.ts?raw'
+import { bound, direct } from '../../../../examples/cloudflare-dynamic-worker/sample.ts'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const repo = 'https://github.com/PureJsImage/PureJsImage'
+const example = `${repo}/tree/main/examples/cloudflare-dynamic-worker`
+const setup = `git clone --depth 1 --filter=blob:none --sparse ${repo}.git
+git -C PureJsImage sparse-checkout set examples/cloudflare-dynamic-worker
+cd PureJsImage/examples/cloudflare-dynamic-worker
+npm ci
+npm start -- --binding
+npm start`
+const modules = { cite, thumbnail, page, plane, command: "export * from 'purejsimage/command'" }
+const bundle = (
+  source: string,
+) => `npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
+${source.trim()}
+TS`
+---
+<SiteLayout
+  title="Run image and PDF jobs in a V8 isolate"
+  description="Give an agent one file in a Cloudflare Dynamic Worker or bundle a JPEG, PDF or TIFF job for a sandbox without npm. See the host APIs and measured times."
+  canonical="https://purejsimage.com/guides/isolates/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Agent sandboxes</p>
+      <h1>Run image and PDF jobs in a V8 isolate</h1>
+      <p class="page-lede">An isolate is a separate copy of the JavaScript engine with its own memory and globals. Its host chooses which files and functions the code can reach.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Isolates"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#try">Check a PDF value</a>
+        <a href="#access">Choose what to share</a>
+        <a href="#build">Build one module</a>
+        <a href="#globals">Supply host APIs</a>
+        <a href="#measure">Compare the two designs</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>For a fixed job, keep the file and PureJsImage in the host. Give the agent a binding, a function it can call once to get the answer and pictures. If the agent needs to choose its own operations, send the bytes and one JavaScript module to a fresh isolate with the network off.</p>
+        </section>
+        <section id="try">
+          <h2>Check a value on page 1</h2>
+          <p>Use Node.js 26 and Git. This <a href={example}>example</a> runs Cloudflare Dynamic Workers locally in workerd. Both commands make a small PDF and check the same cell.</p>
+          <RecipeCode id="try-isolates" label="Terminal" code={setup} />
+          <p>Look for <code>"found": "yes"</code>. Open <code>evidence.png</code> after each run. It should show 23.4 in the 5.8 GHz row under Power (dBm).</p>
+        </section>
+        <section id="access">
+          <h2>Choose what to share</h2>
+          <h3>Keep the file in the host</h3>
+          <p>The host sets the question and work limits in <code>jobs/cite.ts</code>. It removes the file from the binding before starting work. The agent can return the result with one call.</p>
+          <RecipeCode id="bound-agent" label="agent.js with a binding" code={bound} />
+          <h3>Let the agent read the file</h3>
+          <p>The host passes a Uint8Array and supplies <code>./image.js</code>. The agent can call the example job or import its functions to ask a different question.</p>
+          <RecipeCode id="direct-agent" label="agent.js with file access" code={direct} />
+          <p>The <a href={`${repo}/blob/main/examples/cloudflare-dynamic-worker/worker.ts`}>host</a> accepts up to 16 KiB of code and 12 MB of data. It caps replies at 1 MB including base64 pictures. The agent can repeat anything it sees. Check citations against the original file in trusted code. Keep the notes when an answer is unclear.</p>
+          <p>Run only trusted code in the local demo. Before serving requests, add authentication, rate limits and a limit on concurrent work. Enforce CPU limits outside the code that runs the job.</p>
+        </section>
+        <section id="build">
+          <h2>Build one module without a checkout</h2>
+          <p>In a project with <code>purejsimage</code> and <code>esbuild</code> installed, paste one command into a POSIX shell. Each command replaces <code>image.js</code>. Send its UTF-8 text to the host. The isolate needs no package manager.</p>
+          {Object.entries(modules).map(([name, source]) => (
+            <details open={name === 'cite'}>
+              <summary>{name}</summary>
+              <RecipeCode id={`build-${name}`} label={`Build ${name}`} code={bundle(source)} />
+            </details>
+          ))}
+          <p>The first four modules export <code>run(file)</code>. For <code>runCommand(args, files)</code>, give the agent a private file map with <code>stat</code>, <code>read</code>, <code>list</code> and <code>write</code>.</p>
+        </section>
+        <section id="globals">
+          <h2>Which APIs does the host need?</h2>
+          <p>The bare context fixes need a version after 0.31.0. These results cover the example inputs. Other file features can need more APIs.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Job</th><th>Globals beyond JavaScript</th></tr></thead>
+            <tbody>
+              <tr><td>JPEG thumbnail</td><td>None</td></tr>
+              <tr><td>PDF page to PNG</td><td>TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone</td></tr>
+              <tr><td>PDF citation with PNG</td><td>TextDecoder, CompressionStream</td></tr>
+              <tr><td>Deflate TIFF plane</td><td>Blob, DecompressionStream</td></tr>
+              <tr><td>PDF inspect, text and view to PNG</td><td>TextDecoder, TextEncoder, AbortController, AbortSignal, CompressionStream</td></tr>
+            </tbody>
+          </table></div>
+          <p>All four jobs matched Node byte for byte with a 128 MB limit on old JavaScript objects. Array buffers can live outside that limit. None needed timers. Only the JPEG finished on microtasks alone. Let the host process stream events for the other jobs.</p>
+        </section>
+        <section id="measure">
+          <h2>How much time does a binding save?</h2>
+          <p>These are median total times in milliseconds from seven runs in local workerd. Cold starts a new agent. Warm reuses it for the same private job. Never reuse an isolate across users.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Job</th><th>Cold in agent</th><th>Cold in host</th><th>Warm in agent</th><th>Warm in host</th></tr></thead>
+            <tbody>
+              <tr><td>JPEG to width 800</td><td>1211</td><td>1055</td><td>835</td><td>862</td></tr>
+              <tr><td>Page 1 to PNG</td><td>220</td><td>142</td><td>50</td><td>49</td></tr>
+              <tr><td>PDF citation</td><td>511</td><td>221</td><td>62</td><td>61</td></tr>
+              <tr><td>Second TIFF plane</td><td>156</td><td>134</td><td>90</td><td>85</td></tr>
+            </tbody>
+          </table></div>
+          <p>A binding saved 290 ms on a cold citation. It moved most memory use to the host. The <a href={`${repo}/blob/main/docs/isolates.md#local-measurements`}>full results</a> include ranges, CPU time and memory. We have not deployed this example.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

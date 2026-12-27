@@ -100,6 +100,13 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Migration',
+    title: 'Give an agent one file in a V8 isolate',
+    href: '/guides/isolates/',
+    keywords:
+      'cloudflare dynamic workers sandbox binding workerd esbuild module pdf cite jpeg tiff node vm',
+  },
+  {
+    topic: 'Migration',
     title: 'Draw a PDF page in a Cloudflare Worker',
     href: '/guides/cloudflare-pdf-page/',
     keywords:

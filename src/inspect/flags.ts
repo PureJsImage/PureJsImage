@@ -90,7 +90,7 @@ export function typedPath(
 ) {
   let text = message
   for (const arg of args) {
-    const name = URL.canParse(arg) ? new URL(arg).pathname : arg
+    const name = typeof URL === 'function' && URL.canParse(arg) ? new URL(arg).pathname : arg
     text = text.replaceAll(` ${quoted(basename(name))} --page `, () => ` ${quoted(arg)} --page `)
   }
   return text

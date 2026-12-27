@@ -1,5 +1,5 @@
 import { throwIfAborted } from './abort.ts'
-import { nextTurn } from './engine/turn.ts'
+import { clock, nextTurn } from './engine/turn.ts'
 
 /**
  * A clock for long loops. `if (turns.due) await turns.next()` lets a timer or a button cancel them.
@@ -7,20 +7,20 @@ import { nextTurn } from './engine/turn.ts'
  */
 export class Turns {
   readonly signal: AbortSignal | undefined
-  #end = performance.now() + 100
+  #end = clock.now() + 100
 
   constructor(signal: AbortSignal | undefined) {
     this.signal = signal
   }
 
   get due(): boolean {
-    return this.signal !== undefined && performance.now() > this.#end
+    return this.signal !== undefined && clock.now() > this.#end
   }
 
   async next(): Promise<void> {
     await nextTurn()
     throwIfAborted(this.signal)
-    this.#end = performance.now() + 100
+    this.#end = clock.now() + 100
   }
 }
 
