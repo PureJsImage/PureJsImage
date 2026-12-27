@@ -56,6 +56,14 @@ function through({ rgb, scale }: Colors, word: Word, sideways: boolean) {
       counts[tone] = (counts[tone] ?? 0) + 1
       if ((counts[tone] ?? 0) > (counts[ground] ?? 0)) ground = tone
     }
+  // On a short, crossed word the letters and stroke can cover most samples.
+  if (
+    ground < 5 &&
+    (counts[15] ?? 0) >= 15 &&
+    shade(0, -0.55 * h) >= 240 &&
+    shade(0, 0.55 * h) >= 240
+  )
+    ground = 15
   if (ground < 5 || (counts[ground] ?? 0) < 15) return false
   // When the sampling error approaches a pen width, blurred letters can
   // join across every gap. Require a strong stroke clear of both ends.
@@ -89,11 +97,24 @@ function through({ rgb, scale }: Colors, word: Word, sideways: boolean) {
       if (miss <= n * 0.04 && clear >= n * 0.18) return true
     }
   }
+  // A steep slash can leave the word at the top and bottom before it reaches the sides.
+  if (!blurred && w >= 0.7 * h && w < 2 * h) {
+    const end = 0.68 * h
+    for (let a = -0.65 * h; a <= 0.65 * h; a += step) {
+      if (!ink(a, -end)) continue
+      for (let b = -0.65 * h; b <= 0.65 * h; b += step) {
+        if (Math.abs(a + b) > 0.35 * h || Math.abs(a - b) < 0.5 * h || !ink(b, end)) continue
+        let i = 1
+        for (; i < 24; i++) if (!ink(a + ((b - a) * i) / 24, end * (i / 12 - 1))) break
+        if (i === 24) return true
+      }
+    }
+  }
   if (blurred || w < 1.1 * h) return false
   // A level line may stop at the edges of the type.
   for (let v = -0.19 * h; v <= 0.16 * h; v += step) {
     let i = 0
-    for (; i < n; i++) if (!ink(w * ((i + 0.5) / n - 0.5), v)) break
+    for (; i < n; i++) if (!ink((w - 0.08 * h) * ((i + 0.5) / n - 0.5), v)) break
     if (i === n && (ink(-reach, v) || ink(reach, v))) return true
   }
   // Each bit tracks a row a pen can reach from the previous column.
@@ -152,8 +173,9 @@ function diagonals(page: Colors, rules: Rules | undefined) {
       }
     }
   }
-  check(0, 0, width, height)
   const { across, down } = rules ?? rulesOf(grayOf(rgb), [], scale < 1 ? 24 : 5)
+  // A plot can span the page. A table has its own corners to check below.
+  if (across.length < 2 || down.length < 2) check(0, 0, width, height)
   // The top and left borders give the two spans. Bound the pairs on dense diagrams.
   let tries = 0
   for (const row of across) {

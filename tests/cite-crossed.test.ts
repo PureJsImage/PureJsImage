@@ -257,3 +257,8 @@ it('checks a picture over the letters and leaves a pattern behind them alone', a
   const clean = make(`q 40 0 0 20 90 50 cm /X Do Q ${text()}`, '\xee\xbb'.repeat(4))
   expect((await cite(clean, { find })).found).toBe('yes')
 })
+
+it('leaves a value alone when a chart line across the page misses it', async () => {
+  const answer = await cite(table(find, '0 0 m 800 120 l S'), names)
+  expect(answer.found).toBe('yes')
+})
