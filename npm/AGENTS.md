@@ -10,16 +10,17 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 
 | Task | Import | Guide |
 | --- | --- | --- |
-| Say what a file is | `inspect` from `purejsimage` | [docs/inspect.md](docs/inspect.md) |
-| View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [docs/inspect.md](docs/inspect.md) |
-| Look at a large picture, zoom | `openView` from `purejsimage` | [docs/view.md](docs/view.md) |
-| Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [docs/pdf-pages.md](docs/pdf-pages.md) |
-| Cite or recheck a value | `cite`, `openCitation` from `purejsimage/cite` | [docs/cite.md](docs/cite.md) |
-| Find a copy or crop in a picture, folder, PDF or PSD | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
-| What changed in folders, PDFs, pictures | `findChanges` from `purejsimage/changes` | [docs/compare.md](docs/compare.md) |
-| Resize or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |
-| Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [docs/convert.md](docs/convert.md) |
-| Count, measure and outline objects | `openImage` from `purejsimage` | [docs/blocks.md](docs/blocks.md) |
+| Say what a file is | `inspect` from `purejsimage` | [inspect](docs/inspect.md) |
+| View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [inspect](docs/inspect.md) |
+| Look at a large picture | `openView` from `purejsimage` | [view](docs/view.md) |
+| Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [pdf-pages](docs/pdf-pages.md) |
+| Cite or recheck a value | `cite`, `openCitation` from `purejsimage/cite` | [cite](docs/cite.md) |
+| One table of values from many files | `collectFolder` from `purejsimage/collect` | [evidence](docs/evidence.md) |
+| Find a copy or crop in pictures, PDF or PSD | `locate`, `findCopies` from `purejsimage` | [find-copies](docs/find-copies.md) |
+| What changed in folders, PDFs, pictures | `findChanges` from `purejsimage/changes` | [compare](docs/compare.md) |
+| Resize or change format | `convert` from `purejsimage` | [convert](docs/convert.md) |
+| Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [convert](docs/convert.md) |
+| Count and measure objects | `openImage` from `purejsimage` | [blocks](docs/blocks.md) |
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -38,16 +39,16 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-After `npx purejsimage` use `view FILE`, `text PDF`, `cite PDF --find TEXT`, `cite PDF --row NAME --heading NAME`, `convert FILE NEW.webp --width 480`,
+After `npx purejsimage` use `view FILE`, `text PDF`, `cite PDF --find TEXT` or `--row NAME --heading NAME`, `evidence FOLDER --job JOB.json --output NEW`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
-- Results asked together read the file once. `runMany` takes a folder.
+- Results asked together read a file once. `runMany` takes a folder.
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
-- `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
-  COG and NPY keep measured values.
-- `inspect` throws for a missing path. Check `notes` before using a value.
+- `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF
+  and NPY keep measured values.
+- Check `notes` before using a value.
 - `look()` shows every step. `CHECK` lines in `report` name likely mistakes.
 - Block regions and areas use full-resolution pixels at every level.
 
-[Index of blocks and options](docs/index.md).
+[All blocks and options](docs/index.md).
