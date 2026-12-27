@@ -222,7 +222,9 @@ export async function checkpoint(folder: string, names: readonly string[], optio
     return {
       path: `${basename(thumbs)}/${hash}.png`,
       reused: valid ? file.bytes : undefined,
-      publish: (data: Uint8Array) => file.publish(data, job),
+      // A cached PNG cannot tell us which rows the decoder had to replace.
+      publish: (data: Uint8Array, damaged: boolean) =>
+        file.publish(data, damaged ? 'damaged' : job),
     }
   }
   return {

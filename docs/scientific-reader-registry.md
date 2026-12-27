@@ -576,8 +576,8 @@ const science = createScientificLibrary({
 })
 ```
 
-SXM exposes each recorded channel and direction separately and preserves top-to-bottom file-row
-order with a negative Y coordinate step. IBW accepts numeric version-5 waves with two through four
+SXM exposes each recorded channel and direction separately, with the top line of the scan first and a
+negative Y coordinate step. See [where the first row lies](scientific-surface-formats.md#where-the-first-row-lies). IBW accepts numeric version-5 waves with two through four
 dimensions. Digital Surf accepts the bounded integer surface/profile subset and converts values to
 float64 with the declared scale and offset. X3P accepts one-layer ISO 5436-2 surface matrices through
 the shared bounded ZIP/ZIP64 layer. The exact exclusions are documented in

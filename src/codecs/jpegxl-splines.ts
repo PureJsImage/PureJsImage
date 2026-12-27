@@ -16,10 +16,8 @@ export interface JpegXlSplineColorCorrelation {
 const splineErf = (value: number): number => {
   const sign = value < 0 ? -1 : 1
   const x = Math.abs(value)
-  const t = 1 / (1 + 0.3275911 * x)
-  const polynomial =
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t
-  return sign * (1 - polynomial * Math.exp(-x * x))
+  // Abramowitz and Stegun 7.1.27. libjxl draws with this one too. A closer one gives other pixels.
+  return sign * (1 - 1 / (1 + x * (0.278393 + x * (0.230389 + x * (0.000972 + x * 0.078108)))) ** 4)
 }
 
 const continuousSplineIdct = (dct: readonly number[], position: number): number => {

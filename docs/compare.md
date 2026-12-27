@@ -40,9 +40,9 @@ The answer stays near 4,000 characters. `--all` lists everything.
 
 Files belong together when their names are equal. The ending can differ. The others are searched for in the whole old version.
 
-**`unclear` is no change and no proof of a copy.** It comes with a second photo of the same thing, a turn by a few degrees, very
-strong compression, a faint mark, an icon on a page, or a page whose words only one file stores as text. Files that cannot be
-read are in `failed`.
+**`unclear` means that a change is still possible. Check both pictures.** It comes with a second photo of the same thing, a turn by a
+few degrees, very strong compression, a faint mark, an icon on a page, or a page whose words only one file stores as text. Files that
+cannot be read are in `failed`.
 
 ## Two PDF files
 
@@ -60,7 +60,7 @@ read are in `failed`.
 - A page without stored words, such as a scan, is compared as a picture and gets the name `page 3`. A note lists these pages.
   `--words tesseract` [reads its words](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) too.
 
-Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Prove both sides:
+Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Cite each side with its page and its box from `words`:
 
 ```sh
 npx purejsimage cite manual-1.pdf --page 2 --region 439,565,27,19

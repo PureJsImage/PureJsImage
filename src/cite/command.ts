@@ -2,7 +2,7 @@ import { commandArguments, onceEach } from '../cli/arguments.ts'
 import type { CommandHost } from '../cli/host.ts'
 import { pictureFormat, writePicture } from '../cli/picture.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import { indexArgument, planeOptions, regionArgument } from '../inspect/flags.ts'
+import { indexArgument, planeOptions, regionArgument, toleranceArgument } from '../inspect/flags.ts'
 import { quoted } from '../inspect/pdf-hint.ts'
 import { citeWith } from './cite.ts'
 import { openFile, readAll } from './host.ts'
@@ -24,6 +24,7 @@ const shared = {
   fonts: string,
   words: string,
   'hidden-words': string,
+  'tolerant-decoding': string,
   limits: string,
   output: string,
   overwrite: { type: 'boolean' },
@@ -103,12 +104,14 @@ async function pictureOptions<File>(
 ): Promise<PictureOptions> {
   const { for: model } = values
   const [edge, tokens] = [values['max-edge'], values['max-tokens']]
+  const tolerance = values['tolerant-decoding']
   return {
     name,
     ...(model === undefined ? {} : { for: model }),
     ...(edge === undefined ? {} : { maxEdge: indexArgument(edge, '--max-edge') }),
     ...(tokens === undefined ? {} : { maxTokens: indexArgument(tokens, '--max-tokens') }),
     ...(values.output === undefined ? {} : { format: pictureFormat(values.output) }),
+    ...(tolerance === undefined ? {} : { tolerantDecoding: toleranceArgument(tolerance) }),
     ...(await host.fonts(values.fonts)),
     ...(await host.words(values.words, values['hidden-words'])),
   }
@@ -206,6 +209,7 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
       'Use purejsimage cite FILE --find TEXT, or purejsimage cite CITATION.json FILE.',
     )
   if (second !== undefined) {
+    if (values.output) host = await host.protect([values.output], [first, second, values.limits])
     const wrong = Object.keys(choosing).find((name) => given.has(name))
     if (wrong)
       throw invalidInput(
@@ -226,6 +230,13 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
       'Give --find TEXT to look for words in a PDF, --row NAME and --heading NAME for a value that you do not know, --region X,Y,WIDTH,HEIGHT for a part, or --point X,Y or --measure for a number.',
     )
   const name = host.nameOf(first)
+  const stem = stemOf(name, values)
+  const outputs = values.output ? [values.output] : [`${stem}.png`, `${stem}.jpg`]
+  const saved = values.output?.replace(/\.[a-z]+$/iu, '.json') ?? `${stem}.json`
+  host = await host.protect(
+    [...outputs, saved],
+    [first, values.limits, measure?.toLowerCase().endsWith('.json') ? measure : undefined],
+  )
   const {
     level: _level,
     reader: _reader,
@@ -260,14 +271,15 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
   }
   if (!picture) return result
   const ending = picture.mimeType === 'image/png' ? 'png' : 'jpg'
-  const output = values.output ?? `${stemOf(name, values)}.${ending}`
-  const saved = output.replace(/\.[a-z]+$/iu, '.json')
+  const output = values.output ?? `${stem}.${ending}`
   // The other places of a clear answer fit less well. An unclear one keeps all of them.
   const kept = found === 'yes' ? citations.slice(0, 1) : citations
   const json = `${JSON.stringify(kept.length === 1 ? kept[0] : kept, null, 2)}\n`
   const overwrite = values.overwrite === true
-  await writePicture(host, output, picture.bytes, overwrite, signal)
-  await writePicture(host, saved, new TextEncoder().encode(json), overwrite, signal)
+  await writePicture(host, output, picture.bytes, overwrite, signal, {
+    path: saved,
+    data: new TextEncoder().encode(json),
+  })
   return {
     ...result,
     places: kept.map((one) => placeOf(one, host.scanHint)),
@@ -278,6 +290,7 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
       `${host.program} cite ${quoted(saved)} ${quoted(first)}`,
       ...(values.words === undefined ? [] : [`--words ${quoted(values.words)}`]),
       ...(values['hidden-words'] === undefined ? [] : ['--hidden-words replace']),
+      ...(values['tolerant-decoding'] === undefined ? [] : ['--tolerant-decoding partial']),
     ].join(' '),
   }
 }

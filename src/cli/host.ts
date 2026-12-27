@@ -48,6 +48,11 @@ export interface CommandHost<File> {
     recipe: ConvertRecipe,
     options: ConvertOptions,
   ): Promise<ConvertFacts>
+  /** Check named inputs now and companions as the reader discovers them. */
+  protect(
+    outputs: readonly string[],
+    inputs: readonly (string | undefined)[],
+  ): Promise<CommandHost<File>>
   /** What is at this path already: nothing, a file with these bytes, or something else. */
   present(path: string, data?: Uint8Array): Promise<'nothing' | 'same' | 'other'>
   /** Write a new file. With `replace` there is one, and the caller has checked it. */

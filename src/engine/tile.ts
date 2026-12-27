@@ -13,6 +13,10 @@ export const arrays = {
   uint64: BigUint64Array,
 } as const satisfies Record<SampleType, new (length: number) => Samples>
 
+/** Samples that need `bigint`. */
+export const is64Bit = (data: Samples): data is BigInt64Array | BigUint64Array =>
+  data instanceof BigInt64Array || data instanceof BigUint64Array
+
 type Sized = Pick<EngineImage, 'type' | 'channels'>
 
 export const pixelBytes = ({ type, channels }: Sized) => arrays[type].BYTES_PER_ELEMENT * channels

@@ -1,5 +1,6 @@
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { type ImageError, invalidInput } from '../errors.ts'
+import { checkedTolerance } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { holdsPlanes, sampleFormatHint, sampleTypes } from '../programs/planes.ts'
@@ -10,6 +11,8 @@ import type {
   PictureFormat,
   Program,
 } from '../programs/types.ts'
+import type { ImageSink } from '../sink.ts'
+import type { EntrySink } from '../writers/entries.ts'
 
 export type ConvertFit = 'inside' | 'cover' | 'contain' | 'fill'
 
@@ -35,6 +38,8 @@ export interface ConvertRecipe extends OutputOptions {
   /** One value of a pixel that holds several, such as the real part of a complex number. */
   readonly component?: number
   readonly frame?: number
+  /** `partial` shows the readable part of a damaged JPEG. `false` also refuses what is repaired. */
+  readonly tolerantDecoding?: boolean | 'partial' | undefined
   /** Upright, full-resolution pixels. */
   readonly region?: Readonly<CropOptions>
   /** The largest output size. Nothing is enlarged. */
@@ -195,6 +200,7 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
   },
   component: (value) => wholeNumber('component', value, 0),
   frame: (value) => wholeNumber('frame', value, 0),
+  tolerantDecoding: checkedTolerance,
   region(value) {
     if (!isObject(value) || Object.keys(value).sort().join() !== 'height,width,x,y')
       throw invalidInput('Set "region" to { "x", "y", "width", "height" } in upright pixels.')
@@ -342,6 +348,7 @@ const openFields = [
   'stored',
   'channel',
   'frame',
+  'tolerantDecoding',
   'region',
 ] as const
 const outputFields = [
@@ -399,4 +406,11 @@ export function toProgram(
     ],
     outputs: { [outputName]: output },
   }
+}
+
+/** A picture is one file. */
+export function fileSink(sink: ImageSink | EntrySink | undefined): ImageSink | undefined {
+  if (sink && 'put' in sink)
+    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
+  return sink
 }

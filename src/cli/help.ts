@@ -1,4 +1,5 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { commandName } from '../collect/name.ts'
 import { invalidInput } from '../errors.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import { nearest } from './arguments.ts'
@@ -8,7 +9,7 @@ const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
-  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--limits FILE]'
+  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--tolerant-decoding partial] [--limits FILE]'
 const programFlags = `[--input NAME=FILE] ${selectionFlags}`
 
 interface Usage {
@@ -43,7 +44,7 @@ const usage = {
   view: {
     line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
     commands: [
-      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--tolerant-decoding partial] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage view plan.tif',
@@ -72,20 +73,20 @@ const usage = {
     commands: [
       'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--words tesseract] [--hidden-words replace] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
       'cite FILE|URL --row NAME --heading NAME [--near TEXT] [--page N], with the other options of --find',
-      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
+      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--tolerant-decoding partial] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
       'cite FILE|URL --point X,Y | --measure mean|minimum|maximum [--region X,Y,W,H] [--dataset N] [--at AXIS=N] [--component N]',
       'cite FILE|URL --measure REQUEST.json [--point X,Y] | --measure PROGRAM.json [--object LABEL --column NAME]',
-      'cite CITATION.json FILE|URL [--words tesseract] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite CITATION.json FILE|URL, with the options above that do not say where to look',
     ],
     examples: [
-      "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
-      "purejsimage cite report.pdf --row 'Fan A' --heading 'Output power'",
+      'purejsimage cite report.pdf --find 0.38 --max-tokens 400',
+      "purejsimage cite report.pdf --row 30 --heading 'Bits per pixel'",
       'purejsimage cite photo.jpg --region 100,200,300,150',
       'purejsimage cite map.wdf --at shift=27 --point 37,28',
-      'purejsimage cite report-cite-23.4.json report.pdf',
+      'purejsimage cite report-cite-0.38-t400.json report.pdf',
     ],
     result:
-      'Print found: yes, unclear or no, a reason, and each place with its page, row and headings. Write a small picture of it and a JSON file that finds it again. Look at the picture: the value can be wrong for your question. --row and --heading ask for a value that you do not know. Repeat one for a group and its row, or for two headings. With unclear, the reason names words for --near. A scan has no stored words: use view and --region. Or --words tesseract reads it, and can misread a number. With a citation, print same: yes, unclear or no. Exit code 2 means unclear, and 1 means no or an error. Errors print nothing on stdout. With no, only --output writes a picture.',
+      'A search exits 0 even for no or unclear. Read found, reason and the places with their page, row and headings. Check the picture before using a value. Save the JSON citation to check it again. Use --row and --heading for an unknown value. Repeat one for a group and its row, or for two headings. For unclear, try --near. For scans use view and --region. Or use --words tesseract and check the digits. With CITATION.json, read same. Exit 0 means yes, 2 unclear and 1 no or an error. Errors leave stdout empty. For same no, only --output writes a picture.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -103,7 +104,7 @@ const usage = {
   convert: {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
-      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--tolerant-decoding partial] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
@@ -131,6 +132,19 @@ const usage = {
     result:
       'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
+  },
+  [commandName]: {
+    line: `${commandName} FOLDER --job JOB.json: one table of values from many files, each with a citation`,
+    commands: [
+      `${commandName} FOLDER|FILE... --job JOB.json --output RESULT [--max-seconds N] [--fonts DIR|none] [--limits FILE]`,
+      `${commandName} RESULT [FOLDER] --check`,
+    ],
+    examples: [
+      `purejsimage ${commandName} reports --job power.json --output result`,
+      `purejsimage ${commandName} result --check`,
+    ],
+    result:
+      'JOB.json names each value and asks for it with the words of cite, such as {"values":{"power":{"row":"Output power","heading":"Measured","unit":"W","max":"limit"},"limit":{"row":"Output power","heading":"Limit","unit":"W"}}}. "ask" takes a list of questions for reports that use other names, and the first one with a certain answer counts. "each" gives a line for every row of a table: set it to the heading over the names of the rows. "unit" converts prefixes, and "min" and "max" take a number or the name of another value. RESULT gets table.csv, report.html, and a citation and a picture for each value. The state of a line is yes, look (found, with a note), unclear, no or failed. A limit is compared only when both numbers are yes. A person must look at look, unclear and failed, and these come first in the report. Run the same command again after a stop, and finished files are not read again. --check opens every citation again. Exit code 2 means that something needs a person. Exit code 1 means that a value is missing or a citation is wrong, or an error.',
   },
   copies: {
     line: 'copies FOLDER: group copies, or find every place of one picture',

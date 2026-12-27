@@ -388,7 +388,7 @@ describe('classic NetCDF CF geo reader', () => {
         { name: 'other', type: 'int', dimensions: ['time', 'station'], values: [0, 1, 2, 3] },
       ],
     })
-    expect(doc.pixelSpace?.datasets.map((d) => d.id)).toEqual(['temperature'])
+    expect(doc.pixelSpace?.datasets.map((d) => d.id)).toEqual(['temperature', 'other'])
     const ds = await doc.pixelSpace?.openDataset('temperature')
     if (!ds) throw Error('Missing 5D dataset')
     expect(ds.descriptor.axes.map((a) => a.id)).toEqual(dimensions)
@@ -412,7 +412,7 @@ describe('classic NetCDF CF geo reader', () => {
     expect(output).toEqual([3, 19, 11, 27])
   })
 
-  it('does not infer index axes from incomplete or ambiguous coordinates', async () => {
+  it('reads a plane by index when its coordinates are incomplete or ambiguous', async () => {
     const dims = [
       { name: 'x', length: 2 },
       { name: 'y', length: 2 },
@@ -423,27 +423,120 @@ describe('classic NetCDF CF geo reader', () => {
       dimensions: ['y', 'x'],
       values: [0, 1, 2, 3],
     } as const
-    await expect(
-      openFixture({
-        version: 1,
-        dimensions: dims,
-        variables: [plane, { name: 'x', type: 'int', dimensions: ['x'], values: [1, 2] }],
-      }),
-    ).rejects.toThrow('no CF raster')
-    await expect(
-      openFixture({
-        version: 1,
-        dimensions: dims,
-        variables: [{ ...plane, attributes: [text('coordinates', 'missing')] }],
-      }),
-    ).rejects.toThrow('no CF raster')
-    await expect(
-      openFixture({
-        version: 1,
-        dimensions: dims,
-        variables: [{ ...plane, dimensions: ['x', 'x', 'y'], values: [0, 1, 2, 3, 4, 5, 6, 7] }],
-      }),
-    ).rejects.toThrow('no CF raster')
+    const axesOf = async (variables: FixtureNetCdfOptions['variables']) => {
+      const document = await openFixture({ version: 1, dimensions: dims, variables })
+      expect(document.datasets).toEqual([])
+      // No axis is taken for the horizontal one of the plane.
+      expect(document.pixelSpace?.datasets[0]?.descriptor.capabilities.planeReads).toEqual({
+        kind: 'any-axis-pair',
+      })
+      return document.pixelSpace?.datasets.map(({ id, descriptor }) => [
+        id,
+        ...descriptor.axes.map((axis) => `${axis.id} ${axis.coordinates.type}`),
+      ])
+    }
+    expect(
+      await axesOf([plane, { name: 'x', type: 'int', dimensions: ['x'], values: [1, 2] }]),
+    ).toEqual([['plane', 'y index', 'x lookup']])
+    expect(await axesOf([{ ...plane, attributes: [text('coordinates', 'missing')] }])).toEqual([
+      ['plane', 'y index', 'x index'],
+    ])
+    expect(
+      await axesOf([{ ...plane, dimensions: ['x', 'x', 'y'], values: [0, 1, 2, 3, 4, 5, 6, 7] }]),
+    ).toEqual([['plane', 'x#0 index', 'x#1 index', 'y index']])
+  })
+
+  // The names and dimensions of a file of the WRF weather model.
+  it('lists every numeric variable of a file without a grid and reads any plane or line', async () => {
+    const count = (length: number, first = 0) => Array.from({ length }, (_, i) => first + i)
+    const field = {
+      dimensions: ['Time', 'south_north', 'west_east'],
+      type: 'float',
+    } as const
+    const doc = await openFixture({
+      version: 1,
+      numRecords: 2,
+      dimensions: [
+        { name: 'Time', length: 0, unlimited: true },
+        { name: 'south_north', length: 2 },
+        { name: 'west_east', length: 3 },
+        { name: 'n', length: 2 },
+        { name: 'level', length: 3 },
+      ],
+      variables: [
+        { ...field, name: 'XLAT', attributes: [text('units', 'degree_north')], values: count(12) },
+        { ...field, name: 'XLONG', attributes: [text('units', 'degree_east')], values: count(12) },
+        {
+          ...field,
+          name: 'T2',
+          attributes: [text('coordinates', 'XLONG XLAT XTIME'), text('units', 'K')],
+          values: count(12, 280),
+        },
+        { name: 'XTIME', dimensions: ['Time'], type: 'short', values: [0, 60] },
+        { name: 'cov', dimensions: ['n', 'n'], type: 'double', values: [1, 2, 3, 4] },
+        { name: 'level', dimensions: ['level'], type: 'float', values: [900, 850, 500] },
+        { name: 'profile', dimensions: ['level'], type: 'byte', values: [7, -8, 9] },
+        { name: 'crs', dimensions: [], type: 'int', values: [0] },
+      ],
+    })
+    // The levels are the coordinates of `profile`. `crs` is a single value.
+    expect(doc.pixelSpace?.datasets.map(({ id }) => id)).toEqual([
+      'XLAT',
+      'XLONG',
+      'T2',
+      'cov',
+      'XTIME',
+      'profile',
+    ])
+    const samples = async (
+      id: string,
+      axes: readonly string[],
+      fixed: Readonly<Record<string, number>> = {},
+      [start, length]: readonly [number, number] = [0, 2],
+    ) => {
+      const dataset = await doc.pixelSpace?.openDataset(id)
+      const [across, down] = axes
+      const fixedIndices = Object.entries(fixed).map(([axisId, index]) => ({ axisId, index }))
+      if (!dataset?.readSeries || !across) throw new Error('No dataset')
+      const blocks = down
+        ? dataset.readPlane({
+            displayAxes: [across, down],
+            fixedIndices,
+            x: start,
+            y: 0,
+            width: length,
+            height: 2,
+          })
+        : dataset.readSeries({ axisId: across, fixedIndices, start, length })
+      const values: number[] = []
+      for await (const { data, format } of blocks) {
+        const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+        const read = {
+          float32: [4, (o: number) => view.getFloat32(o)],
+          float64: [8, (o: number) => view.getFloat64(o)],
+          int16: [2, (o: number) => view.getInt16(o)],
+          int8: [1, (o: number) => view.getInt8(o)],
+        } as const
+        const { sampleType } = format
+        if (!(sampleType in read)) throw new Error(sampleType)
+        const [size, at] = read[sampleType as keyof typeof read]
+        for (let offset = 0; offset < data.length; offset += size) values.push(at(offset))
+      }
+      return values
+    }
+    expect(await samples('T2', ['west_east', 'south_north'], { Time: 1 }, [1, 2])).toEqual([
+      287, 288, 290, 291,
+    ])
+    expect(await samples('T2', ['south_north', 'west_east'], { Time: 1 })).toEqual([
+      286, 289, 287, 290,
+    ])
+    expect(await samples('T2', ['Time', 'west_east'], { south_north: 1 })).toEqual([
+      283, 289, 284, 290,
+    ])
+    expect(await samples('T2', ['Time'], { south_north: 1, west_east: 2 })).toEqual([285, 291])
+    expect(await samples('cov', ['n#0', 'n#1'])).toEqual([1, 3, 2, 4])
+    expect(await samples('XTIME', ['Time'])).toEqual([0, 60])
+    expect(await samples('profile', ['level'], {}, [1, 2])).toEqual([-8, 9])
   })
 
   it('reports irregular rectilinear coordinates without fitting an affine', async () => {
@@ -683,6 +776,26 @@ describe('classic NetCDF bounded container access', () => {
         Number,
       ),
     ).toEqual([7, 8, 9])
+  })
+
+  it('accepts the unpadded size that SciPy gives for a single record variable', async () => {
+    const { header, bytes } = createNetCdfClassicFixture({
+      version: 1,
+      numRecords: 2,
+      dimensions: [
+        { name: 't', length: 0, unlimited: true },
+        { name: 's', length: 3 },
+      ],
+      variables: [{ name: 'v', dimensions: ['t', 's'], type: 'short', values: [1, 2, 3, 4, 5, 6] }],
+    })
+    if (!bytes) throw new Error('The fixture has no bytes')
+    const size = new DataView(bytes.buffer, bytes.byteOffset + header.length - 8, 4)
+    expect(size.getUint32(0)).toBe(8)
+    size.setUint32(0, 6)
+    const file = await openNetCdfClassic(new MemorySource(bytes))
+    expect(file.recordStride).toBe(6)
+    size.setUint32(0, 7)
+    await expect(openNetCdfClassic(new MemorySource(bytes))).rejects.toThrow('disagree')
   })
 
   it('uses CDF-2 64-bit offsets above four GiB', async () => {

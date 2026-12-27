@@ -5,7 +5,7 @@ import type { WrittenImage } from '../programs/writer.ts'
 import { wktAuthority } from '../wkt.ts'
 import { isGeographicEpsg } from './epsg-geographic.ts'
 import { type Field, textField } from './tiff-file.ts'
-import { isMap } from './units.ts'
+import { isMap, pixelScale } from './units.ts'
 
 // GDAL reads at most 2,400 characters of this key.
 const longestText = 2300
@@ -15,7 +15,21 @@ export function geoFields(image: WrittenImage): {
   readonly fields: readonly Field[]
   readonly changes: readonly Change[]
 } {
-  if (!isMap(image)) return { fields: [], changes: [] }
+  if (!isMap(image)) {
+    const scale = pixelScale(image)
+    const changes: Change[] = []
+    if (scale && (scale.startX || scale.startY))
+      changes.push({
+        code: 'POSITION_DROPPED',
+        message: `TIFF leaves out the first pixel position, ${scale.startX}, ${scale.startY} ${scale.unit}.`,
+      })
+    if (scale && (scale.x < 0 || scale.y < 0))
+      changes.push({
+        code: 'POSITION_DROPPED',
+        message: `TIFF stores positive pixel sizes. The steps in the source are ${scale.x}, ${scale.y} ${scale.unit}.`,
+      })
+    return { fields: [], changes }
+  }
   const { x, y, stepX, stepY } = image.place
   if (![x, y, stepX, stepY].every(Number.isFinite) || stepX === 0 || stepY === 0)
     throw invalidInput('The position and the pixel size of a map must be finite numbers')

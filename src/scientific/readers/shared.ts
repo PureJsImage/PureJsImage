@@ -116,3 +116,12 @@ export const singleDatasetDocument = async (
 }
 
 export { arrayDocument } from '../reader.ts'
+
+/** Say which arrays of the file are not listed. */
+export const leftOutNote = (leftOut: readonly string[]) => {
+  const more = leftOut.length - 8
+  const named = leftOut.slice(0, 8).map((item) => item.slice(0, 200))
+  return leftOut.length
+    ? `Not listed: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
+    : ''
+}

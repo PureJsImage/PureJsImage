@@ -29,6 +29,8 @@ export interface GeoRasterDocument {
   readonly datasets: readonly GeoRasterDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<GeoRasterDataset>
   close?(): void | Promise<void>
+  /** @internal What a report says about the arrays. */
+  readonly note?: string
 }
 
 /** A format adapter over the existing lazy scientific dataset lifecycle and bounded tile engine. */

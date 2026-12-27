@@ -1,5 +1,7 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { Scan, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { SampleSum } from '../../sample-sum.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { meanOf, type Reading, Reference, readWindow, scratch } from '../shared/window.ts'
@@ -44,6 +46,7 @@ export function summarize(reading: Reading): Scan<Summary> {
   let maximum = Number.NEGATIVE_INFINITY
   let atMaximum = 0
   const origin = new Reference()
+  const exact = new SampleSum()
   let sum = 0
   let squares = 0
   let scale = 1
@@ -59,30 +62,48 @@ export function summarize(reading: Reading): Scan<Summary> {
         tile.channels === 1 &&
         tile.stride === tile.width &&
         data.length === tile.width * tile.height &&
-        !(data instanceof BigUint64Array || data instanceof BigInt64Array)
+        !is64Bit(data)
           ? data
           : readWindow(tile, tile, reading, 0, 0, buffer, integer ? base : 0).samples
       count += samples.length
-      // Use one origin and keep both sums across tile boundaries.
+      // Keep the shifted sum for variance. Subtracting the origin can erase a small sample from the mean.
       let total = sum
       let squared = squares
       let low = minimum
       let high = maximum
       let hits = atMaximum
       let n = present
-      for (let i = 0; i < samples.length; i++) {
-        const value = samples[i] ?? 0
-        if (!Number.isFinite(value)) continue
-        n++
-        const delta = value - shift
-        total += delta
-        squared += delta * delta
-        if (value < low) low = value
-        if (value > high) {
-          high = value
-          hits = 0
+      // The sum of 4096 whole numbers fits in 53 bits. A float32 has 24 bits, so the same is true
+      // for samples within 16 binary orders of magnitude.
+      for (let start = 0; start < samples.length; start += 4096) {
+        const end = Math.min(samples.length, start + 4096)
+        let raw = 0
+        let smallest = Infinity
+        for (let i = start; i < end; i++) {
+          const value = Number(samples[i])
+          if (!Number.isFinite(value)) continue
+          n++
+          const delta = value - shift
+          total += delta
+          raw += value
+          if (value && Math.abs(value) < smallest) smallest = Math.abs(value)
+          squared += delta * delta
+          if (value < low) low = value
+          if (value >= high) {
+            hits = value === high ? hits + 1 : 1
+            high = value
+          }
         }
-        if (value === high) hits++
+
+        if (integer) continue
+        const wide =
+          data instanceof Float32Array && Math.max(-low, high) * (end - start) > smallest * 2 ** 28
+        if (wide || data instanceof Float64Array)
+          for (let i = start; i < end; i++) {
+            const value = samples[i] ?? 0
+            if (Number.isFinite(value)) exact.add(value)
+          }
+        else exact.add(raw)
       }
       if (n === present) return
       minimum = low
@@ -121,7 +142,11 @@ export function summarize(reading: Reading): Scan<Summary> {
           ? origin.restore(maximum)
           : maximum
         : Number.NaN,
-      mean: present ? meanOf(origin.value ?? 0, sum, present) : Number.NaN,
+      mean: present
+        ? typeof origin.value === 'bigint'
+          ? meanOf(origin.value, sum, present)
+          : exact.mean(present)
+        : Number.NaN,
       populationStandardDeviation:
         present && Number.isFinite(sum)
           ? scale * Math.sqrt(Math.max(0, squares / present - (sum / present / scale) ** 2))
@@ -159,7 +184,7 @@ function statisticsTable(
 
 /** Measure one component. The image goes on to the next step. */
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
-  const { step, image, channel, missing, component } = measured(input, values, context)
+  const { step, image, channel, missing, component, range } = measured(input, values, context)
   const { layout } = input
   const area = wholeArea(image)
   const key = stepKey(input, context, values)
@@ -182,7 +207,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   )
   const found = derived(context, `${key}:clipped`, [scanned], ([made]) => {
     const { max, atMaximum, finiteCount } = given(made, Scanned).summary
-    return new Finding('', clippedAdvice(max, atMaximum, finiteCount))
+    return new Finding('', clippedAdvice(max, atMaximum, finiteCount, image.type, range?.[1]))
   })
   const notes = [...step.notes, ...digitsNote(image, context)]
   return { ...input, table, found, notes, ...(step.advice ? { advice: step.advice } : {}) }

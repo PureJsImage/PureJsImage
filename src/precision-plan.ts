@@ -1,3 +1,4 @@
+import { formatColorSemantics } from './canvas-color.ts'
 import type { ImageCodec, ImageDecoder } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, isConvertiblePixelFormat } from './convert.ts'
@@ -19,7 +20,7 @@ import {
   type PixelFormat,
   pixelStorage,
 } from './pixel.ts'
-import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
+import { createResizeTransform } from './resize.ts'
 
 export type PrecisionPlanMemoryClass = 'streaming-rows' | 'temporary-storage' | 'full-frame'
 export type PrecisionPlanStageReason =
@@ -227,7 +228,7 @@ export const describePrecisionExecution = (options: {
       width = dimensions.width
       height = dimensions.height
       format = dimensions.pixelFormat
-      semantics = resizedPixelColorSemantics(semantics, format)
+      semantics = formatColorSemantics(semantics, format)
     } else if (type === 'rotate') {
       const dimensions = rotationDimensions(width, height, operation.degrees)
       width = dimensions.width

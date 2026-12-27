@@ -16,6 +16,7 @@ export interface SeenPart {
   readonly range: Citation['range']
   readonly picture: CitedPicture
   readonly overviewTokens: number
+  readonly warning?: string | undefined
   readonly notes: readonly string[]
   /** Set when the reader used more files than the one with the SHA-256. */
   readonly more: string | undefined
@@ -41,6 +42,9 @@ export async function lookAt(
     host,
     {
       ...choice,
+      ...(options.tolerantDecoding === undefined
+        ? {}
+        : { tolerantDecoding: options.tolerantDecoding }),
       ...(name === undefined ? {} : { name }),
       ...(model === undefined ? {} : { for: model }),
       ...(maxEdge === undefined ? {} : { maxEdge }),
@@ -84,8 +88,9 @@ export async function lookAt(
       range: viewer.range,
       more,
       overviewTokens: overview({ width, height }, options),
+      warning: viewer.warnings[0],
       notes: [
-        ...viewer.notes,
+        ...viewer.notesAt(part),
         ...(more === undefined ? [] : [more]),
         ...(small ? [] : ['This part is too large for a check of its pixels.']),
       ],

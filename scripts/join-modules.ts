@@ -59,6 +59,31 @@ async function joinModules(main: string, parts: string[]) {
     ],
   })
   for (const [path, contents] of forwards) await writeFile(path, contents)
+  await checkOrder(file)
+}
+
+/** A file outside that needs a joined one would run first, and find its values undefined. */
+async function checkOrder(file: string) {
+  const { metafile } = await build({
+    entryPoints: [file],
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    platform: 'node',
+    outdir: 'unused',
+    metafile: true,
+    write: false,
+  })
+  const needed = (from: string) =>
+    (metafile.inputs[from]?.imports ?? []).flatMap(({ kind, path, external }) =>
+      kind === 'import-statement' && !external ? [path] : [],
+    )
+  const outside = new Set(needed(file))
+  for (const from of outside)
+    for (const path of needed(from)) {
+      if (path === file) throw new Error(`${from} needs a part of ${file}. Join it too.`)
+      outside.add(path)
+    }
 }
 
 // Keep the host import in open-node and open-browser. Putting it here makes Vite emit
@@ -67,6 +92,7 @@ await joinModules('blocks/entry', [
   'blocks/chain',
   'blocks/*/block',
   'blocks/block',
+  'blocks/catalog',
   'blocks/check',
   'blocks/choice',
   'blocks/definitions',
@@ -80,3 +106,4 @@ await joinModules('blocks/entry', [
 ])
 await joinModules('image-core', ['raw-input'])
 await joinModules('image', ['node-image'])
+await joinModules('inspect/inspect', ['inspect/error'])

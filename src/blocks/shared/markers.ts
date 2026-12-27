@@ -1,3 +1,4 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { Samples } from '../../engine/types.ts'
 import type { Markers } from './window.ts'
 
@@ -71,7 +72,7 @@ export function presentColor(data: Samples, at: number, markers: readonly Marker
     g?.includes(data[at + 1] ?? 0) &&
     b?.includes(data[at + 2] ?? 0)
   ) {
-    if (data instanceof BigInt64Array || data instanceof BigUint64Array) {
+    if (is64Bit(data)) {
       const value = data[at] ?? 0n
       data[at] = presentWide(data, value, value, 1n, r)
     } else data[at] = present(data, Number(data[at]), red, r)

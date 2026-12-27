@@ -1,4 +1,5 @@
 import * as blocksChoice from '../blocks/choice.ts'
+import * as blocksColorNotes from '../blocks/color-notes.ts'
 import * as blocksColorPlanes from '../blocks/color-planes.ts'
 import * as blocksDescribed from '../blocks/described.ts'
 import * as blocksEveryPlane from '../blocks/every-plane.ts'
@@ -32,6 +33,7 @@ import * as sourcesHttpRange from '../sources/http-range.ts'
 /** What `createOpenView` loads when it needs it. An app in one file has nowhere to load it from. */
 export const viewParts: readonly object[] = [
   blocksChoice,
+  blocksColorNotes,
   blocksColorPlanes,
   blocksDescribed,
   blocksEveryPlane,

@@ -295,7 +295,8 @@ describe('commands for programs', () => {
 
   it('lists the commands in short lines, and the flags of one command', () => {
     const { commands } = commandList()
-    const first = 'inspect view text cite look convert run copies locate compare blocks'.split(' ')
+    const first =
+      'inspect view text cite look convert run evidence copies locate compare blocks'.split(' ')
     expect(commands.slice(0, first.length).map((line) => line.split(' ')[0])).toEqual(first)
     for (const line of commands) expect(line.length).toBeLessThan(90)
     expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)
@@ -425,4 +426,30 @@ describe('compare command', () => {
       'Duplicate --channel',
     )
   })
+})
+
+it('rejects an output that names the program or job before reading malformed JSON', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'job-'))
+  try {
+    const job = join(folder, 'broken.json')
+    await writeFile(job, '{')
+    await expect(runCommand([job, 'missing.png', '--out', `table=${job}`], signal)).rejects.toThrow(
+      /broken.json.*exists already/,
+    )
+    const args = [
+      'run',
+      '--reader',
+      'wdf',
+      '--input',
+      'missing.wdf',
+      '--plan',
+      job,
+      '--output',
+      job,
+    ]
+    const { command } = await import('../src/analysis/measurements/command.ts')
+    await expect(command(args, signal)).rejects.toThrow(/broken.json.*--output/)
+  } finally {
+    await rm(folder, { recursive: true })
+  }
 })

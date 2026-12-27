@@ -11,6 +11,7 @@ import {
 } from '../src/cite/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { sheet } from './helpers/cite.ts'
+import { npyFile } from './helpers/engine-job.ts'
 
 const only = ({ citations }: CiteAnswer): Citation => {
   const [citation, ...others] = citations
@@ -501,4 +502,64 @@ describe('the number of words in a PDF', () => {
     // A name gets no number and no note.
     expect(await cellOf('RS-485', 'Bus')).toBeUndefined()
   })
+})
+
+it('cites 64-bit extrema as exact integers and warns about rounding the mean', async () => {
+  const low = 2n ** 53n + 1n
+  const file = npyFile(2, BigUint64Array.of(low, low + 2n, low + 4n, low + 6n))
+  for (const measure of ['minimum', 'maximum', 'mean'] as const) {
+    const saved = only(await cite(file, { measure, maxTokens: 64 }))
+    const checked = await openCitation(JSON.stringify(saved), { file, maxTokens: 64 })
+    if (measure === 'mean') {
+      expect(saved.notes.join(' ')).toContain('float64')
+      expect(checked.notes.join(' ')).toContain('float64')
+    } else {
+      expect(saved.value?.value).toBe(String(measure === 'minimum' ? low : low + 6n))
+      expect(checked.value).toEqual(saved.value)
+    }
+    expect(checked.same).toBe('yes')
+  }
+})
+
+it('keeps small contributions when large samples cancel', async () => {
+  for (const values of [
+    [1e16, -1e16, 3, 1],
+    [1e16, 1, -1e16, 3],
+    [1, -1e16, 3, 1e16],
+  ]) {
+    const file = npyFile(4, Float64Array.from(values))
+    const saved = only(await cite(file, { measure: 'mean', maxTokens: 64 }))
+    expect(saved.value?.value).toBe(1)
+    expect((await openCitation(saved, { file, maxTokens: 64 })).same).toBe('yes')
+  }
+})
+
+it('uses the same scale and offset for points and one-pixel statistics', async () => {
+  const point = { x: 23, y: 11 }
+  const region = { ...point, width: 1, height: 1 }
+  const sample = only(await cite(packed, { point })).value
+  expect(sample?.value).toBe(290.005)
+  for (const measure of ['mean', 'minimum', 'maximum'] as const) {
+    const saved = only(await cite(packed, { measure, region }))
+    expect(saved.value?.value).toBe(sample?.value)
+    expect((await openCitation(saved, { file: packed })).same).toBe('yes')
+  }
+})
+
+it('names unchecked fields in a saved program', async () => {
+  const file = npyFile(2, Uint8Array.of(1, 2, 3, 4))
+  const measure = { version: 1, steps: [{ threshold: { above: 2 } }, { objects: {} }] } as const
+  const saved = only(await cite(file, { measure, maxTokens: 64 }))
+  if (saved.value?.kind !== 'table') throw Error('No table')
+  const program = { ...saved.value.program, formula: 'mean' }
+  const changed = { ...saved, value: { ...saved.value, program } }
+  const checked = await openCitation(JSON.stringify(changed), { file, maxTokens: 64 })
+  expect(checked.reason).toContain('formula')
+  expect(checked.checks.value).toBe(false)
+})
+
+it('prints all the digits needed to recover the cited number', async () => {
+  const file = npyFile(2, Float64Array.of(1000000.01, 1000000.02))
+  const result = await cite(file, { point: { x: 0, y: 0 }, maxTokens: 64 })
+  expect(result.reason).toBe('The sample at this pixel is 1000000.01.')
 })

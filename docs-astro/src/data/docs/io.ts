@@ -91,10 +91,10 @@ console.log(images.formats().join(', '))`,
       },
       {
         name: 'options.tolerantDecoding',
-        type: 'boolean',
+        type: "boolean | 'partial'",
         default: 'true',
         description:
-          'Set to false to require the exact restart marker sequence in a baseline JPEG.',
+          "By default, misplaced restart markers of a JPEG are repaired and other damage is an error. Set to 'partial' to get the rows of a damaged JPEG that can be read. The rest is gray, and `image.damage` has the number of whole rows and a message after decoding. Set to false to refuse any damage.",
       },
       {
         name: 'options.alphaChannel',

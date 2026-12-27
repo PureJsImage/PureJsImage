@@ -2,7 +2,8 @@ import { throwIfAborted } from '../abort.ts'
 import { limitExceeded } from '../errors.ts'
 import type { SessionMeter } from '../inspect/source.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { type RasterBlock, rasterSampleBytes } from '../raster.ts'
+import type { RasterBlock } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import type {
   NormalizedScientificPlaneReadRequest,
   ScientificDataset,

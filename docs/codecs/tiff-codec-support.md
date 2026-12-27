@@ -75,7 +75,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Deterministic display conversion using `SMinSampleValue` / `SMaxSampleValue` or documented full-type defaults without an 8-/16-bit raw intermediate
 - [x] SGILog luminance reconstructed in native `yf32` CIE Y blocks with deterministic gamma-2 display conversion
 - [x] SGILog24 and SGILog32 color reconstructed in native `xyzf32` CIE XYZ blocks with CCIR 709 display conversion
-- [x] TIFF 6 8-bit CIELab L* and L*a*b* display conversion from D65 to sRGB with unassociated alpha
+- [x] TIFF 6 8-bit CIELab L* and L*a*b* display conversion to sRGB from the WhitePoint tag, or D50 without it, with unassociated alpha
 - [x] Embedded CMYK lut16 A2B0 ICC-profile conversion with profile precedence over numeric CMYK display
 
 ### Compression and prediction
@@ -93,7 +93,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Native scientific raster for JPEG-in-TIFF three-band YCbCr-converted RGB and four-band photometric RGB ExtraSamples=0, including JPEGTables, edge tiles, SubIFD overviews, region reads, and explicit unsupported photometric/planar errors
 - [x] Old-style JPEG (`Compression=6`) complete interchange streams, multi-strip scans, omitted `RowsPerStrip`, and baseline Q/DC/AC table reconstruction
 - [x] Aperio JPEG 2000 (`Compression=33003` YCbCr and `33005` MCT) tiles through the reusable codestream decoder
-- [x] WebP-in-TIFF (`Compression=50001`) through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition
+- [x] WebP-in-TIFF (`Compression=50001`) for pictures and stored samples in `openImage`, `inspect` and `convert`, and elsewhere through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition
 - [x] SGILog (`Compression=34676`) and SGILog24 (`Compression=34677`) with bounded row RLE and exact segment sizing
 - [x] Zstandard (`Compression=50000`) through the reusable first-party bounded decompressor
 - [x] Bounded LERC2 (`Compression=34887`) alone or wrapped in Deflate or Zstandard, including single-component v4 typed ranges
@@ -112,7 +112,7 @@ The generated `docs/tiff-cog-compatibility.md` matrix records every audited comp
 
 ### Remaining priorities
 
-TIFF 6 CIELab converts the format's D65-referenced L*, a*, and b* samples directly to sRGB with explicit clipping and round-to-nearest output. CMYK lut16 A2B0 ICC profiles transform bounded rows and take precedence over numeric CMYK conversion. LogL and LogLuv reconstruct native CIE Y or XYZ float32 blocks. SGILog RLE scratch remains one row; decoded segment state is bounded to the current strip or tile.
+CIELab converts L*, a*, and b* samples directly to sRGB with explicit clipping and round-to-nearest output. The white point comes from the WhitePoint tag. A file without the tag uses D50, as the Adobe Photoshop TIFF Technical Notes of 2002 say. The Bradford method adapts it to the D65 white of sRGB, so white stays white. CMYK lut16 A2B0 ICC profiles transform bounded rows and take precedence over numeric CMYK conversion. LogL and LogLuv reconstruct native CIE Y or XYZ float32 blocks. SGILog RLE scratch remains one row; decoded segment state is bounded to the current strip or tile.
 
 ### Follow-on priorities
 
@@ -152,13 +152,13 @@ TIFF 6 CIELab converts the format's D65-referenced L*, a*, and b* samples direct
 - [x] Reject unsupported photometric interpretations, sample formats, and compressions explicitly, naming both compression ID and assigned name
 - [x] Verify decoded pixels against pinned LibTIFF fixtures
 - [x] Verify packed 10-, 12-, and 14-bit output exactly at native 16-bit depth against ImageMagick/LibTIFF
-- [x] Verify low packed depths, CMYK-alpha, and lossless WebP-in-TIFF output exactly against ImageMagick/LibTIFF
+- [x] Verify CMYK-alpha and lossless WebP-in-TIFF output exactly against ImageMagick/LibTIFF, and gray with 3, 5, 6 or 7 bits, rounded to the nearest 8-bit value, exactly against GDAL
 - [x] Verify explicitly composed lossy WebP-in-TIFF against the independently validated WebP decoder contract
 - [x] Verify float16, float32, float64, and floating Predictor 3 display output exactly against ImageMagick/LibTIFF
 - [x] Verify signed integer and IEEE floating-point raw values at native precision in both byte orders
 - [x] Verify unsigned 24-/32-bit display output exactly against ImageMagick/LibTIFF and unsigned 64-bit raw values exactly above JavaScript's safe-integer range
 - [x] Verify CCITT Group 4 output against independently encoded ImageMagick/LibTIFF fixtures
-- [x] Verify TIFF 6 CIELab samples exactly against an independent colour-science oracle and CMYK lut16 ICC output within one 8-bit code value of ImageMagick/LittleCMS
+- [x] Verify CIELab samples exactly against colour-science for D65, and against LittleCMS and the Bradford formula for D50, and CMYK lut16 ICC output within one 8-bit code value of ImageMagick/LittleCMS
 - [x] Verify FillOrder 2 packed strip and padded edge-tile output against independently written fixtures decoded by ImageMagick/LibTIFF
 - [x] Verify tiled LZW and BigTIFF output against independently encoded ImageMagick/LibTIFF fixtures
 - [x] Verify standalone Zstandard raw, RLE, compressed, multi-block, checksum, repeated-table, repeated-offset, and hostile-input behavior against independently generated reference frames

@@ -72,6 +72,22 @@ it('reports a difference once, and a known reason never as bad news', () => {
   expect(report).toContain('| 1 | Rounding | ours |')
 })
 
+it('lists the refused files that have no reason', () => {
+  const entry = { hash: '', size: 0, time: 0 }
+  const refused: Result = { status: 'refused by us', format: 'bmp', source: 'test', message: 'No' }
+  const files = { 'a.bmp': { ...entry, result: refused }, 'b.bmp': { ...entry, result: refused } }
+  const broken: Reason = {
+    ...rounding,
+    files: '^a',
+    what: [],
+    status: 'refused by us',
+    why: 'Broken',
+  }
+  const report = render({ files }, [broken], [], '')
+  expect(report).toContain('## Refused by us without a reason (1)\n\n- `b.bmp`')
+  expect(report).toContain('| 1 | Broken | ours |')
+})
+
 it('allows a lossy photo what two other decoders differ by', () => {
   const values = (max: number, mean: number): Difference => ({ what: 'values', max, mean })
   const answer = (...differences: Difference[]) => ({

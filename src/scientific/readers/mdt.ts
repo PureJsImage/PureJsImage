@@ -2,7 +2,7 @@ import { checkFileEnd, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
-export const mdtReaderDescriptor = instrument('mdt', 'NT-MDT scanned height', ['mdt'])
+export const mdtReaderDescriptor = instrument('mdt', 'NT-MDT scanned height', ['mdt'], '1.1.0')
 export const mdtReader = arrayReader(
   mdtReaderDescriptor,
   (b) => b[0] === 1 && b[1] === 176 && b[2] === 147 && b[3] === 255,

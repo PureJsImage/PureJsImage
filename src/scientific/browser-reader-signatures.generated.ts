@@ -16,7 +16,7 @@ export const photoReaders: readonly ReaderIndexEntry[] = [
   },
   {
     "id": "purejsimage/jpeg",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "extensions": [
       "jpg",
       "jpeg",
@@ -28,7 +28,7 @@ export const photoReaders: readonly ReaderIndexEntry[] = [
   },
   {
     "id": "purejsimage/webp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "extensions": [
       "webp"
     ],

@@ -34,7 +34,8 @@ export const inflateBytes = async (
   expected = 0,
 ): Promise<Uint8Array<ArrayBuffer>> => {
   if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation(`${label} requires DecompressionStream`)
+    throw unsupportedOperation(`Provide DecompressionStream to read ${label}.`)
+  if (typeof Blob !== 'function') throw unsupportedOperation(`Provide Blob to read ${label}.`)
   const known = new Uint8Array(expected)
   const extra: Uint8Array[] = []
   let filled = 0

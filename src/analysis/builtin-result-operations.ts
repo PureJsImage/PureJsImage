@@ -16,6 +16,7 @@ import type {
 } from '../operations/provider.ts'
 import type { OperationDefinition } from '../operations/registry.ts'
 import { createOperationDefinition } from '../operations/registry.ts'
+import { remainder, SampleSum } from '../sample-sum.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisIndex,
@@ -811,6 +812,7 @@ const scanPlane = async (
     ),
   )
   const state = newScanState(percentileMaxSamples)
+  const sum = new SampleSum()
   const missing = sampleNoData(dataset.descriptor, parameters.component)
   for (let y = 0; y < height; y += rowsPerTile) {
     for (let x = 0; x < width; x += columnsPerTile) {
@@ -841,6 +843,7 @@ const scanPlane = async (
             state.finiteCount += 1
             state.minimum = Math.min(state.minimum, value)
             state.maximum = Math.max(state.maximum, value)
+            sum.add(value)
             const delta = value - state.mean
             state.mean += delta / state.finiteCount
             state.sumSquaredDifferences += delta * (value - state.mean)
@@ -852,6 +855,7 @@ const scanPlane = async (
       }
     }
   }
+  if (state.finiteCount) state.mean = sum.mean(state.finiteCount)
   return state
 }
 
@@ -1034,6 +1038,8 @@ const lineProfileResult = async (
     missing: sampleNoData(dataset.descriptor, component),
     values: new Float64Array(plan.sampleCount),
     invalid: new Uint8Array(plan.sampleCount),
+    correction:
+      parameters.interpolation === 'bilinear' ? new Float64Array(plan.sampleCount) : undefined,
   }))
   interface TileGroup {
     readonly x: number
@@ -1106,19 +1112,29 @@ const lineProfileResult = async (
         const x = group.contributions[index + 1] ?? 0
         const y = group.contributions[index + 2] ?? 0
         const weight = group.contributions[index + 3] ?? 0
-        for (const { component, missing, values, invalid } of series) {
+        for (const { component, missing, values, invalid, correction } of series) {
           const value = numberSample(tile, x - group.x, y - group.y, component, missing)
           if (Number.isNaN(value)) invalid[sample] = 1
-          else values[sample] = (values[sample] ?? 0) + value * weight
+          else if (!correction) values[sample] = value
+          else {
+            const before = values[sample] ?? 0
+            const term = value * weight
+            const next = before + term
+            correction[sample] = (correction[sample] ?? 0) + remainder(before, term, next)
+            values[sample] = next
+          }
         }
       }
     } finally {
       tile.release()
     }
   }
-  for (const { values, invalid } of series) {
+  for (const { values, invalid, correction } of series) {
     for (let sample = 0; sample < plan.sampleCount; sample += 1) {
-      if (invalid[sample] !== 1) continue
+      if (invalid[sample] !== 1) {
+        if (correction) values[sample] = (values[sample] ?? 0) + (correction[sample] ?? 0)
+        continue
+      }
       if (parameters.invalidPolicy === 'error')
         throw invalidInput('Line profile encountered an invalid or no-data sample')
       values[sample] = Number.NaN
@@ -1186,7 +1202,7 @@ const estimate = (request: Readonly<OperationPlanningRequest>): OperationCostEst
           16 +
           16 +
           (profile.interpolation === 'nearest' ? 16 + 32 : 32 + 32 + 128) +
-          profile.components.length
+          profile.components.length * (profile.interpolation === 'nearest' ? 1 : 9)
         peakWorkingBytes = outputBytes + profile.maxSamples * samplingBytesPerSample
       }
       retainedBytes = outputBytes

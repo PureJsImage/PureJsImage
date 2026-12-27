@@ -5,8 +5,8 @@
 Import `geoNetCdfReader` from `purejsimage/geo/readers/netcdf` to open CDF-1, CDF-2 or CDF-5 files that
 describe a regular rectilinear CF grid. The reader works with browser `File` sources, in-memory
 sources, local `ImageSource` adapters, and `HttpRangeSource`. It keeps time, vertical, band-like,
-ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates or named `x` and `y` dimensions without coordinate variables, use
-`document.pixelSpace`. For HDF5-backed NetCDF-4 files with regular dimension scales, use
+ensemble, and custom dimensions selectable. Arrays without such a grid are in `document.pixelSpace`:
+[every other numeric variable](#arrays-without-a-grid), read by index. For HDF5-backed NetCDF-4 files with regular dimension scales, use
 [`geoNetCdf4Reader`](#netcdf-4-grids). It also opens selected
 [legacy record arrays](#legacy-record-arrays) in pixel space.
 For [curvilinear grids](#curvilinear-grids), read the two coordinate planes alongside the data.
@@ -88,8 +88,8 @@ the reader exposes the plane through `document.pixelSpace` and reports
 For example, the corpus file `foo_5dimensional.nc` stores `temperature` with X first.
 Selecting `z = 1`, `time = 5` and `station = 5` returns the rows `[156, 556]` and
 `[356, 756]`. The time vector includes raw fill values. The indices carry no map origin,
-spacing or geographic CRS. A single spatial vector, a declared but missing coordinate
-or a repeated dimension does not qualify for this path.
+spacing or geographic CRS. With a single spatial vector or a declared but missing coordinate, the
+file does not say how the plane lies. The variable is then an [array without a grid](#arrays-without-a-grid).
 
 When either spatial vector has uneven spacing, the document reports
 `netcdf-irregular-rectilinear-grid`. If both vectors are finite and fit the coordinate limits,
@@ -113,6 +113,21 @@ For the RASM Arctic model, open `Tair`, `xc` and `yc` and use the same `x`, `y`,
 `fixedIndices: [{ axisId: 'time', index: 18 }]` and use an empty selection on both coordinate
 planes. Each value has its own longitude and latitude at that pixel. Check fill codes on
 each plane. The reader does not interpolate coordinates or invert this grid.
+
+### Arrays without a grid
+
+`document.pixelSpace` lists every numeric variable that is neither a map nor the coordinates of an
+axis. Examples are the output of the WRF weather model, whose positions are arrays of their own,
+profiles, time series, cell bounds and covariance matrices. `openImage(file)` and `inspect(file)`
+list them after the maps, with their names. When a file has only one map, that map is the default.
+
+- `readPlane` takes any two dimensions. `readSeries` reads one.
+- A dimension has coordinate values when a variable with its name gives finite ones. Otherwise it has
+  indices. No axis is taken for x or y by its position.
+- A dimension that a variable uses twice gives the axes `n#0` and `n#1`.
+- Text and single values are not listed. `document.metadata.variables` names them.
+
+We compared all planes and series of files that netCDF4 1.7 and SciPy 1.18 wrote with netCDF4.
 
 ## Dataset selection
 

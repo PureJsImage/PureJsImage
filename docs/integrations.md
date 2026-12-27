@@ -3,6 +3,8 @@
 Each package in [packages/](../packages/) solves a task in an existing
 application. The root package keeps its own source, version, build and exports.
 
+For an agent sandbox, [run one job in a V8 isolate](isolates.md) or keep the file in a Cloudflare Worker and give the agent a binding.
+
 ## Implementation checklist
 
 - [x] Check the package names on npm, keep core at 0.24.0 and create npm workspaces.
@@ -97,6 +99,15 @@ export and the command line of the core run the same code in `src/view/command.t
 `src/cite/command.ts` and `src/cli/page.ts`, so flags, answers and exit codes agree. `src/cli/node-host.ts` opens files of the computer, and
 `src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
 A new command needs a line in `src/command/help.ts`.
+
+For a new file, `runCommand` passes `{ exclusive: true }` to `CommandFiles.write` as the third argument.
+Create and write the file in one operation if possible. In Node, use `writeFile(path, data, { flag: 'wx' })`.
+An older host that ignores the option can replace a file created after its last check.
+With `createExclusive`, just-bash reserves the name first. Writing the bytes takes a second call.
+A failed write can leave an empty file. Use a private folder if another writer could remove or replace the
+entry between calls. A file system without `createExclusive` has only the earlier check.
+With core 0.31.0, just-bash checks the arguments for `--overwrite`.
+Pi and the AI SDK only read files.
 
 `purejsimage/command` needs core 0.31.0 or newer. If a package needs a core that npm does not have yet, add an entry such as
 `packages/just-bash/node_modules/purejsimage` with `"resolved": ""` and `"link": true` to `package-lock.json`. It links the package to the

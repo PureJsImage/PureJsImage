@@ -4,12 +4,12 @@ import { readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { microscopyLimits } from './microscopy-shared.ts'
+import { microscopyLimits, topLineFirst } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
 export const nanoscopeReaderDescriptor = Object.freeze({
   id: 'purejsimage/nanoscope',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'Bruker NanoScope raw images',
   extensions: Object.freeze(['spm']),
   mediaTypes: Object.freeze(['application/x-bruker-nanoscope']),
@@ -172,7 +172,7 @@ const axis = (
     resourceId,
     locator: 'Ciao image list / Scan Size',
     formula: 'index * extentNm / resolution',
-    note: 'Local to the first stored pixel center, in file order.',
+    note: 'Local to the center of the pixel at the bottom left, which the file stores first.',
   },
 })
 
@@ -256,9 +256,20 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
       const extent = scanSize(image, scan)
       const z = scaleMetadata(image, scanner, scan)
       const sourceSampleType = bytes === 2 ? 'int16' : 'int32'
-      const axes = [axis('x', width, extent, resourceId), axis('y', height, extent, resourceId)]
-      // The full-scale voltage spans the signed ADC range. Keep raw channels
-      // in storage order alongside the bottom-up SurfaceTopography convention.
+      // The file stores the bottom line first, for both frame directions.
+      const lines = {
+        source,
+        dataOffset: dataOffset + (height - 1) * width * bytes,
+        sourceSampleType,
+        sourceLittleEndian: true,
+        axes: [
+          axis('x', width, extent, resourceId),
+          topLineFirst(axis('y', height, extent, resourceId)),
+        ],
+        axisStrides: [1, -width],
+        limits: microscopyLimits,
+      } as const
+      // The full-scale voltage spans the signed ADC range.
       const volts = Number(/\)\s+([\d.]+) V$/u.exec(z.scale)?.[1])
       const sensitivity = Number(/^V ([\d.]+) nm\/V$/u.exec(z.sensitivity)?.[1])
       const scale = (volts * sensitivity) / 2 ** (8 * bytes)
@@ -274,15 +285,9 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
         ['0x05120000', '0x05310001', '0x07200000', '0x10000102'].includes(version)
       ) {
         const calibrated = createContiguousArrayDataset({
-          source,
-          dataOffset: dataOffset + (height - 1) * width * bytes,
-          sourceSampleType,
-          sourceLittleEndian: true,
-          axes,
-          axisStrides: [1, -width],
+          ...lines,
           components: [{ id: 'height', kind: 'scalar', unit: 'nm' }],
           transform: { scale, offset: 0 },
-          limits: microscopyLimits,
           metadata: {
             nanoscope: {
               version,
@@ -291,18 +296,13 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
               frameDirection,
               rawChannel: `channel/${index}`,
               z: { ...z, applied: true, scaleNm: scale },
-              rowsReversed: true,
             },
           },
         })
         datasets.push({ id: `height/${index}`, name: `${name} nm`, dataset: calibrated })
       }
       const dataset = createContiguousArrayDataset({
-        source,
-        dataOffset,
-        sourceSampleType,
-        sourceLittleEndian: true,
-        axes,
+        ...lines,
         components: [
           {
             id: 'counts',
@@ -313,7 +313,6 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
               : { unit: 'counts' }),
           },
         ],
-        limits: microscopyLimits,
         metadata: {
           nanoscope: {
             version,

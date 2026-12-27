@@ -1,7 +1,7 @@
 # Find, measure and draw objects in any image
 
-Chain steps with `openImage` to get a table, pixels or a file. This example needs version
-0.29.0 or newer. Cleaning scanned pages, alignment and `findCopies` need version 0.30.0 or newer.
+Chain steps with `openImage` since 0.29.0. Scan cleanup, alignment and `findCopies` need 0.30.0.
+Append the examples marked `continued` to the first script.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -23,43 +23,38 @@ await writeFile('spots.jpg', picture.bytes)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Download the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
-The two objects are the cores of its two galaxies. `steps.png` has a picture of every step, where a
-wrong threshold is easy to see. In a browser, pass a `File`, `Blob`, `Uint8Array` or `URL`.
+Save [the photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`.
+Check both galaxy cores in `steps.png`. In a browser pass a File, Blob, Uint8Array or URL.
 
 ## Read the file once
 
-Ask for results together to share reads. Separate awaits read the file again.
-A chain never changes, so you can reuse `image`.
-
-An unknown option, block or parameter throws at once. A missing file or a wrong selection is reported
-by the first result. To find that out earlier, write `await openImage(file)`. It opens the file and
-gives a chain.
-
-If one result needs more memory than allowed, the others still arrive. `close()` stops all work
-that still runs for the image.
+Ask together to share reads. Separate awaits read again. You can reuse a chain.
+Unknown parameters throw at once. Use `await openImage(file)` to catch file or selection errors
+before asking for results. If one result runs out of memory, others can finish. `close()` stops them.
 
 ## Choose what to open
 
 `openImage` takes the same fields as `preview`: `reader`, `dataset`, `axes`, `at`, `channel`,
-`frame`, `level` and `region`. In `openImage` and the `region` step, use full-resolution pixels
-at every level. At half size, a 120 x 90 region starting at (100, 80) gives 60 x 45 samples
-starting at (50, 40). [`preview`](inspect.md#preview) uses the selected level's pixels.
+`frame`, `level` and `region`. Use full-resolution pixels for `region` at every level.
+At half size, 120 x 90 at (100, 80) gives 60 x 45 samples at (50, 40).
+[`preview`](inspect.md#preview) uses the selected level's pixels.
 
 ```js continued
 const band = openImage('raman.wdf', { at: { shift: 2 } })
 console.log((await band.statistics().table()).row(0).mean) // 23.5
 ```
 
-`kind` says what the samples are when the file does not: `color`, `values`, `mask` or `labels`.
-Use `labels` for a file of object numbers or classes. Its objects need no threshold.
+Set `kind` to `color`, `values`, `mask` or `labels`. Labels are object numbers and need no threshold.
 
-Some files store numbers with a scale, an offset and a unit. Steps use the values, so
-`threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
-marks as missing or invalid are left out.
+Steps skip missing or invalid samples and apply scale and offset in float64. So `threshold({ above: 240 })`
+can mean 240 K. `stored: true` keeps raw numbers. When the scale and offset allow it,
+`pixels()` and sample files use float32.
 
-If a file needs a selection, the error lists `choices` and gives a program in `suggested`.
-Check the report for default selections.
+For means, `statistics` keeps the parts of the sum and rounds after division. To save memory,
+`resize`, `project` and `objects` keep one float64 correction per sum. When large terms cancel,
+the mean of `[2**120, 2**60, 1, -(2**60), -(2**120)]` can be 0 instead of 0.2.
+
+Check defaults in the report. A selection error lists `choices` and a `suggested` program.
 
 ## Blocks
 
@@ -78,7 +73,7 @@ See the [reference](block-reference.md#blocks) or [write a block](block-referenc
 `describeBlocks()` from `purejsimage/blocks` gives JSON Schema and examples.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
+The report says so. Without `keep`, gray gives 7 spots in the photo and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
@@ -87,7 +82,7 @@ The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 | --- | --- |
 | `table()` | Measurements with units. `rows()`, `column(name)` for its values, `columns` with the units, `toCSV()` and `toJSON()`. |
 | `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
-| `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
+| `pixels()` | The samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
 | `look()` | One PNG with a small picture of every step, or of each change with `sheet: true`. |
 | `results({ name: { from, format } })` | Several files from one read, by name. Tables are written as `csv` or `json`. |
 | `explain()` | What will be read, how often and with how much memory. Reads the headers only. |
@@ -96,7 +91,7 @@ Each result has these fields:
 
 - `report` is plain text that says what each step found.
 - `program` is the program with every automatic number filled in. It gives the same result again.
-- `exact` is `false` when a smaller copy was measured, so counts and areas are estimates.
+- `exact` is `false` when a smaller copy was measured or the file lost data. Counts and areas are estimates then.
 - `changes` lists what the output no longer holds, such as units or alpha.
 
 Each call takes a `signal` that stops this result only.
@@ -153,7 +148,8 @@ await writeFile('close.png', close.bytes)
 
 `x`, `y`, `width`, `height` and `area` in a table count pixels of the source image at full
 resolution, also after a crop and on a smaller `level`. So `image.region(table.row(0))` is the first
-object.
+object. With a version after 0.31.0, use its `label` to [cite the area](cite.md#cite-a-number).
+Pass `{ measure: spots, object: 1, column: 'area' }` to `cite` for object 1.
 
 With matching axis units you also get `physicalArea`, such as m².
 At every stored level, `sigma`, filter sizes and outline width use full-resolution pixels.
@@ -169,8 +165,7 @@ await writeFile('spots.json', text)
 console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 2
 ```
 
-Later versions run it too, with the same defaults. It holds the choices from `openImage`, the steps
-and the library version:
+Later versions keep the same defaults. Here is an older program:
 
 ```json
 {
@@ -202,7 +197,7 @@ npx purejsimage look spots.json galaxy.jpg check.png
 ## Measure many files
 
 `runMany` takes a folder, files, pictures from `findCopies` or a page's `File` objects.
-It gives one table. The first column is the file.
+Put `galaxy.jpg` and `hela-z.gsf` in `scans`. The first column names the file.
 
 ```js continued
 import { runMany } from 'purejsimage'
@@ -212,8 +207,8 @@ console.log(all.rowCount, all.failed.length) // 2 0
 await writeFile('all.csv', all.toCSV())
 ```
 
-A bad file does not stop the run. `failed` has its name, `code` and `message`. It also runs along
-[one axis](block-reference.md#many-files-or-one-axis) of a stack. In a shell, give `run` a folder.
+Check `failed` for each bad file, code and message. You can also run along
+[one axis](block-reference.md#many-files-or-one-axis). In a shell, give `run` a folder.
 
 ## Use a second image
 
@@ -230,11 +225,8 @@ const change = openImage(bytes).gray().calculate({ formula, with: { before } })
 console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.16
 ```
 
-Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the
-sizes must be equal, and the report says so.
-
-The file name is the parameter (`with`, `measure`) or formula name (`before`). Pass it to
-`run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
+Pixels match by map position or pixel size. Without either, sizes must match.
+Use the formula name as the key in `run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
 
 ## Errors
 

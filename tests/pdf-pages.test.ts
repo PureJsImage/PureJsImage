@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
+import { pageInput } from '../src/inspect/drawn-page.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { pdf, streamObject, twoPages } from './helpers/pdf.ts'
 import { examples, layerPage, pageFile, sentinelFontPage } from './helpers/pdf-page.ts'
@@ -936,4 +937,14 @@ it('says nothing about settings that only a printing press uses', async () => {
   const code = [streamObject('/FunctionType 4/Domain[0 1]/Range[0 1]', '{}')]
   const page = await read(pageFile('/S gs 0 0 50 50 re f', settings, code))
   expect(page.notes.map((note) => note.kind)).toEqual(['Graphics setting /TR skipped'])
+})
+
+it('identifies pages drawn with fractional image placement', async () => {
+  const doc = await openPdfPages(examples.curve)
+  const page = await doc.draw(1, { width: 58 })
+  expect((await pageInput(page).openSession({})).inspection.reader).toEqual({
+    id: 'purejsimage/pdf-pages',
+    version: '2',
+  })
+  doc.close()
 })

@@ -1,5 +1,5 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { rasterSampleBytes } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import type { ScientificDataset, ScientificSpatialReference } from '../scientific/dataset.ts'
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import { validateRasterBlock } from '../scientific/samples.ts'

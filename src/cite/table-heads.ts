@@ -58,7 +58,7 @@ export function headingLines(table: Table): Heads {
     table.ruleBelow(last - 1)
   )
     last--
-  if (last < 0) return none
+  if (last < 0 || (last === top && isFacts(table, last))) return none
   let first = last
   while (first > 0) {
     const line = lines[first - 1]
@@ -91,6 +91,21 @@ export function headingLines(table: Table): Heads {
 }
 
 const noArea = { x: 0, y: 0, width: 0, height: 0 }
+
+/**
+ * Whether two columns are a list of facts, as in "Applicant | Blue Fan", "Voltage | 230 V" and
+ * "Date | 9 May 2025". Their values have different forms, and the first line looks like the others.
+ */
+function isFacts(table: Table, top: number) {
+  if (table.columns.length !== 2 || table.stands(top) || table.ruleBelow(top)) return false
+  const [first = '', ...values] = table.lines
+    .slice(top)
+    .flatMap((line) => table.cellIn(line, 1)?.text ?? [])
+  const forms = values.map((text) => text.replace(/\d[\d.,]*/gu, '0').replace(/\p{L}+/gu, 'a'))
+  // The heading of plain numbers can hold their unit, as in "Power (W)".
+  const isPlain = /[([]/u.test(first) || !forms.every((form) => /a|0\D+0/u.test(form))
+  return values.length > 1 && !isPlain && new Set(forms).size > 0.5 * values.length
+}
 
 /** Whether a line is a row of a form, as in "Color: | Blue". */
 const isPair = ({ cells: [name, ...others] }: Line) =>
@@ -174,13 +189,17 @@ export function namesTable(
       end >= x &&
       end - start < 0.92 * (to - from),
   )
-  // "Output power" over "(dBm)" goes on below.
-  const next = lines[lines.findIndex(({ cells }) => cells.includes(cell)) + 1]
-  const further = next?.cells.some(
-    (one) =>
-      (goesOn(cell.text, one.text) || /^\(/u.test(one.text)) &&
-      shared(spanOf(one), spanOf(cell)) > 0,
-  )
+  // "Output power" over "(dBm)" goes on below. Names with one line can stand between the two.
+  const at = lines.findIndex(({ cells }) => cells.includes(cell))
+  const further = lines
+    .slice(at + 1, at + 3)
+    .flatMap(({ cells }) => cells)
+    .some(
+      (one) =>
+        (goesOn(cell.text, one.text) || /^\(/u.test(one.text)) &&
+        one.y - bottomOf(cell) < letters &&
+        shared(spanOf(one), spanOf(cell)) > 0,
+    )
   if (further) return false
   const single = columns.find((span, index) => numeric.has(index) && holdsX(span, x))
   if (under || (single && cell.x > single.from && rightOf(cell) < single.to)) return false

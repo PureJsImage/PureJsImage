@@ -191,9 +191,45 @@ describe('scientific instruments', () => {
   it('unpacks GRIB1 bitmap gaps, IBM reference, binary and decimal scales', async () => {
     const bytes = grib1Fixture()
     expect((await inspect(grib1Reader, 'test.grb', bytes)).values).toEqual([
-      0.3, 9999, 0.5, 0.7, 0.9, 1.1,
+      0.3,
+      Number.NaN,
+      0.5,
+      0.7,
+      0.9,
+      1.1,
     ])
     bytes[78] = 2
     await expect(inspect(grib1Reader, 'test.grb', bytes)).rejects.toThrow('Short GRIB1')
+  })
+  it('lists every message of a GRIB1 file with its own name, time and values', async () => {
+    const first = grib1Fixture()
+    const second = grib1Fixture()
+    // Temperature at 850 hPa, on 17 February 2004 at 12:39.
+    first.set([2, 98, 0, 255, 192, 11, 100, 3, 82, 4, 2, 17, 12, 39, 1, 6], 11)
+    first[32] = 21
+    second.set([129, 7, 0, 255, 192, 190], 11)
+    second[82] = 0x20
+    const file = Buffer.concat([first, Buffer.alloc(28), second, Buffer.from('trailing text')])
+    const doc = await grib1Reader.open(resource('test.grb', file))
+    expect(doc.datasets.map(({ name }) => name)).toEqual([
+      'Temperature, 850 hPa',
+      'GRIB1 parameter 190 of table 129, center 7',
+    ])
+    const [a, b] = await Promise.all(doc.datasets.map(({ id }) => doc.openDataset(id)))
+    if (!a || !b) throw new Error('No dataset')
+    expect(a.descriptor.components).toEqual([
+      expect.objectContaining({ name: 'Temperature, 850 hPa', unit: 'K' }),
+    ])
+    expect(a.descriptor.metadata).toMatchObject({
+      grib1: { message: 0, level: 850, referenceTime: '2004-02-17T12:39:00.000Z' },
+    })
+    // The messages are read in turn, and each of them keeps its own values.
+    const values = await planeValues(b)
+    expect(await planeValues(a)).toEqual([0.3, Number.NaN, 0.5, 0.7, 0.9, 1.1])
+    expect(await planeValues(b)).toEqual(values)
+    expect(values).not.toEqual(await planeValues(a))
+    const other = Buffer.concat([first, second])
+    other[first.length + 7] = 2
+    await expect(grib1Reader.open(resource('test.grb', other))).rejects.toThrow('another edition')
   })
 })

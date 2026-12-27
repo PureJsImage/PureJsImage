@@ -20,7 +20,7 @@ import { createGeoDatasetFromScientific } from './shared.ts'
 
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/bag',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'Bathymetric Attributed Grid',
   extensions: Object.freeze(['bag']),
   mediaTypes: Object.freeze([]),

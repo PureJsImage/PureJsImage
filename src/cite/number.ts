@@ -43,11 +43,10 @@ async function calculate(
     return { found, choice, notes, ...(region ? { region } : {}) }
   }
   if (!region) throw invalidInput('This calculation needs a region.')
-  const found =
-    recipe.by === 'sample'
-      ? await sampleAt(file, choice, region, options)
-      : await statisticOf(file, choice, recipe.kind, region, options)
-  return { found, choice, region, notes: [] }
+  if (recipe.by === 'sample')
+    return { found: await sampleAt(file, choice, region, options), choice, region, notes: [] }
+  const { notes, ...found } = await statisticOf(file, choice, recipe.kind, region, options)
+  return { found, choice, region, notes }
 }
 
 /** One pixel says nothing to a reader, so the picture shows what is around it. */
@@ -127,6 +126,7 @@ export async function citeNumber(
       : recipe.by === 'statistic'
         ? await look(file, recipe.choice, recipe.region, options)
         : undefined
+  if (early?.warning) return { seen: early, reason: early.warning }
   const { found, choice, region, notes } = await calculate(file, recipe, options, early?.region)
   if ('why' in found) return { why: found.why }
   const seen = early ?? (await look(file, choice, region, options))

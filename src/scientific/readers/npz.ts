@@ -20,6 +20,7 @@ export const createNpzReader = (
   const npy = createNpyReader(options)
   return Object.freeze({
     descriptor: npzReaderDescriptor,
+    guide: { names: true },
     async probe(context: Readonly<ScientificOpenContext>) {
       const header = await context.primary.source.read(0, 30, context)
       if (

@@ -15,6 +15,8 @@ interface Found {
   readonly cell: Cell
   /** Index of the row of values in the same line, or -1. */
   readonly row: number
+  /** The line has words in a column of values, as in "Model | BF 17". */
+  readonly isFilled?: boolean
 }
 
 const startsLow = (text: string) => /^(?:[(&/,]|\p{Ll})/u.test(text)
@@ -49,15 +51,23 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
   const span = table.columns[column]
   if (!span || column > 8) return []
   const rows = valuesOf(table, body)
+  const end = Math.max(...rows.map(bottomOf))
+  /** "1 Measured with the short cable." below the table names no rows. */
+  const isFootnote = ({ text, words, y }: Cell) => y > end && words.length > 3 && /\.$/u.test(text)
   const cells = table.lines
     .slice(body)
-    .flatMap((line) => line.cells.filter((cell) => holdsX(span, middleX(cell))))
-    .sort((a, b) => a.y - b.y)
-    .map((cell): Found => {
+    .flatMap((line) => {
+      const isFilled = [...table.numeric].some((i) => i !== column && table.cellIn(line, i))
+      return line.cells
+        .filter((cell) => holdsX(span, middleX(cell)) && !isFootnote(cell))
+        .map((cell) => ({ cell, isFilled }))
+    })
+    .sort((a, b) => a.cell.y - b.cell.y)
+    .map(({ cell, isFilled }): Found => {
       const row = rows.findIndex(
         (one) => Math.abs(middleY(one) - middleY(cell)) < 0.3 * Math.max(one.height, cell.height),
       )
-      return { cell, row }
+      return { cell, row, isFilled }
     })
   // The names of groups stand left of another column of names.
   const isGroup = column + 1 < table.columns.length && !table.numeric.has(column + 1)
@@ -139,7 +149,19 @@ function chained(
     outer - inner > 0.06 * letters
       ? inner + Math.max(0.06 * letters, Math.min(0.15 * letters, 0.5 * (outer - inner)))
       : Number.NEGATIVE_INFINITY
+  /** A row whose value has no number. It stands as far from the row above as from the next one. */
+  const isRow = (one: Found) => {
+    const at = cells.indexOf(one)
+    const [before, next] = [cells[at - 1], cells[at + 1]]
+    return (
+      !!one.isFilled &&
+      one.row < 0 &&
+      !!next &&
+      (!before || Math.abs(gapOf(before, one) - gapOf(one, next)) < 0.06 * letters)
+    )
+  }
   const isLinked = (a: Found, b: Found) => {
+    if (!goesOn(a, b) && (isRow(a) || isRow(b))) return false
     const gap = gapOf(a, b)
     const x = middleX(a.cell)
     const drawn = rules.across.some(

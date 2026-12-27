@@ -5,6 +5,7 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { mostNames } from './check.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { words } from './cite.ts'
+import { strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
 import { clear, Near, scoresOf, termsOf, wantedTerms } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
@@ -79,7 +80,7 @@ function wordsOn(words: readonly Placed[]) {
   }
 }
 
-interface Searched {
+export interface Searched {
   readonly places: readonly Named[]
   readonly pages: ReadonlyMap<number, NamedPage>
   readonly halves: readonly { readonly page: number; readonly found: OnPage }[]
@@ -95,7 +96,7 @@ interface Searched {
   readonly left: number
 }
 
-async function search(
+export async function search(
   paper: Paper,
   asked: Asked,
   page: number | undefined,
@@ -153,7 +154,7 @@ async function search(
       }
   }
   let places: readonly Named[] = []
-  const isFull = () => !!places[0] && levelOf(places[0]) === 6
+  const isFull = () => places.some((one) => levelOf(one) === 6)
   // A cell with both full names is not on a page that has only parts of them.
   const best = whole.toSorted((a, b) => b.fit - a.fit).filter(({ fit }) => fit > 1)
   const poor = whole.filter(({ fit }) => fit === 1)
@@ -231,7 +232,7 @@ function missing(asked: Asked, found: Searched): string {
 }
 
 /** Where another cell with these names can stand. */
-function open({ left, halves }: Searched): readonly string[] {
+export function open({ left, halves }: Searched): readonly string[] {
   const pages = halves.filter(({ found }) => found.more).map(({ page }) => page)
   const said =
     left === 1
@@ -259,13 +260,13 @@ function notFound(asked: Asked, found: Searched): CiteAnswer {
   }
 }
 
-interface Ranked {
+export interface Ranked {
   readonly place: NamedPlace
   readonly score: number
 }
 
 /** Order the places by the words of `near`, as in a search for a value. */
-function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
+export function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
   if (near === undefined) return places.map((place) => ({ place, score: 0 }))
   const compare = new Near(near)
   const none: Match = { words: [], text: '', likeness: 'same' }
@@ -283,7 +284,7 @@ function ranked(places: readonly NamedPlace[], near: string | undefined): readon
 const said = (place: NamedPlace, where = whereOf(place)) =>
   `${place.named.empty ? 'an empty cell' : quoted(place.named.cell.text)} ${where}`
 
-function judge(
+export function judge(
   { row, heading }: Asked,
   near: string | undefined,
   places: readonly Ranked[],
@@ -333,10 +334,10 @@ function judge(
       found: 'unclear',
       reason: `${value} Something is drawn there, so look at the picture.`,
     }
-  if (place.struck)
+  if (named.shared)
     return {
       found: 'unclear',
-      reason: `${value} A line runs through it, so it can be crossed out.`,
+      reason: `The row ${nameOf(row)} has no value in this column on ${pagesOf([place.page])}. ${value} It stands beside the name of the group, so it can hold for all rows of it.`,
     }
   if (named.row?.level === 2 && isBesideRow(named, row))
     return {
@@ -371,6 +372,45 @@ export async function namedAt(paper: Paper, page: number, names: Names, area: Ar
   return best?.place
 }
 
+/** The citation of a cell. Only a cell that is looked at `alone` has the warnings for its parts. */
+export async function citationOf(
+  paper: Paper,
+  file: Citation['file'],
+  place: NamedPlace,
+  { alone, ...names }: Pick<Names, 'row' | 'heading'> & { readonly alone: boolean },
+  platform: FormatPlatform,
+): Promise<Citation> {
+  const { page } = place
+  const grid = await paper.grid(page)
+  const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
+  const notes = [
+    ...place.notes,
+    ...(alone
+      ? await notesOfWords(paper, page, parts)
+      : (await hasNotes(paper, page))
+        ? [notSeen]
+        : []),
+  ]
+  const {
+    madeBy,
+    notes: own,
+    ...cited
+  } = await citePage(
+    paper,
+    { file, page, parts, ...names, turn: place.context.turn, notes },
+    platform,
+  )
+  const { words } = await paper.text(page)
+  const read =
+    !strikeNote(own) && place.match && printed(place.match.text, place.match, words, cited.regions)
+  return {
+    ...cited,
+    ...(read && 'value' in read ? { value: read.value } : {}),
+    notes: read && 'why' in read ? [...own, read.why] : own,
+    madeBy,
+  }
+}
+
 /** Find a value in a PDF by the names of its row and its column. */
 export async function citeNamed(
   paper: Paper,
@@ -399,35 +439,10 @@ export async function citeNamed(
   }
   const places = ranked(made, near)
   const citations: Citation[] = []
-  for (const { place } of places.slice(0, mostCitations)) {
-    const grid = await paper.grid(place.page)
-    const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
-    const notes = [
-      ...place.notes,
-      ...(!citations.length
-        ? await notesOfWords(paper, place.page, parts)
-        : (await hasNotes(paper, place.page))
-          ? [notSeen]
-          : []),
-    ]
-    const {
-      madeBy,
-      notes: own,
-      ...cited
-    } = await citePage(
-      paper,
-      { file, page: place.page, parts, row, heading, turn: place.context.turn, notes },
-      platform,
+  for (const { place } of places.slice(0, mostCitations))
+    citations.push(
+      await citationOf(paper, file, place, { row, heading, alone: !citations.length }, platform),
     )
-    const { words } = await paper.text(place.page)
-    const read = place.match && printed(place.match.text, place.match, words, cited.regions)
-    citations.push({
-      ...cited,
-      ...(read && 'value' in read ? { value: read.value } : {}),
-      notes: read && 'why' in read ? [...own, read.why] : own,
-      madeBy,
-    })
-  }
   const [first, ...others] = citations
   const [best] = places
   if (!first || !best) return { ...notFound(asked, found), overviewTokens: 0 }
@@ -446,7 +461,9 @@ export async function citeNamed(
     text.readBy &&
     (await import('./picture-words.ts')).doubtOfCell(text, first.regions, best.place.named.empty)
   const compared = near === undefined ? cells.length : mostCompared
+  const strike = strikeNote(first.notes)
   const rest = [
+    ...(strike ? [strike] : []),
     ...(doubt ? [doubt] : []),
     ...open(found),
     ...(cells.length > compared

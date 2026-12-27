@@ -32,7 +32,7 @@ console.log(choice)
 For OCR, pass the saved scan to a text recognition tool. With Tesseract
 installed, run `tesseract picture.png stdout` to print the text.
 
-The CLI takes the same numbers. Choose a page or figure that the first
+The command line takes the same numbers. After a local install, put `npx` before `purejsimage`. Choose a page or figure that the first
 command lists.
 
 ```sh
@@ -273,15 +273,15 @@ For example, save [Papuan plants I](https://commons.wikimedia.org/wiki/File:Desc
 as `book.pdf`. Run the following command and check the printed text on page 45.
 
 ```sh
-purejsimage convert book.pdf scan.png --page 45
+npx purejsimage convert book.pdf page45.png --page 45
 ```
 
 The decoder holds a packed page and the symbols it needs. A row of 1,583
 pixels takes 198 bytes. The finished PDF page also needs space for the RGB
-layers. A decode allows up to 24 million pixels per bitmap, 16,384 segments,
-65,536 references and 65,536 symbols and patterns with up to 32 million
-pixels in total. It also limits the work and the bytes allocated across
-segments. If a scan exceeds these limits, export it at a lower resolution.
+layers. A decode allows up to 24 million pixels per bitmap, or 36 million for a
+page that is one plain region. It allows 16,384 segments, 65,536 references and
+65,536 symbols and patterns with up to 32 million pixels in total. It also
+limits the work and the bytes allocated across segments. If a scan exceeds these limits, export it at a lower resolution.
 Color extensions and extended generic templates need another decoder.
 
 The decoder also gives the right picture for 115 of the 117 comparable files in the

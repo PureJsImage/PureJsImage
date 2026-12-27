@@ -230,7 +230,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'bffb7e9a01ae741a6d7ceb70d9737f486c8d8b4874492a2d19b08e678b42152c',
+    claims: '8c27e5e615ae2076f320ed5dc469de6c81075761e54f3f57a7b2a6e819f12f03',
     review: cleared,
     async *read(file) {
       const pdf = await openPdf(file)

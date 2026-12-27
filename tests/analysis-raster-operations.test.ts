@@ -9,10 +9,10 @@ import {
   createRasterTerrainPlan,
   evaluateRasterBandMathTile,
   evaluateRasterTerrainTile,
-  resampleRasterTileToGrid,
-  sampleRasterLineProfile,
   type NumericRasterGrid,
   type RasterCoordinateTransform,
+  resampleRasterTileToGrid,
+  sampleRasterLineProfile,
 } from '../src/analysis/index.ts'
 import type { NumericSampleType, NumericTile } from '../src/scientific/index.ts'
 
@@ -370,4 +370,18 @@ describe('explicit target-grid resampling and reprojection', () => {
       resampleRasterTileToGrid(plan, partial, { x: 1, y: 1, width: 1, height: 1 }),
     ).toThrow(/does not cover/u)
   })
+})
+
+it('retains the small samples in a bilinear line profile and region mean', () => {
+  const data = [1e16, 1, -1e16, 3]
+  const source = tile(2, 2, 1, (x, y) => data[2 * y + x] ?? 0)
+  const point = { x: 0.5, y: 0.5 }
+  const plan = createRasterLineProfilePlan({
+    start: point,
+    end: point,
+    sampleCount: 1,
+    resampling: 'bilinear',
+  })
+  expect(sampleRasterLineProfile(plan, source).values[0]).toBe(1)
+  expect(computeRasterRegionStatistics(createRasterRegionStatisticsPlan({}), source).mean).toBe(1)
 })

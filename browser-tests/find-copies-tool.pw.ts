@@ -6,6 +6,7 @@ import { PNG } from 'pngjs'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { damagedJpeg } from '../tests/helpers/damaged-jpeg.ts'
 import { selectDirectory } from './directory-input.ts'
 
 const files = 'docs-astro/public/demo-data/app'
@@ -263,4 +264,18 @@ test('rejecting a new collection clears the old files and retry action', async (
   await page.locator('#groups').press('Enter')
   await expect(page.locator('#message')).toContainText('Choose a folder')
   await expect(page.locator('#answer')).toBeHidden()
+})
+
+test('shows the damage warning beside each copy and in zoom', async ({ page }) => {
+  await page.goto('/copies/')
+  const buffer = await damagedJpeg()
+  await page
+    .locator('#files')
+    .setInputFiles(['a.jpg', 'b.jpg'].map((name) => ({ name, mimeType: 'image/jpeg', buffer })))
+  await ready(page)
+  const card = page.locator('article').first()
+  await expect(card.locator('.preview')).toContainText('damaged')
+  await page.locator('#of').setInputFiles({ name: 'query.jpg', mimeType: 'image/jpeg', buffer })
+  await card.getByText('Zoom').click()
+  await expect(page.getByRole('dialog')).toContainText('damaged')
 })

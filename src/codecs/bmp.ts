@@ -200,16 +200,13 @@ export const describeBmp = async (
   const paletteOffset = bitmapFileHeaderBytes + headerSize + channelMasks.bytesAfterHeader
   if (bitDepth <= 8) {
     const maximumColors = 2 ** bitDepth
-    const paletteColors = colorsUsed === 0 ? maximumColors : colorsUsed
-    if (paletteColors < 1 || paletteColors > maximumColors) {
-      throw invalidInput(`BMP palette contains ${paletteColors} colors for ${bitDepth}-bit pixels`)
-    }
     const entryBytes = os2 ? 3 : 4
-    const paletteBytes = paletteColors * entryBytes
-    if (paletteOffset + paletteBytes > pixelOffset) {
-      throw truncatedInput('BMP palette overlaps pixel data')
-    }
-    const encoded = await readExactly(source, paletteOffset, paletteBytes)
+    // Without a count the palette ends where the pixels start.
+    const room = Math.floor((pixelOffset - paletteOffset) / entryBytes)
+    if (room < 1 || colorsUsed > room) throw invalidInput('BMP palette overlaps pixel data')
+    // Colors after the last index of a pixel have no use.
+    const paletteColors = Math.min(colorsUsed || room, maximumColors)
+    const encoded = await readExactly(source, paletteOffset, paletteColors * entryBytes)
     palette = new Uint8Array(paletteColors * 3)
     for (let index = 0; index < paletteColors; index += 1) {
       const sourceOffset = index * entryBytes

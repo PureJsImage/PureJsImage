@@ -12,6 +12,7 @@ import {
   readerChoice,
   regionArgument,
   sourceOptions,
+  toleranceArgument,
 } from '../inspect/flags.ts'
 import { ChoiceError } from './choice-error.ts'
 import { type ConvertRecipe, checkRecipe, isPictureFormat } from './recipe.ts'
@@ -31,6 +32,7 @@ const options = {
   channel: string,
   component: string,
   frame: string,
+  'tolerant-decoding': string,
   region: string,
   range: string,
   palette: string,
@@ -82,6 +84,8 @@ function readRecipe(
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
   const { axes, at, region, range, accept, channel } = values
+  const tolerance = values['tolerant-decoding']
+  if (tolerance !== undefined) fields.tolerantDecoding = toleranceArgument(tolerance)
   if (channel !== undefined) fields.channel = channelArgument(channel)
   for (const field of [
     'kind',
@@ -131,7 +135,7 @@ export async function convertWith<File>(
     const requested = readRecipe(values, formatsOf(output)?.[0])
     if (requested.format) checkName(output, requested.format)
     if ((await host.present(output)) !== 'nothing')
-      throw invalidInput('The output file exists already. Choose a new name.')
+      throw invalidInput(`The output file exists already. Choose a new name for "${output}".`)
     // The recipe names the dataset.
     const selection = sourceOptions(values, signal, await host.limits(values.limits, signal))
     const { dataset: _dataset, page: _page, ...settings } = selection

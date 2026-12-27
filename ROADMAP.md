@@ -139,6 +139,7 @@ Resampling and projection also work in TypeScript. The next step lets applicatio
 [webpack, Vite and Astro](docs/integration-roadmap.md#build-tools-and-image-services) have packages and consumer tests.
 The [core CLI](src/cli/help.ts) already runs from npm. Check real requests and try an example before adding a package.
 
+- [Run in the V8 isolates that agents use as sandboxes](docs/integration-roadmap.md#isolates-for-agents), first in Cloudflare Dynamic Workers. Publish the load time, CPU time and memory.
 - [Check the Lab Viewer handoff](docs/inspect-preview-scan.md#science-handoff) with the published dependency, from opening the [original reader groups](docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md#milestone-a-existing-raster-compatibility) to taking a calibrated measurement.
 - [Convert unsupported instrument files in a separate tool](docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md#conversion-escape-hatch) that records the source, selected dataset and calibration.
 - [Open AVIF](docs/integration-roadmap.md#formats-and-uploads) and [JPEG XL](docs/integration-roadmap.md#start-with-an-example) in Jimp without WASM if users supply files and accept the bitmap limits.

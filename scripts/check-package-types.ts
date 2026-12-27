@@ -406,6 +406,8 @@ try {
     'dist/inspect/node.js',
     'dist/cite/index.js',
     'dist/cite/node.js',
+    'dist/collect/index.js',
+    'dist/collect/node.js',
     'dist/pdf-pages/index.js',
     'dist/pdf-pages/node.js',
     'dist/blocks/index.js',
@@ -468,6 +470,7 @@ try {
     './svg',
     './changes',
     './cite',
+    './collect',
     './command',
     './pdf-pages',
     './smart-crop',
@@ -804,6 +807,16 @@ export async function citeValue(file: string | File): Promise<Citation | undefin
   const { citations: [first] } = await cite(file, { find: '23.41', near: 'power' })
   if (first) (await openCitation(first, { file })).same satisfies 'yes' | 'no' | 'unclear'
   return first
+}
+import { checkFolder, collect, collectFolder, csvOf, type Job, type Line } from 'purejsimage/collect'
+export async function powersOf(files: File[]): Promise<string> {
+  const job: Job = { values: { power: { row: 'Output power', heading: 'Measured', unit: 'W', max: 10 } } }
+  const lines: Line[] = []
+  for await (const { lines: found } of collect(files, job)) lines.push(...found)
+  const { found } = await collectFolder('reports', 'result', job)
+  found.look satisfies number
+  ;(await checkFolder('result')).open satisfies readonly object[]
+  return csvOf(lines)
 }
 import { type CommandFiles, runCommand } from 'purejsimage/command'
 export async function inspectIn(files: CommandFiles): Promise<string | Uint8Array> {

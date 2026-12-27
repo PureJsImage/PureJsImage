@@ -97,6 +97,7 @@ const mat5Dataset = (variable: Mat5Variable, little: boolean): ScientificDataset
 
 export const mat5Reader: ScientificReader = Object.freeze({
   descriptor: mat5ReaderDescriptor,
+  guide: { names: true },
   matchesHeader: isMat5,
   async probe(context: Readonly<ScientificOpenContext>) {
     return { confidence: (await mat5Order(context.primary.source, context)) === undefined ? 0 : 1 }

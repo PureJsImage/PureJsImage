@@ -87,6 +87,7 @@ import {
   nclxToLinear,
 } from './icc.ts'
 import { checkedAdd } from './isobmff.ts'
+import { nclxChanges } from './nclx-changes.ts'
 
 type BandFilter = ReturnType<typeof createAv1RestorationBandFilter>
 export type AvifRestorationFilterFactory = (reference: () => BandFilter) => BandFilter
@@ -3035,10 +3036,30 @@ const createAvifImageDecoder = async (
     inspection,
     metadata,
     gainMapApplies || options.preserveIcc === true,
+    inspection.codedImages[0]?.sequence,
   )
 }
 
 const finishAvifDecoder = (
+  decoder: ImageDecoder,
+  inspection: AvifItemLayout['info'],
+  metadata: ImageMetadata,
+  preserveIcc: boolean,
+  sequence?: Pick<Av1SequenceHeader, 'fullRange'>,
+): ImageDecoder => {
+  const { nclx } = inspection
+  const colors = preserveIcc || metadata.colorProfile?.kind === 'icc' ? undefined : nclx
+  const finished = convertAvifColors(decoder, inspection, metadata, preserveIcc)
+  const colorChanges = nclxChanges(
+    colors?.primaries,
+    colors?.transferCharacteristics,
+    finished !== decoder || isHdrTransfer(colors?.transferCharacteristics ?? 2),
+    (nclx ?? sequence)?.fullRange === false,
+  )
+  return colorChanges.length ? Object.assign(finished, { colorChanges }) : finished
+}
+
+const convertAvifColors = (
   decoder: ImageDecoder,
   inspection: AvifItemLayout['info'],
   metadata: ImageMetadata,

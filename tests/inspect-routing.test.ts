@@ -159,7 +159,7 @@ describe('picture and data inspection', () => {
     const session = await openInspection(input)
     try {
       expect(session.inspection).toMatchObject({
-        reader: { id: 'purejsimage/codecs/tiff' },
+        reader: { id: 'purejsimage/codecs/tiff', version: '2' },
         image: { width: 2, height: 1 },
         datasets: [{ operations: ['preview', 'point', 'extract'] }],
       })
@@ -268,7 +268,7 @@ describe('picture and data inspection', () => {
       const raw = async (bytes: Uint8Array) => (await (await library.open(bytes)).toRaw()).data
       expect(await raw(result.bytes)).toEqual(await raw(input))
       expect(await inspect(input)).toMatchObject({
-        reader: { id: 'purejsimage/codecs/tiff' },
+        reader: { id: 'purejsimage/codecs/tiff', version: '2' },
         datasets: [{ operations: ['preview', 'extract'] }],
       })
       expect([...(await extract(input)).npy.slice(-samples.length)]).toEqual(samples)
@@ -652,6 +652,47 @@ describe('grids without a map position', () => {
       1, 2, 3, 4, 5, 6,
     ])
     expect((await preview(input, { name: 'depth.nc' })).width).toBe(3)
+  })
+
+  it('names each array, and takes the only map when nobody chooses', async () => {
+    const degrees = (values: string) => [{ name: 'units', type: 'char', values } as const]
+    const { bytes } = createNetCdfClassicFixture({
+      version: 1,
+      dimensions: [
+        { name: 'lat', length: 2 },
+        { name: 'lon', length: 3 },
+      ],
+      variables: [
+        { name: 'cov\u202e\n1', dimensions: ['lat', 'lat'], type: 'byte', values: [1, 2, 3, 4] },
+        {
+          name: 'lat',
+          dimensions: ['lat'],
+          type: 'float',
+          attributes: degrees('degrees_north'),
+          values: [50, 49],
+        },
+        {
+          name: 'lon',
+          dimensions: ['lon'],
+          type: 'float',
+          attributes: degrees('degrees_east'),
+          values: [7, 8, 9],
+        },
+        { name: 'depth', dimensions: ['lat', 'lon'], type: 'byte', values: [5, 6, 7, 8, 9, 10] },
+      ],
+    })
+    if (!bytes) throw new Error('The fixture has no bytes')
+    const { datasets, message } = await inspect(bytes, { name: 'depth.nc' })
+    expect(datasets.map(({ name, width, axes }) => [name, width, axes.length])).toEqual([
+      ['depth', 3, 2],
+      // Marks that would change the text around the name are gone.
+      ['cov 1', undefined, 2],
+    ])
+    expect(message).toBe(
+      'This file has 2 datasets. "dataset" 0 is the main picture and the default.',
+    )
+    expect([...(await openImage(bytes).pixels()).data]).toEqual([5, 6, 7, 8, 9, 10])
+    expect([...(await openImage({ file: bytes, dataset: 1 }).pixels()).data]).toEqual([1, 2, 3, 4])
   })
 
   it('says that palette samples are indexes', async () => {

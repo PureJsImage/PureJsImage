@@ -10,6 +10,8 @@ export class SeenRows {
   empty = true
   /** Some pixels are neither opaque nor fully transparent. */
   partial = false
+  /** What a damaged file lost. */
+  damage: string | undefined
   /** Bits of each sample that the encoder receives. */
   readonly bits: number
   readonly #pixels: number

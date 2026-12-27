@@ -1,4 +1,5 @@
 import { invalidInput } from './errors.ts'
+import { positiveInteger } from './limits.ts'
 import type { ImageSource, ImageSourceReadOptions } from './source.ts'
 import {
   drainSourceEvidenceDependencies,
@@ -388,12 +389,8 @@ const defaultLimits: ResolvedEvidenceLimits = Object.freeze({
   maxChildSpans: 1_024,
 })
 
-const positive = (value: number | undefined, fallback: number, label: string): number => {
-  if (value === undefined) return fallback
-  if (!Number.isSafeInteger(value) || value < 1)
-    throw invalidInput(`${label} must be a positive safe integer`)
-  return value
-}
+const positive = (value: number | undefined, fallback: number, label: string): number =>
+  positiveInteger(label, value === undefined ? fallback : value)
 
 const nonNegativeInteger = (value: number, label: string): number => {
   if (!Number.isSafeInteger(value) || value < 0)

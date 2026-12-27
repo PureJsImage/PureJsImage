@@ -83,6 +83,8 @@ export const nativePngColorSignal = (
   if (semantics === undefined) return undefined
   if (semantics.chromaticities !== undefined && semantics.primaries === 'unspecified') {
     const { whitePoint, primaries } = semantics.chromaticities
+    const inexact = () =>
+      unsupportedOperation('PNG cannot represent these pixel chromaticities exactly')
     if (
       !primaries ||
       semantics.transfer.kind !== 'unspecified' ||
@@ -91,7 +93,7 @@ export const nativePngColorSignal = (
       semantics.matrix !== 'identity' ||
       semantics.range !== 'full'
     )
-      throw unsupportedOperation('PNG cannot represent these pixel chromaticities exactly')
+      throw inexact()
     const data = new Uint8Array(32)
     const view = new DataView(data.buffer)
     let offset = 0
@@ -100,7 +102,7 @@ export const nativePngColorSignal = (
       const y = Math.round(point.y * 100_000)
       // Two rounded coordinates can add up to 1.00001.
       if (x < 0 || y <= 0 || x + y > 100_001 || x / 100_000 !== point.x || y / 100_000 !== point.y)
-        throw unsupportedOperation('PNG cannot represent the exact pixel chromaticity')
+        throw inexact()
       view.setUint32(offset, x)
       view.setUint32(offset + 4, y)
       offset += 8
@@ -1184,18 +1186,14 @@ export const createPngEncoder = async (
   if (!runtime) throw unsupportedOperation('PNG encoding requires a runtime compression provider')
   if (optimize && level !== 0) return optimizeFilters(sink, request, accelerations, level, palette)
   const semantics = request.colorSemantics
+  const withoutProfile = () =>
+    unsupportedOperation('PNG ICC pixel semantics require an explicitly preserved ICC profile')
   const sourceProfilePixels =
     semantics?.primaries === 'source-profile' || semantics?.transfer.kind === 'source-profile'
   if (sourceProfilePixels && (semantics.provenance !== 'icc' || !request.metadata?.icc)) {
-    throw unsupportedOperation(
-      'PNG source-profile pixels require an explicitly preserved ICC profile',
-    )
+    throw withoutProfile()
   }
-  if (semantics?.provenance === 'icc' && !request.metadata?.icc) {
-    throw unsupportedOperation(
-      'PNG ICC pixel semantics require an explicitly preserved ICC profile',
-    )
-  }
+  if (semantics?.provenance === 'icc' && !request.metadata?.icc) throw withoutProfile()
   const ancillary: PngChunk[] = []
   const icc = request.metadata?.icc
   // When cICP takes precedence, a kept ICC profile is only the fallback.

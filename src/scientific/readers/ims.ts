@@ -90,7 +90,7 @@ export const imsReader = createHdf5ContainerReader(
   'Imaris IMS',
   ['ims'],
   ['application/x-imaris'],
-  '1.1.0',
+  '1.2.0',
   imagesOf,
 )
 export const imsReaderDescriptor = imsReader.descriptor

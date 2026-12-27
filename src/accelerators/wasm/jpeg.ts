@@ -7,9 +7,14 @@ import {
   type JpegAccelerationRequest,
   type JpegCoefficientAccelerationRequest,
 } from '../../codecs/jpeg.ts'
-import type { JpegCoefficientRenderImage, JpegIccChunk } from '../../codecs/jpeg-baseline.ts'
+import type { JpegCoefficientRenderImage } from '../../codecs/jpeg-baseline.ts'
 import { readUint16 } from '../../codecs/jpeg-codestream.ts'
-import { isJfifSegment } from '../../codecs/jpeg-metadata.ts'
+import {
+  assembleJpegIccProfile,
+  isJfifSegment,
+  type JpegIccChunk,
+  parseJpegIccChunk,
+} from '../../codecs/jpeg-metadata.ts'
 import { type DecodeScalePlan, plannedDecodeScale, subsampling } from '../../decode-scale.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../limits.ts'
@@ -17,7 +22,7 @@ import type { PixelBlock, PixelFormat } from '../../pixel.ts'
 import type { ImageSink } from '../../sink.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 
-const abiVersion = 7
+const abiVersion = 8
 const components = 3
 const blockValues = 64
 const huffmanLengths = 16
@@ -58,6 +63,7 @@ interface DecoderSession {
   readonly next: WasmNumberFunction
   readonly colorCorrect?: (data: Uint8Array) => void
   refill(): Promise<void>
+  readonly damagedRow: WasmNumberFunction
   readonly outputHeight: WasmNumberFunction
   readonly outputOffset: number
   readonly outputStride: WasmNumberFunction
@@ -104,6 +110,7 @@ const createRows = (
   session: DecoderSession,
   width: number,
   imageHeight: number,
+  damaged?: (row: number) => void,
 ): AsyncIterable<PixelBlock> => ({
   async *[Symbol.asyncIterator](): AsyncGenerator<PixelBlock> {
     const recycled: Uint8Array[] = []
@@ -115,6 +122,8 @@ const createRows = (
           await session.refill()
           continue
         }
+        const damagedRow = session.damagedRow()
+        if (damagedRow !== -1) damaged?.(damagedRow)
         if (status === 1) {
           if (expectedY !== imageHeight) throw invalidInput('JPEG WASM output ended early')
           return
@@ -194,7 +203,6 @@ interface ProgressiveScan {
   readonly columns: number
   readonly rows: number
   readonly restartInterval: number
-  readonly tolerant: boolean
 }
 
 // Headers and entropy share the unread suffix of this bounded source window.
@@ -249,7 +257,7 @@ const runProgressiveScan = (
   const rowOffset = inputOffset + 65_536
 
   return async (input, scan) => {
-    const { selected, start: ss, end, high, low, columns, rows, restartInterval, tolerant } = scan
+    const { selected, start: ss, end, high, low, columns, rows, restartInterval } = scan
     const ac = ss === 0 ? 0 : 1
     const single = selected.length === 1
     const first = selected[0]?.component
@@ -305,7 +313,6 @@ const runProgressiveScan = (
         low,
         selected.length,
         restartInterval,
-        tolerant ? 1 : 0,
         size,
         ac && first.minimum ? 1 : 0,
       ) !== 0
@@ -541,9 +548,6 @@ const readProgressiveCoefficients = async (
   minimumPixels: number,
   acquire: () => Promise<{ run: RunProgressiveScan; release(): void } | undefined>,
 ): Promise<JpegCoefficientRenderImage | undefined> => {
-  const { assembleJpegIccProfile, parseJpegIccChunk } = await import(
-    '../../codecs/jpeg-baseline.ts'
-  )
   const input = new ProgressiveInput(source)
   if (readUint16(await input.read(2), 0) !== 0xffd8) return undefined
   let frame: ReturnType<typeof allocateProgressiveFrame> | undefined
@@ -673,7 +677,6 @@ const readProgressiveCoefficients = async (
           columns: single?.blocksPerLine ?? frame.mcusPerLine,
           rows: single?.blocksPerColumn ?? frame.mcusPerColumn,
           restartInterval: interval,
-          tolerant: options.tolerantDecoding === true,
         })
       }
       if (input.position === source.size) return undefined
@@ -783,6 +786,10 @@ const createDecoderPool = (
   )
   const refill = numberFunction(instance.exports.jpeg_decoder_refill, 'jpeg_decoder_refill')
   const outputY = numberFunction(instance.exports.jpeg_decoder_output_y, 'jpeg_decoder_output_y')
+  const damagedRow = numberFunction(
+    instance.exports.jpeg_decoder_damaged_row,
+    'jpeg_decoder_damaged_row',
+  )
   const outputHeight = numberFunction(
     instance.exports.jpeg_decoder_output_height,
     'jpeg_decoder_output_height',
@@ -834,7 +841,13 @@ const createDecoderPool = (
         let readOffset = entropy?.scanOffset ?? 0
         let initialMcu = 0
         let restartIndex = 0
-        if (cropped && entropy?.source) {
+        const tolerance =
+          'tolerantDecoding' in request && request.tolerantDecoding
+            ? request.tolerantDecoding === 'partial'
+              ? 2
+              : 1
+            : 0
+        if (cropped && entropy?.source && tolerance < 2) {
           const { indexJpegEntropy } = await import('../../codecs/jpeg-source.ts')
           const firstRow = Math.max(0, Math.floor(region.y / blockSize) - 1)
           const firstColumn = Math.max(0, Math.floor(region.x / blockSize) - 1)
@@ -848,7 +861,7 @@ const createDecoderPool = (
                 )
               : 0,
             firstRow * entropy.mcusPerLine + firstColumn,
-            'tolerantDecoding' in request && request.tolerantDecoding,
+            tolerance > 0,
           )
           if (restart) {
             if (restart.mcu % entropy.mcusPerLine !== 0) return undefined
@@ -1017,7 +1030,7 @@ const createDecoderPool = (
           jpeg.mcusPerLine,
           jpeg.mcusPerColumn,
           entropy?.restartInterval ?? 0,
-          'tolerantDecoding' in request && request.tolerantDecoding ? 1 : 0,
+          tolerance,
           blockSize,
           coefficients ? (coefficientStride === 8 ? 1 : 2) : 0,
         )
@@ -1058,6 +1071,7 @@ const createDecoderPool = (
               throw invalidInput('JPEG WASM input refill failed')
             }
           },
+          damagedRow,
           outputHeight,
           outputOffset,
           outputStride,
@@ -1540,7 +1554,12 @@ export const createWasmJpegAcceleratorWithLoaders = (
         return undefined
       }
       const session = await (await decoderPool())?.prepare(request)
-      return session ? createRows(session, request.region.width, request.region.height) : undefined
+      const { jpeg, region, onDamage } = request
+      return session
+        ? createRows(session, region.width, region.height, (row) =>
+            onDamage?.(Math.min(jpeg.height, row * jpeg.maximumVerticalSampling * 8), jpeg.height),
+          )
+        : undefined
     },
     async encode(sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder | undefined> {
       const configuration = encoderConfiguration(request)

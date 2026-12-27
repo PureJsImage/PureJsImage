@@ -90,6 +90,7 @@ const compressedLimit = 16 * 1024 * 1024
 
 export const n5Reader: ScientificReader = Object.freeze({
   descriptor: n5ReaderDescriptor,
+  guide: { names: true },
   matchesHeader: jsonPrefix,
   async probe(context: Readonly<ScientificOpenContext>) {
     const attr = await probeDirectory(context)

@@ -1,4 +1,5 @@
-import { commandArguments } from '../../cli/arguments.ts'
+import { resolve } from 'node:path'
+import { commandArguments, onceEach } from '../../cli/arguments.ts'
 import {
   commandHelp,
   commandList,
@@ -7,8 +8,10 @@ import {
   programFirst,
   runsProgram,
 } from '../../cli/help.ts'
+import { commandName } from '../../collect/name.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
+import { fileInfo } from '../../inspect/node-input.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -73,6 +76,8 @@ export async function command(args: string[], signal: AbortSignal) {
   if (action === 'text') return (await import('../../cli/pdf.ts')).textCommand(rest, signal)
   if (action === 'view') return (await import('../../view/cli.ts')).viewCommand(rest, signal)
   if (action === 'cite') return (await import('../../cli/cite.ts')).citeCommand(rest, signal)
+  if (action === commandName)
+    return (await import('../../cli/collect.ts')).collectFiles(rest, signal)
   if (action === 'look') return (await import('../../blocks/cli/look.ts')).lookCommand(rest, signal)
   if (action === 'setup') return (await import('../../cli/setup.ts')).setupCommand(rest)
   if (action === 'blocks') return (await import('../../blocks/cli/blocks.ts')).blocksCommand(rest)
@@ -88,6 +93,7 @@ export async function command(args: string[], signal: AbortSignal) {
         ? programFirst
         : `Unexpected "${positionals.at(-1)}". Use purejsimage ${action} --help.`,
     )
+  onceEach(tokens)
   const measurementReader =
     values.reader &&
     ['wdf', 'bcf', 'envi', 'sentinel2', 'edax', 'mla-xpoints', 'tofwerk'].includes(values.reader)
@@ -101,8 +107,8 @@ export async function command(args: string[], signal: AbortSignal) {
   ) {
     const accepted = new Set(['input', 'reader', 'limits', 'dataset', 'page'])
     for (const token of tokens) {
-      if (token.kind === 'option' && !accepted.delete(token.name))
-        throw invalidInput(`Unexpected or duplicate --${token.name}`)
+      if (token.kind === 'option' && !accepted.has(token.name))
+        throw invalidInput(`Remove --${token.name}. Use purejsimage inspect --help for the flags.`)
     }
     return inspectCommand(inputArgument(positionals[0], values.input), values, signal)
   }
@@ -138,7 +144,13 @@ export async function command(args: string[], signal: AbortSignal) {
   for (const key of parameters[action]) allowed.add(key)
   for (const token of tokens) {
     if (token.kind !== 'option') continue
-    if (!allowed.delete(token.name)) throw invalidInput(`Unexpected or duplicate --${token.name}`)
+    if (!allowed.has(token.name))
+      throw invalidInput(`Remove --${token.name}. Use purejsimage ${action} --help for the flags.`)
+  }
+  if (action === 'run' && values.output) {
+    const info = await fileInfo(resolve(values.output))
+    if (info && !info.isDirectory())
+      throw invalidInput(`"${values.output}" exists already. Choose a new --output folder.`)
   }
   const files =
     action === 'verify'

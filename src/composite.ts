@@ -116,7 +116,7 @@ export async function* compositePixelBlocks(
   height: number,
   format: PixelFormat,
   operation: CompositeOperation,
-  context: { registry: CodecRegistry; limits: ImageLimits; tolerantDecoding: boolean },
+  context: { registry: CodecRegistry; limits: ImageLimits; tolerantDecoding: boolean | 'partial' },
   abort: AbortOptions,
   canvasColor?: PixelColorSemantics,
   cache?: OverlayCache,
@@ -137,7 +137,7 @@ export async function* compositePixelBlocks(
   const managed = codec.format === 'png' || codec.format === 'jpegxl' || codec.format === 'qoi'
   const options = {
     ...abort,
-    tolerantDecoding: context.tolerantDecoding,
+    tolerantDecoding: !!context.tolerantDecoding,
     alphaOutput: 'straight' as const,
   }
   let decoder = await codec.createDecoder(source, context.limits, {

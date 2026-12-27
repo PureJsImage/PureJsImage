@@ -29,6 +29,9 @@ const samples = {
   'manual-1.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
   'manual-2.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
   'report.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
+  'reports/fans-1.pdf': 'docs-astro/public/demo-data/app/cite/fans-1.pdf',
+  'reports/fans-2.pdf': 'docs-astro/public/demo-data/app/cite/fans-2.pdf',
+  'power.json': 'examples/evidence/fans.json',
   'papers/paper.pdf': 'docs-astro/public/demo-data/app/copies/paper.pdf',
 }
 

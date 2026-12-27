@@ -1,6 +1,6 @@
-import { arrays } from '../engine/tile.ts'
+import { arrays, is64Bit } from '../engine/tile.ts'
 import type { SampleType, Tile } from '../engine/types.ts'
-import type { ScientificConversion } from '../scientific/dataset.ts'
+import type { ScientificConversion, ScientificValidRange } from '../scientific/dataset.ts'
 import { type SampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
 import { short } from './shared/words.ts'
 import type { Component } from './step.ts'
@@ -22,7 +22,7 @@ interface Meaning {
   readonly scaled: boolean
   /** The numbers were asked for. */
   readonly numbers: boolean
-  readonly valid?: readonly [minimum: number, maximum: number] | undefined
+  readonly valid?: ScientificValidRange | undefined
   /** Numbers that are missing, with their limits. */
   readonly invalid?: readonly [low: number, high: number] | undefined
   /** The file has a table for its values, which the reader does not apply. */
@@ -72,7 +72,7 @@ function rules(components: readonly Component[], numbers: boolean) {
 /** The values that stored numbers stand for. A missing sample becomes NaN first. */
 function describe(
   { data: numbers, ...place }: Tile,
-  data: Float32Array | Float64Array,
+  data: Float64Array,
   components: readonly Component[],
   missing: readonly SampleNoData[],
 ): Tile {
@@ -100,10 +100,16 @@ const largest: Partial<Record<SampleType, number>> = {
 
 /** Two neighbouring numbers must stay two values. float32 holds 24 bits. */
 function fitsFloat32(stored: SampleType, { scale, offset }: ScientificConversion) {
-  // Nobody knows how close the samples of a float32 file are, so only a scale is safe.
-  if (stored === 'float32') return offset === 0
+  // Scaling a float32 can lose its smallest subnormal or its largest finite value.
+  if (stored === 'float32') return offset === 0 && Math.abs(scale) === 1
   const top = largest[stored]
-  return top !== undefined && Math.abs(offset) / Math.abs(scale) + top <= 2 ** 23
+  if (top === undefined || Math.abs(scale) < 2 ** -149 || Math.abs(offset / scale) + top > 2 ** 23)
+    return false
+  if (Math.abs(offset) + top * Math.abs(scale) > (2 - 2 ** -23) * 2 ** 127) return false
+  // Check cancellation at the stored integer closest to zero after conversion.
+  const nearest = Math.round(-offset / scale)
+  const small = nearest * scale + offset
+  return small === 0 || Math.abs(small) >= 2 ** -149
 }
 
 /** An image of values instead of the numbers that a file stores. */
@@ -114,15 +120,15 @@ export function valuesOf(
   /** `every` has the rules of all planes, which get the same type. */
   { ranged, every }: { readonly ranged: boolean; readonly every: readonly ScientificConversion[] },
 ) {
-  const type = every.every((item) => fitsFloat32(stored, item)) ? 'float32' : 'float64'
   return {
-    type,
+    type: 'float64',
     components: components.map(({ conversion, unit = conversion?.unit, ...item }) => ({
       ...item,
       ...(unit ? { unit } : {}),
       missing: [],
     })),
     image: {
+      ...(every.every((item) => fitsFloat32(stored, item)) ? { compact: 'packed' as const } : {}),
       ...(ranged || components.some(({ missing }) => missing.length)
         ? { missing: [Number.NaN] }
         : {}),
@@ -131,7 +137,7 @@ export function valuesOf(
     },
     cover: undefined,
     convert: (tile: Tile) =>
-      describe(tile, new arrays[type](tile.data.length), components, missing),
+      describe(tile, new Float64Array(tile.data.length), components, missing),
   } as const
 }
 
@@ -188,7 +194,7 @@ export function numbersOf(
         if (cover === undefined || !rule) continue
         const outside = (value: number | bigint) =>
           !usableSample(value, rule) && !known.includes(value) && !Number.isNaN(value)
-        if (data instanceof BigInt64Array || data instanceof BigUint64Array) {
+        if (is64Bit(data)) {
           for (let i = channel; i < data.length; i += step)
             if (outside(data[i] ?? 0n)) data[i] = BigInt(cover)
         } else {

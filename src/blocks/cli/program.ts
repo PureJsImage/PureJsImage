@@ -21,6 +21,7 @@ export const openingFlags = {
   channel: string,
   frame: string,
   level: string,
+  'tolerant-decoding': string,
 } as const
 /** Flags that can come more than once. */
 export const lists = ['at', 'input', 'out']

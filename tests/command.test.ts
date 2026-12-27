@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -256,6 +256,10 @@ it('says what there is when a command, flag or file is not there', async () => {
     ],
     [['veiw', photo], 'Unknown command "veiw". Did you mean view?'],
     [['identify', photo], 'Commands: inspect, view, text, cite, convert.'],
+    [
+      ['view', photo, '--output', 'a.jpg', '--output', 'b.jpg'],
+      'Duplicate --output. Keep only one.',
+    ],
     [['inspect', photo, '--pge', '1'], 'Unknown flag --pge. Did you mean --page?'],
     [['inspect', photo, page], 'Unexpected'],
     [['view', photo, '--limits', 'a.json'], 'There is no --limits here.'],
@@ -272,6 +276,42 @@ it('says what there is when a command, flag or file is not there', async () => {
   }
 })
 
+it('gives a flag that shows the readable rows of a damaged JPEG', async () => {
+  const photo = await readFile(join(fixtures, 'pdf/ycck-none.jpg'))
+  const { run } = shell([['cut.jpg', photo.subarray(0, photo.length / 2)]])
+  const args = ['convert', 'cut.jpg', 'partial.png']
+  const first = await run(args)
+  expect(first.exitCode).toBe(1)
+  expect(message(first)).toContain('Add --tolerant-decoding partial')
+  const next = await run([...args, '--tolerant-decoding', 'partial'])
+  expect(next.exitCode, next.stderr).toBe(0)
+  expect(JSON.parse(String(next.stdout))).toMatchObject({
+    changes: expect.arrayContaining([expect.objectContaining({ code: 'SOURCE_SHORTENED' })]),
+  })
+})
+
+it('checks the citation written by the first help example', async () => {
+  const pdf = await readFile('docs-astro/public/demo-data/app/pdf/sample.pdf')
+  const { run } = shell([['report.pdf', pdf]])
+  const help = String((await run(['cite', '--help'])).stdout)
+  expect(help).toContain('A search exits 0 even for no or unclear')
+  for (const [value, found] of [
+    ['99.99999', 'no'],
+    ['0.63', 'unclear'],
+  ] as const) {
+    const answer = await run(['cite', 'report.pdf', '--find', value])
+    expect(answer.exitCode, answer.stderr).toBe(0)
+    expect(JSON.parse(String(answer.stdout))).toMatchObject({ found })
+  }
+  const examples = help.split('\n').filter((line) => line.startsWith('Example: purejsimage cite '))
+  const invoke = (line = '') => run(line.split(' ').slice(2))
+  const first = await invoke(examples[0])
+  expect(first.exitCode, first.stderr).toBe(0)
+  const again = await invoke(examples.at(-1))
+  expect(again.exitCode, again.stderr).toBe(0)
+  expect(JSON.parse(String(again.stdout))).toMatchObject({ same: 'yes' })
+})
+
 it('lists the flags that a command takes, in a few lines', async () => {
   const { run } = shell()
   const list = String((await run(['--help'])).stdout)
@@ -279,6 +319,7 @@ it('lists the flags that a command takes, in a few lines', async () => {
   for (const name of commandNames) {
     expect(list).toContain(`${name} `)
     const help = String((await run([name, '--help'])).stdout)
+    if (name === 'convert') expect(help).toContain('--tolerant-decoding partial')
     expect(help.length, name).toBeLessThan(1800)
     expect(help).not.toMatch(/URL|--fonts|--limits|--words|--hidden/u)
     const flags = new Set(Array.from(help.matchAll(/--[a-z][a-z0-9-]*/gu), String))
@@ -364,4 +405,141 @@ it('stops when it is cancelled, and touches no file after that', async () => {
   const late = await runCommand(['view', photo], watched, { signal })
   expect(late.exitCode).toBe(130)
   expect(after).toBe(0)
+})
+
+it('protects the program before reading it or making the picture', async () => {
+  const { all, run } = shell()
+  const plan = join(folder, 'plan.json')
+  const program = new TextEncoder().encode('{"version":1,"steps":[{"statistics":{}}]}')
+  all.set(plan, program)
+  await writeFile(plan, program)
+  for (const invoke of [run, commandLine]) {
+    const args = [
+      'cite',
+      join(folder, 'photo.png'),
+      '--component',
+      '1',
+      '--measure',
+      plan,
+      '--column',
+      'mean',
+      '--output',
+      `${folder}/./plan.png`,
+      '--overwrite',
+    ]
+    const answer = await invoke(args)
+    expect(answer.stderr).toMatch(/plan.json.*--output/)
+    expect(answer.exitCode).toBe(1)
+    expect(all.has(args[9] ?? '')).toBe(false)
+    expect(await readFile(plan, 'utf8')).toBe(new TextDecoder().decode(program))
+    expect(all.get(plan)).toBe(program)
+  }
+})
+
+it('protects the target of an input link and the source of a saved citation', async () => {
+  const path = join(folder, 'original.png')
+  const alias = join(folder, 'alias.png')
+  await writeFile(path, 'invalid')
+  await symlink(path, alias)
+  for (const args of [
+    ['view', alias],
+    ['cite', 'absent.json', alias],
+    ['cite', alias, '--point', '0,0'],
+  ]) {
+    const answer = await commandLine([...args, '--output', path, '--overwrite'])
+    expect(answer.stderr).toMatch(/original.png.*--output/)
+  }
+})
+
+it('checks the JSON destination before writing a citation picture', async () => {
+  const { all, run } = shell()
+  const json = join(folder, 'taken.json')
+  const output = join(folder, 'taken.png')
+  all.set(json, new Uint8Array(2))
+  await writeFile(json, '{}')
+  for (const invoke of [run, commandLine]) {
+    const answer = await invoke([
+      'cite',
+      join(folder, 'photo.png'),
+      '--point',
+      '1,2',
+      '--component',
+      '1',
+      '--output',
+      output,
+    ])
+    expect(answer.stderr).toContain('taken.json')
+    expect(all.has(output)).toBe(false)
+    expect(await readdir(folder)).not.toContain('taken.png')
+  }
+})
+
+it('keeps the data file that a header opens as a companion', async () => {
+  const header = join(folder, 'band.png.hdr')
+  const data = join(folder, 'band.png')
+  const description = new TextEncoder().encode(
+    'ENVI\nsamples = 2\nlines = 2\nbands = 1\nfile type = ENVI Standard\nheader offset = 0\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
+  )
+  const samples = Uint8Array.of(1, 2, 3, 4)
+  const { run } = shell([
+    [header, description],
+    [data, samples],
+  ])
+  await writeFile(header, description)
+  await writeFile(data, samples)
+  for (const invoke of [run, commandLine]) {
+    const answer = await invoke(['view', header, '--output', data, '--overwrite'])
+    expect(answer.stderr).toMatch(/band.png.*--output/)
+    expect(await readFile(data)).toEqual(Buffer.from(samples))
+  }
+})
+
+it('uses the file identity that the shell gives for a second name', async () => {
+  const { files } = shell()
+  const answer = await runCommand(['view', 'PHOTO.PNG', '--output', 'photo.png', '--overwrite'], {
+    ...files,
+    stat: async () => ({ id: 'one', bytes: 0, folder: false }),
+  })
+  expect(answer.stderr).toMatch(/photo.png.*--output/)
+})
+
+it('checks replacement through a linked directory before creating the other file', async () => {
+  const alias = join(folder, 'linked')
+  await symlink(folder, alias)
+  await writeFile(join(folder, 'linked.json'), '{}')
+  const answer = await commandLine([
+    'cite',
+    join(folder, 'photo.png'),
+    '--point',
+    '1,2',
+    '--component',
+    '1',
+    '--output',
+    join(alias, 'linked.png'),
+    '--overwrite',
+  ])
+  expect(answer.exitCode).toBe(1)
+  expect(await readdir(folder)).not.toContain('linked.png')
+})
+
+it('asks the shell to refuse files that arrive between stat and write', async () => {
+  const input = join(folder, 'photo.png')
+  for (const args of [
+    ['view', input, '--output', 'out.png'],
+    ['convert', input, 'out.png'],
+    ['cite', input, '--region', '0,0,10,10', '--output', 'out.png'],
+  ]) {
+    const { all, files, run } = shell()
+    const path = args[0] === 'cite' ? 'out.json' : 'out.png'
+    const late = Uint8Array.of(42)
+    files.write = async (name, data, options) => {
+      if (name === path) all.set(name, late)
+      if (options?.exclusive && all.has(name)) throw Error('EEXIST: already exists')
+      all.set(name, data)
+    }
+    const result = await run(args)
+    expect(result.stderr).toContain('already exists')
+    expect(all.get(path)).toBe(late)
+    if (args[0] === 'view') expect((await run([...args, '--overwrite'])).exitCode).toBe(0)
+  }
 })

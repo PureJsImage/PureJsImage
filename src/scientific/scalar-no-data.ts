@@ -8,8 +8,8 @@ export interface ScalarNoData {
   /** Further markers. Whole numbers are also held as `bigint` for 64-bit samples. */
   readonly others?: ReadonlySet<number | bigint>
   readonly excluded?: readonly [number, number]
-  readonly minimum?: number
-  readonly maximum?: number
+  readonly minimum?: number | bigint
+  readonly maximum?: number | bigint
 }
 
 /** Markers for samples kept in native storage. 64-bit samples never compare as rounded numbers. */
@@ -56,6 +56,8 @@ export const scalarNoData = (
     }
     return value
   }
+  const bound = (value: number | string) =>
+    typeof value === 'string' ? BigInt(value) : marker(value)
   const { otherNoDataValues, validRange, noDataRange } = descriptor
   return {
     sample: marker(descriptor.noDataValue),
@@ -64,6 +66,7 @@ export const scalarNoData = (
       ? {
           others: new Set(
             otherNoDataValues.flatMap((value) => {
+              if (typeof value === 'string') return [BigInt(value)]
               const own = marker(value)
               return Number.isSafeInteger(own) ? [own, BigInt(own)] : [own]
             }),
@@ -71,7 +74,7 @@ export const scalarNoData = (
         }
       : {}),
     ...(noDataRange ? { excluded: [marker(noDataRange[0]), marker(noDataRange[1])] as const } : {}),
-    ...(validRange ? { minimum: marker(validRange[0]), maximum: marker(validRange[1]) } : {}),
+    ...(validRange ? { minimum: bound(validRange[0]), maximum: bound(validRange[1]) } : {}),
   }
 }
 

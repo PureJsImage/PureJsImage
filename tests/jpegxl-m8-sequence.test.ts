@@ -112,6 +112,24 @@ describe('M8 animation sequence', () => {
     },
     120000,
   )
+  it('blends a frame of a picture without opacity as opaque', async () => {
+    // spline_on_first_frame.jxl of the libjxl project, BSD-3-Clause, Copyright (c) the JPEG XL
+    // Project Authors.
+    const file = Buffer.from(
+      '/wpHQCTYYyAAAHQAAuAoKipGxmAQgF8AAEToz4Qk4ox2AughlkBwAADYY1gAAHAAAuAgKipGxkgAfgEAEKFfEhIJRFhA4YklEBxgCA==',
+      'base64',
+    )
+    const sequence = await openJpegXlSequence(new MemorySource(file))
+    for await (const { planes, width, height } of sequence.frames()) {
+      expect([planes.length, width, height]).toEqual([3, 32, 32])
+      // libjxl gives 0, 191, 191 there.
+      const at = 15 * width + 15
+      const color = planes.map((plane) => (plane[at] ?? 0) * 255)
+      expect(color[0]).toBeCloseTo(0, 1)
+      expect(Math.abs((color[1] ?? 0) - 191)).toBeLessThan(1)
+      expect(Math.abs((color[2] ?? 0) - 191)).toBeLessThan(1)
+    }
+  })
   it('takes the rows of a small frame from a DC frame of the whole canvas', async () => {
     // cjxl 0.12.0 -p --progressive_dc=1 made this from a gray 64x48 picture and a 24x32 frame at 16, 8
     // with four bands of eight rows.

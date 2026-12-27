@@ -89,6 +89,7 @@ await build({
     'src/svg/index.ts',
     'src/changes/index.ts',
     'src/cite/index.ts',
+    'src/collect/index.ts',
     'src/command/index.ts',
     'src/pdf-pages/index.ts',
     'src/placeholder.ts',
@@ -270,6 +271,6 @@ for (const platform of ['browser', 'node'] as const) {
     metafile: true,
   })
   for (const path of Object.keys(metafile.inputs))
-    if (/^src\/(?:pdf-pages|changes|cite)\//u.test(path))
+    if (/^src\/(?:pdf-pages|changes|cite|collect)\//u.test(path))
       throw new Error(`${platform} library imports a separate part: ${path}`)
 }

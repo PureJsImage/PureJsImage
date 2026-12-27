@@ -34,6 +34,7 @@ coverage.
 - [x] OS/2 three-byte BGR palette entries
 - [x] Windows four-byte BGR palette entries
 - [x] Palette sizes smaller than the bit-depth maximum through `biClrUsed`
+- [x] Longer palettes, of which the first 256 colors count, and palettes without a count
 - [x] Uncompressed 16-bit RGB555
 - [x] Uncompressed 24-bit BGR
 - [x] Uncompressed 32-bit BGRX treated as opaque
@@ -57,6 +58,7 @@ coverage.
 - [x] `BI_RLE8` encoded runs
 - [x] `BI_RLE8` absolute runs and word padding
 - [x] RLE end-of-line, end-of-bitmap, and delta commands
+- [x] RLE runs that end after the row, cut at its end
 - [x] `BI_BITFIELDS`
 - [x] `BI_ALPHABITFIELDS`
 - [ ] Embedded `BI_JPEG`

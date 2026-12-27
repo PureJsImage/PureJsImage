@@ -66,12 +66,13 @@ describe('more markers and a range of valid numbers', () => {
     expect(Array.from(data, Number)).toEqual(Array.from(right.data, Number))
     expect(report).toContain('Numbers in the file outside -500 to 700 count as missing.')
     const known = Array.from(right.data, Number).filter((value) => !Number.isNaN(value))
-    const table = await openImage(file).statistics().table()
-    expect(table.row(0)).toMatchObject({
-      finiteCount: known.length,
-      min: Math.min(...known),
-      max: Math.max(...known),
-    })
+    // Statistics apply the scale in float64. The pixels above are float32.
+    const { finiteCount, min = 0, max = 0 } = (await openImage(file).statistics().table()).row(0)
+    expect([finiteCount, Math.fround(min), Math.fround(max)]).toEqual([
+      known.length,
+      Math.min(...known),
+      Math.max(...known),
+    ])
   })
 
   it('writes the marker of the file for a stored number outside the range', async () => {
@@ -139,11 +140,15 @@ describe('the type of the values', () => {
     // (1,000,000 / 0.01 + 65,535) steps from 0 are more than the 24 bits of float32.
     ['uint16', 0.01, 1_000_000, 'float64'],
     ['int16', -0.001, 10_000, 'float64'],
-    ['float32', 0.1, 0, 'float32'],
+    // Two neighbours can get the same float32 after the scale, and the smallest one can become 0.
+    ['float32', 0.1, 0, 'float64'],
+    ['float32', -1, 0, 'float32'],
     ['float32', 0.1, 5, 'float64'],
     ['int32', 0.5, 0, 'float64'],
-  ] as const)('%s x %f + %f is %s', (type, scale, offset, expected) => {
-    expect(made(type, scale, offset).type).toBe(expected)
+  ] as const)('%s x %f + %f exports as %s', (type, scale, offset, expected) => {
+    const values = made(type, scale, offset)
+    expect(values.type).toBe('float64')
+    expect(values.image.compact ? 'float32' : 'float64').toBe(expected)
   })
 
   it('keeps every step of the numbers', () => {
@@ -153,8 +158,12 @@ describe('the type of the values', () => {
       [0.0615, 89.62],
     ] as const) {
       const numbers = Uint16Array.from({ length: 65536 }, (_, i) => i)
-      const values = made('uint16', scale, offset).convert(tile(numbers))
-      expect(new Set(listOf(values)).size).toBe(65536)
+      const values = made('uint16', scale, offset)
+      const samples = listOf(values.convert(tile(numbers)))
+      const output = values.image.compact
+        ? samples.map((sample) => Math.fround(Number(sample)))
+        : samples
+      expect(new Set(output).size).toBe(65536)
     }
   })
 })

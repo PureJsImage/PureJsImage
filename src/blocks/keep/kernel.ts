@@ -1,8 +1,5 @@
 import { invalidInput } from '../../errors.ts'
-import {
-  normalizeOperationJsonObject,
-  type OperationJsonObject,
-} from '../../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../../json-value.ts'
 import { drawn, needKind } from '../shared/drawn.ts'
 import { Runs } from '../shared/runs.ts'
 import { type Context, derived, given, type Step, stepKey } from '../step.ts'

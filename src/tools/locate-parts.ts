@@ -9,7 +9,6 @@ import * as inspectSampling from '../inspect/sampling.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as locateSheet from '../locate/sheet.ts'
 import * as cfProjection from '../netcdf/cf-projection.ts'
-import * as scientificRender from '../scientific/render.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 
 /** What `createLocate` loads when it needs it. An app in one file has nowhere to load it from. */
@@ -25,6 +24,5 @@ export const locateParts: readonly object[] = [
   jpegxlWorker,
   locateSheet,
   cfProjection,
-  scientificRender,
   sourcesHttpRange,
 ]

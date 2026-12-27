@@ -265,6 +265,61 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
   return result
 }
 
+/** More edges than this, or more equal letters in one line, are no page that was drawn in stripes. */
+const mostEdges = 100
+const mostEqual = 1000
+const isCut = (a: Letter) => a.dx === 1 && (a.right < a.end - 0.01 || a.left > a.start + 0.01)
+
+/** The copies of this letter at the same place. */
+function copyOf(a: Letter, letters: ReadonlyMap<string, readonly Letter[]>) {
+  const near = 0.08 * a.size
+  return letters
+    .get(`${a.text} ${Math.round(a.base)}`)
+    ?.find((b) => Math.abs(b.start - a.start) < near && Math.abs(b.end - a.end) < near)
+}
+
+function byText(letters: Iterable<Letter>) {
+  const groups = new Map<string, Letter[]>()
+  for (const a of letters) {
+    const key = `${a.text} ${Math.round(a.base)}`
+    const group = groups.get(key)
+    if (!group) groups.set(key, [a])
+    else if (group.length < mostEqual) group.push(a)
+  }
+  return groups
+}
+
+/**
+ * Some programs draw a page in stripes, and each stripe has a clip. A letter at the edge is then
+ * in the file twice, with one part visible in each stripe. Keep one of them, and return the edges.
+ */
+function seams(letters: Letter[]) {
+  const cut = letters.filter((a) => a.text !== ' ' && isCut(a))
+  if (!cut.length) return []
+  const edges: number[] = []
+  const gone = new Set<Letter>()
+  const starts = byText(cut.filter((a) => a.left <= a.start + 0.01))
+  for (const a of cut) {
+    const other = a.left > a.start + 0.01 && copyOf(a, starts)
+    if (!other || Math.abs(other.right - a.left) > 0.02 * a.size) continue
+    if (!edges.some((edge) => Math.abs(edge - a.left) < 0.01)) edges.push(a.left)
+    if (edges.length > mostEdges) return []
+    union(other, a)
+    gone.add(a)
+  }
+  if (!edges.length) return edges
+  // An edge can also touch a letter only just. One of the two then shows the whole letter.
+  const whole = byText(letters.filter((a) => !isCut(a)))
+  for (const a of cut) {
+    const edge = a.left > a.start + 0.01 ? a.left : a.right
+    if (copyOf(a, whole) && edges.some((one) => Math.abs(one - edge) < 0.02)) gone.add(a)
+  }
+  let kept = 0
+  for (const a of letters) if (!gone.has(a)) letters[kept++] = a
+  letters.length = kept
+  return edges
+}
+
 /** `origins` gets the letters that each word of the result was made from, line by line. */
 export function lines(
   letters: Letter[],
@@ -284,6 +339,15 @@ export function lines(
     bound(count <= 200000 && a.text.length <= 8192)
     mixed ||= rtl.test(a.text)
   }
+  const edges = seams(letters)
+  // The two parts of a word that an edge divides were drawn at different times.
+  const isDivided = (a: Letter, b: Letter) =>
+    a.dx === 1 &&
+    b.dx === 1 &&
+    Math.abs(a.base - b.base) < 0.05 * b.size &&
+    Math.abs(a.size - b.size) < 0.05 * b.size &&
+    Math.abs(b.start - a.end - a.space) < 0.1 * b.size &&
+    edges.some((edge) => edge > a.end - a.size && edge < b.start + 0.1 * b.size)
   const runs = mixed ? letters : words(letters, warn)
   const groups = new Map<number, Letter[]>()
   for (const w of runs) {
@@ -315,7 +379,29 @@ export function lines(
         first = w
       } else rows.at(-1)?.push(w)
     }
-    for (const row of rows) row.sort(byPosition)
+    for (const [i, row] of rows.entries()) {
+      row.sort(byPosition)
+      if (!edges.length) continue
+      const whole: Letter[] = []
+      for (const w of row) {
+        const last = whole.at(-1)
+        // Letters that are drawn twice for a bold look can leave the end of a word.
+        if (
+          last?.text.endsWith(w.text) &&
+          w.start > last.start &&
+          Math.abs(w.end - last.end) < 0.08 * w.size
+        )
+          continue
+        if (last && isDivided(last, w)) {
+          last.text += w.text
+          last.end = w.end
+          last.space = w.space
+          if (w.cut) last.cut = true
+          union(last, w)
+        } else whole.push(w)
+      }
+      rows[i] = whole
+    }
     for (const row of columns(
       mixed ? rows.map((r) => words(r, warn, true)).filter((r) => r.length) : rows,
     )) {

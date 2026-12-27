@@ -1,7 +1,9 @@
+import { canvasRegion } from '../../codecs/rgba-frame.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import {
   defaultOutputBytes,
+  positiveInteger,
   resolveDeclaredLimits,
   resolveLimits,
   validateImageDimensions,
@@ -87,13 +89,6 @@ interface ParsedGsfHeader {
   readonly valueUnit?: string
 }
 
-const positiveIntegerOption = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
-
 const finiteNumber = (name: string, raw: string): number => {
   if (raw.trim().length === 0) throw invalidInput(`GSF ${name} is empty`)
   const value = Number(raw)
@@ -110,7 +105,7 @@ const positiveNumber = (name: string, raw: string): number => {
 const positiveDimension = (name: 'XRes' | 'YRes', raw: string | undefined): number => {
   if (raw === undefined) throw invalidInput(`GSF requires ${name}`)
   if (!/^[0-9]+$/.test(raw.trim())) throw invalidInput(`GSF ${name} must be a positive integer`)
-  return positiveIntegerOption(`GSF ${name}`, Number(raw))
+  return positiveInteger(`GSF ${name}`, Number(raw))
 }
 
 const optionalField = (fields: ReadonlyMap<string, string>, name: string): string | undefined => {
@@ -215,25 +210,7 @@ const validatePlaneRequest = (
     request.c === undefined ? [0] : typeof request.c === 'number' ? [request.c] : request.c
   if (channels.length !== 1 || channels[0] !== 0)
     throw invalidInput('GSF channel selection must be 0')
-  const x = request.x ?? 0
-  const y = request.y ?? 0
-  const selectedWidth = request.width ?? width - x
-  const selectedHeight = request.height ?? height - y
-  if (
-    !Number.isSafeInteger(x) ||
-    !Number.isSafeInteger(y) ||
-    !Number.isSafeInteger(selectedWidth) ||
-    !Number.isSafeInteger(selectedHeight) ||
-    x < 0 ||
-    y < 0 ||
-    selectedWidth < 1 ||
-    selectedHeight < 1 ||
-    x + selectedWidth > width ||
-    y + selectedHeight > height
-  ) {
-    throw invalidInput('GSF raster region is outside the dataset')
-  }
-  return { x, y, width: selectedWidth, height: selectedHeight }
+  return canvasRegion(width, height, request, 'GSF')
 }
 
 class GsfRasterDataset implements GsfDataset {
@@ -328,11 +305,8 @@ export const openGsf = async (
   options: Readonly<GsfOpenOptions> = {},
 ): Promise<GsfDataset> => {
   const limits = resolveDeclaredLimits(options)
-  const maxHeaderBytes = positiveIntegerOption(
-    'maxHeaderBytes',
-    options.maxHeaderBytes ?? 1_048_576,
-  )
-  const rowsPerBlock = positiveIntegerOption('rowsPerBlock', options.rowsPerBlock ?? 32)
+  const maxHeaderBytes = positiveInteger('maxHeaderBytes', options.maxHeaderBytes ?? 1_048_576)
+  const rowsPerBlock = positiveInteger('rowsPerBlock', options.rowsPerBlock ?? 32)
   const raw = await createImageSource(input, limits, { buffering: 'none' })
   // Only cache a file when the first header read already covers every sample.
   const source =

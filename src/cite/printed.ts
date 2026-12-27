@@ -2,6 +2,8 @@ import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
 import { type Again, compareValues } from './compare-value.ts'
 import type { Match } from './match.ts'
+import { marks } from './number-marks.ts'
+import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import { wordsIn } from './picture.ts'
 import type { CitedRegion, CitedValue, CitedWords } from './types.ts'
@@ -17,7 +19,7 @@ const units =
   /^(?:[%‰°℃℉]|°[CF]|[kKMG]H[zZ]|[mµμnp]C|[kMGTmµμnp]?(?:Hz|W|V|A|Ω|J|Pa|F)|[kMG]?bit\/s|[kMG]bps|[kMGT]i?B|[kMGT]?Wh|dB(?:m|i|c|d|µV|μV|A|C)?|V[AD]C|(?:kilo|centi|milli)?met(?:er|re)s?|inch(?:es)?|feet|miles|hours|minutes|seconds|days|months|years|[kcmµμn]m[²³]?|[kmµμ]?g|[mµμ]?[lL]|[mµμn]s|mmol|kcal|psi|pp[mb]|rpm|kg|lbs?|oz|USD|EUR|GBP|[kcmµμn]?[mg]?\/[kcmµμ]?(?:m[²³]?|[lLgsh])|W\/m[²³]?|W\/kg|V\/m|A\/m|dBm\/[kM]?Hz)$/u
 /** Other uses of these are common, so they count only in some places. */
 const letters = /^(?:m[²³]?|[shKNTHS]|min|in|ft|yd|mi|cal|bar|mol|[$€£¥])$/u
-const isUnit = (text: string) => units.test(text) || letters.test(text)
+export const isUnit = (text: string) => units.test(text) || letters.test(text)
 const money = /^[$€£¥]$/u
 
 /** Sign, currency, sign, digits, power of ten, space, rest. */
@@ -30,8 +32,7 @@ const plain = (text: string) =>
     .trim()
 
 /** Someone looks for a number, and not for a name or a sentence that has one. */
-function isNumeric(find: string) {
-  const text = plain(find)
+function isNumeric(text: string) {
   const rest = (parts.exec(text) ?? [])[7]
   return /^[^\p{L}]*\d[^\p{L}]*$/u.test(text) || (parts.test(text) && (!rest || isUnit(rest)))
 }
@@ -77,19 +78,34 @@ function beside(words: readonly Word[], index: number | undefined, step: 1 | -1)
   return gap < 0.6 * Math.min(a.width, a.height) ? b.text.replace(/[.,;:)]+$/u, '') : ''
 }
 
+/** "(limit: 45.0 W)" ends with a bracket that is no part of its number. */
+function withoutBracket(text: string, words: readonly Word[], first: number | undefined) {
+  const line = words[first ?? -1]?.line
+  if (line === undefined || !/^[^([]*[)\]][.,;:]*$/u.test(text)) return text
+  const before = words
+    .slice(0, first)
+    .map((word) => (word.line === line ? word.text : ''))
+    .join(' ')
+  return /[([][^)\]]*$/u.test(before) ? text.replace(/[)\]][.,;:]*$/u, '') : text
+}
+
 /** Read the words of a match as a number. What can have two meanings has none. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes }: Match,
+  { text, likeness, raised, apart, words: indexes, mark }: Match,
   words: readonly Word[],
   regions: readonly (Area & Pick<CitedRegion, 'role'>)[],
 ): Printed {
-  if (!isNumeric(find)) return
+  const first = words[indexes[0] ?? -1]
+  mark ??= first && marks.get(first)
+  const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
+  if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
   const no = (why: string) => ({ why: `${start}${quoted(text)} ${why}.` })
+  if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
   if (raised !== undefined || apart !== undefined) return no('has another mark beside it')
   const [, sign = '', currency = '', inner = '', amount = '', power = '', gap = '', rest = ''] =
-    parts.exec(plain(text)) ?? []
+    parts.exec(amountText) ?? []
   // The A of 23A can be a part of a name.
   const isName = !gap && /^[A-Z]$/u.test(rest) && !/^[VW]$/u.test(rest)
   if (!amount || (sign && inner) || (rest && (currency || isName || !isUnit(rest))))
@@ -100,6 +116,9 @@ export function printed(
   if ('why' in read) return no(read.why)
   const { digits } = read
   if (digits.replace('.', '').replace(/^0+/u, '').length > 15) return no('has too many digits')
+  const value = Number(`${sign || inner}${digits}${power}`)
+  if (!Number.isFinite(value) || (value === 0 && /[1-9]/u.test(digits)))
+    return no('is outside the range of JavaScript numbers')
   const textsOf = (role: CitedRegion['role']) =>
     regions.flatMap((part) =>
       part.role === role
@@ -124,7 +143,7 @@ export function printed(
   return {
     value: {
       kind: 'words',
-      value: Number(`${sign || inner}${digits}${power}`),
+      value,
       ...(unit ? { unit } : {}),
     },
   }

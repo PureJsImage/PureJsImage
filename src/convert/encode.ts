@@ -272,6 +272,7 @@ export class Renderer {
       this.seen ??= new SeenRows({ ...this.size, pixelFormat: 'rgb8' }, false)
       this.seen.transparent = true
     }
+    if (this.seen) this.seen.damage = this.image.damage?.message
     this.#rows = rows
   }
 }

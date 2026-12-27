@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
-import type { ImageCodec } from '../codec.ts'
+import type { DecodeDamage, ImageCodec } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
@@ -10,9 +10,9 @@ import {
   type ImageLibrary,
   type ImagePlatform,
 } from '../image-core.ts'
+import { checkedTolerance } from '../input-keys.ts'
 import { type DrawnPage, isDrawnPage } from '../picture.ts'
-import { rasterSampleBytes } from '../raster.ts'
-import { swapSampleBytes } from '../sample-bytes.ts'
+import { rasterSampleBytes, swapSampleBytes } from '../sample-bytes.ts'
 import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
 import { stretchColor16 } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
@@ -100,6 +100,7 @@ export interface PreviewPanel extends SheetCell {
 }
 
 export interface PreviewResult {
+  readonly damage?: DecodeDamage
   readonly notes?: readonly string[]
   readonly schemaVersion: 1
   readonly width: number
@@ -228,6 +229,9 @@ async function ordinary(
   if (issue) throw limitExceeded(issue)
   let image = await library.open(opened.source, {
     limits: imageLimits(limits, opened.codec),
+    ...(options.tolerantDecoding !== undefined && {
+      tolerantDecoding: checkedTolerance(options.tolerantDecoding),
+    }),
     colorOutput: 'srgb',
     ...(opened.codec[sourceFacts]?.normalizeDepth && opened.metadata.hasAlpha
       ? { alphaOutput: 'straight' }
@@ -364,7 +368,7 @@ async function scientificImage(
   const pixels = width * height
   const flipY = storesSouthFirst(dataset.descriptor, request.displayAxes, request.resolutionLevel)
   if (components.length === 1) {
-    const { renderScientificPlane, reversedColors } = await import('../scientific/render.ts')
+    const { renderPreview, reversedColors, programRange } = await import('./display-range.ts')
     const palette = options.palette ?? 'grayscale'
     const range = options.range === 'auto' ? undefined : options.range
     const own = fileDisplay(native, options)
@@ -395,9 +399,9 @@ async function scientificImage(
       !dataset.descriptor.noDataRange &&
       !dataset.descriptor.otherNoDataValues?.length &&
       maxBytes >= 4 * 1024 * 1024 + width * 16
-        ? await (await import('./display-range.ts')).programRange(dataset, request)
+        ? await programRange(dataset, request)
         : undefined
-    const rendered = await renderScientificPlane(dataset, {
+    const rendered = await renderPreview(dataset, {
       plane: request,
       x,
       y,
@@ -676,8 +680,10 @@ export async function previewIn(
     notes: shown = [],
     ...result
   } = { notes: [], ...(await previewImage(session, options, platform, bounds, codec)) }
+  const encoded = await encode(image, options)
   const { opened } = session
   const notes = [
+    ...(image.damage ? [image.damage.message] : []),
     ...(opened.kind === 'native' && opened.sampleNote ? [opened.sampleNote] : []),
     ...shown,
   ]
@@ -686,7 +692,8 @@ export async function previewIn(
     reader: inspection.reader?.id ?? '',
     ...result,
     ...(notes.length ? { notes } : {}),
-    ...(await encode(image, options)),
+    ...(image.damage && { damage: image.damage }),
+    ...encoded,
     reads: session.meter.snapshot(),
     ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
   }

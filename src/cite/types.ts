@@ -156,6 +156,7 @@ export interface PictureOptions
   extends WordOptions,
     SizeOptions,
     Pick<InspectionOptions, 'name' | 'companions' | 'limits' | 'signal'> {
+  readonly tolerantDecoding?: boolean | 'partial' | undefined
   /** Fonts for the picture when a PDF omits its own. The check of the pixels never uses them. */
   readonly fonts?: PageFontOptions['fonts']
   /** Chosen by the content when it is left out: PNG for text and drawings, JPEG for photos. */

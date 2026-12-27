@@ -61,6 +61,7 @@ export const createAsdfReader = (options: Readonly<AsdfReaderOptions> = {}): Sci
   }
   return Object.freeze({
     descriptor: asdfReaderDescriptor,
+    guide: { names: true },
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const options = context.signal === undefined ? {} : { signal: context.signal }

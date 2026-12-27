@@ -1,5 +1,5 @@
 import { combineAbortSignals } from '../abort.ts'
-import { nextTurn } from '../engine/turn.ts'
+import { clock, nextTurn } from '../engine/turn.ts'
 import { invalidInput } from '../errors.ts'
 import type { OpenFile, OpenInput } from '../view/open-file.ts'
 import type { StepReport, TraceOptions } from '../view/trace.ts'
@@ -168,14 +168,14 @@ export class Host {
     while (this.#queue.length) {
       const group = this.#queue
       this.#queue = []
-      const start = performance.now()
+      const start = clock.now()
       try {
         await this.#answer(group)
       } catch (error) {
         // The input cannot be opened. Requests that have an answer keep it.
         for (const { reject } of group) reject(error)
       }
-      this.#longest = Math.max(this.#longest, performance.now() - start)
+      this.#longest = Math.max(this.#longest, clock.now() - start)
     }
     this.#running = undefined
   }

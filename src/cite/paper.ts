@@ -7,7 +7,10 @@ import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
 import { pageSize, readPages } from '../readers/pdf/pages.ts'
+import { checkDrawing } from './number-marks.ts'
+import { colorsOf, type Packed, packed } from './packed.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
+import type { Rules } from './rules.ts'
 import type { CitedPixels, PictureOptions } from './types.ts'
 
 /** A stored word on the grid of the page. Its place is finer than one pixel. */
@@ -49,19 +52,29 @@ export interface Grid {
 
 /** A whole page in built-in letters. */
 export interface WholePage {
-  readonly rgb: Rgb
+  readonly rgb: Rgb | Packed
+  /** Single StrikeOut annotations. The reader combines repeated ones into one large box. */
+  readonly strikes: readonly CropOptions[]
   /** Pixels of this drawing for each pixel of the grid. */
   readonly scale: number
   /** What the drawing warns about. */
   readonly notes: readonly string[]
 }
 
+/** A whole page that is not packed. */
+export interface Colors extends WholePage {
+  readonly rgb: Rgb
+}
+const isPlain = (whole: WholePage): whole is Colors => !('runs' in whole.rgb)
+
 /** A page is drawn in at most this width. A scan is made smaller for it. */
 const mostWhole = 1400
 /** A page with more words than that is drawn in parts. */
-const mostAtOnce = 12_000
-/** Whole pages that stay in memory, with up to 8 MB each. */
+const mostAtOnce = 3_000
+/** Whole pages that stay in memory as they are, with up to 8 MB each. */
 const keptPages = 4
+/** For more questions about the same file, pages stay packed. That is about 80 pages of text. */
+const mostPacked = 24 << 20
 /** Word boxes come from a larger drawing, so that a place between two columns stays clear. */
 const finer = 4
 const mostTextPixels = 6e7
@@ -111,32 +124,46 @@ export class Paper {
   readonly #text = new Map<number, Promise<PageText>>()
   readonly #grids = new Map<number, Promise<Grid>>()
   readonly #wholes = new Map<number, Promise<WholePage | undefined>>()
+  readonly #packed = new Set<number>()
+  #packedLeft: number
+  /** The colors of the packed page that was read last. Citations come page by page. */
+  #colors: { readonly page: number; readonly whole: Colors } | undefined
+  /** Lines that were found on whole pages, for each direction of the words. */
+  readonly rules = new Map<string, Rules>()
   /** Checks of parts that were drawn before a citation asks for them. */
   readonly #seen = new Map<string, SeenPixels>()
   #scans: Promise<readonly (Grid | undefined)[]> | undefined
+  /** Words that can still stay in memory for the next question, and the pages whose words do. */
+  #left: number
+  readonly #kept = new Set<number>()
 
   private constructor(
     bytes: Uint8Array,
     plain: PdfPages,
     shown: PdfPages,
     signal: AbortSignal | undefined,
+    keep: number,
   ) {
+    this.#left = keep
+    this.#packedLeft = keep ? mostPacked : 0
     this.#bytes = bytes
     this.#plain = plain
     this.#shown = shown
     this.#signal = signal
   }
 
+  /** `keep` is the number of words that stay for more questions about the same file. Pages do too. */
   static async open(
     bytes: Uint8Array,
     { fonts, limits, signal, words, hiddenWords }: PaperOptions,
+    keep = 0,
   ) {
     const shared = { ...(limits ? { limits } : {}), ...(signal ? { signal } : {}) }
     const kept = Math.min(mostKept, (limits?.maxWorkingBytes ?? mostKept / keptShare) * keptShare)
     const plain = await openPdfPages(bytes, { ...shared, words, hiddenWords }, kept)
     // Pixels are compared in letters that are the same on every computer.
     const shown = fonts ? await openPdfPages(bytes, { ...shared, fonts }) : plain
-    return new Paper(bytes, plain, shown, signal)
+    return new Paper(bytes, plain, shown, signal, keep)
   }
 
   get count() {
@@ -165,6 +192,12 @@ export class Paper {
       }
     })
     this.#text.set(page, made)
+    const keep = ({ words: { length } }: PageText) => {
+      if (this.#kept.has(page) || length > this.#left) return
+      this.#left -= length
+      this.#kept.add(page)
+    }
+    if (this.#left) made.then(keep, () => {})
     return made
   }
 
@@ -238,6 +271,9 @@ export class Paper {
     this.#grids.set(page, Promise.resolve({ width, height }))
     this.#text.delete(page)
     this.#wholes.delete(page)
+    this.#packed.delete(page)
+    this.#colors = undefined
+    this.rules.clear()
     this.#seen.clear()
     return true
   }
@@ -255,7 +291,7 @@ export class Paper {
 
   /** Free the words of a page that is not needed any more. */
   forget(page: number) {
-    this.#text.delete(page)
+    if (!this.#kept.has(page)) this.#text.delete(page)
   }
 
   /** All of a page in built-in letters, drawn once. Nothing when it cannot be drawn. */
@@ -263,11 +299,28 @@ export class Paper {
     const known = this.#wholes.get(page)
     if (known) return known
     // Places come in the order of the pages, so the oldest page is not needed again soon.
-    const [oldest] = this.#wholes.keys()
-    if (oldest !== undefined && this.#wholes.size >= keptPages) this.#wholes.delete(oldest)
-    const made = this.#drawWhole(page)
+    const [oldest, ...others] = [...this.#wholes.keys()].filter((one) => !this.#packed.has(one))
+    if (oldest !== undefined && others.length + 1 >= keptPages) this.#wholes.delete(oldest)
+    const made = this.#drawWhole(page).then((whole) => this.#pack(page, whole))
     this.#wholes.set(page, made)
     return made
+  }
+
+  /** The colors of the whole page. */
+  async colors(page: number): Promise<Colors | undefined> {
+    const whole = await this.whole(page)
+    if (!whole || isPlain(whole)) return whole
+    if (this.#colors?.page !== page)
+      this.#colors = { page, whole: { ...whole, rgb: colorsOf(whole.rgb) } }
+    return this.#colors.whole
+  }
+
+  #pack(page: number, whole: WholePage | undefined) {
+    const rgb = this.#packedLeft && whole ? packed(colorsOf(whole.rgb)) : undefined
+    if (!whole || !rgb || rgb.runs.length > this.#packedLeft) return whole
+    this.#packedLeft -= rgb.runs.length
+    this.#packed.add(page)
+    return { ...whole, rgb }
   }
 
   async #drawWhole(page: number): Promise<WholePage | undefined> {
@@ -296,6 +349,7 @@ export class Paper {
     }
     return {
       rgb: { data, width, height },
+      strikes: parts.flatMap(({ strike }) => strike ?? []),
       notes: parts.flatMap(({ notes }) => notes),
       scale: width / full,
     }
@@ -311,13 +365,19 @@ export class Paper {
     from: number,
     to: number,
     halves: number,
-  ): Promise<readonly { data: Uint8Array; notes: readonly string[] }[] | undefined> {
+  ): Promise<
+    | readonly { data: Uint8Array; notes: readonly string[]; strike: CropOptions | undefined }[]
+    | undefined
+  > {
     const region = { x: 0, y: from, width, height: to - from }
     if (!region.height) return []
     try {
       const drawn = await this.draw(page, width, region, true)
       const { data } = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
-      return [{ data, notes: textsOf(drawn) }]
+      const strike = drawn.notes.find(
+        ({ kind, count }) => count === 1 && kind.startsWith('StrikeOut drawn from corners'),
+      )?.box
+      return [{ data, notes: textsOf(drawn), strike }]
     } catch (error) {
       throwIfAborted(this.#signal)
       if (!isGone(error)) throw error
@@ -369,7 +429,8 @@ export class Paper {
   ): Promise<readonly SeenPixels[]> {
     const { width } = await this.grid(page)
     const signal = this.#signal
-    const whole = await this.#wholes.get(page)
+    const whole = this.#wholes.has(page) ? await this.colors(page) : undefined
+    if (whole && parts[0]) checkDrawing(whole, (await this.text(page)).words, parts[0])
     if (whole?.scale === 1)
       return parts.map((part) =>
         seenIn(

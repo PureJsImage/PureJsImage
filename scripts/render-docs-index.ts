@@ -47,7 +47,7 @@ const inspectCalls = [
 ]
 
 const convertCalls = [
-  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
+  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'tolerantDecoding', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
   '- convertMany(file, recipes): Several files from one decode.',
   '- explainConvert(file, recipe): Size, losses and memory without decoding.',
 ]
@@ -138,12 +138,13 @@ From \`purejsimage\`, for a model that looks at pictures. See [view.md](view.md)
 From \`purejsimage\`. See [compare](compare.md), [copies](find-copies.md), [locate](locate.md).
 
 - To [draw PDF pages](pdf-pages.md), import \`openPdfPages\` from \`purejsimage/pdf-pages\`. Pass \`await paper.draw(3)\` to convert or openView. Read word boxes with \`await paper.text(3)\`. Check notes.
-- cite(file, find near region point measure maxTokens): Find a value in a PDF, or cite a measured number. Gives its row and headings as a small picture and a [citation](cite.md) in JSON. openCitation(citation, file) checks the place again. From \`purejsimage/cite\`.
+- cite(file, find near region point measure maxTokens): Find a value in a PDF, or cite a measured number. Gives its row and headings as a small picture and a [citation](cite.md) in JSON. openCitation(citation, { file }) checks the place again. From \`purejsimage/cite\`.
+- collectFolder(folder, output, job): Ask many files the same questions and write a table with a picture and a citation for each value. See [evidence](evidence.md). \`collect(files, job)\` works without a disk. From \`purejsimage/collect\`.
 - locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
 - findCopies(folder or files, of index ${options<CopyOptions>('sheet', 'maxChecks', 'maxEntriesPerFile', 'onProgress', 'signal')}): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With \`of\`, every place of one picture. Nothing found counts only when truncated and failed are empty and unchecked is 0.
 - findChanges(old, new, ${options<ChangeOptions>('sheet', 'pictures', 'signal')}): Changes in folders, PDFs or pictures. From \`purejsimage/changes\`.
 - openImage(a).compare(with align tolerance): Where two images differ. \`align: 'auto'\` for a resize or turn.
-- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
+- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions use it.
 
 ## Convert
 

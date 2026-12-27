@@ -54,7 +54,7 @@ export function previews(client: Client) {
     const outer = h('div', { class: 'preview' }, frame)
     load.set(frame, async () => {
       try {
-        const { blob, flipX, flipY } = await client.call(
+        const { blob, flipX, flipY, notes } = await client.call(
           'previewCopy',
           { address },
           { signal: stop.signal },
@@ -74,6 +74,7 @@ export function previews(client: Client) {
           if (urls.size <= 32) break
           if (!visible.has(old) && old !== frame) release(old)
         }
+        if (notes.length) outer.replaceChildren(frame, h('p', {}, notes.join(' ')))
         frame.prepend(h('img', { src, alt: '' }))
       } catch (e) {
         if (stop.signal.aborted) return
@@ -133,7 +134,7 @@ export function zoom(job: Job, address: Address, box: Area) {
     void job(async (client, signal) => {
       output.replaceChildren()
       try {
-        const { blob } = await client.call('previewCopy', { address, area })
+        const { blob, notes } = await client.call('previewCopy', { address, area })
         url = URL.createObjectURL(blob)
         const img = h('img', {
           src: url,
@@ -152,6 +153,7 @@ export function zoom(job: Job, address: Address, box: Area) {
             `${i + 1} of ${total}`,
             button('Next', () => zoomPart(i + 1), { disabled: i + 1 === total }),
           )
+        if (notes.length) output.append(h('p', {}, notes.join(' ')))
         output.append(controls, h('div', { class: 'scroll', tabindex: 0 }, img))
       } catch (e) {
         if (signal.aborted) return

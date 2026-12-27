@@ -1,7 +1,8 @@
-import { arrays, blankTile } from '../../engine/tile.ts'
+import { arrays, blankTile, is64Bit } from '../../engine/tile.ts'
 import type { EngineValue, ImageKind, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { remainder } from '../../sample-sum.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
 import {
@@ -24,7 +25,14 @@ class Sums {
   readonly counts: Uint32Array
   /** Planes that each pixel has. Two results can add the same plane at the same time. */
   readonly planes: Uint32Array
-  constructor(values: NumberSamples, counts: Uint32Array, planes: Uint32Array) {
+  readonly corrections: Float64Array | undefined
+  constructor(
+    values: NumberSamples,
+    counts: Uint32Array,
+    planes: Uint32Array,
+    compensate: boolean,
+  ) {
+    this.corrections = compensate ? new Float64Array(values.length) : undefined
     this.values = values
     this.counts = counts
     this.planes = planes
@@ -65,7 +73,7 @@ function extreme(
 function add(
   samples: Float64Array,
   { x, y, width, height }: Tile,
-  { values, counts, planes }: Sums,
+  { values, counts, planes, corrections }: Sums,
   { across, channel, channels }: Target,
   plane: number,
 ) {
@@ -77,7 +85,10 @@ function add(
       const sample = samples[i] ?? 0
       if (Number.isNaN(sample)) continue
       const to = pixel * channels + channel
-      values[to] = (values[to] ?? 0) + sample
+      const sum = values[to] ?? 0
+      const next = sum + sample
+      if (corrections) corrections[to] = (corrections[to] ?? 0) + remainder(sum, sample, next)
+      values[to] = next
       counts[to] = (counts[to] ?? 0) + 1
     }
 }
@@ -111,6 +122,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   if (method !== 'maximum' && method !== 'minimum' && method !== 'mean')
     throw invalidInput('Set "method" to maximum, minimum or mean.')
   const mean = method === 'mean'
+  const compensate = mean && image.type.startsWith('float')
   const larger = method === 'maximum'
   const { width, height, place } = image
   const channels = components.length
@@ -127,8 +139,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     [],
     () => {
       const values = new arrays[type](count)
-      if (values instanceof BigInt64Array || values instanceof BigUint64Array)
-        throw invalidInput('project calculates in float64')
+      if (is64Bit(values)) throw invalidInput('project calculates in float64')
       if (!mean)
         for (let i = 0; i < count; i += channels)
           for (let c = 0; c < channels; c++) values[i + c] = empty[c] ?? 0
@@ -136,9 +147,11 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
         values,
         new Uint32Array(mean ? count : 0),
         new Uint32Array(mean ? width * height : 0),
+        compensate,
       )
     },
-    count * arrays[type].BYTES_PER_ELEMENT + (mean ? 4 * (count + width * height) : 0),
+    count * (arrays[type].BYTES_PER_ELEMENT + (compensate ? 8 : 0)) +
+      (mean ? 4 * (count + width * height) : 0),
   )
 
   const pass = ({ image, components }: Step, plane: number, before: readonly EngineValue[]) =>
@@ -182,24 +195,27 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       channels,
       type,
       kind,
+      ...(!mean && image.compact === 'filtered' ? { compact: image.compact } : {}),
       ...(marked && image.missing ? { missing: image.missing } : {}),
       keep: false,
       inputs: [],
       values: [start, last],
       needs: (area) => area,
       compute(area, _tiles, made) {
-        const { values, counts } = given(made[1], Sums)
+        const { values, counts, corrections } = given(made[1], Sums)
         const output = blankTile({ channels, type }, area)
         const { data } = output
         const row = area.width * channels
         for (let y = 0; y < area.height; y++) {
           const from = ((area.y + y) * width + area.x) * channels
-          if (data instanceof BigInt64Array || data instanceof BigUint64Array) continue
+          if (is64Bit(data)) continue
           if (!mean) data.set(values.subarray(from, from + row), y * row)
           else
             for (let i = 0; i < row; i++) {
               const present = counts[from + i] ?? 0
-              data[y * row + i] = present ? (values[from + i] ?? 0) / present : Number.NaN
+              data[y * row + i] = present
+                ? ((values[from + i] ?? 0) + (corrections?.[from + i] ?? 0)) / present
+                : Number.NaN
             }
         }
         return output

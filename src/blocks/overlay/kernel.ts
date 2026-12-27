@@ -3,7 +3,7 @@ import type { Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import type { ScientificPalette } from '../../scientific/palettes.ts'
-import { shared } from '../shared/align.ts'
+import { shared, withImage } from '../shared/align.ts'
 import { clippedShare } from '../shared/clipped.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { painter, shownChannels } from '../shared/paint.ts'
@@ -76,8 +76,7 @@ export async function connect(
   values: OperationJsonObject,
   context: Context,
 ): Promise<Step> {
-  const found = context.others?.get('with')
-  if (!found) throw invalidInput('Set "with" to an image.')
+  const found = withImage(context)
   const { kind } = found.image
   if (kind === 'color')
     throw invalidInput(

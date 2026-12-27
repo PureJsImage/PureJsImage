@@ -3,7 +3,8 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
+import type { RasterSampleType } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,

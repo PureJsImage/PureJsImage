@@ -59,7 +59,7 @@ coverage.
   metadata and bitstream inspection
 - [x] Alpha auxiliary-item discovery through `auxl` and the standard alpha
   `auxC` identifiers
-- [x] Spatial extents through `ispe`
+- [x] Spatial extents through `ispe`, also for an alpha item that leaves them out
 - [x] Standard and extended `pixi` channel-depth parsing
 - [x] AV1 configuration through `av1C`
 - [x] NCLX color primaries, transfer characteristics, matrix coefficients, and

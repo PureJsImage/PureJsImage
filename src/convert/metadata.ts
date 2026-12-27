@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { walkJpegMarkers } from '../codecs/jpeg-marker-walk.ts'
-import { truncatedInput } from '../errors.ts'
+import { truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type ImageSource, MemorySource, SourceReader } from '../source.ts'
 
@@ -25,6 +25,8 @@ interface Part {
 
 const maximumParts = 65_536
 const maximumText = 16 * 1024 * 1024
+if (typeof TextDecoder !== 'function')
+  throw unsupportedOperation('Provide TextDecoder to read image metadata.')
 const latin = new TextDecoder('latin1')
 const text = (bytes: Uint8Array, start = 0, end = bytes.length) =>
   latin.decode(bytes.subarray(start, end))

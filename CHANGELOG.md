@@ -6,6 +6,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
+- [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
+  only JavaScript. The PDF and TIFF examples name the extra APIs to provide.
+- A [Dynamic Worker example](docs/isolates.md) gives an agent one file with the network off. A local benchmark
+  compares keeping PureJsImage in the host with loading it in the agent.
 - Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
 - `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
   edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
@@ -22,6 +27,12 @@ All notable changes to PureJsImage are documented in this file.
   `heading` in code. The names can be shorter, without the unit or in another order, and `notes` says what the file calls
   them. When there is no such cell, `reason` says which of the two names the file has. An empty cell, a dash, a crossed-out
   value and a cell over several rows are named as such. [The guide](docs/cite.md#ask-by-names) has the rules.
+- `purejsimage evidence FOLDER --job JOB.json --output RESULT` asks many files the same questions and writes one table. Each value
+  has its page, a small picture and a citation that opens again, and `report.html` shows them next to each other. A value is
+  compared with its limit when both are certain. Missing, doubtful and failed ones keep their line. A stopped run goes on when it is
+  started again. `--check` checks each picture and citation against the table and opens the citations again.
+  In code it is `collectFolder` from `purejsimage/collect`, and `collect`
+  works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
@@ -30,12 +41,22 @@ All notable changes to PureJsImage are documented in this file.
   each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
 - A [comparison with Astropy on real TESS files](benchmark/astronomy/TESS-ASTEROID.md) that follow an asteroid. The FITS table reader
   gives the same numbers in 18,373 rows, and sky coordinates give the same pixels within 0.000002 pixels.
+- A damaged or cut-off JPEG can be opened with `tolerantDecoding: 'partial'`, or `--tolerant-decoding partial`. You get the rows
+  that can be read, and the rest is gray. `image.damage` and the reports of `convert`, `openImage` and `view` say how many rows are
+  whole. Without the option such a file is still an error, which now gives this number and names the option.
+  [The guide](docs/image-pipeline.md#show-what-is-left-of-a-damaged-jpeg) explains the three settings.
+- TIFF files with WebP tiles open in `openImage`, `inspect` and `convert`. GDAL writes such files. For `openTiffDocument` and
+  `createTiffReader`, pass `embeddedCodecs: [webpCodec]`.
+- HDF5 and NetCDF-4 files list boolean and enum arrays, with the names of the values in the metadata. Before, they were left out
+  without a word. In such a file the index of the arrays after them changes. Their names stay the same.
 
 ### Changed
 
 - For a drawn PDF page, the `cite` command in `inspect` covers the upper half of the page.
 - A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
   mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
+- `cite` reads numbers such as `1 203` and `4 × 10²` in PDFs. It warns when a stroke can change the sign,
+  a digit looks covered or the number is outside the range of JavaScript numbers.
 - `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
   a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
@@ -53,6 +74,8 @@ All notable changes to PureJsImage are documented in this file.
   gets both. It also reads tables with lines between their rows only, lists of names and values, lists of contents and indexes.
   When the page does not make the names clear, such as in a table without lines, a note gives the reasons and asks you to
   look at the page. Many right names have this note too. Before, more names were wrong without a note.
+  In tables that are printed from a web page or a word processor, wide headings can stand at the left of their columns, and one
+  limit can stand in the middle of several rows. The values beside them now get the right headings.
 - `cite` is faster on PDF pages with very many drawn lines and letters, on scans and on maps. Compared with 0.31.0, pages with many
   lines take about a third of the time. The slowest map in our tests takes about 9 seconds instead of 40, and most scanned pages
   take one to two thirds of the time. Letters and lines have the same pixels. Large maps now fit into the usual memory limit
@@ -65,12 +88,70 @@ All notable changes to PureJsImage are documented in this file.
 
 - PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
   U+FFFF. A dash in `8–10` was left out without a note.
+- When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
+  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon.
+- The command line explains how to fix repeated flags and trailing commas in JSON files.
+  `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
+- `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.
+- NetCDF-4 skips missing 64-bit samples and coordinates. Zarr reads unsigned counts before applying a scale.
+- Time coordinates keep the reference date in inspections, point results and citations.
+- A folder scan flags damaged thumbnails and marks them in red on the sheet. Copy previews show the warning too.
+- Packed samples keep float64 when float32 would lose their range.
+- Resize keeps empty color cells missing, reports sums that overflow and rounds exact half pixels consistently.
+- Drawn PDF pages have a new reader version for the change in image placement.
+- Views and citations report damaged JPEG rows even after zooming. Citations mark the evidence as unclear.
+- NetCDF and Zarr readers check missing samples and coordinates before scaling. Repeated NetCDF dimensions
+  keep distinct names. HDF5, MATLAB 7.3 and Zarr list arrays they skip and say why.
+- TIFF export reports lost positions and reversed axes. Reader versions changed where results changed.
+- Command hosts can refuse to replace a file that appeared during a write. just-bash reserves new names
+  when the file system supports it.
+- Resizing float32 samples now keeps a correction for rounding across rows and tiles.
+- Statistics rounds the mean after division, including when small terms decide which way to round.
+- Image programs use float64 for packed values through every step. A mask that keeps a sample
+  now leaves its value unchanged. `pixels()` and sample files keep their compact output type.
+- `view` and `cite` protect input files even with `--overwrite`. `cite` checks both output names before writing either file.
+- Citations keep small terms in means, use the scale and offset of packed samples, and report when 64-bit integers can lose digits.
+  Checking a saved program names unknown fields. Statistics use the sample type when checking for clipping.
 - TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
 - PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
   arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.
+- Scans of scanning probe microscopes start with the top line, for every channel of a file. Before, heights and counts of the same
+  Bruker NanoScope channel had opposite orders, and JPK, Nanosurf NID, Nanonis 3DS and Asylum `.ibw` files were upside down without
+  saying so. The `y` axis now states `direction: 'up'` and has a negative step.
+  [The guide](docs/scientific-surface-formats.md#where-the-first-row-lies) lists the formats and how we checked them.
+- Nanonis SXM: backward scans were mirrored and upward scans upside down. Positions were off by half the scan, and the pixel size was
+  too large by one part in the number of pixels. All channels now show the same place at the same pixel.
+- CIELAB TIFF files use the white point of their `WhitePoint` tag, and D50 without one. Before, the reader took D65 and ignored the tag,
+  so most colors were a little off. White stays white. The change follows the
+  [TIFF notes of Adobe Photoshop](https://www.alternatiff.com/resources/TIFFphotoshop.pdf) and gives the same colors as LittleCMS.
+- `colorOutput: 'preserve'` with `toRaw()` keeps the stored samples of a PNG with up to 8 bits and `gAMA`, `cHRM` or `cICP`, and of one with
+  16 bits and `cHRM`. Before, only 16-bit samples with `gAMA` alone stayed unchanged. `colorSemantics` says what the samples mean.
+- The report of `openImage(file).pixels()` names what a decoder did to the colors: the profile, gamma, primaries or HDR curve that
+  became sRGB, CMYK and CIELAB, the limited range of video, and samples that have fewer or more bits than the file. HEIC files with
+  10 bits say that their samples have 8. For gray with 9 to 15 bits the report names the largest number.
+- A photo with a damaged name in its color profile opens. The name does not change the colors.
+- The GRIB1 reader lists every message of a file, with its parameter, level and time. Before, it read the first one and did not
+  mention the others. Missing points are NaN instead of 9999, which can also be a real value.
+- NetCDF-3 files list and read every numeric variable, as HDF5 and NetCDF-4 files do. Before, output of weather models such as WRF,
+  profiles, time series and covariances were refused or left out without a word. The files of SciPy with one record variable open too.
+- An HDF5 file opens when it links to other files or holds an array that we cannot read, such as references. Before, one of them
+  refused the whole file. The report names each array that is not listed and says why. Files from HDF5 1.2 with a shared data type,
+  and files with the newest format of enums, open too.
+- GIF files whose first frame is larger than the stated size open at the size of the frame, and later frames are cut at the edge.
+  BMP files open that have runs behind the end of a row, more than 256 colors or no number of colors. A BMP file whose pixels start
+  inside its color table is no longer called cut off. AVIF files open whose opacity has no size, as libheif wrote them before 1.12.
+- JPEG XL files without opacity can blend their frames. Splines are up to 2 of 255 levels closer to libjxl.
+- `inspect` names each dataset of HDF5, NetCDF, MATLAB, NPZ, Zarr, N5, ASDF, FITS and GRIB files, such as `T2` or `Temperature, 850 hPa`.
+  A geographic file that also holds arrays without a grid lists them after its maps.
+- Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.
+- JPEG photos of some cameras open that have zeros in the fields for progressive files, and three-color files whose Adobe marker
+  says YCCK. Both have the same pixels as in libjpeg.
+- The part of a JPEG that is lost behind a misplaced restart marker is gray, as in libjpeg. Before, it was green. A progressive JPEG
+  with a damaged restart marker is an error in the optional WebAssembly decoder too. Before, that decoder showed wrong pixels.
+- `openImage(file).pixels()` makes the same small repairs to a JPEG as `look()` and `convert`, and the report names them.
 - JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
   browsers follow it. Before, a white picture became pink without an error.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored

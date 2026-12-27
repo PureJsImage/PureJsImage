@@ -2,7 +2,9 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import {
   canvasBackground,
   decodeSrgbSample,
+  eightBitChannels,
   encodeSrgbSample,
+  formatColorSemantics,
   srgb8ToLinear,
 } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
@@ -76,18 +78,14 @@ export interface ResizeTransform {
 }
 
 const missingRow = () => invalidInput('Resize source row is unavailable')
+const endedEarly = (row: number) => truncatedInput(`Resize input ended before row ${row}`)
 const emptyAxis = () => invalidInput('Resize vertical coefficients are empty')
 const unordered = () => invalidInput('Resize requires ordered, full-width pixel blocks')
 const outputBlockRows = 32
 const coefficientCache = new Map<string, AxisCoefficients>()
 const maximumCachedAxes = 16
 
-const channels = (format: PixelFormat): number => {
-  if (format === 'gray8') return 1
-  if (format === 'rgb8') return 3
-  if (format === 'rgba8') return 4
-  throw invalidInput(`Resize does not support ${format} pixels`)
-}
+const channels = (format: PixelFormat): number => eightBitChannels(format, 'Resize')
 
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value))
@@ -514,153 +512,6 @@ const writeLinearLightContent = (
   }
 }
 
-const resizedLinearLightBlocks = async function* (
-  input: AsyncIterable<PixelBlock>,
-  sourceWidth: number,
-  sourceHeight: number,
-  sourceFormat: PixelFormat,
-  plan: ResizePlan,
-  outputFormat: PixelFormat,
-  transfer: 'srgb' | 'linear',
-  sampleBitDepths?: readonly number[],
-): AsyncGenerator<PixelBlock> {
-  const horizontal = coefficients(
-    sourceWidth,
-    plan.scaledWidth,
-    plan.cropX,
-    plan.contentWidth,
-    plan.kernel,
-  )
-  const vertical = coefficients(
-    sourceHeight,
-    plan.scaledHeight,
-    plan.cropY,
-    plan.contentHeight,
-    plan.kernel,
-  )
-  const samples = resizeSamples(sourceFormat, sampleBitDepths)
-  const sourceRows = resizeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
-    Symbol.asyncIterator
-  ]()
-  const sourceChannels = pixelStorage(sourceFormat).channels
-  const requiredSourceRows = new Uint8Array(sourceHeight)
-  for (const sourceRow of vertical.indices) requiredSourceRows[sourceRow] = 1
-  const ringCapacity = verticalRingCapacity(vertical, plan.contentHeight)
-  const retainedSourceRows = new Int32Array(ringCapacity)
-  retainedSourceRows.fill(-1)
-  const retainedRows: (Float64Array | undefined)[] = new Array(ringCapacity)
-  const outputBytesPerPixel = pixelBytesPerPixel(outputFormat)
-  const outputStride = plan.canvasWidth * outputBytesPerPixel
-  const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)
-  let block = new Uint8Array(outputStride * blockCapacity)
-  const accumulated = new Float64Array(plan.contentWidth * sourceChannels)
-  let loadedRows = 0
-  let blockHeight = 0
-  let blockY = 0
-  try {
-    let pending: IteratorResult<Uint8Array> | undefined = await sourceRows.next()
-    for (let canvasY = 0; canvasY < plan.canvasHeight; canvasY += 1) {
-      const blockOffset = blockHeight * outputStride
-      if (plan.background) {
-        if (outputFormat.endsWith('16')) {
-          fillNativeBackground(
-            block,
-            blockOffset,
-            plan.canvasWidth,
-            outputFormat,
-            plan.background,
-            samples,
-          )
-        } else {
-          fillBackground(block, blockOffset, plan.canvasWidth, outputFormat, plan.background)
-        }
-      }
-      const contentY = canvasY - plan.padY
-      if (contentY >= 0 && contentY < plan.contentHeight) {
-        const first = vertical.offsets[contentY] ?? 0
-        const last = vertical.offsets[contentY + 1] ?? first
-        const maximumSourceRow = vertical.indices[last - 1]
-        if (maximumSourceRow === undefined) throw emptyAxis()
-        while (loadedRows <= maximumSourceRow) {
-          const next = pending ?? (await sourceRows.next())
-          pending = undefined
-          if (next.done) throw truncatedInput(`Resize input ended before row ${loadedRows}`)
-          if (requiredSourceRows[loadedRows] !== 0) {
-            const slot = loadedRows % ringCapacity
-            const row = retainedRows[slot] ?? new Float64Array(accumulated.length)
-            horizontalLinearLight(
-              next.value,
-              plan.contentWidth,
-              horizontal,
-              row,
-              sourceFormat,
-              transfer,
-              samples,
-            )
-            retainedRows[slot] = row
-            retainedSourceRows[slot] = loadedRows
-          }
-          loadedRows += 1
-        }
-        accumulated.fill(0)
-        for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-          const sourceY = vertical.indices[sampleIndex]
-          const weight = vertical.weights[sampleIndex]
-          const slot = sourceY === undefined ? -1 : sourceY % ringCapacity
-          const row =
-            slot >= 0 && retainedSourceRows[slot] === sourceY ? retainedRows[slot] : undefined
-          if (!row || weight === undefined) throw missingRow()
-          for (let index = 0; index < accumulated.length; index += 1) {
-            accumulated[index] = (accumulated[index] ?? 0) + (row[index] ?? 0) * weight
-          }
-        }
-        writeLinearLightContent(
-          accumulated,
-          sourceFormat,
-          block,
-          blockOffset + plan.padX * outputBytesPerPixel,
-          plan.contentWidth,
-          outputFormat,
-          transfer,
-          samples,
-        )
-      }
-      blockHeight += 1
-      if (blockHeight === blockCapacity) {
-        yield {
-          x: 0,
-          y: blockY,
-          width: plan.canvasWidth,
-          height: blockHeight,
-          stride: outputStride,
-          format: outputFormat,
-          ...resizeOutputMetadata(samples, outputFormat),
-          data: block,
-        }
-        blockY += blockHeight
-        blockHeight = 0
-        const remaining = plan.canvasHeight - blockY
-        if (remaining > 0) block = new Uint8Array(outputStride * Math.min(blockCapacity, remaining))
-      }
-    }
-    while (!(await sourceRows.next()).done) {}
-    if (blockHeight > 0) {
-      yield {
-        x: 0,
-        y: blockY,
-        width: plan.canvasWidth,
-        height: blockHeight,
-        stride: outputStride,
-        format: outputFormat,
-        ...resizeOutputMetadata(samples, outputFormat),
-        data: block.subarray(0, outputStride * blockHeight),
-      }
-    }
-  } finally {
-    await sourceRows.return?.(undefined)
-  }
-}
-
 type NativeHorizontalKernel = (
   source: Uint8Array,
   outputWidth: number,
@@ -800,22 +651,10 @@ const nativeHorizontalKernel = (format: PixelFormat): NativeHorizontalKernel => 
   throw invalidInput(`Resize does not support ${format} pixels natively`)
 }
 
-export const resizedPixelColorSemantics = (
-  semantics: PixelColorSemantics | undefined,
-  format: PixelFormat,
-): PixelColorSemantics | undefined =>
-  semantics === undefined
-    ? undefined
-    : Object.freeze({
-        ...semantics,
-        family: format.startsWith('gray') ? 'gray' : 'rgb',
-        alpha: format.startsWith('rgba') ? 'straight' : 'none',
-      })
-
 const resizeOutputMetadata = (samples: ResizeSamples, format: PixelFormat) => {
   const count = pixelStorage(format).channels
   const ranges = samples.displayRanges
-  const colorSemantics = resizedPixelColorSemantics(samples.colorSemantics, format)
+  const colorSemantics = formatColorSemantics(samples.colorSemantics, format)
   return {
     ...(ranges === undefined
       ? {}
@@ -852,6 +691,32 @@ const resizeSamples = (format: PixelFormat, depths?: readonly number[]): ResizeS
     : 2 ** (depths?.[3] ?? pixelStorage(format).bytesPerSample * 8) - 1,
 })
 
+function checkRows(
+  block: PixelBlock,
+  width: number,
+  height: number,
+  expectedY: number,
+  format: PixelFormat,
+  rowBytes: number,
+) {
+  if (
+    block.x !== 0 ||
+    block.y !== expectedY ||
+    block.width !== width ||
+    block.height < 1 ||
+    block.y + block.height > height ||
+    block.format !== format ||
+    block.stride < rowBytes ||
+    block.data.byteLength < block.stride * (block.height - 1) + rowBytes
+  ) {
+    throw unordered()
+  }
+}
+
+function checkHeight(actual: number, expected: number) {
+  if (actual !== expected) throw truncatedInput(`Resize received ${actual} of ${expected} rows`)
+}
+
 const resizeRows = async function* (
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -864,18 +729,7 @@ const resizeRows = async function* (
   let expectedY = 0
   for await (const block of blocks) {
     try {
-      if (
-        block.x !== 0 ||
-        block.y !== expectedY ||
-        block.width !== width ||
-        block.height < 1 ||
-        block.y + block.height > height ||
-        block.format !== format ||
-        block.stride < rowBytes ||
-        block.data.byteLength < block.stride * (block.height - 1) + rowBytes
-      ) {
-        throw unordered()
-      }
+      checkRows(block, width, height, expectedY, format, rowBytes)
       if (samples) {
         samples.displayRanges = block.displayRanges
         samples.colorSemantics = block.colorSemantics
@@ -893,7 +747,7 @@ const resizeRows = async function* (
       block.release?.()
     }
   }
-  if (expectedY !== height) throw truncatedInput(`Resize received ${expectedY} of ${height} rows`)
+  checkHeight(expectedY, height)
 }
 
 const nativeInteger = (value: number): number => clamp(Math.round(value), 0, 65_535)
@@ -985,6 +839,7 @@ const writeNativeContent = (
   }
 }
 
+// Native and linear-light filters share the float64 row ring and the vertical pass.
 const resizedNativeBlocks = async function* (
   input: AsyncIterable<PixelBlock>,
   sourceWidth: number,
@@ -992,6 +847,7 @@ const resizedNativeBlocks = async function* (
   sourceFormat: PixelFormat,
   plan: ResizePlan,
   outputFormat: PixelFormat,
+  transfer: 'srgb' | 'linear' | undefined,
   sampleBitDepths?: readonly number[],
 ): AsyncGenerator<PixelBlock> {
   const horizontal = coefficients(
@@ -1019,7 +875,33 @@ const resizedNativeBlocks = async function* (
   const retainedSourceRows = new Int32Array(ringCapacity)
   retainedSourceRows.fill(-1)
   const retainedRows: (Float64Array | undefined)[] = new Array(ringCapacity)
-  const resizeHorizontal = nativeHorizontalKernel(sourceFormat)
+  const resizeHorizontal: NativeHorizontalKernel = transfer
+    ? (source, width, axis, row) =>
+        horizontalLinearLight(source, width, axis, row, sourceFormat, transfer, samples)
+    : nativeHorizontalKernel(sourceFormat)
+  const writeRow = transfer
+    ? (target: Uint8Array, offset: number) =>
+        writeLinearLightContent(
+          accumulated,
+          sourceFormat,
+          target,
+          offset,
+          plan.contentWidth,
+          outputFormat,
+          transfer,
+          samples,
+        )
+    : (target: Uint8Array, offset: number) =>
+        writeNativeContent(
+          accumulated,
+          sourceFormat,
+          target,
+          offset,
+          plan.contentWidth,
+          outputFormat,
+          samples,
+        )
+  const fill = outputFormat.endsWith('8') ? fillBackground : fillNativeBackground
   const outputBytesPerPixel = pixelBytesPerPixel(outputFormat)
   const outputStride = plan.canvasWidth * outputBytesPerPixel
   const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)
@@ -1034,14 +916,7 @@ const resizedNativeBlocks = async function* (
     for (let canvasY = 0; canvasY < plan.canvasHeight; canvasY += 1) {
       const blockOffset = blockHeight * outputStride
       if (plan.background) {
-        fillNativeBackground(
-          block,
-          blockOffset,
-          plan.canvasWidth,
-          outputFormat,
-          plan.background,
-          samples,
-        )
+        fill(block, blockOffset, plan.canvasWidth, outputFormat, plan.background, samples)
       }
       const contentY = canvasY - plan.padY
       if (contentY >= 0 && contentY < plan.contentHeight) {
@@ -1052,7 +927,7 @@ const resizedNativeBlocks = async function* (
         while (loadedRows <= maximumSourceRow) {
           const next = pending ?? (await sourceRows.next())
           pending = undefined
-          if (next.done) throw truncatedInput(`Resize input ended before row ${loadedRows}`)
+          if (next.done) throw endedEarly(loadedRows)
           if (requiredSourceRows[loadedRows] !== 0) {
             const slot = loadedRows % ringCapacity
             const resizedRow = retainedRows[slot] ?? new Float64Array(accumulated.length)
@@ -1074,15 +949,7 @@ const resizedNativeBlocks = async function* (
             accumulated[index] = (accumulated[index] ?? 0) + (row[index] ?? 0) * weight
           }
         }
-        writeNativeContent(
-          accumulated,
-          sourceFormat,
-          block,
-          blockOffset + plan.padX * outputBytesPerPixel,
-          plan.contentWidth,
-          outputFormat,
-          samples,
-        )
+        writeRow(block, blockOffset + plan.padX * outputBytesPerPixel)
       }
       blockHeight += 1
       if (blockHeight === blockCapacity) {
@@ -1336,20 +1203,7 @@ const boxShrinkBlocks = async function* (
   try {
     for await (const inputBlock of input) {
       try {
-        if (
-          inputBlock.x !== 0 ||
-          inputBlock.y !== sourceY ||
-          inputBlock.width !== sourceWidth ||
-          inputBlock.height < 1 ||
-          inputBlock.format !== format ||
-          inputBlock.stride < rowBytes ||
-          inputBlock.data.byteLength < inputBlock.stride * (inputBlock.height - 1) + rowBytes
-        ) {
-          throw unordered()
-        }
-        if (sourceY + inputBlock.height > sourceHeight) {
-          throw unordered()
-        }
+        checkRows(inputBlock, sourceWidth, sourceHeight, sourceY, format, rowBytes)
         for (let row = 0; row < inputBlock.height; row += 1) {
           if (directPairs && rowsInGroup === 0 && row + 1 < inputBlock.height) {
             shrinkRgb8Pair(inputBlock, row, block, blockHeight * outputStride)
@@ -1435,9 +1289,7 @@ const boxShrinkBlocks = async function* (
         inputBlock.release?.()
       }
     }
-    if (sourceY !== sourceHeight) {
-      throw truncatedInput(`Resize received ${sourceY} of ${sourceHeight} rows`)
-    }
+    checkHeight(sourceY, sourceHeight)
     if (blockHeight > 0) {
       yield {
         x: 0,
@@ -2296,7 +2148,7 @@ const resizedBlocks = async function* (
         if (maximumSourceRow === undefined) throw emptyAxis()
         while (loadedRows <= maximumSourceRow) {
           const next = await sourceRows.next()
-          if (next.done) throw truncatedInput(`Resize input ended before row ${loadedRows}`)
+          if (next.done) throw endedEarly(loadedRows)
           if (requiredSourceRows[loadedRows] !== 0) {
             const slot = loadedRows % ringCapacity
             const resizedRow = retainedRows[slot] ?? {
@@ -2466,17 +2318,18 @@ export const createResizeTransform = (
   if (pixelFormat.startsWith('rgba') && colorSemantics?.alpha === 'premultiplied') {
     throw unsupportedOperation('Resize does not support explicitly premultiplied alpha input')
   }
-  if (
+  const transfer =
     options.colorSpace === 'linear-light' &&
     !(pixelFormat.endsWith('f32') && colorSemantics?.transfer.kind === 'linear')
-  ) {
-    const transfer = validateLinearLightSemantics(pixelFormat, colorSemantics)
+      ? validateLinearLightSemantics(pixelFormat, colorSemantics)
+      : undefined
+  if (transfer || nativeResizeFormat(pixelFormat)) {
     return {
       width: plan.canvasWidth,
       height: plan.canvasHeight,
       pixelFormat: format,
       apply: (blocks) =>
-        resizedLinearLightBlocks(
+        resizedNativeBlocks(
           blocks,
           width,
           height,
@@ -2486,15 +2339,6 @@ export const createResizeTransform = (
           transfer,
           sampleBitDepths,
         ),
-    }
-  }
-  if (nativeResizeFormat(pixelFormat)) {
-    return {
-      width: plan.canvasWidth,
-      height: plan.canvasHeight,
-      pixelFormat: format,
-      apply: (blocks) =>
-        resizedNativeBlocks(blocks, width, height, pixelFormat, plan, format, sampleBitDepths),
     }
   }
   channels(pixelFormat)

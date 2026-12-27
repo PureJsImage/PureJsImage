@@ -72,12 +72,13 @@ import type {
 import {
   type CmykIccTransform,
   ColorManagedDecoder,
+  labToSrgb,
+  labToSrgbMatrix,
   MAX_ICC_PROFILE_BYTES,
   parseCmykIccTransform,
   parseGrayIccTransform16,
   parseRgbIccTransform,
   type RgbIccTransform,
-  tiffCieLabToSrgb,
   writeCmykIcc,
 } from './icc.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
@@ -88,6 +89,7 @@ import { isTiff } from './tiff-signature.ts'
 
 interface TiffLimits extends ImageLimits {
   readonly openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence']
+  readonly webpCodec?: ImageCodec | undefined
   readonly maxSegmentCount: number
   readonly maxSegmentTableBytes: number
   readonly maxEncodedSegmentBytes: number
@@ -119,6 +121,7 @@ const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<Tif
     maxHeight,
     maxPixels,
     openJpegXlSequence: options.openJpegXlSequence,
+    webpCodec: options.embeddedCodecs?.find(({ format }) => format === 'webp'),
     maxSegmentCount: positiveTiffLimit(
       'maxSegmentCount',
       options.maxSegmentCount ?? defaultTiffStructuralLimits.maxSegmentCount,
@@ -137,8 +140,9 @@ const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<Tif
 const withDefaultTiffLimits = (
   limits: Readonly<ImageLimits>,
   openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+  webpCodec?: ImageCodec,
 ): Readonly<TiffLimits> =>
-  Object.freeze({ ...limits, ...defaultTiffStructuralLimits, openJpegXlSequence })
+  Object.freeze({ ...limits, ...defaultTiffStructuralLimits, openJpegXlSequence, webpCodec })
 const blockRows = 32
 /** Uncompressed rows are read together up to this size. */
 const plainRowReadBytes = 1_048_576
@@ -260,6 +264,7 @@ interface TiffDescription {
   readonly colorTransform: RgbIccTransform | undefined
   readonly cmykColorTransform: CmykIccTransform | undefined
   readonly cieLabSamples: 1 | 3 | undefined
+  readonly labMatrix: Float64Array | undefined
   readonly iccProfile: Uint8Array | undefined
   /** The profile describes gray samples. */
   readonly grayProfile: boolean
@@ -1494,7 +1499,8 @@ const describeTiffIfd = async (
     compression === compressionLerc ||
     compression === compressionJpeg2000 ||
     compression === compressionJpegXl ||
-    compression === compressionJpeg
+    compression === compressionJpeg ||
+    (compression === compressionWebp && limits.webpCodec !== undefined)
   const faxCompression =
     compression === compressionCcittModifiedHuffman ||
     compression === compressionCcittGroup3 ||
@@ -2087,6 +2093,14 @@ const describeTiffIfd = async (
       ...(await ycbcrColors(source, ifd, littleEndian)),
     }
   }
+  let labMatrix: Float64Array | undefined
+  if (mode === 'pixels' && photometric === photometricCieLab) {
+    // The TIFF notes of Adobe Photoshop from 2002 give D50 to a file without this tag.
+    const [x = 0, y = 0] = (await rationalValues(source, ifd, littleEndian, 318, 2)) ?? [
+      0.3457, 0.3585,
+    ]
+    labMatrix = labToSrgbMatrix(x, y)
+  }
   // A JPEG decoder assumes that black is 0 and white is 255. Old-style files can say otherwise.
   let jpegYcbcr: YCbCrColors | undefined
   if (
@@ -2332,6 +2346,7 @@ const describeTiffIfd = async (
     cmykColorTransform,
     jpegYcbcr,
     cieLabSamples: photometric === photometricCieLab ? (baseSamples === 1 ? 1 : 3) : undefined,
+    labMatrix,
     iccProfile,
     grayProfile,
     jpegTables,
@@ -3542,11 +3557,10 @@ const decodeWebpSegment = async (
   source: ImageSource,
   description: TiffDescription,
   limits: TiffLimits,
-  webpCodec: ImageCodec | undefined,
   physicalSegment: number,
   rows: number,
 ): Promise<Uint8Array> => {
-  const createDecoder = webpCodec?.createDecoder
+  const createDecoder = limits.webpCodec?.createDecoder
   if (!createDecoder) {
     throw unsupportedOperation(
       `TIFF compression ${compressionWebp} (${tiffCompressionName(compressionWebp)}) requires an explicitly composed WebP codec`,
@@ -3936,7 +3950,7 @@ const writeRawRow = (
 
 const scaleSample = (value: number, bits: number, maximum: 255 | 65_535): number => {
   if (maximum === 255) {
-    return bits === 8 ? value : Math.floor((value * 255) / ((1 << bits) - 1))
+    return bits === 8 ? value : Math.round((value * 255) / ((1 << bits) - 1))
   }
   return bits === 16 ? value : Math.round((value * 65_535) / (2 ** bits - 1))
 }
@@ -4071,6 +4085,8 @@ const decodeRasterPlanes = async (
     }
     return [await decodeJpegRasterSegment(source, description, limits, logicalSegment, segmentRows)]
   }
+  if (description.compression === compressionWebp)
+    return [await decodeWebpSegment(source, description, limits, logicalSegment, segmentRows)]
   if (description.planarConfiguration === 1) {
     const rowBytes = description.rowBytes[0]
     if (rowBytes === undefined) throw invalidInput('TIFF chunky row size is missing')
@@ -4464,14 +4480,12 @@ class TiffDecoder implements ImageDecoder {
   readonly #source: TiffEncodedCacheSource
   readonly #description: TiffDescription
   readonly #limits: TiffLimits
-  readonly #webpCodec: ImageCodec | undefined
   readonly #grays: Uint16Array | undefined
 
   constructor(
     source: ImageSource,
     description: TiffDescription,
     limits: TiffLimits,
-    webpCodec?: ImageCodec,
     storedGray = false,
   ) {
     if (description.pixelFormat === undefined) {
@@ -4481,7 +4495,6 @@ class TiffDecoder implements ImageDecoder {
       source instanceof TiffEncodedCacheSource ? source : new TiffEncodedCacheSource(source)
     this.#description = description
     this.#limits = limits
-    this.#webpCodec = webpCodec
     this.width = description.width
     this.height = description.height
     this.pixelFormat = description.pixelFormat
@@ -4686,7 +4699,6 @@ class TiffDecoder implements ImageDecoder {
               this.#source,
               description,
               this.#limits,
-              this.#webpCodec,
               logicalSegment,
               segmentRows,
             ),
@@ -4958,7 +4970,7 @@ class TiffDecoder implements ImageDecoder {
                   green = Math.round(((255 - magenta) * (255 - black)) / 255)
                   blue = Math.round(((255 - yellow) * (255 - black)) / 255)
                 }
-              } else if (description.photometric === photometricCieLab) {
+              } else if (description.labMatrix) {
                 const lightness =
                   (sampleAt(planes, description, rowWithinSegment, sourceX, 0) * 100) / 255
                 let a = 0
@@ -4968,11 +4980,8 @@ class TiffDecoder implements ImageDecoder {
                   const encodedB = sampleAt(planes, description, rowWithinSegment, sourceX, 2)
                   a = encodedA < 128 ? encodedA : encodedA - 256
                   b = encodedB < 128 ? encodedB : encodedB - 256
-                  if (a === -128 || b === -128) {
-                    throw invalidInput('TIFF CIELab a* and b* samples must be within -127 to 127')
-                  }
                 }
-                const rgb = tiffCieLabToSrgb(lightness, a, b)
+                const rgb = labToSrgb(lightness, a, b, description.labMatrix)
                 red = rgb >>> 16
                 green = (rgb >>> 8) & 0xff
                 blue = rgb & 0xff
@@ -5210,7 +5219,6 @@ interface DirectoryFields {
   readonly limits: TiffLimits
   readonly graph: TiffIfdGraph
   readonly ifd: TiffIfd
-  readonly embeddedCodecs: readonly ImageCodec[]
   readonly width: number
   readonly height: number
   readonly compression: number
@@ -5232,7 +5240,6 @@ async function createDirectory<Directory>(
     readonly limits: TiffLimits
     readonly graph: TiffIfdGraph
     readonly ifd: TiffIfd
-    readonly embeddedCodecs: readonly ImageCodec[]
   },
 ): Promise<Directory> {
   const { source, graph, ifd, limits } = options
@@ -5403,7 +5410,6 @@ const displayDecoder = (
   source: ImageSource,
   description: TiffDescription,
   limits: TiffLimits,
-  webpCodec: ImageCodec | undefined,
   options: Readonly<DecoderOptions> = {},
 ): ImageDecoder => {
   const keep = options.preserveIcc === true
@@ -5413,7 +5419,6 @@ const displayDecoder = (
     source,
     deep ? { ...description, pixelFormat: 'rgb8' } : description,
     limits,
-    webpCodec,
     // A display window maps the stored gray samples itself, also when they are expanded to RGB.
     keep || options.displayWindow,
   )
@@ -5425,7 +5430,6 @@ class PublicTiffDirectory extends DirectoryInfo implements TiffDirectory {
   readonly #limits: TiffLimits
   readonly #graph: TiffIfdGraph
   readonly #ifd: TiffIfd
-  readonly #embeddedCodecs: readonly ImageCodec[]
   readonly #tagCache = new Map<number, Promise<TiffTagValue | undefined>>()
   #rasterDescription: Promise<TiffDescription> | undefined
   #pixelDescription: Promise<TiffDescription> | undefined
@@ -5436,7 +5440,6 @@ class PublicTiffDirectory extends DirectoryInfo implements TiffDirectory {
     this.#limits = options.limits
     this.#graph = options.graph
     this.#ifd = options.ifd
-    this.#embeddedCodecs = options.embeddedCodecs
   }
 
   getTagInfo(tag: number) {
@@ -5483,8 +5486,7 @@ class PublicTiffDirectory extends DirectoryInfo implements TiffDirectory {
   async createImageDecoder(options: Readonly<AbortOptions> = {}): Promise<ImageDecoder> {
     const source = bindImageSourceSignal(this.#source, options.signal)
     const description = await this.#cachedDescription('pixels', options.signal)
-    const webpCodec = this.#embeddedCodecs.find((codec) => codec.format === 'webp')
-    return displayDecoder(source, description, this.#limits, webpCodec)
+    return displayDecoder(source, description, this.#limits)
   }
 
   async createRasterDecoder(options: Readonly<AbortOptions> = {}): Promise<RasterDecoder> {
@@ -5573,7 +5575,6 @@ async function directoriesOf<Directory extends DirectoryInfo>(
         limits,
         graph,
         ifd,
-        embeddedCodecs: options.embeddedCodecs ?? [],
       }),
     ),
   )
@@ -5674,7 +5675,7 @@ export const createTiffDecoder = async (
   display = false,
 ): Promise<ImageDecoder> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence)
+  const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence, webpCodec)
   const description = await describeTiff(boundSource, tiffLimits, decoderOptions, display)
-  return displayDecoder(boundSource, description, tiffLimits, webpCodec, decoderOptions)
+  return displayDecoder(boundSource, description, tiffLimits, decoderOptions)
 }

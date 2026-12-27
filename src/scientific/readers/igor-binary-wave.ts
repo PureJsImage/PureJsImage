@@ -22,7 +22,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { microscopyLimits } from './microscopy-shared.ts'
+import { microscopyLimits, topLineFirst } from './microscopy-shared.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const binaryHeaderBytes = 64
@@ -274,6 +274,7 @@ class IbwDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #header: IbwHeader
   readonly #rowsPerBlock: number
+  readonly #bottomFirst: boolean
   readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(source: ImageSource, header: IbwHeader, resourceId: string, rowsPerBlock: number) {
@@ -282,11 +283,11 @@ class IbwDataset implements ScientificDataset {
     this.#rowsPerBlock = rowsPerBlock
     this.storage = oneTileShape(header.dimensions[0] ?? 0, 1)
     // Asylum waves can mix heights in metres with other signals in one wave.
-    const afm =
-      !header.dataUnit &&
-      /^ScanSize:/mu.test(header.note) &&
-      /^Channel1DataType:/mu.test(header.note)
-    const axes: ScientificAxisDescriptor[] = header.dimensions.map((length, index) => {
+    const scan = /^ScanSize:/mu.test(header.note) && /^Channel1DataType:/mu.test(header.note)
+    const afm = !header.dataUnit && scan
+    // Asylum stores the bottom line of a scan first. Other waves keep the order of the file.
+    this.#bottomFirst = scan && header.dimensions.length > 1
+    const waveAxes: ScientificAxisDescriptor[] = header.dimensions.map((length, index) => {
       const labels = header.labels[index] ?? []
       const elementLabels = labels.length === length + 1 ? labels.slice(1) : []
       return {
@@ -324,6 +325,9 @@ class IbwDataset implements ScientificDataset {
             }),
       }
     })
+    const axes = this.#bottomFirst
+      ? waveAxes.map((axis) => (axis.id === 'y' ? topLineFirst(axis) : axis))
+      : waveAxes
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes,
@@ -367,13 +371,13 @@ class IbwDataset implements ScientificDataset {
     }
     const rowBytes = selected.width * this.#header.bytesPerSample
     const width = this.#header.dimensions[0] ?? 0
+    const line = this.#bottomFirst ? (this.#header.dimensions[1] ?? 0) - 1 - selected.y : selected.y
     const rows = rawRows(
       this.#source,
       {
-        offset:
-          dataOffset + (plane + selected.y * width + selected.x) * this.#header.bytesPerSample,
+        offset: dataOffset + (plane + line * width + selected.x) * this.#header.bytesPerSample,
         rowBytes,
-        step: width * this.#header.bytesPerSample,
+        step: (this.#bottomFirst ? -width : width) * this.#header.bytesPerSample,
         rows: selected.height,
         maxBytes: Math.max(rowBytes, 1_048_576),
       },
@@ -411,7 +415,7 @@ class IbwDataset implements ScientificDataset {
 
 export const igorBinaryWaveReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/igor-binary-wave',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'Igor Binary Wave v5',
   extensions: Object.freeze(['ibw']),
   mediaTypes: Object.freeze(['application/x-igor-binary-wave']),

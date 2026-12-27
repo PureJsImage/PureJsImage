@@ -16,14 +16,14 @@ import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { asPicture, sourceFacts } from '../codec.ts'
-import { invalidInput } from '../errors.ts'
+import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { axisKey } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { Change, OutputOptions } from '../programs/types.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
@@ -45,6 +45,7 @@ import { heldMetadata } from './metadata.ts'
 import {
   byteLimit,
   type ConvertRecipe,
+  fileSink,
   isGray,
   isPictureFormat,
   outputOf,
@@ -187,6 +188,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(stored ? { stored } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
+    tolerantDecoding: recipe.tolerantDecoding,
     ...(component === undefined ? {} : { component }),
     ...(region ? { region } : {}),
   }
@@ -523,11 +525,10 @@ function factsOf(
 /** Encode a finished picture until it fits, and make it smaller when no quality fits. */
 async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const { request } = job
-  const { recipe, sink, codecs, platform, signal } = request
+  const { recipe, codecs, platform, signal } = request
   const { value } = answer
   if (!(value instanceof Picture)) throw invalidInput('There is no picture')
-  if (sink && 'put' in sink)
-    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
+  const sink = fileSink(request.sink)
   const planned = { width: value.width, height: value.height }
   const nameOf = ({ width, height }: Box) => `${width} x ${height}`
   const made = new Map([[nameOf(planned), { job, answer, picture: value }]])
@@ -591,6 +592,10 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
 
 /** Convert one input in several ways. The pixels that they share are read once. */
 export async function runAll(requests: readonly DataRequest[]): Promise<Output[]> {
+  if (typeof AbortController !== 'function' || typeof AbortSignal !== 'function')
+    throw unsupportedOperation('Provide AbortController and AbortSignal for conversion.')
+  if (typeof structuredClone !== 'function')
+    throw unsupportedOperation('Provide structuredClone to save the conversion steps.')
   const jobs: Job[] = []
   for (const request of requests) jobs.push(await jobOf(request))
   const { answers } = await runJobs(jobs)

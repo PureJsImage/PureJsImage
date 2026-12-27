@@ -7,12 +7,12 @@ npx purejsimage cite report.pdf --find 0.38 --max-tokens 400
 npx purejsimage cite report-cite-0.38-t400.json report.pdf
 ```
 
-1. The first command looks for the value in the words of the PDF. It prints the page, the name of the
-   row and the headings of the column. It writes a small picture of them and a JSON file, the citation.
-2. Look at the picture. The same number can stand for something else.
+1. The first command looks for the value in the words of the PDF. It prints the page, the
+   row and the headings. It writes a small picture of them and a JSON file, the citation.
+2. Read `found`, not the exit code. Check the picture. A number can stand for something else.
 3. The second command opens the citation again and says whether the file still shows the same there.
 
-Since version 0.31.0 this is a separate import, `purejsimage/cite`.
+It needs version 0.31.0. Save [report.pdf](https://purejsimage.com/demo-data/app/pdf/sample.pdf).
 
 ## In code
 
@@ -53,8 +53,7 @@ the command on the files of another shell.
 | `unclear` | Several places fit, or something is in doubt | Set `near` to words that `reason` names, or set `page` |
 | `no` | The words are not there | Read `reason` and `pagesWithoutWords` |
 
-- `find` also matches other ways to write a number, such as `1,234` for `1234`, and says so in `notes`,
-  and never a part of a longer number.
+- `find` matches `1,234` or `1 234` for `1234` and says so in `notes`. Ask for the whole number.
 - A number that can mean something else is `unclear`: `23.4` where the file says `-23.4`, `(23.4)`,
   `23.4 × 10³` or `23.4-25`, and `5 m` where it says `5 m/s`.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
@@ -81,7 +80,7 @@ and the one below it.
 - One name is enough when the table has no other.
 - Two cells that fit are `unclear`. Add `near` or `page`.
 - `no` says which name is there, and lists the others.
-- An empty cell, a dash, a crossed-out value and a cell over several rows are named as such.
+- Empty cells, dashes and shared cells are named. A visible line through a word can make any PDF citation `unclear`.
 
 ## The row and the headings are experimental
 
@@ -174,8 +173,8 @@ npx purejsimage cite raman.wdf --measure raman.json --point 2,1
 
 - A photo has several numbers for each pixel. Choose one with `component`.
 - A statistic keeps the SHA-256 of its samples, row by row and little endian, for parts of up to 4 million pixels.
-- **Words of a PDF** get `value` too, when their number is certain. `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`
-  and `±1.2` have no `value`, and a note says why. The unit must stand beside the number or in its heading.
+- **PDF words** can give a number, as in `4 × 10²` for 400. A unit can stand beside it or in its heading.
+  For `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`, `±1.2` or `1e400`, a note explains why `value` is missing.
 
 ## Open a citation again
 

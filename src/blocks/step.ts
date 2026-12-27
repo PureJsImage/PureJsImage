@@ -1,4 +1,4 @@
-import { blankTile, pixelBytes } from '../engine/tile.ts'
+import { blankTile, is64Bit, pixelBytes } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, Samples, SampleType, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
@@ -99,7 +99,14 @@ export interface Counted {
 /** What one step gives to the next one: an image, and what is known about it. */
 export interface Step {
   /** Read a chosen component before dividing the colors by opacity. */
-  readonly image: EngineImage & { readonly associated?: EngineImage }
+  readonly image: EngineImage & {
+    readonly associated?: EngineImage
+    /**
+     * Both write float32 and compute in float64. Measurements on packed input have always
+     * returned float64. After a mask or a filter, keep the existing float32 output instead.
+     */
+    readonly compact?: 'packed' | 'filtered'
+  }
   readonly components: readonly Component[]
   readonly layout: Layout
   /** Known black and white of each component. Omitted for measured samples. */
@@ -319,6 +326,11 @@ export function around(image: EngineImage, area: Area, reachX: number, reachY = 
   }
 }
 
+/** A filter that preserves the output type of its input. */
+export function filteredOutput(image: Step['image']) {
+  return image.compact ? { compact: 'filtered' as const } : {}
+}
+
 /** An image of one component whose pixels depend on one input and some neighbours. */
 export function pixelImage(
   context: Context,
@@ -346,8 +358,7 @@ export function pixelImage(
     compute(area, [tile], values) {
       const output = blankTile({ channels: 1, ...rest }, area)
       const { data } = output
-      if (!tile || data instanceof BigInt64Array || data instanceof BigUint64Array)
-        throw invalidInput(`${context.block} cannot use this image`)
+      if (!tile || is64Bit(data)) throw invalidInput(`${context.block} cannot use this image`)
       run(tile, area, data, values)
       return output
     },
@@ -572,5 +583,11 @@ export function oneComponent(
   range?: Range,
 ): Step {
   const { ranges: _ranges, ...rest } = withoutObjects(input)
-  return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
+  const compact = input.image.compact === 'filtered' && image.type === 'float64'
+  return {
+    ...rest,
+    image: compact ? { ...image, compact: 'filtered' } : image,
+    components: [component],
+    ...(range ? { ranges: [range] } : {}),
+  }
 }

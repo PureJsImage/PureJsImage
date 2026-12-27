@@ -5,7 +5,8 @@ import {
 import { scientificMapAxes } from './spatial-reference.ts'
 
 /**
- * True when a map stores its southern row first. A picture must then draw the last row at the top.
+ * True when a map stores its southern row first, or a scan its bottom line. A picture must then draw
+ * the last row at the top.
  * Reads, regions and points always keep the order of the file.
  */
 export const storesSouthFirst = (
@@ -18,7 +19,7 @@ export const storesSouthFirst = (
     vertical,
     level,
   )
-  if (direction === 'north') {
+  if (direction && direction !== 'east') {
     if (coordinates.type === 'linear') return coordinates.step > 0
     if (coordinates.type === 'lookup')
       return (coordinates.values[0] ?? 0) < (coordinates.values.at(-1) ?? 0)

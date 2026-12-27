@@ -1,5 +1,6 @@
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
+import { strikeNote } from './crossed.ts'
 import { clear, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
 import {
   hasNotes,
@@ -9,6 +10,7 @@ import {
   notesOfWords,
   notSeen,
 } from './notes.ts'
+import { checkGroups, marks } from './number-marks.ts'
 import { citePage, outward, pageTokens, withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -196,7 +198,7 @@ export async function citeValue(
   options: CiteOptions,
 ): Promise<CiteAnswer> {
   const { signal } = options
-  const found = await findPlaces(paper, find, { near, page, signal })
+  const found = await checkGroups(paper, await findPlaces(paper, find, { near, page, signal }))
   const [best] = found.places
   const shown = best?.page ?? page ?? 1
   const overviewTokens = pageTokens(await paper.grid(shown), options)
@@ -239,7 +241,7 @@ export async function citeValue(
       platform,
     )
     const { words } = await paper.text(number)
-    const read = printed(find, match, words, cited.regions)
+    const read = !strikeNote(said) && printed(find, match, words, cited.regions)
     citations.push({
       ...cited,
       ...(read && 'value' in read ? { value: read.value } : {}),
@@ -252,12 +254,16 @@ export async function citeValue(
   const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
   const more = await notesOfDrawing(paper, best.page, first.regions, warnings)
   const text = await paper.text(best.page)
-  const doubt =
-    text.readBy && (await import('./picture-words.ts')).doubtOf(text, best.match.words, near)
+  const word = text.words[best.match.words[0] ?? -1]
+  const mark = word && marks.get(word)
+  const strike = strikeNote(first.notes)
+  const doubt = mark
+    ? `It ${mark}. Look at the picture.`
+    : text.readBy && (await import('./picture-words.ts')).doubtOf(text, best.match.words, near)
   const judged = judge({ find, near }, found, best, grids)
   return {
-    ...(doubt && judged.found === 'yes'
-      ? { found: 'unclear', reason: `${judged.reason} ${doubt}` }
+    ...(strike || (doubt && judged.found === 'yes')
+      ? { found: 'unclear', reason: `${judged.reason} ${strike ?? doubt}` }
       : judged),
     picture,
     overviewTokens,

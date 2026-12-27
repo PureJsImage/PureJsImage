@@ -2,84 +2,9 @@ import type { ImageKind } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { BlockDefinition, BlockText, Parameter } from './block.ts'
-import { text as blur } from './blur/block.ts'
-import { text as calculate } from './calculate/block.ts'
-import { builtIn } from './check.ts'
-import { text as compare } from './compare/block.ts'
-import { text as component } from './component/block.ts'
+import { builtIn, texts } from './catalog.ts'
 import { customDefinition, customText } from './custom/block.ts'
 import type { Block } from './definitions.ts'
-import { text as despeckle } from './despeckle/block.ts'
-import { text as evenLight } from './evenLight/block.ts'
-import { text as expect } from './expect/block.ts'
-import { text as fillHoles } from './fillHoles/block.ts'
-import { text as flip } from './flip/block.ts'
-import { text as gray } from './gray/block.ts'
-import { text as keep } from './keep/block.ts'
-import { text as mask } from './mask/block.ts'
-import { text as match } from './match/block.ts'
-import { text as matchColor } from './matchColor/block.ts'
-import { text as median } from './median/block.ts'
-import { text as merge } from './merge/block.ts'
-import { text as montage } from './montage/block.ts'
-import { text as morphology } from './morphology/block.ts'
-import { text as objects } from './objects/block.ts'
-import { text as outline } from './outline/block.ts'
-import { text as overlay } from './overlay/block.ts'
-import { text as pageFacts } from './pageFacts/block.ts'
-import { text as project } from './project/block.ts'
-import { text as rectify } from './rectify/block.ts'
-import { text as region } from './region/block.ts'
-import { text as removeBorders } from './removeBorders/block.ts'
-import { text as resize } from './resize/block.ts'
-import { text as rotate } from './rotate/block.ts'
-import { text as scaleBar } from './scaleBar/block.ts'
-import { text as sharpen } from './sharpen/block.ts'
-import { text as split } from './split/block.ts'
-import { text as statistics } from './statistics/block.ts'
-import { text as straighten } from './straighten/block.ts'
-import { text as subtractBackground } from './subtractBackground/block.ts'
-import { description as text } from './text/block.ts'
-import { text as threshold } from './threshold/block.ts'
-
-const texts = {
-  region,
-  component,
-  resize,
-  flip,
-  rotate,
-  gray,
-  blur,
-  median,
-  sharpen,
-  matchColor,
-  subtractBackground,
-  calculate,
-  match,
-  project,
-  mask,
-  threshold,
-  morphology,
-  fillHoles,
-  split,
-  objects,
-  keep,
-  statistics,
-  outline,
-  merge,
-  overlay,
-  montage,
-  text,
-  scaleBar,
-  compare,
-  despeckle,
-  removeBorders,
-  evenLight,
-  pageFacts,
-  straighten,
-  rectify,
-  expect,
-} satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
 
 /** Plain JSON for docs and for the tool definitions an AI model receives. */
 export interface BlockDescription {

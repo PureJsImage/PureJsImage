@@ -27,7 +27,11 @@ const checkedProduct = (values: readonly number[], maximum: number, label: strin
   return Number(product)
 }
 
-export const hdf5SampleType = (datatype: Hdf5Datatype): RasterSampleType => {
+/** The members of an enum are names for whole numbers, for example the FALSE and TRUE of h5py. */
+export const storedNumber = (type: Hdf5Datatype) => (type.kind === 'enum' ? type.base : type)
+
+export const hdf5SampleType = (stored: Hdf5Datatype): RasterSampleType => {
+  const datatype = storedNumber(stored)
   if (datatype.kind === 'float') {
     if (datatype.format === 'binary16') return 'float16'
     if (datatype.format === 'binary32') return 'float32'
@@ -173,7 +177,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     this.#storageAxes = storageAxes
     this.#paths = paths
     this.#datatype = datatype
-    const primitive = packedHdf5Samples(datatype)?.first ?? datatype
+    const primitive = packedHdf5Samples(datatype)?.first ?? storedNumber(datatype)
     this.#littleEndian =
       (primitive.kind === 'integer' || primitive.kind === 'float') &&
       primitive.byteLength > 1 &&
@@ -188,7 +192,16 @@ export class Hdf5ScientificDataset implements ScientificDataset {
       this.#file,
       this.#paths,
       this.#datatype,
-      normalizeScientificDatasetDescriptor({ ...this.descriptor, sampleType }),
+      normalizeScientificDatasetDescriptor({
+        ...this.descriptor,
+        sampleType,
+        ...(sampleType === 'uint64' &&
+          this.descriptor.otherNoDataValues && {
+            otherNoDataValues: this.descriptor.otherNoDataValues.map((v) =>
+              String(BigInt.asUintN(64, BigInt(v))),
+            ),
+          }),
+      }),
       this.#maxPlaneBytes,
       this.#storageAxes,
     )

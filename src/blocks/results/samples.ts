@@ -12,10 +12,11 @@ import { isFloat } from '../../writers/tiles.ts'
 import { conversionsOf, lengthUnit } from '../../writers/units.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { northFirst } from '../shared/turn.ts'
-import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
+import { type Context, given, imageBytes, ownValue, pixelImage, type Step } from '../step.ts'
 import { northMessage, sizeChanges } from './changes.ts'
 import type { WrittenFile } from './file.ts'
 import { numberOf, onceOnly } from './once.ts'
+import { copySamples, outputShape } from './pixels.ts'
 import { stackOf } from './stack.ts'
 
 type SampleFormat = Exclude<OutputFormat, PictureFormat>
@@ -172,9 +173,22 @@ export async function samplesOf(
   if (sink && 'put' in sink && format !== 'ome-zarr')
     throw invalidInput(`A folder takes "ome-zarr" only. "${format}" is one file.`)
   const turned = input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
-  const planes = (input.planes?.steps ?? [input]).map((step) =>
-    turned ? northFirst(context, step) : step,
-  )
+  const planes = (input.planes?.steps ?? [input]).map((plane) => {
+    const step = turned ? northFirst(context, plane) : plane
+    if (!step.image.compact) return step
+    const { key, channels, kind, type } = outputShape(step.image)
+    const image = pixelImage(
+      context,
+      step.image,
+      { key: `${key}:float32`, channels, kind, type },
+      (tile, area, data) =>
+        copySamples(tile, { ...area, channels, stride: area.width * channels, data }),
+    )
+    return {
+      ...step,
+      image: { ...image, ...(step.image.missing ? { missing: step.image.missing } : {}) },
+    }
+  })
   const [step] = planes
   if (!step) throw invalidInput('The image has no planes.')
   const { image } = step

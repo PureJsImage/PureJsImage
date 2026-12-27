@@ -1,4 +1,4 @@
-import { blankTile } from '../../engine/tile.ts'
+import { blankTile, is64Bit } from '../../engine/tile.ts'
 import type { Samples, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
@@ -7,6 +7,7 @@ import { digitsNote } from '../shared/measured.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
+  filteredOutput,
   kindNames,
   type NumberSamples,
   ownImage,
@@ -24,11 +25,7 @@ function copy({ data, stride, channels, width, height }: Tile, output: Samples) 
     if (output instanceof BigInt64Array && part instanceof BigInt64Array) output.set(part, y * row)
     else if (output instanceof BigUint64Array && part instanceof BigUint64Array)
       output.set(part, y * row)
-    else if (
-      !(output instanceof BigInt64Array || output instanceof BigUint64Array) &&
-      !(part instanceof BigInt64Array || part instanceof BigUint64Array)
-    )
-      output.set(part, y * row)
+    else if (!is64Bit(output) && !is64Bit(part)) output.set(part, y * row)
   }
 }
 
@@ -91,6 +88,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       channels,
       type,
       kind: image.kind,
+      ...filteredOutput(image),
       ...(same && image.missing ? { missing: image.missing } : {}),
       keep: false,
       scratch: same ? 8 : 16,
@@ -104,7 +102,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
         const { data } = output
         if (same) copy(tile, data)
         for (let c = 0; c < channels; c++) {
-          if (data instanceof BigInt64Array || data instanceof BigUint64Array) {
+          if (is64Bit(data)) {
             clearWide(marked, data, c, channels, BigInt(markers[c] ?? 0))
             continue
           }

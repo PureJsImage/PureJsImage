@@ -52,7 +52,8 @@ async function checkPicture(flag: string, path: string | undefined) {
   if (path === undefined) return
   if (extname(path).toLowerCase() !== '.png' || path.length > 1024)
     throw invalidInput(`Choose a short new .png name for ${flag}.`)
-  if (await fileInfo(path)) throw invalidInput('The output file exists already. Choose a new name.')
+  if (await fileInfo(path))
+    throw invalidInput(`The output file exists already. Choose a new name for ${flag} "${path}".`)
 }
 
 /** Two folders or two PDF files are two versions with many pictures. */

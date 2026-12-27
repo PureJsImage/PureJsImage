@@ -47,6 +47,7 @@ const selection = keys<SelectionOptions>({
   channel: true,
   component: true,
   stored: true,
+  tolerantDecoding: true,
   kind: true,
   region: true,
 })
@@ -152,6 +153,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
       frame: true,
       kind: true,
       stored: true,
+      tolerantDecoding: true,
       store: true,
     }),
     fields: [

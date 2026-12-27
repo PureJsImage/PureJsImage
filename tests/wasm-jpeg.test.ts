@@ -330,7 +330,7 @@ describe('Rust/WASM JPEG accelerator', () => {
         exports: {
           ...instance.exports,
           jpeg_progressive_scan: (...args: number[]) => {
-            stride = args[7] ?? 0
+            stride = args[6] ?? 0
             return scan(...args)
           },
           jpeg_decoder_start: (...args: number[]) => {
@@ -434,7 +434,7 @@ describe('Rust/WASM JPEG accelerator', () => {
       // Four three-bit codes: EOB, 16 zeros, two zeros plus a new AC, and a two-block EOB run.
       bytes[ptr('ac_counts') + 2] = 4
       bytes.set([0, 0xf0, 0x21, 0x10], ptr('ac_symbols'))
-      expect(numberExport(instance, 'jpeg_progressive_scan')(1, 63, 1, 0, 1, 0, 0, 8, 0)).toBe(0)
+      expect(numberExport(instance, 'jpeg_progressive_scan')(1, 63, 1, 0, 1, 0, 8, 0)).toBe(0)
       const positions = [1, 9, 17, 27, 29, 63] // spectral positions 1, 4, 8, 24, 40 and 63
       const values = [2, -2, 4, -4, 2, -2]
       const tile = new Int16Array(memory.buffer, input + 64, 128)
@@ -486,10 +486,10 @@ describe('Rust/WASM JPEG accelerator', () => {
     tile[63] = 8
     const scan = numberExport(instance, 'jpeg_progressive_scan')
     const batch = numberExport(instance, 'jpeg_progressive_batch')
-    expect(scan(1, 32, 1, 0, 1, 0, 0, 8, 0)).toBe(0)
+    expect(scan(1, 32, 1, 0, 1, 0, 8, 0)).toBe(0)
     expect(batch(input, 1, 1, tile.byteOffset, 64, 1, 0)).toBe(1)
     expect([tile[1], tile[63]]).toEqual([5, 8])
-    expect(scan(33, 63, 1, 0, 1, 0, 0, 8, 0)).toBe(0)
+    expect(scan(33, 63, 1, 0, 1, 0, 8, 0)).toBe(0)
     expect(batch(input, 1, 1, tile.byteOffset, 64, 1, 0)).toBe(1)
     expect([tile[1], tile[63]]).toEqual([5, 9])
   })
@@ -513,14 +513,14 @@ describe('Rust/WASM JPEG accelerator', () => {
       // Retain only DC, plus four words each for occupancy and the minimum mask.
       const row = input + 64
       bytes.set([0x3f, 0xff, 0], input) // -512 shifted by six bits
-      expect(scan(63, 63, 0, 6, 1, 0, 0, 3, 1)).not.toBe(0)
-      expect(scan(63, 63, 0, 6, 1, 0, 0, 1, 0)).not.toBe(0)
-      expect(scan(63, 63, 0, 6, 1, 0, 0, 1, 1)).toBe(0)
+      expect(scan(63, 63, 0, 6, 1, 0, 3, 1)).not.toBe(0)
+      expect(scan(63, 63, 0, 6, 1, 0, 1, 0)).not.toBe(0)
+      expect(scan(63, 63, 0, 6, 1, 0, 1, 1)).toBe(0)
       expect(batch(input, 3, 1, row, 8, 1, 0)).toBeLessThan(0)
       expect(batch(input, 3, 1, row, 9, 1, 0)).toBe(1)
       for (const correction of [0x9f, 0xbf]) {
         bytes[input] = correction
-        expect(scan(63, 63, 6, 5, 1, 0, 0, 1, 1)).toBe(0)
+        expect(scan(63, 63, 6, 5, 1, 0, 1, 1)).toBe(0)
         expect(batch(input, 1, 1, row, 9, 1, 0) === 1).toBe(correction === 0x9f)
       }
     },

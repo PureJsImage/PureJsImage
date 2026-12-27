@@ -218,11 +218,21 @@ questions use the exact names, shorter names, names that the page does not have,
 | Private | 36% | 18% | 28% | 0.85% |
 | Public reports | 36% | 16% | 28% | 0.40% |
 
-A separate test with 180 tables from web pages found a mistake that these pages did not show: when two rows have the
-same name and one of the two cells is empty, or when a wide heading is missed, the answer was a plain `yes` for the
-other cell in 70 of 1,284 questions. In 60 made test reports, 3 of 30 questions for a limit that goes over several rows gave
-the number beside it. The other 690 questions about these reports had no wrong answer without a note. This part stays open until
-both are fixed.
+Tests with made tables found two mistakes that these pages did not show. When two rows had the same name and one of the two
+cells was empty, the answer was a plain `yes` for the other cell. And a limit that goes over several rows gave the number beside it.
+
+Second round (2026-12-27), on the same pages, and on made tables that the authors of the change had not seen:
+
+| Questions | Before | After |
+| --- | --- | --- |
+| Private pages: right / right with a note / wrong without a note | 36% / 18% / 0.85% | 32% / 21% / 0.49% |
+| Public reports: right / right with a note / wrong without a note | 36% / 16% / 0.40% | 36% / 14% / 0.41% |
+| 90 tables of web pages, 2,114 questions: wrong without a note | 43 | 8 |
+| The same tables, exact names, 474 questions: right | 399 | 463 |
+| 60 made test reports, 720 questions: wrong without a note | 8 | 0 |
+
+The 8 that are left ask for a name that the table has twice, and name only one of the two places. The last count, on pages that are still closed, decides
+whether this part is done.
 
 ### 2.4 Rows and headings of real tables
 
@@ -294,10 +304,90 @@ npx purejsimage evidence result/ --check
   counts.
 - `--check` opens all citations again and lists only what changed.
 - A run that was stopped goes on where it was. Memory does not grow with the number of files.
-- It uses `runMany`, `cite`, `findCopies`, `compare` and measurements. It adds no engine.
+- It uses `cite` with everything that `cite` can ask: names, words, places, and the programs and measurements of blocks. It adds no
+  engine. Changed pictures are the work of `compare` in part 2.7, and a job has no question for them.
 
 Done when: the three requests at the top work from start to end, and a run over 1,000 files stays under a fixed memory
 limit that is written down before it is built.
+
+Written down on 26 December 2026, before the run over many files was built:
+
+- **Memory limit: 512 MB** of memory in use by the whole process at its peak (peak RSS), for a run over 1,000 real files. The second half of the
+  files may not raise the peak of the first half by more than 10%. One question about one file, each file in a process of its own,
+  took 78 to 423 MB for 30 mixed files, with 152 MB in the middle. Node.js alone takes 72 MB of that. The largest ones are scanned books of 9
+  to 23 MB and maps.
+- **Time.** Three questions about one file, one after another, took 2.7 times as long as the first one alone, because each call reads the
+  words of all pages again. A run opens a file once and keeps its words.
+- **The import** is `purejsimage/collect`. `purejsimage/evidence` exists already and gives reports about how the library ran.
+
+A job is JSON. It has a name for each value that a person wants, and the question for it:
+
+```json
+{
+  "values": {
+    "power": {
+      "ask": [
+        { "row": "Power at full load", "heading": "Measured" },
+        { "row": "Full load", "heading": "Reading" }
+      ],
+      "unit": "W",
+      "max": "limit"
+    },
+    "limit": { "row": "Power at full load", "heading": "Limit", "unit": "W" },
+    "gain": { "find": "3.5 dBi", "near": "antenna gain" }
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `row`, `heading`, `find`, `near`, `page`, `region`, `point`, `measure`, `object`, `column`, and the choice of a picture | The question, with the words of `cite` |
+| `ask` | Several questions in place of one, for reports of several laboratories. The first one with a `yes` counts |
+| `each` | The heading over the names of the rows, such as `"Fan"`: one line for each row below `heading`. `"row"`: the same for a table whose names have no heading. `"object"`: one line for each object in the table of the program in `measure`. A question in `ask` can have its own |
+| `unit` | The unit of the value in the table. SI prefixes are converted exactly. `"1"` is a number without a unit |
+| `min`, `max` | A number in this unit, or the name of another value. They need `unit` |
+
+Built: `purejsimage evidence FOLDER --job JOB.json --output RESULT` and `--check`, and `purejsimage/collect` for Node.js and browsers.
+[The guide](../evidence.md) explains the job and the table. Counted on 27 December 2026:
+
+| What | Result |
+| --- | --- |
+| Memory, 1,000 public filings, 4 questions | At most 460 MB, and the limit was 512 MB. The first 500 files reached 458 MB. Runs before the last changes reached 578 and 535 MB |
+| Time of the same run | 28 minutes on a computer with other work. The slowest file took 118 seconds |
+| A run that is killed | 65 kills at random moments in 9 runs. Every file of the result was the same as without a stop |
+| One file opened once | 82 s in place of 176 s for 5 questions about 60 filings, with the same 300 answers |
+| Wrong with `yes`, the 5 tasks of the test set that this part had to answer | 0 of 106 |
+| Wrong with `yes`, 9 tasks of the test set | 0 of 172. It was 3 of 175 before slanted lines through a number were seen |
+| Wrong with `yes`, 200 public filings with 10 questions | 3 of 66, all of them words. No number with a unit was `yes` there |
+| `--check` of these 200 filings | All 384 citations open with the same answer |
+
+**A trial with an agent, 27 December 2026.** GPT-6.1 Terra got 120 made test reports and the first request at the top: list each reading of the
+standby power over its limit, 66 in all, with a small picture for each. Half of the tables have merged cells, with one name and one limit for several loads.
+Two attempts in each group:
+
+| | First | Second |
+| --- | --- | --- |
+| Common tools | 66 of 66 in 190 s, 186,000 tokens | It gave up and wrote no table, 139 s |
+| With this version | 63 of 66 in 302 s, 818,000 tokens | 57 of 66 and 2 wrong, 95 s, 206,000 tokens |
+
+Two attempts prove nothing about the groups, but they show how an agent works. It read the guide for the folder job and did not use the job, which
+needed 13 questions for this request. It took the words of the pages with their places and wrote its own reader for tables, and that
+reader failed on merged cells. The names of all cells are known to `cite`, and nothing gave them out at once. So the next
+step is a function and a command that give the tables of a page as data, with the names, the place and the doubts of each value.
+
+The goal was at most 1 wrong of 100. The five tasks reach it, and real filings do not. What is open:
+
+- The limit for memory is met by a small margin. Files that need more than others start from what earlier files left behind, because
+  the runtime does not give all memory back. Running the files in a second process would end that. It would also help with a file that ends
+  the whole process. None of the 1,000 did, but every new start would stop at the same file.
+- **Request 2** at the top works for places that are known. The job gives the ratio of two peaks with its limit, and the ratio can be
+  calculated again. No step of a program lists the places where the ratio is above a number, and the table has no spectra.
+- **Request 3** works with `purejsimage compare OLD NEW`. It has no report page and no `--check`, as the folder of a job has.
+- A limit in a sentence gives `look`, and a note says when the value is outside. A limit in a footnote gives `no`. 13 values over a
+  limit in the nine tasks have such limits, so `within` is empty for them.
+- Rows of a table that goes on without its headings are counted, and not read.
+- Most answers about real filings are `no`. Their tables use names that a job does not know. A helper that proposes names from some of
+  the files would save the most work.
 
 ### 2.6 Words of scanned pages
 
@@ -353,6 +443,10 @@ One line in the notes of a project changed the use from 12 to 39 of 40 attempts.
       The maintainer put this aside. Only the release manager sends them.
 - [ ] Say what is true: it runs where npm and native programs are not available, it shows one table row for about a tenth
       of the tokens of the page, and its answers can be checked. Do not promise more right answers.
+- [ ] Run in the [isolates that agents use as sandboxes](../integration-roadmap.md#isolates-for-agents), first in Cloudflare Dynamic
+      Workers. npm and native programs are missing there, so this is where the library helps most.
+      The [example](../../examples/cloudflare-dynamic-worker), its [guide](../isolates.md) and a local
+      [benchmark](../../benchmark/isolates) are done. Open: a run on Cloudflare, CI and a second host.
 - [ ] A first real user for part 2. The maintainer has an application that works on public filings with many test
       reports. Each thing that it needs and does not find becomes a task of the test set.
 - [ ] Look for use by others: public projects that import the package, and issues from people we do not know. Downloads do
@@ -385,7 +479,19 @@ shows which formats have fewer than three sources.
 Built: [`benchmark/readers`](../../benchmark/readers/README.md) and a workflow for every night. The first run opened 7,396 files.
 3,031 gave the same values, 212 differ for a known reason, and none differs without one. 711 were refused by us, 545 of them from tests
 with damaged files. The others have no second reader or were refused by both. It found eight kinds of wrong values in JPEG, JPEG XL, HEIF,
-WebP and TIFF, all fixed. Open: the known reasons that name us as the wrong side, and damaged photos that browsers still show.
+WebP and TIFF, all fixed.
+
+A second round went through the known reasons that named us as the wrong side. Scans of six microscope formats stood upside down, or
+their backward scans were mirrored. A list of datasets now has all of them, and photos that are cut or damaged can be opened with a warning.
+Then 5,973 files were read with the code before and after this round, to see that nothing else had changed.
+
+What we learned about finding mistakes:
+
+- Tests that the author of the code writes find few of the mistakes that the author did not think of. Three times, someone else
+  got the finished code and the task to prove it wrong. This gave 9, then 13 defects, among them a citation of a gray picture in place of a
+  damaged photo, and a value that was never written and still counted as measured.
+- Each finding is a small file and one command. All of them are run again on each new version.
+- Old and new version over all files of the corpus takes ten minutes, and shows changes that nobody planned.
 
 ## 5. The large experiment
 

@@ -324,6 +324,14 @@ describe('writers that keep values', () => {
     const seconds = { ...image, pixelSize: { x: 1, y: 2, unit: 's' } }
     expect(await codes('tiff', seconds)).toEqual(['UNITS_DROPPED'])
     expect(await codes('npy', image)).toEqual([])
+    const local = { ...image, place: { space: 'm', x: 8.5, y: 22, stepX: 1, stepY: -1 } }
+    expect(await codes('tiff', local)).toEqual(['POSITION_DROPPED', 'POSITION_DROPPED'])
+    expect(
+      await codes('tiff', {
+        ...image,
+        place: { space: 'm', x: -0.5, y: -0.5, stepX: 1, stepY: 1 },
+      }),
+    ).toEqual([])
     const third = { ...image, pixelSize: { x: 1 / 3, y: 1 / 3, unit: 'nm' } }
     const { changes } = await createSampleWriter('npy', new Uint8ArraySink(), third, settings)
     expect(changes[0]?.message).toContain('pixel size of 0.333333 x 0.333333 nm')

@@ -334,7 +334,7 @@ console.log(all.rowCount, all.failed.length)`,
         type: 'SelectionOptions',
         default: 'the only image of each file',
         description:
-          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. `name`, `companions`, `reader` and `limits` work as in `inspect()`. A `signal` here stops the reading of that side only.',
+          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. With `tolerantDecoding` set to `partial`, a damaged JPEG gives the rows that can be read. `name`, `companions`, `reader` and `limits` work as in `inspect()`. A `signal` here stops the reading of that side only.',
       },
       {
         name: 'options.sheet',
@@ -786,6 +786,13 @@ try {
         default: 'what the file says',
         description:
           'Treat the samples as `color`, `values`, `mask` or `labels`. `stored: true` shows the numbers as they are in the file.',
+      },
+      {
+        name: 'options.tolerantDecoding',
+        type: "boolean | 'partial'",
+        default: 'true',
+        description:
+          "`'partial'` shows the rows of a damaged JPEG that can be read. The rest is gray, and a note says how many rows are whole.",
       },
       {
         name: 'options.store',

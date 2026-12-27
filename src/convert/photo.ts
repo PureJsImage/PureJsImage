@@ -16,6 +16,7 @@ import type { CropOptions } from '../pipeline.ts'
 import type { Change, PictureFormat, Program } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
+import { storedBits } from '../stored-bits.ts'
 import type { ImageVariant } from '../variants.ts'
 import {
   backgroundOf,
@@ -182,6 +183,7 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
     colorOutput: deep && !normalize ? 'preserve' : 'srgb',
     ...(normalize && hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(animated ? { animated } : frames > 1 || metadata.animation ? { frame } : {}),
+    tolerantDecoding: recipe.tolerantDecoding,
     ...signal,
   })
   if (recipe.region) image = image.crop(geometry.stored(recipe.region))
@@ -215,10 +217,6 @@ async function writePhoto(plan: Plan, job: PhotoJob, original?: Uint8Array): Pro
   )
   return { encoding, size, ...file, seen: rendered.seen }
 }
-
-/** Bits of the stored samples. BMP, ICO and TGA give the bits of a whole pixel instead. */
-const storedBits = ({ format, bitDepth = 8, channelBitDepths }: PhotoMetadata) =>
-  ['bmp', 'ico', 'tga'].includes(format) ? 8 : Math.max(bitDepth, ...(channelBitDepths ?? []))
 
 /** What the headers alone tell about the loss. */
 function plannedChanges(plan: Plan, held: Held): Change[] {
@@ -261,6 +259,7 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
   const kept = format === 'png' && !animated ? (seen?.bits ?? 8) : 8
   if (bits > kept)
     changes.push(change('PRECISION_REDUCED', `${bits} bits for each sample became ${kept}.`))
+  if (seen?.damage) changes.push(change('SOURCE_SHORTENED', seen.damage))
   if (seen) changes.push(...alphaChanges(seen, format, recipe.background))
   changes.push(...limitChanges({ ...encoding, wanted, limit, size, planned: plan.size }))
   if (seen) changes.push(...blankChanges(seen, format === 'jpeg'))
@@ -270,13 +269,14 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
 /** The recipe that gives this output again, whatever the pixels decided. */
 function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): ConvertRecipe {
   const { recipe, frame, frames, animated, hasAlpha } = plan
-  const { dataset, region, maxBytes, maxBase64Bytes } = recipe
+  const { dataset, region, maxBytes, maxBase64Bytes, tolerantDecoding } = recipe
   const { format } = encoding
   const filled = (format === 'jpeg' && hasAlpha) || recipe.background
   return {
     version: 1,
     ...(dataset ? { dataset } : {}),
     ...(frames > 1 && !animated ? { frame } : {}),
+    ...(tolerantDecoding === undefined ? {} : { tolerantDecoding }),
     ...(region ? { region } : {}),
     ...size.recipe,
     ...(filled ? { background: backgroundOf(recipe) } : {}),
@@ -310,7 +310,7 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
     unchanged: false,
     recipe,
     ...(plan.animated ? {} : { program: toProgram(recipe, plan.file) }),
-    exact: !size.resize,
+    exact: !size.resize && !written.seen?.damage,
     changes,
     report: [
       outputLine(encoding, size, length, undefined, plan.animated ? plan.frames : undefined),
@@ -472,6 +472,7 @@ export async function convertPhotos(
       const data = files[name]
       const rows = seen.get(name)
       if (rows && requests[name]?.[fillAlpha]?.transparent) rows.transparent = true
+      if (rows) rows.damage = image.damage?.message
       if (!data) throw invalidInput('An output is missing')
       const bytes = pictureBytes(data)
       const written: Written = {

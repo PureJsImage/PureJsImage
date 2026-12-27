@@ -1,7 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import type { InstrumentArray } from './instrument-array.ts'
 import { sampleCount } from './instrument-array.ts'
-import { indexAxis } from './microscopy-shared.ts'
+import { indexAxis, topLineFirst } from './microscopy-shared.ts'
 
 export function heightField(
   width: number,
@@ -29,7 +29,8 @@ export function heightField(
     if (!Number.isFinite(step) || step <= 0) throw invalidInput('Invalid height field step')
     return { ...base, unit, coordinates: { type: 'linear' as const, origin: 0, step } }
   }
-  const axes = [axis('x', width, stepX), axis('y', height, stepY)]
+  const y = axis('y', height, stepY)
+  const axes = [axis('x', width, stepX), layout === 'rows' ? y : topLineFirst(y)]
   const result = {
     axes,
     components: [{ id: 'height', kind: 'scalar' as const, unit }],

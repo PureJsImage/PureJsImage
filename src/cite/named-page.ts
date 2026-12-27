@@ -2,13 +2,16 @@ import type { Area } from '../engine/types.ts'
 import { type Context, Surroundings } from './context.ts'
 import { rowsBeside } from './crossings.ts'
 import { type Placed, placed } from './direction.ts'
+import { fieldNote } from './field.ts'
 import { type Asked, closestOf, type Read } from './fits.ts'
-import { isDrawn, isStruck } from './ink.ts'
+import { isDrawn } from './ink.ts'
 import { type Match, Search } from './match.ts'
 import { Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
+import { cellNumber } from './number-marks.ts'
 import type { Paper } from './paper.ts'
-import { firstRow, noteOf, otherName } from './support.ts'
+import { isUnit } from './printed.ts'
+import { besideHeading, firstRow, noteOf, otherName, secondName } from './support.ts'
 import type { Turn } from './turn.ts'
 
 /** A cell that was found by its names, on its page. */
@@ -37,12 +40,13 @@ export interface NamedPlace {
   readonly words: readonly Placed[]
   /** The names of all rows that the cell goes over, when these are several. */
   readonly rows: readonly string[]
-  /** A line runs through its words. */
-  readonly struck: boolean
   /** It has no words, and something is drawn in it. */
   readonly drawn: boolean
   readonly notes: readonly string[]
 }
+
+/** The names can belong to another cell or another table, although they are the ones of the question. */
+const serious = new Set([firstRow, otherName, besideHeading, secondName])
 
 /** A page that was looked at, for all questions about it. */
 export class NamedPage {
@@ -89,8 +93,11 @@ export class NamedPage {
     return { ...all, both: closestOf(all.both), hasName, more }
   }
 
-  /** The parts of the page around a cell, and what a reader must know about its names. */
-  async place(named: Named, asked: Asked): Promise<NamedPlace> {
+  /**
+   * The parts of the page around a cell, and what a reader must know about its names. `isRow` says
+   * that the row is known.
+   */
+  async place(named: Named, asked: Asked, isRow = named.row?.level === 3): Promise<NamedPlace> {
     const { cell, table, scale, turn, empty } = named
     const inside = (one: Area): Area => ({
       x: one.x / scale,
@@ -111,29 +118,34 @@ export class NamedPage {
             ? [i]
             : [],
         )
-    const own = indexes.flatMap((i) => this.#words[i] ?? [])
     const mark: Placed = { text: '', line: -1, turn, ...inside(cell) }
-    const context = await this.#around.of(own.length ? own : [mark], table)
     const { tables } = await this.#tablesOf(turn, mark)
+    const match = cellNumber(this.#words, matchOf(this.#words, indexes), tables.look, scale, isUnit)
+    const own = (match?.words ?? indexes).flatMap((i) => this.#words[i] ?? [])
+    const context = await this.#around.of(own.length ? own : [mark], table)
     const seen = {
-      rows: empty ? [] : rowsBeside(tables.look, named),
-      struck: !empty && isStruck(tables.look.plane, cell.words),
+      rows: empty ? [] : (named.rows ?? rowsBeside(tables.look, named)),
       drawn: empty && isDrawn(tables.look, cell),
     }
-    // The question agrees with both names, so most doubts about them say nothing more. These two can
-    // mean that the names belong to another table.
-    const isSure = named.row?.level === 3 && named.heading?.level === 3
-    const doubts = isSure
-      ? table.doubts.filter((doubt) => doubt === firstRow || doubt === otherName)
-      : table.doubts
+    // The question agrees with both names, so most doubts about them say nothing more.
+    const isSure = isRow && named.heading?.level === 3
+    const doubts = isSure ? table.doubts.filter((doubt) => serious.has(doubt)) : table.doubts
+    const notes = [...notesOfNames(asked, named, seen), ...noteOf({ ...table, doubts })]
+    if (asked.row.length && !asked.heading.length && !notes.length) {
+      const note = fieldNote(tables.look, named)
+      if (note) notes.push(note)
+    }
     return {
       page: this.#page,
-      named,
+      named:
+        match && match.words.length > indexes.length
+          ? { ...named, cell: { ...cell, text: match.text } }
+          : named,
       context,
-      match: matchOf(this.#words, indexes),
+      match,
       words: this.#words,
       ...seen,
-      notes: [...notesOfNames(asked, named, seen), ...noteOf({ ...table, doubts })],
+      notes,
     }
   }
 }

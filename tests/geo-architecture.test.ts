@@ -99,6 +99,8 @@ describe('geo architecture boundaries', () => {
       'scientific/reader.ts',
       // The missing markers of a file as the fields of a descriptor.
       'scientific/scalar-no-data.ts',
+      // Checks a request for one line of an array.
+      'scientific/series.ts',
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',
       'scientific/readers/netcdf4-bridge.ts',

@@ -18,7 +18,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const hspyReaderDescriptor = Object.freeze({
   id: 'purejsimage/hspy',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'HyperSpy HSpy',
   extensions: Object.freeze(['hspy']),
   mediaTypes: Object.freeze(['application/x-hspy']),

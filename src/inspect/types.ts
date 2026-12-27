@@ -7,6 +7,7 @@ import type {
   ScientificCalibrationEvidenceKind,
   ScientificComponentKind,
   ScientificConversion,
+  ScientificValidRange,
 } from '../scientific/dataset.ts'
 import type {
   ScientificCompanionResolver,
@@ -78,8 +79,8 @@ export interface InspectedAxis {
   readonly unit?: string
   /** Units of up to 16 channels in file order. A null entry has no stated unit. */
   readonly channelUnits?: readonly (string | null)[]
-  /** Larger coordinates lie further north or east. */
-  readonly direction?: 'north' | 'east'
+  /** Larger coordinates lie further north or east, or towards the top of a microscope scan. */
+  readonly direction?: 'north' | 'east' | 'up'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
   readonly coordinates:
     | { readonly type: 'index' | 'labels' }
@@ -92,6 +93,8 @@ export interface InspectedDataset {
   /** Suitable short identifiers from formats that provide opaque dataset keys. */
   readonly id?: string
   readonly index: number
+  /** The name of an array in the file, such as a variable of a NetCDF or HDF5 file. */
+  readonly name?: string
   /** What the picture is for. Operations use the only `main` dataset when `dataset` is not set. */
   readonly role?: ScientificDatasetRole
   readonly width?: number
@@ -132,7 +135,7 @@ export interface InspectedDataset {
   /** Further values of missing samples, besides `noData`. */
   readonly otherNoData?: readonly (number | string)[]
   /** A stored sample outside this range is missing. */
-  readonly validRange?: readonly [minimum: number, maximum: number]
+  readonly validRange?: ScientificValidRange
   readonly spatialReference?: {
     readonly kind: string
     readonly authority?: string

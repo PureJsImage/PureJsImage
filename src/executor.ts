@@ -4,6 +4,7 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { AnimationSelection } from './animation-options.ts'
 import type {
   CodecRegistry,
+  DecodeDamage,
   EncodeRequest,
   ImageAnimationEncoder,
   ImageCodec,
@@ -90,7 +91,8 @@ export interface ExecutionContext {
   readonly registry: CodecRegistry
   readonly frame: number | undefined
   readonly resolutionLevel: number | undefined
-  readonly tolerantDecoding: boolean
+  readonly tolerantDecoding: boolean | 'partial'
+  readonly decoded?: { damage?: DecodeDamage | undefined }
   readonly alphaChannel: number | undefined
   readonly alphaOutput: 'preserve' | 'straight' | undefined
   readonly hdrOutput: 'encoded' | 'linear-float' | 'tone-map-srgb' | undefined
@@ -1031,6 +1033,7 @@ export const executePipeline = async (
         sampleBitDepths,
       )
       throwIfAborted(signal)
+      if (context.decoded) context.decoded.damage = decoder.damage
       return
     }
     validateImageDimensions(width, height, 1, limits)
@@ -1079,6 +1082,7 @@ export const executePipeline = async (
     reportOperation(evidence, 'encoder-open', 'complete')
     await writeEncoderBlocks(encoder, blocks, signal, evidence, decodedIds)
     throwIfAborted(signal)
+    if (context.decoded) context.decoded.damage = decoder.damage
     await sink.close()
     reportOperation(evidence, 'pipeline', 'complete')
   } catch (error) {

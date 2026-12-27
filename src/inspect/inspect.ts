@@ -9,7 +9,7 @@ import {
 } from '../source.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
-import { failure } from './failure.ts'
+import { failure, oneLine } from './failure.ts'
 import type { Discover } from './formats.ts'
 import { pageMessage } from './geometry.ts'
 import { inspectionLimits } from './limits.ts'
@@ -49,10 +49,15 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
     throwIfAborted(options.signal)
     const item = document.datasets[index]
     if (!item) throw invalidInput('Dataset is missing')
+    const name = opened.guide?.names && item.name?.replace(/^\//u, '').slice(0, 120)
+    const named = name ? { index, name: oneLine(name) } : undefined
     if ('diagnostics' in item) {
       const geo = await document.openDataset(item.id, options)
       if (!('scientificDataset' in geo)) throw invalidInput('Expected a geo dataset')
-      datasets.push(await describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
+      datasets.push({
+        ...named,
+        ...(await describeDataset(geo.scientificDataset.descriptor, index, item.descriptor)),
+      })
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
@@ -61,6 +66,7 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
         ['thermal', 'preview', 'visible'].includes(item.id)
       const orientation = opened.orientations?.get(item.id)
       datasets.push({
+        ...named,
         ...(await describeDataset(
           orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
           index,
@@ -117,8 +123,9 @@ async function prepare(
     !/^(?:purejsimage\/)?(?:(?:geo|codecs)\/)?[a-z0-9-]{1,64}$/u.test(reader)
   )
     throw invalidInput('Set "reader" to a catalog reader ID')
+  const blob = typeof Blob === 'function' && input instanceof Blob
   const inferred =
-    input instanceof Blob && 'name' in input && typeof input.name === 'string'
+    blob && 'name' in input && typeof input.name === 'string'
       ? ('webkitRelativePath' in input &&
           typeof input.webkitRelativePath === 'string' &&
           input.webkitRelativePath) ||
@@ -129,7 +136,7 @@ async function prepare(
   const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
-  if (input instanceof Blob && !options.limits) state.blob = input
+  if (blob && !options.limits) state.blob = input
   const common = () => {
     const selected = state.selected
     const format = selected?.format ?? state.recognized?.name
