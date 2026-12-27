@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
-import { escaped } from '../cli/escaped.ts'
 import type { Ask, Job } from '../collect/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { escaped } from '../escaped.ts'
 import { checkKeys } from '../input-keys.ts'
 import { maximumFiles } from '../inspect/selected.ts'
 import { termsOf } from './find.ts'

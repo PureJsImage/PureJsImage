@@ -1,6 +1,6 @@
 import { combineAbortSignals } from '../abort.ts'
-import { escaped } from '../cli/escaped.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { escaped } from '../escaped.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { quoted } from './choose.ts'
 import type { Seen } from './cite.ts'

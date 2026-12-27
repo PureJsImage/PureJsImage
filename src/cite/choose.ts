@@ -1,5 +1,5 @@
-import { escaped } from '../cli/escaped.ts'
 import type { Area } from '../engine/types.ts'
+import { escaped } from '../escaped.ts'
 import { type Place as Found, small, termsOf } from './find.ts'
 import type { Grid } from './paper.ts'
 
