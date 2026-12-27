@@ -32,6 +32,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
+  mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
 - `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
   a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.

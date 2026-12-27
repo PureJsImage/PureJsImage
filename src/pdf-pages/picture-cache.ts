@@ -1,8 +1,9 @@
 import type { Area } from '../engine/types.ts'
-import { noInk } from '../readers/pdf/colors.ts'
+import { noInk, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
-import type { Matrix } from '../readers/pdf/pages.ts'
-import { type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
+import { type Figure, info, type Matrix } from '../readers/pdf/pages.ts'
+import { samples } from '../readers/pdf/rows.ts'
+import { bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
 import type { Room } from './path.ts'
 import {
   covers,
@@ -17,6 +18,7 @@ import {
   refit,
 } from './pictures.ts'
 import type { Placement } from './placement.ts'
+import { type Grid, Shrinker } from './shrink.ts'
 import { pageColors } from './state.ts'
 
 const between = (pic: Picture): Picture => ({
@@ -24,6 +26,85 @@ const between = (pic: Picture): Picture => ({
   smooth: true,
   ...(pic.mask && { mask: between(pic.mask) }),
 })
+
+/** A 600 dpi scan drawn at about 300 dpi. Keep only the cells on the page.
+ * JPEG gives one sample for each pair of rows. Flate gives the original rows. */
+async function halfScan(
+  file: File,
+  source: Stream,
+  resources: Dict,
+  fit: Fit,
+  room: Room,
+): Promise<Picture | undefined> {
+  const { dict } = source
+  if (dict.has('Mask') || dict.has('SMask') || dict.has('SMaskInData')) return
+  const spec = info(file, source)
+  const { width, height, encoding } = spec
+  const jpeg = encoding === 'DCTDecode'
+  if ((!jpeg && encoding !== 'FlateDecode') || spec.bits !== 8 || spec.stencil) return
+  const columns = fit.columns(width),
+    rows = fit.rows(height)
+  if (!columns || !rows) return
+  // The page matrix can put an exact pair a fraction below 2.
+  const ratio = Math.min(columns.step, rows.step)
+  if (ratio < 2 - 1e-9 || ratio >= 4) return
+  // Keep the same largest result as a 160 MP picture drawn at a quarter of each side.
+  if (columns.count * rows.count > 10_000_000) return
+  const space = await spaceOf(file, dict, resources)
+  if (space.kind !== 'gray' && space.kind !== 'rgb') return
+  const fig: Figure = {
+    ...spec,
+    source,
+    resources,
+    page: 1,
+    index: 0,
+    matrix: [1, 0, 0, 1, 0, 0],
+    color: [],
+    clip: [0, 0, 1, 1],
+    mode: 0,
+    unsafe: false,
+  }
+  const w = columns.count,
+    h = rows.count
+  room.take(4 * w * h)
+  // Cell boundaries, two rows of RGB sums and a band of up to 32 rows.
+  const scratch = 80 * w + 32 * h
+  bound(scratch + 8 * width * 32 <= room.left)
+  const by = jpeg ? 2 : 1
+  const scale = ({ start, step, count }: Grid) => ({ start: start / by, step: step / by, count })
+  const gray = !jpeg && space.kind === 'gray' && !space.profile && !dict.has('Decode')
+  const small = new Shrinker(scale(columns), scale(rows), width / by, height / by, gray ? 1 : 3)
+  if (jpeg) {
+    file.budget.charge(width * height)
+    const { jpegRgb } = await import('../readers/pdf/jpeg.ts')
+    const bytes = Math.min(file.workingBytes, room.left - scratch)
+    const stride = Math.ceil(width / 2)
+    for await (const data of jpegRgb(file, fig, space, 2, undefined, 32, { bytes }))
+      small.add(data, data.length / (3 * stride), stride)
+  } else {
+    const input = await samples(file, fig, false, undefined, gray)
+    const { turns } = file.budget
+    try {
+      for (let y = 0; y < height; y += 32) {
+        if (turns.due) await turns.next()
+        const count = Math.min(32, height - y)
+        small.add(await input.read(0, y, width, count, undefined, turns.signal), count, width)
+      }
+    } finally {
+      await input.close()
+    }
+  }
+  return {
+    width: w,
+    height: h,
+    pixels: small.pixels,
+    alpha: undefined,
+    stencil: false,
+    smooth: file.get(dict.get('Interpolate')) === true,
+    back: [1, 0, 0, 1, 0, 0],
+    first: [columns.start / columns.step, rows.start / rows.step],
+  }
+}
 
 /** Smaller pictures are made as a whole. */
 const leastPart = 1 << 20
@@ -93,9 +174,13 @@ export function pictures(file: File, room: Room) {
       const dict = pageColors(file, resources, obj.dict, !!obj.inline)
       if (noInk(file, resources, dict.get('ColorSpace'))) return
       const source = dict === obj.dict ? obj : { ...obj, dict }
-      const [loaded, damage] = await file.damages(() =>
-        loadPicture(file, source, resources, fit, room),
-      )
+      const [loaded, damage] = await file.damages(async () => {
+        if (width * height > 24_000_000 && width * height <= 160_000_000 && !mask) {
+          const scan = await halfScan(file, source, resources, fit, room)
+          if (scan) return scan
+        }
+        return loadPicture(file, source, resources, fit, room)
+      })
       // What comes from damaged data needs its warning again.
       if (damage.length) file.kept?.pictures.clear()
       return { ...loaded, ...(damage.length && { damage }) }

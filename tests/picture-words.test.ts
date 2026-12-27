@@ -152,16 +152,16 @@ describe('words of a page that stores none', () => {
     },
   )
 
-  it('are read at half the size when a large scan cannot be drawn larger', async () => {
+  it('are read at 300 dpi from a 600 dpi gray scan', async () => {
     const side = 5000
     const gray = new Uint8Array(side * side).fill(255)
     gray.fill(0, side * 1000, side * 1100)
     const seen: number[] = []
     const { notes } = await textOf(pictureFile(side, deflateSync(gray, { level: 1 })), (page) => {
       seen.push(page.width, page.dpi)
-      return { by: 'reader 1.0', words: [{ text: 'line', x: 100, y: 240, width: 50, height: 30 }] }
+      return { by: 'reader 1.0', words: [{ text: 'line', x: 100, y: 490, width: 100, height: 62 }] }
     })
-    expect(seen).toEqual([1225, expect.closeTo(147, 0)])
+    expect(seen).toEqual([2500, expect.closeTo(300, 0)])
     expect(notes).toHaveLength(1)
   })
 
