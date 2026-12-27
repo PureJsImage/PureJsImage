@@ -208,6 +208,166 @@ describe('readTables', () => {
   })
 })
 
+describe('a table whose rows have a background in turn', () => {
+  const wide = (text: string) =>
+    [...text].reduce((sum, sign) => sum + (/[.,]/u.test(sign) ? 2.78 : 5.56), 0)
+  /** Values that end at `ends`, or stand in the middle of a column and the next one when one starts with "=". */
+  const striped = (
+    ends: readonly number[],
+    rows: readonly (readonly [name: string, ...values: string[]])[],
+  ) => {
+    const fills = rows.flatMap((_, i) =>
+      // A browser paints such a row in parts, whose seams stand between some of the cells only.
+      i % 2
+        ? [
+            `40 ${674 - 20 * i} 110 20 re f`,
+            `150 ${674 - 20 * i} 230 20 re f`,
+            `380 ${674 - 20 * i} 120 20 re f`,
+          ]
+        : [],
+    )
+    const words = rows.flatMap(([name, ...values], i) => [
+      [name, 50, 680 - 20 * i] as const,
+      ...values.flatMap((text, j) => {
+        const end = ends[j] ?? 0
+        const plain = text.replace('=', '')
+        const middle = (end - 44 + (ends[j + 1] ?? 0)) / 2
+        const x = text.startsWith('=') ? middle - wide(plain) / 2 : end - wide(plain)
+        return plain ? [[plain, x, 680 - 20 * i] as const] : []
+      }),
+    ])
+    const heads = ['Sample 1', 'Sample 2', 'Sample 3', 'Limit'].map(
+      (text, j) => [text, (ends[j] ?? 0) - (text === 'Limit' ? 21.7 : 44), 700] as const,
+    )
+    return sheet(
+      [['Table 1. Results', 50, 725], ['Test', 50, 700], ...heads, ...words],
+      `0.9 g ${fills.join(' ')} 0 g`,
+    )
+  }
+  const ends = [210, 290, 370, 450]
+  const read = async (...rows: Parameters<typeof striped>[1]) =>
+    only(await readTables(striped(ends, rows))).rows.map(({ row, values }) => [
+      row.join(' '),
+      ...values.map(({ heading, text, number }) => [heading.join(' '), number ?? text]),
+    ])
+  const row = (name: string, ...numbers: readonly (number | '')[]) => [
+    name,
+    ...['Sample 1', 'Sample 2', 'Sample 3', 'Limit'].map((heading, i) => [heading, numbers[i]]),
+  ]
+
+  it('keeps an empty cell empty, and gives a value to its own column only', async () => {
+    expect(
+      await read(
+        ['Leakage', '1.3', '1.52', '1.44', '74.40'],
+        ['Current', '1.1', '', '1.40', '74.40'],
+        ['Speed', '3970', '3985', '3901', '8952'],
+        ['Noise', '1.7', '1.72', '', '74.40'],
+        ['Gloss', '39.5', '', '39.1', '89.5'],
+      ),
+    ).toEqual([
+      row('Leakage', 1.3, 1.52, 1.44, 74.4),
+      row('Current', 1.1, '', 1.4, 74.4),
+      row('Speed', 3970, 3985, 3901, 8952),
+      row('Noise', 1.7, 1.72, '', 74.4),
+      row('Gloss', 39.5, '', 39.1, 89.5),
+    ])
+  })
+
+  it('gives a value in the middle of two columns to both of them', async () => {
+    expect(
+      await read(
+        ['Leakage', '1.3', '1.52', '1.44', '74.40'],
+        ['Current', '=1.1', '', '1.40', '74.40'],
+        ['Speed', '3970', '3985', '3901', '8952'],
+        ['Noise', '1.7', '=1.72', '', '74.40'],
+        ['Gloss', '39.5', '39.2', '39.1', '89.5'],
+      ),
+    ).toEqual([
+      row('Leakage', 1.3, 1.52, 1.44, 74.4),
+      row('Current', 1.1, 1.1, 1.4, 74.4),
+      row('Speed', 3970, 3985, 3901, 8952),
+      row('Noise', 1.7, 1.72, 1.72, 74.4),
+      row('Gloss', 39.5, 39.2, 39.1, 89.5),
+    ])
+  })
+
+  /** Rows of small letters with their values at the left ends of the columns, or at an own place. */
+  const small = (
+    size: number,
+    ends: readonly number[],
+    rows: readonly (readonly (string | readonly [text: string, x: number])[])[],
+    more: string,
+  ) =>
+    sheet(
+      rows.flatMap((cells, i) =>
+        cells.flatMap((cell, j) => {
+          const [text, x] = typeof cell === 'string' ? [cell, ends[j] ?? 0] : cell
+          return text ? [[text, x, 684 - 16 * i, size] as const] : []
+        }),
+      ),
+      more,
+    )
+  const namesOf = (table: PageTable) =>
+    table.rows.map(({ row, values }) =>
+      [row, ...values.map(({ heading, text }) => `${heading.join(' ')}=${text}`)].join(' | '),
+    )
+
+  it('takes no value of a row for a heading, although it looks like a year', async () => {
+    const file = small(
+      7.8,
+      [66, 130, 185, 240, 295, 350, 405],
+      [
+        ['Test', 'Sample 1', 'Sample 2', 'Sample 3', 'Sample 4', 'Sample 5', 'Limit'],
+        ['Leakage', '1813', '2006', '1163', '', '', '7854'],
+        ['Speed', '65.29', '14.74', '50.76', '66.79', '', '50.90'],
+        ['Torque', '71.5', '', '', '69.5', '18.4', '95.0'],
+      ],
+      '0.9 g 56 647 382 16 re f 56 615 382 16 re f 0 g 1.1 w 56 680 m 438 680 l S',
+    )
+    const table = only(await readTables(file))
+    expect(new Set(valuesOf(table).map(({ heading }) => heading.join(' ')))).toEqual(
+      new Set(['Sample 1', 'Sample 2', 'Sample 3', 'Sample 4', 'Sample 5', 'Limit']),
+    )
+    const { found, citations } = await cite(file, { row: 'Speed', heading: 'Sample 2' })
+    expect([found, ...citations.map(({ value }) => value?.value)]).toEqual(['yes', 14.74])
+  })
+
+  it('names a value by the heading right over it when a merged cell shifts the columns', async () => {
+    const file = small(
+      7.1,
+      [63, 129.4, 174, 218.6, 263.4, 303.6],
+      [
+        [
+          'Test',
+          ['Sample 1', 122.8],
+          ['Sample 2', 167.4],
+          ['Sample 3', 212.3],
+          ['Sample 4', 256.9],
+          'Limit',
+        ],
+        ['Leakage', '884.3', '', '127.9', '746.0', '693.4'],
+        ['Speed', '303.5', '228.2', '670.9', '631.6', '975.6'],
+        // "318.60" and "4146" go over two columns.
+        ['Noise', ['613.54', 127.3], ['700.41', 172.1], '', ['318.60', 239.1], ['865.44', 301.7]],
+        ['Torque', '', ['4146', 152.6], '5079', '6562', '6081'],
+        ['Gloss', ['829.69', 127.3], '', ['390.81', 216.8], ['207.07', 261.4], ['114.84', 301.7]],
+      ],
+      '0.9 g 56 663 275 16 re f 56 631 275 16 re f 56 599 275 16 re f 0 g',
+    )
+    for (const [heading, number] of [
+      ['Sample 2', 228.2],
+      ['Sample 3', 670.9],
+      ['Sample 4', 631.6],
+    ] as const) {
+      const { found, citations } = await cite(file, { row: 'Speed', heading })
+      expect([found, ...citations.map(({ value }) => value?.value)]).toEqual(['yes', number])
+    }
+    const speed =
+      'Speed | Sample 1=303.5 | Sample 2=228.2 | Sample 3=670.9 | Sample 4=631.6 | Limit=975.6'
+    expect(namesOf(only(await readTables(file, { row: 'Speed' })))).toEqual([speed])
+  })
+})
+
 describe('the decimal mark', () => {
   const report = (...numbers: readonly string[]) => {
     const rows = numbers.map((text, i) => [`Pump ${'ABCDE'[i]}`, 'Water', text])

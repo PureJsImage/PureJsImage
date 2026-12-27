@@ -40,7 +40,7 @@ function modelOf(pairs: readonly Pair[]): Model {
       doubts: [],
       list: true,
     }
-    const plain = { empty: false, drawn: false, isName: false, shared: false }
+    const plain = { empty: false, drawn: false, isName: false, shared: false, between: false }
     return {
       names: [name],
       group: undefined,

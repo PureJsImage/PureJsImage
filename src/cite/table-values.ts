@@ -24,6 +24,7 @@ import { type Turn, turnedBack } from './turn.ts'
 
 export const unknownLetters =
   'The file does not say what some letters here are. They are \ufffd in the words.'
+const forBoth = 'It stands between two columns, so it can belong to one of them or to both.'
 const forGroup = 'It stands beside the name of the group, so it can hold for all rows of it.'
 
 /** Heights of a word around a cell in which other words can change it. */
@@ -130,9 +131,14 @@ export class CellReader {
     title: Cell | undefined,
     mark?: DecimalMark,
   ): TableValue & { readonly column: 0 } {
-    const { cell, table, empty, drawn, rows, headings, isName, shared } = value
+    const { cell, table, empty, drawn, rows, headings, isName, shared, between } = value
     const written = empty ? this.#empty(cell, drawn) : this.#written(value, title, mark)
-    const doubts = [...noteOf(table), ...(shared ? [forGroup] : []), ...written.doubts]
+    const doubts = [
+      ...noteOf(table),
+      ...(shared ? [forGroup] : []),
+      ...(between ? [forBoth] : []),
+      ...written.doubts,
+    ]
     return {
       text: written.text,
       row: textsIn(table.label),

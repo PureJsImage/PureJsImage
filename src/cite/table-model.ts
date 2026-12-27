@@ -42,6 +42,8 @@ export interface Value {
   readonly isName: boolean
   /** It stands beside the name of the group and can hold for this row too. No line shows it. */
   readonly shared: boolean
+  /** It stands between two columns, and no line shows that it goes over both. */
+  readonly between: boolean
 }
 
 export interface Row {
@@ -247,7 +249,7 @@ const isBoxed = (grid: Grid, cells: readonly Cell[]) =>
   cells.length > 0 && cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
 
 /** The columns of a table by their headings. Cells without one are in the column where they stand. */
-function columnsOf(grid: Grid, items: readonly Item[]): readonly Column[] {
+function columnsOf(grid: Grid, items: readonly Item[], striped: boolean): readonly Column[] {
   const columnOf = (heading: Names, own: readonly Item[]): Column => {
     const spans = own.map(spanX)
     const size = median(spans.map(({ from, to }) => to - from)) ?? 0
@@ -287,9 +289,25 @@ function columnsOf(grid: Grid, items: readonly Item[]): readonly Column[] {
     if (Array.isArray(same)) same.push(item)
     else if (!same) rest.push([item])
   }
+  // Values between two columns, whose places in their rows are empty, are cells over both.
+  const inside = [...columns].sort((x, y) => x.at - y.at)
+  const isFree = (one: Column | undefined, { cell }: Item) =>
+    !!one && !one.items.some((other) => sameLine(other.cell, cell))
+  const apart = rest.filter((own) => {
+    const x = median(own.map(({ cell }) => middleX(cell))) ?? 0
+    const next = inside.findIndex(({ at }) => at > x)
+    const [before, after] = [inside[next - 1], inside[next]]
+    const isOverBoth = own.every(
+      (item) => (!item.box || striped) && isFree(before, item) && isFree(after, item),
+    )
+    if (!before || !after || !isOverBoth) return true
+    const nearest = x - before.at < after.at - x ? before : after
+    more.set(nearest, [...(more.get(nearest) ?? []), ...own])
+    return false
+  })
   const all = [
     ...columns.map((one) => ({ ...one, items: [...one.items, ...(more.get(one) ?? [])] })),
-    ...rest.map((own) => columnOf([], own)),
+    ...apart.map((own) => columnOf([], own)),
   ]
   // A cell over several columns can have all their headings, and is no column of its own.
   const isOwn = ({ items: own }: Column) =>
@@ -487,19 +505,99 @@ const namesIn = ({ labels }: Line) =>
     keyOf,
   ) ?? []
 
-function modelOf(look: Look, all: readonly Item[]): Model | undefined {
+/**
+ * Lines go around all cells of a drawn table. When only some rows have a background, its seams are no
+ * borders: they stand between some of the cells and are missing between others.
+ */
+const isStriped = (grid: Grid, items: readonly Item[]) => {
+  const inside = items.filter(({ cell }) => grid.at(middleX(cell), middleY(cell))).length
+  return inside > 0 && inside < 0.8 * items.length
+}
+
+/** Such a background shows how high a row is, and not how wide its cells are. */
+function withoutSeams(items: readonly Item[]): readonly Item[] {
+  return items.map((item) =>
+    item.box
+      ? { ...item, box: { ...item.box, left: item.cell.x, right: rightOf(item.cell) } }
+      : item,
+  )
+}
+
+/**
+ * Where the cells of a column start, end or have their middle, whichever most of them do alike, and
+ * how wide these are with the heading.
+ */
+function edgeOf({ heading, items }: Column, letters: number) {
+  const cells = [...heading.slice(-1), ...items.map(({ cell }) => cell)]
+  const near = 0.35 * letters
+  const sides = [({ x }: Cell) => x, rightOf, middleX]
+  const edges = sides.map((of) => {
+    const at = median(cells.map(of)) ?? 0
+    return { of, at, alike: cells.filter((cell) => Math.abs(of(cell) - at) < near) }
+  })
+  const best = edges.reduce((a, b) => (b.alike.length > a.alike.length ? b : a))
+  // Several values can go over two columns.
+  const isClear = best.alike.length >= Math.max(3, 0.4 * cells.length)
+  const [name] = heading.slice(-1)
+  if (!isClear && !name) return
+  const { x, width } = around([...(name ? [name] : []), ...(isClear ? best.alike : [])])
+  /** How far a cell is out of line. The heading alone does not show which side counts. */
+  const off = (cell: Cell) =>
+    isClear || !name
+      ? Math.abs(best.of(cell) - best.at)
+      : Math.min(...sides.map((of) => Math.abs(of(cell) - of(name))))
+  return { off, span: { from: x, to: x + width } }
+}
+
+/**
+ * The two columns that a cell without lines goes over: it is out of line with the other cells of its
+ * column, and stands between that and the next one. It is `sure` in the middle of both. `isFree`
+ * says that nothing stands in the other column.
+ */
+function bothColumns(
+  { cell }: Item,
+  own: Column,
+  columns: readonly Column[],
+  letters: number,
+  isFree: (column: Column) => boolean,
+): { readonly columns: Column[]; readonly sure: boolean } | undefined {
+  const edge = edgeOf(own, letters)
+  if (!edge || edge.off(cell) < 0.6 * letters || saysNothing(cell.text)) return
+  const at = columns.indexOf(own)
+  const middle = middleX(cell)
+  const isLeft = middle > middleOf(edge.span)
+  const other = columns[isLeft ? at + 1 : at - 1]
+  if (!other || !isFree(other)) return
+  const beside = edgeOf(other, letters)?.span ?? other.span
+  const [first, last] = isLeft ? [edge.span, beside] : [beside, edge.span]
+  const isMiddle = Math.abs(middle - (first.from + last.to) / 2) < 0.35 * letters
+  const isBetween = middle > first.to - 0.6 * letters && middle < last.from + 0.6 * letters
+  return isMiddle || isBetween
+    ? { columns: isLeft ? [own, other] : [other, own], sure: isMiddle }
+    : undefined
+}
+
+function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   const grid = Grid.of(look)
+  const striped = isStriped(grid, read)
+  const all = striped ? withoutSeams(read) : read
   const wordsOf = (cells: readonly (Cell | undefined)[]) =>
     new Set(cells.flatMap((cell) => cell?.words ?? []))
   const heads = wordsOf(all.flatMap(({ table }) => [...table.headings, ...table.corner]))
   const above = wordsOf(all.flatMap(({ table }) => [table.title, table.context]))
   const labels = wordsOf(all.flatMap(({ table }) => table.label))
+  // The name of a row can stand as a heading over the name below it. It is no heading of values.
+  const overValues = wordsOf(
+    all.flatMap(({ table: { label, headings, corner } }) =>
+      label.length && headings.length ? [...headings, ...corner] : [],
+    ),
+  )
   const isLabel = ({ cell }: Item) => allIn(cell, labels)
   const headCells = all.filter(({ cell }) => allIn(cell, heads) && !allIn(cell, labels))
   // A heading over an empty column is no heading of any cell. It stands beside the other ones.
   const isHead = (item: Item) =>
     // In the row of the headings, the first one can be taken for the name of the others.
-    (item.table.label.some((name) => allIn(name, heads)) &&
+    (item.table.label.some((name) => allIn(name, item.cell.value ? overValues : heads)) &&
       // A number below a heading is a value, also when its row is taken for headings elsewhere.
       !(item.cell.value && item.table.headings.length)) ||
     (!isLabel(item) &&
@@ -525,7 +623,7 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
     (item) =>
       !isFirst(item) && !alone.includes(item) && (item.table.label.length || !item.table.list),
   )
-  const known = columnsOf(grid, values)
+  const known = columnsOf(grid, values, striped)
   const columns = [...known, ...emptyColumns(grid, besideHeads, known)].sort((a, b) => a.at - b.at)
   const columnOf = new Map(known.flatMap((one) => one.items.map((item) => [item, one] as const)))
   const high = highCells(look, values, columnOf)
@@ -543,6 +641,18 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
       return [item, under.length > 1 ? under : own ? [own] : under]
     }),
   )
+  const between = new Set<Item>()
+  for (const line of lines)
+    for (const item of line.items) {
+      const own = columnOf.get(item)
+      if ((item.box && !striped) || !own) continue
+      const isFree = (column: Column) =>
+        !line.items.some((other) => wide.get(other)?.includes(column))
+      const both = bothColumns(item, own, columns, look.letters, isFree)
+      if (!both) continue
+      wide.set(item, both.columns)
+      if (!both.sure) between.add(item)
+    }
   const highs = [...high.values()]
   const coveredBy = new Map<Item, Line[]>()
   for (const one of highs) coveredBy.set(one.item, lines.filter(one.covers))
@@ -594,6 +704,7 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
             headings: under.length > 1 ? under.map(({ heading }) => heading) : [],
             isName: isLabel(item),
             shared: !isOwn && !sure,
+            between: between.has(item),
           }
         })
       const beside = rivals.get(column)
@@ -602,7 +713,7 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
       const isOther = (other: Column) =>
         (other.top > column.top && other.top < middleOf(line.span)) || at(other).length > 0
       if (beside.some(isOther)) return []
-      const empty = emptyAt(look, grid, line, column, own)
+      const empty = emptyAt(look, striped ? undefined : grid, line, column, own)
       return empty ? [{ ...empty, column: index }] : []
     })
     return {
@@ -636,11 +747,11 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
 }
 
 /** The place of a row in a column where no words stand. */
-function emptyAt(look: Look, grid: Grid, line: Line, column: Column, names: Names) {
+function emptyAt(look: Look, grid: Grid | undefined, line: Line, column: Column, names: Names) {
   const y = middleOf(line.span)
-  const box = grid.at(column.at, y)
+  const box = grid?.at(column.at, y)
   // Below the last line of a drawn column there is no cell of it, and no empty one.
-  if (!box && column.drawn) return
+  if (grid && !box && column.drawn) return
   const place: Area = {
     x: column.span.from,
     y: y - look.letters / 2,
@@ -648,7 +759,7 @@ function emptyAt(look: Look, grid: Grid, line: Line, column: Column, names: Name
     height: look.letters,
   }
   const isTaken = box
-    ? !!grid.cell(box)
+    ? !!grid?.cell(box)
     : cellsBetween(look.lines, place.y, bottomOf(place)).some(
         (cell) => shared(spanOf(cell), column.span) > 0,
       )
@@ -685,6 +796,7 @@ function emptyAt(look: Look, grid: Grid, line: Line, column: Column, names: Name
     headings: [],
     isName: false,
     shared: false,
+    between: false,
   }
 }
 
