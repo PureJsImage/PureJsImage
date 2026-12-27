@@ -1,0 +1,23 @@
+docs/measurement-raman.md
+  s_5417966a04cd21::t_f28b3fdf135f10 35,39
+  s_5417966a04cd21::t_ef97636af0a24d 5,9-11,14,16-19,23-34,37,40-43,45,47,49
+  s_5417966a04cd21::t_082952128ee22f 36
+CHANGELOG.md
+  s_5417966a04cd21::t_ef97636af0a24d 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d063e102cf6cd55b04dcdaf7eb7fbb2bd78ceb99",
+  "prompts": {},
+  "sessions": {
+    "s_5417966a04cd21": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7a1-23c5-77c0-b68d-efd31e7af747",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
