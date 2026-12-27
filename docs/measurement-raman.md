@@ -2,34 +2,51 @@
 
 ## Quick Answer
 
-Move across the [wood sample](#sample-credit) to inspect a spectrum. Drag the four labels to measure different bands. The initial ratio at pixel (16, 21) is **1.371996**. For a full instrument file, [try the ceria map](#compare-a-ceria-map). Local WDF files stay in this tab.
+Use `run --request` to find peak ratios across a map. Add `"reject":"spectrum"` and the detector limit to check every channel. Add `"order":"highest","take":3` to save the three highest ratios with their spectra. These options need a version after 0.31.0.
 
 ## Find places above a limit
 
-Which places of this Raman map have a peak ratio above 1.5? Show the spectra, the positions and the calculation.
+Which places have a corrected ratio above 1.5? Count a place as unusable if any channel is missing, nonfinite or at least 65535. Show the spectra of the three highest usable ratios.
+
+From the repository root, run `node benchmark/evidence/cli.ts stage big-map demo` to make the [public test map](../benchmark/evidence/README.md#the-tasks) in a new folder. Then run this command in `demo` with the local build.
 
 ```sh
-npx purejsimage run --reader wdf --input wood.wdf --output result --request '{
+node ../dist/analysis/measurements/cli.js run --reader wdf --input sample.wdf --output result --request '{
   "schemaVersion":1,"operation":"peak-ratio","datasetId":"image",
-  "spectralAxis":"shift","unit":"cm⁻¹","roi":{"x":0,"y":0,"width":75,"height":56},
-  "peakA":{"from":1084,"to":1102},"backgroundA":{"from":988,"to":1016},
-  "peakB":{"from":1368,"to":1387},"backgroundB":{"from":1470,"to":1499},
-  "above":1.5
+  "spectralAxis":"shift","unit":"cm⁻¹","roi":{"x":0,"y":0,"width":200,"height":150},
+  "peakA":{"from":940,"to":960},"backgroundA":{"from":900,"to":920},
+  "peakB":{"from":1040,"to":1060},"backgroundB":{"from":1080,"to":1100},
+  "above":1.5,"saturation":65535,"reject":"spectrum","order":"highest","take":3
 }'
 ```
 
-Use the [wood map](/measurements/v1/wood.wdf), a new output folder and a version after 0.31.0. The command finds **1,105 of 4,200** places. Change `above` to 2.6 for just three places, at (74, 46), (71, 47) and (71, 48). Both `above` and `below` exclude equality. Set both to ask for the ratios between two numbers.
+Of 30,000 places, **726 match** and **273 have no usable ratio**. The three highest are listed here. Coordinates start at zero.
 
-- `rows` gives the zero-based column and row, the stage position when available, and the calculation. For each peak, subtract the mean background times the number of peak channels from the sum. Divide `netA` by `netB`. The zero-based indices in `channels` refer to the file order.
-- `invalid` lists places with a missing or saturated sample in a window, a negative corrected A or a nonpositive corrected B. Each has a reason. They never count toward `answer.other`. Set `saturation` to the first count that clips on your detector. Otherwise the check uses the storage limits.
-- `result/places.csv` has every match and every invalid place with its position, ratio and corrected peaks.
-- `result/spectra.csv` has one column per match after the channel centers. Each match has a plot with the four windows marked. Each match and each invalid place has a JSON citation. To check one against the original, run `npx purejsimage cite result/place-74-46.json wood.wdf` after the 2.6 run.
+| Column | Row | Ratio A/B | Full spectrum |
+| ---: | ---: | ---: | --- |
+| 132 | 79 | 2.884913 | `result/place-132-79.csv` |
+| 102 | 4 | 2.861480 | `result/place-102-4.csv` |
+| 139 | 94 | 2.857413 | `result/place-139-94.csv` |
 
-The totals and `places.csv` cover the whole rectangle. Details, plots and citations come for up to 16 places from each list. Set `take` from 1 to 32 and use `nextOffset` as `offset` for the next run in a new folder. Each run reads the region again in tiles. A separate pass hashes the file for citations. Set `"spectra":false` for numbers and citations alone, including on maps with more than 65,536 channels.
+- `matches.csv` lists `x,y,ratio` for every match. `places.csv` also includes stage positions when available, corrected peaks and every unusable place. Both tables follow the map scan.
+- `rows` gives the selected matches in the requested order. Each has a plot, a JSON citation and a `spectrum` path. The file has columns `shift,counts` with all stored values in channel order. `spectra.csv` puts the selected spectra side by side and leaves gaps for missing or nonfinite values.
+- `invalid` gives a reason and a citation for each selected unusable place. For a bad sample, `sample` and `places.csv` give the first offending channel (from zero), its position in the axis unit and its value. Nonfinite values appear as `NaN`, `Infinity` or `-Infinity`.
 
-In Node.js or a browser, pass the same request as `measure` to `cite(file, { measure })` from `purejsimage/cite`. Read `places.rows`, `places.invalid`, `places.table`, `places.csv` and `places.pictures` on the answer. The citations follow the matches first, then the invalid places. Use `openCitation(citation, { file })` to recalculate one. In a [folder job](evidence.md), set `"each":"place"` beside `measure` and use unit `"1"`.
+To check the first citation, run `node ../dist/analysis/measurements/cli.js cite result/place-132-79.json sample.wdf`. Use a new output folder for each run.
 
-For another map, run `npx purejsimage inspect FILE` and replace the example windows and limit. Use the units of the file. ENVI wavelengths can be in nm and EDS energies in keV. BCF map positions are offsets from the first pixel.
+### Choose the rules
+
+- Set `saturation` to the first count that clips. Without it the check uses only storage limits. By default, `"reject":"windows"` excludes bad samples only in the two peak and two background windows. Here it finds 728 matches and 216 unusable places. A caution reports 57 more places with bad samples outside the windows, including two matches. Set `"reject":"spectrum"` to exclude them even when `"spectra":false`.
+- Each window includes both endpoints. For each peak, subtract the mean background times the number of peak channels from the sum. Divide `netA` by `netB`. A negative corrected A or a nonpositive corrected B has no usable ratio. The indices in `channels` start at zero in file order.
+- `above` and `below` exclude equality. Use both to select an open interval. Leave both out and set `order` to `highest`, `lowest` or `file` to include every usable ratio. Ties follow file order. Omitting `order` keeps the earlier row-by-row order.
+- Totals and tables cover the rectangle. Details and citations cover up to 16 matches and 16 unusable places by default. Set `take` from 1 to 32. Use `nextOffset` as `offset` for the next page. Each run hashes the file and scans the region. Ranked pages past the first 32 may read the selected traces again.
+- Set `"spectra":false` to skip plots and spectrum files, including on maps with more than 65,536 channels. If the default search cannot check outside the windows within its limits, a caution says so. A full-spectrum request that exceeds a limit fails.
+
+In Node.js or a browser, pass the request as `measure` to `cite(file, { measure })` from `purejsimage/cite`. Read `places.rows`, `places.invalid`, `places.matchesCsv`, `places.table`, `places.spectraCsv`, `places.csv` and `places.pictures`. Citations follow the matches first, then the invalid places. Use `openCitation(citation, { file })` to recalculate one. In a [folder job](evidence.md), set `"each":"place"` beside `measure` and use unit `"1"`.
+
+For another map, run `npx purejsimage inspect FILE`. Replace the windows, rectangle and limits. ENVI wavelengths can be in nm and EDS energies in keV. BCF positions are offsets from the first pixel. A mean peak ratio uses just the chosen windows. NDVI uses the chosen bands and optional cloud mask. Neither accepts `saturation`. Samples outside those inputs do not enter those calculations.
+
+For an interactive example, move across the [wood map](/measurements/v1/wood.wdf) and drag the four labels. With the windows below over all 75 × 56 places, `"above":1.5` finds 1,105 matches. At 2.6 there are three, at (74, 46), (71, 47) and (71, 48).
 
 ## Measure a peak by position
 
