@@ -3,7 +3,9 @@ import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PdfPages } from '../pdf-pages/index.ts'
 import { openedBytes } from '../pdf-pages/opened.ts'
+import type { SizeOptions } from '../view/model-sizes.ts'
 import { askedOf, wordsOn } from './ask.ts'
+import type { Cell } from './cells.ts'
 import { quoted } from './choose.ts'
 import { openPaper } from './cite.ts'
 import { Surroundings } from './context.ts'
@@ -13,14 +15,19 @@ import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
-import { Paper } from './paper.ts'
+import { Paper, unionOf } from './paper.ts'
+import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
 import { firstRow } from './support.ts'
-import type { Look } from './table.ts'
+import { type Look, tableAt } from './table.ts'
 import { type Model, modelsOf, type Row, type Value } from './table-model.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
-import { CellReader, textsIn, unknownLetters } from './table-values.ts'
+import { CellReader, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
+import type { Turn } from './turn.ts'
+import type { CitedPicture, CitedRegion, CitedRole, PictureOptions } from './types.ts'
 import { gaps, pagesOf } from './value.ts'
+
+export const noPdf = 'This file is no PDF. Tables are read from the stored words of PDF pages.'
 
 /** Words of one direction that are looked at, those next to its first one. */
 const mostWords = 6000
@@ -75,15 +82,83 @@ export async function readTablesWith<Input>(
       )
     return tablesOf(Paper.over(bytes, input, options.signal), question, options.signal)
   }
-  const file = await openFile(hostOf(input), options)
-  if (!file.pdf)
-    throw invalidInput('This file is no PDF. Tables are read from the stored words of PDF pages.')
-  const { paper } = await openPaper(file, options)
+  const { answer, close } = await openTables(hostOf(input), options)
+  close()
+  return answer
+}
+
+/** The parts of a page that show a row: its values, names and headings, and the title. */
+interface RowParts {
+  readonly page: number
+  readonly turn: Turn
+  readonly regions: readonly CitedRegion[]
+}
+
+export interface OpenTables {
+  readonly answer: TablesAnswer
+  /** A small picture of a row of the answer, with its names and headings. */
+  picture(
+    row: TableRow,
+    options: SizeOptions & Pick<PictureOptions, 'format'>,
+  ): Promise<CitedPicture | undefined>
+  close(): void
+}
+
+/** The same for a caller that needs pictures of the rows too. */
+export async function openTables(
+  host: Host,
+  { fonts, ...options }: TablesOptions & Pick<PictureOptions, 'fonts'>,
+): Promise<OpenTables> {
+  const question = questionOf(options)
+  const file = await openFile(host, options)
+  if (!file.pdf) throw invalidInput(noPdf)
+  const { paper, identity } = await openPaper(file, { ...options, ...(fonts ? { fonts } : {}) })
+  const parts = new WeakMap<TableRow, RowParts>()
   try {
-    return await tablesOf(paper, question, options.signal)
-  } finally {
+    return {
+      answer: await tablesOf(paper, question, options.signal, parts),
+      async picture(row, size) {
+        const found = parts.get(row)
+        if (!found) return
+        const { page, turn, regions } = found
+        const cited = {
+          file: identity,
+          picture: { page },
+          regions,
+          ...(turn ? { turn } : {}),
+          notes: row.values.flatMap(({ notes }) => notes),
+        }
+        return (await drawCited(paper, cited, file.platform, size, options.signal)).picture
+      },
+      close: () => paper.close(),
+    }
+  } catch (error) {
     paper.close()
+    throw error
   }
+}
+
+/** Whether a page has a table. It stops at the first one. */
+export async function hasTable(pages: PdfPages, page: number, signal: AbortSignal | undefined) {
+  const bytes = openedBytes.get(pages)
+  if (!bytes) return false
+  const paper = Paper.over(bytes, pages, signal)
+  const { words: all } = await paper.text(page)
+  const grid = await paper.grid(page)
+  const words = placed(all, grid)
+  const around = new Surroundings(paper, page, grid, words)
+  for (const [turn, [first, , third]] of Map.groupBy(words, (word) => word.turn)) {
+    if (!first || !third) continue
+    const { look } = await around.look(turn, first)
+    let found = 0
+    for (const cell of cellsOf(look.lines)) {
+      if (!cell.value) continue
+      const table = tableAt(look, cell)
+      if (table?.label.length && table.headings.length && !table.contents && ++found > 1)
+        return true
+    }
+  }
+  return false
 }
 
 /** A table before the least fitting rows are left out. */
@@ -97,6 +172,7 @@ async function tablesOf(
   paper: Paper,
   { page, asked, maxCells }: ReturnType<typeof questionOf>,
   signal: AbortSignal | undefined,
+  parts?: WeakMap<TableRow, RowParts>,
 ): Promise<TablesAnswer> {
   if (page !== undefined) paper.points(page)
   const pages = page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
@@ -128,7 +204,7 @@ async function tablesOf(
         continue
       }
     }
-    const read = await readPage(paper, number, asked, left)
+    const read = await readPage(paper, number, asked, left, parts)
     if (read.dense) dense?.push(number)
     if (!read.any) noTable?.push(number)
     for (const [i, one] of read.tables.entries()) {
@@ -146,12 +222,15 @@ async function tablesOf(
     }
   }
   const { tables, notes } = asked ? closest(found, asked) : { tables: found, notes: [] }
+  const isScan = !tables.length && !noTable?.length && !!without?.length
   return {
     tables: tables.map(({ table }) => table),
     pagesWithoutTables: noTable ?? [],
     pagesWithoutWords: without ?? [],
     pagesNotRead: notRead ?? [],
     notes: [
+      // A page without words says so itself.
+      ...(tables.length || isScan || notRead?.length ? [] : [asked ? noneWith(asked) : noneFound]),
       ...(stopped === undefined
         ? []
         : [
@@ -174,6 +253,13 @@ async function tablesOf(
     ],
   }
 }
+
+const noneFound = 'No table was found in the stored words.'
+const noneWith = ({ row, heading }: Asked) =>
+  `No table has a value with ${[
+    ...(row.length ? [`the row ${quoted(row.join(' > '))}`] : []),
+    ...(heading.length ? [`the heading ${quoted(heading.join(' > '))}`] : []),
+  ].join(' and ')}.`
 
 /** Whether no cell of a table has a heading that is certain. */
 const lacksHeadings = ({ kind, rows }: PageTable) =>
@@ -224,7 +310,13 @@ function closest(found: readonly Fitted[], asked: Asked) {
   }
 }
 
-async function readPage(paper: Paper, page: number, asked: Asked | undefined, most: number) {
+async function readPage(
+  paper: Paper,
+  page: number,
+  asked: Asked | undefined,
+  most: number,
+  parts: WeakMap<TableRow, RowParts> | undefined,
+) {
   const grid = await paper.grid(page)
   const text = await paper.text(page)
   const words = placed(text.words, grid)
@@ -255,15 +347,37 @@ async function readPage(paper: Paper, page: number, asked: Asked | undefined, mo
       const doubts = (await notesOfWords(paper, page, [{ role: 'place', ...region }])).filter(
         (note) => note !== unknownLetters && !isAboutFont(note),
       )
-      tables.push({
-        levels: kept.levels,
-        table: tableOf(page, grid, region, model, kept.rows, reader, doubts),
-      })
+      const table = tableOf(page, grid, region, model, kept.rows, reader, doubts)
+      tables.push({ levels: kept.levels, table })
+      if (parts)
+        for (const [i, row] of table.rows.entries()) {
+          const own = kept.rows[i]
+          if (own) parts.set(row, { page, turn, regions: regionsOf(own, row, model, reader) })
+        }
     }
     if (stopped) break
   }
   const dense = [...turns.values()].some(({ length }) => length > mostWords)
   return { tables, cells, any, stopped, dense }
+}
+
+/** What a picture of a row shows. */
+function regionsOf(
+  { names, group, values }: Row,
+  row: TableRow,
+  { title }: Model,
+  reader: CellReader,
+): readonly CitedRegion[] {
+  const place = unionOf(row.values.map(({ region }) => region))
+  const headings = new Set(values.flatMap(({ table }) => table.headings))
+  const part = (role: CitedRole, cell: Cell): CitedRegion => ({ role, ...reader.regionOf(cell) })
+  return [
+    ...(place ? [{ role: 'place' as const, ...place }] : []),
+    ...names.map((cell) => part('label', cell)),
+    ...[...headings].map((cell) => part('heading', cell)),
+    ...(title ? [part('title', title)] : []),
+    ...(group ? [part('context', group)] : []),
+  ]
 }
 
 /** Another font changes the picture. The words are those of the file. */
@@ -336,11 +450,18 @@ function tableOf(
   doubts: readonly string[],
 ): PageTable {
   const { title, list, columns } = model
+  const all = withOwnUnits(
+    kept.flatMap(({ values }) =>
+      values.map((value): TableValue => {
+        const made = { ...reader.read(value, title), column: value.column + 1 }
+        return doubts.length ? { ...made, sure: false, notes: [...made.notes, ...doubts] } : made
+      }),
+    ),
+  )
+  let next = 0
   const rows = kept.map(({ names, group, values }): TableRow => {
-    const read = values.map((value): TableValue => {
-      const made = { ...reader.read(value, title), column: value.column + 1 }
-      return doubts.length ? { ...made, sure: false, notes: [...made.notes, ...doubts] } : made
-    })
+    const read = all.slice(next, next + values.length)
+    next += values.length
     const count = Map.groupBy(read, ({ heading }) => heading.join('\n'))
     return {
       row: textsIn(names),

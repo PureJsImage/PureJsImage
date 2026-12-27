@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf } from './boxes.ts'
 import { type Cell, nameIn } from './cells.ts'
-import { crossing } from './crossed.ts'
+import { crossing, strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
 import type { Match } from './match.ts'
 import { matchOf } from './named-page.ts'
@@ -13,7 +13,7 @@ import { unionOf } from './paper.ts'
 import { wordsIn } from './picture.ts'
 import { notesOfDoubt } from './picture-words.ts'
 import { cropped, isEmpty } from './pixels.ts'
-import { isUnit, numberIn } from './printed.ts'
+import { digitsOf, isNoNumber, isUnit, noNumber, numberIn } from './printed.ts'
 import type { Rules } from './rules.ts'
 import { noteOf } from './support.ts'
 import type { Look } from './table.ts'
@@ -204,6 +204,40 @@ export class CellReader {
     this.#known.set(key, made)
     return made
   }
+}
+
+/** A number, a space and a word. The name of a month makes it a date. */
+const withWord =
+  /^([-+\u2212]?)([\d.,]*\d) (?!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\p{L}[\p{L}/²³]{0,7})$/iu
+
+/**
+ * Numbers with a unit that is in no list, such as "35 GU". Two cells of the table or more have the
+ * same word behind a number, so it is a unit and no name.
+ */
+export function withOwnUnits(values: readonly TableValue[]): readonly TableValue[] {
+  const wordOf = ({ number, text, notes }: TableValue) =>
+    number === undefined && !strikeNote(notes) && !notes.some(isNoNumber)
+      ? withWord.exec(text)
+      : undefined
+  const words = values.map(wordOf)
+  const counts = Map.groupBy(
+    values.flatMap(({ region }, i) => {
+      const unit = words[i]?.[3]
+      return unit ? [{ unit, place: `${region.x} ${region.y}` }] : []
+    }),
+    ({ unit }) => unit,
+  )
+  return values.map((value, i) => {
+    const [, sign, amount = '', unit = ''] = words[i] ?? []
+    // A merged cell stands in several rows and is one place.
+    const places = new Set(counts.get(unit)?.map(({ place }) => place))
+    if (places.size < 2) return value
+    const read = digitsOf(amount)
+    if ('why' in read)
+      return { ...value, sure: false, notes: [...value.notes, noNumber(value.text, read.why)] }
+    const number = Number(read.digits)
+    return { ...value, number: sign && sign !== '+' ? -number : number, unit }
+  })
 }
 
 /** Whether all pixels of a part have one color. */

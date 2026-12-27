@@ -12,6 +12,8 @@ import type { CitedRegion, CitedValue, CitedWords } from './types.ts'
 export type Printed = { readonly value: CitedWords } | { readonly why: string } | undefined
 
 const start = 'No number is given: '
+/** The note about a text that is no clear number. */
+export const noNumber = (text: string, why: string) => `${start}${quoted(text)} ${why}.`
 export const isNoNumber = (note: string) => note.startsWith(start)
 
 /** Units that are clear anywhere. The case counts, because mW is not MW. */
@@ -42,7 +44,7 @@ const factor =
   /[×x*]\s*10|\b10\s*[\^⁻⁰-⁹²³]|\b(?:thousands?|millions?|billions?)\b|(?<![\d,.])[’']?000s?\b/iu
 
 /** The digits as JavaScript reads them, or why they are not clear. */
-function digitsOf(text: string): { readonly digits: string } | { readonly why: string } {
+export function digitsOf(text: string): { readonly digits: string } | { readonly why: string } {
   const isGrouped = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u.test(text)
   // The dot of 1.234 can separate thousands. The dots of 0.385 and of 1234.567 cannot.
   if (/^[1-9]\d{0,2}\.\d{3}$/u.test(text))
@@ -118,7 +120,7 @@ export function numberIn(
   mark ??= first && marks.get(first)
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
-  const no = (why: string) => ({ why: `${start}${quoted(text)} ${why}.` })
+  const no = (why: string) => ({ why: noNumber(text, why) })
   if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
   if (raised !== undefined || apart !== undefined) return no('has another mark beside it')
