@@ -363,7 +363,7 @@ async function scientificImage(
   const pixels = width * height
   const flipY = storesSouthFirst(dataset.descriptor, request.displayAxes, request.resolutionLevel)
   if (components.length === 1) {
-    const { renderScientificPlane, reversedColors } = await import('../scientific/render.ts')
+    const { renderPreview, reversedColors, programRange } = await import('./display-range.ts')
     const palette = options.palette ?? 'grayscale'
     const range = options.range === 'auto' ? undefined : options.range
     const own = fileDisplay(native, options)
@@ -394,9 +394,9 @@ async function scientificImage(
       !dataset.descriptor.noDataRange &&
       !dataset.descriptor.otherNoDataValues?.length &&
       maxBytes >= 4 * 1024 * 1024 + width * 16
-        ? await (await import('./display-range.ts')).programRange(dataset, request)
+        ? await programRange(dataset, request)
         : undefined
-    const rendered = await renderScientificPlane(dataset, {
+    const rendered = await renderPreview(dataset, {
       plane: request,
       x,
       y,
