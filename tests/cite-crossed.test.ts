@@ -69,6 +69,12 @@ it.each([
   )
 })
 
+it('checks a steep slash through a long number and a page crossed corner to corner', async () => {
+  const number = '123456789012'
+  await crossed(page(`${text(number)} 97 27 m 169 99 l S`), { find: number })
+  await crossed(page(`${text()} 0 0 m 800 120 l S`))
+})
+
 it('checks turned words and both lines of a paragraph', async () => {
   await crossed(page(`q 0 1 -1 0 170 -60 cm ${text()} 98 63 m 125 63 l S Q`))
   const file = page(`${text()} ${text('5678', 100, 45)} 95 72 m 127 39 l S`)
@@ -129,12 +135,21 @@ it.each([
   ['first letter', '75 63 m 104 63 l S'],
   ['chart', '75 45 m 115 57 l 155 51 l S'],
   ['watermark', '.88 G 3 w 60 55 m 150 71 l S'],
+  ['white type on dark paper', '0 g 85 40 70 40 re f 1 g'],
   ['highlight', '1 1 0 rg 95 59 35 10 re f 0 g'],
   ['checkbox', '86 59 9 9 re S 87 64 m 90 61 l 94 66 l S'],
   ['fraction', `${text('55', 105, 48)} 99 58 m 124 58 l S`],
 ])('leaves a %s alone', async (_, mark) => {
   const result = await cite(page(`${mark} ${text()}`), { find, maxTokens: 16 })
+  expect(result.citations[0]?.regions[0]?.text).toBe(find)
   expect(result.citations[0]?.notes.join(' ')).not.toContain(warning)
+  expect(result.reason).not.toContain(warning)
+})
+
+it('leaves a bar touching a digit above a fraction alone', async () => {
+  const file = page(`${text('2')} ${text('1', 100, 49)} 1.5 w 94 60 m 112 60 l S`)
+  const result = await cite(file, { find: '2', maxTokens: 16 })
+  expect(result.citations[0]?.regions[0]?.text).toBe('2')
   expect(result.reason).not.toContain(warning)
 })
 
