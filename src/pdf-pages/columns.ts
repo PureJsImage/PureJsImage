@@ -47,6 +47,8 @@ function fields(rows: Letter[][], table: Set<Letter[]>) {
     if (
       !amount ||
       !label ||
+      // A hyphen at the end of a line is prose that goes on below.
+      /\p{L}[-\u00ad\u2010]$/u.test(label.text) ||
       row.length - split > 3 ||
       Math.abs(amount.base - label.base) > 0.15 * first.size ||
       !(label.text.endsWith(':') || /^[-+−$€£]?\d/u.test(amount.text))

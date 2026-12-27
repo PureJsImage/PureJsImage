@@ -56,7 +56,7 @@ async function drawing(pdf: PdfPages, page: number, result: TextOfPage, signal?:
   // Letters in the preview can run together. Keep a warning, but reserve
   // strike marks for a line or an annotation through the word.
   let budget = 200000
-  function stroke({ x, y, width, height }: Word) {
+  function stroke({ x, y, width, height }: Word, first = 0) {
     if (strikes.length) return true
     for (const mark of marks) {
       if (--budget < 0) break
@@ -67,7 +67,9 @@ async function drawing(pdf: PdfPages, page: number, result: TextOfPage, signal?:
         right >= x + width * 0.75 &&
         top <= y + height * 0.68 &&
         bottom >= y + height * 0.32 &&
-        bottom - top <= height
+        bottom - top <= height &&
+        // A thick band painted before the word is a highlight behind it.
+        (bottom - top <= height * 0.3 || (mark.glyphNumber ?? 0) > first)
       )
         return true
     }
@@ -112,7 +114,7 @@ export async function doubtsOf(
   const { lines, notes, confidence } = result
   const doubts: Doubt[] = []
   let colors: Colors | undefined
-  let stroke: ((word: Word) => boolean) | undefined
+  let stroke: ((word: Word, first?: number) => boolean) | undefined
   const words: Word[] = []
   if (
     pages &&
@@ -175,7 +177,7 @@ export async function doubtsOf(
             doubts.push({
               line,
               word,
-              kind: stroke && !stroke(one) ? 'unsure' : 'crossed',
+              kind: stroke && !stroke(one, firstGlyph.get(entry)) ? 'unsure' : 'crossed',
               reason: strike,
             })
         }
