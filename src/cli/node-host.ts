@@ -7,6 +7,7 @@ import { fileInfo } from '../inspect/node-input.ts'
 import { replaceManaged, writeNewFile, writeNewFiles } from '../inspect/output.ts'
 import { inspectionInput } from '../inspect/source.ts'
 import { nodeInput } from '../view/node.ts'
+import { replaced } from './arguments.ts'
 import type { CommandHost } from './host.ts'
 
 /** The fonts of the computer stand in for those that a PDF omits, after the folder of the caller. */
@@ -31,7 +32,14 @@ export const nodeHost: CommandHost<string | URL> = {
   isPdf: (file) => /\.pdf$/iu.test(typeof file === 'string' ? file : file.pathname),
   inspect,
   fonts: fontsFor,
-  async pages(input, { limits, signal }, fonts) {
+  scanHint: 'Use --words tesseract to read a scan.',
+  async words(choice, hidden) {
+    const again = replaced(choice !== undefined, hidden)
+    if (choice === undefined) return {}
+    const { wordReader } = await import('./tesseract.ts')
+    return { words: await wordReader(choice), ...again }
+  },
+  async pages(input, { limits, signal }, fonts, reading) {
     const { openPdfPages } = await import('../pdf-pages/node.ts')
     const file =
       input instanceof URL
@@ -41,6 +49,7 @@ export const nodeHost: CommandHost<string | URL> = {
       ...(limits && { limits }),
       ...(signal && { signal }),
       ...(await fontsFor(fonts)),
+      ...reading,
     })
   },
   viewed: nodeInput,

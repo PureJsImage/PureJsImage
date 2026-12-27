@@ -1,3 +1,4 @@
+import { replaced } from '../cli/arguments.ts'
 import type { CommandHost } from '../cli/host.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { storeRoots } from '../inspect/collection.ts'
@@ -47,7 +48,7 @@ const isPdf = (bytes: Uint8Array) =>
  */
 export function filesHost(
   files: CommandFiles,
-  { stdin, limits = {}, fonts }: CommandOptions,
+  { stdin, limits = {}, fonts, words }: CommandOptions,
   signal: AbortSignal,
 ): { readonly host: CommandHost<Opened>; piped(): Uint8Array | undefined; toPipe(): boolean } {
   const { maxOutputBytes = defaultOutputBytes, ...reading } = limits
@@ -131,11 +132,20 @@ export function filesHost(
         )
       return fonts && choice === undefined ? { fonts } : {}
     },
-    async pages({ bytes }, { limits, signal }, choice) {
+    scanHint: 'This shell has no program that reads scans.',
+    async words(choice, hidden) {
+      if (choice !== undefined)
+        throw invalidInput(
+          `There is no --words here. ${words ? 'Pages without stored words are read without it' : 'The person who runs this shell can add a function that reads scans'}.`,
+        )
+      return { words, ...replaced(words !== undefined, hidden) }
+    },
+    async pages({ bytes }, { limits, signal }, choice, reading) {
       return (await import('../pdf-pages/index.ts')).openPdfPages(bytes, {
         ...(limits && { limits }),
         ...(signal && { signal }),
         ...(await host.fonts(choice)),
+        ...reading,
       })
     },
     viewed(file) {

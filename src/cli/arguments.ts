@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import type { WordOptions } from '../pdf-pages/page-reader.ts'
 
 interface Flag {
   readonly type: 'string' | 'boolean'
@@ -178,4 +179,12 @@ export function onceEach(
     seen.add(name)
   }
   return seen
+}
+
+/** The value of `--hidden-words`, which needs a program that reads the words. */
+export function replaced(reads: boolean, hidden?: string): Pick<WordOptions, 'hiddenWords'> {
+  if (hidden === undefined) return {}
+  if (hidden !== 'replace' || !reads)
+    throw invalidInput('Use --hidden-words replace together with --words tesseract.')
+  return { hiddenWords: hidden }
 }

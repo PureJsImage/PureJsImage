@@ -220,7 +220,7 @@ it('tells the shell user what each file needs next', async () => {
     const { status, stdout, stderr } = run('text', scan)
     expect([status, stdout]).toEqual([0, ''])
     expect(stderr).toBe(
-      '"Page 1 has no stored words to print. A scan needs OCR from another tool."\n"This is page 1 of 2. Use --page 2 for the next one."\n',
+      '"Page 1 has no stored words to print. Use --words tesseract to read a scan."\n"This is page 1 of 2. Use --page 2 for the next one."\n',
     )
     expect(run('text', scan, '--page', '2').stderr).not.toContain('This is page')
     const words: unknown = JSON.parse(run('text', scan, '--json').stdout)
