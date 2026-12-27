@@ -19,7 +19,7 @@ import { Paper, unionOf } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
 import { firstRow } from './support.ts'
-import { type Look, tableAt } from './table.ts'
+import type { Look } from './table.ts'
 import { type Model, modelsOf, type Row, type Value } from './table-model.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
 import { CellReader, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
@@ -136,29 +136,6 @@ export async function openTables(
     paper.close()
     throw error
   }
-}
-
-/** Whether a page has a table. It stops at the first one. */
-export async function hasTable(pages: PdfPages, page: number, signal: AbortSignal | undefined) {
-  const bytes = openedBytes.get(pages)
-  if (!bytes) return false
-  const paper = Paper.over(bytes, pages, signal)
-  const { words: all } = await paper.text(page)
-  const grid = await paper.grid(page)
-  const words = placed(all, grid)
-  const around = new Surroundings(paper, page, grid, words)
-  for (const [turn, [first, , third]] of Map.groupBy(words, (word) => word.turn)) {
-    if (!first || !third) continue
-    const { look } = await around.look(turn, first)
-    let found = 0
-    for (const cell of cellsOf(look.lines)) {
-      if (!cell.value) continue
-      const table = tableAt(look, cell)
-      if (table?.label.length && table.headings.length && !table.contents && ++found > 1)
-        return true
-    }
-  }
-  return false
 }
 
 /** A table before the least fitting rows are left out. */
@@ -333,7 +310,8 @@ async function readPage(
     const rules = paper.rules.get(`${page} 0`)
     const reader = new CellReader({ look, scale, turn, grid, text, words, colors, rules })
     for (const model of modelsOf(look)) {
-      if (!isTable(model)) continue
+      const kind = kindOf(model)
+      if (!kind) continue
       any = true
       const kept: Fitting = asked ? fitting(look, model, asked) : { rows: model.rows, levels: [] }
       if (!kept.rows.length) continue
@@ -347,7 +325,7 @@ async function readPage(
       const doubts = (await notesOfWords(paper, page, [{ role: 'place', ...region }])).filter(
         (note) => note !== unknownLetters && !isAboutFont(note),
       )
-      const table = tableOf(page, grid, region, model, kept.rows, reader, doubts)
+      const table = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts)
       tables.push({ levels: kept.levels, table })
       if (parts)
         for (const [i, row] of table.rows.entries()) {
@@ -397,11 +375,32 @@ function isContents({ title, columns, rows }: Model) {
   )
 }
 
-function isTable(model: Model) {
-  const { list, rows } = model
-  const values = rows.flatMap((row) => row.values)
-  if (list) return values.filter(({ table }) => table.label.length).length >= leastPairs
-  return values.some(({ empty }) => !empty) && values.length > 1 && !isContents(model)
+/**
+ * What a model is. Two columns of running text, the words of a drawing and the foot of a page stand
+ * in rows too. So a table without lines has headings or numbers, and a list has colons or numbers.
+ */
+function kindOf(model: Model): PageTable['kind'] | undefined {
+  const values = model.rows.flatMap((row) => row.values)
+  const filled = values.filter(({ empty, isName }) => !empty && !isName)
+  const isMost = (test: (value: Value) => boolean) =>
+    filled.length > 0 && 2 * filled.filter(test).length >= filled.length
+  // Nobody can use a table whose letters are not known. A note says that the page has such ones.
+  if (isMost(({ cell: { text } }) => 2 * text.split('\ufffd').length > text.length)) return
+  const isNumber = ({ cell }: Value) => cell.value
+  const hasHeading = ({ table }: Value) => table.headings.length > 0
+  const isPair = ({ table: { label } }: Value) => /[:：=]$/u.test(label.at(-1)?.text ?? '')
+  if (model.list)
+    return filled.filter(({ table }) => table.label.length).length >= leastPairs
+      ? 'list'
+      : undefined
+  if (isContents(model) || values.length < 2) return
+  if (model.columns.length === 1 && !model.drawn && !filled.some(hasHeading))
+    return filled.length >= leastPairs && (isMost(isPair) || isMost(isNumber)) ? 'list' : undefined
+  // One cell without a heading, such as "MADE IN | CHINA" on a label.
+  if (filled.length < 2 && !filled.some(hasHeading)) return
+  return filled.length && (model.drawn || isMost(hasHeading) || isMost(isNumber))
+    ? 'table'
+    : undefined
 }
 
 interface Fitting {
@@ -445,11 +444,12 @@ function tableOf(
   { width, height }: { readonly width: number; readonly height: number },
   region: PageTable['region'],
   model: Model,
+  kind: PageTable['kind'],
   kept: readonly Row[],
   reader: CellReader,
   doubts: readonly string[],
 ): PageTable {
-  const { title, list, columns } = model
+  const { title, columns } = model
   const all = withOwnUnits(
     kept.flatMap(({ values }) =>
       values.map((value): TableValue => {
@@ -495,7 +495,7 @@ function tableOf(
     size: { width, height },
     region,
     ...(title ? { title: title.text } : {}),
-    kind: list ? 'list' : 'table',
+    kind,
     columns: columns.map(textsIn),
     rows,
     notes: [

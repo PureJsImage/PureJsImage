@@ -53,6 +53,8 @@ export interface Row {
 
 export interface Model {
   readonly list: boolean
+  /** Lines go around most of its cells. */
+  readonly drawn: boolean
   readonly area: Area
   readonly title: Cell | undefined
   readonly columns: readonly Names[]
@@ -593,8 +595,10 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
   )
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
   if (!rows.some(({ values }) => values.some(isNamed))) return
+  const filled = rows.flatMap(({ values }) => values.filter(({ empty }) => !empty))
   return {
     list: all.every(({ table }) => table.list),
+    drawn: 2 * filled.filter(({ cell }) => isBoxed(grid, [cell])).length >= filled.length,
     area: around(all.map(({ cell }) => cell)),
     title: usual(
       all.flatMap(({ table }) => table.title ?? []),
