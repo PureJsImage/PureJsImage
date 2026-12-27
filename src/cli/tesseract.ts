@@ -8,6 +8,8 @@ import type { PageToRead, ReadWord, ReadWords } from '../pdf-pages/page-reader.t
 
 const name = 'tesseract'
 const mostOutput = 64 * 2 ** 20
+/** The slowest page of our tests took a tenth of this. */
+const mostSeconds = 120
 
 /**
  * The program in the folders of PATH. The current folder never counts, because a file with this
@@ -37,6 +39,7 @@ function run(path: string, args: readonly string[], input?: Uint8Array, signal?:
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       killSignal: 'SIGKILL',
+      timeout: 1000 * mostSeconds,
       ...(signal && { signal }),
     })
     const output: Buffer[] = []
@@ -51,8 +54,15 @@ function run(path: string, args: readonly string[], input?: Uint8Array, signal?:
       problem = (problem + part.toString('utf8')).slice(-1000)
     })
     child.once('error', reject)
-    child.once('close', (code) => {
+    child.once('close', (code, stopped) => {
       if (code === 0) return resolve(Buffer.concat(output).toString('utf8'))
+      if (stopped)
+        return reject(
+          new ImageError(
+            'WORDS_FAILED',
+            `The program tesseract was stopped. It gets ${mostSeconds} seconds for a page and may write ${mostOutput / 2 ** 20} MiB.`,
+          ),
+        )
       const said = problem.replace(/[\p{Cc}\s]+/gu, ' ').trim()
       reject(new ImageError('WORDS_FAILED', `The program tesseract stopped with an error. ${said}`))
     })

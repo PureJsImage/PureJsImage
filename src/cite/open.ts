@@ -154,13 +154,13 @@ async function reopenPage(
     // about which parts belong to a place.
     const [place, ...more] = citation.regions
     const claims = find !== undefined || place?.text !== undefined || more.length || citation.turn
-    const { notReadAgain, readerOf } = await import('./picture-words.ts')
-    const reader = hasWords ? undefined : readerOf(citation)
+    const pictured = hasWords ? undefined : await import('./picture-words.ts')
+    const reader = pictured?.readerOf(citation)
     const unchecked =
       hasWords || !claims
         ? undefined
-        : reader
-          ? notReadAgain(reader)
+        : pictured && reader
+          ? pictured.notReadAgain(reader)
           : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
     const again = hasWords ? await readAgain(paper, citation, page) : undefined
     const turn = again?.turn ?? citation.turn

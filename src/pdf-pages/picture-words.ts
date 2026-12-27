@@ -1,10 +1,8 @@
 import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts'
-import { browserPlatform } from '../browser-platform.ts'
-import { pngCodec } from '../codec-entries/png.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import { createImageLibraryForPlatform } from '../image-core.ts'
 import type { DrawnPage } from '../picture.ts'
 import { checkWords, readerError } from './checked-words.ts'
+import { grayPng } from './gray-png.ts'
 import type { DrawOptions, OpenOptions } from './index.ts'
 import { type Gray, hasInk, marksFit } from './marks.ts'
 import type { PageToRead, ReadWord, ReadWords } from './page-reader.ts'
@@ -15,8 +13,8 @@ import { wordLines } from './word-lines.ts'
 const usual = 300
 /** Pixels of a large page, such as a map. */
 const mostPixels = 24e6
-/** A function that never answers must not stop a program forever. */
-const mostSeconds = 120
+/** A function that never answers must not stop a program forever. A model can need minutes. */
+const mostSeconds = 600
 /** The most that a word counts when the picture shows other points in it. */
 const doubtful = 0.5
 
@@ -127,12 +125,8 @@ async function readPage(
   const width = Math.max(1, Math.floor((points.width * dpi) / 72))
   const gray = await grayOf(await paper.draw(page, { width, ...(signal && { signal }) }), signal)
   if (!hasInk(gray, { x: 0, y: 0, width: gray.width, height: gray.height })) return
-  const library = createImageLibraryForPlatform([pngCodec], browserPlatform)
-  const { data, height } = gray
-  const bytes = await library
-    .fromRaw(data, { width, height, format: 'gray8', ownership: 'borrow' })
-    .png()
-    .toUint8Array()
+  const { height } = gray
+  const bytes = await grayPng(gray)
   const picture = { bytes, width, height, page, dpi: (width * 72) / points.width }
   const answer = await ask(words, picture, signal)
   const seen = answer.words.filter((word) => hasInk(gray, word))

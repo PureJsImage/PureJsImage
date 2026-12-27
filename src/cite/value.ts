@@ -241,8 +241,8 @@ export async function citeValue(
   if (!first) return { ...notFound(find, found), overviewTokens }
   const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
   const more = await notesOfDrawing(paper, best.page, first.regions, warnings)
-  const { doubtOf } = await import('./picture-words.ts')
-  const doubt = doubtOf(await paper.text(best.page), best.match.words)
+  const text = await paper.text(best.page)
+  const doubt = text.readBy && (await import('./picture-words.ts')).doubtOf(text, best.match.words)
   const judged = judge({ find, near }, found, best, grids)
   return {
     ...(doubt && judged.found === 'yes'

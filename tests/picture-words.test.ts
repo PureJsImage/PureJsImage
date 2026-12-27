@@ -87,6 +87,26 @@ describe('words of a page that stores none', () => {
     paper.close()
   })
 
+  it('are read from the same picture in a browser without CompressionStream', async () => {
+    const pictures: PageToRead[] = []
+    const keep: ReadWords = (page) => {
+      pictures.push(page)
+      return { by: 'nobody', words: [] }
+    }
+    await textOf(scan, keep)
+    vi.stubGlobal('CompressionStream', undefined)
+    await textOf(scan, keep)
+    vi.unstubAllGlobals()
+    const [first, second] = await Promise.all(
+      pictures.map(async ({ bytes }) => sharp(bytes).raw().toBuffer({ resolveWithObject: true })),
+    )
+    expect(second?.data.equals(first?.data ?? Buffer.alloc(0))).toBe(true)
+    // Paper is white and the letters are dark.
+    const { channels } = await sharp(pictures[0]?.bytes).stats()
+    expect(channels[0]?.mean).toBeGreaterThan(240)
+    expect(channels[0]?.min).toBeLessThan(40)
+  })
+
   it('are not asked for where words are stored or the page is blank', async () => {
     const words = vi.fn(reader)
     expect((await textOf(typed, words)).lines).toHaveLength(3)
@@ -280,7 +300,7 @@ describe('what the function gives', () => {
     expect(await failed(words)).toContain(message)
   })
 
-  it('can be an error, an object that throws, or nothing within two minutes', async () => {
+  it('can be an error, an object that throws, or nothing within ten minutes', async () => {
     expect(await failed(() => Promise.reject(new Error('no program')))).toBe(
       'The function in "words" failed for page 1: no program',
     )
@@ -305,10 +325,10 @@ describe('what the function gives', () => {
     let stopped: AbortSignal | undefined
     const late = failed(({ signal }: PageToRead) => {
       stopped = signal
-      queueMicrotask(() => vi.advanceTimersByTime(120_000))
+      queueMicrotask(() => vi.advanceTimersByTime(600_000))
       return new Promise(() => {})
     })
-    expect(await late).toContain('gave no answer for page 1 within 120 seconds')
+    expect(await late).toContain('gave no answer for page 1 within 600 seconds')
     expect(stopped?.aborted).toBe(true)
   })
 
