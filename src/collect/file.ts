@@ -9,7 +9,7 @@ import { namesOnly } from '../cite/page-search.ts'
 import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
 import { firstRow } from '../cite/support.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
-import { commonUnit, unitColumn } from '../cite/units.ts'
+import { commonUnit, unitColumn, unitsIn } from '../cite/units.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { Beside, CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
@@ -130,6 +130,11 @@ interface Read {
   readonly citation?: Citation
 }
 
+function titleUnit(citation: Citation) {
+  const [unit, ...others] = textsOf(citation, 'title').flatMap(unitsIn)
+  return others.length ? undefined : unit
+}
+
 /** The number of a place in the unit of the job. */
 async function numberOf(
   opened: Opened,
@@ -171,7 +176,8 @@ async function numberOf(
   const extra = beside ? { citation: beside.citation } : {}
   if (beside?.note) return { value, ...extra, fileUnit: beside.text, note: beside.note }
   const names = [...textsOf(citation, 'heading'), ...textsOf(citation, 'title')].join(' ')
-  const { unit: fileUnit, why } = commonUnit([
+  // The job says which unit it wants, so the only unit of the title can count for this column.
+  const { unit: fileUnit = titleUnit(citation), why } = commonUnit([
     ...(!isPure && read.unit
       ? [{ unit: read.unit, place: `the reading in ${quoted(read.unit)}` }]
       : []),

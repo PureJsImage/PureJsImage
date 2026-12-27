@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { type Cell, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
-import { type NumberContext, numberContext, qualified } from './number-context.ts'
+import { isQualified, type NumberContext, numberContext } from './number-context.ts'
 import { colorsOf, grayOf } from './packed.ts'
 import type { Part } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
@@ -179,7 +179,7 @@ export class Surroundings {
           .join(' '),
         table: false,
         // A comma can separate list items. Words on the same line can qualify a number.
-        ...(cell && qualified.test(cell)
+        ...(cell && isQualified(cell)
           ? { number: { cell, headings: [], titles: [], columns: [] } }
           : {}),
       }

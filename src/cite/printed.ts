@@ -1,14 +1,13 @@
-import { isUnit } from '../pdf-pages/units.ts'
 import { quoted } from './choose.ts'
 import { type Again, compareValues } from './compare-value.ts'
 import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
-import { type NumberContext, qualified } from './number-context.ts'
+import { isQualified, type NumberContext } from './number-context.ts'
 import { marks } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import type { CitedValue, CitedWords } from './types.ts'
-import { unitOf } from './units.ts'
+import { isUnit, unitOf } from './units.ts'
 
 /** What the words of a place are as a number, or why that is not certain. */
 export type Printed = { readonly value: CitedWords } | { readonly why: string } | undefined
@@ -135,7 +134,8 @@ export function printed(
   const longer = full && full.length > text.length && full.includes(text) && isNumeric(plain(text))
   const cell = longer ? full : text
   const symbol = raised ?? footnote.exec(cell)?.[1]
-  if (symbol && !/\d\s*[kcmµμn]?m[²³]$/u.test(cell)) return markedLimit(cell, symbol, words)
+  if (symbol && !/\d\s*(?:[kcmµμn]?m|ft|in)[²³]$/u.test(cell))
+    return markedLimit(cell, symbol, words)
   if (longer) {
     if (/^[-+−]/u.test(text) && /\d$/u.test(beside(words, indexes[0], -1)))
       return { why: noNumber(text, 'can be the end of a range') }
@@ -143,7 +143,7 @@ export function printed(
   }
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
-    if (qualified.test(text)) return { why: noNumber(text, 'is not one plain number') }
+    if (isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
     // Tables can infer an unfamiliar unit when it occurs in several cells.
     const word = facts && withWord.exec(text)?.[3]
     if (word) {

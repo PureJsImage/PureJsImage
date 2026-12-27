@@ -1,12 +1,11 @@
 import type { Area } from '../engine/types.ts'
-import { isUnit } from '../pdf-pages/units.ts'
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, holds } from './cells.ts'
 import { Grid } from './drawn.ts'
 import { remembered } from './once.ts'
 import { cellsBetween } from './places.ts'
 import type { Look, TableParts } from './table.ts'
-import { declaration, factor, namedUnits, unitColumn } from './units.ts'
+import { declaresUnit, hasScale, isUnit, unitColumn, unitsIn } from './units.ts'
 
 export interface NumberContext {
   readonly cell?: string | undefined
@@ -15,13 +14,19 @@ export interface NumberContext {
   readonly columns: readonly string[]
 }
 
+const bounds =
+  /\b(?:over|under|minus|plus|above|below|about|between|at (?:least|most)|(?:more|less) than)\s+[-+]?\d|\d(?:\s*[a-zµ%]{1,6})?\s+(?:to\s+[-+]?\d|per\b|±|\+\/-)/iu
+
 /** A bound, a range, a sign in words or a rate can change the meaning of the digits. */
-export const qualified =
-  /\b(?:over|under|minus|plus|above|below|about|between|at (?:least|most)|(?:more|less) than)\s+[-+]?\d|\d(?:\s*[a-zµ%]{1,6})?\s+(?:to\s+[-+]?\d|per\b|±|\+\/-)|\d(?:\s+\S*)?\/\p{L}/iu
+export const isQualified = (text: string) =>
+  bounds.test(text) ||
+  [...text.matchAll(/\d\s*([^\s\d/]*)\s*\/\s*(\p{L}[^\s,;)]*)/gu)].some(([, above, below]) =>
+    isUnit(`${above || 'm'}/${below}`),
+  )
 
 const extraHeading = (text: string) =>
   isUnit(text.replace(/^[([]|[)\]]$/gu, '')) ||
-  (!/^[-+]?\d/u.test(text) && /[([,]/u.test(text) && namedUnits(text).length > 0)
+  (!/^[-+]?\d/u.test(text) && /[([,]/u.test(text) && unitsIn(text).length > 0)
 
 const extras = remembered<Look, readonly Cell[]>()
 /** Include the lines a search for a heading by name can skip, such as a row of units. */
@@ -45,14 +50,14 @@ export function numberContext(
   const near = extras(look, top, () =>
     cellsBetween(lines, top - 5 * letters, top + 5 * letters).filter(
       ({ text }) =>
-        unitColumn.test(text) || declaration.test(text) || factor.test(text) || extraHeading(text),
+        unitColumn.test(text) || declaresUnit(text) || hasScale(text) || extraHeading(text),
     ),
   )
   for (const other of near) {
     if (area && shared(spanOf(area), spanOf(other)) <= 0) continue
     if (
       bottomOf(other) < top &&
-      (declaration.test(other.text) || factor.test(other.text)) &&
+      (declaresUnit(other.text) || hasScale(other.text)) &&
       other.text !== title?.text
     )
       titles.push(other.text)
