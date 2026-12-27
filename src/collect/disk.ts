@@ -162,6 +162,9 @@ function pathFrom(output: string, base: string) {
     : undefined
 }
 
+/** The first file of a result while it is written. A run that was stopped there can leave one. */
+const firstPart = /^\.purejsimage-[\da-f-]{36}\.part$/u
+
 /** The folder of a result. Every file in it is written whole, so a stop leaves no half ones. */
 export class Folder {
   readonly path: string
@@ -178,7 +181,7 @@ export class Folder {
     if (info && !info.isDirectory())
       throw invalidInput(`"${path}" is not a folder. Choose another name for the result.`)
     const head = await folder.head()
-    if (info && !head && (await readdir(folder.path)).length)
+    if (info && !head && (await readdir(folder.path)).some((name) => !firstPart.test(name)))
       throw invalidInput(`"${path}" holds other files. Choose a new folder for the result.`)
     // A link could lead the next files to another place.
     if (head) await folder.#check('')
@@ -223,16 +226,14 @@ export class Folder {
     const data = `${JSON.stringify(head, null, 2)}\n`
     if (before) await this.save('job.json', data)
     else {
-      // Until job.json exists the result must stay empty. A killed writer can leave
-      // a private partial file beside it. A later writer never opens that file.
+      // The name is new each time, so a run never touches the file of another one.
       await mkdir(this.path, { recursive: true })
-      const part = join(dirname(this.path), `.${randomUUID()}.job.json.part`)
+      const part = this.at(`.purejsimage-${randomUUID()}.part`)
       try {
         await writeFile(part, data, { flag: 'wx' })
         await rename(part, this.at('job.json'))
       } catch (error) {
-        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST'))
-          await rm(part, { force: true }).catch(() => {})
+        await rm(part, { force: true }).catch(() => {})
         throw error
       }
     }

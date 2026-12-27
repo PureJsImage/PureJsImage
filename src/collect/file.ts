@@ -372,10 +372,15 @@ function sameColumns(line: Draft, limit: Draft) {
   return a.group === b.group && (!a.quantity || !b.quantity || a.quantity === b.quantity)
 }
 
-/** A row can move between tables. Only a unique name in the same group identifies it. */
+/**
+ * A limit without `each` is one place that the job names, and counts for all lines. With `each`,
+ * a row can move between tables, and only a unique name in the same group identifies it.
+ */
 function limitFor(line: Draft, lines: readonly Draft[], value: CheckedValue, other: CheckedValue) {
   const each = (question: CheckedValue, result: Draft) =>
     question.asks[(result.question ?? 1) - 1]?.each
+  const [only] = lines
+  if (lines.length === 1 && only && !each(other, only)) return only
   const matches = lines.filter((limit) => {
     if (each(other, limit) !== each(value, line)) return false
     if (line.item !== limit.item || (each(other, limit) && !line.item)) return false
@@ -398,6 +403,8 @@ function compared(
   const bounds: Partial<Record<'min' | 'max', number | string>> = {}
   const notes: string[] = []
   let [isSure, isKnown, isWithin] = [line.state === 'yes', line.unit === unit, true]
+  // The line of an uncertain limit says so itself. Any other doubt has to stand in this line.
+  let isOpen = false
   for (const [side, bound] of [
     ['min', min],
     ['max', max],
@@ -421,6 +428,7 @@ function compared(
         )
         isSure = false
         isKnown = false
+        if (!found || found.state === 'yes') isOpen = true
         continue
       }
       limit = moved(found.value, steps)
@@ -428,6 +436,7 @@ function compared(
         notes.push(rangeNote)
         isSure = false
         isKnown = false
+        isOpen = true
       }
       if (found.state !== 'yes') {
         notes.push(`Not compared, because ${quoted(bound)} is not certain.`)
@@ -441,13 +450,14 @@ function compared(
         notes.push('Check the digits of the reading and limit before comparing.')
       isKnown = false
       isSure = false
+      isOpen = true
     } else if (side === 'min' ? order < 0 : order > 0) isWithin = false
   }
   if (isSure) return { ...line, ...bounds, within: isWithin ? ('yes' as const) : ('no' as const) }
   return {
     ...line,
     ...bounds,
-    state: line.state === 'yes' ? ('look' as const) : line.state,
+    state: isOpen && line.state === 'yes' ? ('look' as const) : line.state,
     notes: [
       ...line.notes,
       ...notes,

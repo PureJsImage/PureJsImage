@@ -135,7 +135,7 @@ describe('one file', () => {
       ['look', 2.5, undefined],
       ['look', 2.5, undefined],
       ['look', 0.812, undefined],
-      ['look', 0.51, undefined],
+      ['yes', 0.51, undefined],
       ['look', '2,50', undefined],
     ])
     expect(lines[1]?.notes).toEqual([
@@ -539,6 +539,30 @@ it('matches limits by name when two tables put their rows in different orders', 
   const twice = await ask(sheets([first, second, second]), values)
   expect(twice.lines[0]?.state).toBe('look')
   expect(twice.lines[0]?.within).toBeUndefined()
+})
+
+it('compares every row with one limit that the job names by its own place', async () => {
+  const fans = drawn([40, 110, 180], 700, [
+    ['Fan', 'Power (W)'],
+    ['Alpha', '45'],
+    ['Beta', '26'],
+  ])
+  const limit = drawn([300, 420, 500], 700, [
+    ['Limits', 'Value (W)'],
+    ['Highest power', '30'],
+    ['Lowest power', '3'],
+  ])
+  const { lines } = await ask(
+    sheet([...fans.words, ...limit.words], `${fans.lines} ${limit.lines}`),
+    {
+      power: { each: 'Fan', heading: 'Power', unit: 'W', max: 'cap' },
+      cap: { row: 'Highest power', heading: 'Value', unit: 'W' },
+    },
+  )
+  const [alpha, beta] = lines
+  expect([alpha?.max, beta?.max]).toEqual([30, 30])
+  expect(alpha?.notes.join(' ')).toContain('outside its limit')
+  expect(beta?.notes.join(' ')).not.toContain('outside its limit')
 })
 
 it('compares exact integer samples and extrema above 2^53', async () => {

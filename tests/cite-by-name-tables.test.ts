@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cite } from '../src/cite/index.ts'
 import type { CiteAnswer } from '../src/cite/types.ts'
-import { line, rowsOfWords as rows, sheet, type Written } from './helpers/cite.ts'
+import { drawn, line, rowsOfWords as rows, sheet, type Written } from './helpers/cite.ts'
 
 const texts = (answer: CiteAnswer) =>
   answer.citations.map(({ regions }) => regions.find(({ role }) => role === 'place')?.text ?? '')
@@ -148,4 +148,14 @@ it('finds a name with and without the number of its footnote', async () => {
       expect([found, citations[0]?.regions[0]?.text], `${row}, ${heading}`).toEqual(['yes', '12.5'])
     }
   expect((await cite(file, { row: 'Lake inlet', heading: 'Mean depth 3' })).found).toBe('no')
+})
+
+it('calls no cell empty that has a value beside the middle of its column', async () => {
+  const { words, lines } = drawn([40, 160, 240], 700, [
+    ['Limits', 'Value (W)'],
+    ['Highest power', '30'],
+  ])
+  const { citations } = await cite(sheet(words, lines), { row: 'Highest power', heading: 'Value' })
+  expect(citations[0]?.regions[0]?.text).toBe('30')
+  expect(citations[0]?.notes.join(' ')).toContain('no name that is certain')
 })
