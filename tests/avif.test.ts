@@ -648,6 +648,19 @@ describe('AVIF metadata', () => {
     })
   })
 
+  it('gives an opacity picture without a size the size of the colors', async () => {
+    const input = await (await Image.open(PNG.sync.write(new PNG({ width: 8, height: 6 }))))
+      .avif({ lossless: true })
+      .toUint8Array()
+    const before = await (await Image.open(input)).png().toBuffer()
+    // The table of properties gives item 3, the opacity, its size first. Index 0 stands for no property.
+    const table = Buffer.from(input).indexOf('ipma')
+    const second = table + 12 + 3 + (input[table + 14] ?? 0)
+    expect([input[second + 1], (input[second + 3] ?? 0) & 0x7f]).toEqual([3, 1])
+    input[second + 3] = 0
+    expect(await (await Image.open(input)).png().toBuffer()).toEqual(before)
+  })
+
   it('reports validated integer clean-aperture dimensions', async () => {
     const metadata = await (
       await Image.open(

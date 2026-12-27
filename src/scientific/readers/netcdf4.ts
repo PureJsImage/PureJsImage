@@ -53,12 +53,13 @@ export const createNetcdf4Reader = (
     [imageReader]: undefined,
     descriptor,
     open(context: Readonly<ScientificOpenContext>) {
-      return openHdf5Document(context, descriptor, (file, readOptions) =>
+      return openHdf5Document(context, descriptor, (file, readOptions, leftOut) =>
         (decodeCF ? netcdf4CFVariables : storedNetcdf4Variables)(
           file,
           context.primary.id,
           maximum,
           readOptions,
+          leftOut,
         ),
       )
     },

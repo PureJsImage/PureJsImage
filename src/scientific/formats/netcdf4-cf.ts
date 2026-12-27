@@ -159,6 +159,7 @@ export const netcdf4VariableLayouts = async (
   options: AbortOptions,
   /** Keep indices or stored values where coordinates or attributes cannot be used. */
   tolerant = false,
+  leftOut?: string[],
 ) => {
   const usable = async <T>(read: () => T | Promise<T>) => {
     try {
@@ -168,7 +169,7 @@ export const netcdf4VariableLayouts = async (
       return undefined
     }
   }
-  const entries = await hdf5NumericArrays(file, 'netcdf4', options, false)
+  const entries = await hdf5NumericArrays(file, 'netcdf4', options, false, leftOut)
   const dimensions = new Map<number, ScientificAxisDescriptor>()
   const scales = new Map<bigint, ScientificAxisDescriptor>()
   const variables = []
@@ -276,8 +277,16 @@ export const netcdf4CFVariables = async (
   resourceId: string,
   maximum: number,
   options: AbortOptions,
+  leftOut?: string[],
 ) => {
-  const { variables } = await netcdf4VariableLayouts(file, resourceId, maximum, options)
+  const { variables } = await netcdf4VariableLayouts(
+    file,
+    resourceId,
+    maximum,
+    options,
+    false,
+    leftOut,
+  )
   return variables.map(({ id, dataset, axes, unit, packing }) => ({
     id,
     name: id,

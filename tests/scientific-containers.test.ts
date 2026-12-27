@@ -153,6 +153,23 @@ describe('numeric container readers', () => {
     expect(doc.datasets[0]?.descriptor.metadata?.hdf5).toMatchObject({ units: 'K' })
     await doc.close?.()
     expect(await read(netcdf4Reader, 'climate.nc', '/temp', ['axis1', 'axis0'], {})).toEqual([0, 1])
+    // The first two values of the second line. 300 is not one byte.
+    expect(await read(hdf5Reader, 'mixed-arrays.h5', '/classes', ['axis1', 'axis0'], {})).toEqual([
+      0, 1,
+    ])
+    expect(await read(hdf5Reader, 'mixed-arrays.h5', '/classes', ['axis0', 'axis1'], {})).toEqual([
+      0, 300,
+    ])
+    expect(await read(hdf5Reader, 'mixed-arrays.h5', '/mask', ['axis1', 'axis0'], {})).toEqual([
+      1, 0,
+    ])
+    const mixed = await hdf5Reader.open(context('mixed-arrays.h5'))
+    expect(mixed.datasets.map(({ id }) => id)).toEqual(['/classes', '/image', '/mask'])
+    expect(mixed.datasets[0]?.descriptor.metadata).toMatchObject({
+      hdf5: { names: { 0: 'none', 1: 'cell', 300: 'nucleus' } },
+    })
+    expect(mixed.note).toContain('/frames (in the file frames_000001.h5)')
+    expect(mixed.note).toContain('/links (HDF5 reference datatypes are not supported)')
     expect(await read(hdf5Reader, 'climate.nc', '/temp', ['axis0', 'axis1'], {})).toEqual([0, 4])
     // The netCDF library opens any HDF5 file, and old versions of it leave no mark of their own.
     const plain = await netcdf4Reader.open(context('signal.nxs'))

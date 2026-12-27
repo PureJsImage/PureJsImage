@@ -12,6 +12,22 @@ export const isGif = (header: Uint8Array): boolean => {
 
 export const colorTableBytes = (packed: number): number => 3 * 2 ** ((packed & 0x07) + 1)
 
+/**
+ * A first frame that is larger than the stated size makes the picture larger, as in Pillow and older
+ * browsers. Later frames are cut at the edge.
+ */
+export const gifCanvas = (
+  width: number,
+  height: number,
+  right: number,
+  bottom: number,
+  limits: ImageLimits,
+) => {
+  const canvas = { width: Math.max(width, right), height: Math.max(height, bottom) }
+  validateImageDimensions(canvas.width, canvas.height, 1, limits)
+  return canvas
+}
+
 const skipSubBlocks = async (reader: SourceReader): Promise<void> => {
   for (let blocks = 0; blocks < 1_000_000; blocks += 1) {
     const length = await reader.readByte()
@@ -33,8 +49,8 @@ export const gifCodec: ImageCodec = {
     const header = await readExactly(source, 0, 13)
     if (!isGif(header)) throw invalidInput('GIF header is invalid')
 
-    const width = uint16LittleEndian(header, 6)
-    const height = uint16LittleEndian(header, 8)
+    let width = uint16LittleEndian(header, 6)
+    let height = uint16LittleEndian(header, 8)
     const packed = header[10]
     if (packed === undefined) throw invalidInput('GIF logical screen descriptor is truncated')
     validateImageDimensions(width, height, 1, limits)
@@ -76,15 +92,15 @@ export const gifCodec: ImageCodec = {
         const frameHeight = uint16LittleEndian(descriptor, 6)
         const imagePacked = descriptor[8]
         if (imagePacked === undefined) throw invalidInput('GIF image descriptor is truncated')
-        if (
-          frameWidth < 1 ||
-          frameHeight < 1 ||
-          left + frameWidth > width ||
-          top + frameHeight > height
-        ) {
-          throw invalidInput(
-            `GIF frame ${left},${top} ${frameWidth}x${frameHeight} exceeds ${width}x${height}`,
-          )
+        validateImageDimensions(frameWidth, frameHeight, 1, limits)
+        if (frames === 0) {
+          ;({ width, height } = gifCanvas(
+            width,
+            height,
+            left + frameWidth,
+            top + frameHeight,
+            limits,
+          ))
         }
         const hasLocalPalette = (imagePacked & 0x80) !== 0
         if (hasLocalPalette) reader.skip(colorTableBytes(imagePacked))
