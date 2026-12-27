@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-10T01:39:51.144Z",
-  "pureJsImageVersion": "0.7.0",
-  "pureJsImageGitCommit": "e12e46471cbeac610a779ff926edd9b35ff14c1a",
+  "generatedAt": "2026-12-27T23:18:12.004Z",
+  "pureJsImageVersion": "0.31.0",
+  "pureJsImageGitCommit": "4587a7fbf9a10fce8f11451e3101261f30bdb75c",
   "codecCorpusGitCommit": "28205bbc5cf40364d012c462240ba28143373d67",
-  "nodeVersion": "v24.16.0",
+  "nodeVersion": "v26.15.1",
   "platform": "linux-x64",
   "format": "bmp",
   "commandSettings": {
-    "corpus": "../codec-corpus",
+    "corpus": "<corpus-path>",
     "format": "bmp",
-    "output": "benchmark/results",
+    "output": "<output-path>",
     "timeoutMs": 30000,
     "memoryMb": 512,
     "concurrency": 2,
@@ -90,8 +90,8 @@
         "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
-        "rejected-safely": 2,
-        "accepted": 3,
+        "rejected-safely": 1,
+        "accepted": 4,
         "raw-exception": 0,
         "timeout": 0,
         "process-crash": 0,
@@ -106,8 +106,8 @@
         "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
-        "rejected-safely": 4,
-        "accepted": 2,
+        "rejected-safely": 3,
+        "accepted": 3,
         "raw-exception": 0,
         "timeout": 0,
         "process-crash": 0,
@@ -122,8 +122,8 @@
         "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
-        "rejected-safely": 6,
-        "accepted": 1,
+        "rejected-safely": 1,
+        "accepted": 6,
         "raw-exception": 0,
         "timeout": 0,
         "process-crash": 0,
@@ -186,8 +186,8 @@
         "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
-        "rejected-safely": 2,
-        "accepted": 4,
+        "rejected-safely": 1,
+        "accepted": 5,
         "raw-exception": 0,
         "timeout": 0,
         "process-crash": 0,
@@ -344,8 +344,8 @@
     "unsupported": 2,
     "decode-failure": 0,
     "invalid-output": 0,
-    "rejected-safely": 27,
-    "accepted": 28,
+    "rejected-safely": 19,
+    "accepted": 36,
     "raw-exception": 0,
     "timeout": 0,
     "process-crash": 0,
@@ -366,7 +366,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP bit depth 30000 is unsupported",
-      "elapsedMs": 180,
+      "elapsedMs": 401,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -384,7 +384,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP DIB header size 66 is unsupported",
-      "elapsedMs": 193,
+      "elapsedMs": 402,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -401,8 +401,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP palette contains 305402420 colors for 8-bit pixels",
-      "elapsedMs": 196,
+      "sanitizedErrorMessage": "BMP palette overlaps pixel data",
+      "elapsedMs": 411,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -420,7 +420,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "BMP plane count must be 1, received 30000",
-      "elapsedMs": 187,
+      "elapsedMs": 457,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -437,8 +437,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP RLE encoded run exceeds its row",
-      "elapsedMs": 184,
+      "sanitizedErrorMessage": "BMP RLE delta exceeds image dimensions",
+      "elapsedMs": 519,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -456,7 +456,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Invalid BMP dimensions: -127x64",
-      "elapsedMs": 183,
+      "elapsedMs": 420,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -472,9 +472,9 @@
       "upstreamExpectation": "Must reject safely",
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
-      "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "BMP declared file size exceeds input size",
-      "elapsedMs": 197,
+      "structuredErrorCode": "INVALID_INPUT",
+      "sanitizedErrorMessage": "BMP plane count must be 1, received 12336",
+      "elapsedMs": 514,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -492,7 +492,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "BMP palette index 102 is out of range",
-      "elapsedMs": 189,
+      "elapsedMs": 580,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -508,9 +508,9 @@
       "upstreamExpectation": "Must reject safely",
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
-      "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "BMP declared file size exceeds input size",
-      "elapsedMs": 200,
+      "structuredErrorCode": "LIMIT_EXCEEDED",
+      "sanitizedErrorMessage": "Image width 3000000 exceeds maxWidth 100000",
+      "elapsedMs": 493,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -528,7 +528,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "BMP RLE images cannot be top-down",
-      "elapsedMs": 183,
+      "elapsedMs": 396,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -545,8 +545,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "BMP declared file size exceeds input size",
-      "elapsedMs": 196,
+      "sanitizedErrorMessage": "BMP pixel array is truncated",
+      "elapsedMs": 457,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -564,7 +564,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 194,
+      "elapsedMs": 634,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -582,7 +582,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 206,
+      "elapsedMs": 566,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -600,7 +600,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 561,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -614,11 +614,11 @@
         "general"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "BMP declared file size exceeds input size",
-      "elapsedMs": 196,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 572,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -632,11 +632,11 @@
         "rle"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "metadata",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP RLE encoded run exceeds its row",
-      "elapsedMs": 197,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 614,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -652,9 +652,9 @@
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
-      "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "BMP declared file size exceeds input size",
-      "elapsedMs": 205,
+      "structuredErrorCode": "INVALID_INPUT",
+      "sanitizedErrorMessage": "BMP palette overlaps pixel data",
+      "elapsedMs": 414,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -671,8 +671,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP file size precedes pixels",
-      "elapsedMs": 221,
+      "sanitizedErrorMessage": "BMP bitfields require 16-bit or 32-bit pixels",
+      "elapsedMs": 399,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -689,8 +689,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP file size precedes pixels",
-      "elapsedMs": 191,
+      "sanitizedErrorMessage": "BMP bitfields require 16-bit or 32-bit pixels",
+      "elapsedMs": 444,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -708,7 +708,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 213,
+      "elapsedMs": 548,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -726,7 +726,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 233,
+      "elapsedMs": 475,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -744,7 +744,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 211,
+      "elapsedMs": 487,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -760,9 +760,9 @@
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
-      "structuredErrorCode": "TRUNCATED_INPUT",
+      "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "BMP palette overlaps pixel data",
-      "elapsedMs": 169,
+      "elapsedMs": 411,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -780,7 +780,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 208,
+      "elapsedMs": 532,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -794,11 +794,11 @@
         "os2"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP file size precedes pixels",
-      "elapsedMs": 194,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 515,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -812,11 +812,11 @@
         "os2"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP file size precedes pixels",
-      "elapsedMs": 189,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 511,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -830,11 +830,11 @@
         "os2"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "BMP palette overlaps pixel data",
-      "elapsedMs": 186,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 502,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -852,7 +852,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP DIB header size 16 is unsupported",
-      "elapsedMs": 206,
+      "elapsedMs": 402,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -866,11 +866,11 @@
         "os2"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP file size precedes pixels",
-      "elapsedMs": 190,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 530,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -884,11 +884,11 @@
         "os2"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP file size precedes pixels",
-      "elapsedMs": 181,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 576,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -906,7 +906,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 210,
+      "elapsedMs": 516,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -920,11 +920,11 @@
         "indexed-palette"
       ],
       "upstreamExpectation": "Successful decode or structured rejection is acceptable",
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "BMP palette contains 300 colors for 8-bit pixels",
-      "elapsedMs": 186,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 488,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -942,7 +942,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 531,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -960,7 +960,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 581,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -978,7 +978,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 223,
+      "elapsedMs": 542,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -996,7 +996,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 200,
+      "elapsedMs": 519,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1014,7 +1014,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 211,
+      "elapsedMs": 509,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1032,7 +1032,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP bit depth 0 is unsupported",
-      "elapsedMs": 198,
+      "elapsedMs": 419,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1050,7 +1050,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 214,
+      "elapsedMs": 571,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1068,7 +1068,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 208,
+      "elapsedMs": 551,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1086,7 +1086,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP bit depth 0 is unsupported",
-      "elapsedMs": 179,
+      "elapsedMs": 368,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1104,7 +1104,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 220,
+      "elapsedMs": 465,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1122,7 +1122,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 228,
+      "elapsedMs": 465,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1140,7 +1140,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP compression method 4 is unsupported",
-      "elapsedMs": 206,
+      "elapsedMs": 375,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1158,7 +1158,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 224,
+      "elapsedMs": 578,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1176,7 +1176,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 209,
+      "elapsedMs": 557,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1194,7 +1194,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 230,
+      "elapsedMs": 489,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1212,7 +1212,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 536,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1230,7 +1230,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 509,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1248,7 +1248,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 199,
+      "elapsedMs": 514,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1266,7 +1266,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 496,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1284,7 +1284,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 202,
+      "elapsedMs": 563,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1302,7 +1302,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 605,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1320,7 +1320,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 223,
+      "elapsedMs": 575,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1338,7 +1338,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 534,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1356,7 +1356,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 233,
+      "elapsedMs": 517,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1374,7 +1374,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 233,
+      "elapsedMs": 457,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1392,7 +1392,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 222,
+      "elapsedMs": 497,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1410,7 +1410,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 208,
+      "elapsedMs": 496,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1428,7 +1428,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 194,
+      "elapsedMs": 479,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1446,7 +1446,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 206,
+      "elapsedMs": 477,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1464,7 +1464,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 211,
+      "elapsedMs": 486,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1482,7 +1482,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 213,
+      "elapsedMs": 511,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1500,7 +1500,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 202,
+      "elapsedMs": 510,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1518,7 +1518,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 206,
+      "elapsedMs": 546,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1536,7 +1536,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 231,
+      "elapsedMs": 536,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1554,7 +1554,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 214,
+      "elapsedMs": 539,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1572,7 +1572,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 213,
+      "elapsedMs": 557,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1590,7 +1590,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 257,
+      "elapsedMs": 527,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1608,7 +1608,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 499,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1626,7 +1626,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 225,
+      "elapsedMs": 513,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1644,7 +1644,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 221,
+      "elapsedMs": 515,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1662,7 +1662,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 206,
+      "elapsedMs": 568,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1680,7 +1680,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 203,
+      "elapsedMs": 553,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1698,7 +1698,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 207,
+      "elapsedMs": 539,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1716,7 +1716,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 203,
+      "elapsedMs": 509,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1734,7 +1734,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 203,
+      "elapsedMs": 488,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1752,7 +1752,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 506,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1770,7 +1770,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 212,
+      "elapsedMs": 490,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1788,7 +1788,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 210,
+      "elapsedMs": 541,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1806,7 +1806,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 207,
+      "elapsedMs": 520,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1824,7 +1824,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 204,
+      "elapsedMs": 529,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1842,7 +1842,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 204,
+      "elapsedMs": 530,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1860,7 +1860,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 484,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1878,7 +1878,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 230,
+      "elapsedMs": 538,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1896,7 +1896,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 497,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1914,7 +1914,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 201,
+      "elapsedMs": 484,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1932,7 +1932,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 466,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1950,7 +1950,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 262,
+      "elapsedMs": 498,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1968,7 +1968,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 229,
+      "elapsedMs": 480,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1986,7 +1986,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 479,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2004,7 +2004,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 208,
+      "elapsedMs": 498,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2022,7 +2022,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP bit depth 2 is unsupported",
-      "elapsedMs": 187,
+      "elapsedMs": 385,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2040,7 +2040,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "BMP bit depth 2 is unsupported",
-      "elapsedMs": 187,
+      "elapsedMs": 389,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2058,7 +2058,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 224,
+      "elapsedMs": 555,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2076,7 +2076,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 207,
+      "elapsedMs": 550,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2094,7 +2094,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 207,
+      "elapsedMs": 492,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2112,7 +2112,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 212,
+      "elapsedMs": 490,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2130,7 +2130,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 206,
+      "elapsedMs": 477,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2148,7 +2148,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 227,
+      "elapsedMs": 508,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2166,7 +2166,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 507,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2184,7 +2184,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 511,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2202,7 +2202,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 224,
+      "elapsedMs": 489,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2220,7 +2220,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 221,
+      "elapsedMs": 503,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2238,7 +2238,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 223,
+      "elapsedMs": 544,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2256,7 +2256,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 205,
+      "elapsedMs": 546,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2274,7 +2274,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 198,
+      "elapsedMs": 541,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2292,7 +2292,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 210,
+      "elapsedMs": 520,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2310,7 +2310,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 215,
+      "elapsedMs": 533,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2328,7 +2328,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 200,
+      "elapsedMs": 548,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2346,7 +2346,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 215,
+      "elapsedMs": 522,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2364,7 +2364,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 198,
+      "elapsedMs": 547,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2382,7 +2382,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 207,
+      "elapsedMs": 585,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2400,7 +2400,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 207,
+      "elapsedMs": 590,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2418,7 +2418,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 210,
+      "elapsedMs": 576,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2436,7 +2436,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 208,
+      "elapsedMs": 552,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2454,7 +2454,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 221,
+      "elapsedMs": 523,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2472,7 +2472,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 204,
+      "elapsedMs": 532,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2490,7 +2490,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 211,
+      "elapsedMs": 562,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2508,7 +2508,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 200,
+      "elapsedMs": 611,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2526,7 +2526,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 237,
+      "elapsedMs": 627,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2544,7 +2544,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 220,
+      "elapsedMs": 581,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2562,7 +2562,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 206,
+      "elapsedMs": 507,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2580,7 +2580,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 583,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2598,7 +2598,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 186,
+      "elapsedMs": 543,
       "childExitCode": 0,
       "childSignal": null
     }
