@@ -6,6 +6,8 @@ import { choices } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { modelSize } from '../view/model-sizes.ts'
+import { mostQuestion } from './check.ts'
+import type { Asked } from './fits.ts'
 import { type Host, identify, type OpenedFile, openFile, readAll } from './host.ts'
 import type { SeenPart } from './image.ts'
 import { notesOfDrawing, notesOfWords } from './notes.ts'
@@ -34,7 +36,6 @@ export const pictureFields = [
   'format',
 ] as const
 const numberFields = ['point', 'measure', 'object', 'column'] as const
-const mostWords = 400
 
 /** Wrong options fail before the file is read. */
 export function checkPicture(options: PictureOptions) {
@@ -44,10 +45,10 @@ export function checkPicture(options: PictureOptions) {
     throw invalidInput('Set "format" to "png" or "jpeg".')
 }
 
-function words(value: unknown, name: string) {
+export function words(value: unknown, name: string) {
   if (value === undefined) return
-  if (typeof value !== 'string' || !value.trim() || value.length > mostWords)
-    throw invalidInput(`Set "${name}" to a text of 1 to ${mostWords} letters.`)
+  if (typeof value !== 'string' || !value.trim() || value.length > mostQuestion)
+    throw invalidInput(`Set "${name}" to a text of 1 to ${mostQuestion} letters.`)
   return value
 }
 
@@ -92,18 +93,22 @@ export interface Seen {
 async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
   checkKeys(
     options,
-    [...choices, ...pictureFields, 'region', 'find', 'near', ...numberFields],
+    [...choices, ...pictureFields, 'region', 'find', 'row', 'heading', 'near', ...numberFields],
     'option',
   )
   checkPicture(options)
   const find = words(options.find, 'find')
+  const named =
+    options.row === undefined && options.heading === undefined
+      ? undefined
+      : (await import('./ask.ts')).askedOf(options)
   const near = words(options.near, 'near')
   const region = checkRegion(options.region)
   const own = chosen(options)
   if (find !== undefined && region)
     throw invalidInput('Set "find" or "region", not both. "near" and "page" narrow a search.')
-  if (near !== undefined && find === undefined)
-    throw invalidInput('"near" helps "find" to choose between places. Set "find" too.')
+  if (near !== undefined && find === undefined && !named)
+    throw invalidInput('"near" helps to choose between places. Set "find" or "row" too.')
   // Most citations are of words, and these need no calculations.
   const asked = numberFields.find((name) => options[name] !== undefined)
   const number = asked ? await import('./number.ts') : undefined
@@ -113,11 +118,11 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
   if (file.pdf && choice.dataset === undefined && !recipe) {
     const extra = Object.keys(choice).find((key) => key !== 'page')
     if (extra) throw invalidInput(`A PDF page has no "${extra}". Choose a "page" from 1.`)
-    return citePdf(file, { find, near, region, page: choice.page }, options)
+    return citePdf(file, { find, named, near, region, page: choice.page }, options)
   }
-  if (find !== undefined)
+  if (find !== undefined || named)
     throw invalidInput(
-      `"find" searches the stored words of PDF pages. ${file.pdf ? 'A figure has none, so set "page" in place of "dataset"' : 'This file has none, so set "region"'}.`,
+      `"${named ? 'row' : 'find'}" searches the stored words of PDF pages. ${file.pdf ? 'A figure has none, so set "page" in place of "dataset"' : 'This file has none, so set "region"'}.`,
     )
   const made: Seen | { readonly why: string } =
     number && recipe
@@ -153,6 +158,7 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
 
 interface Question {
   readonly find: string | undefined
+  readonly named: Asked | undefined
   readonly near: string | undefined
   readonly region: CropOptions | undefined
   readonly page: number | undefined
@@ -173,7 +179,7 @@ export async function openPaper(file: OpenedFile, options: PictureOptions) {
 
 async function citePdf(
   file: OpenedFile,
-  { find, near, region, page }: Question,
+  { find, named, near, region, page }: Question,
   options: CiteOptions,
 ): Promise<CiteAnswer> {
   const { paper, identity } = await openPaper(file, options)
@@ -181,6 +187,10 @@ async function citePdf(
     if (page !== undefined) paper.points(page)
     if (find !== undefined)
       return await citeValue(paper, identity, { find, near, page }, file.platform, options)
+    if (named) {
+      const { citeNamed } = await import('./ask.ts')
+      return await citeNamed(paper, identity, named, { near, page }, file.platform, options)
+    }
     if (page === undefined && paper.count !== 1)
       throw invalidInput(
         `This PDF has ${paper.count} pages. Set "page" from 1, or "find" to a value to look for.`,

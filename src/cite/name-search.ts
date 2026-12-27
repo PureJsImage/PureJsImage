@@ -1,0 +1,227 @@
+import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
+import { type Cell, cellOf, isValue, sameLine } from './cells.ts'
+import { crossings } from './crossings.ts'
+import { Grid } from './drawn.ts'
+import {
+  type Asked,
+  type Beside,
+  closestOf,
+  compared,
+  isFit,
+  levelOf,
+  type Read,
+  textsOf,
+} from './fits.ts'
+import { isBesideHeading, joined, keyOf, namesOf, nearest } from './name-ties.ts'
+import { fitOf } from './names.ts'
+import { type Look, type TableParts, tableAt } from './table.ts'
+import { isCaption } from './title.ts'
+
+/** Cells of one page whose names are read. */
+const mostRead = 600
+
+export interface Cells {
+  /** Cells with all names that were asked for. */
+  readonly both: readonly Read[]
+  /** Cells that have only the name of the row, or only the heading. */
+  readonly rows: readonly Read[]
+  readonly headings: readonly Read[]
+  /** Cells where a row and a column with the names meet, although their own names are others. */
+  readonly other: readonly Read[]
+  /** Cells that are the name of the row or the heading. */
+  readonly names: readonly Cell[]
+}
+
+/** Cells with a word of some names. Those with the most words come first, in one group. */
+function anchorsOf(cells: readonly Cell[], asked: readonly string[]): readonly (readonly Cell[])[] {
+  const groups = Map.groupBy(cells, (cell) => {
+    const { full, own } = fitOf(asked, [cell.text])
+    return full ? Infinity : own
+  })
+  return [...groups]
+    .filter(([count]) => count > 0)
+    .sort(([a], [b]) => b - a)
+    .map(([, group]) => group)
+}
+
+/** The tables of one upright page. Several questions about it read each cell once. */
+export class Tables {
+  readonly look: Look
+  readonly #cells: readonly Cell[]
+  readonly #grid: Grid
+  readonly #known = new Map<Cell, TableParts | undefined>()
+  /** Cells with nothing beside them. */
+  readonly #alone: ReadonlySet<Cell>
+
+  constructor(look: Look) {
+    this.look = look
+    this.#cells = look.lines.flatMap((line) => line.cells)
+    this.#grid = Grid.of(look)
+    this.#alone = new Set(look.lines.flatMap(({ cells }) => (cells.length === 1 ? cells : [])))
+  }
+
+  #read(cells: readonly Cell[], asked: Asked): readonly Read[] {
+    return [...new Set(cells)].slice(0, mostRead).flatMap((cell) => {
+      const table = this.#tableOf(cell)
+      if (!table) return []
+      return [{ cell, table, ...compared(asked, table, this.#beside(cell, table)), empty: false }]
+    })
+  }
+
+  #tableOf(cell: Cell) {
+    if (!this.#known.has(cell)) this.#known.set(cell, tableAt(this.look, cell))
+    return this.#known.get(cell)
+  }
+
+  readonly #near = new Map<TableParts, Beside>()
+  #beside(cell: Cell, table: TableParts): Beside {
+    const known = this.#near.get(table)
+    if (known) return known
+    const top = table.title ? bottomOf(table.title) : 0
+    const first = Math.max(top, ...table.headings.map(bottomOf))
+    const near = {
+      // The heading of a group of rows, which the reader can miss.
+      groups: textsOf(
+        this.#cells.filter(
+          (one) =>
+            one.y >= first &&
+            bottomOf(one) <= cell.y &&
+            (this.#alone.has(one) ||
+              table.label.some((name) => shared(spanOf(one), spanOf(name)) > 0)),
+        ),
+      ),
+      left: textsOf(this.#cells.filter((one) => sameLine(one, cell) && rightOf(one) <= cell.x)),
+      above: textsOf(
+        this.#cells.filter(
+          (one) => bottomOf(one) <= cell.y && one.y >= top && shared(spanOf(one), spanOf(cell)) > 0,
+        ),
+      ),
+    }
+    this.#near.set(table, near)
+    return near
+  }
+
+  /** Whether a cell is a part of the asked names, the name of the value beside it, or a title. */
+  #isName(cell: Cell, { label }: TableParts, asked: Asked) {
+    if (isCaption(cell.text)) return true
+    const all = [...asked.row, ...asked.heading]
+    if (!/\d/u.test(cell.text) && fitOf([cell.text], all).level > 1) return true
+    if (asked.heading.length) return false
+    const next = this.#cells
+      .filter((one) => sameLine(one, cell) && one.x > cell.x)
+      .sort((a, b) => a.x - b.x)[0]
+    const names = next && this.#tableOf(next)?.label
+    const isIn = (one: Cell, all: readonly Cell[]) =>
+      all.some((other) => sameLine(one, other) && shared(spanOf(one), spanOf(other)) > 0)
+    return !!names && isIn(cell, names) && !names.some((name) => isIn(name, label))
+  }
+
+  /** "Mexico: 800 890" and "8 = 1000" have the name and the value in one text. */
+  #inText(names: readonly Cell[], asked: Asked): readonly Read[] {
+    return names.flatMap(({ words }) => {
+      for (let count = 1; count < words.length; count++) {
+        const name = cellOf(words.slice(0, count))
+        if (fitOf(asked.row, [name.text]).level < 3) continue
+        const isEnd = /^[:=]$/u.test(words[count]?.text ?? '')
+        const cell = cellOf(words.slice(count + Number(isEnd)))
+        const isNamed = isEnd || /[:=]$/u.test(name.text)
+        if (!cell.words.length || !(isNamed || isValue(cell.words[0]?.text ?? ''))) return []
+        const found = tableAt(this.look, cell)
+        const table: TableParts = {
+          row: [name, cell],
+          rest: [],
+          headings: [],
+          title: undefined,
+          context: undefined,
+          corner: [],
+          others: [],
+          ...found,
+          label: [name],
+          doubts: isNamed ? [] : ['its name and its value stand in one text'],
+          list: true,
+        }
+        return [{ cell, table, ...compared(asked, table, this.#beside(cell, table)), empty: false }]
+      }
+      return []
+    })
+  }
+
+  /** Cells in the row of a name. A drawn cell can be higher than its name. */
+  #inRow = (name: Cell) => {
+    const box = this.#grid.at(middleX(name), middleY(name))
+    const slack = 1.6 * this.look.letters
+    let [from, to] = [name.y - slack, bottomOf(name) + slack]
+    if (box && box.bottom - box.top < 12 * name.height)
+      [from, to] = [Math.min(box.top, from), Math.max(box.bottom, to)]
+    return this.#cells.filter((cell) => cell !== name && middleY(cell) > from && middleY(cell) < to)
+  }
+
+  #inColumn = (name: Cell) =>
+    this.#cells
+      .filter((cell) => cell !== name && shared(spanOf(cell), spanOf(name)) > 0)
+      .sort((a, b) => Math.abs(a.y - name.y) - Math.abs(b.y - name.y))
+
+  /** The values below the headings of a cell. */
+  #under({ headings }: TableParts) {
+    const top = Math.max(...headings.map(bottomOf))
+    return this.#cells.filter(
+      (cell) => cell.y >= top && keyOf(this.#tableOf(cell)?.headings ?? []) === keyOf(headings),
+    )
+  }
+
+  find(asked: Asked): Cells {
+    const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
+    const headNames = asked.heading.length ? anchorsOf(this.#cells, asked.heading) : []
+    const whole = [
+      ...rowNames.flat().filter(({ text }) => fitOf(asked.row, [text]).level > 1),
+      ...headNames.flat().filter(({ text }) => fitOf(asked.heading, [text]).level > 1),
+    ]
+    const reads: Read[] = []
+    let both: readonly Read[] = []
+    // Names that fit as a whole come first. Most pages have a word such as "1" in many rows.
+    for (const names of asked.row.length ? rowNames : headNames) {
+      if (asked.row.length) reads.push(...this.#inText(names, asked))
+      reads.push(
+        ...this.#read(names.flatMap(asked.row.length ? this.#inRow : this.#inColumn), asked),
+      )
+      const fits = reads.filter(
+        (read) =>
+          isFit(read.row) &&
+          isFit(read.heading) &&
+          !this.#isName(read.cell, read.table, asked) &&
+          !(
+            read.heading?.level === 2 &&
+            isBesideHeading(read, asked.heading, this.#under(read.table))
+          ),
+      )
+      both = [...new Map(fits.map((one) => [`${one.cell.x} ${one.cell.y}`, one])).values()]
+      if (both.length) break
+    }
+    if (asked.row.length && asked.heading.length && !both.some((one) => levelOf(one) === 6)) {
+      const rows = reads.filter(({ row }) => isFit(row))
+      const headings = this.#read(
+        headNames.flat().flatMap((name) => this.#inColumn(name).slice(0, 12)),
+        asked,
+      ).filter(({ heading }) => isFit(heading))
+      const names = { rowNames: rowNames.flat(), headNames: headNames.flat() }
+      const crossed = crossings(this.look, { rows, headings, ...names }, asked)
+      if (!both.length && !crossed.both.length)
+        return { both, rows, headings, other: crossed.other, names: whole }
+      // A wide heading can have an open place beside the value.
+      const known = new Set(both.map(({ table }) => namesOf(table)))
+      for (const one of crossed.both) {
+        if (known.has(namesOf(one.table))) continue
+        known.add(namesOf(one.table))
+        both = [...both, one]
+      }
+    }
+    const cells = joined(closestOf(both), this.#grid)
+    return {
+      both: nearest(cells, asked, this.look.letters),
+      rows: [],
+      headings: [],
+      other: [],
+      names: whole,
+    }
+  }
+}

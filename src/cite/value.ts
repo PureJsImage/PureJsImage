@@ -36,7 +36,12 @@ export function pagesOf(pages: readonly number[]) {
 }
 
 /** Pages whose words cannot answer. */
-function gaps({ pagesWithoutWords, pagesWithUnknown, pagesNotRead, whyNotRead }: Places) {
+export function gaps({
+  pagesWithoutWords,
+  pagesWithUnknown,
+  pagesNotRead,
+  whyNotRead,
+}: Pick<Places, 'pagesWithoutWords' | 'pagesWithUnknown' | 'pagesNotRead' | 'whyNotRead'>) {
   const without = pagesWithoutWords.length
   const unknown = pagesWithUnknown.length
   return [
@@ -81,7 +86,7 @@ function notFound(find: string, places: Places): CiteAnswer {
   }
 }
 
-const listed = (texts: readonly string[], more: number) => {
+export const listed = (texts: readonly string[], more: number) => {
   const all = [...texts, ...(more > 0 ? [`${more} more`] : [])]
   const last = all.pop()
   return all.length ? `${all.join('; ')}; and ${last}` : `${last}`
