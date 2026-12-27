@@ -165,7 +165,21 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
     topic: 'Pixels',
     title: 'Check an answer against the page it came from',
     href: '/cite/',
-    keywords: 'citation source evidence verify quote value table row pdf cite openCitation',
+    keywords:
+      'citation source evidence verify quote number value table row heading pdf cite openCitation',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Extract values from many PDF reports into one table',
+    href: '/guides/one-table-from-many-reports/',
+    keywords:
+      'batch folder pdfs csv excel spreadsheet data extraction numbers limits test lab evidence citation collectFolder',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Find a value in a scanned PDF',
+    href: '/guides/read-scanned-pdf/',
+    keywords: 'scan ocr tesseract searchable recognize text vision model number words',
   },
   {
     topic: 'Pixels',

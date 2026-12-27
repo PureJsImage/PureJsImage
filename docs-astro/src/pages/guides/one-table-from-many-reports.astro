@@ -1,0 +1,228 @@
+---
+import LampTable from '../../components/LampTable.astro'
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import { answers, columns, job, lampLines } from '../../data/lamp-guides.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const docs = 'https://github.com/PureJsImage/PureJsImage/blob/main/docs'
+const files = '/demo-data/app/lamps'
+const run = 'npx purejsimage evidence reports --job lamps.json --output result'
+const setup = `unzip lamp-reports.zip
+cd lamp-reports
+npm init -y
+npm install purejsimage
+${run}`
+const check = `cp reports/lamp-101.pdf reports/lamp-102.pdf
+npx purejsimage evidence result --check`
+const prompt =
+  'Check the installed PureJsImage guide about evidence. I need the same values from all PDF reports in the folder I name. Try each question on three of the files with cite first, and write the job with the names that the files use. Run it, show me the lines that need a person with their pictures, and do not fill in a missing value yourself.'
+
+const checked: { open: { citation: string; same: string; reason: string }[] } = JSON.parse(
+  answers.check,
+)
+const shown = ['file', 'name', 'state', 'value', 'unit', 'within', 'notes']
+const short = ['file', 'name', 'state', 'value', 'unit', 'max', 'within']
+const states = [
+  ['yes', 'Found, and nothing about it is in doubt.', 'Look at some of them.', 'lamp-101.pdf'],
+  [
+    'look',
+    'Found, with a note.',
+    'Read the note and look at the picture.',
+    'lamp-106.pdf, whose power has no unit',
+  ],
+  [
+    'unclear',
+    'Several places fit, or something is drawn or crossed out there. A scan gets this too.',
+    'Look at the picture or at the page.',
+    'lamp-104.pdf and the scan lamp-108.pdf',
+  ],
+  [
+    'no',
+    'The file does not say it, or uses other names.',
+    'Check the names. Add another question to the job.',
+    'lamp-105.pdf, which has no temperature',
+  ],
+  [
+    'failed',
+    'The file could not be read.',
+    'Get a new copy of the file.',
+    'lamp-107.pdf, a download that stopped',
+  ],
+] as const
+const pictures = [
+  {
+    file: 'lamp-102.pdf',
+    alt: 'The row Power at full load with 12.6 W under the heading Measured value',
+    width: 338,
+    height: 50,
+    text: '12.6 W is certain and above the limit of 12 W. Its state is yes, and within is no.',
+  },
+  {
+    file: 'lamp-104.pdf',
+    alt: 'The same row. A blue pen line runs through 11.8 W, and 12.3 is written beside it by hand',
+    width: 338,
+    height: 85,
+    text: 'The stored words still say 11.8 W, which is below the limit. The pen says 12.3. The program does not read handwriting, so it gives no number and asks a person.',
+  },
+] as const
+---
+<SiteLayout
+  title="Extract values from many PDF reports into one table | PureJsImage"
+  description="Ask a folder of PDF reports for the same values. Get one CSV table with the page, a picture and a citation for each value, and check numbers against limits."
+  canonical="https://purejsimage.com/guides/one-table-from-many-reports/"
+  current="guides/"
+  markdownPath="/guides/one-table-from-many-reports.md"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · PDF files</p>
+      <h1>Extract values from many PDF reports into one table</h1>
+      <p class="page-lede">You have a folder of test reports and need the same few numbers from each. Ask once, and check every number against a picture of its place in the report.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="One table from many reports"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#try">Run it on eight reports</a>
+        <a href="#pictures">Look at the evidence</a>
+        <a href="#states">Read the table</a>
+        <a href="#mistakes">How often it is wrong</a>
+        <a href="#check">Check the table later</a>
+        <a href="#job">Write your own job</a>
+        <a href="#other">When to use something else</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Write the questions once in a JSON file, the job. One command asks every PDF in the folder and writes a CSV table. Each value has its page, a small picture and a <a href="/cite/">citation</a>, and is compared with your limit. Values that need a person are marked.</p>
+          <RecipeCode id="reports-run" label="Terminal" code={run} />
+          <RecipeCode id="reports-job" label="lamps.json" code={job} />
+          <p>These are the first lines of <code>result/table.csv</code>, with seven of its columns:</p>
+          <LampTable lines={lampLines.slice(0, 4)} columns={short} />
+          <p>This needs Node.js 22 or newer and a version after 0.31.0. The name of the command can still change. It reads the stored words of a PDF. For scans, see <a href="/guides/read-scanned-pdf/">Find a value in a scanned PDF</a>.</p>
+        </section>
+
+        <section id="try">
+          <h2>Run it on eight reports</h2>
+          <p>Save <a href="/demo-data/app/lamp-reports.zip" download="lamp-reports.zip">lamp-reports.zip</a>. It has the job and eight short reports about desk lamps. We made them for this page, and all names and numbers are invented. Two laboratories wrote them and use other names for the same test, so each value in the job has two questions.</p>
+          <RecipeCode id="reports-setup" label="Terminal" code={setup} />
+          <p>It took a few seconds. This is the table with {shown.length} of its {columns.length} columns:</p>
+          <LampTable lines={lampLines} columns={shown} />
+          <p>The command also prints a summary. Its exit code is 2, because four lines need a person.</p>
+          <details>
+            <summary>Read the summary</summary>
+            <RecipeCode id="reports-answer" label="Output" code={answers.evidence} />
+          </details>
+          <p>The first report of the second laboratory says 9400 mW. The table has 9.4 W, because the job asks for W. The columns <code>text</code> and <code>unit in file</code> keep what the report says.</p>
+          <p>Open <a href={`${files}/result/report.html`}>the report of this run</a> to see each value next to its picture. The lines that need a person come first, with the values outside the limit. You can also open <a href={`${files}/result/table.csv`}>table.csv</a> with all columns.</p>
+        </section>
+
+        <section id="pictures">
+          <h2>Look at the evidence</h2>
+          <p>The command saved these two pictures. They show the value, the name of its row and its heading.</p>
+          {pictures.map(({ file, alt, width, height, text }) => (
+            <figure>
+              <a href={`${files}/reports/${file}`}><img src={`${files}/result/pictures/${file}/power.png`} {width} {height} alt={alt} loading="lazy" /></a>
+              <figcaption><strong>{file}</strong> {text}</figcaption>
+            </figure>
+          ))}
+        </section>
+
+        <section id="states">
+          <h2>Read the table</h2>
+          <TableWrap>
+            <table class="states">
+              <thead><tr><th scope="col">State</th><th scope="col">Meaning</th><th scope="col">What to do</th><th scope="col">In the sample</th></tr></thead>
+              <tbody>{states.map(([state, meaning, action, sample]) => <tr><th scope="row">{state}</th><td>{meaning}</td><td>{action}</td><td>{sample}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <p>Every file keeps a line, also when nothing was found in it. <code>within</code> is <code>yes</code> or <code>no</code> only when the state is <code>yes</code>. For other lines it stays empty, so a doubtful number is never counted as good.</p>
+        </section>
+
+        <section id="mistakes">
+          <h2>How often is “yes” wrong?</h2>
+          <p>It can be wrong, so look at some of the pictures before you use the table. We counted:</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Files</th><th scope="col">Values with “yes”</th><th scope="col">Wrong</th></tr></thead>
+              <tbody>
+                <tr><td>9 sets of made reports with known numbers</td><td>172</td><td>0</td></tr>
+                <tr><td>200 real reports, 10 questions about words and numbers</td><td>66, all of them words</td><td>3</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>Real reports are harder than our samples. Only 58 of the 200 had a <code>yes</code>, none of these values was a number, and most answers were <code>no</code>. Each author names the same thing in another way. Expect to add names to the job after the first run.</p>
+          <ul>
+            <li>A faint pen line through a number can be missed.</li>
+            <li>A table can continue on the next page without its headings. Those rows are counted, but not read.</li>
+            <li>A limit in a footnote is not read. Put the number into the job.</li>
+          </ul>
+        </section>
+
+        <section id="check">
+          <h2>Check the table later</h2>
+          <p>A report can get a new version after you made the table. <code>--check</code> opens all citations again and compares each place with the file. To try it, put another report in the place of lamp-102.pdf:</p>
+          <RecipeCode id="reports-check" label="Terminal" code={check} />
+          <p>Eight values are the same. The check lists the others:</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Citation</th><th scope="col">Same</th><th scope="col">Reason</th></tr></thead>
+              <tbody>{checked.open.map(({ citation, same, reason }) => <tr><td class="path">{citation.replace('citations/', '')}</td><td>{same}</td><td class="reason">{reason}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <details>
+            <summary>Read the whole output</summary>
+            <RecipeCode id="reports-checked" label="Output" code={answers.check} />
+          </details>
+          <p>The exit code is 1, because a value is no longer the same. When you run the first command again, it reads only new and changed files.</p>
+        </section>
+
+        <section id="job">
+          <h2>Write your own job</h2>
+          <ol>
+            <li>Open one report. Take the name of the row and the heading as they stand there. A shorter name works too, but then the state is <code>look</code>.</li>
+            <li>Try the question on this file: <code>npx purejsimage cite reports/lamp-101.pdf --row 'Power at full load' --heading 'Measured value'</code>. You can also <a href="/cite/">ask by names in the browser</a>.</li>
+            <li>Put it into the job. Add another question under <code>ask</code> for reports with other names.</li>
+            <li>Run the job on a few files, look at the lines with <code>no</code>, and add the names that these files use.</li>
+          </ol>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Field</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">unit</th><td>The unit in the table. <code>812 mW</code> becomes 0.812 for <code>"W"</code>.</td></tr>
+                <tr><th scope="row">min, max</th><td>A number, or the name of another value when each report has its own limit.</td></tr>
+                <tr><th scope="row">each</th><td>One line for each row of a table. Set it to the heading over the names, such as <code>"Fan"</code>.</td></tr>
+                <tr><th scope="row">near</th><td>Words of the title or the row, when several tables fit.</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>The <a href={`${docs}/evidence.md`}>guide on GitHub</a> has all fields, the JavaScript function <code>collectFolder</code> and the version for browsers.</p>
+          <h3>Use with a coding agent</h3>
+          <RecipeCode id="reports-prompt" label="Prompt" code={prompt} />
+        </section>
+
+        <section id="other">
+          <h2>When to use something else</h2>
+          <ul>
+            <li>For one number in one PDF, use <a href="/cite/">Check a citation</a> in your browser or the <code>cite</code> command.</li>
+            <li>The job does not read scans. Ask them one by one with <a href="/guides/read-scanned-pdf/">cite and Tesseract</a>.</li>
+            <li>To export whole tables without a picture for each value, a table extractor such as Tabula is a better fit.</li>
+          </ul>
+          <p>The files stay on your computer. <a href="/demo-data/app/SOURCES.md">Sample credits</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  figure { margin: 22px 0 }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 6px }
+  figcaption { max-width: 62ch; margin-top: 8px; color: var(--text-soft); font-size: .93rem; line-height: 1.55 }
+  figcaption strong { color: var(--text) }
+  .reason { min-width: 14rem }
+  .path { white-space: nowrap }
+  tbody th { text-transform: none; letter-spacing: 0; font-size: .82rem; background: none }
+  .content :global(#reports-prompt) { white-space: pre-wrap }
+  tbody tr:last-child th { border-bottom: 0 }
+</style>
