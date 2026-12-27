@@ -5,7 +5,7 @@ import { checkKeys } from '../input-keys.ts'
 import type { PdfPages } from '../pdf-pages/index.ts'
 import { openedBytes } from '../pdf-pages/opened.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
-import { askedOf, wordsOn } from './ask.ts'
+import { askedOf } from './ask.ts'
 import { middleX } from './boxes.ts'
 import { type Carried, carriedFrom, type Joined, type PageSide, type Rest } from './carried.ts'
 import type { Cell } from './cells.ts'
@@ -208,14 +208,7 @@ export async function tablesOf(
       paper.forget(number)
       continue
     }
-    if (asked) {
-      // A table can only have the names when the page has their words.
-      const has = wordsOn(text.words.map((word) => ({ ...word, turn: 0 })))
-      if ((asked.row.length && !has(asked.row)) || (asked.heading.length && !has(asked.heading))) {
-        paper.forget(number)
-        continue
-      }
-    }
+    // A name can stand on an earlier page. Filter rows only after joining the tables.
     const lines = await running.on(number)
     for (const line of lines.texts) again.set(line.replace(/\d+/gu, '#'), line)
     const before = carried?.page === number - 1 ? carried : undefined
