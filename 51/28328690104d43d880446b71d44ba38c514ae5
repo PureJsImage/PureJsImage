@@ -1,0 +1,29 @@
+tests/blocks-integer-packing.test.ts
+  s_72ccae2817c2c8::t_736439857b2f54 81-85
+  s_72ccae2817c2c8::t_b9a91b08e4b8fe 68-71
+  s_72ccae2817c2c8::t_3f5add442d18ee 19,40,50,78-80,86-88
+src/blocks/results/samples.ts
+  s_72ccae2817c2c8::t_b9a91b08e4b8fe 15-23,208-223,292-298
+src/programs/writer.ts
+  s_72ccae2817c2c8::t_533394d3003443 7-8
+src/writers/levels.ts
+  s_72ccae2817c2c8::t_d051c6154473d7 125-128,300,311
+src/writers/ome-zarr-metadata.ts
+  s_72ccae2817c2c8::t_0e980786c32327 104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5128328690104d43d880446b71d44ba38c514ae5",
+  "prompts": {},
+  "sessions": {
+    "s_72ccae2817c2c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7d5-2a92-7381-902d-dcfa8b1b6aa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
