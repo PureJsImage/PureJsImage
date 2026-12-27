@@ -1,0 +1,21 @@
+docs/block-reference.md
+  s_d4ca00bc3d30aa::t_79cd7da437e532 238
+docs/native-precision.md
+  s_d4ca00bc3d30aa::t_60901fbfae9987 67-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80af32e91794755947b5376df296460c8427fa6f",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
