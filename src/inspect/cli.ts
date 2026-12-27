@@ -68,8 +68,5 @@ export async function inspectCommand(
     Buffer.byteLength(JSON.stringify({ can })) > 300
   )
     can.pop()
-  // Long paths repeat in every command. Keep the measurement examples first.
-  if (report.reader?.id === 'purejsimage/wdf' && can[0]?.name === 'peak-ratio')
-    while (can.length > 2 && JSON.stringify({ ...report, can }).length >= 3500) can.pop()
   return { ...report, can }
 }

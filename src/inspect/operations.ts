@@ -109,7 +109,7 @@ export async function operations(
         list.push({
           name: 'cite',
           about:
-            'Save all matches and selected spectra as CSV. Add "order":"highest","take":3,"reject":"spectrum","saturation":65535 to run --request with --output DIR. Set your limits and remove --example.',
+            'List places above a ratio with positions and spectra. Set the windows and the limit and remove --example. Add "order":"highest","take":3 for the three highest and "reject":"spectrum","saturation":65535 to leave out clipped spectra. For all matches as CSV, give this JSON to run --request with --output DIR.',
           measure: { ...entry.request, above: 1.5 },
         })
     }
