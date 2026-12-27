@@ -61,7 +61,9 @@ export const remarksOf = (look: Look): ReadonlySet<Placed> =>
           .slice(-1)
         const [first, ...more] = (near?.cells ?? []).toSorted((a, b) => a.x - b.x)
         const isOver = (cell: Cell | undefined) => !!cell && shared(spanOf(cell), spanOf(only)) > 0
-        return isOver(first) && more.some(isOver) ? only.words : []
+        // Two parts of a text can stand beside each other. A row has a number.
+        const isRow = near?.cells.some(({ value }) => value)
+        return isRow && isOver(first) && more.some(isOver) ? only.words : []
       }),
     )
   })

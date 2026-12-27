@@ -171,7 +171,9 @@ export function withBars(lines: readonly Line[], look: Drawing): Barred {
     if (!band.isOpen) return false
     // Headings without lines between them stand at most of the columns, and have none below them.
     const isRow = fits && cells.length >= 0.7 * row.cells.length
-    if (band.hasColumns && band.isClosed) return isOverHeads || !isRow
+    // A line with a cell at each of the columns has their headings.
+    const isFull = isRow && cells.length > 2 && cells.length === row.cells.length
+    if (band.hasColumns && band.isClosed) return (isOverHeads && !isFull) || !isRow
     // Two wide headings are not that exactly in the middle, because the names stand beside them.
     if (band.isClosed && isOverHeads && offMiddle(line, row, look) < 0.15 * letters) return true
     if (fits) return false

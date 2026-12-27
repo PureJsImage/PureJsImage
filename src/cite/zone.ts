@@ -180,6 +180,65 @@ function withPieces(down: readonly Rule[], y: number, gap: number): readonly Rul
   return found
 }
 
+/** Whether a line has its cells below those of another line, each in one column. */
+function isRowBelow({ cells }: Line, { cells: upper }: Line, letters: number) {
+  const fits = (cell: Cell) => {
+    const over = upper.filter((one) => shared(spanOf(one), spanOf(cell)) > 0)
+    const [only] = over
+    return (
+      !!only &&
+      over.length === 1 &&
+      Math.min(
+        Math.abs(only.x - cell.x),
+        Math.abs(rightOf(only) - rightOf(cell)),
+        Math.abs(middleX(only) - middleX(cell)),
+      ) <
+        0.5 * letters
+    )
+  }
+  return cells.length > 1 && cells.filter(fits).length > 0.6 * cells.length
+}
+
+/** Where the rows of a table with a line below each of them are, when it ends above a text. */
+function endedAbove(
+  { across }: Rules,
+  crossing: readonly Rule[],
+  lines: readonly Line[],
+  at: number,
+  place: Area,
+  letters: number,
+): Span | undefined {
+  const x = middleX(place)
+  const above = across
+    .filter(({ at, from, to }) => from < x + letters && to > x && at < middleY(place))
+    .toSorted((a, b) => b.at - a.at)
+  const [last] = above
+  if (!last || crossing.some((rule) => rule.at > last.from - 4 && rule.at < last.to + 4)) return
+  const isAlike = ({ from, to }: Rule) =>
+    Math.abs(from - last.from) < letters && Math.abs(to - last.to) < letters
+  const mostHigh = 5 * letters
+  // A row has the next line below it.
+  if (across.some((rule) => rule.at > last.at && rule.at < last.at + mostHigh && isAlike(rule)))
+    return
+  const other = above.findIndex(
+    (rule, i) => !isAlike(rule) || (above[i - 1]?.at ?? rule.at) - rule.at > mostHigh,
+  )
+  const rows = other < 0 ? above : above.slice(0, other)
+  const [first, own] = [rows.at(-1), lines[at]]
+  if (!first || !own || rows.length < 4) return
+  const inside = ({ y, height, cells }: Line): Line => ({
+    y,
+    height,
+    cells: cells.filter((cell) => cell.x > last.from - letters && cell.x < last.to),
+  })
+  // Some tables have lines only around the names of groups. Then the rows go on below the last one.
+  const upper = lines
+    .slice(Math.max(0, at - 12), at)
+    .filter((line) => middleY(line) > first.at - mostHigh && middleY(line) < last.at)
+  if (upper.some((line) => isRowBelow(inside(own), inside(line), letters))) return
+  return { from: first.at, to: last.at }
+}
+
 /** What each line is on its own, whatever place is asked for. */
 const kinds = remembered<
   readonly Line[],
@@ -239,10 +298,12 @@ export function extentOf(
     if ((lines[i]?.cells.length ?? 0) > 1 && (lines[i - 1]?.cells.length ?? 0) > 1)
       near.push(gapOf(i))
   const most = Math.max(1.3 * letters, 2 * Math.max(0, ranked(near, 0.4) ?? 0) + 0.7 * letters)
+  const ended = endedAbove(rules, crossing, lines, at, place, letters)
   const stops = (index: number, gap: number, before: Line | undefined) => {
     const [line, kind] = [lines[index], known[index]]
     if (!line || !kind) return true
     if (titles && kind.isTitle) return true
+    if (ended && kind.middle > ended.from && kind.middle < ended.to) return true
     if (crossing.length > 1 && kind.middle > top && kind.middle < bottom) return false
     if (kind.isSection || inOther(kind.middle)) return true
     // Long tables have a wider gap after every few rows. Their columns go on.

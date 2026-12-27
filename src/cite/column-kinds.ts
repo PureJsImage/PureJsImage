@@ -9,6 +9,9 @@ import { unitsIn } from './units.ts'
 const setting =
   /\b(?:freq|chan|ch\b|temp|volt|supply|input|dist|spac|separat|gap|time|durat|dat[ae]|day|hour|week|month|year|age|angle|azimuth|tilt|phase|height|position|offset|speed|veloc|rate|band|bw\b|range|size|length|width|depth|diam|thick|pressure|humid|load|concentr|dose|wavelength|rpm|rotat|start|stop|step|setting|set.?point|nominal)/iu
 
+/** A frequency or a temperature is mostly set, whatever language its heading has. */
+const settingUnit = /^(?:[kmg]?hz|°[cf]|[℃℉])$/iu
+
 /** "(min)" can be the lowest value, but not behind a word for a time. */
 export const isQuantity = (heading: string) =>
   unitsIn(heading).length > 0 || /\b(?:time|duration|period)\b.*[([]\s*min\s*[)\]]/iu.test(heading)
@@ -17,7 +20,10 @@ export const isQuantity = (heading: string) =>
  * "Power (W)" is a quantity that was measured, so its numbers are values also where they tell rows
  * with the same name apart. "Frequency (MHz)" can say which row is meant.
  */
-export const isReading = (heading: string) => unitsIn(heading).length > 0 && !setting.test(heading)
+export const isReading = (heading: string) => {
+  const units = unitsIn(heading)
+  return units.length > 0 && !setting.test(heading) && !units.some((unit) => settingUnit.test(unit))
+}
 
 const count = /^\(?(\d{1,2}|\p{Ll})\)?\.?$/u
 const orderOf = (text: string) => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { readTables } from '../src/cite/node.ts'
+import { cite, readTables } from '../src/cite/node.ts'
+import { rulesOf } from '../src/cite/rules.ts'
 import type { PageTable } from '../src/cite/table-types.ts'
+import type { CiteAnswer } from '../src/cite/types.ts'
 import { answersOf } from '../src/collect/file.ts'
 import { checkedJob } from '../src/collect/job.ts'
 import type { Job } from '../src/collect/types.ts'
@@ -70,6 +72,33 @@ describe('a title between two tables', () => {
     expect((await read(file)).map(({ title }) => title)).toEqual([
       undefined,
       'Table 2. Current in mA',
+    ])
+  })
+  it('stays above its table when only a wide heading and upward headings are near', async () => {
+    // The headings of the last two tables would stand in the high empty rows.
+    const tables = [
+      { top: 720, high: 0 },
+      { top: 580, high: 0 },
+      { top: 440, high: 60 },
+      { top: 240, high: 60 },
+    ]
+    const words = tables.flatMap(({ top, high }, i): Written[] => [
+      [`Table ${i + 1}. Test ${i + 1} of the fans`, 72, top + 6],
+      ['All fans of the first year', 72, top - 13],
+      ...(high ? [] : rowsOfWords([72, 182, 292], top - 31, [['Mode', 'Power', 'Noise']])),
+      ...rowsOfWords([72, 182, 292], top - 49 - high, [
+        ['Low', `4${i}`, '1.5'],
+        ['Mid', `5${i}`, '2.5'],
+        ['High', `6${i}`, '3.5'],
+      ]),
+    ])
+    const lines = tables.flatMap(({ top, high }) =>
+      [0, 18, 36 + high, 90 + high].map((y) => line(66, top - y, 372, top - y)),
+    )
+    const titles = (await read(sheet(words, lines.join(' ')))).map(({ title }) => title)
+    expect(titles.slice(0, 2)).toEqual([
+      'Table 1. Test 1 of the fans',
+      'Table 2. Test 2 of the fans',
     ])
   })
 })
@@ -159,6 +188,224 @@ describe('a text of several lines in one cell', () => {
   })
 })
 
+describe('a sentence below two parts of a text', () => {
+  it('is no remark, because no row of numbers stands above it', async () => {
+    const file = sheet(
+      [
+        ...rowsOfWords([72, 200, 330], 700, [
+          ['Key', 'What it does', 'Turns'],
+          ['', 'Switches the lock on:', 'its sign'],
+          ['', 'and lights up the keys with blue letters.', ''],
+          ['Fan', '45', '60'],
+          ['Pump', '51', '70'],
+          ['Lamp', '12', '20'],
+        ]),
+      ],
+      [712, 694].map((y) => line(66, y, 460, y)).join(' '),
+    )
+    const said = JSON.stringify(await read(file))
+    expect(said).toContain('blue letters')
+    expect(said).not.toContain('Not read as rows')
+  })
+})
+
+const headingsOf = ({ citations: [first] }: CiteAnswer) =>
+  first?.regions.flatMap(({ role, text }) => (role === 'heading' ? [text] : []))
+
+describe('a text right below the last line of a small table', () => {
+  const x = [72, 104, 124, 206, 238, 258, 380]
+  const cells = [
+    ['Wire', 'Pin', 'Use', 'Wire', 'Pin', 'Use'],
+    ['Yellow', 'A-1', 'Buzzer', '', 'B-6', '** Port 1 (send)'],
+    ['Orange', 'A-2', 'Green lamp', '', 'B-5', '** Port 1 (get)'],
+    ['Black', 'A-3', 'Ground', 'Violet', 'B-4', '*** Open output'],
+    ['Drain', 'A-4', '* Shield', 'Green', 'B-3', 'Data 0'],
+    ['Brown', 'A-5', 'Red lamp', '', 'B-2', '** Port 2 (send)'],
+    ['Blue', 'A-6', 'Hold', '', 'B-1', '** Port 2 (get)'],
+  ]
+  /** Rows nearly as high as their words. The lines between the columns are shorter in some of them. */
+  const high = [8.4, 8.4, 7.3, 7.3, 7.3, 8.4, 7.3]
+  const tops = [700]
+  for (const one of high) tops.push((tops.at(-1) ?? 0) - one)
+  const end = tops.at(-1) ?? 0
+  /** White headings on blue. */
+  const small = (
+    below: readonly (readonly (readonly [text: string, x: number])[])[],
+    look: 'cells' | 'plain heads' | 'rows',
+  ) => {
+    const words = cells.flatMap((row, i): Written[] =>
+      row.flatMap((text, j): Written[] =>
+        text && i ? [[text, (x[j] ?? 0) + 3, (tops[i + 1] ?? 0) + 1.8, 5.5]] : [],
+      ),
+    )
+    const heads = (cells[0] ?? [])
+      .map(
+        (text, j) =>
+          `BT /F 5.5 Tf 1 0 0 1 ${(x[j] ?? 0) + 3} ${(tops[1] ?? 0) + 2} Tm (${text}) Tj ET`,
+      )
+      .join(' ')
+    const lines = [
+      ...tops.slice(1).map((y) => line(72, y, 380, y)),
+      ...(look === 'rows' ? [] : x.map((at) => line(at, end, at, tops[1] ?? 0))),
+    ].join(' ')
+    const white = (look === 'cells' ? x : [])
+      .slice(1, -1)
+      .map((at) => line(at, tops[1] ?? 0, at, 700))
+      .join(' ')
+    const text = below.flatMap((row, i) =>
+      row.map(([one, left]): Written => [one, left, end - 8.5 - 6.4 * i, 6]),
+    )
+    return sheet(
+      [...words, ...text],
+      `0.1 0.3 0.6 RG 0.1 0.3 0.6 rg 72 ${tops[1]} 308 8.4 re f 1.2 w ${lines} 1 G ${white} 1 g ${heads} 0 g`,
+    )
+  }
+  const sentence = 'See the part about the second board for all of these pins.'
+  it.each<[string, (readonly [string, number])[][]]>([
+    ['one sentence', [[[sentence, 71]]]],
+    [
+      'three lines',
+      [
+        [['The shield can go back to the supply when a second one is used.', 71]],
+        [
+          ['Two ports need', 71],
+          ['the second board, which is not in this box.', 124],
+        ],
+        [
+          ['Tamper', 71],
+          ['output', 104],
+        ],
+      ],
+    ],
+    [
+      'three marks',
+      [
+        [
+          ['*', 71],
+          ['The shield can go back to the supply when a second one is used', 90],
+        ],
+        [
+          ['**', 71],
+          ['Needs the second board [ send, receive, power ]', 90],
+        ],
+        [
+          ['***', 71],
+          ['Tamper output', 90],
+        ],
+        [[sentence, 71]],
+      ],
+    ],
+  ])('leaves the last row alone: %s', async (_, below) => {
+    for (const look of ['cells', 'plain heads', 'rows'] as const) {
+      const tables = await read(small(below, look))
+      const values = tables.flatMap(({ rows }) => rows.flatMap((row) => row.values))
+      const last = values.filter(({ text }) => text === 'Hold' || text === '** Port 2 (get)')
+      expect(last.map(({ heading }) => heading)).toEqual([['Use'], ['Use']])
+      const heads = new Set(values.flatMap(({ heading }) => heading))
+      expect(
+        cells
+          .slice(1)
+          .flat()
+          .filter((text) => text && heads.has(text)),
+      ).toEqual([])
+      // "Green" is the wire of another pin. Without lines between the columns nothing shows that.
+      const isWrong = tables.some(({ rows }) =>
+        rows.some(
+          ({ row, values }) =>
+            row.includes('Green') && row.includes('B-1') && values.some(({ sure }) => sure),
+        ),
+      )
+      if (look !== 'rows') expect(isWrong).toBe(false)
+    }
+  })
+  it('gives no heading of the table to a mark below it', async () => {
+    const marks = small(
+      [
+        [
+          ['*', 71],
+          ['Tamper output', 90],
+        ],
+      ],
+      'rows',
+    )
+    expect(headingsOf(await cite(marks, { find: 'Tamper output' }))).toEqual([])
+  })
+  it('gives the heading to a last row without a line below it', async () => {
+    const words = rowsOfWords([72, 172, 272], 700, [
+      ['Mode', 'Power', 'Flow'],
+      ['Off', '12', '0.5'],
+      ['Low', '45', '1.5'],
+      ['High', '82', '2.5'],
+      ['Peak', '97', '3.5'],
+    ])
+    const lines = [0, 1, 2, 3, 4].map((i) => line(66, 712 - 18 * i, 372, 712 - 18 * i)).join(' ')
+    expect(headingsOf(await cite(sheet(words, lines), { find: '3.5' }))).toEqual(['Flow'])
+  })
+})
+
+it('reads a colored row with a cell at each column as headings, also above rows of words', async () => {
+  const words = [
+    ...rowsOfWords([78, 188, 298], 686, [
+      ['Low', 'fan', 'warm air'],
+      ['High', 'pump', 'cold air'],
+    ]),
+    ...rowsOfWords([72, 100], 644, [['*', 'Clean the filter each month']]),
+  ]
+  const table = drawn([72, 182, 292, 402], 700, [[], ['', '', ''], ['', '', '']])
+  const heads = [
+    ['Mode', 78],
+    ['Part', 188],
+    ['Result', 298],
+  ]
+    .map(([text, left]) => `BT /F 10 Tf 1 0 0 1 ${left} 705 Tm (${text}) Tj ET`)
+    .join(' ')
+  const [first] = await read(
+    sheet(words, `0.1 0.3 0.6 rg 72 700 330 18 re f 1 g ${heads} 0 g ${table.lines}`),
+  )
+  expect(
+    first?.rows.map(({ values }) => values.map(({ heading, text }) => [...heading, text])),
+  ).toEqual([
+    [
+      ['Part', 'fan'],
+      ['Result', 'warm air'],
+    ],
+    [
+      ['Part', 'pump'],
+      ['Result', 'cold air'],
+    ],
+  ])
+})
+
+it('takes a short stroke for a column line only when it goes from one row line to the next', () => {
+  const [width, height] = [200, 60]
+  const data = new Uint8Array(width * height).fill(255)
+  const draw = (x: number, y: number, wide: number, high: number) => {
+    for (let row = y; row < y + high; row++) data.fill(0, row * width + x, row * width + x + wide)
+  }
+  // A column line through the lower of two rows, and a letter in the higher one.
+  for (const y of [20, 33, 43]) draw(10, y, 180, 2)
+  draw(100, 33, 1, 12)
+  draw(150, 24, 1, 7)
+  const word = { text: 'Fan', x: 12, y: 49, width: 14, height: 8, turn: 0, line: 0 } as const
+  const { across, down } = rulesOf({ width, height, data }, [word], 40)
+  expect(across.map(({ at }) => Math.round(at))).toEqual([21, 34, 44])
+  expect(down.map(({ at }) => Math.round(at))).toEqual([101])
+})
+
+it('takes no name from above for a cell with a picture that has a border', async () => {
+  const table = drawn([72, 172, 282, 402], 700, [
+    ['Display', 'Meaning', 'What to do'],
+    ['', 'The lamp is on', 'Wait for the end'],
+    ['', 'The lamp is off', 'Call the service'],
+  ])
+  const pictures = [664, 644].map((y) => `102 ${y - 1} 34 15 re S 110 ${y + 3} 12 6 re f`).join(' ')
+  const [first] = await read(sheet(table.words, `${table.lines} ${pictures}`))
+  expect(first?.rows.slice(-2).map(({ row }) => row)).toEqual([
+    ['The lamp is on'],
+    ['The lamp is off'],
+  ])
+})
+
 describe('numbers beside the name of a row', () => {
   it('stay values when they are readings, also when names come again', async () => {
     const [table] = await read(
@@ -178,10 +425,14 @@ describe('numbers beside the name of a row', () => {
     ])
     expect(table?.notes.join()).toContain('3 rows are called "Alpha"')
   })
-  it('name the row when they are the settings of a test', async () => {
+  it.each([
+    'Frequency (MHz)',
+    // "Taajuus" is the Finnish word. The unit says the same.
+    'Taajuus (MHz)',
+  ])('name the row when they are the settings of a test: %s', async (setting) => {
     const [table] = await read(
       one(
-        ['Mode', 'Frequency (MHz)', 'Power (W)'],
+        ['Mode', setting, 'Power (W)'],
         ['Low', '2412', '42'],
         ['Low', '2437', '17'],
         ['High', '2412', '33'],

@@ -252,6 +252,8 @@ export function namesAbove(
   const from = empty.length ? (sectionAround(grid, own, heads)[0]?.top ?? 0) : 0
   const names: Box[] = []
   let isOpen = false
+  const isInside = (one: Box, { left, right }: Box) =>
+    one.left > left - grid.near && one.right < right + grid.near
   /** Where the lowest name on the left stands. */
   let start = 0
   for (const box of empty) {
@@ -260,6 +262,8 @@ export function namesAbove(
     if (isDrawn(grid.look, insideOf(box))) break
     if (!column[0] || !groupNames(column[0], '', () => areGroups(grid, column))) continue
     const name = column.slice(0, column.indexOf(box)).findLast((one) => grid.cell(one))
+    // The border of a picture parts the cell that it stands in.
+    if (name && empty.some((one) => isInside(one, name) && isDrawn(grid.look, insideOf(one)))) break
     // The first row of the group has its own name beside it.
     const beside = name && inner && grid.at((inner.left + inner.right) / 2, middleOf(name))
     const first = beside && grid.cell(beside)
