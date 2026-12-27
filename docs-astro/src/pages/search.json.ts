@@ -189,7 +189,7 @@ export function GET(): Response {
       href: '/cite/',
       markdown: '/cite.md',
       keywords:
-        'cite openCitation verify answer source evidence quote proof pdf table value row heading region page link hallucination tokens crop',
+        'cite openCitation verify check answer number source evidence quote proof pdf table value row heading region page link hallucination tokens crop',
     },
     ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
     {

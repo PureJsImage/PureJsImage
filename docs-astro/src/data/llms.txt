@@ -51,7 +51,7 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [HDF5 chunk cache for repeated reads](https://purejsimage.com/scientific/hdf5/index.md)
 - [OME-Zarr writer for calibrated stacks](https://purejsimage.com/scientific/ome-zarr-writing/index.md)
 - [Verify a measurement bundle](https://purejsimage.com/scientific/reproducibility/index.md)
-- [Command line for measurements](https://purejsimage.com/cli/index.md)
+- [Command line](https://purejsimage.com/cli/index.md)
 - [Scientific reader and measurement benchmarks](https://purejsimage.com/scientific/benchmarks/index.md)
 - [Scientific measurement test corpus](https://purejsimage.com/scientific/corpus/index.md)
 - [Benchmark with coding agents](https://purejsimage.com/agent-benchmarks/index.md)

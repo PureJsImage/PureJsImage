@@ -91,10 +91,11 @@ const guides = [
   },
   {
     href: '/cli/',
-    title: 'PureJsImage CLI for scientific measurements',
+    title: 'PureJsImage command line: PDF files, pictures and measurements',
     description:
-      'Install the command line tool from npm or a local tarball. Inspect an input, plan a job, run it and verify the files with Node.js.',
-    keywords: 'terminal shell npm pack inspect plan run verify bundle flags limits stderr JSON',
+      'Find a value in a PDF, make one table from many reports, compare two versions, and plan and verify a scientific measurement from a terminal with Node.js.',
+    keywords:
+      'CLI terminal shell npx npm pack inspect plan run verify bundle flags limits stderr JSON cite evidence compare text',
   },
   {
     href: '/scientific/benchmarks/',
