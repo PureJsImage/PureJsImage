@@ -1,6 +1,45 @@
-# Draw a PDF page and read its words
+# Read a folder with `npx purejsimage text reports`
 
 ## Quick Answer
+
+Read the words once and save them. The folder command needs a version after 0.31.0.
+
+```sh
+npx purejsimage text reports --output words.txt
+npx purejsimage text report.pdf label.jpg --words tesseract --output words.jsonl
+npx purejsimage text report.pdf --pages 2-9
+```
+
+- A folder includes subfolders. A list follows the order you give. Each page starts with its file and page number.
+  A single PDF over 20 pages gives page 1 and a note. Use `--pages all` for the rest too, or `--pages 3,5` for two pages.
+  Folders and lists read all pages by default. `--page N` keeps the single page form without a heading.
+- Notes go to stderr with the pages they apply to. A file that fails has an error and the others continue.
+  Check for exit code 2. `--output` needs a new file. It prints a count and the notes.
+- Install [Tesseract](scans.md) for photos, TIFF pages and PDF scans. The command prepares one picture at a time
+  and runs up to four copies of Tesseract, one per available CPU. Output keeps the order of the inputs.
+  A separated caption can get a second try. Pictures use up to 24 million pixels. For animations it reads the first frame.
+- Check `~~crossed~~`, `[hidden words]` and `[? uncertain]` in the picture before using a value.
+  A mark can cover two printed values at the same place. Both can get a warning. A missing mark does not prove a value is current.
+- `--json` and `.jsonl` give one JSON line per page with `file`, `page`, `pageCount`, `lines`, `notes` and `doubts`.
+  In a doubt, `line` and `word` count from zero into `lines[line][word]`. Read `kind` and `reason`.
+  A failed file or page has `error` instead of `lines`.
+
+### Read a folder in Node.js or a list of files in a browser
+
+```js
+import { readText } from 'purejsimage/pdf-pages'
+
+for await (const page of readText('reports')) {
+  if ('error' in page) console.warn(page.file, page.error)
+  else console.log(page.file, page.page, page.lines, page.notes, page.doubts)
+}
+```
+
+In a browser, pass the files from a file picker in place of the path. In either runtime you can pass a list of
+`{ name, input }` with bytes for each file. The function reads all pages by default. Pass `{ pages: '2-9' }`
+to choose a range and a [function in `words`](scans.md) to read pictures. The function never starts a program.
+
+### Check one PDF page
 
 ```sh
 npx purejsimage view report.pdf --page 2
@@ -10,7 +49,7 @@ npx purejsimage view report.pdf --page 2 --zoom 90,160,770,350
 
 1. Look at the picture named in the first reply, and read its notes.
 2. The second reply has `lines`. Each line is a list of `[word, x, y, width, height]`. `pageCount` is the
-   number of pages. Without `--page` you get page 1.
+   number of pages. Word order follows the text. Boxes stay on the page as it opens.
 3. Zoom with a box from there. The boxes belong to the `width` and `height` in the same reply.
 
 This needs version 0.30.0 or newer. Drawing pages is a separate import, `purejsimage/pdf-pages`. For
@@ -61,7 +100,7 @@ fonts that were replaced, letters without a known character and parts that were 
   row and column, also for merged cells. An empty cell has no word here. Compare the sign and the decimal point with the
   drawing.
 - **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
-  `hiddenText: true` for such a page. Empty `lines` mean that the area has no text to read. To
+  `hiddenText: true` for such a page. If `lines` is empty, check the notes. A photo can still have a caption. To
   read the picture, pass a function in `words`, or use `--words tesseract`.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows both. This needs a version after 0.31.0.
 - **Formulas:** a raised or lowered letter can join the word beside it. Look at the drawing.
@@ -71,7 +110,7 @@ fonts that were replaced, letters without a known character and parts that were 
 
 ## Fonts
 
-Most files carry their fonts. For the others the command and `fonts: 'system'` use the fonts of the
+Most files carry their fonts. For the others the command and `openPdfPages` with `fonts: 'system'` use the fonts of the
 computer. Without that option you get built-in letters and the same picture everywhere. In a browser supply
 the font: `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`.
 
@@ -80,6 +119,8 @@ the font: `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`.
 - A file can be up to 256 MiB. A PDF with a password does not open. Save a copy without it.
 - `limits` holds `maxPixels`, `maxDecodedBytes`, `maxWorkingBytes` and `maxPageSteps`. If a page needs too
   much work or memory, the error names the limit. Draw a smaller `region` or `scale`, or raise that limit.
+- When a drawing could cover a word, `text` and `readText` check up to 3,000 words on a PDF page of up to
+  6 million pixels. A note says when they could not check it. Use `view` to inspect the value.
 - Colors are for a screen. Check printing inks and overprint in a PDF viewer.
 
 [All details](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md): large maps, forms,
