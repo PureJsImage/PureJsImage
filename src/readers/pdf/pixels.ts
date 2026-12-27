@@ -230,6 +230,38 @@ async function jbig2(file: File, s: Stream, width: number, height: number) {
   return data
 }
 
+/** The bits of a fax or JBIG2 picture, where 1 is white. The file can keep them. Do not change them. */
+async function scanned(file: File, fig: Figure, row: number, isOneBit: boolean) {
+  const { source: s, encoding, width, height } = fig
+  const kept = file.kept?.pictures
+  const known = kept?.find(s, encoding, width, height)
+  if (known) return known
+  let data: Uint8Array
+  let invert = true
+  if (encoding === 'JBIG2Decode') {
+    if (!isOneBit)
+      throw invalidInput('JBIG2 needs a one-bit gray image or mask. Export the scan again.')
+    data = await jbig2(file, s, width, height)
+  } else {
+    // The length before a damage counts packed bytes, not the bytes of the lines.
+    const coded = await file.data(s, true, row * height, undefined, {})
+    const p = file.params(s.dict, file.filters(s.dict).length - 1)
+    if (!isOneBit || integer(p.get('Columns') ?? 1728) !== width) bad()
+    const k = integer(p.get('K') ?? 0, -2147483648)
+    const steps =
+      k < 0
+        ? ccittGroup4Steps(coded, width, height, row, 1, p.get('EncodedByteAlign') === true)
+        : !k && p.get('EncodedByteAlign') && !p.get('EndOfLine')
+          ? ccittModifiedHuffmanSteps(coded, width, height, row, 1)
+          : ccittGroup3Steps(coded, width, height, row, 1, k > 0)
+    data = await inTurns(steps, file.budget.turns)
+    invert = !p.get('BlackIs1')
+  }
+  if (invert) for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
+  if (kept?.claim(s, data.length)) kept.add(s, data, encoding, width, height)
+  return data
+}
+
 /** The samples of a figure that is no JPEG and no JPEG 2000. Rows start at a whole byte. */
 async function stored(file: File, fig: Figure) {
   const { source: s, resources, bits, encoding, width, height } = fig,
@@ -241,29 +273,10 @@ async function stored(file: File, fig: Figure) {
   bound(expected <= file.workingBytes)
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
   const part: { known?: number } = {}
-  let data: Uint8Array
-  if (encoding === 'JBIG2Decode') {
-    if (bits !== 1 || channels !== 1)
-      throw invalidInput('JBIG2 needs a one-bit gray image or mask. Export the scan again.')
-    data = await jbig2(file, s, width, height)
-    // In PDF a zero sample selects black ink.
-    for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
-  } else data = await file.data(s, true, expected, undefined, part)
-  if (encoding === 'CCITTFaxDecode') {
-    // This length counts packed bytes, not the bytes of the lines.
-    delete part.known
-    const p = file.params(d, file.filters(d).length - 1)
-    if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
-    const k = integer(p.get('K') ?? 0, -2147483648)
-    const steps =
-      k < 0
-        ? ccittGroup4Steps(data, width, height, row, 1, p.get('EncodedByteAlign') === true)
-        : !k && p.get('EncodedByteAlign') && !p.get('EndOfLine')
-          ? ccittModifiedHuffmanSteps(data, width, height, row, 1)
-          : ccittGroup3Steps(data, width, height, row, 1, k > 0)
-    data = await inTurns(steps, file.budget.turns)
-    if (!p.get('BlackIs1')) for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
-  }
+  const data =
+    encoding === 'JBIG2Decode' || encoding === 'CCITTFaxDecode'
+      ? await scanned(file, fig, row, bits === 1 && channels === 1)
+      : await file.data(s, true, expected, undefined, part)
   return { data, row, space, decode, ...part }
 }
 
