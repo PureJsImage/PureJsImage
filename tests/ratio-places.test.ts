@@ -416,3 +416,42 @@ it('keeps exact ties out of strict searches and writes both tables row by row', 
   }
   expect((await cite(bytes, { measure: { ...request, below: 1 } })).places?.answer.other).toBe(4)
 })
+
+it('excludes a zero corrected denominator from matches, their CSV and the regional mean', async () => {
+  const { bytes, dataOffset } = wdfMap(2, 2, 24, 'x')
+  bytes.fill(0, dataOffset)
+  const view = new DataView(bytes.buffer)
+  for (let i = 0; i < 4; i++) {
+    const start = dataOffset + 96 * i
+    view.setFloat32(start, 2, true)
+    view.setFloat32(start + 8, i === 0 ? 15 : 16, true)
+    view.setFloat32(start + 52, 15, true)
+  }
+  const request = {
+    schemaVersion: 1,
+    operation: 'peak-ratio',
+    datasetId: 'image',
+    spectralAxis: 'shift',
+    unit: 'cm⁻¹',
+    roi: { x: 0, y: 0, width: 2, height: 2 },
+    peakA: point(500),
+    backgroundA: point(501),
+    peakB: { from: 502, to: 512 },
+    backgroundB: { from: 513, to: 523 },
+  } as const
+  const { places } = await cite(bytes, { measure: { ...request, above: 0, spectra: false } })
+  expect(places?.answer).toMatchObject({ matches: 3, invalid: 1 })
+  expect(places?.invalid[0]).toMatchObject({
+    x: 0,
+    y: 0,
+    netB: 0,
+    reason: expect.stringContaining('Peak B'),
+  })
+  expect(
+    places?.matchesCsv
+      ?.split('\r\n')
+      .slice(1, -1)
+      .map((line) => line.slice(0, 3)),
+  ).toEqual(['1,0', '0,1', '1,1'])
+  expect((await cite(bytes, { measure: request })).citations[0]?.value?.value).toBe(2)
+})
