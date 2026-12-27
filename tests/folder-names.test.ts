@@ -157,15 +157,17 @@ it('samples both ends of the folder and the page list and counts misses by phras
     page(i === 10 ? 'Current' : i === 20 ? 'Power' : 'Distance'),
   )
   await writeFile(join(folder, '30.pdf'), sheets(pages))
-  const args = [folder, '--names', 'power', '--names', 'current']
-  const text = await tablesCommand(args, signal)
+  const text = await tablesCommand([folder, '--names'], signal)
   expect(text).toContain('Sample of 30/31 PDFs, up to 20 pages')
-  expect(text).toContain('30.pdf p21 12.50 W')
-  expect(text).toContain('No match in 29 files (00.pdf, 01.pdf, 02.pdf)')
-  expect(text).toContain('No match in 30 files')
-  const all = await tablesCommand([...args, '--all'], signal)
-  expect(all).toContain('All 31 PDFs')
-  expect(all).toContain('30.pdf p11 12.50 W')
+  expect(text).toContain('30.pdf p. 21: 12.50 W')
+  expect(text).toContain('No names in 29 files: 00.pdf, 01.pdf, 02.pdf and others.')
+  expect(text).not.toContain('Current')
+  expect(await tablesCommand([folder, '--names', '--all'], signal)).toContain('Current')
+  // A search reads the page that the sample left out.
+  const found = await tablesCommand([folder, '--names', 'power', '--names', 'current'], signal)
+  expect(found).toContain('All 31 PDFs')
+  expect(found).toContain('30.pdf p. 11: 12.50 W')
+  expect(found).toContain('No match in 30 files')
 })
 
 it('counts spellings, drops row numbers and keeps the unit in each question', async () => {
@@ -217,7 +219,7 @@ it('counts spellings, drops row numbers and keeps the unit in each question', as
   for (const group of common.results[0]?.groups ?? [])
     expect(String(group[group.by])).toMatch(/\p{L}/u)
   const text = await tablesCommand([folder, '--names', 'output power'], signal)
-  expect(text).toContain('Output power (W) ×2')
+  expect(text).toContain('Output power (W) in 2')
 })
 
 it('writes a job for four laboratories that reads the measurements beside the limits', async () => {
@@ -264,7 +266,7 @@ it('writes a job for four laboratories that reads the measurements beside the li
   const args = [folder, ...quantities.flatMap((q) => ['--names', q]), '--output', job]
   const text = await tablesCommand(args, signal)
   expect(text).toContain(`purejsimage evidence ${folder} --job '${job}' --output RESULT`)
-  expect(text).toContain('Full load|Results > Max output power (W)')
+  expect(text).toContain('Full load | Results > Max output power (W)')
   await expect(tablesCommand(args, signal)).rejects.toThrow(/exists/u)
   await expect(tablesCommand([...args, '--overwrite'], signal)).rejects.toThrow(/--overwrite/u)
   const output = at('answers')
@@ -285,7 +287,7 @@ it('shows five groups per phrase and keeps distinct job names after punctuation 
   const text = String(
     await tablesCommand([file, '--names', 'output power', '--names', 'gain'], signal),
   )
-  expect(text.match(/^1\|/gmu)).toHaveLength(10)
+  expect(text.match(/^1 \| /gmu)).toHaveLength(10)
   expect(Buffer.byteLength(text)).toBeLessThan(1000)
   const result = await findTableNames(file, { names: ['gain!', 'GAIN?'] })
   expect(Object.keys(result.draft?.values ?? {})).toEqual(['gain', 'GAIN 2'])

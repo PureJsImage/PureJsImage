@@ -16,7 +16,7 @@ export interface TableNameOptions
   readonly names?: readonly string[]
   /** Show up to this many groups per phrase instead of a short answer. */
   readonly maxNames?: number
-  /** Read every file and page instead of a spread of 30 files and 20 pages each. */
+  /** Without names a spread of 30 files and 20 pages each is read. Set true to read all. */
   readonly all?: boolean
 }
 
@@ -37,6 +37,7 @@ async function read(
   source: Source,
   options: TableNameOptions,
   include: ReturnType<typeof pagesFor> | undefined,
+  isSample: boolean,
 ) {
   const file = await openFile(source.open(), options)
   if (!file.pdf) throw invalidInput(noPdf)
@@ -48,7 +49,7 @@ async function read(
       options.signal,
       undefined,
       include,
-      options.all ? undefined : spread(paper.count, 20).map((i) => i + 1),
+      isSample ? spread(paper.count, 20).map((i) => i + 1) : undefined,
     )
   } finally {
     paper.close()
@@ -153,14 +154,16 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
   let warnings = 0
   let unread = 0
   let firstNote: { file: string; note: string } | undefined
-  const indices = spread(files.length, options.all ? files.length : 30)
+  // A search has to read everything, or "no match" would be about the sample only.
+  const isSample = !names.length && !options.all
+  const indices = spread(files.length, isSample ? 30 : files.length)
   for (const i of indices) {
     const source = files[i]
     if (!source) continue
     throwIfAborted(options.signal)
     let answer: TablesAnswer
     try {
-      answer = await read(source, options, include)
+      answer = await read(source, options, include, isSample)
     } catch (error) {
       throwIfAborted(options.signal)
       failed.push({
@@ -206,7 +209,7 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
   return {
     files: indices.length,
     totalFiles: files.length,
-    ...(options.all ? {} : { pagesPerFile: 20 }),
+    ...(isSample ? { pagesPerFile: 20 } : {}),
     skipped,
     ...(failed.length ? { failed: failed.length, problems: failed.slice(0, 3) } : {}),
     ...(warnings
@@ -221,7 +224,9 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
     rule: 'All words in any order, including plurals and short forms such as Pwr for power. Numbered names vary by number.',
     review:
       'Check each question. Names can mean different things. Ranges include all crossings and doubts.',
-    more: 'Use --all for every page and file, --max-names 100 for more groups.',
+    more: isSample
+      ? 'Use --all for every page and file, --max-names 100 for more groups.'
+      : 'Use --max-names 100 for more groups.',
     results,
     draft: draftOf(results),
   }

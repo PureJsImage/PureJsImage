@@ -36,15 +36,16 @@ npx purejsimage tables reports --names "output power" --names "limit" --output p
 npx purejsimage evidence reports --job power.json --output result
 ```
 
-The first command samples up to 30 PDFs and 20 pages per file, spread from first to last. Add `--all` to read every page.
+The first command reads the tables of all files that have the words, and prints the names with their units, numbers and an example.
 Check the questions first. A limit can be for temperature or power. Ranges include other columns and doubtful cells.
-A `?` marks a doubt or a missing unit. Choose a new job file. The command refuses to replace one.
+A `?` marks a doubt. Choose a new job file. The command refuses to replace one.
 
-All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names.
+All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names. It
+reads up to 30 files and 20 pages of each, spread from first to last. Add `--all` to read every page.
 Use `--max-names 40` for more groups or `--json` for full names, missing files and the draft. A phrase with no match has no question.
 The job uses one example of numbered names like `Channel 1`. Each list of 20 questions starts a new value.
 
-Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'], all: true }`.
+Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'] }`.
 
 ## Write a job
 

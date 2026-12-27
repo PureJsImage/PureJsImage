@@ -20,25 +20,26 @@ const label = (name?: string | readonly string[]) =>
 function line(group: Group) {
   const { files, row, heading, example, doubts, why, ranges, spellings } = group
   const units = ranges?.map(({ unit, min, max }) => {
-    const range = min === undefined ? '' : min === max ? String(min) : `${min}..${max}`
-    return `${range} ${unit || '?'}`.trim()
+    const range = min === undefined ? '' : min === max ? String(min) : `${min} to ${max}`
+    return `${range} ${unit}`.trim()
   })
-  return [
-    `${files}|${label(row)}|${label(heading)}`,
-    units?.join(', ') ?? '-',
-    group.moreUnits && `+${group.moreUnits} units`,
-    doubts && `?${doubts}`,
-    group.numbered && 'numbered',
+  const asks = (group.alternatives?.length ?? 0) + (group.moreAlternatives ?? 0)
+  const more = [
+    group.numbered && 'names with other numbers count too',
     why !== 'common' && why !== 'same words' && short(why),
-    spellings?.map(({ name, files }) => `${short(name, 32)} ×${files}`).join(', '),
-    group.moreSpellings && `+${group.moreSpellings} spellings`,
-    group.alternatives &&
-      `+${group.alternatives.length} ${group.alternatives.length === 1 ? 'ask' : 'asks'}`,
-    group.moreAlternatives && `${group.moreAlternatives} asks omitted`,
-    `${short(example.file)} p${example.page} ${short(example.text, 16) || '(empty)'}${example.sure ? '' : ' ?'}`,
-  ]
-    .filter(Boolean)
-    .join('|')
+    spellings?.map(({ name, files }) => `${short(name, 32)} in ${files}`).join(', '),
+    group.moreSpellings && `${group.moreSpellings} more spellings`,
+    asks && `${asks + 1} questions in the job`,
+    doubts && `${doubts} not sure`,
+  ].filter(Boolean)
+  return [
+    files,
+    label(row),
+    label(heading),
+    `${units?.join(', ') || '-'}${group.moreUnits ? `, ${group.moreUnits} more units` : ''}`,
+    `${short(example.file)} p. ${example.page}: ${short(example.text, 24) || '(empty)'}${example.sure ? '' : ' ?'}`,
+    ...(more.length ? [more.join('; ')] : []),
+  ].join(' | ')
 }
 
 export function namesText(result: TableNames, inputs: readonly string[], output?: string) {
@@ -47,15 +48,16 @@ export function namesText(result: TableNames, inputs: readonly string[], output?
     pagesPerFile
       ? `Sample of ${files}/${totalFiles} PDFs, up to ${pagesPerFile} pages each. Use --all for every file and page.`
       : `All ${files} PDFs, all pages.`,
-    'Files|Row|Heading|Range (all)|?Doubts|Example',
+    'files | row | heading | numbers | example (? is not sure) | more',
   ]
   for (const { phrase, groups, missing, omitted } of result.results) {
-    if (phrase) lines.push(short(phrase, 80))
+    if (phrase) lines.push(`"${short(phrase, 80)}"`)
     for (const group of groups) lines.push(line(group))
     const paths = missing.files.map((name) => short(name)).join(', ')
     const count = missing.count === 1 ? '1 file' : `${missing.count} files`
+    const others = missing.count > missing.files.length ? ' and others' : ''
     lines.push(
-      `No match in ${count}${paths ? ` (${paths})` : ''}.${omitted ? ` ${omitted} more groups.` : ''}`,
+      `${phrase ? 'No match' : 'No names'} in ${count}${paths ? `: ${paths}${others}` : ''}.${omitted ? ` ${omitted} more ${omitted === 1 ? 'group' : 'groups'}.` : ''}`,
     )
   }
   if (failed || skipped || filesWithNotes || namesTooLong)
@@ -63,7 +65,7 @@ export function namesText(result: TableNames, inputs: readonly string[], output?
       [
         failed && `${failed} failed`,
         skipped && `${skipped} skipped`,
-        filesWithNotes && `${filesWithNotes} with notes`,
+        filesWithNotes && `${filesWithNotes} with notes, such as pages without words`,
         namesTooLong && `${namesTooLong} names too long`,
       ]
         .filter(Boolean)
@@ -74,14 +76,14 @@ export function namesText(result: TableNames, inputs: readonly string[], output?
     lines.push(
       output
         ? `Check the job before running it.${more ? ` More groups with${more}.` : ''}`
-        : `Check --json${more}.`,
+        : `Add --output JOB.json to save these questions as a job${more ? `, and${more} for more groups` : ''}. --json gives the full names.`,
     )
     if (output) {
       const paths = inputs.map((path) => quoted(fileArgument(path))).join(' ')
       lines.push(
         `purejsimage evidence ${paths} --job ${quoted(fileArgument(output))} --output RESULT`,
       )
-    } else lines.push('Save --output JOB.json.')
+    }
   } else lines.push('No job to write. Try fewer words or use --names alone.')
   return escaped(lines.map((text) => text.replace(/\p{Cc}/gu, '�')).join('\n'))
 }
