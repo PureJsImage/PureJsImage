@@ -1,0 +1,28 @@
+tests/scientific-spectral-layouts.test.ts
+  s_ec681ad54a0593::t_198ef92695d8f8 199-202
+  s_ec681ad54a0593::t_40819913416383 190-198,203-211
+src/scientific/scalar-strips.ts
+  s_ec681ad54a0593::t_40819913416383 31-53,60-61,70-73
+tests/scientific-spectral-windows.test.ts
+  s_ec681ad54a0593::t_40819913416383 358
+src/scientific/spectral-windows.ts
+  s_ec681ad54a0593::t_40819913416383 19,21,181,256,306-315,320-321,330,332,334,371,402,470-471,528,571,606,608,681,684
+  s_ec681ad54a0593::t_198ef92695d8f8 316-319
+  s_ec681ad54a0593::t_035990833c3c6e 345-348,386,418-421,423,435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b419b0a28ac7ededcd16ebcd315fde837aca0f3e",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
