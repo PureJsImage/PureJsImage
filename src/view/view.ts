@@ -635,6 +635,7 @@ async function show(
   }
 
   const pixelSize = pixelSizeOf(result)
+  const warnings = () => [...new Set(levels.flatMap(({ step }) => foundOnceRead(step)))]
   const { width, height } = result.image
   const notes = [
     ...new Set(levels.flatMap(({ step }) => step.notes)),
@@ -654,10 +655,10 @@ async function show(
     ...(pixelSize ? { pixelSize } : {}),
     levels: Object.freeze(levels.map(({ facts }) => facts)),
     get warnings() {
-      return [...new Set(levels.flatMap(({ step }) => foundOnceRead(step)))]
+      return warnings()
     },
     get notes() {
-      return Object.freeze([...notes, ...this.warnings])
+      return Object.freeze([...notes, ...warnings()])
     },
     async tile(at: TileRequest) {
       const made = draw(at)
