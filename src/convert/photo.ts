@@ -310,7 +310,7 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
     unchanged: false,
     recipe,
     ...(plan.animated ? {} : { program: toProgram(recipe, plan.file) }),
-    exact: !size.resize,
+    exact: !size.resize && !written.seen?.damage,
     changes,
     report: [
       outputLine(encoding, size, length, undefined, plan.animated ? plan.frames : undefined),

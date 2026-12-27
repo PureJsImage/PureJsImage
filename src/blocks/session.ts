@@ -57,7 +57,7 @@ export interface Answer {
   readonly value: Table | PixelsResult | ModelNumbers | WrittenFile | Picture | LookPicture
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
-  /** False when a smaller level was read, or when `resize` made the image smaller. */
+  /** False when a smaller level was read, `resize` made the image smaller, or the file lost data. */
   readonly exact: boolean
   /** What was decided for the caller, as plain sentences. */
   readonly notes: readonly string[]
@@ -262,7 +262,15 @@ export function answerOf(
       ...(again ? [readAgain] : []),
     ],
   })
-  return { value, steps: used, exact: isExact(step), notes: step.notes, report, changes, found }
+  return {
+    value,
+    steps: used,
+    exact: isExact(step) && !found.length,
+    notes: step.notes,
+    report,
+    changes,
+    found,
+  }
 }
 
 /**

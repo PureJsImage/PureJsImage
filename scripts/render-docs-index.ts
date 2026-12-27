@@ -138,7 +138,7 @@ From \`purejsimage\`, for a model that looks at pictures. See [view.md](view.md)
 From \`purejsimage\`. See [compare](compare.md), [copies](find-copies.md), [locate](locate.md).
 
 - To [draw PDF pages](pdf-pages.md), import \`openPdfPages\` from \`purejsimage/pdf-pages\`. Pass \`await paper.draw(3)\` to convert or openView. Read word boxes with \`await paper.text(3)\`. Check notes.
-- cite(file, find near region point measure maxTokens): Find a value in a PDF, or cite a measured number. Gives its row and headings as a small picture and a [citation](cite.md) in JSON. openCitation(citation, file) checks the place again. From \`purejsimage/cite\`.
+- cite(file, find near region point measure maxTokens): Find a value in a PDF, or cite a measured number. Gives its row and headings as a small picture and a [citation](cite.md) in JSON. openCitation(citation, { file }) checks the place again. From \`purejsimage/cite\`.
 - collectFolder(folder, output, job): Ask many files the same questions and write a table with a picture and a citation for each value. See [evidence](evidence.md). \`collect(files, job)\` works without a disk. From \`purejsimage/collect\`.
 - locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
 - findCopies(folder or files, of index ${options<CopyOptions>('sheet', 'maxChecks', 'maxEntriesPerFile', 'onProgress', 'signal')}): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With \`of\`, every place of one picture. Nothing found counts only when truncated and failed are empty and unchecked is 0.

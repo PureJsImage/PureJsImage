@@ -43,8 +43,7 @@ uses the file once. The host removes it from the map before starting work.
 ## Make one file for the isolate
 
 With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
-module. The [website](https://purejsimage.com/guides/isolates/#build) has one command for each
-of the five jobs. Each replaces `image.js`.
+module. The [five commands](https://purejsimage.com/guides/isolates/#build) each replace `image.js`.
 
 ```sh
 npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
@@ -74,10 +73,8 @@ storage. There is no install step inside the isolate.
 exports, ESM and no code splitting. It checks for imports left after bundling. To use a checkout,
 run `npm run build` at the repository root first and add `--checkout` after the output path.
 
-The thumbnail, page, cite and plane modules export `run(file)` and the functions used to write it. The command module exports
-`runCommand`. Supply `stat`, `read`, `list` and `write` over a private map of files. We ran
-`inspect`, `text` and `view` on the sample PDF with both builds. Keep the generated files in
-the application that loads the agent. The npm package needs no extra copy.
+Use `run(file)` for thumbnail, page, cite and plane. For `runCommand`, supply `stat`, `read`,
+`list` and `write` over a private map of files.
 
 ## What the agent can reach
 
@@ -110,15 +107,16 @@ These changes need a version after 0.31.0. Start with the browser bundle. Give i
 made in its own context. The table lists the extra globals needed for the exact inputs below.
 A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
 
-| Job | Globals beyond ECMAScript | What uses them in `src/` |
-| --- | --- | --- |
-| thumbnail | None | `source.ts` accepts bytes even when the host has no Blob. |
-| page | TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone | `convert/metadata.ts` loads a Latin-1 decoder. `browser-runtime.ts` compresses PNG rows. `engine/engine.ts` can stop shared work. `scientific/dataset.ts` checks the signal. `blocks/chain.ts` copies the conversion steps. |
-| cite | TextDecoder, CompressionStream | `cite/host.ts` looks for the PDF header. `browser-runtime.ts` writes the PNG. |
-| plane | Blob, DecompressionStream | `stream-inflate.ts` reads a compressed TIFF strip as a stream and expands it within a byte limit. |
-| command | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream | `command/index.ts` sets up cancellation. `inspect/inspect.ts` reads the header. `analysis/canonical-json.ts` counts UTF-8 bytes. `view` needs compression for PNG. We tested `inspect`, `text` and `view`. |
+| Job | Globals beyond ECMAScript |
+| --- | --- |
+| thumbnail | None |
+| page | TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone |
+| cite | TextDecoder, CompressionStream |
+| plane | Blob, DecompressionStream |
+| command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream |
 
-With a built checkout, run `npm run module -- cite image.js --checkout` in the example folder.
+In the example folder, run `npm run module -- cite image.js` with the installed package.
+With a built checkout, use `npm run module -- cite image.js --checkout`.
 Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
 
 ```js
@@ -138,6 +136,23 @@ console.log(answer.found, answer.reason)
 Run `node --experimental-vm-modules check.mjs` with Node.js 26. Look for `yes` and 23.4.
 Use this test only with trusted code. A Node.js VM context
 lets you check for missing globals. It does not keep hostile code away from the host.
+
+For a JPEG, run `npm run module -- thumbnail image.js` with a version after 0.31.0.
+Save this as `thumb.mjs` and run `node --experimental-vm-modules thumb.mjs`.
+Check that `thumb.jpg` is 800 pixels wide. The job enlarges small photos.
+
+```js
+import { createContext, runInContext, SourceTextModule } from 'node:vm'
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const context = createContext()
+const image = new SourceTextModule(readFileSync('image.js', 'utf8'), { context })
+await image.link(() => { throw Error('Bundle every import') })
+await image.evaluate()
+const file = runInContext('Uint8Array', context).from(readFileSync('photo.jpg'))
+const { pictures } = await image.namespace.run(file)
+writeFileSync('thumb.jpg', pictures[0])
+```
 
 If a job reports `UNSUPPORTED_OPERATION`, supply the named API or keep the job in the host.
 For commands check the exit code and read `stderr` too. None of the jobs needs a timer,

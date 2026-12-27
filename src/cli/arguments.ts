@@ -175,7 +175,7 @@ export function onceEach(
   const seen = new Set<string>()
   for (const { kind, name = '' } of tokens) {
     if (kind !== 'option' || lists.includes(name)) continue
-    if (seen.has(name)) throw invalidInput(`Duplicate --${name}`)
+    if (seen.has(name)) throw invalidInput(`Duplicate --${name}. Keep only one.`)
     seen.add(name)
   }
   return seen

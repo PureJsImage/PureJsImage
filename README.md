@@ -82,7 +82,7 @@ console.log(photo.report)
 | Draw PDF pages and read words | [`openPdfPages`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [PDF](https://purejsimage.com/pdf/) |
 | Check an answer against its page in a PDF | [`cite`](docs/cite.md) | [Check a citation](https://purejsimage.com/cite/) |
 | Find copies or crops | [`findCopies`](docs/find-copies.md) · [`locate`](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
-| Compare two pictures | [`.compare()`](docs/locate.md#compare-after-alignment) | [What changed](https://purejsimage.com/compare/) |
+| Compare pictures, folders or PDFs | [Compare](docs/compare.md) | [What changed](https://purejsimage.com/compare/) |
 | Show a picture to a model | [`openView`](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |
 | Count and measure objects | [Blocks](docs/blocks.md) | [Playground](https://purejsimage.com/playground/) |
 | Crop, draw or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
@@ -94,10 +94,10 @@ console.log(photo.report)
 `inspect`, `convert`, blocks and `AGENTS.md` need version 0.29.0 or newer. These need version 0.30.0 or newer:
 
 - `findCopies`, `locate` and `openImage(after).compare({ with: before, align: 'auto' })`
-- `openView`, or `npx purejsimage view` in a shell
+- `openView`, or `npx purejsimage view photo.jpg`
 - `openPdfPages` from `purejsimage/pdf-pages`, for whole PDF pages and their words
 
-`cite` from `purejsimage/cite` needs version 0.31.0 or newer.
+`cite` from `purejsimage/cite` needs 0.31.0 or newer. Comparing folders or PDFs needs a version after 0.31.0.
 
 [Every option in one page](docs/index.md)
 
@@ -120,7 +120,7 @@ Make an upright WebP copy of each photo in photos/, at most 1024 pixels wide and
 Keep the originals. List the new sizes and every photo that failed.
 ```
 
-The [skills](https://purejsimage.com/docs/agents/#skill) are optional and a separate install. There are three: for photos and scientific files, for finding and comparing pictures, and for PDF files:
+Optional [skills](https://purejsimage.com/docs/agents/#skill) cover photos, scientific files, image comparisons and PDFs:
 
 ```sh
 npx skills add PureJsImage/skills

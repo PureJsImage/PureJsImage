@@ -57,7 +57,12 @@ export async function readBounded(path: string, limit: number, options: AbortOpt
 }
 
 export async function readJobJson(path: string, options: AbortOptions) {
-  return parseMeasurementJson(await readBounded(path, maxJobBytes, options))
+  const bytes = await readBounded(path, maxJobBytes, options)
+  try {
+    return parseMeasurementJson(bytes)
+  } catch {
+    throw invalidInput('Use UTF-8 JSON with double quotes and no trailing commas.')
+  }
 }
 
 export async function readMeasurementDirectory(
@@ -65,19 +70,26 @@ export async function readMeasurementDirectory(
   options: AbortOptions = {},
 ): Promise<MeasurementFiles> {
   throwIfAborted(options.signal)
-  const directory = await lstat(path, { bigint: true })
-  if (!directory.isDirectory()) throw invalidInput('Expected a measurement directory')
+  const hint = 'Choose the measurement folder that contains complete.json.'
+  const directory = await lstat(path, { bigint: true }).catch((error: unknown) => {
+    if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) throw invalidInput(hint)
+    throw error
+  })
+  if (!directory.isDirectory()) throw invalidInput(hint)
   const names = new Set<string>()
   for await (const entry of await opendir(path)) {
     throwIfAborted(options.signal)
     if (!entry.isFile() || !bundleNames.includes(entry.name) || names.has(entry.name))
-      throw invalidInput('Unexpected measurement directory entry')
+      throw invalidInput(
+        `Unexpected entry ${JSON.stringify(entry.name.slice(0, 80))}. Choose the folder as it was written.`,
+      )
     names.add(entry.name)
   }
   const files = new Map<string, Uint8Array>()
   for (const name of [...bundleNames].reverse()) {
     if (optionalPayloads.includes(name) && !names.has(name)) continue
-    if (!names.has(name)) throw invalidInput(`Incomplete measurement. Missing ${name}`)
+    if (!names.has(name))
+      throw invalidInput(`Missing ${name}. Choose a complete measurement folder.`)
     files.set(name, await readBounded(join(path, name), fileLimit(name), options))
   }
   if (!sameFile(directory, await lstat(path, { bigint: true })))

@@ -74,7 +74,7 @@ export function cliMessage(message: string) {
   return message
     .replaceAll('"contactSheet.axis"', '--axis')
     .replaceAll('"point.reference"', '--like')
-    .replaceAll('"tolerantDecoding" to "partial"', '--tolerant-decoding to partial')
+    .replaceAll('Set "tolerantDecoding" to "partial"', 'Add --tolerant-decoding partial')
     .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
     .replace(/"(page|dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
 }

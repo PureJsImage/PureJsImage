@@ -256,6 +256,10 @@ it('says what there is when a command, flag or file is not there', async () => {
     ],
     [['veiw', photo], 'Unknown command "veiw". Did you mean view?'],
     [['identify', photo], 'Commands: inspect, view, text, cite, convert.'],
+    [
+      ['view', photo, '--output', 'a.jpg', '--output', 'b.jpg'],
+      'Duplicate --output. Keep only one.',
+    ],
     [['inspect', photo, '--pge', '1'], 'Unknown flag --pge. Did you mean --page?'],
     [['inspect', photo, page], 'Unexpected'],
     [['view', photo, '--limits', 'a.json'], 'There is no --limits here.'],
@@ -272,6 +276,42 @@ it('says what there is when a command, flag or file is not there', async () => {
   }
 })
 
+it('gives a flag that shows the readable rows of a damaged JPEG', async () => {
+  const photo = await readFile(join(fixtures, 'pdf/ycck-none.jpg'))
+  const { run } = shell([['cut.jpg', photo.subarray(0, photo.length / 2)]])
+  const args = ['convert', 'cut.jpg', 'partial.png']
+  const first = await run(args)
+  expect(first.exitCode).toBe(1)
+  expect(message(first)).toContain('Add --tolerant-decoding partial')
+  const next = await run([...args, '--tolerant-decoding', 'partial'])
+  expect(next.exitCode, next.stderr).toBe(0)
+  expect(JSON.parse(String(next.stdout))).toMatchObject({
+    changes: expect.arrayContaining([expect.objectContaining({ code: 'SOURCE_SHORTENED' })]),
+  })
+})
+
+it('checks the citation written by the first help example', async () => {
+  const pdf = await readFile('docs-astro/public/demo-data/app/pdf/sample.pdf')
+  const { run } = shell([['report.pdf', pdf]])
+  const help = String((await run(['cite', '--help'])).stdout)
+  expect(help).toContain('A search exits 0 even for no or unclear')
+  for (const [value, found] of [
+    ['99.99999', 'no'],
+    ['0.63', 'unclear'],
+  ] as const) {
+    const answer = await run(['cite', 'report.pdf', '--find', value])
+    expect(answer.exitCode, answer.stderr).toBe(0)
+    expect(JSON.parse(String(answer.stdout))).toMatchObject({ found })
+  }
+  const examples = help.split('\n').filter((line) => line.startsWith('Example: purejsimage cite '))
+  const invoke = (line = '') => run(line.split(' ').slice(2))
+  const first = await invoke(examples[0])
+  expect(first.exitCode, first.stderr).toBe(0)
+  const again = await invoke(examples.at(-1))
+  expect(again.exitCode, again.stderr).toBe(0)
+  expect(JSON.parse(String(again.stdout))).toMatchObject({ same: 'yes' })
+})
+
 it('lists the flags that a command takes, in a few lines', async () => {
   const { run } = shell()
   const list = String((await run(['--help'])).stdout)
@@ -279,6 +319,7 @@ it('lists the flags that a command takes, in a few lines', async () => {
   for (const name of commandNames) {
     expect(list).toContain(`${name} `)
     const help = String((await run([name, '--help'])).stdout)
+    if (name === 'convert') expect(help).toContain('--tolerant-decoding partial')
     expect(help.length, name).toBeLessThan(1800)
     expect(help).not.toMatch(/URL|--fonts|--limits|--words|--hidden/u)
     const flags = new Set(Array.from(help.matchAll(/--[a-z][a-z0-9-]*/gu), String))

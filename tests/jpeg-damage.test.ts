@@ -220,6 +220,11 @@ it('tells the reports of blocks and convert, and keeps the choice in the recipe'
   expect((await image.pixels()).report).toContain('of 64 rows could be read')
   expect((await image.look()).report).toContain('of 64 rows could be read')
 
+  // The size is the same, but rows are missing.
+  expect((await image.pixels()).exact).toBe(false)
+  expect((await convert(half, { format: 'png', ...select })).exact).toBe(false)
+  expect((await convert(whole, { format: 'png', ...select })).exact).toBe(true)
+
   const made = await convert(half, { format: 'png', width: 24, ...select })
   expect(made.changes.find(({ code }) => code === 'SOURCE_SHORTENED')?.message).toMatch(
     /^The JPEG file is damaged\. The first \d+ of 64 rows/u,

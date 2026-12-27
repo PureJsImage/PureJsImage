@@ -81,7 +81,7 @@ export interface Change {
 export interface ResultFacts {
   /** With every automatic value replaced by the value that was used. */
   readonly program: Program
-  /** False when a smaller level or a resized image was measured. */
+  /** False when a smaller level or a resized image was measured, or when the file lost data. */
   readonly exact: boolean
   /** Plain text for a person or an agent. */
   readonly report: string

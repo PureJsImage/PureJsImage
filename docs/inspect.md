@@ -1,8 +1,7 @@
 # Find out what a file is and read its values
 
-`inspect` names the format and size of any supported image or scientific file. `preview` makes a
-picture of it. `readPoint` and `extract` return original values. The file is never changed or
-uploaded.
+`inspect` gives the format and size. `preview` makes a picture. `readPoint` and `extract` give
+original values. Nothing is uploaded.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -26,7 +25,7 @@ await writeFile('heights.npy', npy)
 The sample is a [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)
 in metres.
 
-A photo has its size in `image`:
+Save [the photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`. Its size is in `image`:
 
 ```js
 import { inspect } from 'purejsimage'
@@ -69,7 +68,8 @@ If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `sta
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 | `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
-An `open` status covers the header only. Damaged pixel data shows up when it is read.
+`open` checks only the header. With a version after 0.31.0, `can` lists commands in a shell
+and options, programs or requests in code. A `reason` explains why a step is unavailable.
 
 The report leaves out the names of channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
@@ -103,7 +103,7 @@ Every later call works on one plane of one dataset.
 | `axes` | The two axes to show, such as `['x', 'z']` |
 | `level` | A smaller stored copy of a large image. 0 is full size. |
 | `reader` | A reader id, when the choice must not be automatic |
-| `tolerantDecoding` | `'partial'` shows the readable rows of a damaged JPEG |
+| `tolerantDecoding` | `'partial'` tries a damaged JPEG. Check `preview` notes |
 
 A file with a choice that has no safe default throws an `InspectionError`. The message lists the
 valid values.
@@ -197,8 +197,7 @@ for (const { primary, format } of entries) console.log(primary, format)
 
 ## Command line
 
-Each command prints one JSON object. Exit code 0 means success and code 1 failure. With code 2,
-check `status` and `message` for a choice, a missing companion or a problem with the file.
+Exit 0 gives JSON. Exit 1 gives an error on stderr. For 2, read `status` and `message`.
 
 ```sh
 npx purejsimage inspect hela-z.gsf
@@ -212,7 +211,7 @@ npx purejsimage extract raman.wdf --at shift=2 --point 1,1
 
 ## In a browser
 
-The same import works in a browser bundle.
+Bundle this for a page with `<input type="file">` and `<img>`.
 
 ```js
 import { inspect, preview } from 'purejsimage/inspect'
@@ -229,7 +228,7 @@ picker.onchange = async () => {
 
 ## Limits
 
-`limits` in the options lowers or raises what one call may use. A service that takes uploads can set
+Set `limits` per call. For uploads try
 `{ maxPixels: 12_000_000, maxInputBytes: 16_777_216 }`. The error or `message` names the limit that
 was reached.
 

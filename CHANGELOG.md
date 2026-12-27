@@ -83,6 +83,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- The command line explains how to fix repeated flags and trailing commas in JSON files.
+  `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
+- `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.
 - Views and citations report damaged JPEG rows even after zooming. Citations mark the evidence as unclear.
 - NetCDF and Zarr readers check missing samples and coordinates before scaling. Repeated NetCDF dimensions
   keep distinct names. HDF5, MATLAB 7.3 and Zarr list arrays they skip and say why.
