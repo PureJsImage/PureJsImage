@@ -298,6 +298,43 @@ npx purejsimage evidence result/ --check
 Done when: the three requests at the top work from start to end, and a run over 1,000 files stays under a fixed memory
 limit that is written down before it is built.
 
+Written down on 26 December 2026, before the run over many files was built:
+
+- **Memory limit: 512 MB** of memory in use by the whole process at its peak (peak RSS), for a run over 1,000 real files. The second half of the
+  files may not raise the peak of the first half by more than 10%. One question about one file, each file in a process of its own,
+  took 78 to 423 MB for 30 mixed files, with 152 MB in the middle. Node.js alone takes 72 MB of that. The largest ones are scanned books of 9
+  to 23 MB and maps.
+- **Time.** Three questions about one file, one after another, took 2.7 times as long as the first one alone, because each call reads the
+  words of all pages again. A run opens a file once and keeps its words.
+- **The import** is `purejsimage/collect`. `purejsimage/evidence` exists already and gives reports about how the library ran.
+
+A job is JSON. It has a name for each value that a person wants, and the question for it:
+
+```json
+{
+  "values": {
+    "power": {
+      "ask": [
+        { "row": "Power at full load", "heading": "Measured" },
+        { "row": "Full load", "heading": "Reading" }
+      ],
+      "unit": "W",
+      "max": "limit"
+    },
+    "limit": { "row": "Power at full load", "heading": "Limit", "unit": "W" },
+    "gain": { "find": "3.5 dBi", "near": "antenna gain" }
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `row`, `heading`, `find`, `near`, `page`, `region`, `point`, `measure`, `object`, `column`, and the choice of a picture | The question, with the words of `cite` |
+| `ask` | Several questions in place of one, for reports of several laboratories. The first one that finds something counts |
+| `each` | `"row"`: one line for each row below `heading`. `"object"`: one line for each object in the table of the program in `measure` |
+| `unit` | The unit of the value in the table. SI prefixes are converted exactly |
+| `min`, `max` | A number in this unit, or the name of another value |
+
 ### 2.6 Words of scanned pages
 
 94 of 534 pages have no stored words. We do not write text recognition, and the core has no dependencies.
