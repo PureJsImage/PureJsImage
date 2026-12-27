@@ -1,6 +1,6 @@
 import { delimiter } from 'node:path'
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { Look, type LookOptions } from '../shared/look.ts'
+import { Look, type LookOptions, type ScanOptions } from '../shared/look.ts'
 import { fileBelow, nodeLibrary } from '../shared/look-folder.ts'
 import { lookTool } from '../shared/look-request.ts'
 
@@ -19,7 +19,7 @@ function modelOptions({ model }: Pick<ExtensionContext, 'model'>): LookOptions {
 }
 
 /** Register `purejsimage_look`, a tool that shows pictures from image files and PDFs to the model. */
-export default function purejsimage(pi: ExtensionAPI) {
+export default function purejsimage(pi: ExtensionAPI, options: ScanOptions = {}) {
   pi.registerFlag(folderFlag, {
     type: 'string',
     description: `More folders that ${lookTool.name} may open, separated by "${delimiter}"`,
@@ -45,7 +45,11 @@ export default function purejsimage(pi: ExtensionAPI) {
     annotations: { readOnlyHint: true },
     async execute(_id, params, signal, _update, context) {
       folder = context.cwd
-      const { text, picture, failed } = await look.look(params, modelOptions(context), signal)
+      const { text, picture, failed } = await look.look(
+        params,
+        { ...options, ...modelOptions(context) },
+        signal,
+      )
       return {
         content: [
           { type: 'text', text },

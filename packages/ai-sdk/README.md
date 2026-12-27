@@ -130,6 +130,11 @@ the answer, which includes the lines that `find` found.
 | `pictures` | `true` | `false` returns text only |
 | `keepOpen` | 0 | Milliseconds to keep the last image open. A zoom is then quicker, and the memory stays in use |
 
+For scanned PDFs, pass `words: readScan` to `imageTools` with either `files` or `folder`.
+Only your app chooses the [reader](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md)
+that `find` uses. Add `hiddenWords: 'replace'` to read pages with invisible text again.
+These options need a version of PureJsImage after 0.31.0.
+
 `abortSignal` of `generateText` and `streamText` stops a call. With AI SDK 7.0.0 the tool stops too, but
 `generateText` then returns and does not throw. 7.1.20 throws.
 
