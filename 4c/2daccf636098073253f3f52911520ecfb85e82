@@ -1,0 +1,19 @@
+tests/collect-over-pages.test.ts
+  s_c39c3beea4f7de::t_98aeed1dcf8218 19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c2daccf636098073253f3f52911520ecfb85e82",
+  "prompts": {},
+  "sessions": {
+    "s_c39c3beea4f7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8bc-a49c-75a2-a45f-38b42a12b38d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
