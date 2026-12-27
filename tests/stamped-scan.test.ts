@@ -88,9 +88,10 @@ describe('a scan with one stored line', () => {
     })
     expect(await readTables(scan)).toMatchObject({ tables: [], pagesNotRead: [1] })
     const job = { values: { result: { ask: [{ find: 'FAIL' }] } } }
-    const lines = []
-    for await (const file of collect([{ name: 'a.pdf', input: scan }], job)) lines.push(file)
-    expect(JSON.stringify(lines)).toContain('"state":"unclear"')
+    for await (const { lines } of collect([{ name: 'a.pdf', input: scan }], job)) {
+      expect(lines).toMatchObject([{ state: 'unclear' }])
+      expect(lines[0]?.notes[0]).toMatch(/words that are not stored\. Look at the picture\.$/u)
+    }
     // A stored word is still found.
     expect(await cite(scan, { find: '23-0114' })).toMatchObject({ found: 'yes' })
   })

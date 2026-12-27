@@ -24,7 +24,9 @@ use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`. [`inspect
 - One PDF gives its first 20 pages and the command for the rest. `--pages all`, `2-9` or `3,5` chooses. A folder
   gives all pages.
 - Look at the picture before you use a word in `~~crossed out~~`, `[hidden words]` or `[? unsure]`. A value without
-  a mark can still be an old one.
+  a mark can still be an old one. When a page itself prints such signs, a backslash stands before them.
+- `[x]` is a chosen check box and `[ ]` an empty one. In `lines` they are `☒` and `☐`. A note says when a box was not
+  read. `[no text]` in a form is a place without words. It can hold a signature.
 - `--json` prints one line per page with `lines`, `notes` and `doubts`. A doubt names its `line` and `word`, counted
   from zero. A file that fails has an `error`, and the exit code is 2.
 - `--words tesseract` reads photos and scans too, when Tesseract is installed.
@@ -84,8 +86,8 @@ fonts that were replaced, letters without a known character and parts that were 
   row and column, also for merged cells. An empty cell has no word here. Compare the sign and the decimal point with the
   drawing.
 - **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
-  `hiddenText: true` for such a page. If `lines` is empty, check the notes. A photo can still have a caption. To
-  read the picture, pass a function in `words`, or use `--words tesseract`.
+  `hiddenText: true` for such a page. A note says when the picture has more words than
+  the stored ones, such as a scan with a stamp. To read it, pass a function in `words`, or use `--words tesseract`.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows both.
 - **Formulas:** a raised or lowered letter can join the word beside it. Look at the drawing.
 - **Forms:** values of fields count as words. A note says when a value and its saved picture differ.

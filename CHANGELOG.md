@@ -7,6 +7,8 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - [Read text from folders and page ranges](docs/pdf-pages.md) with `text` or `readText`. Read up to 20 pages of one PDF or use `--pages all`. The summary names pages without words. Save every note with `--json`. Use `--words tesseract` for pictures and scans. It also reads the caption strip of microscope pictures.
+- `text` says which check boxes of a PDF are chosen, and keeps each name of a form beside its value. `cite` and `evidence` add a note when the box before a word is empty.
+- A scan with a few stored words, such as a stamp, no longer counts as read. The reply says that its picture has more words, and `--words tesseract` reads them.
 - [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
 - [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`.
 - PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.

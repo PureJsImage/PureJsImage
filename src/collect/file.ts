@@ -232,7 +232,9 @@ async function lineOf(
   const named = item === undefined ? {} : { item }
   if (found === 'no' || !first) {
     const state = found === 'no' ? await absent(opened) : 'unclear'
-    return { ...named, state, notes: [reason], citations: [] }
+    // A job cannot take a reader for scans.
+    const note = reason.replaceAll(', or set "words" to read it.', '.')
+    return { ...named, state, notes: [note], citations: [] }
   }
   const { page } = first.picture
   const [text, row, heading] = [
