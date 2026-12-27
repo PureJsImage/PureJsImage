@@ -3,7 +3,7 @@ import type { Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import type { ScientificPalette } from '../../scientific/palettes.ts'
-import { shared } from '../shared/align.ts'
+import { shared, withImage } from '../shared/align.ts'
 import { clippedShare } from '../shared/clipped.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { painter, shownChannels } from '../shared/paint.ts'
@@ -19,7 +19,6 @@ import {
   ownImage,
   type Step,
   stepKey,
-  withImage,
 } from '../step.ts'
 
 /** The colors of the image on top. A pixel that is zero in `marks` is not drawn. */

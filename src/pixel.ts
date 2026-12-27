@@ -153,23 +153,6 @@ export const pixelBytesPerPixel = (format: PixelFormat): number => {
   return descriptor.channels * descriptor.bytesPerSample
 }
 
-export const eightBitChannels = (format: PixelFormat, operation: string): number => {
-  if (isByteColorFormat(format)) return pixelBytesPerPixel(format)
-  throw invalidInput(`${operation} does not support ${format} pixels`)
-}
-
-/** The same colors in another pixel format. */
-export const formatColorSemantics = (
-  semantics: PixelColorSemantics | undefined,
-  format: PixelFormat,
-): PixelColorSemantics | undefined =>
-  semantics &&
-  Object.freeze({
-    ...semantics,
-    family: format.startsWith('gray') ? 'gray' : 'rgb',
-    alpha: format.startsWith('rgba') ? 'straight' : 'none',
-  })
-
 export const resumePixelBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
   firstOutputRow: number,

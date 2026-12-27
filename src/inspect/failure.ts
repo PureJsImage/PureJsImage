@@ -1,7 +1,9 @@
 import { ImageError } from '../errors.ts'
 import { requiresOptIn } from '../input-format.ts'
-import { oneLine } from './describe.ts'
 import type { Discovery } from './discover.ts'
+
+/** Text of the file on one line, without marks that change the direction of the text around it. */
+export const oneLine = (text: string) => text.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
 
 // The message of a reader can include arbitrary data. A limit is reported by its known name only.
 function limitMessage(error: ImageError, state: Discovery) {

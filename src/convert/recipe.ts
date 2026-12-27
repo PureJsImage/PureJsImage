@@ -1,7 +1,7 @@
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { type ImageError, invalidInput } from '../errors.ts'
+import { checkedTolerance } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
-import { checkedTolerance } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { holdsPlanes, sampleFormatHint, sampleTypes } from '../programs/planes.ts'
 import type {

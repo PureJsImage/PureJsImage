@@ -1,6 +1,7 @@
 import type { SampleType } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { withImage } from '../shared/align.ts'
 import { Finding } from '../shared/findings.ts'
 import { binEnd, bins, Histogram, histogramOf, opaque, percentile } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
@@ -16,7 +17,6 @@ import {
   type Step,
   stepKey,
   withoutObjects,
-  withImage,
 } from '../step.ts'
 
 /** The new values of the lowest and of the highest sample in every bin of a histogram. */

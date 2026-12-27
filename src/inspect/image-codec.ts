@@ -1,6 +1,5 @@
 import type { ImageCodec } from '../codec.ts'
 import { isTiff } from '../codecs/tiff-signature.ts'
-import { unsupportedOperation } from '../errors.ts'
 import { pdfStart } from '../input-format.ts'
 import type { ScientificOpenContext, ScientificReader } from '../scientific/reader.ts'
 import type { Discovery } from './discover.ts'
@@ -15,24 +14,6 @@ interface Entry {
   matches?: (header: Uint8Array, state: Discovery, explicit: boolean) => boolean
 }
 
-const webpCodec = async () => (await import('../codec-entries/webp.ts')).webpCodec
-
-/** The decoder of WebP tiles loads with the first tile. */
-export const embeddedCodecs: readonly ImageCodec[] = [
-  {
-    format: 'webp',
-    mimeTypes: [],
-    minimumBytes: 0,
-    detect: () => false,
-    metadata: async (...input) => (await webpCodec()).metadata(...input),
-    async createDecoder(...input) {
-      const { createDecoder } = await webpCodec()
-      if (!createDecoder) throw unsupportedOperation('WebP tiles need a decoder')
-      return createDecoder(...input)
-    },
-  },
-]
-
 /** Only facts needed before loading a format. Explicit opt-in codecs have no loader here. */
 const entries: Readonly<Record<string, Entry>> = {
   jpeg: {
@@ -42,7 +23,10 @@ const entries: Readonly<Record<string, Entry>> = {
   },
   tiff: {
     codec: async () =>
-      (await import('../codecs/tiff-input.ts')).createTiffInput({ embeddedCodecs }, true),
+      (await import('../codecs/tiff-input.ts')).createTiffInput(
+        await import('./embedded-codecs.ts'),
+        true,
+      ),
     reader: 'samples',
     worldFile: true,
   },
@@ -61,7 +45,7 @@ const entries: Readonly<Record<string, Entry>> = {
     reader: 'fallback',
   },
   webp: {
-    codec: webpCodec,
+    codec: async () => (await import('../codec-entries/webp.ts')).webpCodec,
     reader: 'fallback',
   },
   gif: { codec: async () => (await import('../codec-entries/gif.ts')).gifCodec },

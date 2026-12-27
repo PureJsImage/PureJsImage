@@ -1,3 +1,4 @@
+import { formatColorSemantics } from './canvas-color.ts'
 import type { ImageCodec, ImageDecoder } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, isConvertiblePixelFormat } from './convert.ts'
@@ -14,7 +15,6 @@ import {
 } from './pipeline.ts'
 import { replacesSourceColor } from './pipeline-color.ts'
 import {
-  formatColorSemantics,
   isByteColorFormat,
   normalizedPixelFormat,
   type PixelFormat,

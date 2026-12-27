@@ -1,7 +1,7 @@
+import { checkedBackground } from '../../canvas-color.ts'
 import { change } from '../../convert/report.ts'
 import type { EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
-import { checkedBackground } from '../../input-keys.ts'
 import type { CropOptions } from '../../pipeline.ts'
 import type { Change } from '../../programs/types.ts'
 import { readWindow, scratch } from '../shared/window.ts'

@@ -2,21 +2,16 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import {
   canvasBackground,
   decodeSrgbSample,
+  eightBitChannels,
   encodeSrgbSample,
+  formatColorSemantics,
   srgb8ToLinear,
 } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
 import { calculateResizeDimensions, scaledDimension } from './pipeline.ts'
-import {
-  eightBitChannels,
-  formatColorSemantics,
-  type PixelBlock,
-  type PixelFormat,
-  pixelBytesPerPixel,
-  pixelStorage,
-} from './pixel.ts'
+import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
 interface AxisCoefficients {

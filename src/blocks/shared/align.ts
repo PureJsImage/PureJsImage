@@ -4,6 +4,13 @@ import { type Context, cut, type Step } from '../step.ts'
 import { hasPosition, samePicture } from './place.ts'
 import { swappedSpace, turned } from './turn.ts'
 
+/** The image that "with" names, as the input of another step. */
+export function withImage({ others }: Context): Step {
+  const other = others?.get('with')
+  if (!other) throw invalidInput('Set "with" to an image.')
+  return other
+}
+
 /** A shift or a size may be off by this part of a pixel. Files round their positions. */
 const slack = 0.01
 

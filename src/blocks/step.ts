@@ -300,13 +300,6 @@ export function given<T>(value: unknown, type: abstract new (...input: never) =>
 }
 
 /** The same text for the same parameters, whatever order they were written in. */
-/** The image that "with" names, as the input of another step. */
-export function withImage({ others }: Context): Step {
-  const other = others?.get('with')
-  if (!other) throw invalidInput('Set "with" to an image.')
-  return other
-}
-
 export const stepKey = ({ image }: Step, { block, others }: Context, values: OperationJsonObject) =>
   [
     `${image.key}/${block}${JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)))}`,

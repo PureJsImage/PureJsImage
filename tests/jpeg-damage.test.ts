@@ -154,6 +154,10 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
     expect(damage?.message).toBe(
       'The JPEG file is damaged. All 64 rows could be read. The color profile was left out.',
     )
+    // The report must not say that this profile was used.
+    const { report } = await openImage(bytes, { tolerantDecoding: 'partial' }).pixels()
+    expect(report).toContain('The color profile was left out.')
+    expect(report).not.toContain('converted')
   })
 
   it('refuses a file without a single readable row', async () => {

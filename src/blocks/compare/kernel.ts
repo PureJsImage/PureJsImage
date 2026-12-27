@@ -1,7 +1,7 @@
 import type { EngineValue } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { shared } from '../shared/align.ts'
+import { shared, withImage } from '../shared/align.ts'
 import { objectsOf } from '../shared/drawn.ts'
 import { Finding } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
@@ -23,7 +23,6 @@ import {
   type Step,
   stepKey,
   withoutObjects,
-  withImage,
 } from '../step.ts'
 import { Table } from '../table.ts'
 import { Alignment, alignment, lessDetail, softened, warped } from './align.ts'

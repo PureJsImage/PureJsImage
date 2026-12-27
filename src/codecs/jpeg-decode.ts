@@ -98,6 +98,12 @@ async function* acceleratedRows(
   yield* resumePixelBlocks(reference, emitted)
 }
 
+const colorsAsStored = ({
+  iccTransform,
+  colorTransform,
+}: Pick<BaselineJpeg, 'iccTransform' | 'colorTransform'>) =>
+  !iccTransform && colorTransform !== 'cmyk' && colorTransform !== 'ycck'
+
 class JpegDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -109,6 +115,7 @@ class JpegDecoder implements ImageDecoder {
     progressive: false,
   })
   readonly storage?: ScientificPlaneStorage
+  readonly colorsAsStored: boolean
   readonly [decodeScales]?: DecodeScales
   readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly #jpeg: BaselineJpeg
@@ -125,6 +132,7 @@ class JpegDecoder implements ImageDecoder {
     this.width = jpeg.width
     this.height = jpeg.height
     this[jpegSubsampling] = subsampling(jpeg.components)
+    this.colorsAsStored = colorsAsStored(jpeg)
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
@@ -204,6 +212,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   readonly pixelFormat = 'rgb8' as const
   readonly capabilities: ImageDecoder['capabilities']
   readonly storage: ScientificPlaneStorage
+  readonly colorsAsStored: boolean
   readonly #jpeg: JpegCoefficientRenderImage
 
   readonly #acceleration: JpegAcceleration | undefined
@@ -222,6 +231,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
     this.#acceleration = acceleration
     this.storage = mcuRows(jpeg)
     this[jpegSubsampling] = subsampling(jpeg.components)
+    this.colorsAsStored = colorsAsStored(jpeg)
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: false,

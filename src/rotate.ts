@@ -1,4 +1,4 @@
-import { canvasBackground } from './canvas-color.ts'
+import { canvasBackground, eightBitChannels } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { type ImageError, truncatedInput } from './errors.ts'
 import { spoolTiles, temporaryStorageError, tileSize, transfer } from './geometry-storage.ts'
@@ -8,7 +8,7 @@ import {
   rotationDimensions,
   rotationPixelFormat,
 } from './pipeline.ts'
-import { eightBitChannels, type PixelBlock, type PixelFormat } from './pixel.ts'
+import type { PixelBlock, PixelFormat } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
 export interface RotationTransform {

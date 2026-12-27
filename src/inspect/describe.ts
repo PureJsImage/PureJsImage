@@ -31,9 +31,6 @@ export function axisKey(axis: ScientificAxisDescriptor, index: number) {
     : `axis-${index}`
 }
 
-/** Text of the file on one line, without marks that change the direction of the text around it. */
-export const oneLine = (text: string) => text.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
-
 export function nativeNumber(value: number) {
   return Number.isFinite(value) ? value : String(value)
 }

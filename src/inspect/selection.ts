@@ -2,8 +2,8 @@ import { sourceFacts } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { rasterSampleBytes } from '../raster.ts'
 import { calculateResizeDimensions } from '../resize-dimensions.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   type NormalizedScientificPlaneReadRequest,

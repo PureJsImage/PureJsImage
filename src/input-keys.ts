@@ -29,7 +29,7 @@ export function checkKeys(value: object, allowed: readonly string[], what = 'fie
       )
 }
 
-export function checkedBackground(value: unknown): `#${string}` {
-  if (typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value)) return `#${value.slice(1)}`
-  throw invalidInput('Set "background" to a color such as "#ffffff".')
+export function checkedTolerance(value: unknown): boolean | 'partial' {
+  if (typeof value === 'boolean' || value === 'partial') return value
+  throw invalidInput('Set "tolerantDecoding" to true, false or "partial".')
 }

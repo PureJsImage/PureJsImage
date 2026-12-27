@@ -1,6 +1,8 @@
 import type { PixelColorSemantics } from './color.ts'
+import { invalidInput } from './errors.ts'
 import type { Background } from './pipeline.ts'
 import { canvasColorSpace } from './pipeline-color.ts'
+import { isByteColorFormat, type PixelFormat, pixelBytesPerPixel } from './pixel.ts'
 
 export const decodeSrgbSample = (encoded: number): number =>
   encoded <= 0.04045 ? encoded / 12.92 : ((encoded + 0.055) / 1.055) ** 2.4
@@ -82,4 +84,26 @@ export function canvasBackground(
     }
   } else if (target === 'display-p3') toP3(rgba, 4, deep)
   return rgba
+}
+
+export const eightBitChannels = (format: PixelFormat, operation: string): number => {
+  if (isByteColorFormat(format)) return pixelBytesPerPixel(format)
+  throw invalidInput(`${operation} does not support ${format} pixels`)
+}
+
+/** The same colors in another pixel format. */
+export const formatColorSemantics = (
+  semantics: PixelColorSemantics | undefined,
+  format: PixelFormat,
+): PixelColorSemantics | undefined =>
+  semantics &&
+  Object.freeze({
+    ...semantics,
+    family: format.startsWith('gray') ? 'gray' : 'rgb',
+    alpha: format.startsWith('rgba') ? 'straight' : 'none',
+  })
+
+export function checkedBackground(value: unknown): `#${string}` {
+  if (typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value)) return `#${value.slice(1)}`
+  throw invalidInput('Set "background" to a color such as "#ffffff".')
 }

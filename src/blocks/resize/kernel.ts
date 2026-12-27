@@ -1,3 +1,4 @@
+import { checkedBackground } from '../../canvas-color.ts'
 import { outputSize } from '../../convert/size.ts'
 import { arrays, is64Bit, part } from '../../engine/tile.ts'
 import type {
@@ -9,7 +10,6 @@ import type {
   Tile,
 } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
-import { checkedBackground } from '../../input-keys.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import type { ResizeOptions } from '../../pipeline.ts'
 import { resizePlan } from '../../resize.ts'

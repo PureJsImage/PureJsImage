@@ -1,9 +1,9 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
-import { canvasBackground } from './canvas-color.ts'
+import { canvasBackground, formatColorSemantics } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
-import { formatColorSemantics, type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
+import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
 
 export const rawFormats = [
   'gray8',

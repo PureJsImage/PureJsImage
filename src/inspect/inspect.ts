@@ -7,10 +7,9 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { oneLine } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
-import { failure } from './failure.ts'
+import { failure, oneLine } from './failure.ts'
 import type { Discover } from './formats.ts'
 import { pageMessage } from './geometry.ts'
 import { inspectionLimits } from './limits.ts'

@@ -2,18 +2,11 @@ import { blankTile } from '../../engine/tile.ts'
 import type { Area, EngineImage, Place, Samples, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { facing, otherSpace } from '../shared/align.ts'
+import { facing, otherSpace, withImage } from '../shared/align.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { hasPosition, samePicture } from '../shared/place.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
-import {
-  type Context,
-  type Layout,
-  ownImage,
-  type Step,
-  withImage,
-  withoutObjects,
-} from '../step.ts'
+import { type Context, type Layout, ownImage, type Step, withoutObjects } from '../step.ts'
 
 /** Where the new pixels lie along one axis, in pixels of the input. */
 interface Line {

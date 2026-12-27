@@ -11,8 +11,7 @@ import {
   type ImagePlatform,
 } from '../image-core.ts'
 import { type DrawnPage, isDrawnPage } from '../picture.ts'
-import { rasterSampleBytes } from '../raster.ts'
-import { swapSampleBytes } from '../sample-bytes.ts'
+import { rasterSampleBytes, swapSampleBytes } from '../sample-bytes.ts'
 import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
 import { stretchColor16 } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'

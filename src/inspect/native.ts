@@ -1,6 +1,7 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
+import type { RasterSampleType } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import {
   resolveScientificPlaneComponents,
   type ScientificConversion,
