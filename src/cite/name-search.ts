@@ -1,7 +1,7 @@
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, isValue, sameLine } from './cells.ts'
 import { crossings } from './crossings.ts'
-import { Grid } from './drawn.ts'
+import { type Box, Grid } from './drawn.ts'
 import {
   type Asked,
   type Beside,
@@ -199,7 +199,25 @@ export class Tables {
 
   find(asked: Asked): Cells {
     const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
-    const headNames = asked.heading.length ? anchorsOf(this.#cells, asked.heading) : []
+    let heads = this.#cells
+    let more = false
+    if (!asked.row.length && asked.heading.length && this.look.sideways.length) {
+      // A vertical heading belongs to the column inside its two borders.
+      const boxes = new Set<Box>()
+      more = this.look.sideways.length > this.#most()
+      for (const word of this.look.sideways.slice(0, this.#most())) {
+        const box = this.#grid.at(middleX(word), middleY(word))
+        if (box) boxes.add(box)
+      }
+      heads = [
+        ...heads,
+        ...[...boxes].flatMap((box) => {
+          const cell = this.#grid.cell(box)
+          return cell ? [{ ...cell, x: box.left, width: box.right - box.left }] : []
+        }),
+      ]
+    }
+    const headNames = asked.heading.length ? anchorsOf(heads, asked.heading) : []
     const whole = [
       ...rowNames.flat().filter((cell) => fitIn(asked.row, cell).level > 1),
       ...headNames.flat().filter((cell) => fitIn(asked.heading, cell).level > 1),
@@ -207,7 +225,6 @@ export class Tables {
     const isUnder = (cell: Cell) =>
       headNames.flat().some((name) => shared(spanOf(name), spanOf(cell)) > 0)
     const reads: Read[] = []
-    let more = false
     let both: readonly Read[] = []
     // Names that fit as a whole come first. Most pages have a word such as "1" in many rows.
     for (const names of asked.row.length ? rowNames : headNames) {
@@ -219,7 +236,21 @@ export class Tables {
         const under = new Set(cells.filter(isUnder))
         cells = [...under, ...cells.filter((cell) => !under.has(cell))]
       }
-      reads.push(...this.#read(cells, asked))
+      const candidates = this.#read(cells, asked)
+      reads.push(...candidates)
+      if (!asked.row.length) {
+        // A replacement can stand beside the old number inside the same drawn cell.
+        const extra = new Set<Cell>()
+        for (const { cell, heading } of candidates) {
+          if (!cell.value || !isFit(heading)) continue
+          const box = this.#grid.at(middleX(cell), middleY(cell))
+          if (!box || (this.#grid.cell(box)?.words.length ?? 0) <= cell.words.length) continue
+          for (const line of this.#grid.lines(box))
+            for (const other of line.cells)
+              if (other.value && other.x !== cell.x && sameLine(cell, other)) extra.add(other)
+        }
+        if (extra.size) reads.push(...this.#read([...extra], asked))
+      }
       const fits = reads.filter(
         (read) =>
           isFit(read.row) &&

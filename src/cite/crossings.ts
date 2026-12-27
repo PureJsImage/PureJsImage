@@ -15,6 +15,7 @@ const mostPlaces = 1000
 
 const nothing: Beside = { left: [], above: [], groups: [] }
 const isOver = (a: Area, b: Area) => shared(spanOf(a), spanOf(b)) > 0 && sameLine(a, b)
+const isInside = (x: number, area: Area) => x > area.x && x < area.x + area.width
 const heightOf = ({ top, bottom }: Box) => bottom - top
 const widthOf = ({ left, right }: Box) => right - left
 
@@ -100,8 +101,14 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
           both.push({ cell: wide, table, ...fits, empty: false })
         continue
       }
-      if (words.some((word) => isOver(word, mark))) {
-        const cell = cells.find((one) => isOver(one, mark))
+      // The value can stand at one side of its column, and the middle of the heading beside it.
+      const drawn = grid.at(middleX(mark), middleY(mark))
+      const inBox = drawn ? grid.lines(drawn).flatMap(({ cells }) => cells) : []
+      const [only, ...more] = inBox.filter((one) => sameLine(one, mark))
+      const met =
+        words.find((word) => isOver(word, mark)) ?? (more.length ? undefined : only?.words[0])
+      if (met) {
+        const cell = cells.find((one) => one.words.includes(met))
         const table = cell && tableAt(look, cell)
         const isName =
           lines.some(({ at }) => at === cell) ||
@@ -135,7 +142,15 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
       // The place is as wide as the other values, when nothing else stands there.
       const area = { ...cell, x: column.at.x, width: column.at.width }
       const isFree = !words.some((word) => isOver(word, area))
-      both.push({ cell: isFree ? area : cell, table, ...fits, empty: true })
+      const own =
+        isFree || drawn
+          ? undefined
+          : cells.find((one) => sameLine(one, mark) && isInside(middleX(one), column.at))
+      const ownTable = own && tableAt(look, own)
+      if (own && ownTable) {
+        const read = { cell: own, table: ownTable, ...compared(asked, ownTable, nothing) }
+        other.push({ ...read, empty: false })
+      } else both.push({ cell: isFree ? area : cell, table, ...fits, empty: true })
     }
   return { both, other }
 }

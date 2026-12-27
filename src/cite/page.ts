@@ -87,8 +87,18 @@ export async function citePage(
   const regions = parts.map(({ role }, i): CitedRegion => {
     const box = boxes[i] ?? { x: 0, y: 0, width: 1, height: 1 }
     const inside = wordsIn(words, box)
-    if (role === 'place' && inside.length)
-      strike ??= crossing(drawing, inside, turn, paper.rules.get(`${page} 0`))
+    if (
+      !strike &&
+      inside.length &&
+      (role === 'place' ||
+        ((row || heading) && (role === 'label' || role === 'heading' || role === 'title')))
+    ) {
+      const note = crossing(drawing, inside, turn, paper.rules.get(`${page} 0`))
+      strike =
+        note && role !== 'place'
+          ? `Check the ${role === 'label' ? 'row name' : role}. ${note}`
+          : note
+    }
     const all = inside.map(({ text }) => text).join(' ')
     const text = all.slice(0, mostText)
     if (text.length < all.length) long = true

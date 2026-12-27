@@ -414,7 +414,9 @@ export async function citeRows(
       ...(strike ? [strike] : []),
       ...(others.length
         ? [
-            `Several columns fit in this row: ${[row, ...others].map(({ place }) => quoted(textOf(place.named.table.headings))).join(', ')}. Set "heading" to all names over the right one.`,
+            others.some((other) => headOf(other.place.named) === headOf(named))
+              ? 'Several values stand under the same heading in this row. Look at the picture.'
+              : `Several columns fit in this row: ${[row, ...others].map(({ place }) => quoted(textOf(place.named.table.headings))).join(', ')}. Set "heading" to all names over the right one.`,
           ]
         : []),
       ...(kept.unclear
