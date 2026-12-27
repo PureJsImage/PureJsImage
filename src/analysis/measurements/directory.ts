@@ -70,19 +70,24 @@ export async function readMeasurementDirectory(
   options: AbortOptions = {},
 ): Promise<MeasurementFiles> {
   throwIfAborted(options.signal)
-  const directory = await lstat(path, { bigint: true })
-  if (!directory.isDirectory()) throw invalidInput('Expected a measurement directory')
+  const hint = 'Set --bundle to the measurement folder that contains complete.json.'
+  const directory = await lstat(path, { bigint: true }).catch((error: unknown) => {
+    if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) throw invalidInput(hint)
+    throw error
+  })
+  if (!directory.isDirectory()) throw invalidInput(hint)
   const names = new Set<string>()
   for await (const entry of await opendir(path)) {
     throwIfAborted(options.signal)
     if (!entry.isFile() || !bundleNames.includes(entry.name) || names.has(entry.name))
-      throw invalidInput('Unexpected measurement directory entry')
+      throw invalidInput('Unexpected file. Choose the original measurement folder with --bundle.')
     names.add(entry.name)
   }
   const files = new Map<string, Uint8Array>()
   for (const name of [...bundleNames].reverse()) {
     if (optionalPayloads.includes(name) && !names.has(name)) continue
-    if (!names.has(name)) throw invalidInput(`Incomplete measurement. Missing ${name}`)
+    if (!names.has(name))
+      throw invalidInput(`Missing ${name}. Choose a complete measurement folder with --bundle.`)
     files.set(name, await readBounded(join(path, name), fileLimit(name), options))
   }
   if (!sameFile(directory, await lstat(path, { bigint: true })))

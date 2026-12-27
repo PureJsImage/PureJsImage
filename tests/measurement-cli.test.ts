@@ -342,6 +342,12 @@ wavelength units = nm
         },
       })
       expect(await readdir(destination)).not.toContain('samples.npy')
+      expect(
+        failure('verify', '--bundle', join(directory, 'absent'), '--mode', 'integrity'),
+      ).toMatchObject({
+        code: 'INVALID_INPUT',
+        message: 'Set --bundle to the measurement folder that contains complete.json.',
+      })
       const args = ['--bundle', destination, '--mode']
       expect(success('verify', ...args, 'integrity')).toMatchObject({
         verified: true,
