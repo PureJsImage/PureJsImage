@@ -16,7 +16,7 @@ import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
 } from '../../scientific/dataset.ts'
-import { digitsNote } from '../shared/measured.ts'
+import { digitsNote, preciseValues } from '../shared/measured.ts'
 import {
   type Component,
   type Context,
@@ -304,7 +304,8 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   return { ...made, earlier }
 }
 
-export function shrink(input: Step, values: OperationJsonObject, context: Context): Step {
+export function shrink(source: Step, values: OperationJsonObject, context: Context): Step {
+  const input = preciseValues(source)
   const { width, height, background = '#ffffff' } = values
   const fit =
     values.fit === 'cover' || values.fit === 'contain' || values.fit === 'fill'
@@ -325,7 +326,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     },
     color,
   )
-  if (!size.resize) return input
+  if (!size.resize) return source
   const frame = sides(image, size.resize)
   const [across, down] = frame
   const { kind, place } = image

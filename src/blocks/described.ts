@@ -130,8 +130,8 @@ export function valuesOf(
       scratch: components.length * arrays[stored].BYTES_PER_ELEMENT,
     },
     cover: undefined,
-    convert: (tile: Tile) =>
-      describe(tile, new arrays[type](tile.data.length), components, missing),
+    convert: (tile: Tile, precise = false) =>
+      describe(tile, new arrays[precise ? 'float64' : type](tile.data.length), components, missing),
   } as const
 }
 

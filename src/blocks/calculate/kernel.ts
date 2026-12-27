@@ -174,7 +174,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       `The images have different numbers of values per pixel: "${names[mixed]}" has ${componentList(colors(steps[mixed] ?? input))}, and another one has ${componentList(components)}. Use one or the same number.`,
     )
   const { operations, numbers, rows, result } = compile(ast)
-  const images = steps.map(({ image }) => image)
+  const images = steps.map(({ image }) => image.precise ?? image)
   // Only the images that the formula names are read.
   const places = [...operations.flatMap(({ a, b }) => [a, b]), result]
   const used = steps.map((_, i) => places.some((place) => 'image' in place && place.image === i))

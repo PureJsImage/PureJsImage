@@ -340,7 +340,12 @@ export async function nativeSource(
       }
       return { descriptor, readPlane: pieces }
     }
-    const read = async (area: Area, signal: AbortSignal | undefined, straight: boolean) => {
+    const read = async (
+      area: Area,
+      signal: AbortSignal | undefined,
+      straight: boolean,
+      precise: boolean,
+    ) => {
       const { x, y, width, height } = area
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
@@ -355,14 +360,14 @@ export async function nativeSource(
           data instanceof Float64Array)
       )
         straighten(data, components.length)
-      return values ? values.convert(tile) : tile
+      return values ? values.convert(tile, precise) : tile
     }
     const compute =
-      (straight: boolean): EngineImage['compute'] =>
+      (straight: boolean, precise = false): EngineImage['compute'] =>
       (area, _inputs, _values, signal) =>
         stored && !stored.forward
-          ? read(area, signal, straight)
-          : alone(() => read(area, signal, straight))
+          ? read(area, signal, straight, precise)
+          : alone(() => read(area, signal, straight, precise))
     const source = sourceStep(
       {
         key: keyOf(
@@ -410,6 +415,20 @@ export async function nativeSource(
     const step: Step = {
       ...source,
       ...(window ? { window } : {}),
+      // Pixels and exports keep the compact type. Measurements round only after the calculation.
+      ...(scaled && !numbers && !palette && values?.type === 'float32'
+        ? {
+            image: {
+              ...source.image,
+              precise: {
+                ...source.image,
+                key: `${source.image.key} float64`,
+                type: 'float64',
+                compute: compute(false, true),
+              },
+            },
+          }
+        : {}),
       ...(associated
         ? {
             image: {
