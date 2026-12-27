@@ -56,7 +56,7 @@ import {
   type ZarrStoreLimits,
   zarrStorePrefix,
 } from './zarr.ts'
-import { missingValue, zarrValues } from './zarr-values.ts'
+import { missingValues, zarrValues } from './zarr-values.ts'
 
 export interface OmeZarrLimits extends ZarrStoreLimits {
   readonly maxMultiscales: number
@@ -1636,12 +1636,11 @@ class OmeZarrDataset implements ScientificDataset {
     ])
     const fill = base.array.fill
     // OME uses the chunk fill for padding. Only an explicit marker means missing data.
-    const missing = missingValue(base.array)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: Object.freeze(axes),
       sampleType: base.array.dataType,
-      ...(missing === undefined ? {} : { noDataValue: missing }),
+      ...missingValues(base.array),
       components,
       levels: Object.freeze(levels),
       metadata: normalizeScientificMetadataObject({

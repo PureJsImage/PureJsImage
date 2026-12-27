@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { extract, inspect, scanDirectory } from '../src/inspect/node.ts'
+import { extract, inspect, readPoint, scanDirectory } from '../src/inspect/node.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createZarrReader } from '../src/scientific/readers/zarr.ts'
 import { directoryContext, directoryPlane } from './helpers/scientific-directory.ts'
@@ -221,4 +221,25 @@ it.each(['sample.n5', 'sample.precomputed', 'sample-v2.zarr'])(
 it('names the kinds of folders that are one image', async () => {
   const plain = await store('no store', { 'notes.json': {} })
   await expect(inspect(plain)).rejects.toThrow('not a Zarr, N5 or Neuroglancer store')
+})
+
+it('checks all missing markers before scaling Zarr samples and coordinates', async () => {
+  const path = await store('holes.zarr', {
+    'zarr.json': group(),
+    'x/zarr.json': array('int16', [3], ['x'], { _FillValue: 4, scale_factor: 0.5 }),
+    'x/c/0': Int16Array.of(0, 1, 4),
+    'data/zarr.json': array('int16', [1, 3], ['y', 'x'], {
+      _FillValue: -9,
+      missing_value: [-1, -2],
+    }),
+    'data/c/0/0': Int16Array.of(-9, -1, -2),
+  })
+  const dataset = (await inspect(path)).datasets.findIndex(
+    (d) => d.height === 1 && d.axes.length === 2,
+  )
+  for (const x of [0, 1, 2]) {
+    const point = await readPoint(path, { dataset, x, y: 0 })
+    expect(point.position[0]).not.toHaveProperty('coordinate')
+    expect(point.valid).toBe(false)
+  }
 })
