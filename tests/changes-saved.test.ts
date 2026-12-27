@@ -146,6 +146,28 @@ describe('a report that another program saved', () => {
     expect(changes.notes.join()).toContain('Page 1 of the new file: some letters cannot be read')
   })
 
+  it('tells a line that is gone behind words that nobody can read', async () => {
+    const mean = 'Mean value of the last two groups'
+    const page = (white: string, more: string) => {
+      const lines = ['Growth of all plants with age', '125', more]
+      return paper(
+        [
+          {
+            lines: lines.map((text, i) => [72, 40 + 20 * i, text] as const),
+            shapes: `1 g ${show(90.4, 60, white)} 0 g`,
+          },
+        ],
+        tall,
+        'Helvetica',
+        // No program knows these names of digits.
+        '<</Differences[49/x1/x2/x3/x4/x5]>>',
+      )
+    }
+    // The new file has one more digit, but in white.
+    const changes = await documents(page('', mean), page('1', ''))
+    expect(changes.words).toMatchObject([{ kind: 'gone', old: { text: mean } }])
+  })
+
   it('knows a page that is stored on its side', async () => {
     const lines = [[72, 60, 'The pump runs at 40 W'] as const]
     const plain = paper([{ lines, shapes: '300 20 120 90 re f' }], tall).toString('latin1')

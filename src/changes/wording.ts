@@ -195,9 +195,11 @@ const leastPassage = 8
 
 /** The reader gives this letter when a font does not say which one it draws. */
 export const unknownLetter = '\uFFFD'
+const isUnread = ({ text }: Word) => text.includes(unknownLetter)
+
 /**
  * Leaves out the words that stand on a place that looks the same. A new or moved passage can begin
- * with the same words as the one that stood there before. It stays whole.
+ * with the same words as the one that stood there before. It stays whole, as far as it can be read.
  */
 function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordChange>): Sides {
   const left = {
@@ -205,10 +207,9 @@ function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordCh
     new: next.filter((token) => !standing.has(token)),
   }
   const [all, rest] = [old.length + next.length, left.old.length + left.new.length]
-  return rest > all / 2 ? { old, new: next } : left
+  const readable = ![...old, ...next].some(isUnread)
+  return readable && rest > all / 2 ? { old, new: next } : left
 }
-
-const isUnread = ({ text }: Word) => text.includes(unknownLetter)
 
 /** True when the known letters of the pattern stand in the text in the same order. */
 function couldBe(pattern: string, text: string) {
