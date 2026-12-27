@@ -1,0 +1,23 @@
+docs/architecture/evidence.md
+  s_1f1ae3092c4d28::t_eddd58e39e2cc4 346,407-414
+docs/measurement-raman.md
+  s_1f1ae3092c4d28::t_eddd58e39e2cc4 7-32
+CHANGELOG.md
+  s_1f1ae3092c4d28::t_eddd58e39e2cc4 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "43496a3f8f51c21796452d07f661048bdf572baf",
+  "prompts": {},
+  "sessions": {
+    "s_1f1ae3092c4d28": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b767-4cf7-7d73-b0a4-224af4af8344",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
