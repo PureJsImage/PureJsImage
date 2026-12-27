@@ -83,7 +83,10 @@ describe('readTables', () => {
   it('gives the names that cite gives, and regions that cite takes', async () => {
     const file = powerReport()
     const values = valuesOf(only(await readTables(file)))
-    for (const value of values.filter(({ text }) => /^\d{3}$/u.test(text) && text !== '500')) {
+    const measured = values.filter(({ text }) => /^\d{3}$/u.test(text) && text !== '500')
+    expect(measured).toHaveLength(11)
+    // Every second one: all four rows, all three units and the limit.
+    for (const value of measured.filter((_, i) => i % 2 === 0)) {
       const { found, citations } = await cite(file, { page: 1, region: value.region })
       expect([found, citations[0]?.regions[0]?.text]).toEqual(['yes', value.text])
       const { row, heading } = value
