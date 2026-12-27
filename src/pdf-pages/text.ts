@@ -9,6 +9,7 @@ import { batchText, checkPaint } from './paint-order.ts'
 import { passPaths } from './pass.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
+import { PictureCover, pictureNote } from './picture-cover.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
 import { Rules } from './text-rules.ts'
@@ -53,6 +54,7 @@ function changedValue(tag: string, drawn: string) {
 
 function reader({ file, region, room, settings }: View) {
   const letters: Letter[] = []
+  const cover = new PictureCover(region)
   let painted = false
   let rules =
     batchText in settings && !('limits' in settings && settings.limits) ? new Rules() : undefined
@@ -336,6 +338,7 @@ function reader({ file, region, room, settings }: View) {
       },
       pass,
       glyph,
+      picture: (s: State) => cover.add(s.matrix, s.clip),
       close() {
         if (depth !== -1) finishActual()
       },
@@ -359,6 +362,7 @@ function reader({ file, region, room, settings }: View) {
     needsDrawing: (rows: Word[][], warned: boolean) =>
       painted && (!rules || warned || notes.size > 0 || rules.touches(rows)),
     letters,
+    cover,
     open,
     fonts,
     notes,
@@ -383,6 +387,8 @@ export interface TextOfPage {
   readonly confidence?: (number | null)[][]
   /** The page has no stored words and its picture is empty, so nobody was asked to read it. */
   readonly blank?: boolean
+  /** A picture covers most of the page and has words that nobody read. `lines` has the stored ones. */
+  readonly unreadPicture?: boolean
 }
 
 export async function readText(view: View): Promise<TextOfPage> {
@@ -409,6 +415,9 @@ export async function readText(view: View): Promise<TextOfPage> {
   )
   if (text.needsDrawing(rows, result.notes.length > 0) || leaf.node.has('Annots'))
     checkPaint.add(rows)
+  const isWhole = region.width >= leaf.size[0] - 1 && region.height >= leaf.size[1] - 1
+  // Invisible words come from a scan, and they have a note of their own.
+  const isPicture = isWhole && !letters.some((a) => a.invisible) && text.cover.hasMost(rows)
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
@@ -425,5 +434,6 @@ export async function readText(view: View): Promise<TextOfPage> {
         ].join(' '),
       ],
     }
+  if (isPicture) notes.push(pictureNote)
   return { width: region.width, height: region.height, lines: rows, notes }
 }

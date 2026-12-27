@@ -289,7 +289,10 @@ async function wordsOf({ known: { paper } }: Opened) {
 /** Without all of its words, a file does not say what is missing in it. */
 async function absent(opened: Opened) {
   const { some, unread } = await wordsOf(opened)
-  return some && !unread ? 'no' : 'unclear'
+  if (!some || unread) return 'unclear'
+  const { paper } = opened.known
+  const pages = Array.from({ length: paper?.count ?? 0 }, (_, i) => i + 1)
+  return (await paper?.unreadPictures(pages))?.length ? 'unclear' : 'no'
 }
 
 interface Tried {

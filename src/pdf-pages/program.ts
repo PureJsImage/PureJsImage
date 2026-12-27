@@ -931,7 +931,8 @@ export async function program(
                 label = kind ?? label
                 if (kind === 'Form') await form(obj, s, resources, depth)
                 else if (kind === 'Image') {
-                  if (!text) await image(obj, s, resources, !!procedure)
+                  if (text) text.picture(s)
+                  else await image(obj, s, resources, !!procedure)
                 } else warn('Unknown external object skipped')
               },
               () => warn(`${label} skipped. Check the original PDF.`),

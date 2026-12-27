@@ -139,14 +139,15 @@ class Notes {
     this.write(`${safe(file)} p. ${pages}  ${note}${next}`)
     this.gap = undefined
   }
-  add({ file, page, doubts, lines, notes, readBy, blank }: TextPage, scan: boolean) {
+  add({ file, page, doubts, lines, notes, readBy, blank, unreadPicture }: TextPage, scan: boolean) {
     for (const doubt of doubts) {
       if (doubt.kind === 'unsure') {
         this.words++
         this.uncertain.add(file, 0)
       } else this.marked.add(file, 10)
     }
-    if (!lines.length) {
+    const isGap = !lines.length || unreadPicture
+    if (isGap) {
       const note = blank
         ? 'The page looks blank. Check the picture.'
         : (notes[0] ?? 'No words read. Check the picture.')
@@ -160,7 +161,7 @@ class Notes {
     }
     for (const message of notes) {
       if (
-        (!lines.length && message === notes[0]) ||
+        (isGap && message === notes[0]) ||
         /^(Possibly hidden or covered|Possibly crossed out|Uncertain reading) \(/u.test(message)
       )
         continue
@@ -248,11 +249,13 @@ export async function printText(
       0,
       result.notes.length,
       ...result.notes.map((n) =>
-        n.replace(/^No text in this area\.[^.]*\./u, `No stored words. ${scanHint}`),
+        n
+          .replace(/^No text in this area\.[^.]*\./u, `No stored words. ${scanHint}`)
+          .replace(/, which a function in "words" can read\.$/u, `. ${scanHint}`),
       ),
     )
     if (!json || output) notes.add(result, scan)
-    if (json && scan && !result.lines.length)
+    if (json && scan && (!result.lines.length || result.unreadPicture))
       result.notes.push(`Run ${command(file, String(page), ' --words tesseract')}`)
     const text = json
       ? escaped(JSON.stringify(result))

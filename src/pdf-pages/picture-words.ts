@@ -7,8 +7,10 @@ import { grayPng } from './gray-png.ts'
 import type { DrawOptions, OpenOptions } from './index.ts'
 import { type Gray, hasInk, marksFit, startsLate } from './marks.ts'
 import type { PageToRead, ReadWord, ReadWords } from './page-reader.ts'
+import { pictureNote } from './picture-cover.ts'
 import type { TextOfPage } from './text.ts'
 import { turnGray, turnOf } from './turned-words.ts'
+import { lookAtPicture } from './unread.ts'
 import { wordLines } from './word-lines.ts'
 
 /** Programs that read text are made for pictures of this size. */
@@ -25,7 +27,7 @@ const doubtful = 0.5
 const tableLine = /^[|\u00a6]+$/u
 
 type TextOptions = Omit<DrawOptions, 'background'>
-type Drawn = Pick<DrawnPage, 'dataset' | 'notes'>
+type Drawn = DrawnPage
 interface Paper {
   readonly pages: readonly {
     readonly width: number
@@ -61,8 +63,15 @@ export function withWords<P extends Paper>(
   const known = new Map<number, Promise<Read | undefined>>()
   /** Pages with words that are good enough. */
   const stored = new Set<number>()
-  const isEnough = ({ lines, notes }: TextOfPage) =>
-    lines.length > 0 && !(hiddenWords && notes.some((note) => note.includes('Invisible text')))
+  /** Pages with some stored words over a picture that has more. */
+  const added = new Set<number>()
+  async function isEnough(page: number, text: TextOfPage, signal: AbortSignal | undefined) {
+    if (!text.lines.length) return false
+    if (hiddenWords && text.notes.some((note) => note.includes('Invisible text'))) return false
+    if (!(await lookAtPicture(paper, page, text, signal))?.unread) return true
+    added.add(page)
+    return false
+  }
   const read = (page: number, signal: AbortSignal | undefined) => {
     const before = known.get(page)
     if (before) return before
@@ -75,18 +84,24 @@ export function withWords<P extends Paper>(
   return {
     ...paper,
     async text(page: number, options: TextOptions = {}) {
-      const found = await paper.text(page, options)
-      if (stored.has(page) || (found.lines.length && !hiddenWords)) return found
+      const text = await paper.text(page, options)
+      const found = { ...text, notes: text.notes.filter((note) => note !== pictureNote) }
+      if (stored.has(page)) return found
       const { region, ...size } = options
+      const signal = combineAbortSignals(whole, options.signal)
       // A part without words can belong to a page that has some.
-      if (!known.has(page) && isEnough(region ? await paper.text(page, size) : found)) {
+      if (
+        !known.has(page) &&
+        (await isEnough(page, region ? await paper.text(page, size) : text, signal))
+      ) {
         stored.add(page)
         return found
       }
-      const answer = await read(page, combineAbortSignals(whole, options.signal))
+      const answer = await read(page, signal)
       const points = paper.pages[page - 1]
       if (!points) return found
-      return answer ? textOf(answer, points, options, found) : { ...found, blank: true }
+      if (!answer) return { ...found, blank: true }
+      return textOf(answer, points, options, found, false, added.has(page))
     },
   }
 }
@@ -95,12 +110,15 @@ export function textOf(
   { by, words, turn, width: across, height: down, notes: more }: Read,
   { width, height, rotation }: Paper['pages'][number],
   { width: w, height: h, scale = 1, region }: TextOptions,
-  { width: wide, height: high }: TextOfPage,
+  found: TextOfPage,
   batch = false,
+  /** Whether the stored words stay, as an addition to the picture. */
+  keep = false,
 ): TextOfPage {
+  const { width: wide, height: high, lines: stored } = found
   const full = w ?? (h === undefined ? width * scale : (width * h) / height)
   const notes = new Map<string, number>()
-  const { lines, confidence } = wordLines(
+  const { lines, confidence, isRead } = wordLines(
     words,
     full / across,
     turn,
@@ -109,7 +127,10 @@ export function textOf(
     rotation % 180 !== 0,
     (note) => notes.set(note, (notes.get(note) ?? 0) + 1),
     batch,
+    keep ? stored : [],
   )
+  // This part has words of the file only.
+  if (keep && region && stored.length && !isRead) return found
   return {
     width: wide,
     height: high,
