@@ -355,13 +355,7 @@ describe('named spectral windows', () => {
       const prepared = prepareSpectralWindows(dataset, spec)
       expect(prepared.plan.maximumWorkingBytes).toBeLessThanOrEqual(300)
       expect(prepared.plan.maximumReadBytes).toBeLessThanOrEqual(8)
-      expect(prepared.plan.tileWidth).toBe(1)
-      const wider = prepareSpectralWindows(dataset, {
-        ...spec,
-        limits: { maxReadBytes: 8, maxWorkingBytes: 364 },
-      })
-      expect(wider.plan.tileWidth).toBe(2)
-      expect(await collect(wider)).toEqual(expected)
+      expect(prepared.plan.tileWidth).toBe(2)
       expect(prepared.plan.tileHeight).toBe(1)
       reads.length = 0
       expect(await collect(prepared)).toEqual(expected)
