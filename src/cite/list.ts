@@ -104,6 +104,7 @@ export function listAt({ lines, letters, rules }: Look, place: Area): TableParts
         .map(({ text }) => ({ text, own: name.text, exact: [name.text], across: [] })),
     doubts: [],
     list: true,
+    area: cellOf(list.flatMap((pair) => [...pair.name.words, ...pair.value.words])),
   }
 }
 

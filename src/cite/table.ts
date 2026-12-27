@@ -68,6 +68,10 @@ export interface TableParts {
   readonly doubts: readonly string[]
   /** Set for a list, which has no lines around its cells, no headings and no title. */
   readonly list: boolean
+  /** Set for an entry of a list of contents or of an index. */
+  readonly contents?: true
+  /** Where the rows and headings are that were compared. A part of the table can be outside of it. */
+  readonly area?: Area
 }
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
@@ -179,6 +183,7 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
       others: noOthers,
       doubts: [],
       list: true,
+      contents: true,
     }
   }
   return
@@ -287,6 +292,7 @@ interface Parts extends TableParts {
 
 const headsOf = remembered<Table, Heads>()
 const titles = remembered<Table, Cell | undefined>()
+const areas = remembered<Table, Area>()
 const tops = remembered<Table, ReturnType<typeof topOf>>()
 
 /** The headings of a column, and the line above them that names the whole table. */
@@ -395,6 +401,9 @@ function partsOf(table: Table, at: number, place: Area): Parts {
     others: otherNames,
     doubts,
     list: false,
+    area: areas(table, '', () =>
+      cellOf(lines.flatMap(({ cells }) => cells.flatMap(({ words }) => words))),
+    ),
     marked: headings.length > 0 && (table.stands(body - 1) || table.ruleBelow(body - 1)),
   }
 }

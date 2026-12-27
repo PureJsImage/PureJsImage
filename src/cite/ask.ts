@@ -60,7 +60,7 @@ export function askedOf({ find, region, row, heading }: Names): Asked {
  * How well the words of a page fit some names, before its tables are looked at: 3 for a name in one
  * piece, 2 for all its words, 1 when short forms or parts of longer words are needed, 0 for less.
  */
-function wordsOn(words: readonly Placed[]) {
+export function wordsOn(words: readonly Placed[]) {
   const all = words.map(({ text }) => text).join(' ')
   const terms = [...new Set(termsOf(all))]
   const letters = plain(all).replace(/\s/gu, '')

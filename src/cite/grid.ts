@@ -140,6 +140,7 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     others,
     doubts: [...(isMissing ? [noHeading] : []), ...(heads.guess ? [firstRow] : [])],
     list: false,
+    area: { x: left, y: top, width: right - left, height: bottom - top },
   }
 }
 

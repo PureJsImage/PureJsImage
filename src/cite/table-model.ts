@@ -1,0 +1,638 @@
+import type { Area } from '../engine/types.ts'
+import {
+  bottomOf,
+  median,
+  middleOf,
+  middleX,
+  middleY,
+  rightOf,
+  type Span,
+  shared,
+  spanOf,
+} from './boxes.ts'
+import { type Cell, sameLine } from './cells.ts'
+import type { Placed } from './direction.ts'
+import { type Box, Grid } from './drawn.ts'
+import { highCell, isParted, levelIn } from './high-cells.ts'
+import { isDrawn } from './ink.ts'
+import { joined, keyOf, namesOf } from './name-ties.ts'
+import { cellsBetween, cellsOf } from './places.ts'
+import { besideHeading } from './support.ts'
+import { type Look, type TableParts, tableAt } from './table.ts'
+import { boxOf } from './zone.ts'
+
+export type Names = readonly Cell[]
+
+/** A cell of a table at one of its rows and columns. A cell over several of them stands at each one. */
+export interface Value {
+  /** The words, or the place of a cell without words. */
+  readonly cell: Cell
+  /** The names at this row and this column, and what is open about them. */
+  readonly table: TableParts
+  readonly empty: boolean
+  /** The place in the columns of the table. */
+  readonly column: number
+  /** It has no words, and something is drawn in it. */
+  readonly drawn: boolean
+  /** The names of all rows or columns that it goes over, when these are several. */
+  readonly rows: readonly Names[]
+  readonly headings: readonly Names[]
+  /** It names the row of other cells. */
+  readonly isName: boolean
+  /** It stands beside the name of the group and can hold for this row too. No line shows it. */
+  readonly shared: boolean
+}
+
+export interface Row {
+  readonly names: Names
+  /** The name of the group of rows, which has a line of its own. */
+  readonly group: Cell | undefined
+  readonly values: readonly Value[]
+}
+
+export interface Model {
+  readonly list: boolean
+  readonly area: Area
+  readonly title: Cell | undefined
+  readonly columns: readonly Names[]
+  readonly rows: readonly Row[]
+}
+
+/** A cell that was read, with the lines around it when nothing else stands inside of them. */
+interface Item {
+  readonly cell: Cell
+  readonly table: TableParts
+  readonly empty: false
+  readonly box: Box | undefined
+}
+
+interface Column {
+  readonly heading: Names
+  readonly at: number
+  readonly span: Span
+  /** The lower end of its heading. Without one, the column goes from its first cell to its last one. */
+  readonly top: number
+  readonly end: number
+  readonly items: readonly Item[]
+}
+
+interface Line {
+  readonly span: Span
+  readonly items: Item[]
+  /** The names, as each of its cells has them. */
+  readonly labels: Names[]
+}
+
+/** A cell that goes over several rows, and the ones that it covers. */
+interface High {
+  readonly item: Item
+  readonly covers: (line: Line) => boolean
+  readonly sure: boolean
+  /** The name of all these rows. */
+  readonly group?: Cell
+}
+
+/** Tables without anything in common that are compared with each other. A page rarely has ten. */
+const mostPieces = 400
+/** Columns whose empty cells are looked for. */
+const mostColumns = 400
+/** Lines above a cell that can be its own. A cell with many lines has other cells between them. */
+const mostLines = 40
+
+const firstOf = ({ words: [word] }: Cell) => word
+const allIn = ({ words }: Cell, some: ReadonlySet<Placed>) => words.every((word) => some.has(word))
+const isIn = ({ from, to }: Span, at: number) => at > from && at < to
+const isLevel = (a: Span, b: Span) => isIn(a, middleOf(b)) || isIn(b, middleOf(a))
+const tallOf = (area: Area): Span => ({ from: area.y, to: bottomOf(area) })
+const spanY = ({ box, cell }: Item): Span =>
+  box ? { from: box.top, to: box.bottom } : tallOf(cell)
+const spanX = ({ box, cell }: Item): Span =>
+  box ? { from: box.left, to: box.right } : spanOf(cell)
+const isOver = (a: Span, b: Span) => shared(a, b) > 0.3 * Math.min(a.to - a.from, b.to - b.from)
+
+function around(areas: readonly Area[]): Area {
+  let [x, y, right, bottom] = [Infinity, Infinity, 0, 0]
+  for (const area of areas) {
+    x = Math.min(x, area.x)
+    y = Math.min(y, area.y)
+    right = Math.max(right, rightOf(area))
+    bottom = Math.max(bottom, bottomOf(area))
+  }
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+/** The answer that most cells give, and the first one of several. */
+function usual<T>(values: readonly T[], keyOf: (value: T) => string): T | undefined {
+  let best: readonly T[] = []
+  for (const group of Map.groupBy(values, keyOf).values())
+    if (group.length > best.length) best = group
+  return best[0]
+}
+
+/** Things that have something in common, however they are found. */
+class Groups<Key> {
+  readonly #parents = new Map<Key, Key>()
+
+  of(key: Key): Key {
+    let top = key
+    for (let up = this.#parents.get(top); up !== undefined; up = this.#parents.get(top)) top = up
+    // Shorten the way for the next question.
+    for (let at = key; at !== top; ) {
+      const up = this.#parents.get(at) ?? top
+      this.#parents.set(at, top)
+      at = up
+    }
+    return top
+  }
+
+  join(a: Key, b: Key) {
+    const [one, other] = [this.of(a), this.of(b)]
+    if (one !== other) this.#parents.set(one, other)
+  }
+}
+
+/** A cell rarely has two numbers that both have a unit or an end of their own. */
+const areTwo = (upper: Cell, lower: Cell) =>
+  upper.value && lower.value && !/^[([±+]/u.test(lower.text)
+
+/** All cells of an upright page that belong to a table. The lines of one cell are joined. */
+function itemsOf(look: Look): readonly Item[] {
+  const grid = Grid.of(look)
+  const reads = cellsOf(look.lines).flatMap((cell) => {
+    const table = tableAt(look, cell)
+    return table && !table.contents ? [{ cell, table, empty: false as const }] : []
+  })
+  // The names of two rows are two cells, although they can stand as close as the lines of one.
+  const labels = new Map(
+    reads.flatMap(({ table }) =>
+      table.label.flatMap((name) => name.words.map((word) => [word, keyOf([name])] as const)),
+    ),
+  )
+  const labelOf = ({ words: [word] }: Cell) => (word && labels.get(word)) ?? ''
+  return [...Map.groupBy(reads, ({ cell, table }) => `${namesOf(table)}|${labelOf(cell)}`).values()]
+    .flatMap((same) => joined(same, grid, areTwo))
+    .map((one) => {
+      const box = grid.at(middleX(one.cell), middleY(one.cell))
+      const words = box && grid.cell(box)?.words
+      return { ...one, box: words && words.length <= one.cell.words.length ? box : undefined }
+    })
+}
+
+/** The cells of each table. They have a name or a heading in common, or stand among each other. */
+function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
+  const words = new Groups<Placed>()
+  for (const { cell, table } of items) {
+    const own = firstOf(cell)
+    if (!own) continue
+    for (const { words: all } of [cell, ...table.label, ...table.headings, ...table.corner])
+      for (const word of all) words.join(word, own)
+  }
+  const pieces = [
+    ...Map.groupBy(items, ({ cell }) => {
+      const own = firstOf(cell)
+      return own && words.of(own)
+    }).values(),
+  ].map((all) => ({
+    all,
+    list: all.every(({ table }) => table.list),
+    area: all.find(({ table }) => table.area)?.table.area,
+    place: around(all.map(({ cell }) => cell)),
+  }))
+  // Rows without a heading and without a common name have only their place in common.
+  const holds = (area: Area | undefined, place: Area) =>
+    !!area && isIn(spanOf(area), middleX(place)) && isIn(tallOf(area), middleY(place))
+  const together = new Groups<number>()
+  if (pieces.length <= mostPieces)
+    for (const [i, a] of pieces.entries())
+      for (const [j, b] of pieces.slice(0, i).entries())
+        if (a.list === b.list && holds(a.area, b.place) && holds(b.area, a.place))
+          together.join(i, j)
+  return [...Map.groupBy(pieces.entries(), ([i]) => together.of(i)).values()].map((some) =>
+    some.flatMap(([, { all }]) => all),
+  )
+}
+
+/** The columns of a table by their headings. Cells without one are in the column where they stand. */
+function columnsOf(items: readonly Item[]): readonly Column[] {
+  const columnOf = (heading: Names, own: readonly Item[]): Column => {
+    const spans = own.map(spanX)
+    const size = median(spans.map(({ from, to }) => to - from)) ?? 0
+    // A cell over several columns says less about the place of this one.
+    const narrow = spans.filter(({ from, to }) => to - from <= 1.5 * size)
+    const span = {
+      from: Math.min(...narrow.map(({ from }) => from)),
+      to: Math.max(...narrow.map(({ to }) => to)),
+    }
+    return {
+      heading,
+      items: own,
+      span,
+      at: median(narrow.map(middleOf)) ?? middleOf(span),
+      ...(heading.length
+        ? { top: Math.max(...heading.map(bottomOf)), end: Infinity }
+        : {
+            top: Math.min(...own.map(({ cell }) => cell.y)),
+            end: Math.max(...own.map(({ cell }) => bottomOf(cell))),
+          }),
+    }
+  }
+  const named = Map.groupBy(items, ({ table }) => keyOf(table.headings))
+  const columns = [...named].flatMap(([key, own]) =>
+    key && own[0] ? [columnOf(own[0].table.headings, own)] : [],
+  )
+  const rest: Item[][] = []
+  const more = new Map<Column, Item[]>()
+  for (const item of named.get('') ?? []) {
+    const span = spanX(item)
+    const under = columns.find(
+      (one) => one.top <= item.cell.y && isOver(one.span, span) && isIn(span, one.at),
+    )
+    if (under) more.set(under, [...(more.get(under) ?? []), item])
+    const same = under || rest.find((own) => own.some((one) => isOver(spanX(one), span)))
+    if (Array.isArray(same)) same.push(item)
+    else if (!same) rest.push([item])
+  }
+  const all = [
+    ...columns.map((one) => ({ ...one, items: [...one.items, ...(more.get(one) ?? [])] })),
+    ...rest.map((own) => columnOf([], own)),
+  ]
+  // A cell over several columns can have all their headings, and is no column of its own.
+  const isOwn = ({ items: own }: Column) =>
+    own.some(
+      ({ box }) => !box || all.filter(({ at }) => at > box.left && at < box.right).length < 3,
+    )
+  return all.filter(isOwn).sort((a, b) => a.at - b.at)
+}
+
+/** Headings over nothing but empty cells: they stand beside the other headings. */
+function emptyColumns(heads: readonly Item[], known: readonly Column[]): readonly Column[] {
+  return heads.flatMap((item) => {
+    const span = spanX(item)
+    if (known.some((one) => isOver(one.span, span))) return []
+    const heading = [...item.table.headings, item.cell]
+    return [
+      { heading, items: [], span, at: middleOf(span), top: bottomOf(item.cell), end: Infinity },
+    ]
+  })
+}
+
+/**
+ * Cells of a table without lines between its columns that hold for all rows between two lines. Each
+ * one is alone in its column there, and stands beside the only name of the group.
+ */
+function groupCells(look: Look, items: readonly Item[], columnOf: ReadonlyMap<Item, Column>) {
+  const { rules, letters } = look
+  const level = levelIn(letters)
+  const groups = new Map<string, Item[]>()
+  for (const item of items) {
+    if (item.box) continue
+    const { top, bottom } = boxOf(rules, item.cell)
+    if (!top || !bottom) continue
+    const key = `${Math.round(top.at / 4)} ${Math.round(bottom.at / 4)}`
+    const own = groups.get(key)
+    if (own) own.push(item)
+    else groups.set(key, [item])
+  }
+  const found: (High & { readonly free: boolean })[] = []
+  for (const [first, ...more] of groups.values()) {
+    if (!first) continue
+    const { top, bottom } = boxOf(rules, first.cell)
+    if (!top || !bottom) continue
+    const span = { from: top.at, to: bottom.at }
+    const inside = items.filter(({ cell }) => isIn(span, middleY(cell)))
+    const names = new Map(
+      inside.flatMap(({ table: { label } }) =>
+        label[0] ? [[keyOf(label.slice(0, 1)), label[0]]] : [],
+      ),
+    )
+    const [group] = names.values()
+    if (!group || names.size > 1 || !isIn(span, middleY(group))) continue
+    const counts = Map.groupBy(inside, (item) => columnOf.get(item))
+    const single = [first, ...more].filter(
+      (item) => counts.get(columnOf.get(item))?.length === 1 && level(item.cell, group),
+    )
+    const others = inside.filter((item) => !single.includes(item))
+    const rows: Item[] = []
+    for (const item of others) if (!rows.some((row) => level(row.cell, item.cell))) rows.push(item)
+    if (rows.length < 2) continue
+    for (const item of single)
+      found.push({
+        item,
+        group,
+        sure: true,
+        free: !rows.some((row) => level(row.cell, item.cell)),
+        covers: (line) => isIn(span, middleOf(line.span)),
+      })
+  }
+  // Between two rows a cell can only belong to both. One such cell shows how the column is made.
+  const free = new Set(found.flatMap((one) => (one.free ? [columnOf.get(one.item)] : [])))
+  return new Map(
+    found.map((one) => [one.item, { ...one, sure: free.has(columnOf.get(one.item)) }] as const),
+  )
+}
+
+/** Cells that go over several rows, by their lines or because they stand in the middle of a group. */
+function highCells(
+  look: Look,
+  items: readonly Item[],
+  columnOf: ReadonlyMap<Item, Column>,
+): ReadonlyMap<Item, High> {
+  const high = new Map<Item, High>(groupCells(look, items, columnOf))
+  const { near } = Grid.of(look)
+  const spans = new Map<string, Span>()
+  for (const { box } of items)
+    if (box) spans.set(`${box.top} ${box.bottom}`, { from: box.top, to: box.bottom })
+  // The lowest cells are the rows. A higher one is a row too, unless it has one of them inside.
+  const rows: Span[] = []
+  for (const span of [...spans.values()].sort((a, b) => a.to - a.from - b.to + b.from))
+    if (!rows.some((row) => isLevel(row, span))) rows.push(span)
+
+  const cells = cellsOf(look.lines)
+  const parts = new Map(items.map(({ cell, table }) => [cell, table]))
+  const tableOf = (cell: Cell) => (parts.has(cell) ? parts.get(cell) : tableAt(look, cell))
+  const level = levelIn(look.letters)
+  const groupOf = ({ table: { label } }: Item) => keyOf(label.slice(0, 1))
+  /** Rows of each group with a name of their own. */
+  const inner = Map.groupBy(
+    items.filter(({ table }) => table.label.length > 1),
+    groupOf,
+  )
+  for (const item of items) {
+    const { box, cell, table } = item
+    const [group] = table.label
+    if (box) {
+      const own = { from: box.top, to: box.bottom }
+      if (rows.filter((row) => isIn(own, middleOf(row))).length > 1 && box.bottom - box.top > near)
+        high.set(item, { item, sure: true, covers: ({ span }) => isIn(own, middleOf(span)) })
+      continue
+    }
+    if (!group || !cell.value || high.has(item)) continue
+    const next =
+      table.label.length > 1
+        ? item
+        : inner
+            .get(groupOf(item))
+            ?.reduce((a, b) =>
+              Math.abs(middleY(a.cell) - middleY(cell)) < Math.abs(middleY(b.cell) - middleY(cell))
+                ? a
+                : b,
+            )
+    const isBeside = !!next && level(group, cell)
+    if (!isBeside && !isParted(look, cell, table.label.at(-1) ?? group)) continue
+    const label = next?.table.label ?? table.label
+    const found = highCell(look, { label, column: cell, cells, tableOf })
+    if (!found || found.cell !== cell || found.names.length < 2) continue
+    const words = new Set(found.names.map(firstOf))
+    high.set(item, {
+      item,
+      sure: found.sure,
+      covers: ({ labels }) =>
+        labels.some((names) => names.some((name) => words.has(firstOf(name)))),
+    })
+  }
+  return high
+}
+
+/** Whether two cells can name one row: their names have a word in common, or one has none. */
+function isAlike(a: Names, b: Names) {
+  if (!a.length || !b.length) return true
+  const words = new Set(a.map(firstOf))
+  return b.some((name) => words.has(firstOf(name)))
+}
+
+/** The lines of single rows from the top, with the names that stand alone in their row. */
+function linesOf(
+  items: readonly Item[],
+  alone: readonly Item[],
+  columnOf: ReadonlyMap<Item, Column>,
+) {
+  const lines: Line[] = []
+  for (const item of items.toSorted((a, b) => middleOf(spanY(a)) - middleOf(spanY(b)))) {
+    const [span, column] = [spanY(item), columnOf.get(item)]
+    const { label } = item.table
+    const line = lines
+      .slice(-mostLines)
+      .findLast(
+        (one) =>
+          isLevel(one.span, span) &&
+          one.labels.some((names) => isAlike(names, label)) &&
+          one.items.every(
+            (other) => columnOf.get(other) !== column || sameLine(other.cell, item.cell),
+          ),
+      )
+    if (line) {
+      line.items.push(item)
+      line.labels.push(label)
+    } else lines.push({ span, items: [item], labels: [label] })
+  }
+  for (const item of alone) {
+    const span = spanY(item)
+    if (!lines.some((one) => isLevel(one.span, span)))
+      lines.push({ span, items: [], labels: [[item.cell]] })
+  }
+  return lines.sort((a, b) => middleOf(a.span) - middleOf(b.span))
+}
+
+/** The names that most cells of a row have, and the longest of them when they are equally many. */
+const namesIn = ({ labels }: Line) =>
+  usual(
+    labels.toSorted((a, b) => b.length - a.length),
+    keyOf,
+  ) ?? []
+
+function modelOf(look: Look, all: readonly Item[]): Model | undefined {
+  const grid = Grid.of(look)
+  const wordsOf = (cells: readonly (Cell | undefined)[]) =>
+    new Set(cells.flatMap((cell) => cell?.words ?? []))
+  const heads = wordsOf(all.flatMap(({ table }) => [...table.headings, ...table.corner]))
+  const above = wordsOf(all.flatMap(({ table }) => [table.title, table.context]))
+  const labels = wordsOf(all.flatMap(({ table }) => table.label))
+  const isLabel = ({ cell }: Item) => allIn(cell, labels)
+  const headCells = all.filter(({ cell }) => allIn(cell, heads) && !allIn(cell, labels))
+  // A heading over an empty column is no heading of any cell. It stands beside the other ones.
+  const isHead = (item: Item) =>
+    // In the row of the headings, the first one can be taken for the name of the others.
+    item.table.label.some((name) => allIn(name, heads)) ||
+    (!isLabel(item) &&
+      headCells.some(
+        (head) =>
+          sameLine(head.cell, item.cell) &&
+          keyOf(head.table.headings) === keyOf(item.table.headings),
+      ))
+  const rest = all.filter((item) => !allIn(item.cell, heads) && !allIn(item.cell, above))
+  const besideHeads = headCells.length <= mostColumns ? rest.filter(isHead) : []
+  const body = rest.filter((item) => !besideHeads.includes(item))
+  const isFirst = (item: Item) => isLabel(item) && !item.table.label.length
+  const names = body.filter(isFirst)
+  const nameSpans = names.map(spanX)
+  /** The name of a row that has no value at all. */
+  const isAlone = (item: Item) =>
+    !item.table.label.length &&
+    !item.table.list &&
+    nameSpans.some((span) => isOver(span, spanX(item))) &&
+    !item.cell.value
+  const alone = body.filter((item) => !isFirst(item) && isAlone(item))
+  const values = body.filter(
+    (item) =>
+      !isFirst(item) && !alone.includes(item) && (item.table.label.length || !item.table.list),
+  )
+  const known = columnsOf(values)
+  const columns = [...known, ...emptyColumns(besideHeads, known)].sort((a, b) => a.at - b.at)
+  const columnOf = new Map(known.flatMap((one) => one.items.map((item) => [item, one] as const)))
+  const high = highCells(look, values, columnOf)
+  const lines = linesOf(
+    values.filter((item) => !high.get(item)?.sure),
+    alone,
+    columnOf,
+  )
+  /** The columns that a cell goes over. */
+  const wide = new Map(
+    values.map((item) => {
+      const { box } = item
+      const own = columnOf.get(item)
+      const under = box ? columns.filter(({ at }) => at > box.left && at < box.right) : []
+      return [item, under.length > 1 ? under : own ? [own] : under]
+    }),
+  )
+  const highs = [...high.values()]
+  const coveredBy = new Map<Item, Line[]>()
+  for (const one of highs) coveredBy.set(one.item, lines.filter(one.covers))
+  const rivals = new Map(
+    columns.length <= mostColumns
+      ? columns.map((one) => [
+          one,
+          columns.filter((other) => other !== one && isOver(one.span, other.span)),
+        ])
+      : [],
+  )
+  const rowNames = new Map(
+    lines.map((line) => {
+      const names = namesIn(line)
+      const group = names.length
+        ? undefined
+        : highs.find(({ covers, group }) => group && covers(line))
+      return [line, group?.group ? [group.group] : names]
+    }),
+  )
+
+  const made = lines.map((line): Row => {
+    const own = rowNames.get(line) ?? []
+    const covering = highs.filter(({ item, covers }) => covers(line) && !line.items.includes(item))
+    const at = (column: Column) => {
+      const isHere = (item: Item) => !!wide.get(item)?.includes(column)
+      const direct = line.items.filter(isHere)
+      return direct.length ? direct : covering.flatMap(({ item }) => (isHere(item) ? [item] : []))
+    }
+    const found = columns.flatMap((column, index): readonly Value[] => {
+      const here = at(column)
+      if (here.length)
+        return here.map((item) => {
+          const isOwn = line.items.includes(item)
+          const under = wide.get(item) ?? []
+          const over = coveredBy.get(item) ?? []
+          const sure = high.get(item)?.sure ?? true
+          return {
+            cell: item.cell,
+            table: {
+              ...item.table,
+              label: isOwn && item.table.label.length ? item.table.label : own,
+              headings: under.length > 1 ? column.heading : item.table.headings,
+            },
+            empty: false,
+            column: index,
+            drawn: false,
+            rows: sure && over.length > 1 ? over.map((one) => rowNames.get(one) ?? []) : [],
+            headings: under.length > 1 ? under.map(({ heading }) => heading) : [],
+            isName: isLabel(item),
+            shared: !isOwn && !sure,
+          }
+        })
+      const beside = rivals.get(column)
+      if (!beside || column.top > middleOf(line.span) || column.end < middleOf(line.span)) return []
+      // Another heading stands lower over the same place, or another cell stands there.
+      const isOther = (other: Column) =>
+        (other.top > column.top && other.top < middleOf(line.span)) || at(other).length > 0
+      if (beside.some(isOther)) return []
+      const empty = emptyAt(look, grid, line, column, own)
+      return empty ? [{ ...empty, column: index }] : []
+    })
+    return {
+      names: own,
+      group: usual(
+        line.items.flatMap(({ table }) => table.context ?? []),
+        (cell) => keyOf([cell]),
+      ),
+      values: found,
+    }
+  })
+  const rows = made.filter(({ values }) => values.length > 0)
+  const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
+  if (!rows.some(({ values }) => values.some(isNamed))) return
+  return {
+    list: all.every(({ table }) => table.list),
+    area: around(all.map(({ cell }) => cell)),
+    title: usual(
+      all.flatMap(({ table }) => table.title ?? []),
+      (cell) => keyOf([cell]),
+    ),
+    columns: columns.map(({ heading }) => heading),
+    rows,
+  }
+}
+
+/** The place of a row in a column where no words stand. */
+function emptyAt(look: Look, grid: Grid, line: Line, column: Column, names: Names) {
+  const y = middleOf(line.span)
+  const box = grid.at(column.at, y)
+  const place: Area = {
+    x: column.span.from,
+    y: y - look.letters / 2,
+    width: column.span.to - column.span.from,
+    height: look.letters,
+  }
+  const isTaken = box
+    ? !!grid.cell(box)
+    : cellsBetween(look.lines, place.y, bottomOf(place)).some(
+        (cell) => shared(spanOf(cell), column.span) > 0,
+      )
+  if (isTaken) return
+  // The doubts are those of the closest cells with the same row and with the same heading.
+  const nearest = (items: readonly Item[], far: (item: Item) => number) =>
+    items.reduce<Item | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined)?.table
+  const inRow = nearest(line.items, ({ cell }) => Math.abs(middleX(cell) - column.at))
+  const inColumn = nearest(column.items, ({ cell }) => Math.abs(middleY(cell) - y))
+  const base = inColumn ?? inRow
+  if (!base) return
+  const cell: Cell = {
+    ...(box
+      ? { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top }
+      : place),
+    words: [],
+    text: '',
+    value: false,
+  }
+  return {
+    cell,
+    table: {
+      ...base,
+      label: names,
+      headings: column.heading,
+      context: inRow?.context,
+      doubts: [...new Set([...(inRow?.doubts ?? []), ...(inColumn?.doubts ?? [])])].filter(
+        (doubt) => doubt !== besideHeading,
+      ),
+    },
+    empty: true,
+    drawn: isDrawn(look, box ? cell : place),
+    rows: [],
+    headings: [],
+    isName: false,
+    shared: false,
+  }
+}
+
+/** The tables of an upright page, from the top. */
+export const modelsOf = (look: Look): readonly Model[] =>
+  tablesOf(itemsOf(look))
+    .flatMap((items) => modelOf(look, items) ?? [])
+    .sort((a, b) => a.area.y - b.area.y || a.area.x - b.area.x)

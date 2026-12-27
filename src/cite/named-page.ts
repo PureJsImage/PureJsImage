@@ -45,7 +45,7 @@ export interface NamedPlace {
 }
 
 /** The names can belong to another cell or another table, although they are the ones of the question. */
-const serious = new Set([firstRow, otherName, besideHeading, secondName])
+export const serious = new Set([firstRow, otherName, besideHeading, secondName])
 
 /** A page that was looked at, for all questions about it. */
 export class NamedPage {
@@ -145,7 +145,7 @@ export class NamedPage {
 }
 
 /** The words of a cell, with the marks beside them that can change a number. */
-function matchOf(words: readonly Placed[], indexes: readonly number[]): Match | undefined {
+export function matchOf(words: readonly Placed[], indexes: readonly number[]): Match | undefined {
   if (!indexes.length) return
   const text = indexes.map((i) => words[i]?.text ?? '').join(' ')
   const plain: Match = { words: indexes, text, likeness: 'same' }

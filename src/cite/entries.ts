@@ -138,6 +138,7 @@ export function entryOf(look: Look, place: Area): TableParts | undefined {
     others: noOthers,
     doubts: unsure ? [moreName] : [],
     list: true,
+    contents: true,
   }
 }
 

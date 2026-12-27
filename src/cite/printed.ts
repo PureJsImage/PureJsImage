@@ -92,9 +92,27 @@ function withoutBracket(text: string, words: readonly Word[], first: number | un
 /** Read the words of a match as a number. What can have two meanings has none. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes, mark }: Match,
+  match: Match,
   words: readonly Word[],
   regions: readonly (Area & Pick<CitedRegion, 'role'>)[],
+): Printed {
+  return numberIn(find, match, words, (role) =>
+    regions.flatMap((part) =>
+      part.role === role
+        ? wordsIn(words, part)
+            .map(({ text }) => text)
+            .join(' ')
+        : [],
+    ),
+  )
+}
+
+/** The same when the texts of the headings and of the title are known. */
+export function numberIn(
+  find: string,
+  { text, likeness, raised, apart, words: indexes, mark }: Match,
+  words: readonly Word[],
+  textsOf: (role: 'heading' | 'title') => readonly string[],
 ): Printed {
   const first = words[indexes[0] ?? -1]
   mark ??= first && marks.get(first)
@@ -119,14 +137,6 @@ export function printed(
   const value = Number(`${sign || inner}${digits}${power}`)
   if (!Number.isFinite(value) || (value === 0 && /[1-9]/u.test(digits)))
     return no('is outside the range of JavaScript numbers')
-  const textsOf = (role: CitedRegion['role']) =>
-    regions.flatMap((part) =>
-      part.role === role
-        ? wordsIn(words, part)
-            .map(({ text }) => text)
-            .join(' ')
-        : [],
-    )
   const headings = textsOf('heading')
   const times = [...headings, ...textsOf('title')].find((text) => factor.test(text))
   if (times !== undefined)

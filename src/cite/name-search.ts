@@ -52,6 +52,37 @@ function anchorsOf(cells: readonly Cell[], asked: readonly string[]): readonly (
     .map(([, group]) => group)
 }
 
+export const aloneIn = ({ lines }: Look): ReadonlySet<Cell> =>
+  new Set(lines.flatMap(({ cells }) => (cells.length === 1 ? cells : [])))
+
+/** What stands beside and above a cell. `alone` has the cells with nothing beside them. */
+export function besideOf(
+  cells: readonly Cell[],
+  alone: ReadonlySet<Cell>,
+  cell: Cell,
+  table: TableParts,
+): Beside {
+  const top = table.title ? bottomOf(table.title) : 0
+  const first = Math.max(top, ...table.headings.map(bottomOf))
+  return {
+    // The heading of a group of rows, which the reader can miss.
+    groups: textsOf(
+      cells.filter(
+        (one) =>
+          one.y >= first &&
+          bottomOf(one) <= cell.y &&
+          (alone.has(one) || table.label.some((name) => shared(spanOf(one), spanOf(name)) > 0)),
+      ),
+    ),
+    left: textsOf(cells.filter((one) => sameLine(one, cell) && rightOf(one) <= cell.x)),
+    above: textsOf(
+      cells.filter(
+        (one) => bottomOf(one) <= cell.y && one.y >= top && shared(spanOf(one), spanOf(cell)) > 0,
+      ),
+    ),
+  }
+}
+
 /** The tables of one upright page. Several questions about it read each cell once. */
 export class Tables {
   readonly look: Look
@@ -65,7 +96,7 @@ export class Tables {
     this.look = look
     this.#cells = look.lines.flatMap((line) => line.cells)
     this.#grid = Grid.of(look)
-    this.#alone = new Set(look.lines.flatMap(({ cells }) => (cells.length === 1 ? cells : [])))
+    this.#alone = aloneIn(look)
   }
 
   #most() {
@@ -89,26 +120,7 @@ export class Tables {
   #beside(cell: Cell, table: TableParts): Beside {
     const known = this.#near.get(table)
     if (known) return known
-    const top = table.title ? bottomOf(table.title) : 0
-    const first = Math.max(top, ...table.headings.map(bottomOf))
-    const near = {
-      // The heading of a group of rows, which the reader can miss.
-      groups: textsOf(
-        this.#cells.filter(
-          (one) =>
-            one.y >= first &&
-            bottomOf(one) <= cell.y &&
-            (this.#alone.has(one) ||
-              table.label.some((name) => shared(spanOf(one), spanOf(name)) > 0)),
-        ),
-      ),
-      left: textsOf(this.#cells.filter((one) => sameLine(one, cell) && rightOf(one) <= cell.x)),
-      above: textsOf(
-        this.#cells.filter(
-          (one) => bottomOf(one) <= cell.y && one.y >= top && shared(spanOf(one), spanOf(cell)) > 0,
-        ),
-      ),
-    }
+    const near = besideOf(this.#cells, this.#alone, cell, table)
     this.#near.set(table, near)
     return near
   }

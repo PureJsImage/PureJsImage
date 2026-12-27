@@ -1,0 +1,354 @@
+import { throwIfAborted } from '../abort.ts'
+import { invalidInput } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
+import { askedOf, wordsOn } from './ask.ts'
+import { quoted } from './choose.ts'
+import { openPaper } from './cite.ts'
+import { Surroundings } from './context.ts'
+import { placed } from './direction.ts'
+import { type Asked, compared, isFit } from './fits.ts'
+import { type Host, openFile } from './host.ts'
+import { aloneIn, besideOf } from './name-search.ts'
+import { serious } from './named-page.ts'
+import { notesOfWords } from './notes.ts'
+import type { Paper } from './paper.ts'
+import { cellsOf } from './places.ts'
+import { firstRow } from './support.ts'
+import type { Look } from './table.ts'
+import { type Model, modelsOf, type Row, type Value } from './table-model.ts'
+import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
+import { CellReader, textsIn, unknownLetters } from './table-values.ts'
+import { gaps, pagesOf } from './value.ts'
+
+/** Words of one direction that are looked at, those next to its first one. */
+const mostWords = 6000
+const usualCells = 20_000
+/** Names of rows that a note shows. */
+const mostNamed = 5
+/** Pairs of a name and a value that make a list. One of them is a line of a text. */
+const leastPairs = 2
+
+const fields = [
+  'page',
+  'row',
+  'heading',
+  'maxCells',
+  'name',
+  'limits',
+  'signal',
+  'words',
+  'hiddenWords',
+]
+
+/** Wrong options fail before the file is read. */
+function questionOf(options: TablesOptions) {
+  if (typeof options !== 'object' || options === null || Array.isArray(options))
+    throw invalidInput('Pass the options as an object, such as { page: 3 }.')
+  checkKeys(options, fields, 'option')
+  const { page, row, heading, maxCells = usualCells } = options
+  if (page !== undefined && !(Number.isSafeInteger(page) && page > 0))
+    throw invalidInput('Set "page" to a number from 1.')
+  if (!Number.isSafeInteger(maxCells) || maxCells < 1)
+    throw invalidInput('Set "maxCells" to a whole number from 1.')
+  const asked = row === undefined && heading === undefined ? undefined : askedOf({ row, heading })
+  return { page, asked, maxCells }
+}
+
+/** All tables of a PDF with the names of each cell. */
+export async function readTablesWith(host: Host, options: TablesOptions): Promise<TablesAnswer> {
+  const question = questionOf(options)
+  const file = await openFile(host, options)
+  if (!file.pdf)
+    throw invalidInput('This file is no PDF. Tables are read from the stored words of PDF pages.')
+  const { paper } = await openPaper(file, options)
+  try {
+    return await tablesOf(paper, question, options.signal)
+  } finally {
+    paper.close()
+  }
+}
+
+/** A table before the least fitting rows are left out. */
+interface Fitted {
+  readonly table: PageTable
+  /** How well each row fits the question. Without one, all of them fit. */
+  readonly levels: readonly number[]
+}
+
+async function tablesOf(
+  paper: Paper,
+  { page, asked, maxCells }: ReturnType<typeof questionOf>,
+  signal: AbortSignal | undefined,
+): Promise<TablesAnswer> {
+  if (page !== undefined) paper.points(page)
+  const pages = page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
+  const found: Fitted[] = []
+  const [without, notRead, unknown, pictured, dense, noTable]: number[][] = [[], [], [], [], [], []]
+  let [whyNotRead, readBy]: (string | undefined)[] = []
+  let left = maxCells
+  let stopped: number | undefined
+  let last: { readonly page: number; readonly columns: number } | undefined
+  for (const number of pages) {
+    throwIfAborted(signal)
+    const text = await paper.text(number)
+    if (text.unread !== undefined) {
+      notRead?.push(number)
+      whyNotRead ??= text.unread
+      continue
+    }
+    if (text.readBy) {
+      pictured?.push(number)
+      readBy = text.readBy
+    } else if (!text.words.length && !text.blank) without?.push(number)
+    if (!text.words.length) continue
+    if (text.words.some((word) => word.text.includes('\ufffd'))) unknown?.push(number)
+    if (asked) {
+      // A table can only have the names when the page has their words.
+      const has = wordsOn(text.words.map((word) => ({ ...word, turn: 0 })))
+      if ((asked.row.length && !has(asked.row)) || (asked.heading.length && !has(asked.heading))) {
+        paper.forget(number)
+        continue
+      }
+    }
+    const read = await readPage(paper, number, asked, left)
+    if (read.dense) dense?.push(number)
+    if (!read.any) noTable?.push(number)
+    for (const [i, one] of read.tables.entries()) {
+      const isFirst = i === 0 && last?.page === number - 1
+      const more = isFirst && last && lacksHeadings(one.table) ? goesOn(one.table, last) : []
+      found.push({ ...one, table: { ...one.table, notes: [...one.table.notes, ...more] } })
+    }
+    const lowest = read.tables.findLast(({ table }) => table.kind === 'table')?.table
+    last = lowest && { page: number, columns: lowest.columns.length }
+    left -= read.cells
+    paper.forget(number)
+    if (read.stopped) {
+      stopped = number
+      break
+    }
+  }
+  const { tables, notes } = asked ? closest(found, asked) : { tables: found, notes: [] }
+  return {
+    tables: tables.map(({ table }) => table),
+    pagesWithoutTables: noTable ?? [],
+    pagesWithoutWords: without ?? [],
+    pagesNotRead: notRead ?? [],
+    notes: [
+      ...(stopped === undefined
+        ? []
+        : [
+            `There are more than ${maxCells} cells, so reading stopped on page ${stopped}. Set "page" or a higher "maxCells".`,
+          ]),
+      ...(dense?.length
+        ? [
+            `Only ${mostWords} words of ${pagesOf(dense)} were looked at, so a table can be missing there.`,
+          ]
+        : []),
+      ...notes,
+      ...gaps({
+        pagesWithoutWords: without ?? [],
+        pagesWithUnknown: unknown ?? [],
+        pagesNotRead: notRead ?? [],
+        whyNotRead,
+        pagesFromPicture: pictured ?? [],
+        readBy,
+      }),
+    ],
+  }
+}
+
+/** Whether no cell of a table has a heading that is certain. */
+const lacksHeadings = ({ kind, rows }: PageTable) =>
+  kind === 'table' &&
+  rows.every(({ values }) =>
+    values.every(
+      ({ heading, notes }) => !heading.length || notes.some((note) => note.includes(firstRow)),
+    ),
+  )
+
+/** A table without headings can be the rest of the one on the page before. */
+const goesOn = (
+  { columns }: PageTable,
+  last: { readonly page: number; readonly columns: number },
+) =>
+  Math.abs(columns.length - last.columns) <= 1
+    ? [
+        `Its headings are not certain. It can go on from the table on page ${last.page}, so look for the headings there.`,
+      ]
+    : []
+
+/** Leave out rows that fit less well when others fit, and say so. */
+function closest(found: readonly Fitted[], asked: Asked) {
+  const best = Math.max(0, ...found.flatMap(({ levels }) => levels))
+  // More words in a name than in the question are usual: "Standby power" has several loads.
+  const least = Math.min(best, 2)
+  const out: string[] = []
+  const tables = found.flatMap((one) => {
+    const rows = one.table.rows.filter((row, i) => {
+      if ((one.levels[i] ?? 0) >= least) return true
+      out.push(row.row.join(' > '))
+      return false
+    })
+    return rows.length ? [{ ...one, table: { ...one.table, rows } }] : []
+  })
+  const names = [...new Set(out)]
+  const shown = names.slice(0, mostNamed).map(quoted).join(', ')
+  const said = [asked.row, asked.heading]
+    .filter(({ length }) => length)
+    .map((all) => quoted(all.join(' > ')))
+  return {
+    tables,
+    notes: out.length
+      ? [
+          `${out.length === 1 ? 'One more row has' : `${out.length} more rows have`} the words ${said.join(' and ')} only in part or in another form, and ${out.length === 1 ? 'was' : 'were'} left out: ${shown}${names.length > mostNamed ? ' and others' : ''}.`,
+        ]
+      : [],
+  }
+}
+
+async function readPage(paper: Paper, page: number, asked: Asked | undefined, most: number) {
+  const grid = await paper.grid(page)
+  const text = await paper.text(page)
+  const words = placed(text.words, grid)
+  const around = new Surroundings(paper, page, grid, words)
+  const tables: Fitted[] = []
+  let [cells, any, stopped] = [0, false, false]
+  const turns = Map.groupBy(words, ({ turn }) => turn)
+  for (const [turn, own] of turns) {
+    const [first] = own
+    // A table has at least two names and a value.
+    if (!first || own.length < 3) continue
+    const { look, scale } = await around.look(turn, first)
+    const colors = await paper.colors(page)
+    const rules = paper.rules.get(`${page} 0`)
+    const reader = new CellReader({ look, scale, turn, grid, text, words, colors, rules })
+    for (const model of modelsOf(look)) {
+      if (!isTable(model)) continue
+      any = true
+      const kept: Fitting = asked ? fitting(look, model, asked) : { rows: model.rows, levels: [] }
+      if (!kept.rows.length) continue
+      const count = kept.rows.flatMap(({ values }) => values).length
+      if (cells + count > most) {
+        stopped = true
+        break
+      }
+      cells += count
+      const region = reader.regionOf(model.area)
+      const doubts = (await notesOfWords(paper, page, [{ role: 'place', ...region }])).filter(
+        (note) => note !== unknownLetters && !isAboutFont(note),
+      )
+      tables.push({
+        levels: kept.levels,
+        table: tableOf(page, grid, region, model, kept.rows, reader, doubts),
+      })
+    }
+    if (stopped) break
+  }
+  const dense = [...turns.values()].some(({ length }) => length > mostWords)
+  return { tables, cells, any, stopped, dense }
+}
+
+/** Another font changes the picture. The words are those of the file. */
+const isAboutFont = (note: string) => note.startsWith('The file omits the font')
+
+function isTable({ list, rows }: Model) {
+  const values = rows.flatMap((row) => row.values)
+  if (list) return values.filter(({ table }) => table.label.length).length >= leastPairs
+  return values.some(({ empty }) => !empty) && values.length > 1
+}
+
+interface Fitting {
+  readonly rows: readonly Row[]
+  readonly levels: readonly number[]
+}
+
+/** The rows and values with the asked names, each row with how well it fits. */
+function fitting(look: Look, { rows }: Model, asked: Asked): Fitting {
+  const cells = cellsOf(look.lines)
+  const alone = aloneIn(look)
+  const kept: Row[] = []
+  const levels: number[] = []
+  for (const row of rows) {
+    let level = 0
+    const values = row.values.flatMap((value): Value[] => {
+      const { cell, table } = value
+      const fits = compared(asked, table, besideOf(cells, alone, cell, table))
+      if (!isFit(fits.row) || !isFit(fits.heading)) return []
+      const own = Math.min(fits.row?.level ?? 3, fits.heading?.level ?? 3)
+      level = Math.max(level, own)
+      // When the question says both names, most doubts about them say nothing more, as in `cite`.
+      return asked.row.length && asked.heading.length && own === 3
+        ? [
+            {
+              ...value,
+              table: { ...table, doubts: table.doubts.filter((one) => serious.has(one)) },
+            },
+          ]
+        : [value]
+    })
+    if (!values.length) continue
+    kept.push({ ...row, values })
+    levels.push(level)
+  }
+  return { rows: kept, levels }
+}
+
+function tableOf(
+  page: number,
+  { width, height }: { readonly width: number; readonly height: number },
+  region: PageTable['region'],
+  model: Model,
+  kept: readonly Row[],
+  reader: CellReader,
+  doubts: readonly string[],
+): PageTable {
+  const { title, list, columns } = model
+  const rows = kept.map(({ names, group, values }): TableRow => {
+    const read = values.map((value): TableValue => {
+      const made = { ...reader.read(value, title), column: value.column + 1 }
+      return doubts.length ? { ...made, sure: false, notes: [...made.notes, ...doubts] } : made
+    })
+    const count = Map.groupBy(read, ({ heading }) => heading.join('\n'))
+    return {
+      row: textsIn(names),
+      ...(group ? { group: group.text } : {}),
+      values: read.map((value) => {
+        const same = value.heading.length ? count.get(value.heading.join('\n'))?.length : 1
+        return same === 1 || same === undefined
+          ? value
+          : {
+              ...value,
+              sure: false,
+              notes: [
+                ...value.notes,
+                `${same} cells of this row have the heading ${quoted(value.heading.join(' > '))}.`,
+              ],
+            }
+      }),
+    }
+  })
+  const names = [
+    ...Map.groupBy(
+      rows.filter(({ row }) => row.length),
+      ({ row, group = '' }) => [group, ...row].join('\n'),
+    ).values(),
+  ].filter(({ length }) => length > 1)
+  const shown = names
+    .slice(0, mostNamed)
+    .map((same) => `${same.length} rows are called ${quoted(same[0]?.row.join(' > ') ?? '')}`)
+  return {
+    page,
+    size: { width, height },
+    region,
+    ...(title ? { title: title.text } : {}),
+    kind: list ? 'list' : 'table',
+    columns: columns.map(textsIn),
+    rows,
+    notes: [
+      ...doubts,
+      ...(names.length
+        ? [`${shown.join(', ')}${names.length > mostNamed ? ' and others too' : ''}.`]
+        : []),
+    ],
+  }
+}
