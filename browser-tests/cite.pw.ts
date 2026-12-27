@@ -2,9 +2,14 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
-import { cite as citeInNode, openCitation as openInNode } from '../src/cite/node.ts'
+import {
+  cite as citeInNode,
+  openCitation as openInNode,
+  readTables as tablesInNode,
+} from '../src/cite/node.ts'
 import { sheet } from '../tests/helpers/cite.ts'
 import { npyFile } from '../tests/helpers/engine-job.ts'
+import { powerReport } from '../tests/helpers/merged-table.ts'
 import { readerOf, scanOf } from '../tests/helpers/scan.ts'
 
 declare const citations: typeof import('../src/cite/index.ts')
@@ -207,5 +212,29 @@ test('keeps small terms and 64-bit extrema when reopening a number', async ({ pa
   expect(results).toEqual([
     [1, 1, 'yes'],
     ['9007199254740995', '9007199254740995', 'yes'],
+  ])
+})
+
+test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) => {
+  await page.addScriptTag({ content: await bundled() })
+  const pdf = powerReport()
+  const node = await tablesInNode(pdf)
+  expect(node.tables[0]?.rows).toHaveLength(4)
+  const browser = await page.evaluate(
+    async (bytes) => {
+      const file = new File([Uint8Array.from(bytes)], 'power.pdf')
+      return [
+        await citations.readTables(file),
+        await citations.readTables(file, { row: 'Standby power', heading: 'Limit' }),
+      ]
+    },
+    [...pdf],
+  )
+  expect(browser[0]).toEqual(JSON.parse(JSON.stringify(node)))
+  const limits = browser[1]?.tables[0]?.rows.flatMap(({ values }) => values)
+  expect(limits?.map(({ number, unit, sure }) => [number, unit, sure])).toEqual([
+    [500, 'mW', true],
+    [500, 'mW', true],
+    [500, 'mW', true],
   ])
 })
