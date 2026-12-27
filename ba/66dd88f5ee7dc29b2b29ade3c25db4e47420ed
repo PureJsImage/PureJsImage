@@ -1,0 +1,35 @@
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_4bd6d6ab464044 742
+src/cite/each-value.ts
+  s_d4ca00bc3d30aa::t_e9d4e7dfc051f3 135
+src/cite/tables.ts
+  s_d4ca00bc3d30aa::t_dd1b96bf3cad3a 27,116-117,192-194,213-223,237-240
+tests/collect-over-pages.test.ts
+  s_d4ca00bc3d30aa::t_f319a7844e2c2e 91-124
+tests/folder-names.test.ts
+  s_d4ca00bc3d30aa::t_2787eeeb7fbf8d 148-164
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_63ad4a471cd3c8 190,1775,1784,1790,1805
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_5084eff866a93c 251
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_6bdd72bc2d6b07 190,1775,1784,1790,1805
+src/cite/name-groups.ts
+  s_d4ca00bc3d30aa::t_891499e160fe17 219-220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba66dd88f5ee7dc29b2b29ade3c25db4e47420ed",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
