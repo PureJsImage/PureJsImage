@@ -6,6 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- A [Dynamic Worker example](docs/isolates.md) gives an agent one file with the network off. A local benchmark
+  compares keeping PureJsImage in the host with loading it in the agent.
 - Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
 - `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
   edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
