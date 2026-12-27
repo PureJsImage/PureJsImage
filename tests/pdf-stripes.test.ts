@@ -55,6 +55,9 @@ it('reads the repeated letter of two strips without a clip once', async () => {
   // One shared letter alone cannot join two words with a different overlap.
   const apart = await read([at(10, 'ball'), between, at(30, 'lamp')].join(' '))
   expect(apart.flat().map(([word]) => word)).toEqual(['ball', 'lamp', 'end'])
+  // A clip leaves only the lowest part of the second word.
+  const rest = await read(`${at(10, 'boo')} q 0 57 400 2 re W n ${at(22, 'ok')} Q`)
+  expect(rest.flat()[0]?.[0]).toBe('boo')
 })
 
 it('keeps a whole word once when a second impression is offset by a point', async () => {

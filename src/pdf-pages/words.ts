@@ -398,6 +398,9 @@ function joinOverprints(row: Letter[], warn: (message: string) => void) {
       Math.abs(w.firstEnd - last.end) < 0.01 * w.size &&
       Math.abs(w.base - last.base) < 0.001 * w.size &&
       Math.abs(w.size - last.size) < 0.001 * w.size &&
+      // The rest of a clipped letter can lie on another one.
+      Math.abs(w.top - last.top) < 0.5 * w.size &&
+      Math.abs(w.bottom - last.bottom) < 0.5 * w.size &&
       w.dx === 1 &&
       last.dx === 1 &&
       last.text.at(-1) === w.text[0] &&
