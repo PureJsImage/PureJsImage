@@ -1,4 +1,5 @@
 import { createEntry } from '../blocks/entry.ts'
+import { short } from '../blocks/shared/words.ts'
 import type { TableRow } from '../blocks/table.ts'
 import { invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
@@ -244,9 +245,9 @@ function savedProgram({ version, open = {}, steps }: Program) {
   })
 }
 
-/** "35.2488 counts", for a sentence. The citation has all digits. */
+/** "35.2488 counts", for a sentence. The citation has all digits. The whole part never changes. */
 export function said({ value, unit }: { readonly value: number | string; readonly unit?: string }) {
-  const number = String(value)
+  const number = typeof value === 'number' && Math.abs(value) < 1e5 ? short(value) : String(value)
   // A ratio has no unit that a sentence needs.
   return unit === undefined || unit === '1' || unit === 'ratio' ? number : `${number} ${unit}`
 }
