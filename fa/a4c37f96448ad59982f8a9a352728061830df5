@@ -1,0 +1,34 @@
+CHANGELOG.md
+  s_0c6c613d022b3c::t_98aeb12c4a3cbd 63
+src/codecs/tiff-read.ts
+  s_0c6c613d022b3c::t_35a62d10b90298 896-918,920-923,998,1001-1009,5500-5504,5515
+  s_0c6c613d022b3c::t_98aeb12c4a3cbd 865-866,996-997,999-1000,1010,1019,1114-1115,1117,1119-1121,1143,1161-1162,1164,1184-1186,1195,5614-5615
+  s_0c6c613d022b3c::t_52dc7d6efc2667 919
+  s_0c6c613d022b3c::t_8d63919b485e4f 1011-1018,1116
+src/scientific/readers/tiff.ts
+  s_0c6c613d022b3c::t_98aeb12c4a3cbd 1363-1364,1366-1368
+tests/tiff.test.ts
+  s_0c6c613d022b3c::t_45bdfc2cd13131 1255-1256,1264,1279
+  s_0c6c613d022b3c::t_07f00f88c50b7e 1257-1258,1260-1261,1263
+  s_0c6c613d022b3c::t_b373e8e242a03d 1240-1254,1259,1262,1265-1278,1280-1297
+browser-tests/codec-reuse.pw.ts
+  s_0c6c613d022b3c::t_d950684fb098c4 76-90
+tests/helpers/codec-reuse.ts
+  s_0c6c613d022b3c::t_5bd8cb885399dd 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "faa4c37f96448ad59982f8a9a352728061830df5",
+  "prompts": {},
+  "sessions": {
+    "s_0c6c613d022b3c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5a0-9280-7121-bb61-81b706ba5520",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
