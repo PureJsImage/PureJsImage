@@ -12,6 +12,7 @@ import {
   readerChoice,
   regionArgument,
   sourceOptions,
+  toleranceArgument,
 } from '../inspect/flags.ts'
 import { ChoiceError } from './choice-error.ts'
 import { type ConvertRecipe, checkRecipe, isPictureFormat } from './recipe.ts'
@@ -31,6 +32,7 @@ const options = {
   channel: string,
   component: string,
   frame: string,
+  'tolerant-decoding': string,
   region: string,
   range: string,
   palette: string,
@@ -82,6 +84,8 @@ function readRecipe(
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
   const { axes, at, region, range, accept, channel } = values
+  const tolerance = values['tolerant-decoding']
+  if (tolerance !== undefined) fields.tolerantDecoding = toleranceArgument(tolerance)
   if (channel !== undefined) fields.channel = channelArgument(channel)
   for (const field of [
     'kind',

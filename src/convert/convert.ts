@@ -84,6 +84,7 @@ const selection = [
   'channel',
   'component',
   'frame',
+  'tolerantDecoding',
   'region',
 ] as const
 

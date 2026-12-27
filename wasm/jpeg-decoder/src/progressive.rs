@@ -45,7 +45,6 @@ pub extern "C" fn jpeg_progressive_scan(
     low: u32,
     count: usize,
     interval: u32,
-    tolerant: u32,
     stride: usize,
     minimum_mask: u32,
 ) -> u32 {
@@ -62,7 +61,6 @@ pub extern "C" fn jpeg_progressive_scan(
         || high > 13
         || (high != 0 && high != low + 1)
         || interval > 65535
-        || tolerant > 1
         || !matches!(stride, 1 | 2 | 4 | 8)
         || minimum_mask > 1
         || (minimum_mask != 0 && (start == 0 || stride == BLOCK))
@@ -112,7 +110,8 @@ pub extern "C" fn jpeg_progressive_scan(
     s.state.restart_index = 0;
     s.state.restart_interval = interval as usize;
     s.state.next_restart_mcu = interval as usize;
-    s.state.tolerant_decoding = tolerant != 0;
+    // The reference reader reports damage and decides what can still be shown.
+    s.state.tolerant_decoding = false;
     // Two stuffed bytes per entropy byte. A single AC block has at most
     // 64 Huffman symbols and 64 amplitude or correction fields.
     s.state.maximum_mcu_bytes = if start == 0 { blocks * 8 + 4 } else { 514 };

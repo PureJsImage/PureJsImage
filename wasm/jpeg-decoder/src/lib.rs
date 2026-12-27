@@ -9,7 +9,9 @@ const ZIG_ZAG: [usize; BLOCK_VALUES] = [
 ];
 
 // The ABI is intentionally scalar so it works in every modern WASM runtime.
-const ABI_VERSION: u32 = 7;
+const ABI_VERSION: u32 = 8;
+/// Gray, as for a block whose coefficients are all zero.
+const MISSING_SAMPLE: u8 = 128;
 const BLOCK: usize = 8;
 const BLOCK_VALUES: usize = BLOCK * BLOCK;
 const COMPONENTS: usize = 3;
@@ -135,6 +137,10 @@ struct DecoderState {
     decoded_mcus: usize,
     restart_index: u8,
     tolerant_decoding: bool,
+    /// Show the rows above damaged data, and gray below them.
+    partial: bool,
+    /// MCU rows above the first damaged one.
+    damaged_row: Option<usize>,
     entropy_ended: bool,
     unexpected_restart: u8,
     predictors: [i32; COMPONENTS],
@@ -186,6 +192,8 @@ impl DecoderState {
             decoded_mcus: 0,
             restart_index: 0,
             tolerant_decoding: false,
+            partial: false,
+            damaged_row: None,
             entropy_ended: false,
             unexpected_restart: 0,
             predictors: [0; COMPONENTS],
@@ -621,6 +629,9 @@ fn restart(scratch: &mut Scratch) -> Result<u8, u32> {
     if !scratch.state.tolerant_decoding {
         let mut marker = input_byte(scratch, scratch.state.input_offset)?;
         scratch.state.input_offset += 1;
+        if marker != 0xff {
+            return Err(ERROR_ENTROPY);
+        }
         while marker == 0xff {
             if scratch.state.input_offset == scratch.state.input_length
                 && !scratch.state.final_window
@@ -1478,6 +1489,103 @@ fn inverse_dct(
     }
 }
 
+#[inline(always)]
+fn decode_mcu(scratch: &mut Scratch, row: usize, mcu_x: usize, buffer: usize) -> Result<(), u32> {
+    // Cropped output can stop mid-scan. Match the reference reader's
+    // pre-MCU refill point to avoid fetching bytes beyond its last window.
+    if scratch.state.crop.is_some()
+        && !scratch.state.final_window
+        && scratch.state.input_length - scratch.state.input_offset < 8192
+    {
+        return Err(STATUS_NEED_INPUT);
+    }
+    if !scratch.state.entropy_ended
+        && scratch.state.restart_interval > 0
+        && scratch.state.decoded_mcus == scratch.state.next_restart_mcu
+    {
+        if scratch.state.crop.is_none()
+            && !scratch.state.final_window
+            && scratch.state.input_length - scratch.state.input_offset < PAGE_BYTES
+        {
+            return Err(STATUS_NEED_INPUT);
+        }
+        let marker = restart(scratch)?;
+        if marker == 0xd9 {
+            scratch.state.entropy_ended = true;
+            scratch.state.damaged_row.get_or_insert(row);
+        } else {
+            scratch.state.restart_index = marker - 0xd0 + 1;
+            scratch.state.predictors = [0; COMPONENTS];
+            scratch.state.next_restart_mcu = scratch
+                .state
+                .next_restart_mcu
+                .saturating_add(scratch.state.restart_interval);
+        }
+    }
+    if !scratch.state.entropy_ended {
+        if !scratch.state.final_window
+            && scratch.state.input_length - scratch.state.input_offset
+                < scratch.state.maximum_mcu_bytes
+        {
+            return Err(STATUS_NEED_INPUT);
+        }
+        let reconstruct = scratch.state.crop.is_none_or(|crop| {
+            mcu_x >= crop.first_column
+                && mcu_x <= crop.last_column
+                && row >= crop.y / scratch.state.block_size
+                && row <= (crop.end_y - 1) / scratch.state.block_size
+        });
+        let mut recovered_restart = false;
+        'components: for component in 0..COMPONENTS {
+            let horizontal = usize::from(scratch.horizontal_sampling[component]);
+            let vertical = usize::from(scratch.vertical_sampling[component]);
+            for block_y in 0..vertical {
+                for block_x in 0..horizontal {
+                    // Blocks outside the crop still update DC predictors and
+                    // validate every symbol. Their AC values are never read.
+                    let block = if reconstruct {
+                        decode_block::<true>(scratch, component)
+                    } else {
+                        decode_block::<false>(scratch, component)
+                    };
+                    match block {
+                        Ok(_) if !reconstruct => {}
+                        Ok(has_ac) => inverse_dct(
+                            scratch,
+                            component,
+                            buffer,
+                            mcu_x * horizontal + block_x,
+                            block_y,
+                            has_ac,
+                        ),
+                        Err(INTERNAL_UNEXPECTED_RESTART) => {
+                            recovered_restart = true;
+                            break 'components;
+                        }
+                        Err(status) => return Err(status),
+                    }
+                }
+            }
+        }
+        if recovered_restart {
+            if scratch.state.restart_interval == 0 {
+                return Err(ERROR_ENTROPY);
+            }
+            scratch.state.damaged_row.get_or_insert(row);
+            scratch.state.bits = 0;
+            scratch.state.bit_count = 0;
+            scratch.state.restart_index = scratch.state.unexpected_restart - 0xd0 + 1;
+            scratch.state.predictors = [0; COMPONENTS];
+            scratch.state.next_restart_mcu = scratch
+                .state
+                .decoded_mcus
+                .saturating_add(1)
+                .saturating_add(scratch.state.restart_interval);
+        }
+    }
+    Ok(())
+}
+
 fn decode_mcu_row(scratch: &mut Scratch, row: usize, buffer: usize) -> Result<(), u32> {
     let first_x = scratch.state.decoded_mcus % scratch.state.mcus_per_line;
     if first_x == 0 && scratch.state.tolerant_decoding {
@@ -1486,101 +1594,18 @@ fn decode_mcu_row(scratch: &mut Scratch, row: usize, buffer: usize) -> Result<()
             core::ptr::write_bytes(
                 (scratch.state.planes_pointer + buffer * scratch.state.plane_buffer_bytes)
                     as *mut u8,
-                0,
+                MISSING_SAMPLE,
                 scratch.state.plane_buffer_bytes,
             );
         }
     }
     for mcu_x in first_x..scratch.state.mcus_per_line {
-        // Cropped output can stop mid-scan. Match the reference reader's
-        // pre-MCU refill point to avoid fetching bytes beyond its last window.
-        if scratch.state.crop.is_some()
-            && !scratch.state.final_window
-            && scratch.state.input_length - scratch.state.input_offset < 8192
-        {
-            return Err(STATUS_NEED_INPUT);
-        }
-        if !scratch.state.entropy_ended
-            && scratch.state.restart_interval > 0
-            && scratch.state.decoded_mcus == scratch.state.next_restart_mcu
-        {
-            if scratch.state.crop.is_none()
-                && !scratch.state.final_window
-                && scratch.state.input_length - scratch.state.input_offset < PAGE_BYTES
-            {
-                return Err(STATUS_NEED_INPUT);
+        if let Err(status) = decode_mcu(scratch, row, mcu_x, buffer) {
+            if status == STATUS_NEED_INPUT || !scratch.state.partial || row == 0 {
+                return Err(status);
             }
-            let marker = restart(scratch)?;
-            if marker == 0xd9 {
-                scratch.state.entropy_ended = true;
-            } else {
-                scratch.state.restart_index = marker - 0xd0 + 1;
-                scratch.state.predictors = [0; COMPONENTS];
-                scratch.state.next_restart_mcu = scratch
-                    .state
-                    .next_restart_mcu
-                    .saturating_add(scratch.state.restart_interval);
-            }
-        }
-        if !scratch.state.entropy_ended {
-            if !scratch.state.final_window
-                && scratch.state.input_length - scratch.state.input_offset
-                    < scratch.state.maximum_mcu_bytes
-            {
-                return Err(STATUS_NEED_INPUT);
-            }
-            let reconstruct = scratch.state.crop.is_none_or(|crop| {
-                mcu_x >= crop.first_column
-                    && mcu_x <= crop.last_column
-                    && row >= crop.y / scratch.state.block_size
-                    && row <= (crop.end_y - 1) / scratch.state.block_size
-            });
-            let mut recovered_restart = false;
-            'components: for component in 0..COMPONENTS {
-                let horizontal = usize::from(scratch.horizontal_sampling[component]);
-                let vertical = usize::from(scratch.vertical_sampling[component]);
-                for block_y in 0..vertical {
-                    for block_x in 0..horizontal {
-                        // Blocks outside the crop still update DC predictors and
-                        // validate every symbol. Their AC values are never read.
-                        let block = if reconstruct {
-                            decode_block::<true>(scratch, component)
-                        } else {
-                            decode_block::<false>(scratch, component)
-                        };
-                        match block {
-                            Ok(_) if !reconstruct => {}
-                            Ok(has_ac) => inverse_dct(
-                                scratch,
-                                component,
-                                buffer,
-                                mcu_x * horizontal + block_x,
-                                block_y,
-                                has_ac,
-                            ),
-                            Err(INTERNAL_UNEXPECTED_RESTART) => {
-                                recovered_restart = true;
-                                break 'components;
-                            }
-                            Err(status) => return Err(status),
-                        }
-                    }
-                }
-            }
-            if recovered_restart {
-                if scratch.state.restart_interval == 0 {
-                    return Err(ERROR_ENTROPY);
-                }
-                scratch.state.bits = 0;
-                scratch.state.bit_count = 0;
-                scratch.state.restart_index = scratch.state.unexpected_restart - 0xd0 + 1;
-                scratch.state.predictors = [0; COMPONENTS];
-                scratch.state.next_restart_mcu = scratch
-                    .state
-                    .decoded_mcus
-                    .saturating_add(1)
-                    .saturating_add(scratch.state.restart_interval);
-            }
+            scratch.state.damaged_row.get_or_insert(row);
+            scratch.state.entropy_ended = true;
         }
         scratch.state.decoded_mcus += 1;
     }
@@ -2421,7 +2446,7 @@ pub extern "C" fn jpeg_decoder_start(
         || mcus_per_column == 0
         || coefficient_rows > 2
         || (coefficient_rows != 0 && ((pointer | length) & 1 != 0 || length > isize::MAX as usize))
-        || tolerant_decoding > 1
+        || tolerant_decoding > 2
     {
         return ERROR_CONFIGURATION;
     }
@@ -2570,6 +2595,8 @@ pub extern "C" fn jpeg_decoder_start(
         decoded_mcus: 0,
         restart_index: 0,
         tolerant_decoding: tolerant_decoding != 0,
+        partial: tolerant_decoding == 2,
+        damaged_row: None,
         entropy_ended: false,
         unexpected_restart: 0,
         predictors: [0; COMPONENTS],
@@ -2692,7 +2719,12 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
         if scratch.state.pending {
             if scratch.state.coefficient_stride == 0 {
                 if let Err(status) = finish_entropy(scratch) {
-                    return status;
+                    if status == STATUS_NEED_INPUT || !scratch.state.partial {
+                        return status;
+                    }
+                    // Every row was read before the damaged end.
+                    let rows = scratch.state.mcus_per_column;
+                    scratch.state.damaged_row.get_or_insert(rows);
                 }
             }
             let pending = scratch.state.pending_buffer;
@@ -2731,6 +2763,15 @@ pub extern "C" fn jpeg_decoder_refill(length: u32, final_window: u32) -> u32 {
     state.input_length = valid;
     state.final_window = final_window != 0;
     STATUS_OK
+}
+
+/// MCU rows above the first damaged one, or all bits set for a file without damage so far.
+#[unsafe(no_mangle)]
+pub extern "C" fn jpeg_decoder_damaged_row() -> u32 {
+    scratch()
+        .state
+        .damaged_row
+        .map_or(u32::MAX, |row| row as u32)
 }
 
 #[unsafe(no_mangle)]

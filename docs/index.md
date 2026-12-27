@@ -77,13 +77,13 @@ From `purejsimage`. See [compare](compare.md), [copies](find-copies.md), [locate
 - findCopies(folder or files, of index sheet maxChecks maxEntriesPerFile onProgress signal): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With `of`, every place of one picture. Nothing found counts only when truncated and failed are empty and unchecked is 0.
 - findChanges(old, new, sheet pictures signal): Changes in folders, PDFs or pictures. From `purejsimage/changes`.
 - openImage(a).compare(with align tolerance): Where two images differ. `align: 'auto'` for a resize or turn.
-- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
+- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions use it.
 
 ## Convert
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored tolerantDecoding channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 

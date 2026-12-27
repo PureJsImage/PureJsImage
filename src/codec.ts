@@ -131,6 +131,14 @@ export interface DecoderExecutionDescription {
   }>
 }
 
+/** What a damaged file lost. It is complete when the last row is decoded. */
+export interface DecodeDamage {
+  /** Rows from the top of the stored picture that could be read. The rest is gray or can be wrong. */
+  readonly rows: number
+  /** The same in sentences for a report. */
+  readonly message: string
+}
+
 export interface ImageDecoder {
   /**
    * Original white level when the decoder expands unsigned gray to fill gray8 or gray16.
@@ -154,6 +162,8 @@ export interface ImageDecoder {
   readonly sourceColor?: PixelColorSemantics | undefined
   /** What the decoder did to the colors that `sourceColor` cannot say, in sentences for a report. */
   readonly colorChanges?: readonly string[]
+  /** Only for a damaged file that was opened all the same. */
+  readonly damage?: DecodeDamage | undefined
   readonly capabilities: DecoderCapabilities
   /** How the file stores the pixels. A decoder that states it also raises `counter`. */
   readonly storage?: ScientificPlaneStorage
@@ -230,7 +240,8 @@ export interface DecoderOptions extends AbortOptions {
   /** Preserve structured source samples or explicitly render supported color spaces to sRGB. */
   readonly colorOutput?: 'preserve' | 'srgb'
   readonly preserveIcc?: boolean
-  readonly tolerantDecoding?: boolean
+  /** `partial` shows what can be read of a damaged file, and `damage` says how much that is. */
+  readonly tolerantDecoding?: boolean | 'partial' | undefined
   /** Explicit caller-owned evidence context. Omit for the allocation-free default path. */
   readonly evidence?: EvidenceContext
 }

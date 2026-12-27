@@ -733,6 +733,7 @@ const run = async <Input, Output extends Uint8Array>(
       else if (index > 0 && !layout)
         decoder = await open(index > nativePasses ? webFormat : undefined)
       await writeBatch(context, decoder, pass, results, metadata, options)
+      context.decoded.damage = decoder.damage
     }
     throwIfAborted(signal)
     return { plan, results }

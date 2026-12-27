@@ -1058,7 +1058,7 @@ describe('checks and errors', () => {
     [
       'open field',
       { version: 1, open: { chanel: 1 }, steps: [] },
-      'Unknown open field "chanel". Valid open fields: channel, reader, page, dataset, at, component, frame, kind, stored, axes, level, region.',
+      'Unknown open field "chanel". Valid open fields: channel, reader, page, dataset, at, component, frame, kind, stored, axes, level, region, tolerantDecoding.',
     ],
   ])('rejects a wrong %s before the file is read', async (_, program, message) => {
     // The program comes from outside, as it would from a file or a model.

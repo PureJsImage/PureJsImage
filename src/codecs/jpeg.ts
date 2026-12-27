@@ -35,7 +35,9 @@ export interface JpegAccelerationRequest {
   readonly jpeg: BaselineJpeg
   readonly region: JpegRegion
   readonly scaleDenominator: 1 | 2 | 4 | 8
-  readonly tolerantDecoding: boolean
+  readonly tolerantDecoding: boolean | 'partial'
+  /** Call it with the rows above the first damaged one, for a file that is read all the same. */
+  readonly onDamage?: (rows: number, height: number) => void
 }
 
 export interface JpegCoefficientAccelerationRequest {

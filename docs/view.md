@@ -60,8 +60,8 @@ await view.close()
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and
   `tokens` are known before the first part is made. More than 40 parts need `{ maxTiles: 80 }`. Zoom
   costs less in most cases.
-- Call `view.close()` when you finish. Passing a signal to `openView` and cancelling it also
-  closes the view. You can still read the pictures you already have.
+- Call `view.close()` when you finish. Cancelling the `signal` of `openView` does it too. The
+  pictures stay readable.
 
 ## Size of the pictures
 
@@ -116,11 +116,12 @@ Except for `store`, the command takes these options as flags, such as `--max-edg
 | `for`, `maxEdge`, `maxTokens` | The size of the pictures. |
 | `range` | The values that become black and white. With version 0.31.0 or newer, `auto` measures them. |
 | `background` | A color such as `#ffffff` behind transparent parts. |
+| `tolerantDecoding` | `'partial'` shows the readable rows of a damaged JPEG. |
 | `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
 | `store: 'disk'` | In code only. Try a temporary file for smaller copies. The default is memory. |
 
-Disk storage lasts until `close()`. Allow up to 4/3 of the decoded image size in free space.
-It can save memory but the system may count cached pages toward process memory. Reads can
+Disk storage lasts until `close()`. It needs up to 4/3 of the decoded image size.
+The system may count cached pages toward process memory. Reads can
 take longer. Browsers need a worker. If storage is unavailable, the copies stay in memory.
 
 The command chooses PNG or JPEG for each picture. `--output NAME.png` sets the format and

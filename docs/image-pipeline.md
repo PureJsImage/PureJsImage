@@ -1091,6 +1091,31 @@ CompressionStream use the sequential compressor and produce the default bytes. C
 does not expose a preset dictionary or a sync flush for joining chunks.
 [CompressionStream interface](https://compression.spec.whatwg.org/#compressionstream).
 
+### Show what is left of a damaged JPEG
+
+A JPEG file can end too early or have wrong bytes in the middle. `tolerantDecoding` in `open()` says what
+happens then.
+
+| Value | Result |
+| --- | --- |
+| `false` | Any damage is an error. |
+| `true`, the default | Restart markers in the wrong order and a progressive file that ends between two scans are repaired. Other damage is an error. |
+| `'partial'` | You get the rows that can be read. The rest is gray. A damaged color profile is left out. |
+
+The error text says how many rows can be read. After decoding, `image.damage` has the number of whole rows
+and a sentence for people. It is `undefined` when the file has no damage.
+
+```ts
+const image = await images.open(input, { tolerantDecoding: 'partial' });
+const raw = await image.toRaw();
+if (image.damage) console.warn(image.damage.rows, image.damage.message);
+```
+
+Rows from `damage.rows` on can hold a part of the picture, wrong colors or gray. Do not measure them.
+To check a file, use `tolerantDecoding: false` and decode all its pixels. Metadata alone does not show damage.
+`convert`, `openImage`, `preview` and `view` take the same option, and their report has the sentence.
+On the command line it is `--tolerant-decoding partial`.
+
 ### Recover a PNG with a missing palette entry or extra scanline data
 
 Register `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`

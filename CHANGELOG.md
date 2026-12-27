@@ -23,6 +23,11 @@ All notable changes to PureJsImage are documented in this file.
 - A [comparison with Astropy on real TESS files](benchmark/astronomy/TESS-ASTEROID.md) that follow an asteroid. The FITS table reader
   gives the same numbers in 18,373 rows, and sky coordinates give the same pixels within 0.000002 pixels.
 
+- A damaged or cut-off JPEG can be opened with `tolerantDecoding: 'partial'`, or `--tolerant-decoding partial`. You get the rows
+  that can be read, and the rest is gray. `image.damage` and the reports of `convert`, `openImage` and `view` say how many rows are
+  whole. Without the option such a file is still an error, which now gives this number and names the option.
+  [The guide](docs/image-pipeline.md#show-what-is-left-of-a-damaged-jpeg) explains the three settings.
+
 ### Changed
 
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
@@ -75,6 +80,11 @@ All notable changes to PureJsImage are documented in this file.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.
+- JPEG photos of some cameras open that have zeros in the fields for progressive files, and three-color files whose Adobe marker
+  says YCCK. Both have the same pixels as in libjpeg.
+- The part of a JPEG that is lost behind a misplaced restart marker is gray, as in libjpeg. Before, it was green. A progressive JPEG
+  with a damaged restart marker is an error in the optional WebAssembly decoder too. Before, that decoder showed wrong pixels.
+- `openImage(file).pixels()` makes the same small repairs to a JPEG as `look()` and `convert`, and the report names them.
 - JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
   browsers follow it. Before, a white picture became pink without an error.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored

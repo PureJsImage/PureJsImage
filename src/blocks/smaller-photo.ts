@@ -1,4 +1,4 @@
-import type { DecoderOptions, ImageCodec } from '../codec.ts'
+import type { DecodeDamage, DecoderOptions, ImageCodec } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
@@ -16,6 +16,8 @@ export interface PhotoInput {
   readonly options: DecoderOptions
   readonly geometry: ReturnType<typeof photoGeometry>
   readonly platform: PreviewPlatform
+  /** Filled while the rows are read. */
+  readonly found: { damage?: DecodeDamage | undefined }
 }
 
 /**
@@ -23,12 +25,12 @@ export interface PhotoInput {
  * reduced size where it can.
  */
 export async function* smallerRows(
-  { codec, source, limits, options, geometry, platform }: PhotoInput,
+  { codec, source, limits, options, geometry, platform, found }: PhotoInput,
   area: CropOptions,
   resize: ResizeOptions,
   format: PixelFormat,
 ): AsyncGenerator<PixelBlock> {
-  const { signal, frame, colorOutput, alphaOutput, displayWindow } = options
+  const { signal, frame, colorOutput, alphaOutput, displayWindow, tolerantDecoding } = options
   // The pipeline asks for a picture. The numbers of a gray file are wanted without its gamma.
   const plain: ImageCodec = {
     ...codec,
@@ -41,6 +43,7 @@ export async function* smallerRows(
   const opened = await library.open(source, {
     limits,
     ...(colorOutput ? { colorOutput } : {}),
+    tolerantDecoding,
     ...(alphaOutput ? { alphaOutput } : {}),
     ...(frame === undefined ? {} : { frame }),
     ...(signal ? { signal } : {}),
@@ -67,5 +70,6 @@ export async function* smallerRows(
   } finally {
     done.resolve()
     await running.catch(() => {})
+    found.damage = image.damage
   }
 }

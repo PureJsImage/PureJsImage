@@ -1378,13 +1378,13 @@ describe('JPEG pixel pipeline', () => {
       (await Image.open(wrongSequence, { tolerantDecoding: false })).png().toBuffer(),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'Expected JPEG restart marker 1',
+      message: expect.stringContaining('Expected JPEG restart marker 1'),
     })
     await expect(
       (await Image.open(extraBytes, { tolerantDecoding: false })).png().toBuffer(),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'Expected JPEG restart marker 1',
+      message: expect.stringContaining('Expected JPEG restart marker 1'),
     })
 
     const recovered = await Promise.all(

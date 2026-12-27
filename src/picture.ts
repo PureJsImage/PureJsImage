@@ -90,3 +90,8 @@ export function isDrawnPage(value: unknown): value is DrawnPage {
     'readPlane' in value.dataset
   )
 }
+
+export function checkedTolerance(value: unknown): boolean | 'partial' {
+  if (typeof value === 'boolean' || value === 'partial') return value
+  throw invalidInput('Set "tolerantDecoding" to true, false or "partial".')
+}

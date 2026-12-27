@@ -28,6 +28,7 @@ const options = {
   axes: string,
   at: { type: 'string', multiple: true },
   region: string,
+  'tolerant-decoding': string,
   point: string,
   width: string,
   height: string,
@@ -41,7 +42,7 @@ const options = {
 
 const common = [
   ...['input', 'output', 'reader', 'limits', 'page', 'dataset'],
-  ...['axes', 'at', 'level', 'channel', 'frame', 'region'],
+  ...['axes', 'at', 'level', 'channel', 'frame', 'region', 'tolerant-decoding'],
 ]
 const drawing = ['fonts', 'width', 'height', 'quality', 'palette', 'range', 'contact-sheet']
 const sheet = ['axis', 'count']

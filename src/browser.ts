@@ -36,6 +36,7 @@ export type {
   BuiltInFormat,
   ChromaSubsampling,
   ColorProfile,
+  DecodeDamage,
   DecodeRequest,
   DecoderCapabilities,
   DecoderExecutionDescription,

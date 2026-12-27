@@ -35,6 +35,8 @@ export interface SelectionOptions extends InspectionOptions {
    * for `openImage` and `openView`.
    */
   readonly kind?: import('../engine/types.ts').ImageKind
+  /** `partial` shows the readable part of a damaged JPEG. `false` also refuses what is repaired. */
+  readonly tolerantDecoding?: boolean | 'partial' | undefined
   /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
 }
@@ -112,11 +114,19 @@ export function namedDataset(
 const defaultDataset = ({ opened, main }: Session) =>
   main ?? (opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0)
 
+/** The datasets of a file that is no PDF, or undefined for an ordinary picture. */
+export const measuredDocument = async (
+  { opened }: Session,
+  { page }: { readonly page?: number | undefined },
+) => {
+  if (page !== undefined) throw invalidInput(pageMessage)
+  return opened.kind === 'native' ? opened.document : opened.native?.open()
+}
+
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
   if (opened.kind === 'native' && opened.pdf) return opened.pdf.select(options)
-  if (options.page !== undefined) throw invalidInput(pageMessage)
-  const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
+  const document = await measuredDocument(session, options)
   if (!document)
     throw unsupportedOperation(
       'This is an ordinary picture without measured datasets. Use preview to see it, or convert it to NPY to get the number of every pixel.',

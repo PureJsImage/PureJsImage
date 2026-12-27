@@ -188,6 +188,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(stored ? { stored } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
+    tolerantDecoding: recipe.tolerantDecoding,
     ...(component === undefined ? {} : { component }),
     ...(region ? { region } : {}),
   }
