@@ -2,12 +2,15 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import type { ScientificAxisDescriptor, ScientificDataset } from '../../scientific/dataset.ts'
 import { finiteNumber, recordValue } from '../../scientific/input-values.ts'
+import { scalarNoData } from '../../scientific/scalar-no-data.ts'
 import { spectralStorage } from '../../scientific/spectra-source.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import {
   type PreparedSpectralWindows,
   prepareResolvedSpectralWindows,
+  reduceSelectedSpectra,
 } from '../../scientific/spectral-windows.ts'
+import { planSpectrumRuns, readSpectrumRuns } from '../../scientific/spectrum-runs.ts'
 import { parseQuestion, type Question } from './question.ts'
 import type { PeakRatioRequest } from './request.ts'
 import { spectralRequest } from './spectral.ts'
@@ -177,6 +180,56 @@ function rankedPlaces(limit: number, order: Order, fastY: boolean, bands: number
   }
 }
 
+// WiRE has no missing marker. Both comparisons also exclude NaN and infinities.
+function firstBadCount(samples: Float32Array, start: number, length: number, ceiling: number) {
+  for (let k = 0; k < length; k++) {
+    const value = samples[start + k] ?? Number.NaN
+    if (!(value < ceiling && value > -Infinity)) return k
+  }
+  return length
+}
+
+// A contiguous row already has every channel in pixel order. Check it before the next
+// read replaces it. Keep the same read limits and reduction kernels as the tile reader.
+async function* placeTiles(
+  dataset: ScientificDataset,
+  prepared: PreparedSpectralWindows,
+  options: AbortOptions,
+) {
+  const { plan } = prepared
+  const { selection, spectralAxis, selectedIndices, maximumReadBytes } = plan
+  const runs =
+    plan.access === 'interleaved-spectra' && plan.tileWidth === selection.width
+      ? planSpectrumRuns(dataset, spectralAxis, selection, selectedIndices, maximumReadBytes)
+      : undefined
+  if (runs?.layout.fastAxis !== 'x' || selectedIndices.length !== runs.layout.bands) {
+    yield* prepared.read(options)
+    return
+  }
+  const missing = scalarNoData(dataset.descriptor, selection.resolutionLevel)
+  for await (const run of readSpectrumRuns(runs, { ...selection, ...options })) {
+    const { data: samples, count: width, target } = run
+    if (
+      !(
+        samples instanceof Float32Array ||
+        samples instanceof Uint16Array ||
+        samples instanceof Int16Array
+      )
+    )
+      throw invalidInput('Expected WDF or ENVI samples.')
+    const x = selection.x + (target % selection.width)
+    const y = selection.y + Math.floor(target / selection.width)
+    const row = { ...selection, x, y, width, height: 1 }
+    const { values } = reduceSelectedSpectra(
+      { ...plan, selection: row },
+      samples,
+      missing,
+      options.signal,
+    )
+    yield { x, y, width, height: 1, samples, planeStrideElements: width, data: values }
+  }
+}
+
 /**
  * Spectra and details stay for the requested part of each list. The table has all matches and all
  * places without a ratio, in about 100 bytes each.
@@ -280,11 +333,13 @@ export async function scanPlaces(
   let matches = 0,
     missing = 0,
     visited = 0
-  for await (const tile of prepared.read(options)) {
+  for await (const tile of placeTiles(dataset, prepared, options)) {
     try {
       throwIfAborted(options.signal)
       const { samples, data, planeStrideElements: n } = tile
       if (!samples) throw invalidInput('Missing tile samples.')
+      const counts =
+        samples instanceof Float32Array && missingSamples.length === 0 ? samples : undefined
       const count = tile.width * tile.height
       visited += count
       for (let i = 0; i < count; i++) {
@@ -294,7 +349,8 @@ export async function scanPlaces(
         let reason: string | undefined
         let sample: RatioPlace['sample']
         let affected = false
-        for (let j = 0; j < stride; j++) {
+        const first = counts ? firstBadCount(counts, i * stride, stride, ceiling) : 0
+        for (let j = first; j < stride; j++) {
           const v = samples[i * stride + j] ?? Number.NaN
           if (v > floor && v < ceiling && !missingSamples.includes(v)) continue
           const channel = full ? j : (selected[j] ?? 0)
@@ -357,7 +413,7 @@ export async function scanPlaces(
         if (trace) trace.set(samples.subarray(i * stride, (i + 1) * stride))
       }
     } finally {
-      tile.release()
+      if ('release' in tile) tile.release()
     }
   }
   if (visited !== request.roi.width * request.roi.height)
