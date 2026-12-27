@@ -59,6 +59,7 @@ All notable changes to PureJsImage are documented in this file.
 - CIELAB TIFF files use the white point of their `WhitePoint` tag, and D50 without one. Before, the reader took D65 and ignored the tag,
   so most colors were a little off. White stays white. The change follows the
   [TIFF notes of Adobe Photoshop](https://www.alternatiff.com/resources/TIFFphotoshop.pdf) and gives the same colors as LittleCMS.
+- Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.

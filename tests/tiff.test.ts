@@ -1905,7 +1905,7 @@ describe('TIFF codec', () => {
           .map((_, i) => (bits > 8 ? uint16BigEndian(direct.data, 2 * i) : direct.data[i]))
         expect(samples).toEqual(
           rows.flat().map((value) => {
-            const gray = bits > 8 ? scaleTo16(value, bits) : Math.floor((value * white) / maximum)
+            const gray = bits > 8 ? scaleTo16(value, bits) : Math.round((value * white) / maximum)
             return photometric === 0 ? white - gray : gray
           }),
         )
@@ -2018,7 +2018,7 @@ describe('TIFF codec', () => {
     })
     const decoded = await decodedPng(gray6)
     expect(pixel(decoded, 0, 0)).toEqual([0, 0, 0, 255])
-    expect(pixel(decoded, 1, 0)).toEqual([129, 129, 129, 255])
+    expect(pixel(decoded, 1, 0)).toEqual([130, 130, 130, 255])
     expect(pixel(decoded, 2, 0)).toEqual([255, 255, 255, 255])
   })
 
@@ -2028,8 +2028,9 @@ describe('TIFF codec', () => {
       'SUkqAAgAAAAMAAABBAABAAAABQAAAAEBBAABAAAAAgAAAAIBAwABAAAABgAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAAAoBAwABAAAAAgAAABEBBAACAAAAngAAABUBAwABAAAAAQAAABYBBAABAAAAAQAAABcBBAACAAAApgAAABwBAwABAAAAAQAAAFMBAwABAAAAAQAAAAAAAACuAAAAsgAAAAQAAAAEAAAAACgGP38gggA=',
       'base64',
     )
+    // LibTIFF rounds down to 68 and 129. The exact values are 68.8 and 129.5.
     const grayscalePixels = await decodeDirect(grayscale)
-    expect(grayscalePixels.data).toEqual(Uint8Array.of(0, 4, 68, 129, 255, 255, 129, 68, 4, 0))
+    expect(grayscalePixels.data).toEqual(Uint8Array.of(0, 4, 69, 130, 255, 255, 130, 69, 4, 0))
 
     // Big-endian padded edge tile from the same independent fixture generator and oracle.
     const tiledRgb = Buffer.from(
@@ -2088,7 +2089,7 @@ describe('TIFF codec', () => {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const decoder = await tiffCodec.createDecoder(source, defaultImageLimits)
         for await (const block of decoder.decode()) {
-          expect(block.data).toEqual(Uint8Array.of(0, 129, 255))
+          expect(block.data).toEqual(Uint8Array.of(0, 130, 255))
         }
       }
     }

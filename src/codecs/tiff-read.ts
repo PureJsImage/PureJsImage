@@ -3879,7 +3879,7 @@ const writeRawRow = (
 
 const scaleSample = (value: number, bits: number, maximum: 255 | 65_535): number => {
   if (maximum === 255) {
-    return bits === 8 ? value : Math.floor((value * 255) / ((1 << bits) - 1))
+    return bits === 8 ? value : Math.round((value * 255) / ((1 << bits) - 1))
   }
   return bits === 16 ? value : Math.round((value * 65_535) / (2 ** bits - 1))
 }
