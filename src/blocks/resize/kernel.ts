@@ -141,6 +141,7 @@ function reducer(
   { image, components }: Step,
   [across, down]: readonly [Side, Side],
   alone: boolean,
+  precision: Context['precision'],
 ) {
   const numbers = image.kind === 'labels'
   const edges = (from: number, { whole, filled, skipped }: Side) => {
@@ -158,7 +159,7 @@ function reducer(
   const averager =
     (isWide(image.type) && image.kind !== 'mask') ||
     (image.type.startsWith('float') && image.kind === 'color')
-      ? average64(components, columns, rows, image.type, image.kind === 'color')
+      ? average64(components, columns, rows, image.type, image.kind === 'color', precision)
       : image.kind === 'color'
         ? averageColors(components, columns, rows)
         : averageValues(components, columns, rows, image.kind === 'mask')
@@ -174,7 +175,7 @@ function smallSteps(
 ): EngineImage {
   const { image } = input
   const { channels } = shape
-  const reduce = reducer(input, [across, down], false)
+  const reduce = reducer(input, [across, down], false, context.precision)
   const { averager } = reduce
   /** The output pixels of an area that hold a picture, counted without the border. */
   const inner = (area: Area): Area => {
@@ -235,7 +236,7 @@ function onePass(
   [across, down]: readonly [Side, Side],
 ): EngineValue<Whole> {
   const { width, height, channels, type } = shape
-  const reduce = reducer(input, [across, down], true)
+  const reduce = reducer(input, [across, down], true, context.precision)
   const { averager } = reduce
   // `cover` leaves out a part of the source, which is not read then.
   const { image } = cut(context, input, `${shape.key}/kept`, reduce.needed)
@@ -356,7 +357,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     ...rest,
     ...(kind === 'values' ? windowOf(input) : {}),
     layout: newLayout,
-    notes: [...input.notes, ...digitsNote(image, context)],
+    notes: [...input.notes, ...digitsNote(image, context, false)],
   }
 
   const photo = smaller?.({ ...size, resize: size.resize }, wholeArea(image))
