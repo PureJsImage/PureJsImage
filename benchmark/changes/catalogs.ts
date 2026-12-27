@@ -40,6 +40,8 @@ interface Style {
   readonly wrap: number
   readonly size: number
   readonly face: 'Helvetica' | 'Times-Roman'
+  /** The next product follows closely, with less than a line between them. */
+  readonly tight: boolean
 }
 
 const kinds = ['Salt', 'Paper', 'Copper', 'Linen', 'Oak', 'Glass', 'Stone', 'Wool', 'Brass', 'Clay']
@@ -135,7 +137,7 @@ const paged = (products: readonly Product[], count: number) =>
 const [wide, high] = [595, 842]
 
 /** The photo and the text of one cell. */
-function room({ perPage, columns, form, size }: Style, most: number) {
+function room({ perPage, columns, form, size, tight }: Style, most: number) {
   const rows = Math.ceil(perPage / columns)
   const cell = { width: (wide - 100) / columns, height: (high - 140) / rows }
   const side = form === 'beside' || form === 'left'
@@ -145,7 +147,9 @@ function room({ perPage, columns, form, size }: Style, most: number) {
     (cell.height - text - 22) * (4 / 3),
     300,
   )
-  return { cell, photo: { width, height: width * 0.75 } }
+  const photo = { width, height: width * 0.75 }
+  const height = Math.max(side ? most * size * 1.35 : 0, photo.height + text) + 0.7 * size
+  return { cell: tight ? { ...cell, height: Math.min(cell.height, height) } : cell, photo }
 }
 
 type Placed = readonly [number, number, number, number, string]
@@ -232,7 +236,7 @@ async function write(
   if (second) throughGhostscript(first, out)
 }
 
-/** `share` of the products have a name. */
+/** `share` of the products have a name. In a tight catalog they stand close to each other. */
 export async function makeCatalogs(
   random: Random,
   folder: string,
@@ -240,6 +244,7 @@ export async function makeCatalogs(
   half: Half,
   index: number,
   share: number,
+  tight = false,
 ): Promise<TrueCatalog> {
   const scratch = mkdtempSync(join(tmpdir(), 'c-'))
   try {
@@ -268,6 +273,7 @@ export async function makeCatalogs(
       wrap: 99,
       size: random.pick([9, 10, 11]),
       face: random.pick(['Helvetica', 'Times-Roman']),
+      tight,
     }
     const sources = random.shuffle(pool('photos', half))
     const next = async () => {

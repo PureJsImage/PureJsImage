@@ -177,58 +177,51 @@ export class Shrinker {
   }
 }
 
-/** The mean of the area that each new pixel covers, from `start` on, along one axis. */
-function reducedRows(
-  from: Uint8Array | Float32Array,
-  [width, height]: readonly [number, number],
-  start: number,
-  length: number,
-  to: number,
-): Float32Array {
-  const out = new Float32Array(width * to)
-  const step = length / to
-  for (let row = 0; row < to; row++) {
-    const top = Math.max(0, start + row * step)
-    const bottom = Math.max(top + 1e-6, Math.min(height, start + (row + 1) * step))
-    const last = Math.min(height, Math.ceil(bottom))
-    for (let y = Math.min(height - 1, Math.floor(top)); y < last; y++) {
-      const share = (Math.min(bottom, y + 1) - Math.max(top, y)) / (bottom - top)
-      if (share <= 0) continue
-      for (let x = 0, i = y * width, o = row * width; x < width; x++, i++, o++)
-        out[o] = (out[o] ?? 0) + (from[i] ?? 0) * share
+/** One plane of a part, where each new pixel is the mean of the area that it covers. */
+function shrunkPlane(
+  from: Uint8Array,
+  [wide, high]: readonly [number, number],
+  [x, y, across, down]: Box,
+  width: number,
+  height: number,
+) {
+  const out = new Uint8Array(width * height)
+  const first = Math.max(0, Math.floor(x))
+  const end = Math.min(wide, Math.ceil(x + across))
+  const sums = new Float32Array(Math.max(1, end - first))
+  const [stepX, stepY] = [across / width, down / height]
+  for (let row = 0; row < height; row++) {
+    const top = Math.min(high - 1, Math.max(0, y + row * stepY))
+    const bottom = Math.max(top + 1e-3, Math.min(high, y + (row + 1) * stepY))
+    sums.fill(0)
+    for (let v = Math.floor(top); v < bottom; v++) {
+      const share = (Math.min(bottom, v + 1) - Math.max(top, v)) / (bottom - top)
+      for (let i = 0, at = v * wide + first; i < sums.length; i++, at++)
+        sums[i] = (sums[i] ?? 0) + (from[at] ?? 0) * share
+    }
+    for (let column = 0; column < width; column++) {
+      const left = Math.min(wide - 1, Math.max(0, x + column * stepX))
+      const right = Math.max(left + 1e-3, Math.min(wide, x + (column + 1) * stepX))
+      let sum = 0
+      for (let u = Math.floor(left); u < right; u++)
+        sum += (sums[u - first] ?? 0) * (Math.min(right, u + 1) - Math.max(left, u))
+      out[row * width + column] = sum / (right - left) + 0.5
     }
   }
   return out
 }
 
-function flipped(from: Float32Array, width: number, height: number) {
-  const out = new Float32Array(from.length)
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) out[x * height + y] = from[y * width + x] ?? 0
-  return out
-}
-
 /** Cuts a part out of a picture and makes it smaller. The part can begin inside of a pixel. */
 export function shrunk(planes: Planes, box: Box, width: number, height: number): Planes {
-  const plane = (
-    from: Uint8Array,
-    wide: number,
-    high: number,
-    by: number,
-    w: number,
-    h: number,
-  ) => {
-    const [x, y, across, down] = [box[0] / by, box[1] / by, box[2] / by, box[3] / by]
-    const rows = reducedRows(from, [wide, high], y, down, h)
-    const columns = reducedRows(flipped(rows, wide, h), [h, wide], x, across, w)
-    return Uint8Array.from(flipped(columns, h, w), (v) => v + 0.5)
-  }
-  const small = [half(planes.width), half(planes.height), 2, half(width), half(height)] as const
+  const all = [planes.width, planes.height] as const
+  const colors = [half(planes.width), half(planes.height)] as const
+  const small: Box = [box[0] / 2, box[1] / 2, box[2] / 2, box[3] / 2]
+  const [w, h] = [half(width), half(height)]
   return {
     width,
     height,
-    data: plane(planes.data, planes.width, planes.height, 1, width, height),
-    blue: plane(planes.blue, ...small),
-    red: plane(planes.red, ...small),
+    data: shrunkPlane(planes.data, all, box, width, height),
+    blue: shrunkPlane(planes.blue, colors, small, w, h),
+    red: shrunkPlane(planes.red, colors, small, w, h),
   }
 }

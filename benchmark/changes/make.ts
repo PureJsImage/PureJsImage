@@ -1,4 +1,4 @@
-// Makes the pairs. Usage: node benchmark/changes/make.ts OUTPUT --half seen|unseen --seed-file FILE [--part folders|documents|catalogs|unchanged] [--count N] [--named SHARE]
+// Makes the pairs. Usage: node benchmark/changes/make.ts OUTPUT --half seen|unseen --seed-file FILE [--part folders|documents|catalogs|unchanged] [--count N] [--named SHARE] [--tight]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -14,6 +14,7 @@ const { values, positionals } = parseArgs({
     count: { type: 'string', default: '14' },
     shard: { type: 'string', default: '0/1' },
     named: { type: 'string', default: '1' },
+    tight: { type: 'boolean', default: false },
   },
 })
 const [target] = positionals
@@ -52,6 +53,7 @@ if (part === 'unchanged') {
               half,
               i,
               Number(values.named),
+              values.tight,
             )
           : await (await import('./documents.ts')).makeDocuments(random, folder, name, half, i)
     writeFileSync(join(folder, 'truth.json'), JSON.stringify(truth, undefined, 1))

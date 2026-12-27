@@ -216,8 +216,11 @@ async function compared(
   if (even) {
     // Pages without common words belong together by their number.
     const taken = new Set([...pages.values()].map(({ page }) => page))
+    // Two pages of a catalog without common words show different products.
+    const others = new Set([...(products?.old ?? []), ...(products?.new ?? [])].map((p) => p.page))
     for (const { page } of after.pages)
-      if (!pages.has(page) && !taken.has(page)) pages.set(page, { page, still: 1 })
+      if (!pages.has(page) && !taken.has(page))
+        pages.set(page, { page, still: others.has(page) ? 0 : 1 })
   }
   await looks.compareAll(
     matched,
@@ -306,7 +309,7 @@ async function compared(
         .filter((figure) => figure.verdict === verdict)
         .map((figure) => sceneOf(figure, one, two)),
     ),
-    ...wording.changes.map((change) => wordScene(change, one, two)),
+    ...wording.changes.map((change) => wordScene(change, one, two, !!products)),
   ]
   return withPictures(report, scenes, platform, options)
 }
@@ -340,7 +343,12 @@ const sceneOf = (
 })
 
 /** Shows a changed word with its line. */
-function wordScene({ kind, old, new: next }: WordChange, one: Version, two: Version): Scene {
+function wordScene(
+  { kind, old, new: next, near }: WordChange,
+  one: Version,
+  two: Version,
+  hasItems: boolean,
+): Scene {
   const place = (version: Version, { page, box }: FigurePlace) => {
     const [width, height] = version.paper.pages[page - 1]?.grid ?? [1, 1]
     const [x, y, w, h] = box
@@ -354,8 +362,10 @@ function wordScene({ kind, old, new: next }: WordChange, one: Version, two: Vers
     ]
     return shootPage(version, page, part, 0)
   }
+  const { page = 0, text = '' } = next ?? old ?? {}
+  const item = hasItems && near
   return {
-    name: `page ${(next ?? old)?.page ?? 0} ${(next ?? old)?.text.slice(0, 24) ?? ''}`,
+    name: item && text.startsWith(item) ? item : `${item || `page ${page}`} ${text.slice(0, 24)}`,
     what: kind,
     ...(old ? { old: place(one, old) } : {}),
     ...(next ? { new: place(two, next) } : {}),

@@ -317,7 +317,9 @@ export class Matcher<T extends Item> {
       const { item, found } = match
       if (partner) {
         // An edited copy of a third picture says less than the pair with the same name.
-        if (settled.has(found.verdict))
+        if (settled.has(found.verdict) && result?.verdict === 'edited')
+          results.set(next, { ...result, was: item })
+        else if (settled.has(found.verdict))
           results.set(
             next,
             (await this.#isCopy(item, partner))

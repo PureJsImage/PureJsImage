@@ -63,10 +63,14 @@ export function countItems(
   const add = (state: ItemState) => {
     counts[state] = (counts[state] ?? 0) + 1
   }
+  // Products without a name and a partner can be the same ones in both files.
+  const alone = (items: readonly Product[]) =>
+    items.filter((product) => !partners.has(product) && doubt.has(product)).length
+  for (let i = Math.max(alone(old), alone(news)); i > 0; i--) add('unclear')
   for (const product of news) {
     const partner = partners.get(product)
     if (!partner) {
-      add(doubt.has(product) ? 'unclear' : 'new')
+      if (!doubt.has(product)) add('new')
       continue
     }
     const verdict = found.get(product)?.verdict ?? 'same'
@@ -76,7 +80,6 @@ export function countItems(
     else if (picture) add('picture')
     else add(verdict === 'moved' || partner.page !== product.page ? 'moved' : 'same')
   }
-  // A product that may have changed is counted once, on the new side.
   for (const product of old) if (!partners.has(product) && !doubt.has(product)) add('gone')
   return counts
 }

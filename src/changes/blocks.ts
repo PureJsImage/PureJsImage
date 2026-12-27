@@ -44,13 +44,17 @@ function besideAll(figures: readonly Figure[], side: Side, lines: readonly Phras
   for (const [figure, near] of first) {
     const gap = Math.min(...near.map((one) => one.gap))
     const start = near.filter((one) => (upright ? one.gap === gap : true)).map((one) => one.phrase)
-    blocks.set(figure, { gap, lines: grown(start, lines) })
+    const others = upright ? figures.filter((one) => one !== figure) : []
+    blocks.set(figure, { gap, lines: grown(start, lines, others) })
   }
   return blocks
 }
 
-/** Adds the lines that follow above and below, until a gap ends the block. */
-function grown(start: readonly Phrase[], lines: readonly Phrase[]) {
+/**
+ * Adds the lines that follow above and below, until a gap ends the block. In a narrow catalog the
+ * name of the next product follows closely too, but it stands nearer to its own picture.
+ */
+function grown(start: readonly Phrase[], lines: readonly Phrase[], others: readonly Figure[]) {
   const block = [...start]
   const left = new Set(lines.filter((line) => !block.includes(line)))
   for (let more = true; more && block.length <= mostLines; ) {
@@ -59,7 +63,10 @@ function grown(start: readonly Phrase[], lines: readonly Phrase[]) {
     for (const line of left) {
       const [px, py, pw, ph] = line.box
       if (overlap(x, w, px, pw) < 0.3 * Math.min(w, pw)) continue
-      if (Math.max(py - y - h, y - py - ph) > lineGap * ph) continue
+      const gap = Math.max(py - y - h, y - py - ph)
+      if (gap > lineGap * ph) continue
+      const side = py > y ? 'above' : 'below'
+      if (others.some((figure) => (gapTo(figure.box, side, line.box) ?? gap) < gap)) continue
       left.delete(line)
       block.push(line)
       more = true

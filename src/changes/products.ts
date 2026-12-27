@@ -48,12 +48,19 @@ function shown({ paper, lines }: Side) {
 const counted = /^([\p{Lu}\p{Lo}]\p{L}*\.?)\s?\d{1,3}(?:[.:)]?\s|[.:)]?$)/u
 const mostWords = 40
 
+/** The products of a catalog stand on many of its pages, and there is not much other text on them. */
+const [leastPages, leastText] = [0.3, 0.25]
+const wordsIn = (lines: readonly { readonly words: readonly unknown[] }[]) =>
+  lines.reduce((sum, { words }) => sum + words.length, 0)
+
 /** A catalog has a few pictures at least, and most of them have two or more short lines. */
-function isCatalog(items: readonly Product[], figures: number) {
+function isCatalog(items: readonly Product[], figures: number, { lines: pages }: Side) {
+  const used = new Set(items.map(({ page }) => page))
+  const own = items.reduce((sum, { lines }) => sum + wordsIn(lines), 0)
+  const all = [...used].reduce((sum, page) => sum + wordsIn(pages.get(page) ?? []), 0)
+  if (used.size < leastPages * pages.size || own < leastText * all) return false
   const short = items.filter(
-    ({ lines }) =>
-      lines.length <= mostLines &&
-      lines.reduce((sum, { words }) => sum + words.length, 0) <= mostWords,
+    ({ lines }) => lines.length <= mostLines && wordsIn(lines) <= mostWords,
   )
   const several = short.filter(({ lines }) => lines.length > 1)
   const heads = short.flatMap(({ lines }) =>
@@ -78,7 +85,7 @@ export function findProducts(before: Side, after: Side): Products | undefined {
     const items = [...blocksOf(figures, side.lines)].map(
       ([figure, lines]): Product => ({ page: figure.page, figure, lines }),
     )
-    return isCatalog(items, figures.length) ? items : []
+    return isCatalog(items, figures.length, side) ? items : []
   })
   if (!olds?.length || !news?.length) return
   let { partners, names } = pairNames(olds, news)

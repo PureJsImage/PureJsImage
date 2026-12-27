@@ -20,15 +20,19 @@ const more = 'Other lines, or the background of words, look different here too. 
 const sameWords =
   'The words are the same, but they or their background look different. Look at both pages.'
 
+/** Programs draw the border of a picture up to two pixels further out. */
+const border = 2
+/** The second look at a place shows this much around it. */
+const around = 7
+
 /** The largest part of a place that no figure covers. Figures have their own comparison. */
-function beside(place: Box, figures: readonly Box[]): Box | undefined {
+function beside(place: Box, figures: readonly Box[], margin = border): Box | undefined {
   let rest = place
   for (const figure of figures) {
-    if (!meets(figure, rest, 1)) continue
+    if (!meets(figure, rest, margin - 1)) continue
     const [x, y, w, h] = rest
-    // Programs draw the border of a picture up to two pixels further out.
-    const [left, top] = [figure[0] - 2, figure[1] - 2]
-    const [right, bottom] = [left + figure[2] + 4, top + figure[3] + 4]
+    const [left, top] = [figure[0] - margin, figure[1] - margin]
+    const [right, bottom] = [figure[0] + figure[2] + margin, figure[1] + figure[3] + margin]
     const parts: Box[] = [
       [x, y, left - x, h],
       [right, y, x + w - right, h],
@@ -179,11 +183,10 @@ export async function drawings(
     const others = known.filter((box) => pair.strongest(box, 'new', 'figure') >= leastUnlike)
     const free = pair.spots.flatMap((spot) => {
       if (spot.bare < leastUnlike && spot.strength < leastOther) return []
-      const box = beside(spot.box, known)
-      if (!box || onEdge(box, grid)) return []
-      // The second look at a small place shows the edge of the picture beside it too.
-      const thin = Math.min(box[2], box[3]) < 7 && others.some((figure) => meets(figure, box, 3))
-      return thin ? [] : [{ ...spot, box }]
+      const part = beside(spot.box, known)
+      // The second look must not show the edge of a picture that differs.
+      const box = part && beside(part, others, around)
+      return !box || onEdge(box, grid) ? [] : [{ ...spot, box }]
     })
     const { explained, moveOf } = changedWords(texts, one, two, pair)
     const onWords = (box: Box) => [...news, ...olds].some((word) => meets(word.box, box, 1))
