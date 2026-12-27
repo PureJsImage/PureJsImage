@@ -358,3 +358,18 @@ it.each(['', '/Decode[1 0]'])('does not paint the missing part of a stencil %s',
       expect(data.subarray(row * (width * 7 + 1)).every(blue)).toBe(true)
     }
 })
+
+it('says that a file was cut off, and not that a font has to be embedded', async () => {
+  const whole = pageFile('BT /A 12 Tf 10 50 Td (Power) Tj ET', '/Font<</A 5 0 R>>', [
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ])
+  const pdf = await openPdfPages(whole.subarray(0, latin(whole).indexOf('5 0 obj')))
+  await expect(pdf.text(1)).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    message: expect.stringContaining('The PDF is damaged or incomplete.'),
+  })
+  const said = JSON.stringify((await pdf.draw(1)).notes)
+  expect(said).toContain('The PDF is damaged or incomplete.')
+  expect(said).not.toContain('embedded fonts')
+  pdf.close()
+})

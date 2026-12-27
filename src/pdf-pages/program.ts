@@ -502,9 +502,20 @@ export async function program(
       if (!v.length) return
       if (!s.font) {
         if (!shown || (!text && s.mode === 3)) return
-        const error = unsupportedOperation(
-          'Cannot read text without a PDF font. Save a copy with embedded fonts.',
-        )
+        // In a file that was cut off, the font is one of the parts that are gone.
+        const isDamaged = file.rebuilt || file.repaired
+        if (isDamaged && !text) {
+          warn('Text skipped. The PDF is damaged or incomplete.')
+          return
+        }
+        const error = isDamaged
+          ? new ImageError(
+              'INVALID_INPUT',
+              'The PDF is damaged or incomplete. The font of this text is not in the file. Get another copy of the file.',
+            )
+          : unsupportedOperation(
+              'Cannot read text without a PDF font. Save a copy with embedded fonts.',
+            )
         if (!text) throw error
         // The other words of the page can still be right.
         failed ??= error
