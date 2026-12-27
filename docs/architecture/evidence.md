@@ -351,6 +351,10 @@ which page they are. 400 made documents from three programs, with 2 to 6 pages, 
 
 - All 136 come from one design. There the next page has a new table with the same columns and without a title or a heading. A person cannot tell it from the
   same table.
+- With `cite` and 300 questions by name about later pages, 232 answers are right (86 before), 14 are wrong with a note, 54 are missing with a note, and none is
+  wrong without one (12 before). 181 of 181 saved citations with a heading on an earlier page open again as the same.
+- With `evidence` and `each`, one question about each document: 120 wrong rows without a note became 0, and 646 rows that were missing without a note became 0.
+  A list of 54 pumps over two pages is complete now. Before, 28 rows were only counted.
 - We compared 1,153 cells of real pages that had no doubt before. 1,086 are the same. Most of the others had a wrong heading and have the right one now,
   such as a battery code over a column of weights.
 
@@ -485,7 +489,6 @@ The goal was at most 1 wrong of 100. The five tasks reach it, and real filings d
 - **Request 3** works with `purejsimage compare OLD NEW`. It has no report page and no `--check`, as the folder of a job has.
 - A limit in a sentence gives `look`, and a note says when the value is outside. A limit in a footnote gives `no`. 13 values over a
   limit in the nine tasks have such limits, so `within` is empty for them.
-- Rows of a table that goes on without its headings are counted, and not read.
 - Most answers about real filings are `no`. With [`tables --names`](../evidence.md#find-the-names-first), a job for 200 filings went from 4 to 7 `yes`. All three new values matched the page.
 
 ### 2.6 Words of scanned pages
@@ -535,12 +538,13 @@ for the test, with real photos. Pairs of public documents are still missing.
 A second test, made with other photos and another program, has 169 pairs in one folder. All 73 edits were found at the right place, no
 unchanged picture was called edited, and 7 answers were `unclear`.
 
-Real reports are harder. We saved 122 public reports again without a change, once with `pdftocairo` and once with Ghostscript.
-At the start, only 11 of the first 53 copies gave no entry. After the second round, 87 of the 118 `pdftocairo` copies that open
-and 91 of the 122 Ghostscript copies give none. Another 17 and 20 give only `unclear` pictures. The other 14 and 11 have at least
-one wrong or doubtful entry. The goal of 95 of 100 is not reached. The causes that are left are formulas and scans whose words
-change with the program, dashes that Ghostscript cuts in another way, and pictures that `pdftocairo` moves or stores with less
-detail. 47 of the 122 reports were counted once, before the last changes.
+Real reports are harder. We saved public reports again without a change, once with `pdftocairo` and once with Ghostscript. At the start, only 11 of the
+first 53 copies gave no entry. The last count has 75 different reports and 150 copies. 115 copies give no entry, and 20 give only `unclear` pictures. 13 list at
+least one change, and 2 do not open, because they pass a size limit. The goal of 95 of 100 is not reached.
+
+- In 3 of the 13 the answer is right: the copy has lost stored words, up to 202 in one file. Poppler does not find them either.
+- The other causes are formulas and scans whose words change with the program, dashes that Ghostscript cuts in another way, and pictures that `pdftocairo` moves or
+  stores with less detail.
 
 Catalogs are compared product by product, because their products move between pages. In the last 52 generated pairs with a code or
 a name for each product, all 355 changed lines were found and no other line was listed. Two photos of removed products were
@@ -671,6 +675,9 @@ The scope of this release is closed since 2026-12-27. These wait:
 - `compare`: a report page and `--check`, as folder jobs have them.
 - `tables` in the browser shell and on the website.
 - Read the scale bar of microscope pictures.
+- Lines through numbers in a scan: gray, dashed, dotted and hand-drawn lines are mostly missed. In a file with words and drawings they are found.
+- A tick that a form draws without a box leaves no trace in `text`.
+- `compare`: a turned table with repeated headings can list a heading that did not change. Catalogs without codes are often `unclear`. JPEG 2000 pictures with a palette are skipped.
 
 ## Progress
 
