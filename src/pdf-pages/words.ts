@@ -519,6 +519,8 @@ export function lines(
     }
     for (const row of columns(
       mixed ? rows.map((r) => words(r, warn, true)).filter((r) => r.length) : rows,
+      0,
+      batch,
     )) {
       if (mixed && row.some((a) => rtl.test(a.text))) {
         warn('Check mixed right-to-left text. Word order follows positions.')

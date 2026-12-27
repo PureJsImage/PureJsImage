@@ -169,6 +169,52 @@ it('warns about the number under the patch even when its replacement starts to t
   }
 })
 
+it('keeps short readings with their labels and leaves running text in columns', async () => {
+  const pairs = [
+    ['Air flow', '18 L'],
+    ['Load', '82 W'],
+    ['Total', '92 W'],
+  ]
+  const page = await printed(
+    pairs
+      .map(
+        ([label, value], i) =>
+          `${show(label ?? '', 5, 80 - 10 * i)} ${show(value ?? '', 60, 80 - 10 * i)}`,
+      )
+      .join(' '),
+  )
+  expect(page.lines.map((row) => row.map((w) => w[0]).join(' '))).toEqual(
+    pairs.map((pair) => pair.join(' ')),
+  )
+  const fields = await printed(
+    [80, 70, 60].map((y) => `${show('Name:', 5, y)} ${show('Item', 60, y)}`).join(' '),
+  )
+  expect(fields.lines).toHaveLength(3)
+  const text = await printed(
+    [80, 70, 60].map((y) => `${show('Here we go', 5, y)} ${show('on again', 60, y)}`).join(' '),
+  )
+  expect(text.lines).toHaveLength(6)
+})
+
+it('keeps the unit column and the heading together above a long label', async () => {
+  const code = [
+    show('Item /', 5, 90),
+    show('Power', 40, 90),
+    show('Mode', 5, 70),
+    show('Unit', 60, 70),
+    show('Read', 80, 70),
+    show('No load at 2 max', 5, 50),
+    show('W', 60, 50),
+    show('1', 80, 50),
+  ]
+  const page = await printed(code.join(' '))
+  expect(page.lines.map((row) => row.map((w) => w[0]).join(' '))).toEqual([
+    'Item / Power',
+    'Mode Unit Read',
+    'No load at 2 max W 1',
+  ])
+})
+
 it('reports a possible decimal point and an unchecked drawing without hiding the digits', async () => {
   const number = 'BT /F 10 Tf 10 56 Td 3 Tc (45) Tj ET '
   const dot = '17 56 1.5 1.5 re f '
@@ -196,6 +242,31 @@ it('asks for a check of invisible scan text without saying the printed value is 
   expect(result).toMatchObject({
     doubts: [{ kind: 'unsure', reason: expect.stringContaining('scan') }],
   })
+})
+
+it('keeps confidence with each reading when a picture has pairs of labels and values', async () => {
+  const input = stackTiff(1, 200, (_, data) => {
+    for (let i = 0; i < data.length; i++) data[i] = i % 2 ? 255 : 0
+  })
+  const [page] = await collect(
+    readText([{ name: 'card.tif', input }], {
+      words: () => ({
+        by: 'test reader',
+        words: [25, 70, 115].flatMap((y, i) => [
+          { x: 10, y, width: 38, height: 12, text: 'LOAD', confidence: 1 },
+          { x: 110, y, width: 22, height: 12, text: String(10 + i), confidence: 0.6 },
+          { x: 138, y, width: 15, height: 12, text: 'W', confidence: 1 },
+        ]),
+      }),
+    }),
+  )
+  if (!page || 'error' in page) throw Error('No words')
+  expect(page.lines.map((r) => r.map((w) => w[0]).join(' '))).toEqual([
+    'LOAD 10 W',
+    'LOAD 11 W',
+    'LOAD 12 W',
+  ])
+  expect(page.confidence).toEqual(Array(3).fill([1, 0.6, 1]))
 })
 
 it('keeps partially obscured digits for review when some ink remains', async () => {

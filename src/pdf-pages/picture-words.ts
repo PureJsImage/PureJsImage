@@ -96,6 +96,7 @@ export function textOf(
   { width, height, rotation }: Paper['pages'][number],
   { width: w, height: h, scale = 1, region }: TextOptions,
   { width: wide, height: high }: TextOfPage,
+  batch = false,
 ): TextOfPage {
   const full = w ?? (h === undefined ? width * scale : (width * h) / height)
   const notes = new Map<string, number>()
@@ -107,6 +108,7 @@ export function textOf(
     region ?? { x: 0, y: 0, width: wide, height: high },
     rotation % 180 !== 0,
     (note) => notes.set(note, (notes.get(note) ?? 0) + 1),
+    batch,
   )
   return {
     width: wide,

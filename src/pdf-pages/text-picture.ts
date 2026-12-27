@@ -44,7 +44,9 @@ export async function picturePages(source: ImageSource, options: OpenOptions) {
       const size = { width: gray.width, height: gray.height, rotation: 0 }
       return {
         gray,
-        answer: answer.then((read) => textOf(read, size, {}, { ...size, lines: [], notes: [] })),
+        answer: answer.then((read) =>
+          textOf(read, size, {}, { ...size, lines: [], notes: [] }, true),
+        ),
       }
     },
   }

@@ -101,7 +101,7 @@ async function pdfDocument(input: ImageInput, options: TextOptions, batch: Batch
           if (scan)
             return {
               gray: scan.gray,
-              answer: scan.answer.then((read) => textOf(read, points, { width }, result)),
+              answer: scan.answer.then((read) => textOf(read, points, { width }, result, true)),
             }
           result = { ...result, blank: true }
         }
