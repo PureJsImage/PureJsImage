@@ -14,18 +14,17 @@ export interface Obstacle {
   readonly why: string
   readonly glyphNumber?: number | undefined
 }
-/** Thin shapes of a page that are kept, such as the lines of tables and the ones through words. */
-const mostThin = 4096
 const dot = 'A drawn mark between digits can be a decimal point.'
+/** Steps of 255 between a letter and its paper below which a person sees an empty place. */
+const seenContrast = 6
+/** Multiply and Darken, by their place in the list of blend modes. */
+const isDarker = (blend = 0) => blend === 1 || blend === 4
 const covered = 'A letter may be covered by a later picture or shape.'
 const clear = 'A letter is transparent.'
 const crowded = 'There are too many overlapping shapes to check the words.'
 
-/**
- * Read the drawing backwards. Keep the positions of covered letters, never their images. `thin` takes
- * the shapes that are long and thin.
- */
-export function obstacles(dataset: DrawnPage['dataset'], area: Area, thin: Area[] = []) {
+/** Read the drawing backwards. Keep the positions of covered letters, never their images. */
+export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
   const found: Obstacle[] = []
   // A page can be printed twice, each time with its background first.
   const visible = new Map<number, string>()
@@ -69,9 +68,6 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area, thin: Area[
         if (m.opacity) visit(m.group.marks, box)
         continue
       }
-      const [short, long] = w < h ? [w, h] : [h, w]
-      if (m.letter === undefined && short <= 8 && long >= 2.5 * short && thin.length < mostThin)
-        thin.push({ x: x0, y: top, width: w, height: h })
       const x = (x0 + right) / 2,
         y = (top + bottom) / 2
       if (m.letter !== undefined) {
@@ -94,7 +90,13 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area, thin: Area[
             }
         }
         if (m.opacity && visible.size < 16000) visible.set(key, m.letter)
-      } else if (m.opacity >= 0.95 && !m.soft && (m.picture || m.shape.rectangle)) {
+      } else if (
+        m.opacity >= 0.95 &&
+        !m.soft &&
+        // A highlight that only makes darker leaves the letters.
+        !isDarker(m.blend) &&
+        (m.picture || m.shape.rectangle)
+      ) {
         if (!m.picture && w >= 1 && w <= 24 && h >= 0.6 * w && h <= 1.6 * w && m.color !== 0xffffff)
           found.push({ x, y, size: w, why: dot })
         if (Math.min(w, h) < 1.5) continue
@@ -162,6 +164,14 @@ export function visibilityNote(
   }
 }
 
+/** The dots of a dotted line are no decimal points. */
+const isBeside = (a: Obstacle, b: Obstacle) =>
+  a !== b &&
+  b.why === dot &&
+  Math.abs(a.y - b.y) < 0.5 &&
+  Math.abs(a.size - b.size) < 0.5 &&
+  Math.abs(a.x - b.x) < 4 * a.size
+
 /** A digit on either side of the dot may be a word on its own. */
 function between(word: Word, all: readonly Word[], at: number) {
   const gap = 0.45 * word.height
@@ -206,7 +216,8 @@ function problem(page: Colors | undefined, word: Word, all: readonly Word[], fir
         mark.size < 0.27 * h &&
         mark.y > y + 0.5 * h &&
         mark.y < y + 0.91 * h &&
-        between(word, all, mark.x / scale)
+        between(word, all, mark.x / scale) &&
+        !page.obstacles.some((other) => isBeside(mark, other))
       )
         return dot
     }
@@ -224,15 +235,17 @@ export function blankInside({ scale, rgb }: Colors, word: Word) {
     r = Math.ceil(x + 0.92 * w)
   const t = Math.floor(y + 0.12 * h),
     b = Math.ceil(y + 0.87 * h)
-  const first = 3 * (t * rgb.width + l)
   const data = rgb.data
-  for (let j = t; j < b; j++)
-    for (let i = 3 * (j * rgb.width + l), end = i + 3 * (r - l); i < end; i += 3)
-      if (
-        data[i] !== data[first] ||
-        data[i + 1] !== data[first + 1] ||
-        data[i + 2] !== data[first + 2]
-      )
-        return
+  for (let c = 0; c < 3; c++) {
+    let least = 255,
+      most = 0
+    for (let j = t; j < b; j++)
+      for (let i = 3 * (j * rgb.width + l) + c, end = i + 3 * (r - l); i < end; i += 3) {
+        const tone = data[i] ?? 255
+        if (tone < least) least = tone
+        if (tone > most) most = tone
+        if (most - least >= seenContrast) return
+      }
+  }
   return true
 }
