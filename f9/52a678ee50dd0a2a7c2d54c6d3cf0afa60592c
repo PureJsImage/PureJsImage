@@ -1,0 +1,21 @@
+src/blocks/statistics/kernel.ts
+  s_d4ca00bc3d30aa::t_0ba5d26143c101 49,76-79,98-101,104,106,146-148
+tests/missing-samples.test.ts
+  s_d4ca00bc3d30aa::t_260497d2ed0a0b 69-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f952a678ee50dd0a2a7c2d54c6d3cf0afa60592c",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
