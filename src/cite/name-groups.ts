@@ -2,7 +2,7 @@ import { limitExceeded } from '../errors.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { linesOf, nameIn } from './cells.ts'
 import { mostNames, mostQuestion } from './check.ts'
-import { placed } from './direction.ts'
+import { type Placed, placed } from './direction.ts'
 import { termsOf } from './find.ts'
 import { Search as TextSearch } from './match.ts'
 import type { Word } from './paper.ts'
@@ -95,12 +95,11 @@ export function joinedWords(
   table: PageTable,
   searches: readonly Search[],
 ): Joins {
-  const joins = new Map<string, string>()
   const possible = candidates(
     words,
     searches.flatMap(({ wanted }) => wanted),
   )
-  if (!possible.size) return joins
+  if (!possible.size) return new Map()
   const { region } = table
   const inside = placed(
     words.filter(
@@ -112,6 +111,11 @@ export function joinedWords(
     ),
     table.size,
   )
+  return joinsIn(inside, possible)
+}
+
+function joinsIn(inside: readonly Placed[], possible: ReadonlySet<string>): Joins {
+  const joins = new Map<string, string>()
   for (const term of possible) {
     for (const match of new TextSearch(term).in(inside).matches) {
       const parts = match.words.flatMap((i) => inside[i] ?? [])
@@ -132,7 +136,11 @@ export function pagesFor(searches: readonly Search[]) {
     const terms = new Set(termsIn(words.map((word) => word.text).join(' ')).map(full))
     const fits = () => searches.some(({ wanted }) => wanted.every((word) => terms.has(word)))
     if (fits()) return true
-    for (const term of candidates(words, wanted)) terms.add(term)
+    // A prefix alone would open every page with e.g. "M-" for "measurement".
+    const possible = candidates(words, wanted)
+    if (!possible.size) return false
+    const upright = words.map((word) => ({ ...word, turn: 0 as const }))
+    for (const term of joinsIn(upright, possible).values()) terms.add(term)
     return fits()
   }
 }
@@ -247,12 +255,16 @@ export class Groups {
   addTable(id: number, file: string, table: PageTable, joins: Joins, each: string | undefined) {
     const { rows, page, title, columns } = table
     const found = new Set<number>()
+    const labels: TableValue[] = []
     for (const { values } of rows)
       for (const cell of values) {
         if (!cell.isName) this.#add(id, file, page, cell, 'row', joins, found)
-        if (!cell.isName || this.searches[0]?.phrase)
+        if (!cell.isName || cell.number !== undefined)
           this.#add(id, file, page, cell, 'heading', joins, found)
+        else if (this.searches[0]?.phrase) labels.push(cell)
       }
+    // A text label can have a heading too. Prefer a matching column of readings.
+    for (const cell of labels) this.#add(id, file, page, cell, 'heading', joins, found)
     // A title or a heading over row names can point to a table, but cannot select its cells.
     if (!each && !title) return
     for (const [i, search] of this.searches.entries()) {
@@ -299,6 +311,7 @@ export class Groups {
     for (const [parts, word] of joins)
       if (path.some((part) => ` ${part} `.includes(` ${parts} `))) terms.push(word)
     for (const [i, search] of this.searches.entries()) {
+      if (cell.isName && cell.number === undefined && found.has(i)) continue
       const why = search.why(terms)
       const groups = this.groups[i]
       if (!why || !groups) continue

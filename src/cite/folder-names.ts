@@ -6,7 +6,7 @@ import { maximumFiles } from '../inspect/selected.ts'
 import { termsOf } from './find.ts'
 import { type Host, openFile, readAll } from './host.ts'
 import { Groups, joinedWords, overNames, pagesFor, rankNames, summary } from './name-groups.ts'
-import { Paper } from './paper.ts'
+import { Paper, type Word } from './paper.ts'
 import type { TablesOptions } from './table-types.ts'
 import { noPdf, tablesOf, usualCells } from './tables.ts'
 
@@ -39,18 +39,38 @@ async function read(source: Source, options: TableNameOptions, groups: Groups, i
   const paper = await Paper.open(await readAll(file, options), options)
   try {
     const include = options.names?.length ? pagesFor(groups.searches) : undefined
+    // Keep the positions for the first few tables. The table reader releases each page.
+    const kept = new Map<number, readonly Word[]>()
+    let left = 12_000
+    let count = 0
+    function selected(words: readonly Word[]) {
+      if (!include?.(words)) return false
+      if (words.length <= left) {
+        kept.set(count, words)
+        left -= words.length
+      }
+      count++
+      return true
+    }
     const answer = await tablesOf(
       paper,
       { page: undefined, asked: undefined, maxCells: options.maxCells ?? usualCells },
       options.signal,
       undefined,
-      include,
+      include ? selected : undefined,
       isSample ? spread(paper.count, 20).map((i) => i + 1) : undefined,
     )
     const tables = []
-    for (const [page, found] of Map.groupBy(answer.tables, (table) => table.page)) {
+    const byPage = Map.groupBy(answer.tables, (table) => table.page)
+    // Each selected page gives tables or a page number without tables, in reading order.
+    // At the cell limit, a page can give neither. In that case read the words again.
+    const pages = [...byPage.keys(), ...answer.pagesWithoutTables].sort((a, b) => a - b)
+    for (const [i, page] of pages.entries()) {
+      const found = byPage.get(page)
+      if (!found) continue
       throwIfAborted(options.signal)
-      const words = include ? (await paper.text(page)).words : []
+      const saved = pages.length === count ? kept.get(i) : undefined
+      const words = saved ?? (include ? (await paper.text(page)).words : [])
       for (const table of found) {
         const joins = joinedWords(words, table, groups.searches)
         tables.push({ ...table, joins, each: include ? overNames(table, words) : undefined })

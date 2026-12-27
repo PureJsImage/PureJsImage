@@ -408,9 +408,12 @@ it('explains how to ask for names below the first heading', async () => {
     ['0', '12', '13'],
     ['10', '22', '23'],
   ])
-  await writeFile(file, sheets([table]))
+  // A page with the phrase but no table must not supply the heading of the next page.
+  await writeFile(file, sheets([{ words: [['Time (s)', 36, 686]], lines: '' }, table]))
   const result = await findTableNames(file, { names: ['time'] })
-  expect(result.results[0]?.groups).toMatchObject([{ by: 'each', each: 'Time (min)' }])
+  expect(result.results[0]?.groups).toMatchObject([
+    { by: 'each', each: 'Time (min)', example: { page: 2 } },
+  ])
   expect(result.missing.count).toBe(0)
   expect(result.draft).toBeUndefined()
   const text = await tablesCommand([file, '--names', 'time'], signal)
@@ -446,13 +449,14 @@ it('finds the first heading beside a heading printed on two lines', async () => 
 it('finds a heading when the second column adds words to repeated row names', async () => {
   const file = at('text-label.pdf')
   const table = drawn([30, 160, 315, 480], 700, [
-    ['Fan', 'Mode', 'Power (W)'],
+    ['Fan', 'Fan mode', 'Fan power (W)'],
     ['Alpha', 'Low', '42'],
     ['Alpha', 'High', '51'],
     ['Beta', 'Low', '17'],
     ['Beta', 'High', '30'],
   ])
   await writeFile(file, sheets([table]))
-  const answer = await findTableNames(file, { names: ['mode'] })
-  expect(answer.results[0]?.groups).toMatchObject([{ by: 'heading', heading: 'Mode' }])
+  const answer = await findTableNames(file, { names: ['mode', 'fan'] })
+  expect(answer.results[0]?.groups).toMatchObject([{ by: 'heading', heading: 'Fan mode' }])
+  expect(answer.results[1]?.groups).toMatchObject([{ by: 'heading', heading: 'Fan power (W)' }])
 })
