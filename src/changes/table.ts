@@ -53,6 +53,10 @@ function inColumn({ cells }: Row, box: Box) {
   return first && (second?.by ?? 0) < first.by / 2 ? first.cell : undefined
 }
 
+/** The names of columns are no numbers, and all of them are different. */
+const couldHead = (row: Row) =>
+  !hasNumber(row) && new Set(row.cells.map(({ words }) => textOf(words))).size === row.cells.length
+
 /** A larger gap between two rows, in heights of the text, ends a table. */
 const mostGap = 4
 const mostRows = 60
@@ -70,6 +74,14 @@ export function headingOf(
   const label = own?.cells[0]
   if (!own || !label) return
   let top = -1
+  let titled: Phrase | undefined
+  // A word that comes back below, or that the cell has itself, is a value of the table.
+  const comesAgain = (text: string, from = top + 1) =>
+    rows
+      .slice(from, at + 1)
+      .some(({ cells }) =>
+        cells.some((one) => besides(one.box, cell.box) > 0 && textOf(one.words) === text),
+      )
   for (let k = at - 1; k >= Math.max(0, at - mostRows); k--) {
     const [row, below] = [rows[k], rows[k + 1]]
     if (!row || !below) return
@@ -82,7 +94,17 @@ export function headingOf(
       if (row.cells.length >= own.cells.length - 1) top = k
       continue
     }
-    // One cell alone is a title, or the second line of a cell when it stands close to the row above.
+    // One cell alone is a title, or a name with empty cells beside it. Below a title, a new heading
+    // can begin.
+    const [alone] = row.cells
+    if (alone && besides(alone.box, cell.box) <= 0) {
+      if (top !== k + 1 || !couldHead(below)) continue
+      if (cell.words.every(isNumber)) break
+      const name = inColumn(below, cell.box)
+      if (name && !comesAgain(textOf(name.words), k + 2)) titled ??= name
+      continue
+    }
+    // Or the second line of a cell, when it stands close to the row above.
     const above = rows[k - 1]
     if (above && above.cells.length > 1 && row.middle - above.middle < 1.4 * gap) return
     break
@@ -102,11 +124,6 @@ export function headingOf(
     const more = inColumn(row, cell.box)
     if (more) words += ` ${textOf(more.words)}`
   }
-  // A word that comes back below is a value of the table.
-  const again = rows
-    .slice(top + 1, at)
-    .some((row) =>
-      row.cells.some((one) => besides(one.box, cell.box) > 0 && textOf(one.words) === text),
-    )
-  return again ? undefined : { text: words, first: found }
+  if (titled) return textOf(titled.words) === text ? { text: words, first: found } : undefined
+  return comesAgain(text) ? undefined : { text: words, first: found }
 }

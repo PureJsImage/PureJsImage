@@ -1,6 +1,7 @@
-import { hunksOf, movedParts } from './align.ts'
+import { type Hunk, hunksOf, movedParts } from './align.ts'
 import { otherCaption } from './captions.ts'
 import { cellNames, movedCells } from './cellmoves.ts'
+import { matesOf } from './grid.ts'
 import { joinLines, merged, parted, settle, slid, trimmed } from './hunks.ts'
 import { sameText } from './letters.ts'
 import {
@@ -13,10 +14,11 @@ import {
   type Word,
 } from './lines.ts'
 import { inOrder, mirrored } from './mirror.ts'
-import { nearOf } from './near.ts'
+import { cellNameOf, nearOf } from './near.ts'
 import type { Box } from './places.ts'
 import { rowChanges, running, runningChanges } from './running.ts'
 import { alignPages } from './titles.ts'
+import { traded } from './trade.ts'
 import type { TextPlace, WordChange } from './types.ts'
 
 function placeOf(tokens: readonly Token[]): TextPlace | undefined {
@@ -67,7 +69,7 @@ function entry(
   const lines = linesIn(tokens)
   const [first] = tokens
   const whole = first?.at === 0
-  const near = whole ? undefined : nearOf(tokens, pages)
+  const near = whole ? cellNameOf(tokens, pages) : nearOf(tokens, pages)
   return [
     {
       kind,
@@ -124,9 +126,11 @@ function changesOf(
   return [{ kind: 'words', old: from, new: to, ...(near && linesIn(next) < 3 ? { near } : {}) }]
 }
 
-/** Three or more equal changes are one. */
-function grouped(changes: readonly WordChange[]) {
-  const groups = Map.groupBy(changes, ({ kind, old, new: next }) => {
+/** Three or more equal changes are one, except for cells of tables, which have names of their own. */
+function grouped(changes: readonly WordChange[], cells: ReadonlySet<WordChange>) {
+  const groups = Map.groupBy(changes, (change) => {
+    if (cells.has(change)) return change
+    const { kind, old, new: next } = change
     if (kind === 'value' || kind === 'words') return `${old?.text}\n${next?.text}`
     // Such as a word across all pages. It stands on the same place of each of them.
     const place = old ?? next
@@ -207,11 +211,13 @@ const isUnread = ({ text }: Word) => text.includes(unknownLetter)
  * Leaves out the words that stand on a place that looks the same. A new or moved passage can begin
  * with the same words as the one that stood there before. It stays whole, as far as it can be read.
  */
-function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordChange>): Sides {
-  const left = {
-    old: old.filter((token) => !standing.has(token)),
-    new: next.filter((token) => !standing.has(token)),
-  }
+function without(
+  { old, new: next }: Sides,
+  standing: ReadonlySet<Token | WordChange>,
+  kept: ReadonlySet<Token>,
+): Sides {
+  const changed = (token: Token) => kept.has(token) || !standing.has(token)
+  const left = { old: old.filter(changed), new: next.filter(changed) }
   const [all, rest] = [old.length + next.length, left.old.length + left.new.length]
   const readable = ![...old, ...next].some(isUnread)
   return readable && rest > all / 2 ? { old, new: next } : left
@@ -230,6 +236,37 @@ function couldBe(pattern: string, text: string) {
     at = found + part.length
   }
   return at <= text.length - last.length
+}
+
+/** The words that are in both files. A change that moved to the start of a line changes the pairs. */
+function partnersOf(
+  hunks: readonly Hunk[],
+  toNew: Int32Array,
+  a: readonly Token[],
+  b: readonly Token[],
+) {
+  const own = { old: new Uint8Array(a.length), new: new Uint8Array(b.length) }
+  for (const hunk of hunks) {
+    own.old.fill(1, ...hunk.old)
+    own.new.fill(1, ...hunk.new)
+  }
+  const partners = new Map<Token, Token>()
+  const link = (i: number, j: number) => {
+    const [from, to] = [a[i], b[j]]
+    if (from && to) partners.set(from, to).set(to, from)
+    own.old[i] = 1
+    own.new[j] = 1
+  }
+  for (const [i, j] of toNew.entries()) if (j >= 0 && !own.old[i] && !own.new[j]) link(i, j)
+  const rest = Map.groupBy(
+    [...b.keys()].filter((j) => !own.new[j]),
+    (j) => b[j]?.text,
+  )
+  for (const [i, { text }] of a.entries()) {
+    const j = own.old[i] ? undefined : rest.get(text)?.shift()
+    if (j !== undefined) link(i, j)
+  }
+  return partners
 }
 
 const covers = (word: { page: number; box: Box }, page: number, [x, y, w, h]: Box) =>
@@ -415,7 +452,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
   )
   const inside = (side: 'old' | 'new', at: number | undefined) =>
     at !== undefined && hunks.some((hunk) => hunk[side][0] <= at && at < hunk[side][1])
-  const parts = hunks.map(({ old: [i, j], new: [k, l] }) => ({
+  const found = hunks.map(({ old: [i, j], new: [k, l] }) => ({
     old: a.slice(i, j).filter((_, n) => !inside('new', still.old.get(i + n))),
     new: b.slice(k, l).filter((_, n) => !inside('old', still.next.get(k + n))),
     pages: { old: (a[i] ?? a[i - 1])?.page, new: (b[k] ?? b[k - 1])?.page },
@@ -433,13 +470,18 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     lost[side === 'old' ? 'new' : 'old'].some((word) =>
       covers(word, pageOf[side](token), token.box),
     )
-  const partners = new Map<Token, Token>()
-  for (const [i, j] of [...[...toNew.entries()].filter(([, j]) => j >= 0), ...still.old]) {
+  const partners = partnersOf(hunks, toNew, a, b)
+  for (const [i, j] of still.old) {
     const [from, to] = [a[i], b[j]]
     if (from && to) partners.set(from, to).set(to, from)
   }
   const back = originOf(votes, 'old')
   const pages = pagesOf(votes)
+  const mateOf = matesOf([a, oldPages], [b, newPages], {
+    old: new Map([...pages].map(([page, { page: from }]) => [from, page])),
+    new: new Map([...pages].map(([page, { page: from }]) => [page, from])),
+  })
+  const { parts, kept, sure } = traded(found, partners, a, b, pageOf, mateOf)
   const headGroups = [
     ...runningChanges(before.heads, after.heads).map((change) => [change]),
     ...rowChanges(
@@ -472,8 +514,11 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         if (pages.new) unread.new.add(pages.new)
       }
       const told = new Set<Token>(inCells)
+      const ofCells = new Set<WordChange>()
       const compared = (sides: Sides) => {
         const found = changesOf(sides, oldPages, newPages)
+        if ([...sides.old, ...sides.new].every((token) => sure.has(token)))
+          for (const change of found) ofCells.add(change)
         if (found.length) for (const token of [...sides.old, ...sides.new]) told.add(token)
         return found
       }
@@ -483,7 +528,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
           new: all.new.filter((token) => !inCells.has(token)),
         }
         if (sameText(part.old, part.new)) return []
-        const sides = without(part, standing)
+        const sides = without(part, standing, kept)
         const [one, two] = [joined(sides.old), joined(sides.new)]
         if ([one, two].some((text) => text.includes(unknownLetter))) {
           // These words do not look the same, so fitting letters are no proof.
@@ -519,7 +564,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
       })
       const left = withoutMoves([...outer, ...changes, ...cells], a, b, { origin, back })
       return {
-        changes: grouped(left.changes),
+        changes: grouped(left.changes, ofCells),
         moved: movedParts(toOld).length + left.moved,
         unread: [...unread.new].sort((one, two) => one - two),
         unreadOld: [...unread.old].sort((one, two) => one - two),

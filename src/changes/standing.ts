@@ -52,6 +52,7 @@ function regrouped(
   olds: readonly Placed[],
   news: readonly Placed[],
   open: (word: Placed) => boolean,
+  partners: ReadonlyMap<Token, Token>,
   weak: (box: Box) => boolean,
 ): Token[] {
   const left = new Set([...olds, ...news])
@@ -65,6 +66,10 @@ function regrouped(
         left.delete(other)
         group.push(other)
       }
+    // Another word of the other file has the place of this one.
+    const own = new Set(group.map(({ token }) => token))
+    if (group.some(({ token }) => partners.has(token) && !own.has(partners.get(token) ?? token)))
+      continue
     const [one, two] = [olds, news].map((all) => group.filter((word) => all.includes(word)))
     if (!one?.length || !two?.length || sorted(one) !== sorted(two)) continue
     // Two digits that changed places are a change. The place of a letter in a long word is a guess.
@@ -142,7 +147,7 @@ export function standing(
     const open = ({ token }: Placed) =>
       (alone.old.has(token) || alone.new.has(token)) && !found.has(token)
     const weak = (box: Box) => pair.otherLetters || pair.strongest(box, 'new', 'word') < clear
-    for (const token of regrouped(olds, news, open, weak)) found.add(token)
+    for (const token of regrouped(olds, news, open, partners, weak)) found.add(token)
   }
   const pairOf = (page: number, side: 'old' | 'new') =>
     side === 'new' ? pairs.get(page) : [...pairs.values()].find((pair) => pair.old === page)

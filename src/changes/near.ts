@@ -37,3 +37,10 @@ export function nearOf(tokens: readonly Token[], pages: ReadonlyMap<number, read
     return `${caption}: ${before} ... ${after}`.trim()
   return before || after ? `${before} ... ${after}`.trim() : undefined
 }
+
+/** The row and the heading of tokens that are one whole cell. */
+export function cellNameOf(tokens: readonly Token[], pages: ReadonlyMap<number, readonly Line[]>) {
+  const [first] = tokens
+  const names = first && namesOf(tokens, pages.get(first.page) ?? [])
+  return names?.row && names.heading ? `${names.row}, ${names.heading}` : undefined
+}
