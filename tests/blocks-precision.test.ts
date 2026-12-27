@@ -239,6 +239,7 @@ it.each([
   [[1, 3 * 2 ** -53, 0, 0], 0.2500000000000001],
   [[1, 2 ** -53, 0], 0.33333333333333337],
   [[1, Number.MIN_VALUE, -1, Number.MIN_VALUE], 0],
+  [[1, -Number.MIN_VALUE, -1], -0],
 ] as const)('rounds the mean of %j after division', async (values, expected) => {
   const data = npyFile(values.length, Float64Array.from(values))
   expect((await table({ data, steps: [{ statistics: {} }] })).rows[0]?.mean).toBe(expected)

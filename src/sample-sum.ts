@@ -48,6 +48,7 @@ export class SampleSum {
     let rounded = magnitude / step
     const twice = 2n * (magnitude % step)
     if (twice > step || (twice === step && rounded % 2n)) rounded++
-    return Number(sum < 0 ? -rounded : rounded) * 2 ** (shift - 1074)
+    const result = Number(rounded) * 2 ** (shift - 1074)
+    return sum < 0 ? -result : result
   }
 }
