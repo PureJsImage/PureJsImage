@@ -77,7 +77,8 @@ import {
   parseGrayIccTransform16,
   parseRgbIccTransform,
   type RgbIccTransform,
-  tiffCieLabToSrgb,
+  labToSrgb,
+  labToSrgbMatrix,
   writeCmykIcc,
 } from './icc.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
@@ -260,6 +261,7 @@ interface TiffDescription {
   readonly colorTransform: RgbIccTransform | undefined
   readonly cmykColorTransform: CmykIccTransform | undefined
   readonly cieLabSamples: 1 | 3 | undefined
+  readonly labMatrix: Float64Array | undefined
   readonly iccProfile: Uint8Array | undefined
   /** The profile describes gray samples. */
   readonly grayProfile: boolean
@@ -2019,6 +2021,14 @@ const describeTiffIfd = async (
       ...(await ycbcrColors(source, ifd, littleEndian)),
     }
   }
+  let labMatrix: Float64Array | undefined
+  if (mode === 'pixels' && photometric === photometricCieLab) {
+    // The TIFF notes of Adobe Photoshop from 2002 give D50 to a file without this tag.
+    const [x = 0, y = 0] = (await rationalValues(source, ifd, littleEndian, 318, 2)) ?? [
+      0.3457, 0.3585,
+    ]
+    labMatrix = labToSrgbMatrix(x, y)
+  }
   // A JPEG decoder assumes that black is 0 and white is 255. Old-style files can say otherwise.
   let jpegYcbcr: YCbCrColors | undefined
   if (
@@ -2264,6 +2274,7 @@ const describeTiffIfd = async (
     cmykColorTransform,
     jpegYcbcr,
     cieLabSamples: photometric === photometricCieLab ? (baseSamples === 1 ? 1 : 3) : undefined,
+    labMatrix,
     iccProfile,
     grayProfile,
     jpegTables,
@@ -4890,7 +4901,7 @@ class TiffDecoder implements ImageDecoder {
                   green = Math.round(((255 - magenta) * (255 - black)) / 255)
                   blue = Math.round(((255 - yellow) * (255 - black)) / 255)
                 }
-              } else if (description.photometric === photometricCieLab) {
+              } else if (description.labMatrix) {
                 const lightness =
                   (sampleAt(planes, description, rowWithinSegment, sourceX, 0) * 100) / 255
                 let a = 0
@@ -4900,11 +4911,8 @@ class TiffDecoder implements ImageDecoder {
                   const encodedB = sampleAt(planes, description, rowWithinSegment, sourceX, 2)
                   a = encodedA < 128 ? encodedA : encodedA - 256
                   b = encodedB < 128 ? encodedB : encodedB - 256
-                  if (a === -128 || b === -128) {
-                    throw invalidInput('TIFF CIELab a* and b* samples must be within -127 to 127')
-                  }
                 }
-                const rgb = tiffCieLabToSrgb(lightness, a, b)
+                const rgb = labToSrgb(lightness, a, b, description.labMatrix)
                 red = rgb >>> 16
                 green = (rgb >>> 8) & 0xff
                 blue = rgb & 0xff

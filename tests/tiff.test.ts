@@ -2943,7 +2943,7 @@ describe('TIFF codec', () => {
     expect(pixel(tilePixels, 4, 2)).toEqual([238, 202, 66, 255])
   })
 
-  it('converts TIFF 6 CIELab samples to D65 sRGB in chunky and planar layouts', async () => {
+  it('converts CIELab with the white point of the file, or D50, and keeps white white', async () => {
     // tifffile 2026.3.3 encoded this chunky TIFF independently.
     const chunky = Buffer.from(
       'SUkqAAgAAAAOAAABBAABAAAABgAAAAEBBAABAAAAAQAAAAIBAwADAAAAtgAAAAMBAwABAAAAAQAAAAYBAwABAAAACAAAABEBBAABAAAA4AAAABUBAwABAAAAAwAAABYBBAABAAAAAQAAABcBBAABAAAAEgAAABoBBQABAAAAvAAAABsBBQABAAAAxAAAABwBAwABAAAAAQAAACgBAwABAAAAAQAAADEBAgAMAAAAzAAAAAAAAAAIAAgACAABAAAAAQAAAAEAAAABAAAAdGlmZmZpbGUucHkAAAAAAAAAAAAAAAD/AACKUUbgsVFLRJCAKNg=',
@@ -2963,29 +2963,37 @@ describe('TIFF codec', () => {
         Uint8Array.of(0, 0, 70, 81, 144, 216),
       ],
     })
-    // colour-science 0.4.7 independently converted the TIFF 6 D65 Lab values to sRGB.
-    const expected = Uint8Array.of(
-      0,
-      0,
-      0,
-      255,
-      255,
-      255,
-      255,
-      1,
-      0,
-      73,
-      253,
-      26,
-      0,
-      34,
-      254,
-      152,
-      95,
-      188,
+    // numpy gives the same with the Bradford adaptation from D50 to D65.
+    const expected = Uint8Array.from(
+      [
+        [0, 0, 0],
+        [255, 255, 255],
+        [255, 0, 0],
+        [10, 255, 0],
+        [0, 1, 254],
+        [159, 93, 189],
+      ].flat(),
     )
     expect(await decodeDirect(chunky)).toMatchObject({ format: 'rgb8', data: expected })
     expect(await decodeDirect(planar)).toMatchObject({ format: 'rgb8', data: expected })
+    // colour-science 0.4.7 independently converted the same samples with a D65 white.
+    // tifffile wrote the file with the WhitePoint tag 0.3127, 0.3290.
+    const daylight = Buffer.from(
+      'SUkqAAgAAAAOAAABBAABAAAABgAAAAEBBAABAAAAAQAAAAIBAwADAAAAtgAAAAMBAwABAAAAAQAAAAYBAwABAAAACAAAABEBBAABAAAA4AAAABUBAwABAAAAAwAAABYBBAABAAAAAQAAABcBBAABAAAAEgAAABoBBQABAAAAvAAAABsBBQABAAAAxAAAABwBAwABAAAAAQAAACgBAwABAAAAAQAAAD4BBQACAAAAzAAAAAAAAAAIAAgACAABAAAAAQAAAAEAAAABAAAANwwAABAnAADaDAAAECcAAAAAAAAAAAD/AACKUUbgsVFLRJCAKNg=',
+      'base64',
+    )
+    expect((await decodeDirect(daylight)).data).toEqual(
+      Uint8Array.from(
+        [
+          [0, 0, 0],
+          [255, 255, 255],
+          [255, 1, 0],
+          [73, 253, 26],
+          [0, 34, 254],
+          [152, 95, 188],
+        ].flat(),
+      ),
+    )
     if (!tiffCodec.metadata) throw new Error('TIFF metadata inspector is unavailable')
     await expect(
       tiffCodec.metadata(new MemorySource(chunky), defaultImageLimits),
@@ -3019,7 +3027,7 @@ describe('TIFF codec', () => {
     })
     expect(await decodeDirect(alpha)).toMatchObject({
       format: 'rgba8',
-      data: Uint8Array.of(255, 1, 0, 127),
+      data: Uint8Array.of(255, 0, 0, 127),
     })
 
     const associated = tiffFixture({
@@ -3031,7 +3039,7 @@ describe('TIFF codec', () => {
       extraSamples: [1],
       strips: [Uint8Array.of(138, 81, 70, 127)],
     })
-    const invalidChroma = tiffFixture({
+    const lowestChroma = tiffFixture({
       width: 1,
       height: 1,
       bitsPerSample: [8, 8, 8],
@@ -3052,10 +3060,8 @@ describe('TIFF codec', () => {
       code: 'UNSUPPORTED_OPERATION',
       message: 'TIFF CIELab associated alpha is unsupported',
     })
-    await expect(decodeDirect(invalidChroma)).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      message: 'TIFF CIELab a* and b* samples must be within -127 to 127',
-    })
+    // -128 is a valid value since the TIFF notes of Adobe Photoshop from 2002.
+    expect((await decodeDirect(lowestChroma)).data).toEqual(Uint8Array.of(0, 156, 116))
     await expect(decodeDirect(profiled)).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
       message: 'TIFF CIELab ICC transforms are not implemented',

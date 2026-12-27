@@ -806,7 +806,7 @@ export const adaptedSrgbMatrix = (
   const sourceCone = multiplyMatrixVector(bradford, white)
   const destinationCone = multiplyMatrixVector(bradford, [0.95047, 1, 1.08883])
   if (sourceCone.some((value) => !Number.isFinite(value) || Math.abs(value) < 1e-12)) {
-    throw invalidInput('PNG cHRM white point cannot be chromatically adapted')
+    throw invalidInput('The white point is not a color that can be adapted to sRGB')
   }
   const adaptation = multiply3x3(
     inverseBradford,
@@ -1448,23 +1448,34 @@ const encodeLinear = (value: number, table: Uint8Array): number =>
   table[value > 0 ? (value < 1 ? (value * SRGB_ENCODE_STEPS + 0.5) | 0 : SRGB_ENCODE_STEPS) : 0] ??
   0
 
-export const tiffCieLabToSrgb = (lightness: number, a: number, b: number): number => {
-  const fy = (lightness + 16) / 116
-  const fx = fy + a / 500
-  const fz = fy - b / 200
-  const epsilon = 216 / 24_389
-  const inverseScale = 27 / 24_389
-  const fx3 = fx * fx * fx
-  const fy3 = fy * fy * fy
-  const fz3 = fz * fz * fz
-  const x = 0.95047 * (fx3 > epsilon ? fx3 : (116 * fx - 16) * inverseScale)
-  const y = fy3 > epsilon ? fy3 : (116 * fy - 16) * inverseScale
-  const z = 1.08883 * (fz3 > epsilon ? fz3 : (116 * fz - 16) * inverseScale)
+/**
+ * Turns the ratios X/Xn, Y/Yn and Z/Zn of a Lab color into linear sRGB. The white point is a
+ * chromaticity, and it becomes the white of sRGB.
+ */
+export const labToSrgbMatrix = (x: number, y: number): Float64Array => {
+  const white = [x / y, 1, (1 - x - y) / y] as const
+  return adaptedSrgbMatrix(Float64Array.of(white[0], 0, 0, 0, 1, 0, 0, 0, white[2]), white)
+}
+
+export const labToSrgb = (
+  lightness: number,
+  a: number,
+  b: number,
+  matrix: Float64Array,
+): number => {
+  const ratio = (value: number): number =>
+    value > 6 / 29 ? value * value * value : ((116 * value - 16) * 27) / 24_389
+  const middle = (lightness + 16) / 116
+  const x = ratio(middle + a / 500)
+  const y = ratio(middle)
+  const z = ratio(middle - b / 200)
   const encode = srgbEncodeLut()
-  const red = encodeLinear(3.2404542 * x - 1.5371385 * y - 0.4985314 * z, encode)
-  const green = encodeLinear(-0.969266 * x + 1.8760108 * y + 0.041556 * z, encode)
-  const blue = encodeLinear(0.0556434 * x - 0.2040259 * y + 1.0572252 * z, encode)
-  return (red << 16) | (green << 8) | blue
+  const linear = (row: number): number =>
+    encodeLinear(
+      (matrix[row] ?? 0) * x + (matrix[row + 1] ?? 0) * y + (matrix[row + 2] ?? 0) * z,
+      encode,
+    )
+  return (linear(0) << 16) | (linear(3) << 8) | linear(6)
 }
 
 const sampleCurveLut = (curve: Float32Array, input: number): number => {
