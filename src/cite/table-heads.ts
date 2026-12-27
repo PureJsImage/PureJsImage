@@ -98,9 +98,13 @@ const noArea = { x: 0, y: 0, width: 0, height: 0 }
  */
 function isFacts(table: Table, top: number) {
   if (table.columns.length !== 2 || table.stands(top) || table.ruleBelow(top)) return false
-  const values = table.rows(top + 1).flatMap((line) => table.cellIn(line, 1)?.text ?? [])
+  const [first = '', ...values] = table.lines
+    .slice(top)
+    .flatMap((line) => table.cellIn(line, 1)?.text ?? [])
   const forms = values.map((text) => text.replace(/\d[\d.,]*/gu, '0').replace(/\p{L}+/gu, 'a'))
-  return values.length > 1 && new Set(forms).size > 0.5 * values.length
+  // The heading of plain numbers can hold their unit, as in "Power (W)".
+  const isPlain = /[([]/u.test(first) || !forms.every((form) => /a|0\D+0/u.test(form))
+  return values.length > 1 && !isPlain && new Set(forms).size > 0.5 * values.length
 }
 
 /** Whether a line is a row of a form, as in "Color: | Blue". */
