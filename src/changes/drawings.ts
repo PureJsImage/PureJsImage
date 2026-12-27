@@ -185,7 +185,8 @@ export async function drawings(
     const places = [...drawn, ...looks].sort((a, b) => b.strength - a.strength).slice(0, mostPlaces)
     const again = await pair.closer(
       places.map(({ box }) => box),
-      places.map(({ box }) => moveOf(box)),
+      // Lines can move by a hair too, such as those of a pattern.
+      places.map(({ box }) => moveOf(box) ?? [0, 0]),
     )
     const seen = places.filter((_, i) => (again[i] ?? 0) >= leastUnlike)
     if (!seen.length) continue

@@ -403,7 +403,7 @@ function pairOf(seen: Seen): PagePair {
       })
       const results = await lookAgain(
         near,
-        fresh.map((box) => moves[boxes.indexOf(box)] ?? drifted(box)),
+        fresh.map((box) => drifted(box) ?? moves[boxes.indexOf(box)]),
       )
       for (const [i, box] of fresh.entries()) known.set(box.join(), results[i] ?? 0)
       return boxes.map((box) => known.get(box.join()) ?? 0)
