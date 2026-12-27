@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import path, { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { madeBy } from '../cite/page.ts'
@@ -38,6 +38,25 @@ function relativeOrNone(base: string, path: string) {
   return name && relativeName(name)
 }
 
+/** The folder that holds all of these folders. Two drives of Windows have none. */
+export function commonFolder(folders: readonly string[], system: typeof path = path) {
+  let [base = ''] = folders
+  const [first] = folders
+  for (const folder of folders)
+    while (
+      folder !== base &&
+      !folder.startsWith(base.endsWith(system.sep) ? base : base + system.sep)
+    ) {
+      const parent = system.dirname(base)
+      if (parent === base)
+        throw invalidInput(
+          `"${first}" and "${folder}" are on different drives. Read each drive on its own.`,
+        )
+      base = parent
+    }
+  return base
+}
+
 /** The files of some folders and paths in one order, with names from the folder that holds them all. */
 export async function sourcesOf(
   inputs: readonly string[],
@@ -46,12 +65,7 @@ export async function sourcesOf(
 ): Promise<Sources> {
   const paths = await Promise.all(inputs.map((input) => namedPath(input)))
   const isFolder = await Promise.all(paths.map(async (path) => (await stat(path)).isDirectory()))
-  const [first = '', ...others] = paths.map((path, i) => (isFolder[i] ? path : dirname(path)))
-  let base = first
-  while (
-    others.some((path) => path !== base && !path.startsWith(base.endsWith(sep) ? base : base + sep))
-  )
-    base = dirname(base)
+  const base = commonFolder(paths.map((path, i) => (isFolder[i] ? path : dirname(path))))
   const files = new Map<string, Source>()
   const skipped: SkippedInput[] = []
   for (const [i, path] of paths.entries()) {
@@ -111,7 +125,9 @@ export interface Head {
 }
 
 export const hashOf = (text: string | Uint8Array) => createHash('sha256').update(text).digest('hex')
-export const keyOf = (job: CheckedJob['job']) => hashOf(JSON.stringify([madeBy, job, 'companions']))
+/** Another version can read a file in another way, so its name is a part of the key. */
+export const keyOf = (job: CheckedJob['job'], version: string) =>
+  hashOf(JSON.stringify([version, job, 'companions']))
 
 const states: readonly State[] = ['yes', 'look', 'unclear', 'no', 'failed']
 const isLine = (value: unknown): value is SavedLine =>
@@ -228,8 +244,7 @@ export class Folder {
 
   /** Keep the job. The results of another one are of no use, so they go first. */
   async start(before: Head | undefined, job: CheckedJob['job'], { base, whole }: Sources) {
-    const isSame =
-      before !== undefined && keyOf(before.job) === keyOf(job) && before.madeBy === madeBy
+    const isSame = before !== undefined && keyOf(before.job, before.madeBy) === keyOf(job, madeBy)
     if (before && !isSame)
       for (const name of ['table.csv', 'report.html', 'done', 'citations', 'pictures'])
         await rm(this.at(name), { recursive: true, force: true })

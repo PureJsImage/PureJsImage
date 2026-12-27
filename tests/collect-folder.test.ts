@@ -1,9 +1,10 @@
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { join, posix, win32 } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { openCitation } from '../src/cite/node.ts'
 import { collectCommand } from '../src/collect/command.ts'
+import { commonFolder } from '../src/collect/disk.ts'
 import { checkFolder, collectFolder, csvOf, type Job } from '../src/collect/node.ts'
 import { drawn, sheet } from './helpers/cite.ts'
 
@@ -75,7 +76,7 @@ describe('a folder of files', () => {
       '',
     ])
     const report = files.get('report.html') ?? ''
-    expect(report).not.toMatch(/<img src=x|<b>|<script/u)
+    expect(report).not.toMatch(/<img src=x|<b>|<script/iu)
     expect(report).toContain("default-src 'none'")
     expect(report.indexOf('46.1 W')).toBeLessThan(report.indexOf('Everything else'))
     expect(report.indexOf('41.5 W')).toBeGreaterThan(report.indexOf('Everything else'))
@@ -112,6 +113,83 @@ describe('a folder of files', () => {
     expect(again).toMatchObject({ kept: 0, again: expect.stringMatching(/job is another one/u) })
     expect([...(await all(folder)).keys()].filter((name) => name.includes('power'))).toEqual([])
     await rename(join(input, 'two.pdf'), join(input, 'one.pdf'))
+  })
+
+  it('checks a result of another version, and reads the files again only in a new run', async () => {
+    const folder = out('older')
+    vi.resetModules()
+    vi.doMock(import('../src/cite/page.ts'), async (original) => ({
+      ...(await original()),
+      madeBy: 'purejsimage 0.0.1',
+    }))
+    try {
+      const older = await import('../src/collect/node.ts')
+      await older.collectFolder(input, folder, job)
+    } finally {
+      vi.doUnmock('../src/cite/page.ts')
+      vi.resetModules()
+    }
+    expect(JSON.parse(await readFile(join(folder, 'job.json'), 'utf8')).madeBy).toBe(
+      'purejsimage 0.0.1',
+    )
+    expect(await checkFolder(folder)).toMatchObject({
+      same: { yes: 6, unclear: 0, no: 0 },
+      changed: [],
+      gone: [],
+      table: true,
+    })
+    expect(await collectFolder(input, folder, job)).toMatchObject({
+      kept: 0,
+      again: 'The last run was made by purejsimage 0.0.1, so all files were read again.',
+    })
+  })
+
+  it.each([
+    ['a missing picture', 'pictures/one.pdf/power.png', undefined],
+    ['a changed picture', 'pictures/one.pdf/power.png', 'other'],
+    ['a missing citation', 'citations/one.pdf/limit.json', undefined],
+  ])('writes the files of a report with %s again', async (_, name, data) => {
+    const folder = out('repaired')
+    await collectFolder(input, folder, job)
+    const whole = await all(folder)
+    const path = join(folder, name)
+    expect(whole.has(name)).toBe(true)
+    if (data === undefined) await rm(path)
+    else await writeFile(path, data)
+    expect(await collectFolder(input, folder, job)).toMatchObject({
+      kept: 1,
+      again: 'The citations or pictures of 1 file were missing or changed, so it was read again.',
+    })
+    expect(await all(folder)).toEqual(whole)
+    const last = await collectFolder(input, folder, job)
+    expect(last.kept).toBe(2)
+    expect(last).not.toHaveProperty('again')
+  })
+
+  it('keeps a finished file when the next run stops while it looks at it', async () => {
+    const folder = out('stopped')
+    await collectFolder(input, folder, job)
+    const whole = await all(folder)
+    const stop = new AbortController()
+    const stopped = collectFolder(input, folder, job, {
+      signal: stop.signal,
+      onProgress: ({ completed }) => {
+        if (completed === 2) setImmediate(() => stop.abort('power cut'))
+      },
+    })
+    await expect(stopped).rejects.toBe('power cut')
+    const names = [...(await all(folder)).keys()].filter((name) => name.startsWith('done/'))
+    expect(names).toEqual([...whole.keys()].filter((name) => name.startsWith('done/')))
+  })
+
+  it('finds the folder of all inputs, and none for two drives', () => {
+    expect(commonFolder(['/a/b/c', '/a/bc'], posix)).toBe('/a')
+    expect(commonFolder(['/a', '/b'], posix)).toBe('/')
+    expect(commonFolder(['C:\\lab\\a', 'C:\\lab\\b\\c'], win32)).toBe('C:\\lab')
+    expect(commonFolder(['C:\\', 'C:\\lab'], win32)).toBe('C:\\')
+    expect(() => commonFolder(['C:\\reports', 'D:\\archive'], win32)).toThrow(
+      '"C:\\reports" and "D:\\archive" are on different drives. Read each drive on its own.',
+    )
   })
 
   it('checks all citations again, and lists only what is not the same', async () => {

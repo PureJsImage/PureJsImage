@@ -84,6 +84,22 @@ async function companionHash(path: string, name: string, signal?: AbortSignal) {
   return hashFile(file.source.path, signal)
 }
 
+/** Whether a file of the result is still the one that was written. */
+const isWritten = async (folder: Folder, name: string, sha256?: string, signal?: AbortSignal) =>
+  sha256 === (await hashFile(folder.at(name), signal).catch(() => undefined))
+
+/** Whether the citations and pictures of a finished file are all there. They are not opened. */
+async function hasEvidence(folder: Folder, { lines }: Done, signal?: AbortSignal) {
+  for (const { saved } of lines) {
+    if (!saved) continue
+    const { citation, citationSha256, picture, pictureSha256, spectra, spectraSha256 } = saved
+    if (!(await isWritten(folder, citation, citationSha256, signal))) return false
+    if (picture && !(await isWritten(folder, picture, pictureSha256, signal))) return false
+    if (spectra && !(await isWritten(folder, spectra, spectraSha256, signal))) return false
+  }
+  return true
+}
+
 async function unchanged(path: string, done: Done, signal?: AbortSignal) {
   if (!done.sha256 || done.sha256 !== (await hashFile(path, signal))) return false
   for (const { name, sha256 } of done.companions ?? [])
@@ -216,7 +232,7 @@ export async function collectFolder(
   })
   try {
     const { folder, head } = await Folder.open(output)
-    const key = keyOf(checked.job)
+    const key = keyOf(checked.job, madeBy)
     const isSame = await folder.start(head, checked.job, sources)
     // What could not be a file of the run has a line too.
     const others = new Map(
@@ -224,7 +240,7 @@ export async function collectFolder(
     )
     const names = [...files.map(({ name }) => name), ...others.keys()].sort(compareNames)
     const known = new Set(names)
-    let [kept, removed] = [0, 0]
+    let [kept, removed, incomplete] = [0, 0, 0]
     for (const name of await folder.finished(signal)) {
       if (known.has(name)) continue
       await folder.forget(name)
@@ -244,11 +260,15 @@ export async function collectFolder(
     for (const [i, { name, path }] of files.entries()) {
       throwIfAborted(signal)
       const before = await folder.done(name)
-      const isDone =
+      const isRead =
         before?.job === key &&
         // What failed can work with more time or another right to read.
         before.lines.every(({ state }) => state !== 'failed') &&
         (await unchanged(path, before, signal).catch(() => false))
+      const isDone = isRead && (await hasEvidence(folder, before, signal))
+      // A stop is no sign of a change, and the record is still good.
+      throwIfAborted(signal)
+      if (isRead && !isDone) incomplete++
       if (isDone) {
         kept++
         if (plan) await savedPlaces(plan, folder, before, path, signal)
@@ -300,7 +320,14 @@ export async function collectFolder(
                 ? 'The job is another one than in the last run, so all files were read again.'
                 : `The last run was made by ${head.madeBy}, so all files were read again.`,
           }
-        : {}),
+        : incomplete
+          ? {
+              again:
+                incomplete === 1
+                  ? 'The citations or pictures of 1 file were missing or changed, so it was read again.'
+                  : `The citations or pictures of ${incomplete} files were missing or changed, so they were read again.`,
+            }
+          : {}),
       found: counts,
       outside,
       ...(slowest ? { slowest } : {}),
@@ -363,29 +390,22 @@ async function reopened(
         if (!citations.length) {
           add(place, {
             same: 'no',
-            reason: 'The citation is missing, empty or changed. Run the job again in a new folder.',
+            reason: 'The citation is missing, empty or changed. Run the job again.',
           })
           continue
         }
-        if (
-          saved.picture &&
-          saved.pictureSha256 !==
-            (await hashFile(folder.at(saved.picture), options.signal).catch(() => undefined))
-        ) {
+        const { picture, pictureSha256, spectra, spectraSha256 } = saved
+        if (picture && !(await isWritten(folder, picture, pictureSha256, options.signal))) {
           add(place, {
             same: 'no',
-            reason: `The picture ${quoted(saved.picture)} is missing or changed. Run the job again in a new folder.`,
+            reason: `The picture ${quoted(picture)} is missing or changed. Run the job again.`,
           })
           continue
         }
-        if (
-          saved.spectra &&
-          saved.spectraSha256 !==
-            (await hashFile(folder.at(saved.spectra), options.signal).catch(() => undefined))
-        ) {
+        if (spectra && !(await isWritten(folder, spectra, spectraSha256, options.signal))) {
           add(place, {
             same: 'no',
-            reason: 'The spectra are missing or changed. Run the job again in a new folder.',
+            reason: 'The spectra are missing or changed. Run the job again.',
           })
           continue
         }
@@ -423,8 +443,7 @@ async function savedPlaces(
     if (!saved || !wanted(state)) continue
     throwIfAborted(signal)
     const all = await citationsIn(folder, saved)
-    if (!all.length)
-      throw invalidInput('A citation is missing or changed. Run the job in a new folder.')
+    if (!all.length) throw invalidInput('A citation is missing or changed. Run the job again.')
     for (const value of state === 'unclear' ? all : all.slice(0, 1)) {
       const citation = checkCitation(value)
       if (citation.file.sha256 !== done.sha256)
@@ -458,7 +477,8 @@ export async function checkFolder(
   const [gone, changed]: [string[], string[]] = [[], []]
   const known = new Set<string>()
   const table = createHash('sha256').update(tableHead)
-  const job = keyOf(head.job)
+  // The records name the version that made them, and not the one that looks at them now.
+  const job = keyOf(head.job, head.madeBy)
   for (const name of await folder.finished(signal)) {
     throwIfAborted(signal)
     const done = await folder.done(name)
