@@ -1,0 +1,23 @@
+src/blocks/session.ts
+  s_72ccae2817c2c8::t_b9a91b08e4b8fe 260
+src/blocks/shared/paint.ts
+  s_72ccae2817c2c8::t_b9a91b08e4b8fe 49,52-56,170
+tests/blocks-integers.test.ts
+  s_72ccae2817c2c8::t_b9a91b08e4b8fe 1,62-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97fd11716f581c5a5ae6527840b07fb9511de79b",
+  "prompts": {},
+  "sessions": {
+    "s_72ccae2817c2c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7d5-2a92-7381-902d-dcfa8b1b6aa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
