@@ -1,5 +1,6 @@
 import { selection } from '../copies/address.ts'
 import { invalidInput } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
 import { isRecord, normalizeOperationJsonObject } from '../json-value.ts'
 import { choices } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
@@ -48,8 +49,11 @@ const isProgram = (value: object): value is Program =>
  * Check the shape and the size of a program. Running it checks the steps. The picture that it opens
  * is in the citation, so it cannot name another one.
  */
-export function checkedProgram({ version, open, steps }: { readonly [name: string]: unknown }) {
+export function checkedProgram(given: { readonly [name: string]: unknown }) {
+  checkKeys(given, ['version', 'open', 'steps'], 'citation program field')
+  const { version, open, steps } = given
   const fail = (why: string) => invalidInput(`This program cannot be cited, because ${why}.`)
+  if (open !== undefined && !isRecord(open)) throw fail('"open" must be an object')
   const program = normalizeOperationJsonObject({ version, ...(open ? { open } : {}), steps })
   if (!isProgram(program)) throw fail('it needs "version": 1 and a list of "steps"')
   if (namesFile(program)) throw fail('it reads another file, and a citation is about one file')
@@ -122,7 +126,7 @@ export function recipeOf(
   if (point) throw invalidInput('A program has no "point". Set "object" and "column".')
   const { toJSON } = measure
   const given: unknown = typeof toJSON === 'function' ? toJSON.call(measure) : measure
-  const { open, ...recipe } = isRecord(given) ? given : {}
+  const { open, library: _library, outputs: _outputs, ...recipe } = isRecord(given) ? given : {}
   const { kind, reader, level, region: part, ...picture } = isRecord(open) ? open : {}
   const [first] = Object.keys(picture)
   if (chosen && first)

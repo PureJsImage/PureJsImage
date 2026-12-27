@@ -63,6 +63,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `view` and `cite` protect input files even with `--overwrite`. `cite` checks both output names before writing either file.
+- Citations keep small terms in means, use the scale and offset of packed samples, and report when 64-bit integers can lose digits.
+  Checking a saved program names unknown fields. Statistics use the sample type when checking for clipping.
 - TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
 - PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
   arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.
