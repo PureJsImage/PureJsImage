@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` list row names and headings across PDFs and draft an evidence job.
 - PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
 - `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
 - [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
