@@ -24,7 +24,7 @@ import {
   type ScientificReaderDescriptor,
 } from '../reader.ts'
 import { indexAxis } from './microscopy-shared.ts'
-import { arrayDocument } from './shared.ts'
+import { arrayDocument, leftOutNote } from './shared.ts'
 
 export const zarrReaderDescriptor = Object.freeze({
   id: 'purejsimage/zarr',
@@ -240,7 +240,7 @@ const openZarr = async (
           ]
         : []),
     ]
-    if (omitted.length) notes.push(omitted.join(', '))
+    if (omitted.length) notes.push(leftOutNote(omitted))
     return Object.freeze({
       ...doc,
       ...(notes.length ? { note: notes.join(' ') } : {}),

@@ -17,7 +17,7 @@ import type {
   ScientificReaderDescriptor,
   ScientificResource,
 } from '../reader.ts'
-import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
+import { arrayDocument, leftOutNote, resourceHasHint } from '../readers/shared.ts'
 import { readRasterSample } from '../samples.ts'
 import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
@@ -207,7 +207,6 @@ export const hdf5NumericArrays = async (
       for (const child of children) {
         const next = childPath(path, child.name)
         if (child.kind === 'external') leftOut?.push(`${next} (in the file ${child.filename})`)
-        if (child.kind === 'soft') leftOut?.push(`${next} (soft link)`)
         if (child.kind !== 'hard') continue
         if (next.length > 4096) throw limitExceeded('HDF5 path exceeds 4096 characters')
         stack.push(next)
@@ -304,14 +303,7 @@ export const hdf5NumericArrays = async (
           missing,
         ),
       )
-    } else {
-      const reason = !dataspace.rank
-        ? 'scalar'
-        : !dataspace.elementCount
-          ? 'empty'
-          : `unsupported ${datatype.kind} array`
-      leftOut?.push(`${path} (${reason})`)
-    }
+    } else if (dataspace.rank && dataspace.elementCount) leftOut?.push(`${path} (${datatype.kind})`)
   }
   while (stack.length > 0) {
     throwIfAborted(options.signal)
@@ -369,11 +361,6 @@ export const createHdf5ContainerReader = (
       return openHdf5Document(context, descriptor, enumerate)
     },
   })
-}
-
-/** Say which arrays of the file are not listed. */
-export const leftOutNote = (leftOut: readonly string[]) => {
-  return leftOut.length ? `Not listed: ${leftOut.join(', ')}.` : ''
 }
 
 export const openHdf5Document = async (

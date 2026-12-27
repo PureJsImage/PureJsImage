@@ -266,7 +266,6 @@ it('masks default fills alongside missing_value before scaling coordinates', asy
           ['int', -2147483647],
           ['float', 9.969209968386869e36],
           ['double', 9.969209968386869e36],
-          ['byte', -127],
         ] as const
       ).map(([type, fill]) => ({
         name: `data${type}`,
@@ -281,13 +280,40 @@ it('masks default fills alongside missing_value before scaling coordinates', asy
     ],
   })
   if (!bytes) throw Error('No data')
-  for (let dataset = 0; dataset < 5; dataset++) {
+  for (let dataset = 0; dataset < 4; dataset++) {
     const at = { name: 'a.nc', dataset, axes: ['axis-1', 'time'] as const, y: 1 }
     for (const x of [0, 1]) expect((await readPoint(bytes, { ...at, x })).valid).toBe(false)
     const point = await readPoint(bytes, { ...at, x: 2 })
     expect(point.value).toBe(6)
     expect(point.position[0]).not.toHaveProperty('coordinate')
   }
+})
+
+it('keeps every value of eight-bit samples without a _FillValue', async () => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'y', length: 1 },
+      { name: 'x', length: 3 },
+    ],
+    variables: ['true', 'false'].map((unsigned) => ({
+      name: `gray${unsigned}`,
+      dimensions: ['y', 'x'],
+      type: 'byte',
+      values: [-127, -1, 127],
+      attributes: [{ name: '_Unsigned', type: 'char', values: unsigned }],
+    })),
+  })
+  if (!bytes) throw Error('No data')
+  for (const [dataset, values] of [
+    [129, 255, 127],
+    [-127, -1, 127],
+  ].entries())
+    for (const [x, value] of values.entries())
+      expect(await readPoint(bytes, { name: 'a.nc', dataset, x, y: 0 })).toMatchObject({
+        value,
+        valid: true,
+      })
 })
 
 it('keeps real dimension names when it gives repeated axes distinct ids', async () => {
@@ -337,8 +363,11 @@ it('names each HDF5 array that cannot be shown', async () => {
 // netCDF4 wrote the default fill, the extra missing code 1 and the value 2 for each CDF-5 type.
 it('keeps the exact CDF-5 fill even when it exceeds safe integer precision', async () => {
   const data = file('fill64.nc')
-  for (let dataset = 0; dataset < 5; dataset++) {
+  const { datasets } = await inspect(data, { name: 'fill64.nc' })
+  expect(datasets).toHaveLength(5)
+  for (const [dataset, { sampleType }] of datasets.entries())
     for (const x of [0, 1, 2])
-      expect((await readPoint(data, { name: 'fill64.nc', dataset, x, y: 0 })).valid).toBe(x === 2)
-  }
+      expect((await readPoint(data, { name: 'fill64.nc', dataset, x, y: 0 })).valid).toBe(
+        x === 2 || (x === 0 && sampleType === 'uint8'),
+      )
 })

@@ -15,7 +15,7 @@ import {
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
 import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
-import { attributeMap, leftOutNote } from '../formats/hdf5-reader.ts'
+import { attributeMap } from '../formats/hdf5-reader.ts'
 import {
   netcdf4AttributeNumbers,
   netcdf4CoordinateAxis,
@@ -24,6 +24,7 @@ import {
 import { legacyNetcdf4Arrays } from '../formats/netcdf4-legacy.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 import { storedMissing } from '../scalar-no-data.ts'
+import { leftOutNote } from './shared.ts'
 
 export { probeHdf5Container } from '../formats/hdf5-reader.ts'
 
