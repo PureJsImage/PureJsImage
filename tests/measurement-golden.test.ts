@@ -89,3 +89,16 @@ for (const sample of cases) {
     })
   }
 }
+
+it('repeats a result of 0.31.0 with its own limits and its own rounding', async () => {
+  const files = await readMeasurementDirectory('tests/fixtures/measurement-v1/eds-limits')
+  // The peak goes to 0.3, and the position of the channel is 0.30000000000000004. Version 1.0.0 of
+  // the calculation left it out, and it rounded the mean of three background channels.
+  for (const mode of ['integrity', 'subset'] as const) {
+    const { verified, producer, summary, replay } = await verifyMeasurement(files, { mode })
+    expect(verified).toBe(true)
+    expect(producer).toMatchObject({ packageVersion: '0.31.0', implementationVersion: '1.0.0' })
+    expect(replay).toMatchObject({ subset: 'available', original: 'requires-source' })
+    expect(summary.products.at(-1)).toMatchObject({ valid: 6, invalid: 0 })
+  }
+})

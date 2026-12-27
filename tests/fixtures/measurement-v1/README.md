@@ -88,3 +88,11 @@ save_case eds bcf scientific-containers/bcf-map.bcf
 save_case ndvi sentinel2 optical/MTD_MSIL2A.xml
 sha256sum "$out"/*/complete.json
 ```
+
+## Limits on a channel
+
+`eds-limits` was written by version 0.31.0 from `bcf-map.bcf` with an energy axis of 0.1 keV per channel from
+0.1 keV. One peak goes to 0.3 keV, and both backgrounds have three channels. That version did not count the
+channel at 0.3 keV, whose calculated position is 0.30000000000000004, and it rounded each background before the
+subtraction. Later versions do both differently. They repeat this folder with the earlier calculation, which
+`implementationVersion` 1.0.0 names.

@@ -145,10 +145,29 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
         ? {}
         : { maxNames: indexArgument(values['max-names'], '--max-names') }),
     })
+    const hints = result.results.flatMap(({ groups }) =>
+      groups.flatMap(({ each, title, columns, example, nameOnly }) => {
+        const where = `${example.file} p. ${example.page}`
+        if (nameOnly)
+          return [
+            `${where}  These values also name their rows. Check the table before choosing a column.`,
+          ]
+        if (!columns) return []
+        const labels = columns.map((path) => path.join(' > ') || '(unnamed)').join(', ')
+        const match = each
+          ? `Use "each":${JSON.stringify(each)} for the row names and set "heading" to a column.`
+          : `The table title matches "${title}". Choose a row and a heading. Check the table on the page.`
+        const list = labels ? `The columns are ${labels}.` : 'No columns have headings.'
+        return [`${where}  ${match} ${list}`]
+      }),
+    )
+    const details = escaped(hints.map((line) => line.replace(/\p{Cc}/gu, ' ')).join('\n'))
     if (output !== undefined) {
       if (!result.draft)
         throw invalidInput(
-          'No matching names. No job was written. Try fewer words or use --names alone.',
+          details
+            ? `No job was written.\n${details}`
+            : 'No matching names. No job was written. Try fewer words or use --names alone.',
         )
       await mkdir(dirname(resolve(output)), { recursive: true })
       await nodeHost.write(
@@ -161,7 +180,7 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
     if (result.failed) process.exitCode = 2
     if (values.json) return escaped(JSON.stringify(result))
     const { namesText } = await import('./table-names.ts')
-    return namesText(result, positionals, output)
+    return [namesText(result, positionals, output), details].filter(Boolean).join('\n')
   }
   if (values.all) throw invalidInput('Use --all with --names.')
   if (values['max-names'] !== undefined) throw invalidInput('Use --max-names with --names.')

@@ -37,7 +37,9 @@ npx purejsimage evidence labs --job standby.json --output standby
 ```
 
 The first command reads the tables of all files that have the words, and prints the names with their units, numbers and an example.
-Check the questions first. The name of a column gives a question for one of its rows. Use [`each`](#write-a-job) for all rows.
+Check the questions first. A column of values gives a question for one of its rows. Use [`each`](#write-a-job) for all rows.
+If only the table title or the heading over the row names matches, the list shows the columns. Choose a column yourself.
+The draft skips these matches and columns whose values all serve as row names.
 Ranges include other columns and doubtful cells.
 A `?` marks a doubt. Choose a new job file. The command refuses to replace one.
 

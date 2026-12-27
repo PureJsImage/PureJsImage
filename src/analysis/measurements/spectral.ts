@@ -194,6 +194,7 @@ export function prepareSpectralMeasurement(
   inspection: MeasurementInspection,
   evidence?: EvidenceContext,
   scope: 'full' | 'preview' = 'full',
+  earlier = false,
 ): PreparedMeasurement {
   const { reader, limits, sourceBytes } = inspection
   const { axes } = dataset.descriptor
@@ -205,6 +206,7 @@ export function prepareSpectralMeasurement(
   let resolved = resolveSpectralWindows(
     dataset.descriptor,
     spectralRequest(request, limits.maxWorkingBytes),
+    earlier,
   )
   let prepared = prepareResolvedSpectralWindows(dataset, resolved)
   let prediction = estimate(dataset, prepared.plan)
@@ -214,7 +216,7 @@ export function prepareSpectralMeasurement(
     pixels * resolved.selectedIndices.length * rasterSampleBytes(resolved.sampleType)
   const general = spectralNote(dataset.descriptor)
   const warnings = [
-    ...(resolved.warning ? [resolved.warning] : []),
+    ...(resolved.warning && !earlier ? [resolved.warning] : []),
     ...inspection.warnings.filter((w) => w !== general),
     'Strong identity requires two complete source passes. Reader memory and wall time are unknown.',
   ]

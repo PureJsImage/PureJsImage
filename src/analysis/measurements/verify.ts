@@ -162,6 +162,7 @@ export async function verifyOpenedMeasurement(
       ...abort,
       embedSubset: arrays.samples !== undefined,
       expectedIdentity: identity,
+      implementation: producer,
     })
     // The new execution must reproduce the complete invocation. Its producer
     // is this build. The saved project and its provider pin stay unchanged.

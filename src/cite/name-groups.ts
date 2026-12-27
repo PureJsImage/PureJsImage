@@ -1,8 +1,12 @@
 import { limitExceeded } from '../errors.ts'
+import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
+import { linesOf, nameIn } from './cells.ts'
 import { mostNames, mostQuestion } from './check.ts'
+import { type Placed, placed } from './direction.ts'
 import { termsOf } from './find.ts'
+import { Search as TextSearch } from './match.ts'
 import type { Word } from './paper.ts'
-import type { TableValue } from './table-types.ts'
+import type { PageTable, TableValue } from './table-types.ts'
 import { isUnit, unitColumn } from './units.ts'
 
 const long = new Map([
@@ -35,9 +39,8 @@ function searchFor(phrase: string) {
   return {
     phrase,
     wanted,
-    why(name: string) {
+    why(terms: readonly string[]) {
       if (!phrase) return 'common'
-      const terms: readonly string[] = termsOf(name)
       if (words.every((word) => terms.includes(word))) return 'same words'
       const found = terms.map(full)
       if (!wanted.every((word) => found.includes(word))) return
@@ -52,12 +55,124 @@ function searchFor(phrase: string) {
   }
 }
 
-/** A table name consists of stored words, with a space between them. */
-export function pagesFor(searches: readonly Search[]) {
-  return (words: readonly Word[]) => {
-    const terms = new Set(termsOf(words.map((word) => word.text).join(' ')).map(full))
-    return searches.some(({ wanted }) => wanted.every((word) => terms.has(word)))
+// Keep PM10 a code for an exact search. PM alone also finds the numbered columns.
+function termsIn(text: string) {
+  const terms: string[] = termsOf(text)
+  if (terms.some((term) => /^pm\d+$/u.test(term))) terms.push('pm')
+  return terms
+}
+
+type Joins = ReadonlyMap<string, string>
+const hyphen = /[-\u00ad\u2010\u2011]$/u
+
+/** A normal space between words must survive even if cite can find the letters across it. */
+function split(a: Word, b: Word | undefined) {
+  return (
+    hyphen.test(a.text) ||
+    (!!b &&
+      a.line === b.line &&
+      b.x > a.x &&
+      Math.abs(b.x - a.x - a.width) < a.height * 0.15 &&
+      Math.abs(b.y + b.height / 2 - a.y - a.height / 2) > a.height * 0.12)
+  )
+}
+
+function candidates(words: readonly Word[], wanted: readonly string[]) {
+  const possible = new Set<string>()
+  for (const [i, word] of words.entries()) {
+    if (!split(word, words[i + 1])) continue
+    const start = termsOf(word.text).at(-1)
+    if (start)
+      for (const term of wanted)
+        if (term.length > start.length && term.startsWith(start)) possible.add(term)
   }
+  return possible
+}
+
+/** Check the word positions with the same search as cite. Keep the printed name in the job. */
+export function joinedWords(
+  words: readonly Word[],
+  table: PageTable,
+  searches: readonly Search[],
+): Joins {
+  const possible = candidates(
+    words,
+    searches.flatMap(({ wanted }) => wanted),
+  )
+  if (!possible.size) return new Map()
+  const { region } = table
+  const inside = placed(
+    words.filter(
+      (w) =>
+        middleX(w) >= region.x &&
+        middleX(w) <= rightOf(region) &&
+        middleY(w) >= region.y &&
+        middleY(w) <= bottomOf(region),
+    ),
+    table.size,
+  )
+  return joinsIn(inside, possible)
+}
+
+function joinsIn(inside: readonly Placed[], possible: ReadonlySet<string>): Joins {
+  const joins = new Map<string, string>()
+  for (const term of possible) {
+    for (const match of new TextSearch(term).in(inside).matches) {
+      const parts = match.words.flatMap((i) => inside[i] ?? [])
+      if (
+        parts.length > 1 &&
+        parts.every((part, i) => i === parts.length - 1 || split(part, parts[i + 1]))
+      )
+        joins.set(match.text, term)
+    }
+  }
+  return joins
+}
+
+/** Never discard a page because a word of a heading was printed in parts. */
+export function pagesFor(searches: readonly Search[]) {
+  const wanted = searches.flatMap((search) => search.wanted)
+  return (words: readonly Word[]) => {
+    const terms = new Set(termsIn(words.map((word) => word.text).join(' ')).map(full))
+    const fits = () => searches.some(({ wanted }) => wanted.every((word) => terms.has(word)))
+    if (fits()) return true
+    // A prefix alone would open every page with e.g. "M-" for "measurement".
+    const possible = candidates(words, wanted)
+    if (!possible.size) return false
+    const upright = words.map((word) => ({ ...word, turn: 0 as const }))
+    for (const term of joinsIn(upright, possible).values()) terms.add(term)
+    return fits()
+  }
+}
+
+/** The first column of names is outside PageTable.columns. Check the heading beside it. */
+export function overNames(table: PageTable, words: readonly Word[]) {
+  const { region, columns, rows } = table
+  const first = rows[0]
+  const next = columns[0]
+  if (table.kind !== 'table' || !first?.row.length || !next?.length) return
+  const top = Math.min(...first.values.map(({ region }) => region.y))
+  const above = words.filter(
+    (w) =>
+      middleX(w) >= region.x &&
+      middleX(w) <= rightOf(region) &&
+      middleY(w) >= region.y &&
+      bottomOf(w) <= top + 1,
+  )
+  for (const { cells } of linesOf(placed(above, table.size), [])) {
+    const [name, heading] = cells
+    if (!name || !heading || name.value) continue
+    const beside = nameIn(heading)
+    if (next.some((part) => part === beside || part.startsWith(`${beside} `))) return nameIn(name)
+  }
+}
+
+interface Hint extends Count {
+  side: 'title' | 'each'
+  name: string
+  columns: PageTable['columns']
+  file: string
+  page: number
 }
 
 type Search = ReturnType<typeof searchFor>
@@ -108,7 +223,7 @@ interface Group extends Count {
   numbered: boolean
   spellings: Map<string, Count & { name: string }>
   pairs: Map<string, Pair>
-  best?: { pair: Pair; score: number }
+  best?: { pair: Pair; score: number } | undefined
   ranges: Map<string, { unit: string; min?: number; max?: number }>
   doubts: number
 }
@@ -122,7 +237,7 @@ const countFile = (count: Count, id: number) => {
 /** Count a file once, even if a name occurs on many pages. Keep only one cell per crossing. */
 export class Groups {
   readonly searches: readonly Search[]
-  readonly groups: Map<string, Group>[]
+  readonly groups: Map<string, Group | Hint>[]
   readonly matched: number[]
   omitted = 0
   #left = 50_000
@@ -137,7 +252,52 @@ export class Groups {
         'Too many distinct table names, crossings or units. Ask for a longer phrase or read fewer files.',
       )
   }
-  add(id: number, file: string, page: number, cell: TableValue, side: Side) {
+  addTable(id: number, file: string, table: PageTable, joins: Joins, each: string | undefined) {
+    const { rows, page, title, columns } = table
+    const found = new Set<number>()
+    const labels: TableValue[] = []
+    for (const { values } of rows)
+      for (const cell of values) {
+        if (!cell.isName) this.#add(id, file, page, cell, 'row', joins, found)
+        if (!cell.isName || cell.number !== undefined)
+          this.#add(id, file, page, cell, 'heading', joins, found)
+        else if (this.searches[0]?.phrase) labels.push(cell)
+      }
+    // A text label can have a heading too. Prefer a matching column of readings.
+    for (const cell of labels) this.#add(id, file, page, cell, 'heading', joins, found)
+    // A title or a heading over row names can point to a table, but cannot select its cells.
+    if (!each && !title) return
+    for (const [i, search] of this.searches.entries()) {
+      const groups = this.groups[i]
+      if (!search.phrase || found.has(i) || !groups) continue
+      const byName = each && search.why(termsIn(each))
+      const name = byName ? each : title
+      if (!name || (!byName && !search.why(termsIn(name)))) continue
+      if (!valid([name]) || !columns.every(valid)) {
+        this.omitted++
+        continue
+      }
+      const side = byName ? 'each' : 'title'
+      const key = JSON.stringify([side, name, columns])
+      let hint = groups.get(key)
+      if (!hint) {
+        this.#reserve()
+        hint = { side, name, columns, file, page, files: 0, last: 0 }
+        groups.set(key, hint)
+      }
+      countFile(hint, id)
+      this.matched[i] = id
+    }
+  }
+  #add(
+    id: number,
+    file: string,
+    page: number,
+    cell: TableValue,
+    side: Side,
+    joins: Joins,
+    found: Set<number>,
+  ) {
     const row = rowName(cell.row)
     const { heading, text, sure } = cell
     const path = side === 'row' ? row : heading
@@ -147,12 +307,24 @@ export class Groups {
       return
     }
     const name = path.join(' ')
+    const terms = termsIn(name)
+    for (const [parts, word] of joins)
+      if (path.some((part) => ` ${part} `.includes(` ${parts} `))) terms.push(word)
     for (const [i, search] of this.searches.entries()) {
-      const why = search.why(name)
+      if (cell.isName && cell.number === undefined && found.has(i)) continue
+      const why = search.why(terms)
       const groups = this.groups[i]
       if (!why || !groups) continue
+      found.add(i)
       this.matched[i] = id
-      const key = side + keyOf(path.map((part) => withoutUnit(part).toLowerCase()))
+      // Preserve the unit of a heading and the size in PM10. Numbered rows still count together.
+      const key =
+        side +
+        (terms.includes('pm')
+          ? JSON.stringify(path)
+          : keyOf(
+              path.map((part) => (side === 'heading' ? part : withoutUnit(part)).toLowerCase()),
+            ))
       let group = groups.get(key)
       if (!group) {
         this.#reserve()
@@ -170,6 +342,7 @@ export class Groups {
         }
         groups.set(key, group)
       }
+      if (!('pairs' in group)) continue
       const spellingKey = keyOf(path)
       let spelling = group.spellings.get(spellingKey)
       if (!spelling) {
@@ -183,7 +356,7 @@ export class Groups {
       if (!sure) group.doubts++
       const across = side === 'row' ? 'heading' : 'row'
       const other = side === 'row' ? heading : row
-      const pairKey = spellingKey + keyOf(other)
+      const pairKey = spellingKey + keyOf(other) + (cell.isName ? 'name' : '')
       const numeric = cell.number !== undefined
       let pair = group.pairs.get(pairKey)
       if (!pair) {
@@ -211,8 +384,9 @@ export class Groups {
       // One crossing per file. A column of units or limits can come before the reading.
       const label = other.at(-1) ?? ''
       const score = unitColumn.test(label) ? 0 : /\blimits?\b/iu.test(label) ? 1 : numeric ? 3 : 2
-      if (fresh || !group.best || score > group.best.score) {
-        if (!fresh && group.best) group.best.pair.chosen--
+      if (fresh) group.best = undefined
+      if (!cell.isName && (!group.best || score > group.best.score)) {
+        if (group.best) group.best.pair.chosen--
         group.best = { pair, score }
         pair.chosen++
       }
@@ -234,7 +408,8 @@ export class Groups {
 
 const mostFirst = (a: Count, b: Count) => b.files - a.files
 /** When the file counts tie, prefer a short label to a sentence that mentions it. */
-export const rankNames = (a: Group, b: Group) => mostFirst(a, b) || a.name.length - b.name.length
+export const rankNames = (a: Group | Hint, b: Group | Hint) =>
+  Number('pairs' in b) - Number('pairs' in a) || mostFirst(a, b) || a.name.length - b.name.length
 
 function askOf({ row, heading }: Example) {
   return {
@@ -243,7 +418,28 @@ function askOf({ row, heading }: Example) {
   }
 }
 
-export function summary(group: Group, limit: number) {
+type Match = Omit<ReturnType<typeof cellSummary>, 'by'> & {
+  by: Side | Hint['side']
+  each?: string
+  title?: string
+  columns?: PageTable['columns']
+}
+
+export function summary(group: Group | Hint, limit: number): Match {
+  if ('pairs' in group) return cellSummary(group, limit)
+  const { name, side, files, file, page, columns } = group
+  return {
+    files,
+    by: side,
+    columns,
+    ...(side === 'title'
+      ? { title: name, why: 'The table title matches.' }
+      : { each: name, why: 'The heading is over the row names.' }),
+    example: { file, page, text: name, sure: false },
+  }
+}
+
+function cellSummary(group: Group, limit: number) {
   const { side, files, why, pairs, ranges, doubts } = group
   const [first, ...others] = [...pairs.values()].sort(
     (a, b) => b.chosen - a.chosen || mostFirst(a, b),
@@ -269,6 +465,7 @@ export function summary(group: Group, limit: number) {
     by: side,
     why,
     ...askOf(first.example),
+    ...(!first.chosen ? { nameOnly: true } : {}),
     ...(alternatives.length ? { alternatives } : {}),
     ...(chosen.length > alternatives.length
       ? { moreAlternatives: chosen.length - alternatives.length }

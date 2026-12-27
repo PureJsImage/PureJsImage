@@ -481,7 +481,7 @@ it('checks a citation again that holds a calculated energy', async () => {
   } as const
   const { citations } = await cite(file, { measure })
   const [saved] = citations
-  // Version 0.31 saved the same number, and its citations must stay valid.
+  // Saved results hold the calculated position. It must stay the same in later versions.
   const native = 0.1 + 2 * 0.1
   expect(native).not.toBe(0.3)
   expect(saved?.value).toMatchObject({ request: { peakA: { from: 0.2, to: native } } })

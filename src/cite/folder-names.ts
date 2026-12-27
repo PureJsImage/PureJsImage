@@ -5,9 +5,9 @@ import { checkKeys } from '../input-keys.ts'
 import { maximumFiles } from '../inspect/selected.ts'
 import { termsOf } from './find.ts'
 import { type Host, openFile, readAll } from './host.ts'
-import { Groups, pagesFor, rankNames, summary } from './name-groups.ts'
-import { Paper } from './paper.ts'
-import type { TablesAnswer, TablesOptions } from './table-types.ts'
+import { Groups, joinedWords, overNames, pagesFor, rankNames, summary } from './name-groups.ts'
+import { Paper, type Word } from './paper.ts'
+import type { TablesOptions } from './table-types.ts'
 import { noPdf, tablesOf, usualCells } from './tables.ts'
 
 export interface TableNameOptions
@@ -33,24 +33,51 @@ function spread(count: number, limit: number) {
   )
 }
 
-async function read(
-  source: Source,
-  options: TableNameOptions,
-  include: ReturnType<typeof pagesFor> | undefined,
-  isSample: boolean,
-) {
+async function read(source: Source, options: TableNameOptions, groups: Groups, isSample: boolean) {
   const file = await openFile(source.open(), options)
   if (!file.pdf) throw invalidInput(noPdf)
   const paper = await Paper.open(await readAll(file, options), options)
   try {
-    return await tablesOf(
+    const include = options.names?.length ? pagesFor(groups.searches) : undefined
+    // Keep the positions for the first few tables. The table reader releases each page.
+    const kept = new Map<number, readonly Word[]>()
+    let left = 12_000
+    let count = 0
+    function selected(words: readonly Word[]) {
+      if (!include?.(words)) return false
+      if (words.length <= left) {
+        kept.set(count, words)
+        left -= words.length
+      }
+      count++
+      return true
+    }
+    const answer = await tablesOf(
       paper,
       { page: undefined, asked: undefined, maxCells: options.maxCells ?? usualCells },
       options.signal,
       undefined,
-      include,
+      include ? selected : undefined,
       isSample ? spread(paper.count, 20).map((i) => i + 1) : undefined,
     )
+    const tables = []
+    const byPage = Map.groupBy(answer.tables, (table) => table.page)
+    // Each selected page gives tables or a page number without tables, in reading order.
+    // At the cell limit, a page can give neither. In that case read the words again.
+    const pages = [...byPage.keys(), ...answer.pagesWithoutTables].sort((a, b) => a - b)
+    for (const [i, page] of pages.entries()) {
+      const found = byPage.get(page)
+      if (!found) continue
+      throwIfAborted(options.signal)
+      const saved = pages.length === count ? kept.get(i) : undefined
+      const words = saved ?? (include ? (await paper.text(page)).words : [])
+      for (const table of found) {
+        const joins = joinedWords(words, table, groups.searches)
+        tables.push({ ...table, joins, each: include ? overNames(table, words) : undefined })
+      }
+      paper.forget(page)
+    }
+    return { ...answer, tables }
   } finally {
     paper.close()
   }
@@ -101,9 +128,11 @@ function draftOf(results: Result[]): Job | undefined {
         .replace(/^[ _-]+/u, '')
         .trimEnd() || 'value'
     const asks: Ask[] = []
-    for (const group of groups)
+    for (const group of groups) {
+      if (group.columns || group.nameOnly) continue
       for (const { row, heading } of [group, ...(group.alternatives ?? [])])
         asks.push({ ...(row ? { row } : {}), ...(heading ? { heading } : {}) })
+    }
     for (let i = 0; i < asks.length; i += 20) {
       const part = i ? ` part ${i / 20 + 1}` : ''
       let name = ''
@@ -140,7 +169,6 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
   const names = checked(options)
   if (!files.length || files.length > maximumFiles) throw invalidInput('Give 1 to 8192 PDF files.')
   const groups = new Groups(names)
-  const include = names.length ? pagesFor(groups.searches) : undefined
   const results: Result[] = groups.searches.map(({ phrase }) => ({
     phrase,
     files: 0,
@@ -161,9 +189,9 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
     const source = files[i]
     if (!source) continue
     throwIfAborted(options.signal)
-    let answer: TablesAnswer
+    let answer: Awaited<ReturnType<typeof read>>
     try {
-      answer = await read(source, options, include, isSample)
+      answer = await read(source, options, groups, isSample)
     } catch (error) {
       throwIfAborted(options.signal)
       failed.push({
@@ -182,13 +210,8 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
       firstNote ??= { file: source.name, note: answer.notes[0]?.slice(0, 140) ?? '' }
     }
     const id = i + 1
-    for (const { page, rows } of answer.tables)
-      for (const { values } of rows)
-        for (const cell of values) {
-          if (cell.isName) continue
-          groups.add(id, source.name, page, cell, 'row')
-          groups.add(id, source.name, page, cell, 'heading')
-        }
+    for (const table of answer.tables)
+      groups.addTable(id, source.name, table, table.joins, table.each)
     for (const [j, result] of results.entries()) {
       if (groups.matched[j] === id) result.files++
       else {
