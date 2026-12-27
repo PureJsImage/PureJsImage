@@ -103,26 +103,32 @@ export class Paper {
   /** Checks of parts that were drawn before a citation asks for them. */
   readonly #seen = new Map<string, SeenPixels>()
   #scans: Promise<readonly (Grid | undefined)[]> | undefined
+  /** Words that can still stay in memory for the next question, and the pages whose words do. */
+  #left: number
+  readonly #kept = new Set<number>()
 
   private constructor(
     bytes: Uint8Array,
     plain: PdfPages,
     shown: PdfPages,
     signal: AbortSignal | undefined,
+    keep: number,
   ) {
+    this.#left = keep
     this.#bytes = bytes
     this.#plain = plain
     this.#shown = shown
     this.#signal = signal
   }
 
-  static async open(bytes: Uint8Array, { fonts, limits, signal }: PictureOptions) {
+  /** `keep` is the number of words that stay for more questions about the same file. */
+  static async open(bytes: Uint8Array, { fonts, limits, signal }: PictureOptions, keep = 0) {
     const shared = { ...(limits ? { limits } : {}), ...(signal ? { signal } : {}) }
     const kept = Math.min(mostKept, (limits?.maxWorkingBytes ?? mostKept / keptShare) * keptShare)
     const plain = await openPdfPages(bytes, shared, kept)
     // Pixels are compared in letters that are the same on every computer.
     const shown = fonts ? await openPdfPages(bytes, { ...shared, fonts }) : plain
-    return new Paper(bytes, plain, shown, signal)
+    return new Paper(bytes, plain, shown, signal, keep)
   }
 
   get count() {
@@ -151,6 +157,12 @@ export class Paper {
       }
     })
     this.#text.set(page, made)
+    const keep = ({ words: { length } }: PageText) => {
+      if (this.#kept.has(page) || length > this.#left) return
+      this.#left -= length
+      this.#kept.add(page)
+    }
+    if (this.#left) made.then(keep, () => {})
     return made
   }
 
@@ -238,7 +250,7 @@ export class Paper {
 
   /** Free the words of a page that is not needed any more. */
   forget(page: number) {
-    this.#text.delete(page)
+    if (!this.#kept.has(page)) this.#text.delete(page)
   }
 
   /** All of a page in built-in letters, drawn once. Nothing when it cannot be drawn. */
