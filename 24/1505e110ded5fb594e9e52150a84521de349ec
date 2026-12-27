@@ -1,0 +1,27 @@
+src/cite/each-value.ts
+  s_d4ca00bc3d30aa::t_bcfc6ecb6ca251 85-89
+src/cite/pair-lines.ts
+  s_d4ca00bc3d30aa::t_84071423536416 1-86
+src/cite/table-model.ts
+  s_d4ca00bc3d30aa::t_64f53c775d9d42 118,163-180,184-189,191-194,502-504
+src/cite/table-types.ts
+  s_d4ca00bc3d30aa::t_ab8dd53770d4b4 13
+src/cite/tables.ts
+  s_d4ca00bc3d30aa::t_7a3e9032e70dba 18,324-326,375-382,411-414,432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "241505e110ded5fb594e9e52150a84521de349ec",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
