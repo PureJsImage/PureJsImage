@@ -108,6 +108,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `cite`, `tables` and `evidence` follow row names and headings across PDF pages. A repeated row can give more than one answer.
 - Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
 - ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.
 - `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.

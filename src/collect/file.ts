@@ -1,4 +1,5 @@
 import { combineAbortSignals } from '../abort.ts'
+import { sourcePage } from '../cite/ask.ts'
 import { quoted } from '../cite/choose.ts'
 import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
 import { strikeNote } from '../cite/crossed.ts'
@@ -84,9 +85,11 @@ async function unitBeside(
   const row = textsOf(citation, 'label')
   const { page } = citation.picture
   if (!row.length || page === undefined) return
+  const heading = citation.regions.find((part) => part.role === 'heading')
+  const above = heading && sourcePage(heading)
   if (
     !known.paper ||
-    !(await known.paper.text(page)).words.some((word) => unitColumn.test(word.text))
+    !(await known.paper.text(above ?? page)).words.some((word) => unitColumn.test(word.text))
   )
     return
   const asked = { ...options, row, heading: 'Unit', page }

@@ -150,3 +150,21 @@ it('reads a group on the page with the heading', async () => {
   )
   expect(result.citations[0]?.value?.value).toBe(20)
 })
+
+it('looks for the unit column on the page with the heading', async () => {
+  const first = drawn(x, 145, [
+    ['Port', 'Power', 'Unit'],
+    ['A1', '10', 'mW'],
+    ['A2', '11', 'mW'],
+    ['A3', '12', 'mW'],
+  ])
+  const next = drawn(x, 740, [
+    ['B1', '20', 'mW'],
+    ['B2', '21', 'mW'],
+    ['B3', '22', 'mW'],
+  ])
+  const file = sheets([first, next])
+  const job = await checkedJob({ values: { power: { row: 'B1', heading: 'Power', unit: 'W' } } })
+  const result = await answersOf({ name: 'units.pdf', host: browserInput(file) }, job, {})
+  expect(result.lines[0]).toMatchObject({ page: 2, value: 0.02, unit: 'W' })
+})
