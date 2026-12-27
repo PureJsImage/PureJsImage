@@ -9,7 +9,8 @@ import { canonicalJson } from '../src/analysis/canonical-json.ts'
 import { recordValue } from '../src/scientific/dataset.ts'
 import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
 
-const input = ['--reader', 'wdf', '--input', 'tests/fixtures/scientific-containers/raman.wdf']
+const raman = 'tests/fixtures/scientific-containers/raman.wdf'
+const input = ['--reader', 'wdf', '--input', raman]
 const request = ['--request', 'examples/verified-measurements/raman.json']
 function run(...args: string[]) {
   const processResult = spawnSync(process.execPath, ['src/analysis/measurements/cli.ts', ...args], {
@@ -255,16 +256,20 @@ wavelength units = nm
         message: 'Unsupported measurement request version',
       })
       expect(failure('plan', ...input, '--request', file)).toEqual(first)
+      await writeFile(file, '{"maxPixels":32,}')
+      expect(failure('inspect', raman, '--limits', file).message).toContain('no trailing commas')
+      expect(failure('inspect', raman, '--output', 'out').message).toContain('Remove --output')
+      expect(failure('plan', ...input, '--page', '0').message).toContain('Remove --page')
       await writeFile(file, '{not-json')
       expect(failure('plan', ...input, '--request', file)).toMatchObject({
         code: 'INVALID_INPUT',
-        message: 'Expected valid UTF-8 measurement JSON',
+        message: 'Use UTF-8 JSON with double quotes and no trailing commas.',
       })
       expect(failure('inspect', ...input, '--limits', budget)).toMatchObject({
         code: 'LIMIT_EXCEEDED',
       })
       expect(failure('inspect', ...input, '--input', 'private')).toMatchObject({
-        message: 'Unexpected or duplicate --input',
+        message: 'Duplicate --input. Keep only one.',
       })
       expect(
         JSON.stringify(

@@ -57,7 +57,12 @@ export async function readBounded(path: string, limit: number, options: AbortOpt
 }
 
 export async function readJobJson(path: string, options: AbortOptions) {
-  return parseMeasurementJson(await readBounded(path, maxJobBytes, options))
+  const bytes = await readBounded(path, maxJobBytes, options)
+  try {
+    return parseMeasurementJson(bytes)
+  } catch {
+    throw invalidInput('Use UTF-8 JSON with double quotes and no trailing commas.')
+  }
 }
 
 export async function readMeasurementDirectory(

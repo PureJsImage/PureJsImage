@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { commandArguments } from '../../cli/arguments.ts'
+import { commandArguments, onceEach } from '../../cli/arguments.ts'
 import {
   commandHelp,
   commandList,
@@ -90,6 +90,7 @@ export async function command(args: string[], signal: AbortSignal) {
         ? programFirst
         : `Unexpected "${positionals.at(-1)}". Use purejsimage ${action} --help.`,
     )
+  onceEach(tokens)
   const measurementReader =
     values.reader &&
     ['wdf', 'bcf', 'envi', 'sentinel2', 'edax', 'mla-xpoints', 'tofwerk'].includes(values.reader)
@@ -103,8 +104,8 @@ export async function command(args: string[], signal: AbortSignal) {
   ) {
     const accepted = new Set(['input', 'reader', 'limits', 'dataset', 'page'])
     for (const token of tokens) {
-      if (token.kind === 'option' && !accepted.delete(token.name))
-        throw invalidInput(`Unexpected or duplicate --${token.name}`)
+      if (token.kind === 'option' && !accepted.has(token.name))
+        throw invalidInput(`Remove --${token.name}. Use purejsimage inspect --help for the flags.`)
     }
     return inspectCommand(inputArgument(positionals[0], values.input), values, signal)
   }
@@ -140,7 +141,8 @@ export async function command(args: string[], signal: AbortSignal) {
   for (const key of parameters[action]) allowed.add(key)
   for (const token of tokens) {
     if (token.kind !== 'option') continue
-    if (!allowed.delete(token.name)) throw invalidInput(`Unexpected or duplicate --${token.name}`)
+    if (!allowed.has(token.name))
+      throw invalidInput(`Remove --${token.name}. Use purejsimage ${action} --help for the flags.`)
   }
   if (action === 'run' && values.output) {
     const info = await fileInfo(resolve(values.output))

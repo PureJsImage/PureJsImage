@@ -78,11 +78,11 @@ const usage = {
       'cite CITATION.json FILE|URL, with the options above that do not say where to look',
     ],
     examples: [
-      "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
-      "purejsimage cite report.pdf --row 'Fan A' --heading 'Output power'",
+      'purejsimage cite report.pdf --find 0.38 --max-tokens 400',
+      "purejsimage cite report.pdf --row 30 --heading 'Bits per pixel'",
       'purejsimage cite photo.jpg --region 100,200,300,150',
       'purejsimage cite map.wdf --at shift=27 --point 37,28',
-      'purejsimage cite report-cite-23.4.json report.pdf',
+      'purejsimage cite report-cite-0.38-t400.json report.pdf',
     ],
     result:
       'Print found: yes, unclear or no, a reason, and each place with its page, row and headings. Write a small picture of it and a JSON file that finds it again. Look at the picture: the value can be wrong for your question. --row and --heading ask for a value that you do not know. Repeat one for a group and its row, or for two headings. With unclear, the reason names words for --near. A scan has no stored words: use view and --region. Or --words tesseract reads it, and can misread a number. With a citation, print same: yes, unclear or no. Exit code 2 means unclear, and 1 means no or an error. Errors print nothing on stdout. With no, only --output writes a picture.',
@@ -103,7 +103,7 @@ const usage = {
   convert: {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
-      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--tolerant-decoding partial] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
