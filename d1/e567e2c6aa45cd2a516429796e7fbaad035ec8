@@ -1,0 +1,19 @@
+tests/lookup-check.test.ts
+  s_741a58ba7bec69::t_72a11d43851ef2 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d1e567e2c6aa45cd2a516429796e7fbaad035ec8",
+  "prompts": {},
+  "sessions": {
+    "s_741a58ba7bec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8a1-557c-7cb0-9895-4b3ef8d57be1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
