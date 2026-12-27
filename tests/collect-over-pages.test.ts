@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 import { openCitation } from '../src/cite/index.ts'
+import { Paper } from '../src/cite/paper.ts'
 import { collect, type JobValue } from '../src/collect/index.ts'
 import { drawn, sheets } from './helpers/cite.ts'
 
@@ -21,19 +22,55 @@ async function ask(input: Uint8Array, options: JobValue = {}) {
   throw new Error('Missing report')
 }
 
+const input = file(
+  drawn(x, 110, [head, ['P1', '10', '11'], ['P2', '12', '13'], ['P3', '', '15']]),
+  drawn(x, 140, [['', '16', ''], ...rows]),
+  drawn(x, 140, [
+    ['P7', '30', '31'],
+    ['P8', '32', '33'],
+    ['P9', '34', '35'],
+  ]),
+)
+let report: Awaited<ReturnType<typeof ask>>
+const reads = new Map<number, Set<ReturnType<Paper['text']>>>()
+const forgotten = new Set<number>()
+beforeAll(async () => {
+  const text = Paper.prototype.text
+  const read = vi.spyOn(Paper.prototype, 'text').mockImplementation(function (this: Paper, page) {
+    const result = text.call(this, page)
+    const seen = reads.get(page) ?? new Set()
+    seen.add(result)
+    reads.set(page, seen)
+    return result
+  })
+  const forget = vi.spyOn(Paper.prototype, 'forget')
+  try {
+    report = await ask(input, { unit: 'mW', max: { heading: 'Limit' } })
+    for (const [page] of forget.mock.calls) forgotten.add(page)
+  } finally {
+    read.mockRestore()
+    forget.mockRestore()
+  }
+})
+
+it('releases each page and reads its words at most twice', () => {
+  expect([...forgotten]).toEqual([1, 2, 3])
+  expect(Math.max(...[...reads.values()].map((calls) => calls.size))).toBeLessThanOrEqual(2)
+})
+
 it('keeps the heading on its page when citing a value two pages later', async () => {
-  const input = file(
-    first,
-    next,
-    drawn(x, 140, [
-      ['P7', '30', '31'],
-      ['P8', '32', '33'],
-      ['P9', '34', '35'],
-    ]),
-  )
-  const lines = await ask(input)
-  expect(lines.map((line) => line.value)).toEqual([10, 12, 14, 20, 23, 24, 30, 32, 34])
-  const last = lines.at(-1)
+  expect(report.map((line) => line.text)).toEqual([
+    '10',
+    '12',
+    '16',
+    '20',
+    '23',
+    '24',
+    '30',
+    '32',
+    '34',
+  ])
+  const last = report.at(-1)
   expect(last).toMatchObject({ item: 'P9', page: 3 })
   const citation = last?.citations[0]
   expect(citation?.regions).toContainEqual(
@@ -51,15 +88,10 @@ it('uses the printed heading once when the page repeats it', async () => {
   ).not.toHaveProperty('page')
 })
 
-it('counts a split row once on the page with the value', async () => {
-  const start = drawn(x, 110, [head, ['P1', '10', '11'], ['P2', '12', '13'], ['P3', '', '15']])
-  const input = file(start, drawn(x, 140, [['', '16', ''], ...rows]))
-  const lines = await ask(input, { unit: 'W', max: { heading: 'Limit' } })
-  expect(lines[2]).toMatchObject({ max: 15, within: 'no' })
-  expect(lines[2]?.citations[1]?.picture.page).toBe(1)
-  expect(lines.map((line) => line.value)).toEqual([10, 12, 16, 20, 23, 24])
-  expect(lines[2]).toMatchObject({ page: 2, item: 'P3' })
-  expect(lines[2]?.citations[0]?.regions).toContainEqual(
+it('counts a split row once on the page with the value', () => {
+  expect(report[2]).toMatchObject({ page: 2, item: 'P3', max: 15000, within: 'no' })
+  expect(report[2]?.citations[1]?.picture.page).toBe(1)
+  expect(report[2]?.citations[0]?.regions).toContainEqual(
     expect.objectContaining({ role: 'label', page: 1, text: 'P3' }),
   )
 })
@@ -73,9 +105,9 @@ it('keeps the group of the last rows above the break', async () => {
     ['P3', '14', '15'],
   ])
   const start = { ...table, lines: `${table.lines} 0.9 g 11 81 243 18 re f 0 g` }
-  const lines = await ask(file(start, next))
-  expect(lines).toHaveLength(6)
-  expect(lines[3]?.citations[0]?.regions).toContainEqual(
+  const lines = await ask(file(start, next), { page: 2 })
+  expect(lines).toHaveLength(3)
+  expect(lines[0]?.citations[0]?.regions).toContainEqual(
     expect.objectContaining({ role: 'context', page: 1, text: 'Normal' }),
   )
 })
@@ -112,9 +144,9 @@ it('keeps both names when the first one spans the break', async () => {
       [2, 0],
     ],
   )
-  const lines = await ask(file(start, end), { each: 'Bank' })
-  expect(lines[4]).toMatchObject({ item: 'West > P5', value: 20, page: 2 })
-  expect(lines[4]?.citations[0]?.regions).toContainEqual(
+  const lines = await ask(file(start, end), { each: 'Bank', page: 2 })
+  expect(lines[0]).toMatchObject({ item: 'West > P5', value: 20, page: 2 })
+  expect(lines[0]?.citations[0]?.regions).toContainEqual(
     expect.objectContaining({ role: 'label', page: 1, text: 'West' }),
   )
 })
@@ -138,8 +170,7 @@ it('asks for a check when only the columns match', async () => {
 })
 
 it('uses the unit and the limit heading from the first page', async () => {
-  const input = file(first, next)
-  const lines = await ask(input, { unit: 'mW', max: { heading: 'Limit' }, page: 2 })
+  const lines = report.slice(3, 6)
   expect(lines.map(({ value, max, within }) => [value, max, within])).toEqual([
     [20000, 21000, 'yes'],
     [23000, 22000, 'no'],
