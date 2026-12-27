@@ -1,0 +1,104 @@
+import type { Matrix } from '../readers/pdf/pages.ts'
+import { Budget, Lexer, type Value } from '../readers/pdf/syntax.ts'
+import { point } from './path.ts'
+import type { Word } from './words.ts'
+
+/** A short list of straight rules can rule out a drawing. Anything else needs the usual checks. */
+export class Rules {
+  private readonly boxes: number[] = []
+  private pen = 1
+  private bytes = 16384
+  private start: { x: number; y: number } | undefined
+  private end: { x: number; y: number } | undefined
+
+  add(op: string, args: Value[], matrix: Matrix): boolean {
+    try {
+      return this.step(op, args, matrix)
+    } catch {
+      // The text reader can pass an invalid path. Leave its diagnosis to the drawing.
+      return false
+    }
+  }
+
+  private step(op: string, args: Value[], matrix: Matrix): boolean {
+    const [x, y, w, h] = args
+    if (op === 'w' && typeof x === 'number') {
+      this.pen = Math.max(this.pen, Math.abs(x))
+      return true
+    }
+    if (op === 'd' || op === 'J' || op === 'j' || op === 'M' || op === 'i') return true
+    if (op === 'g' || op === 'rg' || op === 'G' || op === 'RG') return args.every((a) => a === 0)
+    if (op === 'm' || op === 'l' || op === 're') {
+      if (typeof x !== 'number' || typeof y !== 'number' || this.end) return false
+      if (op === 'l') {
+        if (!this.start) return false
+        this.end = point(matrix, x, y)
+      } else {
+        if (this.start) return false
+        this.start = point(matrix, x, y)
+        if (op === 're') {
+          if (typeof w !== 'number' || typeof h !== 'number' || matrix[1] || matrix[2]) return false
+          this.end = point(matrix, x + w, y + h)
+        }
+      }
+      return true
+    }
+    if (op !== 'S' && op !== 'f' && op !== 'n') return false
+    if (this.start && this.end && op !== 'n') {
+      if (this.boxes.length >= 1024) return false
+      const a = this.start,
+        b = this.end
+      const pad =
+        1 +
+        (op === 'S'
+          ? this.pen * Math.max(Math.hypot(matrix[0], matrix[1]), Math.hypot(matrix[2], matrix[3]))
+          : 0)
+      this.boxes.push(
+        Math.min(a.x, b.x) - pad,
+        Math.min(a.y, b.y) - pad,
+        Math.max(a.x, b.x) + pad,
+        Math.max(a.y, b.y) + pad,
+      )
+    }
+    this.start = this.end = undefined
+    return true
+  }
+  /** Look only at the part already validated and charged by passPaths. */
+  passed(bytes: Uint8Array, matrix: Matrix) {
+    this.bytes -= bytes.length
+    if (this.bytes < 0) return false
+    try {
+      const lex = new Lexer(bytes, new Budget())
+      const args: Value[] = []
+      while (lex.p < bytes.length) {
+        const v = lex.value()
+        if (typeof v === 'number') args.push(v)
+        else {
+          if (!v || typeof v !== 'object' || !('op' in v) || !this.add(v.op, args, matrix))
+            return false
+          args.length = 0
+        }
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+  touches(rows: Word[][]) {
+    const boxes = this.boxes
+    if (!boxes.length) return false
+    let left = 100000
+    for (const row of rows)
+      for (const [, x, y, w, h] of row)
+        for (let i = 0; i < boxes.length; i += 4)
+          if (
+            --left < 0 ||
+            ((boxes[i] ?? 0) <= x + w &&
+              (boxes[i + 1] ?? 0) <= y + h &&
+              (boxes[i + 2] ?? 0) >= x &&
+              (boxes[i + 3] ?? 0) >= y)
+          )
+            return true
+    return false
+  }
+}
