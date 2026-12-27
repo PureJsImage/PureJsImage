@@ -1,6 +1,6 @@
 import { arrays, is64Bit } from '../engine/tile.ts'
 import type { SampleType, Tile } from '../engine/types.ts'
-import type { ScientificConversion } from '../scientific/dataset.ts'
+import type { ScientificConversion, ScientificValidRange } from '../scientific/dataset.ts'
 import { type SampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
 import { short } from './shared/words.ts'
 import type { Component } from './step.ts'
@@ -22,7 +22,7 @@ interface Meaning {
   readonly scaled: boolean
   /** The numbers were asked for. */
   readonly numbers: boolean
-  readonly valid?: readonly [minimum: number, maximum: number] | undefined
+  readonly valid?: ScientificValidRange | undefined
   /** Numbers that are missing, with their limits. */
   readonly invalid?: readonly [low: number, high: number] | undefined
   /** The file has a table for its values, which the reader does not apply. */

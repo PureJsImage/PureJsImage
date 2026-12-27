@@ -7,6 +7,7 @@ import type {
   ScientificCalibrationEvidenceKind,
   ScientificComponentKind,
   ScientificConversion,
+  ScientificValidRange,
 } from '../scientific/dataset.ts'
 import type {
   ScientificCompanionResolver,
@@ -134,7 +135,7 @@ export interface InspectedDataset {
   /** Further values of missing samples, besides `noData`. */
   readonly otherNoData?: readonly (number | string)[]
   /** A stored sample outside this range is missing. */
-  readonly validRange?: readonly [minimum: number, maximum: number]
+  readonly validRange?: ScientificValidRange
   readonly spatialReference?: {
     readonly kind: string
     readonly authority?: string

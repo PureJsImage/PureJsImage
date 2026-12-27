@@ -244,3 +244,38 @@ it('checks all missing markers before scaling Zarr samples and coordinates', asy
     expect(point.valid).toBe(false)
   }
 })
+
+it('reads unsigned samples, limits and axes before scaling', async () => {
+  const attrs = { _Unsigned: 'true', scale_factor: 0.5, units: 'mm', valid_range: [-5, -1] }
+  const path = await store('unsigned.zarr', {
+    'zarr.json': group(),
+    'x/zarr.json': array('int16', [5], ['x'], attrs),
+    'x/c/0': Int16Array.of(-5, -4, -3, -2, -1),
+    'data/zarr.json': array('int16', [1, 5], ['y', 'x'], {
+      ...attrs,
+      _FillValue: -2,
+      missing_value: -3,
+    }),
+    'data/c/0/0': Int16Array.of(0, -4, -3, -2, -1),
+  })
+  const point = (x: number) => readPoint(path, { dataset: 0, x, y: 0 })
+  expect(await point(4)).toMatchObject({
+    value: 65535,
+    described: 32767.5,
+    position: [{ coordinate: 32767.5, unit: 'mm' }, { axis: 'y' }],
+  })
+  for (const x of [0, 2, 3]) expect((await point(x)).valid).toBe(false)
+  expect((await point(1)).valid).toBe(true)
+})
+
+it('compares unsigned 64-bit limits and missing codes without rounding', async () => {
+  const attrs = { _Unsigned: 'true', valid_range: [-5, -2], missing_value: -3 }
+  const path = await store('wide.zarr', {
+    'zarr.json': group(),
+    'data/zarr.json': array('int64', [1, 5], ['y', 'x'], attrs),
+    'data/c/0/0': BigInt64Array.of(-6n, -5n, -4n, -3n, -1n),
+  })
+  const valid = []
+  for (let x = 0; x < 5; x++) valid.push((await readPoint(path, { dataset: 0, x, y: 0 })).valid)
+  expect(valid).toEqual([false, true, true, false, false])
+})

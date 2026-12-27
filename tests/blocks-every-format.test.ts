@@ -31,7 +31,9 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   if (!displayAxes) throw Error('The sample has no plane')
   const { axes, components, sampleType, noDataValue, spatialReference } = dataset.descriptor
   const { otherNoDataValues = [], validRange, noDataRange } = dataset.descriptor
-  const [lowest, highest] = validRange ?? [-Infinity, Infinity]
+  const [low, high] = validRange ?? [-Infinity, Infinity]
+  const lowest = typeof low === 'string' ? BigInt(low) : low
+  const highest = typeof high === 'string' ? BigInt(high) : high
   const [from, through] = noDataRange ?? [Infinity, -Infinity]
   const { noData } = spatialReference ?? {}
   const [width = 0, height = 0] = displayAxes.map((id) => axes.find((a) => a.id === id)?.length)

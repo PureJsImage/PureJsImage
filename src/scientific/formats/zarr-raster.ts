@@ -28,7 +28,7 @@ export const createZarrRasterDataset = (
   const names = descriptor.axes.map(({ id }) => id)
   const sampleBytes = rasterSampleBytes(image.dataType)
   const maxBytes = Math.min(limits.maxRegionBytes, limits.maxDecodedChunkBytes)
-  const format = Object.freeze({ sampleType: image.dataType, channels: 1, planar: false })
+  const format = Object.freeze({ sampleType: descriptor.sampleType, channels: 1, planar: false })
 
   const counts = storageCounter()
   const planeAxes = ([horizontal, vertical]: readonly [string, string]) => ({
@@ -61,7 +61,7 @@ export const createZarrRasterDataset = (
         planeAxes(plane.displayAxes),
         fixedStart(plane.fixedIndices),
         plane,
-        { maxBytes, rowsPerBlock: limits.rowsPerBlock },
+        { maxBytes, rowsPerBlock: limits.rowsPerBlock, sampleType: descriptor.sampleType },
         counts,
         combineAbortSignals(lifetime, plane.signal),
       )

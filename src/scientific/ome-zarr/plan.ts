@@ -9,6 +9,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificComponentDescriptor,
   type ScientificDatasetDescriptor,
+  type ScientificValidRange,
   supportsScientificPlaneRead,
   validateScientificDatasetDescriptor,
 } from '../dataset.ts'
@@ -53,7 +54,7 @@ export interface OmeZarrStackPlan {
     readonly component: ScientificComponentDescriptor
     readonly noDataValue?: number | 'NaN' | '-0'
     readonly otherNoDataValues?: readonly (number | string)[]
-    readonly validRange?: readonly [minimum: number, maximum: number]
+    readonly validRange?: ScientificValidRange
     readonly noDataRange?: readonly [low: number, high: number]
   }
 }

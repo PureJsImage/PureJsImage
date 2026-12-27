@@ -17,6 +17,7 @@ import { jsonPrefix } from '../formats/directory-array.ts'
 import { createZarrPlaces } from '../formats/zarr-coordinates.ts'
 import { listZarrArrays } from '../formats/zarr-group.ts'
 import { createZarrRasterDataset } from '../formats/zarr-raster.ts'
+import { zarrSampleType } from '../formats/zarr-values.ts'
 import {
   imageReader,
   type ScientificOpenContext,
@@ -92,10 +93,11 @@ const describeArray = async (
   return normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: placed?.axes ?? axes,
-    sampleType: image.dataType,
+    sampleType: placed ? zarrSampleType(image) : image.dataType,
     components: [placed?.component ?? { id: 'value', kind: 'scalar' }],
     ...(placed?.noDataValue === undefined ? {} : { noDataValue: placed.noDataValue }),
     ...(placed?.otherNoDataValues && { otherNoDataValues: placed.otherNoDataValues }),
+    ...(placed?.validRange && { validRange: placed.validRange }),
     ...(placed?.spatialReference ? { spatialReference: placed.spatialReference } : {}),
     metadata: {
       zarrFormat: format,
