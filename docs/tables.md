@@ -120,6 +120,7 @@ We used the 60 reports to correct mistakes, and the 360 tables only for this cou
 - **The next page:** a table that goes on there is a table of its own. When it has no headings there, a note says so.
 - **No table:** `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.
+- **Several lines in a cell** are one row when no other column has several lines there.
 - **Groups:** when some rows have the name of a group and others have none, all of them have a note.
 - **Figures:** a table has notes when its caption calls it a figure. Most drawings with words between their lines are left out.
 - A line through a value gives a note. A thin or short one can be missed.

@@ -251,7 +251,13 @@ function grouped(
     }),
   ]
   const down = firsts.map((from, i) => ({ from, to: firsts[i + 1] ?? left.length }))
-  if (fromTop && !exact) return take(down)
+  // White space sets the groups apart: it is wider between them than inside of each one.
+  const starts = new Set(firsts)
+  const gaps = items.slice(1).map(({ from }, i) => from - (items[i]?.to ?? from))
+  const [outer, inner] = [true, false].map((is) => gaps.filter((_, i) => starts.has(i + 1) === is))
+  const isApart =
+    fromTop && !!outer?.length && !!inner?.length && Math.max(...inner) < 0.6 * Math.min(...outer)
+  if (fromTop && (!exact || isApart)) return take(down)
   if (!middle) return names
   // Both ways can fit. Groups of one size are the likely ones.
   const differs = fromTop && down.some(({ from }, i) => from !== middle.runs[i]?.from)

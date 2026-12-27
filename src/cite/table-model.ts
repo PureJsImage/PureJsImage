@@ -16,7 +16,7 @@ import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
 import { highCell, isParted, levelIn } from './high-cells.ts'
 import { isDrawn } from './ink.ts'
-import { joined, keyOf, namesOf } from './name-ties.ts'
+import { areRows, joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
 import { besideHeading, noRow, ofFigure, sameNames, someGroups } from './support.ts'
@@ -221,6 +221,26 @@ function lineOfHeadings(headings: readonly Cell[]) {
   }
 }
 
+/**
+ * Whether two numbers below each other are two cells. Without drawn lines, the space between two rows
+ * is larger than the one inside of a cell, and no other column has words at both heights.
+ */
+function areTwoIn(look: Look, reads: readonly Pick<Item, 'cell' | 'table'>[]) {
+  return (upper: Cell, lower: Cell, table: TableParts) => {
+    if (!areTwo(upper, lower)) return false
+    const own = keyOf(table.label)
+    if (!own) return true
+    const others = reads.filter((one) => keyOf(one.table.label) !== own).map(({ cell }) => cell)
+    const below = others.flatMap(({ y }) => (y > middleY(lower) ? y - bottomOf(lower) : []))
+    const above = others.flatMap((cell) =>
+      bottomOf(cell) < upper.y + 0.3 * cell.height ? upper.y - bottomOf(cell) : [],
+    )
+    const space = Math.min(...below, ...above)
+    const gap = Math.max(0, lower.y - bottomOf(upper))
+    return !(space < Infinity && gap < 0.5 * space) || areRows(look, upper, lower, table)
+  }
+}
+
 /** All cells of an upright page that belong to a table. The lines of one cell are joined. */
 function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
@@ -249,10 +269,11 @@ function itemsOf(look: Look): readonly Item[] {
     ),
   )
   const labelOf = ({ words: [word] }: Cell) => (word && labels.get(word)) ?? ''
+  const isOther = areTwoIn(look, inside)
   return [
     ...Map.groupBy(inside, ({ cell, table }) => `${namesOf(table)}|${labelOf(cell)}`).values(),
   ]
-    .flatMap((same) => joined(same, grid, areTwo))
+    .flatMap((same) => joined(same, grid, isOther))
     .map((one) => {
       const box = grid.at(middleX(one.cell), middleY(one.cell))
       const words = box && grid.cell(box)?.words
@@ -656,24 +677,52 @@ function bothColumns(
     : undefined
 }
 
+/**
+ * Rows whose names come again together with the names beside them, as in "A, B, A, B", or with at least
+ * half of all names. The name above each block is lost then. A single name that comes again is in
+ * plain sight.
+ */
+function repeatedBlocks(names: readonly string[]): ReadonlySet<number> {
+  // Rows with one name below each other count once.
+  const runs: { readonly name: string; readonly rows: number[] }[] = []
+  for (const [i, name] of names.entries()) {
+    const last = runs.at(-1)
+    if (last?.name === name) last.rows.push(i)
+    else runs.push({ name, rows: [i] })
+  }
+  const pairs = Map.groupBy(
+    runs.slice(1).map((_, i) => i),
+    (i) => `${runs[i]?.name}\n\n${runs[i + 1]?.name}`,
+  )
+  const named = [...Map.groupBy(runs, ({ name }) => name)].filter(([name]) => name)
+  const again = named.filter(([, same]) => same.length > 1).flatMap(([, same]) => same)
+  const isMost = 2 * new Set(again.map(({ name }) => name)).size >= named.length
+  const inPairs = [...pairs.values()]
+    .filter((same) => same.length > 1)
+    .flatMap((same) => same.flatMap((i) => [runs[i], runs[i + 1]]))
+  return new Set((isMost ? again : inPairs).flatMap((run) => (run?.name ? run.rows : [])))
+}
+
 /** What the rows of a table say about each other. One row alone does not show that its group is lost. */
 function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
   const from = rows.findIndex(({ group }) => group)
   const isMixed = from >= 0 && rows.slice(from).some(({ group }) => !group)
   const namesOf = ({ names, group }: Row) =>
     names.length ? [...(group ? [group] : []), ...names].map(({ text }) => text) : []
+  const all = rows.map((row) => namesOf(row).join('\n'))
+  const repeated = repeatedBlocks(all)
   // "Site 1" without a group can be one of the rows "North > Site 1" and "South > Site 1".
-  const known = new Map<string, Row[]>()
-  for (const row of rows)
+  const known = new Map<string, number[]>()
+  for (const [i, row] of rows.entries())
     for (let own = namesOf(row); own.length; own = own.slice(1)) {
       const end = own.join('\n')
       const some = known.get(end)
-      if (some) some.push(row)
-      else known.set(end, [row])
+      if (some) some.push(i)
+      else known.set(end, [i])
     }
   const isNamed = 2 * rows.filter(({ names }) => names.length).length >= rows.length
   return rows.map((row, i) => {
-    const name = namesOf(row).join('\n')
+    const name = all[i] ?? ''
     const { group } = row
     const isOpen = !!group && row.values.some(({ table: { context } }) => !context)
     const doubts = [
@@ -681,7 +730,9 @@ function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
       ...(!name && isNamed ? [noRow] : []),
       ...(isInFigure ? [ofFigure] : []),
     ]
-    const others = (name ? (known.get(name) ?? []) : []).filter((other) => other !== row)
+    const others = (name ? (known.get(name) ?? []) : []).flatMap((other) =>
+      other !== i && (repeated.has(i) || all[other] !== name) ? (rows[other] ?? []) : [],
+    )
     if (!doubts.length && !others.length) return row
     // One cell can stand in both rows.
     const isAlone = ({ column, cell }: Value) =>
