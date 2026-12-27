@@ -1,6 +1,7 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import { columns } from './columns.ts'
+import { clippedWords } from './paint-order.ts'
 
 interface Box {
   left: number
@@ -22,6 +23,8 @@ export interface Letter extends Box {
   sharedBox?: boolean
   /** A clip hides a part. */
   cut?: boolean
+  /** A rectangular clip cuts into the letter. Adjacent stripes can restore it. */
+  trimmed?: boolean
   space: number
   text: string
   /** How sure a reader of the picture is. Stored words have none. */
@@ -302,6 +305,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
             warn('Inferred a word from spaced letters. Check word breaks in the drawing.')
           last.text += b.text
           if (b.cut) last.cut = true
+          if (b.trimmed) last.trimmed = true
           bound(last.text.length <= 8192)
           if (mixed) clusters.push(b.text)
           if (cross && !small) {
@@ -370,6 +374,7 @@ function seams(letters: Letter[]) {
     if (!edges.some((edge) => Math.abs(edge - a.left) < 0.01)) edges.push(a.left)
     if (edges.length > mostEdges) return []
     union(other, a)
+    other.trimmed = false
     gone.add(a)
   }
   if (!edges.length) return edges
@@ -412,6 +417,7 @@ function joinOverprints(row: Letter[], warn: (message: string) => void) {
       last.end = w.end
       last.space = w.space
       if (w.cut) last.cut = true
+      if (w.trimmed) last.trimmed = true
       union(last, w)
       warn('Joined words with a repeated letter at the same place. Check the drawing.')
     } else row[kept++] = w
@@ -499,6 +505,7 @@ export function lines(
           last.end = w.end
           last.space = w.space
           if (w.cut) last.cut = true
+          if (w.trimmed) last.trimmed = true
           union(last, w)
         } else whole.push(w)
       }
@@ -520,13 +527,15 @@ export function lines(
         if (w.cut) cut.push(w.text)
         const x = Math.min(region.x + region.width - 1, Math.round(w.left)),
           y = Math.min(region.y + region.height - 1, Math.round(w.top))
-        line.push([
+        const word: Word = [
           w.text,
           x - region.x,
           y - region.y,
           Math.max(1, Math.round(w.right) - x),
           Math.max(1, Math.round(w.bottom) - y),
-        ])
+        ]
+        if (w.trimmed) clippedWords.add(word)
+        line.push(word)
         own.push(w)
       }
       result.push(line)
