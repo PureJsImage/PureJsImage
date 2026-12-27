@@ -1,0 +1,35 @@
+src/analysis/measurements/places.ts
+  s_5417966a04cd21::t_ef97636af0a24d 236-243
+  s_5417966a04cd21::t_f62bed852ca5e0 5,7-10,16,19-21,32-33,39-42,44,46-50,52,70,85-89,108-120,122,125-133,135-178,187,191,212,229-230,259-263,265,269,271,273,275-278,295-296,299-303,305,307-308,310-315,322-326,328,351,354,356-357,365,367,369-383,387
+  s_5417966a04cd21::t_67696e3f8d8c4d 2,43,51,121,134,226,231-235,244-247,264,270,272,274,297-298,306,366,368,384-386,388-390,395,403
+browser-tests/cite.pw.ts
+  s_5417966a04cd21::t_56aca256c52009 123
+src/analysis/measurements/command.ts
+  s_5417966a04cd21::t_a375391e1988ec 17,214-246,273
+src/cite/cite.ts
+  s_5417966a04cd21::t_7f8f20e0f2610f 271-281,283
+src/cite/ratio-output.ts
+  s_5417966a04cd21::t_b57538ebbf052e 13-14,29-33,39-40,53
+src/cite/ratio.ts
+  s_5417966a04cd21::t_a4b7d4cc09885a 26-27,77,79-81,83,85-86,102,117-119,149-150,184,189-195,208,226,253,258,274
+src/cite/types.ts
+  s_5417966a04cd21::t_0cae77a4546f9f 195
+tests/ratio-places.test.ts
+  s_5417966a04cd21::t_11bf496edcad0a 44-48,190-195,240-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa875db1649e3b591b57b4f606398bd3a12ae7ba",
+  "prompts": {},
+  "sessions": {
+    "s_5417966a04cd21": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7a1-23c5-77c0-b68d-efd31e7af747",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
