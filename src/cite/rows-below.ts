@@ -1,30 +1,22 @@
 import { throwIfAborted } from '../abort.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import {
-  citationOf,
-  citeNamed,
-  judge,
-  open,
-  type Ranked,
-  ranked,
-  type Searched,
-  search,
-} from './ask.ts'
-import { bottomOf, middleX, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, linesOf, sameLine } from './cells.ts'
+import { citationOf, citeNamed, judge, type Ranked, ranked } from './ask.ts'
+import { bottomOf, rightOf, shared, spanOf } from './boxes.ts'
+import { type Cell, cellOf, sameLine } from './cells.ts'
+import { sourcePage } from './check.ts'
 import { quoted } from './choose.ts'
 import { strikeNote } from './crossed.ts'
-import { type Placed, placed } from './direction.ts'
+import type { Placed } from './direction.ts'
 import { clear } from './find.ts'
-import type { Asked } from './fits.ts'
-import { type Named, NamedPage } from './named-page.ts'
+import { type Asked, closestOf } from './fits.ts'
+import { type Continued, inContinuation, type Named } from './named-page.ts'
 import { notesOfDrawing } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
+import { rowPages, underName } from './row-pages.ts'
 import { upright } from './turn.ts'
 import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
-import { gaps } from './value.ts'
 
 /** Rows of one question that are cited. */
 const mostRows = 500
@@ -34,6 +26,7 @@ export interface CitedRow extends Pick<CiteAnswer, 'found' | 'reason' | 'picture
   /** The name of the row. Left out when none is certain. */
   readonly item?: string
   readonly citation?: Citation
+  readonly check?: string
 }
 
 export interface RowsBelow {
@@ -45,6 +38,7 @@ export interface RowsBelow {
 }
 
 interface Row extends Ranked {
+  readonly check?: string
   readonly item: string | undefined
   /** The name with all others that the row has beside it, such as "Weight > No load". */
   readonly full: string | undefined
@@ -56,8 +50,11 @@ interface Row extends Ranked {
 const textOf = (cells: readonly { readonly text: string }[]) =>
   cells.map(({ text }) => text).join(' > ')
 /** The headings of a cell at their places. Cells of one column have the same. */
-const headOf = ({ page, table: { headings } }: Named) =>
-  [page, ...headings.map(({ x, y }) => `${Math.round(x)} ${Math.round(y)}`)].join()
+const headOf = ({ page, continued, table: { headings } }: Named) =>
+  [
+    (headings[0] && continued?.earlier.get(headings[0])) || page,
+    ...headings.map(({ x, y }) => `${Math.round(x)} ${Math.round(y)}`),
+  ].join()
 /** Two columns of one table have their headings at the same height. */
 function besideHeads(a: Named, b: Named) {
   const [one, other] = [a.table.headings, b.table.headings]
@@ -166,6 +163,8 @@ const countsOf = (rows: readonly Row[]) => {
 function withGroups(rows: readonly Row[], alone: readonly Named[]) {
   const groups = alone.filter(({ table }) => table.row.length < 2)
   const used = new Set<Named>()
+  const words = new Set(rows.flatMap(({ place }) => place.named.table.context?.words ?? []))
+  for (const group of groups) if (group.cell.words.some((word) => words.has(word))) used.add(group)
   const first = countsOf(rows)
   // "Weight" in two lines, with "No load" and "Full load" beside it.
   const wide = rows.map((row) =>
@@ -184,7 +183,10 @@ function withGroups(rows: readonly Row[], alone: readonly Named[]) {
           besideHeads(one, named),
       )
       .sort((a, b) => b.cell.y - a.cell.y)[0]
-    if (!group) return row
+    if (!group) {
+      const context = named.table.context
+      return context ? { ...row, item: `${context.text} > ${row.item}` } : row
+    }
     used.add(group)
     return { ...row, item: `${group.cell.text} > ${row.item}` }
   })
@@ -199,57 +201,37 @@ function withGroups(rows: readonly Row[], alone: readonly Named[]) {
   }
 }
 
-/** Lines at the top of a page that can stand above a table which goes on there. */
-const mostAbove = 4
-
-/**
- * Rows on the next page in the same columns, without headings above them. Their values are not read,
- * because no heading says what they are. The reader of the table must know that they exist.
- */
-async function goesOn(paper: Paper, rows: readonly Row[], grids: ReadonlyMap<number, Grid>) {
-  const last = Math.max(...rows.map(({ place }) => place.page))
-  const width = grids.get(last)?.width
-  const columns = rows.flatMap(({ place: { page, named } }) => {
-    const [name] = named.table.label
-    return page === last && !named.turn && name
-      ? [{ name, cell: named.cell, scale: named.scale }]
-      : []
-  })
-  const isUnder = (one: Cell, above: Cell, scale: number) =>
-    [
-      one.x - above.x / scale,
-      rightOf(one) - rightOf(above) / scale,
-      middleX(one) - middleX(above) / scale,
-    ].some((gap) => Math.abs(gap) < one.height / 2)
-  const pages: string[] = []
-  for (let page = last + 1; columns.length && page <= paper.count; page++) {
-    const grid = await paper.grid(page)
-    if (grid.width !== width) break
-    const words = placed((await paper.text(page)).words, grid).filter(({ turn }) => !turn)
-    paper.forget(page)
-    const names: string[] = []
-    for (const [index, { cells }] of linesOf(words, []).entries()) {
-      const pair = columns.flatMap(({ name, cell, scale }) => {
-        const own = cells.find((one) => isUnder(one, name, scale))
-        const value = own && cells.find((one) => one.x > own.x && isUnder(one, cell, scale))
-        return value ? [{ own, value }] : []
-      })[0]
-      if (!pair && names.length + index < mostAbove) continue
-      // Another heading, or the end of the table.
-      if (!pair?.value.value) break
-      names.push(pair.own.text)
+/** The first and last rows must agree with the two ends of the break. */
+function joinRow({ page, before, more }: Continued, rows: Row[], alone: Named[]) {
+  const { rest, cut } = more.goesOn
+  if (!rest?.isSame && !cut) return false
+  const first = rows.find((row) => row.place.page === page && row.place.named.continued)
+  const previous = rows.findLast((row) => row.place.page === before.page)
+  if (!first) return false
+  const tail = alone.at(-1)
+  if (tail?.page === before.page && tail.cell.text === first.item) alone.pop()
+  if (!previous) return false
+  const a = previous.place.named
+  const b = first.place.named
+  if (
+    textOf(a.table.label) !== textOf(before.names) ||
+    textOf(b.table.label) !== textOf(more.model.rows[0]?.names ?? []) ||
+    textOf(a.table.headings) !== textOf(b.table.headings) ||
+    (!a.empty && !b.empty)
+  )
+    return false
+  const keep = a.empty ? first : previous
+  rows.splice(rows.indexOf(a.empty ? previous : first), 1)
+  if (cut) {
+    const end = b.table.label.at(-1)?.text ?? ''
+    const item = cut.replace(/[-\u2010\u00ad]$/u, '') + end
+    rows[rows.indexOf(keep)] = {
+      ...keep,
+      item,
+      check: 'Check the row name. It is split across two pages.',
     }
-    const [first, end = first] = [names[0], names.at(-1)]
-    if (first === undefined || end === undefined) break
-    pages.push(
-      `${names.length} ${names.length > 1 ? 'rows' : 'row'} on page ${page} from ${quoted(first)} to ${quoted(end)}`,
-    )
   }
-  return pages.length
-    ? [
-        `The table can go on without its headings: ${pages.join(', and ')}. These values are not here. Look at the page.`,
-      ]
-    : []
+  return true
 }
 
 /**
@@ -267,8 +249,7 @@ export async function citeRows(
 ): Promise<RowsBelow> {
   const { signal } = options
   const asked: Asked = { row: [], heading }
-  const found = await search(paper, asked, page, signal)
-  const wanted = Map.groupBy(found.places, (one) => one.page)
+  const left: string[] = []
   const all: Row[] = []
   /** Names whose rows have no value of their own. */
   const alone: Named[] = []
@@ -276,21 +257,33 @@ export async function citeRows(
   const inner: { readonly named: Named; readonly names: readonly string[] }[] = []
   let isNamed = name === undefined
   const grids = new Map<number, Grid>()
-  for (const [number, cells] of [...wanted].sort(([a], [b]) => a - b)) {
-    throwIfAborted(signal)
+  let total = 0
+  for await (const { number, one, values, more, check } of rowPages(
+    paper,
+    asked,
+    page,
+    signal,
+    left,
+  )) {
     grids.set(number, await paper.grid(number))
-    const known = new Set(cells.map(({ cell }) => `${cell.x} ${cell.y}`))
-    const one = await NamedPage.open(paper, number)
-    const values = (await one.find(asked)).both.filter(({ cell }) =>
-      known.has(`${cell.x} ${cell.y}`),
-    )
-    const under = name === undefined ? [] : (await one.find({ row: [], heading: [name] })).both
+    total += values.length
+    if (all.length > mostRows) continue
+    const under =
+      name === undefined
+        ? []
+        : (await one.find({ row: [], heading: [name] })).both.filter(
+            (cell) => !more || !inContinuation(more, cell),
+          )
     const below = under.filter((one) => isFootnote(one, under, values))
     const names = under.filter((one) => !below.includes(one))
     isNamed ||= names.length > 0
     const read = values.slice(0, mostRows + 1 - all.length).map((cell) => {
-      const beside = nameIn(names, cell)
-      return { cell, own: beside ?? nameOver(names, cell), isBeside: beside !== undefined }
+      const beside = cell.continued ? undefined : nameIn(names, cell)
+      return {
+        cell,
+        own: cell.continued ? undefined : (beside ?? nameOver(names, cell)),
+        isBeside: beside !== undefined,
+      }
     })
     // A name over several rows does not say which one is meant, so the second name belongs to it.
     const counts = new Map<Named, number>()
@@ -301,8 +294,16 @@ export async function citeRows(
         ? cell.table.label.filter(({ x }) => x >= rightOf(own.cell)).map((one) => ({ one, cell }))
         : [],
     )
+    const groupWords = new Set(values.flatMap((value) => value.table.context?.words ?? []))
     for (const { cell, own, isBeside } of read) {
-      const place = await one.place(cell, asked, isBeside)
+      if (
+        cell.empty &&
+        cell.table.label.some((label) => label.words.some((word) => groupWords.has(word)))
+      )
+        continue
+      const label = cell.continued && name ? underName(cell, name) : undefined
+      isNamed ||= !!label
+      const place = await one.place(cell, asked, isBeside || !!label)
       const full = own
         ? fullName(
             cell,
@@ -311,9 +312,9 @@ export async function citeRows(
           )
         : cell.table.label.filter((one) => !below.some((note) => hasWords(one, note.cell)))
       const isShared = own !== undefined && shares.has(headOf(own))
-      const said = own && !isShared ? own.cell.text : textOf(full)
+      const said = own && !isShared ? own.cell.text : (label?.text ?? textOf(full))
       const notes = [
-        ...(name === undefined || own?.heading?.level === 3
+        ...(name === undefined || label || own?.heading?.level === 3
           ? []
           : [
               own
@@ -326,10 +327,20 @@ export async function citeRows(
       ]
       all.push({
         place,
+        ...(cell.continued && check ? { check } : {}),
+        // A footer under the last row can look like its outer name.
+        ...(cell.table.label.some(
+          (label) => label.y > bottomOf(cell.cell) && !cell.continued?.earlier.has(label),
+        )
+          ? { check: 'A row name stands below this value. Check whether it belongs to this row.' }
+          : {}),
         score: 0,
         item: said || undefined,
         full: textOf(full) || undefined,
-        names: own && (isShared ? full.map(({ text }) => text) : rowNames(cell, own.cell.text)),
+        names:
+          cell.continued && full.length
+            ? full.map(({ text }) => text)
+            : own && (isShared ? full.map(({ text }) => text) : rowNames(cell, own.cell.text)),
         notes,
       })
     }
@@ -357,27 +368,34 @@ export async function citeRows(
           inner.push({ named: line, names: [...outer, cell.text] })
         }
       }
-    paper.forget(number)
+    if (more && joinRow(more, all, alone)) total--
   }
   if (!all.length)
     return {
       rows: [],
-      rest: [missing(heading, found), ...open(found), ...gaps(found)].join(' '),
+      rest: [`No value was found below the heading ${quoted(heading.join(' > '))}.`, ...left].join(
+        ' ',
+      ),
       named: isNamed,
     }
+  const closest = new Set(closestOf(all.map((row) => row.place.named)))
+  const matching = all.filter((row) => closest.has(row.place.named))
   const scores = new Map(
     ranked(
-      all.map(({ place }) => place),
+      matching.map(({ place }) => place),
       near,
     ).map((one) => [one.place, one]),
   )
   const kept = chosen(
-    all.map((row) => ({ ...row, score: scores.get(row.place)?.score ?? 0 })),
+    matching.map((row) => ({ ...row, score: scores.get(row.place)?.score ?? 0 })),
     near,
   )
   const { rows: wantedRows, used: groups } = withGroups(kept.rows, alone)
   const rows: { readonly row: CitedRow; readonly at: readonly number[] }[] = []
+  let lastPage = 0
   for (const row of wantedRows.slice(0, mostRows)) {
+    if (lastPage && lastPage !== row.place.page) paper.forget(lastPage)
+    lastPage = row.place.page
     throwIfAborted(signal)
     const { place, item, names, notes } = row
     const { named } = place
@@ -395,11 +413,15 @@ export async function citeRows(
       ),
       notes,
     )
-    const { picture, warnings } = await drawCited(paper, cited, platform, options, signal)
-    const citation = withNotes(
-      cited,
-      await notesOfDrawing(paper, place.page, cited.regions, warnings),
+    const regions = cited.regions.filter((part) => !sourcePage(part))
+    const { picture, warnings } = await drawCited(
+      paper,
+      { ...cited, regions },
+      platform,
+      options,
+      signal,
     )
+    const citation = withNotes(cited, await notesOfDrawing(paper, place.page, regions, warnings))
     const answer = judge(asked, undefined, [{ place, score: 0 }], 1, grids)
     const others = wantedRows.filter(
       (other) =>
@@ -427,6 +449,7 @@ export async function citeRows(
       at: [place.page, named.cell.y, named.cell.x],
       row: {
         ...(item === undefined ? {} : { item }),
+        ...(row.check ? { check: row.check } : {}),
         found: doubts.length ? 'unclear' : answer.found,
         reason: [answer.reason, ...doubts].join(' '),
         citation,
@@ -434,6 +457,7 @@ export async function citeRows(
       },
     })
   }
+  if (lastPage) paper.forget(lastPage)
   const tables = new Set(kept.rows.map(({ place }) => `${place.page} ${place.named.turn}`))
   const empty = [
     ...alone
@@ -469,13 +493,8 @@ export async function citeRows(
       },
     })
   }
-  const left = [
-    ...(await goesOn(paper, kept.rows, grids)),
-    ...open(found),
-    ...(found.places.length > mostRows
-      ? [`Only the first ${mostRows} of ${found.places.length} rows were read. Set "page".`]
-      : []),
-  ]
+  if (total > mostRows)
+    left.push(`Only the first ${mostRows} of ${total} rows were read. Set "page".`)
   return {
     rows: rows
       .sort(
@@ -492,6 +511,3 @@ function rowNames({ table: { label } }: Named, item: string) {
   const names = label.map(({ text }) => text)
   return names.includes(item) ? names : [item]
 }
-
-const missing = (heading: readonly string[], { halves }: Searched) =>
-  `No value was found below the heading ${quoted(heading.join(' > '))}.${halves.some(({ found }) => found.hasName) ? ' The words are in the file, and nothing stands below them that belongs to a table.' : ''}`

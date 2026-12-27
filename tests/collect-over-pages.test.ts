@@ -1,0 +1,138 @@
+import { expect, it } from 'vitest'
+import { openCitation } from '../src/cite/index.ts'
+import { collect, type JobValue } from '../src/collect/index.ts'
+import { drawn, sheets } from './helpers/cite.ts'
+
+const x = [10, 90, 175, 255]
+const head = ['Pump', 'Power (W)', 'Limit (W)']
+const first = drawn(x, 110, [head, ['P1', '10', '11'], ['P2', '12', '13'], ['P3', '14', '15']])
+const rows = [
+  ['P4', '20', '21'],
+  ['P5', '23', '22'],
+  ['P6', '24', '25'],
+]
+const next = drawn(x, 140, rows)
+const file = (...pages: Parameters<typeof sheets>[0]) => sheets(pages, '270 165')
+
+async function ask(input: Uint8Array, options: JobValue = {}) {
+  const power = { each: 'Pump', heading: 'Power (W)', ...options }
+  const [result] = await Array.fromAsync(
+    collect([{ name: 'pumps.pdf', input }], { values: { power } }),
+  )
+  if (!result) throw new Error('Missing report')
+  return result.lines
+}
+
+it('keeps the heading on its page when citing a value two pages later', async () => {
+  const input = file(
+    first,
+    next,
+    drawn(x, 140, [
+      ['P7', '30', '31'],
+      ['P8', '32', '33'],
+      ['P9', '34', '35'],
+    ]),
+  )
+  const lines = await ask(input)
+  expect(lines.map((line) => line.value)).toEqual([10, 12, 14, 20, 23, 24, 30, 32, 34])
+  const last = lines.at(-1)
+  expect(last).toMatchObject({ item: 'P9', page: 3 })
+  const citation = last?.citations[0]
+  expect(citation?.regions).toContainEqual(
+    expect.objectContaining({ role: 'heading', page: 1, text: 'Power (W)' }),
+  )
+  expect(last?.picture?.shows).not.toContain('heading')
+  expect((await openCitation(JSON.stringify(citation), { file: input })).same).toBe('yes')
+})
+
+it('uses the printed heading once when the page repeats it', async () => {
+  const lines = await ask(file(first, drawn(x, 140, [head, ...rows])))
+  expect(lines.map((line) => line.item)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6'])
+  expect(
+    lines[3]?.citations[0]?.regions.find((part) => part.role === 'heading'),
+  ).not.toHaveProperty('page')
+})
+
+it('counts a split row once on the page with the value', async () => {
+  const start = drawn(x, 110, [head, ['P1', '10', '11'], ['P2', '12', '13'], ['P3', '', '15']])
+  const input = file(start, drawn(x, 140, [['', '16', ''], ...rows]))
+  const lines = await ask(input)
+  expect(lines.map((line) => line.value)).toEqual([10, 12, 16, 20, 23, 24])
+  expect(lines[2]).toMatchObject({ page: 2, item: 'P3' })
+  expect(lines[2]?.citations[0]?.regions).toContainEqual(
+    expect.objectContaining({ role: 'label', page: 1, text: 'P3' }),
+  )
+})
+
+it('keeps the group of the last rows above the break', async () => {
+  const table = drawn(x, 120, [
+    head,
+    ['Normal', '', ''],
+    ['P1', '10', '11'],
+    ['P2', '12', '13'],
+    ['P3', '14', '15'],
+  ])
+  const start = { ...table, lines: `${table.lines} 0.9 g 11 81 243 18 re f 0 g` }
+  const lines = await ask(file(start, next))
+  expect(lines).toHaveLength(6)
+  expect(lines[3]?.citations[0]?.regions).toContainEqual(
+    expect.objectContaining({ role: 'context', page: 1, text: 'Normal' }),
+  )
+})
+
+it('keeps both names when the first one spans the break', async () => {
+  const columns = [10, 65, 130, 205, 270]
+  const start = drawn(
+    columns,
+    120,
+    [
+      ['Bank', ...head],
+      ['West', 'P1', '10', '11'],
+      ['', 'P2', '12', '13'],
+      ['', 'P3', '14', '15'],
+      ['', 'P4', '16', '17'],
+    ],
+    [
+      [1, 0],
+      [2, 0],
+      [3, 0],
+    ],
+  )
+  const end = drawn(
+    columns,
+    140,
+    [
+      ['', 'P5', '20', '21'],
+      ['', 'P6', '22', '23'],
+      ['East', 'P7', '24', '25'],
+      ['', 'P8', '26', '27'],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+    ],
+  )
+  const lines = await ask(file(start, end), { each: 'Bank' })
+  expect(lines[4]).toMatchObject({ item: 'West > P5', value: 20, page: 2 })
+  expect(lines[4]?.citations[0]?.regions).toContainEqual(
+    expect.objectContaining({ role: 'label', page: 1, text: 'West' }),
+  )
+})
+
+it('counts possible rows under a new title without taking their numbers', async () => {
+  const other = { ...next, words: [...next.words, ['Table 2. Pressure', 10, 148] as const] }
+  const lines = await ask(file(first, other))
+  expect(lines.map((line) => line.value)).toEqual([10, 12, 14, undefined])
+  expect(lines[3]?.notes.join(' ')).toContain('3 rows on page 2')
+})
+
+it('asks for a check when only the columns match', async () => {
+  const end = drawn(x, 140, [
+    ['B1', '101', '102'],
+    ['B2', '103', '104'],
+    ['B3', '105', '106'],
+  ])
+  const lines = await ask(file(first, end))
+  expect(lines.slice(3).map((line) => line.state)).toEqual(['look', 'look', 'look'])
+  expect(lines.at(-1)?.notes.join(' ')).toContain('same table')
+})

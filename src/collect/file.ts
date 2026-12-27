@@ -220,6 +220,7 @@ async function numberOf(
 
 interface Found extends Pick<CiteAnswer, 'found' | 'reason' | 'picture'> {
   readonly item?: string
+  readonly check?: string
   readonly citations: readonly Citation[]
   /** The cells below "Unit" in its row, when the table was read as a whole. */
   readonly units?: readonly (Citation | undefined)[]
@@ -228,7 +229,7 @@ interface Found extends Pick<CiteAnswer, 'found' | 'reason' | 'picture'> {
 /** One answer of `cite` as a line of the table. */
 async function lineOf(
   opened: Opened,
-  { found, reason, item, picture, citations, units }: Found,
+  { found, reason, item, picture, citations, units, check }: Found,
   unit: string | undefined,
 ): Promise<Draft> {
   const [first] = citations
@@ -269,6 +270,7 @@ async function lineOf(
       (one) => !isAboutPicture(one) && !(unit === undefined && isNoNumber(one)),
     ),
     ...(note === undefined ? [] : [note]),
+    ...(check ? [check] : []),
   ]
   return {
     ...facts,
