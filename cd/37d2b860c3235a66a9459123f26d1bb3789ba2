@@ -1,0 +1,73 @@
+benchmark/changes/catalogs.ts
+  s_d4ca00bc3d30aa::t_e8fc800f8760d9 1-434
+benchmark/changes/documents.ts
+  s_d4ca00bc3d30aa::t_d31a699edc02ab 11,57-58,73,76-77,94,111
+benchmark/changes/flow.py
+  s_d4ca00bc3d30aa::t_25fe4c8aad1ac9 185-200,203
+benchmark/changes/make.ts
+  s_d4ca00bc3d30aa::t_eb62246bc9dce8 1,16,22-24,30-34,41,47-56,60
+benchmark/changes/score-catalogs.ts
+  s_d4ca00bc3d30aa::t_426eb6d2c34e51 1-154
+benchmark/changes/score.ts
+  s_d4ca00bc3d30aa::t_ac3390fca495df 2,13-14,173-184,188
+benchmark/changes/truth.ts
+  s_d4ca00bc3d30aa::t_a21cada97ec404 64-85
+benchmark/changes/write.ts
+  s_d4ca00bc3d30aa::t_2ecfb02d33f94c 1-43
+src/changes/blocks.ts
+  s_d4ca00bc3d30aa::t_97fa391e4e0921 1-148
+src/changes/captions.ts
+  s_d4ca00bc3d30aa::t_214f2f4fa52542 13,63,76
+src/changes/documents.ts
+  s_d4ca00bc3d30aa::t_ff51aa9876af9d 18-20,26,97,101,202-205,207-208,210-214,231-233,236,238-239,245,256-259,291-293,295
+src/changes/drawings.ts
+  s_d4ca00bc3d30aa::t_4745c0bc480b30 179,183-186
+src/changes/figures.ts
+  s_d4ca00bc3d30aa::t_174cb37c67b4ef 8,23-24,35-36,66,68-73,75-77,87-94,96-99,112,221-224,230,237-239,242-246,371,385-399
+src/changes/headings.ts
+  s_d4ca00bc3d30aa::t_c6b872a7f67551 1-67
+src/changes/inplace.ts
+  s_d4ca00bc3d30aa::t_d4086d7f42de2d 7,24-29,112,120-124
+src/changes/itemlines.ts
+  s_d4ca00bc3d30aa::t_a130f204b591f7 1-145
+src/changes/itemlooks.ts
+  s_d4ca00bc3d30aa::t_055043ff8a4559 1-124
+src/changes/items.ts
+  s_d4ca00bc3d30aa::t_ca5131c05693ab 1-101
+src/changes/itemwords.ts
+  s_d4ca00bc3d30aa::t_23f4be42070f52 1-148
+src/changes/matcher.ts
+  s_d4ca00bc3d30aa::t_c8982d92964660 16-17,38-39,120-134,157-167,321-326,385-390
+src/changes/mirror.ts
+  s_d4ca00bc3d30aa::t_c1547db7a8f1cb 15-23,27
+src/changes/names.ts
+  s_d4ca00bc3d30aa::t_59a4174da3122e 1-180
+src/changes/origin.ts
+  s_d4ca00bc3d30aa::t_8a83f7148528ff 6,14-21
+src/changes/paper.ts
+  s_d4ca00bc3d30aa::t_a2b2c9fb809d32 12,158-160,163-167,201-203
+src/changes/planes.ts
+  s_d4ca00bc3d30aa::t_267811e7366aa7 2,179-234
+src/changes/products.ts
+  s_d4ca00bc3d30aa::t_0690cdc49ca6b5 1-152
+src/changes/types.ts
+  s_d4ca00bc3d30aa::t_fc4ae3928c85dd 158-159,168-174,177-178
+src/changes/wording.ts
+  s_d4ca00bc3d30aa::t_0f1fb56e6d5c17 10,89,194-205,230-234,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd37d2b860c3235a66a9459123f26d1bb3789ba2",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
