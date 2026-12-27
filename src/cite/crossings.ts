@@ -10,6 +10,8 @@ import { type Look, tableAt } from './table.ts'
 
 /** Crossings of a row and a column that are looked at when no cell has both names. */
 const mostCrossings = 24
+/** Places at which only an empty cell counts. Most of them have words, which is quick to see. */
+const mostPlaces = 1000
 
 const nothing: Beside = { left: [], above: [], groups: [] }
 const isOver = (a: Area, b: Area) => shared(spanOf(a), spanOf(b)) > 0 && sameLine(a, b)
@@ -68,6 +70,7 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
   const both: Read[] = []
   const other: Read[] = []
   const tried: Area[] = []
+  let places = 0
   const isKnown = (mark: Area) => found.both.some(({ cell }) => isOver(cell, mark))
   for (const line of lines)
     for (const column of columns) {
@@ -81,7 +84,10 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
         height: letters,
       }
       if (tried.length >= mostCrossings || tried.some((area) => isOver(area, mark))) continue
-      if (found.both.length && (isKnown(mark) || words.some((word) => isOver(word, mark)))) continue
+      if (found.both.length) {
+        if (++places > mostPlaces) return { both, other }
+        if (isKnown(mark) || words.some((word) => isOver(word, mark))) continue
+      }
       tried.push(mark)
       const heading = column.names.at(-1)
       const wide = heading && wideCell(grid, mark, line.at, heading)

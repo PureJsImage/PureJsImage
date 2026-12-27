@@ -112,6 +112,22 @@ const plainOf = (words: readonly Placed[]) =>
 /** The text of a name without the numbers of its footnotes. */
 export const nameIn = ({ words }: Cell) => plainOf(words)
 
+/** Words after a mark in which its name is looked for. A map can have thousands at one height. */
+const mostAfter = 300
+
+/** The marks of footnotes with their names, in words from top to bottom. A name is lower than its mark. */
+const notesIn = (sorted: readonly Placed[]) =>
+  sorted.flatMap((note, i): (readonly [note: Placed, name: Placed])[] => {
+    if (!isMark(note)) return []
+    const end = middle(note) + 2 * note.height
+    for (let j = i + 1; j < Math.min(sorted.length, i + mostAfter); j++) {
+      const name = sorted[j]
+      if (!name || middle(name) > end) break
+      if (isNote(note, name)) return [[note, name]]
+    }
+    return []
+  })
+
 /** Join words into cells, and cells into lines. A vertical line always separates. */
 export function linesOf(words: readonly Placed[], down: readonly Rule[]): readonly Line[] {
   const sorted = [...words].sort((a, b) => middle(a) - middle(b) || a.x - b.x)
@@ -126,12 +142,13 @@ export function linesOf(words: readonly Placed[], down: readonly Rule[]): readon
     else rows.push([word])
   }
   // The raised number of a footnote can have a row of its own above its name.
-  for (const word of words.filter(isMark)) {
-    const name = words.find((one) => isNote(word, one))
-    const [from, to] = [word, name].map((one) => rows.find((row) => one && row.includes(one)))
+  const notes = notesIn(sorted)
+  const rowOf = new Map(notes.length ? rows.flatMap((row) => row.map((word) => [word, row])) : [])
+  for (const [note, name] of notes) {
+    const [from, to] = [rowOf.get(note), rowOf.get(name)]
     if (!from || !to || from === to) continue
-    from.splice(from.indexOf(word), 1)
-    to.push(word)
+    from.splice(from.indexOf(note), 1)
+    to.push(note)
   }
   return rows
     .flatMap((row) => {

@@ -21,7 +21,7 @@ import { isCaption } from './title.ts'
 /** Cells whose names are read at once. Each one costs more on a page with many cells. */
 const mostRead = (cells: number) => Math.max(60, Math.min(600, Math.round(500_000 / cells)))
 
-/** More cells than that are too many for an answer, so nobody asks for how many rows they hold. */
+/** More cells than that are too many for an answer, so nothing more is looked up about them. */
 const mostWhole = 8
 
 export interface Cells {
@@ -232,28 +232,16 @@ export class Tables {
       both = [...new Map(fits.map((one) => [`${one.cell.x} ${one.cell.y}`, one])).values()]
       if (both.length) break
     }
-    if (asked.row.length && asked.heading.length) {
-      const isFull = both.some((one) => levelOf(one) === 6)
+    const isFull = both.some((one) => levelOf(one) === 6)
+    if (asked.row.length && asked.heading.length && !(isFull && both.length > mostWhole)) {
       const rows = reads.filter(({ row }) => isFit(row))
       // With the full names, only other rows and columns with the same names can have an empty cell.
-      const known = new Set(
-        both.flatMap(({ table }) => table.headings.flatMap(({ words }) => words)),
-      )
-      const heads = isFull
-        ? headNames
-            .flat()
-            .filter(
-              ({ text, words }) =>
-                fitOf(asked.heading, [text]).level === 3 && !words.some((word) => known.has(word)),
-            )
-        : headNames.flat()
-      const headings = [
-        ...(isFull ? both : []),
-        ...this.#read(
-          heads.flatMap((name) => this.#inColumn(name).slice(0, 12)),
-          asked,
-        ).filter(({ heading }) => isFit(heading)),
-      ]
+      const headings = isFull
+        ? both
+        : this.#read(
+            headNames.flat().flatMap((name) => this.#inColumn(name).slice(0, 12)),
+            asked,
+          ).filter(({ heading }) => isFit(heading))
       const names = { rowNames: rowNames.flat(), headNames: headNames.flat() }
       const crossed = crossings(
         this.look,
