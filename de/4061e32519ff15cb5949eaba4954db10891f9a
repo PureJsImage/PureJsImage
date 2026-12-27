@@ -1,0 +1,67 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_7c5f1be2e6d41d 70-73
+docs/inspect.md
+  s_d4ca00bc3d30aa::t_b4bf3221d482b6 68,74
+src/geo/readers/index.ts
+  s_d4ca00bc3d30aa::t_412cc5ccd820fb 32-33
+src/geo/readers/netcdf4.ts
+  s_d4ca00bc3d30aa::t_291fd070af525f 65
+src/geo/readers/tiled-raster.ts
+  s_d4ca00bc3d30aa::t_b69ffa0998b69b 207-209
+src/inspect/describe.ts
+  s_d4ca00bc3d30aa::t_d9bac5f8586103 34-36
+src/inspect/discover.ts
+  s_d4ca00bc3d30aa::t_976617634a9162 5-6,10,12,51-59,70,82-83
+src/inspect/failure.ts
+  s_d4ca00bc3d30aa::t_671a68319a2d94 3,34
+src/inspect/inspect.ts
+  s_d4ca00bc3d30aa::t_a3de25b1a83ae3 10,53-54,58-61,70
+src/inspect/measurement.ts
+  s_d4ca00bc3d30aa::t_4568557ff56fe0 4,7,16-18,22,27-31,37
+src/inspect/open-with.ts
+  s_d4ca00bc3d30aa::t_97b0835133b5fe 64-66,68-69,77-83,131
+src/inspect/types.ts
+  s_d4ca00bc3d30aa::t_b21ba603345f76 95-96
+src/scientific/formats/hdf5-reader.ts
+  s_d4ca00bc3d30aa::t_322b71794d6cc9 297
+src/scientific/reader.ts
+  s_d4ca00bc3d30aa::t_71b4ffc688b53e 187-188
+src/scientific/readers/asdf.ts
+  s_d4ca00bc3d30aa::t_b33fc51f7c1c74 64
+src/scientific/readers/fits.ts
+  s_d4ca00bc3d30aa::t_42a9ead58ce1a4 305
+src/scientific/readers/grib1.ts
+  s_d4ca00bc3d30aa::t_12b7c97ca83098 247
+src/scientific/readers/grib2.ts
+  s_d4ca00bc3d30aa::t_81ddefd6cce20e 249
+src/scientific/readers/mat.ts
+  s_d4ca00bc3d30aa::t_c0252f539b4970 33
+src/scientific/readers/mat5.ts
+  s_d4ca00bc3d30aa::t_4faa521fcde146 100
+src/scientific/readers/n5.ts
+  s_d4ca00bc3d30aa::t_9f20b1406c636c 93
+src/scientific/readers/npz.ts
+  s_d4ca00bc3d30aa::t_12a8c03b227528 23
+src/scientific/readers/zarr.ts
+  s_d4ca00bc3d30aa::t_b0caf7a88d16f0 229-238,241,278
+tests/inspect-routing.test.ts
+  s_d4ca00bc3d30aa::t_25893c26478187 657-697
+tests/inspect.test.ts
+  s_d4ca00bc3d30aa::t_b510f39072de57 355-369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de4061e32519ff15cb5949eaba4954db10891f9a",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
