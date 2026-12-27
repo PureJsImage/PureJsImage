@@ -34,6 +34,8 @@ All notable changes to PureJsImage are documented in this file.
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
 - The website has a guide for [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports/),
   with eight sample reports to try, and one for [values in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf/).
+- [Check a citation](https://purejsimage.com/cite/) also answers which value stands in a row under a heading. When it is not sure, it
+  lists the places with their values.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
