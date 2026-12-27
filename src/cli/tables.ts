@@ -1,0 +1,283 @@
+import { mkdir, readdir, stat } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { throwIfAborted } from '../abort.ts'
+import type { TableRow, TablesAnswer } from '../cite/table-types.ts'
+import { noPdf, openTables } from '../cite/tables.ts'
+import { sourcesOf } from '../collect/disk.ts'
+import { reasonOf } from '../collect/file.ts'
+import { reasons } from '../collect/folder.ts'
+import { ImageError, invalidInput } from '../errors.ts'
+import { isHttpInput } from '../inspect/cli.ts'
+import { indexArgument } from '../inspect/flags.ts'
+import { commandArguments, onceEach } from './arguments.ts'
+import { escaped } from './escaped.ts'
+import { nodeHost } from './node-host.ts'
+import { CsvTable, tableText } from './table-text.ts'
+
+const string = { type: 'string' } as const
+const flags = {
+  page: string,
+  row: { type: 'string', multiple: true },
+  heading: { type: 'string', multiple: true },
+  csv: { type: 'boolean' },
+  json: { type: 'boolean' },
+  output: string,
+  pictures: string,
+  'max-tokens': string,
+  for: string,
+  'max-cells': string,
+  words: string,
+  'hidden-words': string,
+  fonts: string,
+  limits: string,
+  overwrite: { type: 'boolean' },
+} as const
+/** Cells that are printed when nothing else is asked for. */
+const printed = 2000
+const mostPictures = 500
+/** Cells of all files together. They are in memory until the last file is read. */
+const mostCells = 2_000_000
+
+/** The library names its options. */
+const asFlags = (message: string) =>
+  message
+    .replaceAll('"maxCells"', '--max-cells')
+    .replaceAll('"hiddenWords"', '--hidden-words')
+    .replace(/, or set "words" to read it\./gu, `. ${nodeHost.scanHint}`)
+    .replace(/"(page|row|heading|words|limits)"/gu, '--$1')
+
+type Form = 'text' | 'csv' | 'json'
+
+/** What to print or write, from the flags, the name of the output and the number of files. */
+function formOf(csv: boolean, json: boolean, output: string | undefined, isMany: boolean): Form {
+  if (csv && json) throw invalidInput('Choose --csv or --json.')
+  const ending = /\.(csv|json|txt|md)$/iu.exec(output ?? '')?.[1]?.toLowerCase()
+  const asked = csv ? 'csv' : json ? 'json' : undefined
+  const named = ending === 'csv' || ending === 'json' ? ending : ending ? 'text' : undefined
+  if (asked && named && asked !== named)
+    throw invalidInput(`--output ends with .${ending}, and --${asked} writes another format.`)
+  if (output !== undefined && !asked && !named)
+    throw invalidInput('Give --output a name that ends with .csv or .json.')
+  return asked ?? named ?? (isMany ? 'csv' : 'text')
+}
+
+interface Read {
+  readonly file: string
+  readonly answer?: TablesAnswer
+  readonly failed?: string
+}
+
+/** The files to read. A folder can hold others, and they are only counted. */
+async function filesOf(inputs: readonly string[], output: string | undefined, signal: AbortSignal) {
+  const [first = ''] = inputs
+  const isFolder = async (path: string) =>
+    !isHttpInput(path) && !!(await stat(path).catch(() => undefined))?.isDirectory()
+  const isMany = inputs.length > 1 || (await isFolder(first))
+  if (!isMany)
+    return {
+      isMany,
+      files: [{ name: nodeHost.nameOf(first), path: first }],
+      skipped: [],
+      others: 0,
+    }
+  if (inputs.some(isHttpInput)) throw invalidInput('Give one URL, or files and folders.')
+  const { files, skipped } = await sourcesOf(inputs, output ?? '', { signal })
+  const pdfs = files.filter(({ name }) => /\.pdf$/iu.test(name) || inputs.length === files.length)
+  if (!pdfs.length) throw invalidInput('There is no PDF file in this folder.')
+  return { isMany, files: pdfs, skipped, others: files.length - pdfs.length }
+}
+
+/** `purejsimage tables FILE|FOLDER`. */
+export async function tablesCommand(args: readonly string[], signal: AbortSignal) {
+  const { positionals, values, tokens } = commandArguments('tables', args, flags)
+  onceEach(tokens, ['row', 'heading'])
+  if (!positionals.length)
+    throw invalidInput('Use purejsimage tables FILE, or purejsimage tables FOLDER --csv.')
+  const { page, row, heading, output, pictures, overwrite = false, for: model } = values
+  const tokensOf = values['max-tokens']
+  const { isMany, files, skipped, others } = await filesOf(positionals, output, signal)
+  const form = formOf(values.csv === true, values.json === true, output, isMany)
+  if (page !== undefined && isMany) throw invalidInput('--page chooses a page of one file.')
+  if (!pictures && (tokensOf ?? model) !== undefined)
+    throw invalidInput('--max-tokens and --for are about --pictures FOLDER.')
+  const host = output
+    ? await nodeHost.protect([output], [...files.map(({ path }) => path), values.limits])
+    : nodeHost
+  if (output && !overwrite && (await host.present(output)) !== 'nothing')
+    throw invalidInput(`"${output}" exists already. Choose a new name, or add --overwrite.`)
+  if (pictures && !overwrite && (await readdir(pictures).catch(() => [])).length)
+    throw invalidInput(`"${pictures}" has files already. Choose a new folder, or add --overwrite.`)
+
+  const cells = values['max-cells']
+  const isShort = form === 'text' && !output
+  const maxCells = cells === undefined ? isShort && printed : indexArgument(cells, '--max-cells')
+  const limits = await host.limits(values.limits, signal)
+  const options = {
+    signal,
+    ...(page === undefined ? {} : { page: indexArgument(page, '--page') }),
+    ...(row ? { row } : {}),
+    ...(heading ? { heading } : {}),
+    ...(maxCells === false ? {} : { maxCells }),
+    ...(limits ? { limits } : {}),
+    ...(await host.words(values.words, values['hidden-words'])),
+    ...(pictures ? await host.fonts(values.fonts) : {}),
+  }
+  const size = {
+    ...(tokensOf === undefined ? {} : { maxTokens: indexArgument(tokensOf, '--max-tokens') }),
+    ...(model === undefined ? {} : { for: model }),
+  }
+
+  const reads: Read[] = []
+  const names = new Map<TableRow, string>()
+  let [rows, count, notSure, drawn, withoutPicture] = [0, 0, 0, 0, 0]
+  for (const [i, { name, path }] of files.entries()) {
+    throwIfAborted(signal)
+    try {
+      const tables = await openTables(host.viewed(await host.open(path, signal)), {
+        ...options,
+        name,
+      })
+      try {
+        const { answer } = tables
+        reads.push({ file: name, answer })
+        for (const [t, table] of answer.tables.entries())
+          for (const [r, one] of table.rows.entries()) {
+            rows++
+            count += one.values.length
+            notSure += one.values.filter(({ sure }) => !sure).length
+            if (!pictures) continue
+            if (drawn >= mostPictures) {
+              withoutPicture++
+              continue
+            }
+            const picture = await tables.picture(one, size)
+            if (!picture) continue
+            const ending = picture.mimeType === 'image/png' ? 'png' : 'jpg'
+            const saved = [
+              pictures.replace(/[\\/]+$/u, ''),
+              ...(isMany ? [name] : []),
+              `p${table.page}-t${t + 1}-r${r + 1}.${ending}`,
+            ].join('/')
+            await mkdir(dirname(resolve(saved)), { recursive: true })
+            const isThere = (await host.present(saved)) !== 'nothing'
+            await host.write(saved, picture.bytes, isThere, signal)
+            names.set(one, saved)
+            drawn++
+          }
+      } finally {
+        tables.close()
+      }
+    } catch (error) {
+      throwIfAborted(signal)
+      // One wrong file does not stop the others. A wrong flag would be wrong for all of them.
+      if (
+        !isMany ||
+        (error instanceof ImageError &&
+          error.code === 'INVALID_INPUT' &&
+          !i &&
+          error.message !== noPdf)
+      )
+        throw error
+      reads.push({ file: name, failed: asFlags(reasonOf(error)) })
+    }
+    if (count > mostCells)
+      throw invalidInput(
+        `These files have more than ${mostCells} cells. Choose rows with --row, or read fewer files at once.`,
+      )
+    if (isMany && process.stderr.isTTY)
+      process.stderr.write(
+        `\r${i + 1} of ${files.length} files${i + 1 === files.length ? '\n' : ''}`,
+      )
+  }
+  for (const { path, reason } of skipped)
+    if (reason !== 'hidden') reads.push({ file: path, failed: reasons[reason] })
+
+  const failed = reads.filter((read) => read.failed !== undefined).length
+  const notes = [
+    ...(others ? [`${others} other ${others === 1 ? 'file is' : 'files are'} no PDF.`] : []),
+    ...(withoutPicture
+      ? [
+          `Only the first ${mostPictures} rows have a picture. Choose rows with --row, or read fewer files at once.`,
+        ]
+      : []),
+  ]
+  const text = {
+    text: () => textOf(reads, names, isMany),
+    csv: () => csvOf(reads, names, pictures !== undefined),
+    json: () => jsonOf(reads, names, notes),
+  }[form]()
+  if (output === undefined) {
+    for (const note of notes) process.stderr.write(`${JSON.stringify(note)}\n`)
+    if (failed) process.exitCode = 2
+    return text
+  }
+  await mkdir(dirname(resolve(output)), { recursive: true })
+  const isThere = (await host.present(output)) !== 'nothing'
+  await host.write(output, new TextEncoder().encode(`${text}\n`), isThere, signal)
+  return {
+    schemaVersion: 1,
+    output,
+    files: reads.length,
+    tables: reads.reduce((sum, { answer }) => sum + (answer?.tables.length ?? 0), 0),
+    rows,
+    values: count,
+    notSure,
+    ...(failed ? { filesNotRead: failed } : {}),
+    ...(pictures ? { pictures: drawn, folder: join(pictures) } : {}),
+    ...(notes.length ? { notes } : {}),
+    ...(failed ? { exitCode: 2 } : {}),
+  }
+}
+
+function textOf(reads: readonly Read[], names: ReadonlyMap<TableRow, string>, isMany: boolean) {
+  const blocks = reads.flatMap(({ file, answer, failed }) => [
+    ...(isMany ? [`== ${file}`] : []),
+    ...(failed === undefined ? [] : [failed]),
+    ...(answer
+      ? [
+          ...answer.tables.map((table, i) => tableText(table, i + 1, (row) => names.get(row))),
+          ...answer.notes.map(asFlags),
+        ]
+      : []),
+  ])
+  // A letter of a file must not reach the terminal as a command.
+  return blocks.join('\n\n').replace(/[\p{Cc}&&[^\n]]/gv, '\ufffd')
+}
+
+function csvOf(reads: readonly Read[], names: ReadonlyMap<TableRow, string>, hasPictures: boolean) {
+  const csv = new CsvTable()
+  for (const { file, answer, failed } of reads) {
+    if (failed !== undefined) csv.note(file, failed)
+    for (const [i, table] of (answer?.tables ?? []).entries())
+      for (const row of table.rows) csv.add(file, table, i + 1, row, names.get(row))
+    if (answer) for (const note of answer.notes) csv.note(file, asFlags(note))
+  }
+  return csv.text(hasPictures).replace(/\r\n$/u, '')
+}
+
+const jsonOf = (
+  reads: readonly Read[],
+  names: ReadonlyMap<TableRow, string>,
+  notes: readonly string[],
+) =>
+  escaped(
+    JSON.stringify({
+      schemaVersion: 1,
+      files: reads.map(({ file, answer, failed }) => ({
+        file,
+        ...(failed === undefined ? {} : { failed }),
+        ...(answer && {
+          ...answer,
+          tables: answer.tables.map((table) => ({
+            ...table,
+            rows: table.rows.map((row) => {
+              const picture = names.get(row)
+              return picture ? { ...row, picture } : row
+            }),
+          })),
+          notes: answer.notes.map(asFlags),
+        }),
+      })),
+      ...(notes.length ? { notes } : {}),
+    }),
+  )

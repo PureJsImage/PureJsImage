@@ -133,6 +133,19 @@ const usage = {
       'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
   },
+  tables: {
+    line: 'tables FILE|FOLDER: every table of a PDF, each value with its row, its heading and its doubts',
+    commands: [
+      'tables FILE|URL [--page N] [--row NAME] [--heading NAME] [--csv | --json] [--output NEW.csv|NEW.json] [--pictures NEW_FOLDER] [--max-tokens N] [--for MODEL] [--max-cells N] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE] [--overwrite]',
+      'tables FOLDER|FILE... [the same flags without --page]',
+    ],
+    examples: [
+      'purejsimage tables report.pdf --page 3',
+      "purejsimage tables reports --row 'Standby power' --output power.csv --pictures power",
+    ],
+    result:
+      'Print each table with a line for each row and the names of merged cells in every row. ? marks a value that is not sure, and the reason stands below. --csv gives one line for each row of all files, with a column for each heading, so two columns such as Measured and Limit can be compared. A number stands without its unit only when it has the unit in "unit of numbers", and "sure" says no when any cell of the line has a doubt. --row and --heading keep the rows and columns with this name, by the rules of cite. Repeat them for names from the group down. Use --row alone to keep the limit beside the readings. --pictures writes a small picture of each kept row. A folder gives CSV. Exit code 2 means that a file could not be read.',
+  },
   [commandName]: {
     line: `${commandName} FOLDER --job JOB.json: one table of values from many files, each with a citation`,
     commands: [
@@ -309,7 +322,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'Except for text without --json, read one JSON result on stdout. Errors use JSON on stderr.'
+  'Except for text and tables without --json, read one JSON result on stdout. Errors use JSON on stderr.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,

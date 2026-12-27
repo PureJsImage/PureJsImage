@@ -42,7 +42,7 @@ const plain = (value: number | string | undefined) =>
     ? `'${value}`
     : value
 
-const csvLines = (rows: readonly (readonly (number | string | undefined)[])[]) =>
+export const csvLines = (rows: readonly (readonly (number | string | undefined)[])[]) =>
   rows.map((row) => `${row.map((value) => cell(plain(value))).join(',')}\r\n`).join('')
 
 export const tableHead = csvLines([columns])

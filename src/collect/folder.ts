@@ -103,7 +103,7 @@ async function saveEvidence(
   return { saved: { ...saved, picture: path, pictureSha256: hashOf(picture.bytes), width, height } }
 }
 
-const reasons: Readonly<Record<Exclude<SkippedInput['reason'], 'hidden'>, string>> = {
+export const reasons: Readonly<Record<Exclude<SkippedInput['reason'], 'hidden'>, string>> = {
   symlink: 'This is a link to another place, and it was not followed. Name the file itself.',
   unreadable: 'This could not be read. Look at its access rights.',
   special: 'This is no file and no folder.',
