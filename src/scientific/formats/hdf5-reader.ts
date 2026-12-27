@@ -18,11 +18,11 @@ import type {
   ScientificResource,
 } from '../reader.ts'
 import { arrayDocument, leftOutNote, resourceHasHint } from '../readers/shared.ts'
-import { readRasterSample } from '../samples.ts'
+import { readRasterBigIntSample, readRasterSample } from '../samples.ts'
 import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { hdf5StringAttributeValue } from './hdf5-attributes.ts'
-import { packingFor, text } from './hdf5-cf.ts'
+import { integerMarkers, packingFor, text } from './hdf5-cf.ts'
 import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
 import {
@@ -35,7 +35,12 @@ import {
 // The library notes in the HDF5 creation properties that it filled the array before the first write.
 function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSampleType) {
   const { fillValue, datatype } = metadata
-  const marker = defaultFill[sampleType]
+  const marker =
+    sampleType === 'int64'
+      ? -9223372036854775806n
+      : sampleType === 'uint64'
+        ? 18446744073709551614n
+        : defaultFill[sampleType]
   if (
     marker === undefined ||
     !fillValue.value ||
@@ -47,7 +52,11 @@ function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSamp
     return
   const bytes = fillValue.value.slice()
   if (datatype.byteOrder === 'little-endian') bytes.reverse()
-  const value = readRasterSample(bytes, new DataView(bytes.buffer), 0, sampleType)
+  const view = new DataView(bytes.buffer)
+  const value =
+    sampleType === 'int64' || sampleType === 'uint64'
+      ? readRasterBigIntSample(view, 0, sampleType)
+      : readRasterSample(bytes, view, 0, sampleType)
   return value === marker ? marker : undefined
 }
 
@@ -65,7 +74,7 @@ export const imageDataset = (
   metadata: ScientificMetadataObject = {},
   volume = false,
   meaning: ReturnType<typeof storedUnit> = {},
-  missing: ReturnType<typeof storedMissing> = {},
+  missing: ReturnType<typeof storedMissing> | ReturnType<typeof integerMarkers> = {},
   place?: (length: number, index: number) => Partial<ScientificAxisDescriptor> | undefined,
 ) => {
   const base = levels[0]
@@ -229,15 +238,22 @@ export const hdf5NumericArrays = async (
           stored.members.map(({ name, value }) => [`${value}`, name]),
         )
       let fill: number | undefined
+      let wide: ReturnType<typeof integerMarkers> | undefined
       if (kind === 'netcdf4') {
         const attrs = await attributeMap(
           file,
           path,
-          ['NAME', 'units', 'long_name', '_FillValue', '_Unsigned'],
+          ['NAME', 'units', 'long_name', '_FillValue', 'missing_value', '_Unsigned'],
           options,
         )
-        if (!attrs.has('_FillValue') && text(attrs, '_Unsigned')?.toLowerCase() !== 'true')
-          fill = unwrittenMarker(object, hdf5SampleType(datatype))
+        const type = hdf5SampleType(datatype)
+        const implicit =
+          !attrs.has('_FillValue') && text(attrs, '_Unsigned')?.toLowerCase() !== 'true'
+            ? unwrittenMarker(object, type)
+            : undefined
+        if (type === 'int64' || type === 'uint64')
+          wide = integerMarkers(attrs, type, typeof implicit === 'bigint' ? implicit : undefined)
+        else if (typeof implicit === 'number') fill = implicit
         const name = attrs.get('NAME')
         if (
           name &&
@@ -300,7 +316,7 @@ export const hdf5NumericArrays = async (
           metadata,
           false,
           meaning,
-          missing,
+          wide ?? missing,
         ),
       )
     } else if (dataspace.rank && dataspace.elementCount) leftOut?.push(`${path} (${datatype.kind})`)

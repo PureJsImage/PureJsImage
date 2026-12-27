@@ -31,7 +31,9 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   if (!displayAxes) throw Error('The sample has no plane')
   const { axes, components, sampleType, noDataValue, spatialReference } = dataset.descriptor
   const { otherNoDataValues = [], validRange, noDataRange } = dataset.descriptor
-  const [lowest, highest] = validRange ?? [-Infinity, Infinity]
+  const [low, high] = validRange ?? [-Infinity, Infinity]
+  const lowest = typeof low === 'string' ? BigInt(low) : low
+  const highest = typeof high === 'string' ? BigInt(high) : high
   const [from, through] = noDataRange ?? [Infinity, -Infinity]
   const { noData } = spatialReference ?? {}
   const [width = 0, height = 0] = displayAxes.map((id) => axes.find((a) => a.id === id)?.length)
@@ -182,7 +184,8 @@ it.each(everyFormat)('$id', async (item) => {
     )
     if (scaled) {
       const described = await openImage(primary.source, choice).pixels()
-      const narrow = /^(?:u?int(?:8|16)|float(?:16|32))$/u.test(sampleType)
+      // The scaled float32 heights in Leveller need room for the full range of the input.
+      const narrow = /^(?:u?int(?:8|16)|float16)$/u.test(sampleType)
       expect(described.sampleType).toBe(narrow ? 'float32' : 'float64')
       const expected = values.map((value, i) => {
         const { scale = 1, offset = 0 } = components[i % channels]?.conversion ?? {}

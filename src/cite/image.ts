@@ -90,7 +90,7 @@ export async function lookAt(
       overviewTokens: overview({ width, height }, options),
       warning: viewer.warnings[0],
       notes: [
-        ...viewer.notes,
+        ...viewer.notesAt(part),
         ...(more === undefined ? [] : [more]),
         ...(small ? [] : ['This part is too large for a check of its pixels.']),
       ],

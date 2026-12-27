@@ -53,7 +53,7 @@ async function pageSession(page: DrawnPage, options: InspectionOptions): Promise
     },
   }
   const { describeDataset } = await import('./describe-dataset.ts')
-  const reader = { id: 'purejsimage/pdf-pages', version: '1' }
+  const reader = { id: 'purejsimage/pdf-pages', version: '2' }
   const format = 'PDF page'
   const message = notes
     .map(

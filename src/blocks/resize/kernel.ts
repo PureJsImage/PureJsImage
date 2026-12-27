@@ -41,6 +41,7 @@ import {
   averageColors,
   averageValues,
   cellEdges,
+  middle,
   middles,
   pickMiddles,
 } from './average.ts'
@@ -85,12 +86,14 @@ function sides({ width, height }: EngineImage, options: ResizeOptions): readonly
 /** Coordinates of the output pixels. A position without a rule for steps takes the nearest one. */
 function resizeAxis(
   axis: ScientificAxisDescriptor,
-  { size, border, step, skipped }: Side,
+  { size, border, step, skipped, whole }: Side,
 ): ScientificAxisDescriptor {
   const { coordinates } = axis
   const first = (0.5 - border + skipped) * step - 0.5
-  const near = (values: readonly unknown[], i: number) =>
-    values[Math.max(0, Math.min(values.length - 1, Math.round(first + i * step)))]
+  const near = (values: readonly unknown[], i: number) => {
+    const index = middle(i - border + skipped, values.length, whole)
+    return values[Math.max(0, Math.min(values.length - 1, index))]
+  }
   let made: ScientificAxisCoordinates
   if (coordinates.type === 'lookup')
     made = {

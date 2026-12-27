@@ -14,7 +14,10 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it } from 'vitest'
+import { findChanges } from '../src/changes/node.ts'
+import { findCopies, locate } from '../src/index.ts'
 import {
   inspect,
   type NamedInput,
@@ -26,6 +29,7 @@ import {
 import { scanDirectory, scanToFile } from '../src/inspect/node.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { damagedJpeg } from './helpers/damaged-jpeg.ts'
 
 const fixture = 'tests/fixtures/scientific-containers/'
 const text = (value: string) => new TextEncoder().encode(value)
@@ -383,4 +387,37 @@ describe('read-only discovery and explicitly requested scan outputs', () => {
       expect(await readFile(target, 'utf8')).toBe('unchanged')
     },
   )
+})
+
+it('marks a damaged thumbnail on the sheet and on resume', async () => {
+  const { root, output, contactSheet } = await folder()
+  await writeFile(join(root, 'cut.jpg'), await damagedJpeg())
+  for (const resume of [false, true]) {
+    const result = await scanToFile(root, {
+      output,
+      contactSheet,
+      resume,
+      thumbnails: true,
+      width: 32,
+    })
+    expect(result.issues).toBe(1)
+    expect(JSON.parse(await readFile(output, 'utf8'))).toMatchObject({
+      products: [{ previewIssue: expect.stringContaining('damaged') }],
+    })
+    expect(PNG.sync.read(await readFile(contactSheet)).data[0]).toBe(248)
+  }
+})
+
+it('warns about repaired pixels in copies and refuses to match them as edits', async () => {
+  const input = await damagedJpeg()
+  const { files } = await findCopies([{ name: 'a.jpg', input }])
+  expect(files[0]?.note).toContain('damaged')
+  const report = await findChanges(input, input.subarray(0, -1))
+  expect(report).toMatchObject({
+    failed: [
+      { message: expect.stringContaining('damaged') },
+      { message: expect.stringContaining('damaged') },
+    ],
+  })
+  await expect(locate(input, { in: input })).rejects.toThrow('damaged')
 })

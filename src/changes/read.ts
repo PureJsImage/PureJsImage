@@ -107,6 +107,7 @@ export async function pictureOf(
       }
       planes = shrinker.finish()
     })
+    if (image.damage) throw invalidInput(image.damage.message)
     if (!planes) throw invalidInput('The decoder returned no pixels.')
     return planes
   }

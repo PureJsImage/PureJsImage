@@ -136,6 +136,29 @@ it('distinguishes the xarray fill marker from an unwritten zero chunk', async ()
   })
 })
 
+it('uses the unsigned type for both the OME-Zarr descriptor and its plane', async () => {
+  const { context } = trackingContext({
+    'zarr.json': groupMeta([{ path: '0', scale: [1, 1] }]),
+    '0/zarr.json': arrayMeta([1, 2], [1, 2], bytesCodec, {
+      data_type: 'int16',
+      attributes: { _Unsigned: 'true', missing_value: -2, valid_range: [-3, -1] },
+    }),
+    '0/c/0/0': Uint8Array.of(254, 255, 255, 255),
+  })
+  const doc = await omeZarrReader.open(context)
+  try {
+    const image = await doc.openDataset('image')
+    expect(image.descriptor).toMatchObject({
+      sampleType: 'uint16',
+      noDataValue: 65534,
+      validRange: [65533, 65535],
+    })
+    expect(await planeValues(image)).toEqual([65534, 65535])
+  } finally {
+    await doc.close?.()
+  }
+})
+
 const validOmeroWindow = { min: 0, max: 255, start: 0, end: 255 }
 
 const raster = (height: number, width: number): Uint8Array => {

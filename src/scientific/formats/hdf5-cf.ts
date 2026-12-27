@@ -1,7 +1,7 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { fitsStoredSample, unsignedNumber } from '../../netcdf/samples.ts'
 import type { RasterSampleType } from '../../raster.ts'
-import { readRasterSample } from '../samples.ts'
+import { readRasterBigIntSample, readRasterSample } from '../samples.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import { hdf5SampleType } from './hdf5-raster.ts'
 
@@ -13,7 +13,7 @@ export const text = (attrs: Attributes, key: string) => {
 }
 
 // NetCDF-C writes numeric attributes as vectors, even for a single value.
-export const numbers = (attrs: Attributes, key: string, expected?: number) => {
+const attributeValues = (attrs: Attributes, key: string, expected?: number) => {
   const attr = attrs.get(key)
   if (!attr) return undefined
   const { dataspace, data } = attr
@@ -32,12 +32,41 @@ export const numbers = (attrs: Attributes, key: string, expected?: number) => {
   const width = datatype.byteLength
   const bytes = datatype.byteOrder === 'little-endian' && width > 1 ? data.slice() : data
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const values: number[] = []
+  const values: (number | bigint)[] = []
   for (let offset = 0; offset < bytes.length; offset += width) {
     if (bytes !== data) bytes.subarray(offset, offset + width).reverse()
-    values.push(readRasterSample(bytes, view, offset, sampleType))
+    values.push(
+      sampleType === 'int64' || sampleType === 'uint64'
+        ? readRasterBigIntSample(view, offset, sampleType)
+        : readRasterSample(bytes, view, offset, sampleType),
+    )
   }
   return values
+}
+
+export const numbers = (attrs: Attributes, key: string, expected?: number) =>
+  attributeValues(attrs, key, expected)?.map((value) => {
+    if (typeof value === 'number') return value
+    if (!Number.isSafeInteger(Number(value)))
+      throw invalidInput(`NetCDF-4 ${key} exceeds exact numeric conversion`)
+    return Number(value)
+  })
+
+export function integerMarkers(
+  attrs: Attributes,
+  type: 'int64' | 'uint64',
+  implicit: bigint | undefined,
+) {
+  const fill = attributeValues(attrs, '_FillValue', 1)?.[0] ?? implicit
+  const missing = attributeValues(attrs, 'missing_value') ?? []
+  const markers = new Set<string>()
+  for (const value of [fill, ...missing]) {
+    if (value === undefined || (typeof value === 'number' && !Number.isSafeInteger(value))) continue
+    const n = BigInt(value)
+    if ((type === 'int64' ? BigInt.asIntN(64, n) : BigInt.asUintN(64, n)) === n)
+      markers.add(String(n))
+  }
+  return markers.size ? { otherNoDataValues: [...markers] } : {}
 }
 
 export const scalar = (attrs: Attributes, key: string) => numbers(attrs, key, 1)?.[0]
@@ -51,6 +80,18 @@ export const packingFor = (attrs: Attributes, type: RasterSampleType, stored: Ra
   }
   const scale = scalar(attrs, 'scale_factor')
   const offset = scalar(attrs, 'add_offset')
+  // A 64-bit marker is already on the stored dataset. Never unpack its samples to doubles.
+  if (type === 'int64' || type === 'uint64') {
+    if (
+      scale !== undefined ||
+      offset !== undefined ||
+      attrs.has('valid_range') ||
+      attrs.has('valid_min') ||
+      attrs.has('valid_max')
+    )
+      throw unsupportedOperation('NetCDF-4 packed 64-bit integer variables require raw reads')
+    return undefined
+  }
   const fill = samples('_FillValue', 1)?.[0]
   const missing = samples('missing_value')
   const range = samples('valid_range', 2)
@@ -66,8 +107,6 @@ export const packingFor = (attrs: Attributes, type: RasterSampleType, stored: Ra
     max === undefined
   )
     return undefined
-  if (type === 'uint64' || type === 'int64')
-    throw unsupportedOperation('NetCDF-4 packed 64-bit integer variables require raw reads')
   if (range && (min !== undefined || max !== undefined))
     throw invalidInput('NetCDF-4 valid_range conflicts with valid_min or valid_max')
   const lower = range?.[0] ?? min

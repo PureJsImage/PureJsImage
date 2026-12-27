@@ -1,4 +1,5 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
+import { invalidInput } from '../../errors.ts'
 import { remainder } from '../../sample-sum.ts'
 import { presentColor } from '../shared/markers.ts'
 import { difference, type Markers, meanOf } from '../shared/window.ts'
@@ -6,19 +7,19 @@ import type { Component } from '../step.ts'
 
 /**
  * The first source sample of each output pixel, and the end of the last one. A sample belongs to the
- * pixel that holds its middle, as in the box filter of Pillow.
+ * pixel that holds its middle. Round a boundary exactly halfway up to the next index.
  */
 export function cellEdges(from: number, to: number): Int32Array {
-  const scale = from / to
-  return Int32Array.from({ length: to + 1 }, (_, i) => Math.floor(i * scale + 0.5))
+  return Int32Array.from({ length: to + 1 }, (_, i) => Math.floor((2 * i * from + to) / (2 * to)))
 }
 
-/** The source sample under the middle of each output pixel. */
+/** Multiply before dividing so an exact middle cannot fall one sample short. */
+export function middle(i: number, from: number, to: number) {
+  return Math.floor(((2 * i + 1) * from) / (2 * to))
+}
+
 export function middles(from: number, to: number): Int32Array {
-  const scale = from / to
-  return Int32Array.from({ length: to }, (_, i) =>
-    Math.min(from - 1, Math.floor((i + 0.5) * scale)),
-  )
+  return Int32Array.from({ length: to }, (_, i) => middle(i, from, to))
 }
 
 /** Averages of the source samples in each output pixel. */
@@ -38,6 +39,15 @@ export interface Averager {
 }
 
 const never: Markers = []
+
+function checkedMean(sum: number, count: number) {
+  const mean = sum / count
+  if (!Number.isFinite(mean) || !Number.isFinite(count))
+    throw invalidInput(
+      'The sum exceeds the range of float64. Rescale the samples before measuring.',
+    )
+  return mean
+}
 
 /** A sum, a count and a correction or integer origin per output cell, even across input tiles. */
 export function average64(
@@ -124,10 +134,11 @@ export function average64(
             const sum = sums[i] ?? 0
             if (typeof base === 'bigint' && color) {
               output[at] = n ? base + BigInt(Math.round(sum / n)) : 0n
-            } else if (n)
-              output[at] = typeof base === 'number' ? (sum + base) / n : meanOf(base, sum, n)
-            else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
-            else output[at] = color ? Number(components[c]?.missing[0] ?? 0) : Number.NaN
+            } else if (n) {
+              output[at] =
+                typeof base === 'number' ? checkedMean(sum + base, n) : meanOf(base, sum, n)
+            } else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
+            else output[at] = color ? Number(components[c]?.missing[0] ?? NaN) : Number.NaN
             if (markers && c === 2 && n)
               presentColor(output, at - 2, markers, Number(output[at - 2]))
           }
@@ -193,7 +204,9 @@ export function averageValues(
             x++, i++, at += channels
           ) {
             const total = sums[i + size] ?? 0
-            to[at] = total ? ((sums[i] ?? 0) + (sums[i + 2 * size] ?? 0)) / total : Number.NaN
+            to[at] = total
+              ? checkedMean((sums[i] ?? 0) + (sums[i + 2 * size] ?? 0), total)
+              : Number.NaN
           }
     },
   }

@@ -1,6 +1,6 @@
 import { arrays, is64Bit } from '../engine/tile.ts'
 import type { SampleType, Tile } from '../engine/types.ts'
-import type { ScientificConversion } from '../scientific/dataset.ts'
+import type { ScientificConversion, ScientificValidRange } from '../scientific/dataset.ts'
 import { type SampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
 import { short } from './shared/words.ts'
 import type { Component } from './step.ts'
@@ -22,7 +22,7 @@ interface Meaning {
   readonly scaled: boolean
   /** The numbers were asked for. */
   readonly numbers: boolean
-  readonly valid?: readonly [minimum: number, maximum: number] | undefined
+  readonly valid?: ScientificValidRange | undefined
   /** Numbers that are missing, with their limits. */
   readonly invalid?: readonly [low: number, high: number] | undefined
   /** The file has a table for its values, which the reader does not apply. */
@@ -100,10 +100,16 @@ const largest: Partial<Record<SampleType, number>> = {
 
 /** Two neighbouring numbers must stay two values. float32 holds 24 bits. */
 function fitsFloat32(stored: SampleType, { scale, offset }: ScientificConversion) {
-  // Nobody knows how close the samples of a float32 file are, so only a scale is safe.
-  if (stored === 'float32') return offset === 0
+  // Scaling a float32 can lose its smallest subnormal or its largest finite value.
+  if (stored === 'float32') return offset === 0 && Math.abs(scale) === 1
   const top = largest[stored]
-  return top !== undefined && Math.abs(offset) / Math.abs(scale) + top <= 2 ** 23
+  if (top === undefined || Math.abs(scale) < 2 ** -149 || Math.abs(offset / scale) + top > 2 ** 23)
+    return false
+  if (Math.abs(offset) + top * Math.abs(scale) > (2 - 2 ** -23) * 2 ** 127) return false
+  // Check cancellation at the stored integer closest to zero after conversion.
+  const nearest = Math.round(-offset / scale)
+  const small = nearest * scale + offset
+  return small === 0 || Math.abs(small) >= 2 ** -149
 }
 
 /** An image of values instead of the numbers that a file stores. */

@@ -8,8 +8,19 @@ import type { InspectedDataset, Inspection } from './types.ts'
 
 export { photoGeometry } from './geometry.ts'
 
+// Keep the reference date and optional time zone as written. No calendar conversion.
+export const timeUnit = (unit: string | undefined) =>
+  unit &&
+  /^[a-zµ]{1,16} since [+-]?\d{1,6}-\d{1,2}-\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,12})?)?)?(?: ?(?:Z|UTC|GMT|[+-]\d{1,2}(?::?\d{2})?))?$/iu.test(
+    unit,
+  )
+    ? unit
+    : undefined
+
 // Do not forward arbitrary channel names, dataset paths, CRS text, or embedded labels.
 export function unitField(value: string | undefined) {
+  const time = timeUnit(value)
+  if (time) return { unit: time }
   return value && /^[\p{L}\p{N}%°⁻+*·^./()_-]{1,24}$/u.test(value) && !value.startsWith('/')
     ? { unit: value }
     : {}

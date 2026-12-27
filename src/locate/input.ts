@@ -54,6 +54,7 @@ async function picture({ input, options }: Source, platform: FormatPlatform, nat
           ? selectPlane(session, await selectedDataset(session, options), options).selection.region
           : result.selection.region
       const raw = await result.image.toRaw(options.signal ? { signal: options.signal } : {})
+      if (result.image.damage) throw invalidInput(result.image.damage.message)
       const { width, height, data } = raw
       const values = new Float32Array(width * height)
       const channels = data.length / values.length

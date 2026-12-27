@@ -9,6 +9,7 @@ import type { Range, Step } from '../blocks/step.ts'
 import { checkedBackground } from '../canvas-color.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { timeUnit } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { choices } from '../picture.ts'
@@ -293,6 +294,26 @@ export class Viewer {
   get notes() {
     return [...this.#notes, ...this.warnings]
   }
+  readonly #axes: Step['layout']['axes']
+  notesAt(part: Area) {
+    const notes = this.notes
+    if (part.width === 1 && part.height === 1) {
+      for (const [i, axis] of this.#axes.entries()) {
+        const unit = timeUnit(axis.unit)
+        if (!unit) continue
+        const index = i === 0 ? part.x : part.y
+        const c = axis.coordinates
+        const time =
+          c.type === 'linear'
+            ? c.origin + c.step * index
+            : c.type === 'lookup'
+              ? c.values[index]
+              : undefined
+        if (Number.isFinite(time)) notes.push(`The time is ${time} ${unit}.`)
+      }
+    }
+    return notes
+  }
   readonly #file: OpenFile
   readonly #platform: FormatPlatform
   readonly #name: string
@@ -327,6 +348,7 @@ export class Viewer {
     options: OpenViewOptions,
   ) {
     const { name = 'the file', store, background } = options
+    this.#axes = step.layout.axes
     this.#file = file
     this.#platform = platform
     this.grid = grid

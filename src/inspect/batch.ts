@@ -156,8 +156,13 @@ export async function scanToFile(root: string, options: BatchOptions) {
         let bytes: Uint8Array | undefined = thumb?.reused
         if (!bytes) {
           try {
-            bytes = (await previewWithPlatform(source, { ...common, ...settings }, nodePlatform))
-              .bytes
+            const result = await previewWithPlatform(
+              source,
+              { ...common, ...settings },
+              nodePlatform,
+            )
+            bytes = result.bytes
+            if (result.damage) product.previewIssue = result.damage.message
           } catch (error) {
             throwIfAborted(signal)
             product.previewIssue = failureCode(error)
@@ -168,7 +173,7 @@ export async function scanToFile(root: string, options: BatchOptions) {
           if (totalBytes > 256 * 1024 * 1024)
             throw limitExceeded('Thumbnail outputs exceed 256 MiB. Select fewer files.')
           if (thumb) {
-            if (!thumb.reused) await thumb.publish(bytes)
+            if (!thumb.reused) await thumb.publish(bytes, !!product.previewIssue)
             product.thumbnail = { path: thumb.path, sha256: digest(bytes) }
             imagesWritten++
           }
@@ -182,7 +187,7 @@ export async function scanToFile(root: string, options: BatchOptions) {
               .flatten({ background: '#ffffff' })
               .convertPixelFormat({ format: 'rgb8' })
               .toRaw(abort)
-            product.cell = panel.place(index, pixels)
+            product.cell = panel.place(index, pixels, !!product.previewIssue)
           }
         }
       }

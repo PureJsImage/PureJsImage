@@ -192,7 +192,16 @@ export class Hdf5ScientificDataset implements ScientificDataset {
       this.#file,
       this.#paths,
       this.#datatype,
-      normalizeScientificDatasetDescriptor({ ...this.descriptor, sampleType }),
+      normalizeScientificDatasetDescriptor({
+        ...this.descriptor,
+        sampleType,
+        ...(sampleType === 'uint64' &&
+          this.descriptor.otherNoDataValues && {
+            otherNoDataValues: this.descriptor.otherNoDataValues.map((v) =>
+              String(BigInt.asUintN(64, BigInt(v))),
+            ),
+          }),
+      }),
       this.#maxPlaneBytes,
       this.#storageAxes,
     )

@@ -216,6 +216,11 @@ export interface ScientificDatasetCapabilities {
   readonly seriesReads?: ScientificSeriesReadCapability
 }
 
+// Decimal strings keep unsigned 64-bit limits exact in JSON.
+export type ScientificValidRange =
+  | readonly [minimum: number, maximum: number]
+  | readonly [minimum: string, maximum: string]
+
 /** Portable, JSON-safe description of labeled-axis scientific data. */
 export interface ScientificDatasetDescriptor {
   readonly schemaVersion: 1
@@ -227,10 +232,10 @@ export interface ScientificDatasetDescriptor {
   readonly noDataValue?: number
   /** A stored sample inside this range, including either end, is missing. */
   readonly noDataRange?: readonly [low: number, high: number]
-  /** Further stored values that mark a missing sample, besides `noDataValue`. */
-  readonly otherNoDataValues?: readonly number[]
+  /** Further missing samples. Decimal strings keep 64-bit integer markers exact. */
+  readonly otherNoDataValues?: readonly (number | string)[]
   /** A stored sample below the minimum or above the maximum is missing. */
-  readonly validRange?: readonly [minimum: number, maximum: number]
+  readonly validRange?: ScientificValidRange
   readonly spatialReference?: ScientificSpatialReference
   readonly metadata?: ScientificMetadataObject
   readonly capabilities: ScientificDatasetCapabilities
@@ -1238,7 +1243,22 @@ const parseDescriptor = (
     return Object.freeze([low, high] as const)
   }
   const noDataRange = limits(input.noDataRange, 'noDataRange')
-  const validRange = limits(input.validRange, 'validRange')
+  const validRange = (() => {
+    const range = input.validRange
+    if (sampleType === 'uint64' && Array.isArray(range) && range.length === 2) {
+      const [low, high]: unknown[] = range
+      if (
+        typeof low === 'string' &&
+        typeof high === 'string' &&
+        /^\d{1,20}$/u.test(low) &&
+        /^\d{1,20}$/u.test(high) &&
+        BigInt(low) <= BigInt(high) &&
+        BigInt(high) < 2n ** 64n
+      )
+        return Object.freeze([low, high] as const)
+    }
+    return limits(range, 'validRange')
+  })()
   const label = 'Scientific dataset'
   const others =
     input.otherNoDataValues === undefined
@@ -1246,9 +1266,17 @@ const parseDescriptor = (
       : arrayValue(input.otherNoDataValues, `${label} otherNoDataValues`)
   if (others && others.length > 256)
     throw invalidInput(`${label} otherNoDataValues exceed 256 values`)
-  const otherNoDataValues = others?.map((marker) =>
-    finiteNumber(marker, `${label} otherNoDataValues`),
-  )
+  const otherNoDataValues = others?.map((marker) => {
+    if (typeof marker === 'string' && /^-?\d{1,20}$/u.test(marker)) {
+      const value = BigInt(marker)
+      if (
+        (sampleType === 'int64' && BigInt.asIntN(64, value) === value) ||
+        (sampleType === 'uint64' && BigInt.asUintN(64, value) === value)
+      )
+        return String(value)
+    }
+    return finiteNumber(marker, `${label} otherNoDataValues`)
+  })
   const spatialReference =
     input.spatialReference === undefined
       ? undefined

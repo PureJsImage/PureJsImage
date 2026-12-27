@@ -18,9 +18,20 @@ export function sheetGrid(count: number, width: number, height: number, maxBytes
   if (width * height * 3 > maxBytes)
     throw limitExceeded('Choose a smaller sheet to fit maxWorkingBytes')
   const data = new Uint8Array(width * height * 3).fill(30)
-  function place(cell: number, pixels?: RawPixels): SheetCell {
+  function place(cell: number, pixels?: RawPixels, damaged = false): SheetCell {
     const left = (cell % columns) * w
     const top = Math.floor(cell / columns) * h
+    if (damaged) {
+      for (let row = 0; row < h; row++) {
+        const start = ((top + row) * width + left) * 3
+        if (row === 0 || row === h - 1) {
+          for (let i = start; i < start + w * 3; i += 3) data[i] = 248
+        } else {
+          data[start] = 248
+          data[start + (w - 1) * 3] = 248
+        }
+      }
+    }
     if (!pixels) {
       // Red cross for an unavailable member. Exact reason travels in the map.
       for (let y = 1; y < h - 1; y++) {

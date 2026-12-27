@@ -56,7 +56,7 @@ import {
   type ZarrStoreLimits,
   zarrStorePrefix,
 } from './zarr.ts'
-import { missingValues, zarrValues } from './zarr-values.ts'
+import { missingValues, zarrSampleType, zarrValues } from './zarr-values.ts'
 
 export interface OmeZarrLimits extends ZarrStoreLimits {
   readonly maxMultiscales: number
@@ -723,7 +723,7 @@ const parseMultiscale = async (
   const first = levels[0]
   if (first === undefined) throw invalidInput('OME-Zarr multiscale has no datasets')
   for (const level of levels) {
-    if (level.array.dataType !== first.array.dataType) {
+    if (zarrSampleType(level.array) !== zarrSampleType(first.array)) {
       throw invalidInput('OME-Zarr resolution levels must share one sample type')
     }
     if (level.array.fill.kind !== first.array.fill.kind) {
@@ -1639,7 +1639,7 @@ class OmeZarrDataset implements ScientificDataset {
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: Object.freeze(axes),
-      sampleType: base.array.dataType,
+      sampleType: zarrSampleType(base.array),
       ...missingValues(base.array),
       components,
       levels: Object.freeze(levels),
@@ -1689,7 +1689,7 @@ class OmeZarrDataset implements ScientificDataset {
       throw limitExceeded('OME-Zarr row exceeds maxRegionBytes')
     }
     const maxBytes = Math.min(maxRegionBytes, maxDecodedChunkBytes)
-    const limits = { maxBytes, rowsPerBlock }
+    const limits = { maxBytes, rowsPerBlock, sampleType: this.descriptor.sampleType }
     yield* readZarrPlane(this.#store, array, axes, start, selected, limits, this.#counts)
   }
 }
@@ -1966,7 +1966,8 @@ export const openOmeZarr = async (
               ...(omero === undefined ? {} : { omeZarrDisplay: omero.display }),
             })
       if (extraMetadata?.kind === 'label') {
-        const sampleType = parsed.levels[0]?.array.dataType ?? 'uint8'
+        const first = parsed.levels[0]
+        const sampleType = first ? zarrSampleType(first.array) : 'uint8'
         if (sampleType.startsWith('float')) {
           throw invalidInput('OME-Zarr label datasets cannot use a floating-point sample type')
         }

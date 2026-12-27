@@ -167,6 +167,7 @@ async function photograph(
     height,
     gray,
     reduced,
+    note: image.damage?.message ?? '',
     pixels: reduced || verify ? '' : `${type}/${digest.digest()}`,
   }
 }
@@ -482,13 +483,13 @@ export async function describe(
               (inspection.datasetCount > 1 || (inspection.datasets[0]?.frames ?? 1) > 1))
           const pixels = many ? '' : result.pixels
           const reduced = 'reduced' in result && result.reduced
-          const note = many
-            ? 'Only the default plane was read. Compare the other planes separately.'
-            : 'note' in result && result.note
-              ? result.note
+          const note =
+            result.note ||
+            (many
+              ? 'Only the default plane was read. Compare the other planes separately.'
               : !pixels && !reduced
                 ? 'Only a preview fits. Extract a smaller plane to compare exact samples.'
-                : ''
+                : '')
           const facts = {
             name,
             picture,

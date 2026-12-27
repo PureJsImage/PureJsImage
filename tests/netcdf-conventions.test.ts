@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/node.ts'
+import { cite } from '../src/cite/node.ts'
 import { geoNetCdfReader } from '../src/geo/readers/netcdf.ts'
 import { geoNetCdf4Reader } from '../src/geo/readers/netcdf4.ts'
 import { extract, inspect, readPoint } from '../src/inspect/index.ts'
@@ -370,4 +372,58 @@ it('keeps the exact CDF-5 fill even when it exceeds safe integer precision', asy
       expect((await readPoint(data, { name: 'fill64.nc', dataset, x, y: 0 })).valid).toBe(
         x === 2 || (x === 0 && sampleType === 'uint8'),
       )
+})
+
+// Made with netCDF4. The second row of each default array was never written.
+// Explicit markers are ±2^60 and ±2^60 + 2. Their neighbour rounds to the same double.
+it.each([0, 3])('compares 64-bit NetCDF-4 markers as integers at dataset %i', async (dataset) => {
+  const data = file('wide-markers.nc')
+  const options = { name: 'wide-markers.nc', axes: ['axis1', 'axis0'] as const, dataset }
+  const point = (index: number, x: number, y = 0) =>
+    readPoint(data, { ...options, dataset: index, x, y })
+  const stats = await openImage(data, options).statistics().table()
+  expect(stats.row(0)).toMatchObject({ finiteCount: 3, mean: 2 })
+  expect((await point(dataset, 2, 1)).valid).toBe(false)
+  for (const p of (await point(dataset, 2, 1)).position) expect(p).not.toHaveProperty('coordinate')
+  for (const index of [dataset + 1, dataset + 2]) {
+    expect((await point(index, 0)).valid).toBe(false)
+    expect((await point(index, 1)).valid).toBe(true)
+  }
+  expect((await point(dataset + 2, 2)).valid).toBe(false)
+  expect((await cite(data, { ...options, point: { x: 2, y: 1 } })).reason).toContain('missing')
+})
+
+it('keeps a time coordinate with its epoch in a point and its citation', async () => {
+  const unit = 'days since 2000-01-01'
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'time', length: 3 },
+      { name: 'y', length: 2 },
+    ],
+    variables: [
+      {
+        name: 'time',
+        dimensions: ['time'],
+        type: 'short',
+        values: [1, 2, 99],
+        attributes: [{ name: 'units', type: 'char', values: unit }],
+      },
+      { name: 'data', dimensions: ['y', 'time'], type: 'short', values: [1, 2, 3, 4, 5, 6] },
+    ],
+  })
+  if (!bytes) throw Error('missing data')
+  const name = 'dates.nc'
+  const dataset = (await inspect(bytes, { name })).datasets.find((d) => d.axes.length === 2)
+  expect(dataset?.axes[1]?.unit).toBe(unit)
+  const options = { name, axes: ['time', 'y'] as const, dataset: dataset?.index ?? 0 }
+  const point = { x: 2, y: 1 }
+  expect((await readPoint(bytes, { ...options, ...point })).position[0]).toMatchObject({
+    coordinate: 99,
+    unit,
+  })
+  expect((await openImage(bytes, options).pixels()).axes[0]?.unit).toBe(unit)
+  expect(JSON.stringify((await cite(bytes, { ...options, point })).citations)).toContain(
+    '99 days since 2000-01-01',
+  )
 })
