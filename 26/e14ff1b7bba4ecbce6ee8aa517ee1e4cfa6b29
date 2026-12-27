@@ -1,0 +1,28 @@
+tests/ratio-places.test.ts
+  s_ec681ad54a0593::t_51eb3ff600f81c 377-413
+docs/measurement-raman.md
+  s_ec681ad54a0593::t_51eb3ff600f81c 30
+src/scientific/spectral-windows.ts
+  s_ec681ad54a0593::t_1730b346c627d6 17-22,333,373,408-409,413-414,437-440,521
+  s_ec681ad54a0593::t_d8f4866203085d 150-154,184-185,253,318-319,321-322,331-332,334-335,337-338,345,358,364-372,374-397,399-407,410-411,415-429,432-436,460-463,492,548,565,580,601,603,668,677,680
+src/scientific/scalar-strips.ts
+  s_ec681ad54a0593::t_1730b346c627d6 25-30,37,44-47
+tests/scientific-spectral-windows.test.ts
+  s_ec681ad54a0593::t_1730b346c627d6 99-128,358-364
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26e14ff1b7bba4ecbce6ee8aa517ee1e4cfa6b29",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
