@@ -1,0 +1,19 @@
+src/analysis/measurements/places.ts
+  s_5417966a04cd21::t_0b7d79506622f2 5,11,13,183-232,336,341-342,352-353,416
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "006eb28be205da6dc45501f8a7e72a26bc549795",
+  "prompts": {},
+  "sessions": {
+    "s_5417966a04cd21": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7a1-23c5-77c0-b68d-efd31e7af747",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
