@@ -335,6 +335,9 @@
   margin-bottom: 6px;
   overflow: auto;
 }
+.pictures .preview:has(p) {
+  height: auto;
+}
 .pictures .mini {
   position: relative;
 }
