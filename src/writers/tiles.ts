@@ -1,4 +1,4 @@
-import { arrays } from '../engine/tile.ts'
+import { arrays, is64Bit } from '../engine/tile.ts'
 import type { Area, Samples, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { Change } from '../programs/types.ts'
@@ -22,9 +22,8 @@ export type NumberSamples = Exclude<Samples, BigInt64Array | BigUint64Array>
 
 export const allocate = (type: SampleType, length: number): Samples => new arrays[type](length)
 export const sampleBytes = (type: SampleType) => arrays[type].BYTES_PER_ELEMENT
+export const isWide = is64Bit
 export const isFloat = (type: SampleType) => type === 'float32' || type === 'float64'
-export const isWide = (data: Samples): data is BigInt64Array | BigUint64Array =>
-  data instanceof BigInt64Array || data instanceof BigUint64Array
 
 export const bytesOf = ({ buffer, byteOffset, byteLength }: Samples) =>
   new Uint8Array(buffer, byteOffset, byteLength)
@@ -137,7 +136,7 @@ export function missingMarkers({ missing = [], type }: WrittenImage): Missing {
   const found = new Set<number>()
   for (const value of missing) {
     if (Number.isNaN(value)) continue
-    if (isWide(probe)) {
+    if (is64Bit(probe)) {
       if (!Number.isInteger(value)) continue
       probe[0] = BigInt(value)
       if (Number(probe[0]) === value) found.add(value)
@@ -161,7 +160,7 @@ export function unifyMissing(data: Samples, { marker, others }: Missing) {
     for (let i = 0; i < data.length; i++) if (Number.isNaN(data[i])) data[i] = marker
   }
   for (const other of others) {
-    if (isWide(data)) {
+    if (is64Bit(data)) {
       const from = BigInt(other)
       const to = BigInt(marker)
       for (let i = 0; i < data.length; i++) if (data[i] === from) data[i] = to

@@ -76,7 +76,8 @@ export interface RasterDisplayOptions {
   readonly ranges: readonly RasterDisplayRange[]
 }
 
-const readSample = (
+/** Reads one sample from canonical big-endian raster bytes. */
+export const readRasterSample = (
   data: Uint8Array,
   view: DataView,
   offset: number,
@@ -116,7 +117,13 @@ const displayByte = (value: number, range: RasterDisplayRange): number => {
   return Math.round(scaled * 255)
 }
 
-const validateBlock = (block: RasterBlock, bytesPerSample: number): number => {
+export interface ValidatedRasterBlockLayout {
+  readonly bytesPerSample: 1 | 2 | 4 | 8
+  readonly planeStride: number
+}
+
+export const validateRasterBlock = (block: RasterBlock): ValidatedRasterBlockLayout => {
+  const bytesPerSample = rasterSampleBytes(block.format.sampleType)
   const { channels, planar } = block.format
   if (
     !Number.isSafeInteger(channels) ||
@@ -127,11 +134,11 @@ const validateBlock = (block: RasterBlock, bytesPerSample: number): number => {
     block.height < 1 ||
     !Number.isSafeInteger(block.stride)
   ) {
-    throw invalidInput('Raster conversion received invalid block dimensions')
+    throw invalidInput('Scientific raster block has invalid dimensions')
   }
   const rowBytes = block.width * bytesPerSample * (planar ? 1 : channels)
   if (!Number.isSafeInteger(rowBytes) || block.stride < rowBytes) {
-    throw invalidInput('Raster conversion received an invalid row stride')
+    throw invalidInput('Scientific raster block has an invalid row stride')
   }
   const occupiedPlaneBytes = block.stride * (block.height - 1) + rowBytes
   const planeStride = planar ? block.planeStride : occupiedPlaneBytes
@@ -141,16 +148,27 @@ const validateBlock = (block: RasterBlock, bytesPerSample: number): number => {
     !Number.isSafeInteger(planeStride) ||
     planeStride < occupiedPlaneBytes
   ) {
-    throw invalidInput('Raster conversion received an invalid plane stride')
+    throw invalidInput('Scientific raster block has an invalid plane stride')
   }
   const requiredBytes = planar
     ? planeStride * (channels - 1) + occupiedPlaneBytes
     : occupiedPlaneBytes
   if (!Number.isSafeInteger(requiredBytes) || block.data.byteLength < requiredBytes) {
-    throw invalidInput('Raster conversion received truncated sample data')
+    throw invalidInput('Scientific raster block contains truncated sample data')
   }
-  return planeStride
+  return { bytesPerSample, planeStride }
 }
+
+export const rasterSampleOffset = (
+  block: RasterBlock,
+  layout: ValidatedRasterBlockLayout,
+  x: number,
+  y: number,
+  channel: number,
+): number =>
+  block.format.planar
+    ? channel * layout.planeStride + y * block.stride + x * layout.bytesPerSample
+    : y * block.stride + (x * block.format.channels + channel) * layout.bytesPerSample
 
 export const rasterToPixels = async function* (
   blocks: AsyncIterable<RasterBlock>,
@@ -174,8 +192,7 @@ export const rasterToPixels = async function* (
   for await (const block of blocks) {
     try {
       throwIfAborted(abort.signal)
-      const bytesPerSample = rasterSampleBytes(block.format.sampleType)
-      const planeStride = validateBlock(block, bytesPerSample)
+      const { bytesPerSample, planeStride } = validateRasterBlock(block)
       if (options.channels.some((channel) => channel >= block.format.channels)) {
         throw invalidInput('Raster display channel is outside the block format')
       }
@@ -196,7 +213,7 @@ export const rasterToPixels = async function* (
               ? channel * planeStride + row * block.stride + x * bytesPerSample
               : row * block.stride + (x * block.format.channels + channel) * bytesPerSample
             output[row * outputStride + x * outputChannels + selected] = displayByte(
-              readSample(block.data, view, source, block.format.sampleType),
+              readRasterSample(block.data, view, source, block.format.sampleType),
               range,
             )
           }

@@ -29,8 +29,8 @@ const defaults = Object.freeze({
 })
 export const defaultImageLimits: Readonly<ImageLimits> = defaults
 
-export const positiveInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
+export const positiveInteger = (name: string, value: unknown): number => {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
     throw invalidInput(`${name} must be a positive safe integer`)
   }
   return value
@@ -109,9 +109,7 @@ export const validateImageDimensions = (
   limits: ImageLimits,
   decodedBytesPerPixel = 4,
 ): void => {
-  if (!Number.isSafeInteger(decodedBytesPerPixel) || decodedBytesPerPixel < 1) {
-    throw invalidInput('Decoded bytes per pixel must be a positive safe integer')
-  }
+  positiveInteger('Decoded bytes per pixel', decodedBytesPerPixel)
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw invalidInput(`Invalid image dimensions: ${width}x${height}`)
   }

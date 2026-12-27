@@ -8,6 +8,7 @@ import { planeChoice, usesCodec } from '../blocks/source.ts'
 import { foundOnceRead, type Range, type Step } from '../blocks/step.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkedBackground } from '../input-keys.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { choices } from '../picture.ts'
@@ -353,8 +354,7 @@ export class Viewer {
     // Wrong options fail before the file is read.
     modelSize(options)
     const range = rangeOption(options.range)
-    if (background !== undefined && !/^#[\da-f]{6}$/iu.test(background))
-      throw invalidInput('Set "background" to a color such as "#ffffff".')
+    if (background !== undefined) checkedBackground(background)
     if (store !== undefined && store !== 'memory' && store !== 'disk')
       throw invalidInput('Set "store" to "memory" or "disk".')
     const own = new Set<string>([...ownOptions, ...inputFields])

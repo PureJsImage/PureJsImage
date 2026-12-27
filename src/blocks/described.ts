@@ -1,4 +1,4 @@
-import { arrays } from '../engine/tile.ts'
+import { arrays, is64Bit } from '../engine/tile.ts'
 import type { SampleType, Tile } from '../engine/types.ts'
 import type { ScientificConversion } from '../scientific/dataset.ts'
 import { type SampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
@@ -188,7 +188,7 @@ export function numbersOf(
         if (cover === undefined || !rule) continue
         const outside = (value: number | bigint) =>
           !usableSample(value, rule) && !known.includes(value) && !Number.isNaN(value)
-        if (data instanceof BigInt64Array || data instanceof BigUint64Array) {
+        if (is64Bit(data)) {
           for (let i = channel; i < data.length; i += step)
             if (outside(data[i] ?? 0n)) data[i] = BigInt(cover)
         } else {

@@ -28,3 +28,8 @@ export function checkKeys(value: object, allowed: readonly string[], what = 'fie
         `Unknown ${what} "${key.slice(0, 64)}". Valid ${what}s: ${validNames(key, allowed)}.`,
       )
 }
+
+export function checkedBackground(value: unknown): `#${string}` {
+  if (typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value)) return `#${value.slice(1)}`
+  throw invalidInput('Set "background" to a color such as "#ffffff".')
+}

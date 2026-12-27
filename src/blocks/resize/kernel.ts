@@ -1,5 +1,5 @@
 import { outputSize } from '../../convert/size.ts'
-import { arrays, part } from '../../engine/tile.ts'
+import { arrays, is64Bit, part } from '../../engine/tile.ts'
 import type {
   Area,
   EngineImage,
@@ -9,8 +9,9 @@ import type {
   Tile,
 } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
+import { checkedBackground } from '../../input-keys.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import type { Background, ResizeOptions } from '../../pipeline.ts'
+import type { ResizeOptions } from '../../pipeline.ts'
 import { resizePlan } from '../../resize.ts'
 import type {
   ScientificAxisCoordinates,
@@ -125,10 +126,7 @@ function blank({ channels, type, border }: Result, width: number, height: number
   const data = new arrays[type](width * height * channels)
   const to: { [index: number]: number | bigint } = data
   if (border.some((value) => value !== 0)) {
-    const fill =
-      data instanceof BigInt64Array || data instanceof BigUint64Array
-        ? border.map((value) => BigInt(Math.round(value)))
-        : border
+    const fill = is64Bit(data) ? border.map((value) => BigInt(Math.round(value))) : border
     for (let i = 0; i < data.length; i++) to[i] = fill[i % channels] ?? 0
   }
   return data
@@ -312,10 +310,8 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
       : 'inside'
   if (fit !== 'inside' && (width === undefined || height === undefined))
     throw invalidInput(`"fit": "${fit}" needs both "width" and "height".`)
-  if (typeof background !== 'string' || !/^#[0-9a-f]{6}$/iu.test(background))
-    throw invalidInput('Set "background" to a color such as "#ffffff".')
   const { image, layout, components } = input
-  const color: Background = `#${background.slice(1)}`
+  const color = checkedBackground(background)
   const size = outputSize(
     image,
     {

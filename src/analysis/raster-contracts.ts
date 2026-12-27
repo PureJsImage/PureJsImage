@@ -161,12 +161,8 @@ export const normalizeNumericRasterGrid = (
   if (value.schemaVersion !== numericRasterPlanSchemaVersion) {
     throw invalidInput('Unsupported numeric raster grid schema version')
   }
-  if (!Number.isSafeInteger(value.width) || value.width < 1) {
-    throw invalidInput('Raster grid width must be a positive safe integer')
-  }
-  if (!Number.isSafeInteger(value.height) || value.height < 1) {
-    throw invalidInput('Raster grid height must be a positive safe integer')
-  }
+  for (const side of ['width', 'height'] as const)
+    positiveInteger(`Raster grid ${side}`, value[side])
   const affine = value.affine.map((entry, index) => finite(entry, `affine[${index}]`))
   if (affine.length !== 6) throw invalidInput('Raster grid affine must contain six values')
   const determinant = (affine[0] ?? 0) * (affine[4] ?? 0) - (affine[1] ?? 0) * (affine[3] ?? 0)

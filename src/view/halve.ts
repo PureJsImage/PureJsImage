@@ -9,7 +9,7 @@ import {
   windowOf,
   withoutObjects,
 } from '../blocks/step.ts'
-import { blankTile } from '../engine/tile.ts'
+import { blankTile, is64Bit } from '../engine/tile.ts'
 import type { Area, EngineImage, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { ScientificAxisCoordinates, ScientificAxisDescriptor } from '../scientific/dataset.ts'
@@ -179,7 +179,7 @@ function averageMarks(input: Tile, output: Tile, to: Numbers, missing: Markers, 
 function averageWide(input: Tile, output: Tile, markers: readonly Markers[]) {
   const { data: from, channels } = input
   const { data: to, width, height } = output
-  const wide = to instanceof BigInt64Array || to instanceof BigUint64Array ? to : undefined
+  const wide = is64Bit(to) ? to : undefined
   if (!wide) return
   for (let row = 0, at = 0; row < height; row++) {
     const down = below(input, row)
@@ -238,11 +238,9 @@ export function halve(image: Reduced, markers: readonly Markers[], input: Tile):
   const { data: from } = input
   const { data: to } = output
   if (kind === 'labels') pickLabels(input, output)
-  else if (to instanceof BigInt64Array || to instanceof BigUint64Array)
-    averageWide(input, output, markers)
+  else if (is64Bit(to)) averageWide(input, output, markers)
   else if (kind === 'mask') averageMarks(input, output, to, markers[0] ?? [], type === 'float32')
-  else if (from instanceof BigInt64Array || from instanceof BigUint64Array)
-    throw invalidInput('This image cannot be made smaller')
+  else if (is64Bit(from)) throw invalidInput('This image cannot be made smaller')
   else {
     const whole = !type.startsWith('float')
     const alpha = kind === 'color' && channels === 4

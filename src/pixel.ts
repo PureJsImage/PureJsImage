@@ -154,9 +154,7 @@ export const pixelBytesPerPixel = (format: PixelFormat): number => {
 }
 
 export const eightBitChannels = (format: PixelFormat, operation: string): number => {
-  if (format === 'gray8') return 1
-  if (format === 'rgb8') return 3
-  if (format === 'rgba8') return 4
+  if (isByteColorFormat(format)) return pixelBytesPerPixel(format)
   throw invalidInput(`${operation} does not support ${format} pixels`)
 }
 

@@ -1,4 +1,4 @@
-import { blankTile, pixelBytes } from '../engine/tile.ts'
+import { blankTile, is64Bit, pixelBytes } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, Samples, SampleType, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
@@ -353,8 +353,7 @@ export function pixelImage(
     compute(area, [tile], values) {
       const output = blankTile({ channels: 1, ...rest }, area)
       const { data } = output
-      if (!tile || data instanceof BigInt64Array || data instanceof BigUint64Array)
-        throw invalidInput(`${context.block} cannot use this image`)
+      if (!tile || is64Bit(data)) throw invalidInput(`${context.block} cannot use this image`)
       run(tile, area, data, values)
       return output
     },

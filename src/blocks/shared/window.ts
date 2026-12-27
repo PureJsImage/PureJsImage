@@ -1,3 +1,4 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { Area, Samples, Tile } from '../../engine/types.ts'
 
 /** Samples that mean "nothing was measured here", in the type of the samples. */
@@ -96,7 +97,7 @@ export function readWindow(
   const rows = height + 2 * reachY
   const samples = buffer(stride * rows)
   const { data, channels } = tile
-  const exact = data instanceof BigInt64Array || data instanceof BigUint64Array
+  const exact = is64Bit(data)
   const shift = Number(origin)
   const plain = !missing.length && !exact && !isFloat(data)
   const left = tile.x - x + reachX

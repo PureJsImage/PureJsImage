@@ -2,7 +2,7 @@ import { blankTile } from '../../engine/tile.ts'
 import type { Area, EngineImage, Place, Samples, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { facing } from '../shared/align.ts'
+import { facing, otherSpace } from '../shared/align.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { hasPosition, samePicture } from '../shared/place.ts'
 import { type Markers, readWindow, scratch } from '../shared/window.ts'
@@ -184,10 +184,7 @@ function checkPlaces(input: EngineImage, other: EngineImage) {
   const a = input.place
   const b = other.place
   if (a.space === b.space || samePicture(a, b)) return
-  if (hasPosition(a) && hasPosition(b))
-    throw invalidInput(
-      `The two images use different coordinate systems or units: ${a.space} and ${b.space}. match needs the same one.`,
-    )
+  if (hasPosition(a) && hasPosition(b)) throw otherSpace(a, b)
   if (input.width !== other.width || input.height !== other.height)
     throw invalidInput(
       `${hasPosition(a) || hasPosition(b) ? 'Only one of the two images has a position' : 'The two images have no position'}, and their sizes differ: ${input.width} x ${input.height} and ${other.width} x ${other.height}. Nothing says how they lie on each other.`,

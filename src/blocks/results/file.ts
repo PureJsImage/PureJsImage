@@ -15,10 +15,11 @@ import {
   byteLimit,
   type ConvertRecipe,
   checkRecipe,
+  fileSink,
   isPictureFormat,
 } from '../../convert/recipe.ts'
 import type { EngineValue } from '../../engine/types.ts'
-import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
+import { ImageError, limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
 import type { FormatPlatform } from '../../inspect/formats.ts'
 import { resolveLimits } from '../../limits.ts'
@@ -198,9 +199,7 @@ export async function fileOf(
     const { samplesOf } = await import('./samples.ts')
     return samplesOf(context, step, format, sink, platform)
   }
-  if (sink && 'put' in sink)
-    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file.')
-  const open = onceOnly(sink)
+  const open = onceOnly(fileSink(sink))
   const deep = format === 'png' || (recipe.accept?.length === 1 && recipe.accept[0] === 'png')
   const drawing = await drawingOf(context, step, { ...recipe, deep })
   const { image } = drawing.step
