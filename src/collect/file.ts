@@ -4,6 +4,7 @@ import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
 import { strikeNote } from '../cite/crossed.ts'
 import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
 import { isAboutPicture } from '../cite/notes.ts'
+import { namesOnly } from '../cite/page-search.ts'
 import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -519,6 +520,8 @@ export async function answersOf(
     const known: Known = file.pdf
       ? await openPaper(file, options, keptWords)
       : { identity: await identify(file, signal) }
+    if (known.paper && job.values.every(({ asks }) => asks.every(({ question }) => question.named)))
+      namesOnly.set(known.paper, {})
     opened = { file, known, options }
   } catch (error) {
     return whole(why(error))
