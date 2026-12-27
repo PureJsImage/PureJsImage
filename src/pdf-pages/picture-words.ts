@@ -83,7 +83,8 @@ export function withWords<P extends Paper>(
       }
       const answer = await read(page, combineAbortSignals(whole, options.signal))
       const points = paper.pages[page - 1]
-      return answer && points ? textOf(answer, points, options, found) : found
+      if (!points) return found
+      return answer ? textOf(answer, points, options, found) : { ...found, blank: true }
     },
   }
 }

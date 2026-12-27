@@ -302,18 +302,17 @@ export async function findPlaces(
   const hits: Hit[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    const { words: stored, unread, readBy } = await paper.text(number)
+    const { words: stored, unread, readBy, blank } = await paper.text(number)
     if (unread !== undefined) {
       pagesNotRead.push(number)
       whyNotRead ??= unread
       continue
     }
     const words = placed(stored, await paper.grid(number))
-    if (!words.length) pagesWithoutWords.push(number)
-    else if (readBy) {
+    if (readBy) {
       pagesFromPicture.push(number)
       reader = readBy
-    }
+    } else if (!words.length && !blank) pagesWithoutWords.push(number)
     if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
     const found = search.in(words)
     for (const match of found.matches) hits.push({ page: number, match, words })

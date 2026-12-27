@@ -13,7 +13,8 @@ export async function tesseract({ bytes, dpi, signal }: PageToRead) {
   // Mode 1 also finds out whether the page stands sideways or upside down.
   const args = ['stdin', 'stdout', '--dpi', `${Math.round(dpi)}`, '--psm', '1', 'tsv']
   const reading = run('tesseract', args, { signal, maxBuffer: 2 ** 26 })
-  reading.child.stdin?.end(bytes)
+  // A program that stops early closes its input. The line below reports why.
+  reading.child.stdin?.on('error', () => {}).end(bytes)
   const rows = (await reading).stdout.split('\n').map((row) => row.split('\t'))
   const words = rows.flatMap(([level, , , , , , x, y, width, height, confidence, text = '']) =>
     level === '5'

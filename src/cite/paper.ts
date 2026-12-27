@@ -27,6 +27,8 @@ export interface PageText {
   readonly unread?: string
   /** Who read the words from the picture of the page. */
   readonly readBy?: string
+  /** The picture of the page is empty. */
+  readonly blank?: boolean
 }
 
 export type PaperOptions = Pick<
@@ -175,7 +177,7 @@ export class Paper {
         Math.floor(Math.sqrt((mostTextPixels * points.width) / points.height)),
       ),
     )
-    const { lines, notes, readBy, confidence } = await this.#plain.text(page, { width })
+    const { lines, notes, readBy, confidence, blank } = await this.#plain.text(page, { width })
     const hidden = !lines.length || readBy || notes.some((note) => note.includes('Invisible text'))
     if (!this.#grids.has(page)) this.#grids.set(page, this.#findGrid(page, !!hidden))
     const scale = (await this.grid(page)).width / width
@@ -193,7 +195,7 @@ export class Paper {
           ...(typeof sure === 'number' ? { confidence: sure } : {}),
         })
       }
-    return { words, notes, ...(readBy ? { readBy } : {}) }
+    return { words, notes, ...(readBy ? { readBy } : {}), ...(blank ? { blank } : {}) }
   }
 
   /** The words can say that a page is no scan, which saves a look at all of its figures. */

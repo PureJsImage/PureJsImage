@@ -269,6 +269,8 @@ export interface TextOfPage {
   readonly readBy?: string
   /** How sure the reader is of each word in `lines`, from 0 to 1, or null when it does not say. */
   readonly confidence?: (number | null)[][]
+  /** The page has no stored words and its picture is empty, so nobody was asked to read it. */
+  readonly blank?: boolean
 }
 
 export async function readText(view: View): Promise<TextOfPage> {

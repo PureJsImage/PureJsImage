@@ -264,6 +264,16 @@ describe('an answer from words of a picture', () => {
     expect((await cite(one, { find: '7', near: 'High', ...pages })).found).toBe('yes')
   })
 
+  it('does not ask for a reader that is there', async () => {
+    const nothing: ReadWords = () => ({ by: 'reader 1.0', words: [] })
+    const unread = await cite(scan, { find: '23.4', words: nothing })
+    expect([unread.found, unread.pagesWithoutWords]).toEqual(['unclear', []])
+    expect(unread.reason).toContain('reader 1.0 read the words of page 1 from the picture')
+    const blank = await cite(sheet([], '', '', '200 130'), { find: '23.4', words: nothing })
+    expect([blank.found, blank.pagesWithoutWords]).toEqual(['no', []])
+    for (const { reason } of [unread, blank]) expect(reason).not.toContain('"words"')
+  })
+
   it('is never no, because a reader can miss a word', async () => {
     const answer = await found(reader, '99.5')
     expect(answer.found).toBe('unclear')

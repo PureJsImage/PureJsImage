@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -50,6 +50,13 @@ const reply = (stop_reason = 'end_turn') => ({
       }),
     },
   ],
+})
+
+it('are the examples of the guide', async () => {
+  const guide = await readFile('docs/scans.md', 'utf8')
+  const code = [...guide.matchAll(/```ts\n(.*?)```/gsu)].map(([, text]) => text)
+  const files = ['tesseract', 'vision-model'].map((name) => `examples/scans/${name}.ts`)
+  expect(code).toEqual(await Promise.all(files.map(async (file) => readFile(file, 'utf8'))))
 })
 
 it('asks a vision model for the words, and sends a picture that it takes as it is', async () => {
