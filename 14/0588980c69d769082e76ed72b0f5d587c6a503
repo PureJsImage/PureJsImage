@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_24973c08e7b542 124
+docs/tables.md
+  s_d4ca00bc3d30aa::t_41383bb1c1f058 128-129
+src/cite/crossed.ts
+  s_d4ca00bc3d30aa::t_6b9a9eab146fea 4,115-120,122-136,138-142,224-240,256
+src/cite/drawn-lines.ts
+  s_d4ca00bc3d30aa::t_7859d6909fd0a7 1-208
+src/cite/line-look.ts
+  s_d4ca00bc3d30aa::t_18c2fd1377aec9 1-503
+src/cite/number-marks.ts
+  s_d4ca00bc3d30aa::t_dc4866be6fc742 77-80
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_af4cfd9b5d25a8 7,15,66-67,366-371,405,426,434-439
+src/cite/visibility.ts
+  s_d4ca00bc3d30aa::t_dffe572d1a7561 18-21,26-27,93-99,167-174,219-220,239-249
+src/pdf-pages/doubts.ts
+  s_d4ca00bc3d30aa::t_7f6cb9b4a02b1d 30,40,45,68,70,72,74,94,110-112,120,129,156-157,160-169
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_0b92d0a5f2d440 89,254,567-573
+src/pdf-pages/scan.ts
+  s_d4ca00bc3d30aa::t_bd6689be85b602 59-60
+tests/struck-numbers.test.ts
+  s_d4ca00bc3d30aa::t_081613fd3aeb30 1-184
+tests/text-many.test.ts
+  s_d4ca00bc3d30aa::t_443c549cb74be1 355
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "140588980c69d769082e76ed72b0f5d587c6a503",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
