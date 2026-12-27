@@ -39,7 +39,7 @@ export async function image(
     state.selected = {
       id: `purejsimage/codecs/${codec.format}`,
       format: state.recognized?.name ?? codec.format,
-      version: codec.format === 'tiff' || codec.format === 'jpegxl' ? '2' : '1',
+      version: codec[sourceFacts]?.version ?? '1',
     }
   const options = context.signal ? { signal: context.signal } : {}
   const description = codec[sourceFacts]

@@ -287,6 +287,8 @@ export const sourceFacts: unique symbol = Symbol('sourceFacts')
 export interface SourceFacts {
   /** Display name when capitalizing the format key is not enough. */
   readonly name?: string
+  /** Version of the codec as a reader. It goes up when its results change, and is 1 when left out. */
+  readonly version?: string
   readonly cameraMetadata?: boolean
   readonly limitMessage?: (message: string) => string | undefined
   readonly decodedBytes?: (metadata: ImageMetadata, header: Uint8Array) => number

@@ -23,18 +23,17 @@ await writeFile('spots.jpg', picture.bytes)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Download the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
+Get the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
 The two objects are the cores of its two galaxies. `steps.png` has a picture of every step, where a
 wrong threshold is easy to see. In a browser, pass a `File`, `Blob`, `Uint8Array` or `URL`.
 
 ## Read the file once
 
-Ask for results together to share reads. Separate awaits read the file again.
-A chain never changes, so you can reuse `image`.
+Ask for results together. Separate awaits read the file again.
+A chain never changes. You can reuse `image`.
 
 An unknown option, block or parameter throws at once. A missing file or a wrong selection is reported
-by the first result. To find that out earlier, write `await openImage(file)`. It opens the file and
-gives a chain.
+by the first result. To find that out earlier, write `await openImage(file)`. It gives a chain.
 
 If one result needs more memory than allowed, the others still arrive. `close()` stops all work
 that still runs for the image.
@@ -56,13 +55,7 @@ Use `labels` for a file of object numbers or classes. Its objects need no thresh
 
 Some files store numbers with a scale, an offset and a unit. Steps use the values, so
 `threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
-marks as missing or invalid are left out. Steps read packed values in float64. When the scale and
-offset allow it, `pixels()` and sample files store them in float32.
-
-For a mean of floating point samples, `statistics` keeps the parts of the sum and rounds after
-division. `resize`, `project` and `objects` keep one float64 correction per sum to bound memory.
-When large positive and negative values cancel, a small term can still be lost. For example,
-the mean of `[2**120, 2**60, 1, -(2**60), -(2**120)]` can come out as 0 instead of 0.2.
+marks as missing or invalid are left out. `pixels()` and sample files can round to float32.
 
 If a file needs a selection, the error lists `choices` and gives a program in `suggested`.
 Check the report for default selections.
@@ -84,7 +77,7 @@ See the [reference](block-reference.md#blocks) or [write a block](block-referenc
 `describeBlocks()` from `purejsimage/blocks` gives JSON Schema and examples.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
+The report says so. Without `keep`, gray gives 7 spots in the photo and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
@@ -93,7 +86,7 @@ The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 | --- | --- |
 | `table()` | Measurements with units. `rows()`, `column(name)` for its values, `columns` with the units, `toCSV()` and `toJSON()`. |
 | `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
-| `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
+| `pixels()` | The samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
 | `look()` | One PNG with a small picture of every step, or of each change with `sheet: true`. |
 | `results({ name: { from, format } })` | Several files from one read, by name. Tables are written as `csv` or `json`. |
 | `explain()` | What will be read, how often and with how much memory. Reads the headers only. |
