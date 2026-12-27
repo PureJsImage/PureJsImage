@@ -7,6 +7,7 @@ import { inspectIccProfile } from '../src/codecs/icc.ts'
 import { openImage } from '../src/index.ts'
 import { createTools } from '../src/tools.ts'
 import { pngWithChunk, untaggedPng } from './helpers/jpegxl-untagged-input.ts'
+import { photo } from './support/format-inputs.ts'
 
 const avif = (name: string) =>
   readFile(new URL(`../benchmark/corpus/files/avif/${name}`, import.meta.url))
@@ -106,6 +107,11 @@ describe('the report names what a decoder did to the colors', () => {
       'The file uses the limited video range, 16 to 235 of 255. The samples were stretched to the full range.',
       'The file has 10 bits for each sample. These samples have 8.',
     ])
+  })
+
+  it('does not take the 24 or 32 bits of a whole pixel for a sample', async () => {
+    for (const format of ['bmp', 'tga', 'ico'])
+      expect((await read(await photo(format))).notes, format).toEqual([])
   })
 
   it('names the largest number of gray with 9 to 15 bits, and that colors were stretched', async () => {

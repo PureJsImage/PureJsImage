@@ -1,6 +1,7 @@
 import type { ImageDecoder } from '../codec.ts'
 import { inspectIccProfile } from '../codecs/icc.ts'
 import type { ImageLimits } from '../limits.ts'
+import { storedBits } from '../stored-bits.ts'
 import { short } from './shared/words.ts'
 import type { usesCodec } from './source.ts'
 
@@ -33,7 +34,7 @@ export async function colorNotes(
   bits: number,
   limits: ImageLimits,
 ): Promise<string[]> {
-  const { format, colorProfile, colorSpace = '', bitDepth = 8 } = metadata
+  const { format, colorProfile, colorSpace = '' } = metadata
   const mode = /^(?:cmyk|ycck|cie-.*)$/u.test(colorSpace) && colorSpace.toUpperCase()
   const converted = colorSemantics?.provenance === 'decoder-converted'
   const notes: string[] = []
@@ -61,5 +62,5 @@ export async function colorNotes(
       : []),
   ]
   if (how.length) notes.push(`The colors were converted to sRGB ${how.join(' ')}.`)
-  return [...notes, ...colorChanges, ...depthNotes(bitDepth, bits, true)]
+  return [...notes, ...colorChanges, ...depthNotes(storedBits(metadata), bits, true)]
 }

@@ -10,6 +10,7 @@ import {
 import type { Tile } from '../engine/types.ts'
 import type { ImageLimits } from '../limits.ts'
 import { pixelStorage } from '../pixel.ts'
+import { storedBits } from '../stored-bits.ts'
 import { depthNotes } from './color-notes.ts'
 import { grayAvifProfile } from './photo.ts'
 import { short } from './shared/words.ts'
@@ -87,7 +88,7 @@ function grayDisplay(
   { expandedGrayMax: white = 255, colorSemantics, pixelFormat }: ImageDecoder,
   metadata: ImageMetadata,
 ) {
-  const { bitDepth = 8 } = metadata
+  const bitDepth = storedBits(metadata)
   const { bytesPerSample } = pixelStorage(pixelFormat)
   const notes = depthNotes(bitDepth, 8 * bytesPerSample, false)
   if (white < 255)

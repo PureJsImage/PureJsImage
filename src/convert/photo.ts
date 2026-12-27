@@ -16,6 +16,7 @@ import type { CropOptions } from '../pipeline.ts'
 import type { Change, PictureFormat, Program } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
+import { storedBits } from '../stored-bits.ts'
 import type { ImageVariant } from '../variants.ts'
 import {
   backgroundOf,
@@ -216,10 +217,6 @@ async function writePhoto(plan: Plan, job: PhotoJob, original?: Uint8Array): Pro
   )
   return { encoding, size, ...file, seen: rendered.seen }
 }
-
-/** Bits of the stored samples. BMP, ICO and TGA give the bits of a whole pixel instead. */
-const storedBits = ({ format, bitDepth = 8, channelBitDepths }: PhotoMetadata) =>
-  ['bmp', 'ico', 'tga'].includes(format) ? 8 : Math.max(bitDepth, ...(channelBitDepths ?? []))
 
 /** What the headers alone tell about the loss. */
 function plannedChanges(plan: Plan, held: Held): Change[] {
