@@ -58,12 +58,13 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
   const rows = merged(withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))))
     .filter((rule) => isLong(rule, leastAcross))
     .map(plain)
-  const isEnd = endsAt(rows)
-  const joins = joiner(isEnd, 3 * usual)
+  const joins = joiner(endsAt(rows, 3), 3 * usual)
+  // A letter in a low row stays a little away from the lines of the row.
+  const touches = endsAt(rows, 2)
   const columns = merged(
     withoutSeams(
       down.filter(({ at, from, to }) => {
-        if (to - from <= leastPiece.down && !(isEnd(at, from) && isEnd(at, to))) return false
+        if (to - from <= leastPiece.down && !(touches(at, from) && touches(at, to))) return false
         if (inWord(at, at, from, to)) return false
         // The stroke of a "p" can run into the one of a "b" in the next line.
         const middle = (from + to) / 2
@@ -88,8 +89,7 @@ function joiner(isEnd: (x: number, y: number) => boolean, mostHigh: number) {
 }
 
 /** Whether a line of the rows is near a height, and goes on at both sides of a place. */
-function endsAt(across: readonly Rule[]) {
-  const reach = 3
+function endsAt(across: readonly Rule[], reach: number) {
   const beside = 8
   const byPlace = Map.groupBy(across, ({ at }) => Math.round(at))
   return (x: number, y: number) =>

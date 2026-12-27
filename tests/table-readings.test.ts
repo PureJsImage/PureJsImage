@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cite, readTables } from '../src/cite/node.ts'
+import { rulesOf } from '../src/cite/rules.ts'
 import type { PageTable } from '../src/cite/table-types.ts'
 import type { CiteAnswer } from '../src/cite/types.ts'
 import { answersOf } from '../src/collect/file.ts'
@@ -373,6 +374,22 @@ it('reads a colored row with a cell at each column as headings, also above rows 
       ['Result', 'cold air'],
     ],
   ])
+})
+
+it('takes a short stroke for a column line only when it goes from one row line to the next', () => {
+  const [width, height] = [200, 60]
+  const data = new Uint8Array(width * height).fill(255)
+  const draw = (x: number, y: number, wide: number, high: number) => {
+    for (let row = y; row < y + high; row++) data.fill(0, row * width + x, row * width + x + wide)
+  }
+  // A column line through the lower of two rows, and a letter in the higher one.
+  for (const y of [20, 33, 43]) draw(10, y, 180, 2)
+  draw(100, 33, 1, 12)
+  draw(150, 24, 1, 7)
+  const word = { text: 'Fan', x: 12, y: 49, width: 14, height: 8, turn: 0, line: 0 } as const
+  const { across, down } = rulesOf({ width, height, data }, [word], 40)
+  expect(across.map(({ at }) => Math.round(at))).toEqual([21, 34, 44])
+  expect(down.map(({ at }) => Math.round(at))).toEqual([101])
 })
 
 describe('numbers beside the name of a row', () => {
