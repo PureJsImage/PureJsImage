@@ -1,12 +1,15 @@
-# Give an agent one file in a Dynamic Worker
+# Give an agent one file in a V8 isolate
 
 ## Quick Answer
 
-For a fixed job, keep PureJsImage in the host and give the agent a binding. The agent gets the
+An isolate is a separate copy of the JavaScript engine with its own memory and globals.
+The host decides which files and functions the agent can use.
+
+For a fixed job, keep PureJsImage in the host and give the agent a binding, a function it can call once. The agent gets the
 result and pictures without seeing the original bytes. If it needs to choose its own operations,
 send one JavaScript module and the file to a fresh isolate with the network off.
 
-Copy [the example](../examples/cloudflare-dynamic-worker), run `npm install` in that folder with
+Copy [the example](../examples/cloudflare-dynamic-worker), run `npm ci` in that folder with
 Node.js 26, then run `npm start`. It checks a value in a generated PDF. Look for 23.4 under
 Power (dBm) in the 5.8 GHz row on page 1. Open `evidence.png` to check it. Try
 `npm start -- --binding` for the same answer with the library in the host.
@@ -39,24 +42,39 @@ uses the file once. The host removes it from the map before starting work.
 
 ## Make one file for the isolate
 
-Run `npm run module -- cite image.js` in the example folder. Read `image.js` as UTF-8 outside
+With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
+module. The [website](https://purejsimage.com/guides/isolates/#build) has one command for each
+of the five jobs. Each replaces `image.js`.
+
+```sh
+npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
+import { cite } from 'purejsimage/cite'
+
+export { cite, openCitation } from 'purejsimage/cite'
+
+export async function run(file: Uint8Array) {
+  const { picture, ...answer } = await cite(file, {
+    find: '23.4',
+    near: '5.8 GHz',
+    page: 1,
+    format: 'png',
+    limits: { maxWorkingBytes: 32_000_000, maxPageSteps: 50_000_000 },
+  })
+  return { answer, pictures: picture ? [picture.bytes] : [] }
+}
+TS
+```
+
+In the example folder, the shorter command is `npm run module -- cite image.js`.
+Read `image.js` as UTF-8 outside
 the isolate and set `modules['image.js']` to that string. Use the raw text. Gzip is useful for
 storage. There is no install step inside the isolate.
 
 [The script](../examples/cloudflare-dynamic-worker/module.ts) uses esbuild with the browser
 exports, ESM and no code splitting. It checks for imports left after bundling. To use a checkout,
 run `npm run build` at the repository root first and add `--checkout` after the output path.
-Run `node sizes.ts` and `node sizes.ts --checkout` to repeat these counts in bytes.
 
-| Job | Example export | npm 0.31.0 | Gzip | Checkout | Gzip |
-| --- | --- | ---: | ---: | ---: | ---: |
-| thumbnail | JPEG to width 800 | 245,237 | 90,370 | 245,508 | 90,605 |
-| page | Page 1 to PNG | 991,895 | 384,927 | 1,023,264 | 398,818 |
-| cite | Value and citation | 4,878,982 | 1,715,964 | 5,317,852 | 1,873,321 |
-| plane | Sum one TIFF plane | 397,355 | 137,079 | 398,614 | 138,710 |
-| command | All commands | 5,140,568 | 1,819,481 | 5,476,201 | 1,933,947 |
-
-The first four export `run(file)` and the functions used to write it. The command module exports
+The thumbnail, page, cite and plane modules export `run(file)` and the functions used to write it. The command module exports
 `runCommand`. Supply `stat`, `read`, `list` and `write` over a private map of files. We ran
 `inspect`, `text` and `view` on the sample PDF with both builds. Keep the generated files in
 the application that loads the agent. The npm package needs no extra copy.
@@ -86,19 +104,90 @@ file in trusted code before acting on it.
   drawn with only 1,024 working bytes. A watchdog outside workerd killed the
   test process running an endless loop. This does not establish enforcement of a deployed CPU limit.
 
-## Clocks and missing APIs
+## A host with only JavaScript
 
-None of the five bundles had a remaining dynamic import, `eval` or `new Function`.
-The browser adapter uses `import.meta.url` to start an optional JPEG XL Worker. With no
-`Worker` the guard skips it. Leave `threads` unset. These modules expect browser primitives.
-The PDF code uses `performance.now()` and can use `MessageChannel` to yield. A sandbox without
-these needs separate testing. There is no shell, native decoder or local file path to open.
+These changes need a version after 0.31.0. Start with the browser bundle. Give it a Uint8Array
+made in its own context. The table lists the extra globals needed for the exact inputs below.
+A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
+
+| Job | Globals beyond ECMAScript | What uses them in `src/` |
+| --- | --- | --- |
+| thumbnail | None | `source.ts` accepts bytes even when the host has no Blob. |
+| page | TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone | `convert/metadata.ts` loads a Latin-1 decoder. `browser-runtime.ts` compresses PNG rows. `engine/engine.ts` can stop shared work. `scientific/dataset.ts` checks the signal. `blocks/chain.ts` copies the conversion steps. |
+| cite | TextDecoder, CompressionStream | `cite/host.ts` looks for the PDF header. `browser-runtime.ts` writes the PNG. |
+| plane | Blob, DecompressionStream | `stream-inflate.ts` reads a compressed TIFF strip as a stream and expands it within a byte limit. |
+| command | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream | `command/index.ts` sets up cancellation. `inspect/inspect.ts` reads the header. `analysis/canonical-json.ts` counts UTF-8 bytes. `view` needs compression for PNG. We tested `inspect`, `text` and `view`. |
+
+With a built checkout, run `npm run module -- cite image.js --checkout` in the example folder.
+Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
+
+```js
+import { createContext, runInContext, SourceTextModule } from 'node:vm'
+import { readFileSync } from 'node:fs'
+import { report } from './sample.ts'
+
+const context = createContext({ TextDecoder, CompressionStream })
+const image = new SourceTextModule(readFileSync('image.js', 'utf8'), { context })
+await image.link(() => { throw Error('Bundle every import') })
+await image.evaluate()
+const file = runInContext('Uint8Array', context).from(report())
+const { answer } = await image.namespace.run(file)
+console.log(answer.found, answer.reason)
+```
+
+Run `node --experimental-vm-modules check.mjs` with Node.js 26. Look for `yes` and 23.4.
+Use this test only with trusted code. A Node.js VM context
+lets you check for missing globals. It does not keep hostile code away from the host.
+
+If a job reports `UNSUPPORTED_OPERATION`, supply the named API or keep the job in the host.
+For commands check the exit code and read `stderr` too. None of the jobs needs a timer,
+`Response` or `crypto`. The JPEG finishes on microtasks alone. For the other jobs let the host
+run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
+
+`engine/turn.ts` uses Date when there is no performance clock. It uses MessageChannel to yield.
+Without it, the code uses a timer if available, or a resolved promise. The last choice lets other microtasks run.
+It cannot give a timer or an outside message a turn. Leave `threads` unset. The browser adapter
+skips the optional JPEG XL Worker when there is no Worker.
+
+## Instructions to give the coding agent
+
+```text
+Write an ES module with one default async function.
+With a binding, call tools.run() once and keep the answer and pictures.
+With file bytes, import from './image.js' and use only the supplied bytes.
+Return { answer, pictures } with pictures as an array of Uint8Array.
+Keep the result below 1 MB after base64. Use a small region if needed.
+Keep notes and citations. If found is unclear or no, say why.
+There is no shell, npm or network. Timers cannot stop a loop.
+```
+
+## Checks and limits
 
 **A timer cannot stop a running loop.** In local workerd, 100 million square roots took 185 ms
 on both clocks. A 1 ms abort timer had still not fired. With `Date.now()` and `performance.now()`
 held still, the same loop reported 0 ms and `Turns.due` stayed false. Expect this between I/O
 in a Worker. The integrations' `timeLimit` uses a timer and a clock. Neither it nor `Turns`
 gives a CPU bound here. Keep byte, pixel and step limits and use a runtime that stops runaway code.
+
+In the [bare context test](../benchmark/isolates/bare.mts), all four jobs and the command module
+matched Node.js with the globals above. Each ran in a fresh worker with
+`maxOldGenerationSizeMb: 128`. This limits the old generation of the V8 heap. Array buffers can
+live outside it. It gives no bound on total memory. Only the thumbnail finished before the first
+`setImmediate` callback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+
+## Module sizes
+
+None of the five bundles had a remaining dynamic import, `eval` or `new Function`.
+These counts are from the first local workerd run, before the bare context changes.
+Run `node sizes.ts` and `node sizes.ts --checkout` for current counts in bytes.
+
+| Job | Example export | npm 0.31.0 | Gzip | Checkout | Gzip |
+| --- | --- | ---: | ---: | ---: | ---: |
+| thumbnail | JPEG to width 800 | 245,237 | 90,370 | 245,508 | 90,605 |
+| page | Page 1 to PNG | 991,895 | 384,927 | 1,023,264 | 398,818 |
+| cite | Value and citation | 4,878,982 | 1,715,964 | 5,317,852 | 1,873,321 |
+| plane | Sum one TIFF plane | 397,355 | 137,079 | 398,614 | 138,710 |
+| command | All commands | 5,140,568 | 1,819,481 | 5,476,201 | 1,933,947 |
 
 ## Local measurements
 
@@ -151,15 +240,3 @@ The JPEG was 6,000 by 4,000. The PDF was the two-row sample. The TIFF held 24 co
 2,048 by 2,048 planes. The second averaged 64.5. We compared the thumbnail with ImageMagick, the page with
 Poppler, the table with `pdftotext` and the plane with ImageMagick. Every run checked the
 answer and picture hashes. The [benchmark](../benchmark/isolates) gives the commands and errors.
-
-## Instructions to give the coding agent
-
-```text
-Write an ES module with one default async function.
-With a binding, call tools.run() once and keep the answer and pictures.
-With file bytes, import from './image.js' and use only the supplied bytes.
-Return { answer, pictures } with pictures as an array of Uint8Array.
-Keep the result below 1 MB after base64. Use a small region if needed.
-Keep notes and citations. If found is unclear or no, say why.
-There is no shell, npm or network. Timers cannot stop a loop.
-```

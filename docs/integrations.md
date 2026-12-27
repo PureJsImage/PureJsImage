@@ -3,6 +3,8 @@
 Each package in [packages/](../packages/) solves a task in an existing
 application. The root package keeps its own source, version, build and exports.
 
+For an agent sandbox, [run one job in a V8 isolate](isolates.md) or keep the file in a Cloudflare Worker and give the agent a binding.
+
 ## Implementation checklist
 
 - [x] Check the package names on npm, keep core at 0.24.0 and create npm workspaces.

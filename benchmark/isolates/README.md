@@ -5,7 +5,7 @@ in the [example](../../examples/cloudflare-dynamic-worker).
 
 ```sh
 npm run build
-npm install --prefix examples/cloudflare-dynamic-worker
+npm ci --prefix examples/cloudflare-dynamic-worker
 npx tsc -p benchmark/isolates
 node benchmark/isolates/run.mts
 ```
@@ -46,3 +46,93 @@ The inputs and their hashes are printed at the start of each group.
   64.5. The job sums the red bytes after decoding that plane as RGBA.
 
 See the [measurements](../../docs/isolates.md) and limits before using the numbers.
+
+## Bare context
+
+From a built checkout with the example tools installed, run this with Node.js 26.
+
+```sh
+npx tsc -p benchmark/isolates
+node --experimental-vm-modules benchmark/isolates/bare.mts
+```
+
+[The test](bare.mts) builds each module from the checkout. It compares the answer and every
+picture byte with the same browser module running in Node.js. Each job gets a fresh worker with
+128 MB for old objects and a 15 second watchdog in the parent. Two workers can run at once.
+A fresh context for each omission checks the error code and the name of the missing global.
+For the command module it runs `inspect`, `text` and `view` on the sample PDF. A command can
+return an error on standard error. A failed conversion step gives a StepError, a kind of ImageError.
+
+The test removes console, Intl and WebAssembly. It creates the input array inside the context. The host
+queues one immediate before the job. A job that finishes before that callback has needed only
+microtasks. This tests the Node stream implementations. A different host can schedule streams
+differently. See [the table](../../docs/isolates.md#a-host-with-only-javascript).
+
+## Try another host
+
+These are proposed smoke tests. Neither host has been installed or tested here. After approval,
+use a separate empty directory for the host packages. Keep the example tools in the checkout.
+Start at the repository root with the checkout built. Make a single script for a host that
+cannot import modules. The checkout's JPEG job needs no browser globals.
+
+```sh
+export ROOT="$PWD"
+mkdir -p "$TMPDIR/isolate-hosts"
+cd "$TMPDIR/isolate-hosts"
+node "$ROOT/examples/cloudflare-dynamic-worker/module.ts" thumbnail image.mjs --checkout
+"$ROOT/node_modules/.bin/esbuild" image.mjs --bundle --format=iife --global-name=image --outfile=job.js
+node --input-type=module <<'JS'
+import { appendFileSync, readFileSync } from 'node:fs'
+const file = readFileSync(process.env.ROOT + '/benchmark/agent-tasks/inputs/geyser.jpg')
+appendFileSync('job.js', `\nimage.run(new Uint8Array([${file.join(',')}])).then(r => r.pictures[0])`)
+JS
+```
+
+The large array literal only carries this test input into the other engine. In an application
+pass the bytes separately. For isolated-vm, check the whole JPEG against the pinned hash.
+
+```sh
+npm install --no-save isolated-vm
+timeout 30s node --no-node-snapshot --input-type=module <<'JS'
+import ivm from 'isolated-vm'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+const isolate = new ivm.Isolate({ memoryLimit: 128 })
+try {
+  const context = await isolate.createContext()
+  const bytes = await context.eval(readFileSync('job.js', 'utf8'), {
+    timeout: 15000, promise: true, copy: true
+  })
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9')
+  console.log('JPEG matched')
+} finally {
+  isolate.dispose()
+}
+JS
+```
+
+For secure-exec, check the installed version's NodeRuntime constructor and driver exports
+before running this candidate. Look for a JPEG of 83,318 bytes starting with 255 and 216.
+
+```sh
+npm install --no-save secure-exec
+timeout 30s node --input-type=module <<'JS'
+import { NodeRuntime, createNodeDriver, createNodeRuntimeDriverFactory } from 'secure-exec'
+import { readFileSync } from 'node:fs'
+const runtime = new NodeRuntime({
+  systemDriver: createNodeDriver(),
+  runtimeDriverFactory: createNodeRuntimeDriverFactory()
+})
+try {
+  const source = readFileSync('job.js', 'utf8')
+  console.log(await runtime.exec(source + '.then(b => console.log(b.length, b[0], b[1]))'))
+} finally {
+  await runtime.dispose()
+}
+JS
+```
+
+Record the engine and package versions, which globals it supplies, the result and the first
+error. Passing the JPEG alone leaves the stream jobs open.
