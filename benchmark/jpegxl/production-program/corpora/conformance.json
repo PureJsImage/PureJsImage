@@ -85,7 +85,7 @@
       "baselineClassification": "expected-unsupported",
       "boundary": "animation and splines",
       "workflow": "sequence",
-      "outputSha256": "c57aa71e0e840d7fd3784193446d318461ed9dc4c7b1ef8eefb319b331a092fd"
+      "outputSha256": "e5f41a405cbbea33556bfb9ca9733ca4614cf814f03bbe507a21cdddd0e07e9d"
     },
     {
       "id": "animation_spline_5",
@@ -96,7 +96,7 @@
       "baselineClassification": "expected-unsupported",
       "boundary": "animation and splines",
       "workflow": "sequence",
-      "outputSha256": "c57aa71e0e840d7fd3784193446d318461ed9dc4c7b1ef8eefb319b331a092fd"
+      "outputSha256": "e5f41a405cbbea33556bfb9ca9733ca4614cf814f03bbe507a21cdddd0e07e9d"
     },
     {
       "id": "bench_oriented_brg",

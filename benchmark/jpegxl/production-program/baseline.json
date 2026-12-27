@@ -220,7 +220,7 @@
   "corpora": {
     "conformance": {
       "path": "benchmark/jpegxl/production-program/corpora/conformance.json",
-      "sha256": "e3a8aedbab6267f27fb03c881528307b6ef6e8865daa7c6fdc85a24833f4e210",
+      "sha256": "6ae03ec2ef336f52304ed396e88a2828bfafb7c75f73efa55eeb6d5f294e6543",
       "entries": 39,
       "revision": "4bf053529c7cefd2951be453475bb3dccc7e7be8"
     },
