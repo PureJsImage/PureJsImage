@@ -18,7 +18,7 @@ const label = (name?: string | readonly string[]) =>
   name ? short(typeof name === 'string' ? name : name.join(' > ')) : '-'
 
 function line(group: Group) {
-  const { files, row, heading, example, doubts, why, ranges, spellings } = group
+  const { files, row, each, heading, example, doubts, why, ranges, spellings } = group
   const units = ranges?.map(({ unit, min, max }) => {
     const range = min === undefined ? '' : min === max ? String(min) : `${min} to ${max}`
     return `${range} ${unit}`.trim()
@@ -34,10 +34,10 @@ function line(group: Group) {
   ].filter(Boolean)
   return [
     files,
-    label(row),
+    each ? `each ${each}` : label(row),
     label(heading),
     `${units?.join(', ') || '-'}${group.moreUnits ? `, ${group.moreUnits} more units` : ''}`,
-    `${short(example.file)} p. ${example.page}: ${short(example.text, 24) || '(empty)'}${example.sure ? '' : ' ?'}`,
+    `${short(example.file)} p. ${example.page}${example.row ? `, ${label(example.row)}` : ''}: ${short(example.text, 24) || '(empty)'}${example.sure ? '' : ' ?'}`,
     ...(more.length ? [more.join('; ')] : []),
   ].join(' | ')
 }

@@ -130,9 +130,15 @@ function draftOf(results: Result[]): Job | undefined {
     const asks: Ask[] = []
     for (const group of groups) {
       if (group.columns || group.nameOnly) continue
-      for (const { row, heading } of [group, ...(group.alternatives ?? [])])
-        asks.push({ ...(row ? { row } : {}), ...(heading ? { heading } : {}) })
+      for (const { row, each, heading } of [group, ...(group.alternatives ?? [])])
+        asks.push({
+          ...(each ? { each } : {}),
+          ...(row ? { row } : {}),
+          ...(heading ? { heading } : {}),
+        })
     }
+    // The first answer counts, and a question for one row must not hide the other rows.
+    asks.sort((a, b) => Number(!a.each) - Number(!b.each))
     for (let i = 0; i < asks.length; i += 20) {
       const part = i ? ` part ${i / 20 + 1}` : ''
       let name = ''

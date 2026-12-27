@@ -157,7 +157,7 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
         if (!columns) return []
         const labels = columns.map((path) => path.join(' > ') || '(unnamed)').join(', ')
         const match = each
-          ? `Use "each":${JSON.stringify(each)} for the row names and set "heading" to a column.`
+          ? `The names of the rows are below ${JSON.stringify(each)}. Use "each":"row" and set "heading" to a column.`
           : `The table title matches "${title}". Choose a row and a heading. Check the table on the page.`
         const list = labels ? `The columns are ${labels}.` : 'No columns have headings.'
         return [`${where}  ${match} ${list}`]

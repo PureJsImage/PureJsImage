@@ -6,6 +6,7 @@ import { cite, findTableNames } from '../src/cite/node.ts'
 import { nodeHost } from '../src/cli/node-host.ts'
 import { tablesCommand } from '../src/cli/tables.ts'
 import { collectCommand } from '../src/collect/command.ts'
+import { collectFolder } from '../src/collect/node.ts'
 import { drawn, sheets } from './helpers/cite.ts'
 import { type Merged, mergedTable, powerReport } from './helpers/merged-table.ts'
 
@@ -46,13 +47,13 @@ it('counts files once, keeps units apart and matches every word in either order'
         heading: 'Output power',
         files: 2,
         why: 'same words',
-        row: 'Channel 1',
+        each: 'row',
         numbered: true,
         ranges: [
           { unit: 'W', min: -1, max: 12.5 },
           { unit: 'mW', min: -1, max: 12.5 },
         ],
-        example: { file: 'a.pdf', page: 1, text: '12.50 W' },
+        example: { file: 'a.pdf', page: 1, row: 'Channel 1', text: '12.50 W' },
       },
       { by: 'heading', heading: 'Pwr outputs', files: 1, why: 'outputs / output, pwr / power' },
     ],
@@ -72,8 +73,8 @@ it('counts files once, keeps units apart and matches every word in either order'
     },
   ])
   expect(result.draft?.values['output power']?.ask).toEqual([
-    { row: 'Channel 1', heading: 'Output power' },
-    { row: 'Channel 1', heading: 'Pwr outputs' },
+    { each: 'row', heading: 'Output power' },
+    { each: 'row', heading: 'Pwr outputs' },
   ])
 })
 
@@ -86,7 +87,7 @@ it('runs the draft of the command as printed and keeps merged names', async () =
   const result = await findTableNames(input, { names: ['measured', 'limit'] })
   expect(json).toEqual(JSON.stringify(result))
   expect(result.draft?.values.measured?.ask).toEqual([
-    { row: ['Standby power', 'No load'], heading: ['Measured (mW)', 'Unit 1'] },
+    { each: 'row', heading: ['Measured (mW)', 'Unit 1'] },
   ])
   const answer = await collectCommand(
     nodeHost,
@@ -94,6 +95,54 @@ it('runs the draft of the command as printed and keeps merged names', async () =
     signal,
   )
   expect(answer).toMatchObject({ files: 1, found: { failed: 0, no: 0 } })
+})
+
+it('asks for every row of a column, also when two rows have one name', async () => {
+  const folder = at('fans')
+  await mkdir(folder)
+  const fans = [30, 130, 230, 330]
+  const many = drawn(fans, 700, [
+    ['Fan', 'Speed', 'Air (m/s)', 'Power (W)'],
+    ['A', 'Low', '1.5', '12.6'],
+    ['A', 'High', '2.4', '23.4'],
+    ['B', 'Low', '1.8', '14.2'],
+    ['B', 'High', '2.9', '31.7'],
+  ])
+  // One reading above its limit has a question of its own, after the question for all rows.
+  const one = drawn(fans, 700, [
+    ['Test', 'Unit', 'Rated power (W)', 'Air (m/s)'],
+    ['Full load', 'W', '45', '3.1'],
+    ['Limit', 'W', '50', '4.0'],
+  ])
+  await writeFile(join(folder, 'a one.pdf'), sheets([one]))
+  await writeFile(join(folder, 'many.pdf'), sheets([many]))
+  const { draft, results } = await findTableNames(folder, { names: ['power'] })
+  expect(draft?.values).toEqual({
+    power: {
+      ask: [
+        { each: 'row', heading: 'Power (W)' },
+        { row: 'Full load', heading: 'Rated power (W)' },
+      ],
+    },
+  })
+  expect(results[0]?.groups[0]).not.toHaveProperty('alternatives')
+  const text = await tablesCommand([folder, '--names', 'power'], signal)
+  expect(text).toContain('1 | each row | Power (W) | 12.6 to 31.7 W | many.pdf p. 1, A > Low: 12.6')
+  if (!draft) return
+  const { found } = await collectFolder(folder, at('fan-answers'), draft)
+  // The second table has no lines.
+  expect(found).toEqual({ yes: 2, look: 4, unclear: 0, no: 0, failed: 0 })
+  const csv = await readFile(join(at('fan-answers'), 'table.csv'), 'utf8')
+  expect(csv.split('\r\n').map((line) => line.split(',').slice(2, 5).join())).toEqual([
+    'item,state,value',
+    'Full load,yes,45',
+    'Limit,yes,50',
+    'A > Low,look,12.6',
+    'A > High,look,23.4',
+    'B > Low,look,14.2',
+    'B > High,look,31.7',
+    '',
+  ])
 })
 
 it('lists common names without a phrase, separates unread files and counts the missing ones', async () => {
@@ -159,14 +208,14 @@ it('samples both ends of the folder and the page list and counts misses by phras
   await writeFile(join(folder, '30.pdf'), sheets(pages))
   const text = await tablesCommand([folder, '--names'], signal)
   expect(text).toContain('Sample of 30/31 PDFs, up to 20 pages')
-  expect(text).toContain('30.pdf p. 21: 12.50 W')
+  expect(text).toContain('30.pdf p. 21, Channel 1: 12.50 W')
   expect(text).toContain('No names in 29 files: 00.pdf, 01.pdf, 02.pdf and others.')
   expect(text).not.toContain('Current')
   expect(await tablesCommand([folder, '--names', '--all'], signal)).toContain('Current')
   // A search reads the page that the sample left out.
   const found = await tablesCommand([folder, '--names', 'power', '--names', 'current'], signal)
   expect(found).toContain('All 31 PDFs')
-  expect(found).toContain('30.pdf p. 11: 12.50 W')
+  expect(found).toContain('30.pdf p. 11, Channel 1: 12.50 W')
   expect(found).toContain('No match in 30 files')
 })
 
@@ -305,8 +354,10 @@ it('finds raised and lowered parts of a heading and keeps separate words apart',
   for (const name of ['Vout', 'NOx']) {
     const { results, draft } = await findTableNames(file, { names: [name] })
     expect(results[0]?.files).toBe(1)
-    const answer = await cite(file, draft?.values[name]?.ask?.[0])
-    expect(answer.found).toBe('yes')
+    expect(draft).toBeDefined()
+    if (!draft) continue
+    const { found } = await collectFolder(file, at(`scripts-${name}`), draft)
+    expect(found).toEqual({ yes: 2, look: 0, unclear: 0, no: 0, failed: 0 })
   }
   const other = await findTableNames(file, { names: ['output', 'NOₓ'] })
   expect(other.results.map(({ files }) => files)).toEqual([0, 1])
@@ -418,7 +469,7 @@ it('explains how to ask for names below the first heading', async () => {
   expect(result.draft).toBeUndefined()
   const text = await tablesCommand([file, '--names', 'time'], signal)
   expect(text).toContain('row names')
-  expect(text).toContain('"each":"Time (min)"')
+  expect(text).toContain('below "Time (min)". Use "each":"row"')
   expect(text).toContain('Current (A)')
 })
 
