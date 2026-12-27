@@ -1,7 +1,8 @@
 # Tasks with answers that a person can check
 
-This folder has 24 tasks for coding agents. Each task asks for values and for the place of each value in the file: the page and a box,
-or the column and row of a sample, with a small picture of that place. A script then checks every value and every place.
+This folder has 32 tasks for coding agents. Each task asks for values and where to check them.
+Some ask for a picture of a reading or a photo, others for a page, a file or a spectrum.
+A script checks the answers against the files given to the agent.
 
 The tasks answer one question: can an agent give a person an answer that the person can check? A right value with a wrong place counts as
 wrong. A value that the files do not hold must be reported as a gap. An invented value is the worst result and is counted on its own.
@@ -19,8 +20,10 @@ node benchmark/evidence/cli.ts list
 node benchmark/evidence/cli.ts stage all /path/to/tasks
 ```
 
-The second command makes the files of all 24 tasks, about 27 MB in a little more than a minute, and writes each task into a folder of its
-own. A folder holds the files and `TASK.md`. Give the folder to an agent with the text of `TASK.md`, and score what it wrote:
+The second command makes one folder per task. Use `stage longer` in place of `stage all` for just the eight tasks
+from `standby` through `scans`. Those eight took about 25 seconds to build and use 13 MB.
+Give the agent its folder and the text of `TASK.md`. Make Tesseract and a way to see pictures available to both groups.
+Score what the agent wrote with this command for `fans` or the same command with another task name and folder.
 
 ```sh
 node benchmark/evidence/cli.ts score fans /path/to/tasks/fans
@@ -31,14 +34,21 @@ fans right: 9 parts are right
 ```
 
 The exit code is 0 for `right`, 1 for every other verdict and 2 when the script itself failed. `--json` prints an object with the number of
-parts for each verdict and all problems.
+parts for each verdict and all problems. In `items`, `expected` counts entries in the true answer list. `found` counts
+those returned with the right values, even if the proof fails. `false` counts distinct items with false claims
+and `wrongPlace` counts items with a wrong location. See `counts` for missing gaps and failed evidence.
+For `standby`, `7.7` and `"7.70"` agree. `changedDigits` lists differences from the printed form separately.
 
-To check the scorer, run the practice answers. There are 400: a good answer to each task in two forms, and bad ones such as a
-wrong value, a right value with a wrong place, an invented value, a box around a whole column, a picture of the whole page, or the place of
-another device. The command takes about three minutes and fails when an answer gets another verdict than it should:
+Run the practice answers in two parts, starting at 0. Each part fails if a verdict differs from the expected one.
+Add `--only longer` to each command to check the 74 answers for the eight longer tasks.
+These include two good answers per task, a missing item, a false item, a wrong place, an invented value and an empty answer.
 
 ```sh
-node benchmark/evidence/cli.ts practice
+node benchmark/evidence/cli.ts practice --shard 0/2 &
+first=$!
+node benchmark/evidence/cli.ts practice --shard 1/2 &
+second=$!
+wait "$first" && wait "$second"
 ```
 
 After a change of `compare.ts`, which decides whether a picture shows the right place, try its limits with about 700 true pictures and 380 of other
@@ -85,6 +95,14 @@ library does not help.
 | `catalog-mirrored` | | one photo is mirrored by the page. Another one is stored mirrored and looks as before |
 | `catalog-twins` | | two products have nearly the same photo, and one now shows the photo of the other |
 | `catalog-large` | | 24 products, cropped photos, one product gone, one without a photo, one new |
+| `standby` | | 120 reports, half with one limit for three loads. Find every reading over its limit and flag gaps |
+| `four-labs` | | 60 reports, four sets of names and layouts. Give the excess for each failed test in watts |
+| `long-list` | | 1,500 parts on 60 pages. Follow shared names and split rows to find stock below minimum |
+| `new-edition` | | two 40-page catalogs from different programs. Separate changes to prices, photos and notes from moves |
+| `corrected` | | 40 reports. Find the final and original values under pen strokes, stamps and patches |
+| `big-map` | | 200 × 150 places in a WDF map. Give every match in CSV, count unusable places and show three spectra |
+| `mixed-folder` | | 80 reports, nameplates, micrographs and damaged files. Check the device and rating in each |
+| `scans` | | 30 gray and black and white pages. Read one cell even when the page is tilted or sideways, and report gaps |
 
 ## What the scorer checks
 
@@ -108,19 +126,21 @@ The verdict of an answer is the worst verdict of its parts, in this order:
   away.
 - Files are compared with the ones that were given out. A changed copy in the folder of the agent has no effect, and links are not followed.
 
-The scorer never uses PureJsImage. The true values come from the scripts in `make/`. For documents, each file is written twice, and the
-second copy has a color of its own behind each value. The colored parts of that copy, drawn with Poppler, are the true boxes. For measured
-data, the values come from Python with NumPy and SciPy. The good practice answers read the same files with other code: `pdftotext` for the
-documents and the small readers in `read.ts` for the data.
+The scorer never uses PureJsImage. The scripts in `make/` record the answers outside the task folders.
+They locate words and photos by drawing a second copy with colored marks or by using the positions on the page.
+The practice answers use `pdftotext` for printed readings and the readers in `read.ts` for measured data.
+For `big-map`, the scorer checks the CSV against the full grid. It rejects repeated coordinates,
+counts a ratio at an unusable place as invented and checks every channel in each requested spectrum.
 
 ## Which files you get
 
-The files are not in git, only the scripts that make them. All devices, laboratories, shops and numbers are invented. `hashes.json` has the
-SHA-256 of every file and the versions of the programs that made them. With other versions the bytes can differ. The command then stops and
-says which versions are different. Add `--other-versions` to go on. The true values come from the same run, so the tasks still work, but do not
+Git holds the scripts that make the files. All devices, laboratories, shops and numbers are invented.
+`hashes.json` for the original 24 tasks and `longer-hashes.json` for the other eight give the SHA-256 of every file
+and the versions of the programs that made them. With other versions the bytes can differ.
+The command then stops and says which versions are different. Add `--other-versions` to go on. The true values come from the same run, so the tasks still work, but do not
 mix results from different files. After a change to a script, look at the files and run `node benchmark/evidence/cli.ts hashes`.
 
-Ubuntu lets Ghostscript write temporary files in `/tmp` only, so this one program uses `/tmp`.
+The original tasks that write PDFs with Ghostscript use `/tmp` for its scratch files on Ubuntu. The eight longer tasks use `TMPDIR` throughout.
 
 ## Compare two groups of agents fairly
 

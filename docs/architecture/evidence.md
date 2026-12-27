@@ -180,6 +180,10 @@ median tokens:
 - The check of the pictures refused one right answer of the common tools, because a line of the table lay right beside the box. It is
   corrected, all 144 answers were scored again, and only this one changed. `limits.ts` now tries such cuts.
 
+[Eight more tasks](../../benchmark/evidence/README.md#the-tasks) cover whole folders, long lists, catalog editions, corrected readings,
+scanned pages and a Raman map with 30,000 places. The scorer counts items found, false answers and wrong places separately.
+The first trial above covers only the original 24 tasks.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
