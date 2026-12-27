@@ -97,6 +97,8 @@ const isNote = (word: Placed, before: Placed) =>
   // A digit right behind "(02)" is lower than the parentheses, and ends higher than they do.
   word.y < before.y + 0.03 * before.height &&
   word.y + word.height < before.y + 0.72 * before.height &&
+  // A digit of the line above ends where the letters of this one start.
+  word.y + word.height > before.y + 0.2 * before.height &&
   isMark(word) &&
   /[\p{Lu}\p{Ll}]{3}|\)$/u.test(before.text)
 const isMark = ({ text }: Placed) => /^[\d*\u2020\u2021\u00a7]{1,2}$/u.test(text)
