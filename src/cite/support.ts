@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
+import { Grid } from './drawn.ts'
 import { cellAt, cellsBetween, cellsOf } from './places.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 
@@ -69,7 +70,15 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
         cell.x >= end && rightOf(cell) <= own.x && cell.words.some((word) => sameLine(word, place)),
     )
     .sort((a, b) => a.x - b.x)
-  const [second] = between
+  const [second, third] = between
+  const isSibling = (number: Cell) => {
+    if (!lowest || !number.value) return false
+    const from = top - 1.5 * size
+    const heads = cellsAt(from, bottomOf(lowest) + 1.5 * size - from)
+    return [own, ...(third ? [third] : [])].some((other) =>
+      isReading(number, other, label[0], heads, look),
+    )
+  }
   const isTurned = look.sideways.some(
     (word) =>
       lap(word, own) > 0 && bottomOf(word) < place.y && (!lowest || word.y > top - 6 * size),
@@ -101,6 +110,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [
       !!second &&
         !list &&
+        !isSibling(second) &&
         canName(second, look, lowest ? middleY(lowest) : Number.NEGATIVE_INFINITY),
       secondName,
     ],
@@ -113,6 +123,42 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [isBeside, besideHeading],
   ]
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
+}
+
+const withoutNumber = ({ text }: Cell) => text.replace(/\d+/gu, '').trim()
+
+/**
+ * Whether a number is a reading like another one of its row, and no name: "Unit 1" stands over the one
+ * and "Unit 2" over the other, or lines show one wide heading over both. `heads` are the cells at
+ * the height of the headings. A heading over the names too is the title of the table.
+ */
+function isReading(
+  number: Cell,
+  other: Area,
+  name: Area | undefined,
+  heads: readonly Cell[],
+  look: Look,
+) {
+  if (!number.value) return false
+  const over = (area: Area) => heads.filter((cell) => lap(cell, area) > 0)
+  const others = over(other)
+  if (
+    over(number).some((a) => {
+      const text = withoutNumber(a)
+      return (
+        /\p{L}/u.test(text) &&
+        text !== a.text &&
+        others.some((b) => a.text !== b.text && sameLine(a, b) && withoutNumber(b) === text)
+      )
+    })
+  )
+    return true
+  const grid = Grid.of(look)
+  return heads.some((cell) => {
+    const box = /\p{L}/u.test(cell.text) && grid.at(middleX(cell), middleY(cell))
+    const holds = (area: Area) => !!box && middleX(area) > box.left && middleX(area) < box.right
+    return holds(number) && holds(other) && !(name && holds(name))
+  })
 }
 
 /** Words, or a whole number that no other row has, as in "Lake 3" beside "Lake 7". */
