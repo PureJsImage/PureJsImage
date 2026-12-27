@@ -1,0 +1,47 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_aed68e0a5645dd 11
+browser-tests/cite.pw.ts
+  s_d4ca00bc3d30aa::t_4d9dfcd875efb8 123
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_37eb60de3253fc 187-214
+docs/measurement-raman.md
+  s_d4ca00bc3d30aa::t_714169aca0d9dd 5,9,17,21-22,24-28,30-32,34,36-48
+src/analysis/measurements/command.ts
+  s_d4ca00bc3d30aa::t_e197f7d677beb2 17,214-246,273
+src/analysis/measurements/places.ts
+  s_d4ca00bc3d30aa::t_57ac14995485e6 2,5-6,8-13,19,22-24,35-36,42-47,49-55,73,88-92,111-125,128-231,240,244,265,279,282-300,312-318,322-331,336,341-342,350-359,361-364,366-371,378-382,384,407,410,412-413,416,421-446,451,459
+src/cite/cite.ts
+  s_d4ca00bc3d30aa::t_9e680e676fb162 271-281,283
+src/cite/ratio-output.ts
+  s_d4ca00bc3d30aa::t_394032b59be7fe 13-14,29-33,39-40,53
+src/cite/ratio.ts
+  s_d4ca00bc3d30aa::t_2859e9af50dc99 26-27,77,79-81,83,85-86,102,117-119,149-150,184,189-195,208,226,253,258,274
+src/cite/types.ts
+  s_d4ca00bc3d30aa::t_15dff729ad3fb9 195
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_cd2ea6356aaf80 134
+src/inspect/measurement.ts
+  s_d4ca00bc3d30aa::t_e91a1ecbc9cd80 104
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_49483af83e00f5 112
+tests/inspect-commands.test.ts
+  s_d4ca00bc3d30aa::t_1b6f40807a3247 83-86,96-101
+tests/ratio-places.test.ts
+  s_d4ca00bc3d30aa::t_195db2bbe917e2 44-48,190-195,240-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6978a9031aff18c4122e8e765195d099a0fcce6",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
