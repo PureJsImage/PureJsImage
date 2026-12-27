@@ -63,7 +63,7 @@ describe.skipIf(process.platform === 'win32')('--words tesseract', () => {
     const answer: unknown = JSON.parse((await text('--words', 'tesseract', '--json')).text)
     expect(answer).toMatchObject({ readBy: 'tesseract 9.8.7' })
     const all = JSON.stringify(answer)
-    expect(all).toContain('stdin_stdout_-l_eng_--dpi_300_tsv_true')
+    expect(all).toContain('stdin_stdout_-l_eng_--dpi_300_--psm_1_tsv_true')
     expect(all).toContain('0.415')
     expect((await text('--words', 'tesseract:deu+eng')).text).toContain('-l_deu+eng_')
   })

@@ -1,4 +1,5 @@
 import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts'
+import { type Turn, upright } from '../cite/turn.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { DrawnPage } from '../picture.ts'
 import { checkWords, readerError } from './checked-words.ts'
@@ -7,18 +8,22 @@ import type { DrawOptions, OpenOptions } from './index.ts'
 import { type Gray, hasInk, marksFit } from './marks.ts'
 import type { PageToRead, ReadWord, ReadWords } from './page-reader.ts'
 import type { TextOfPage } from './text.ts'
+import { turnGray, turnOf } from './turned-words.ts'
 import { wordLines } from './word-lines.ts'
 
 /** Programs that read text are made for pictures of this size. */
 const usual = 300
 /** Pixels of a large page, such as a map. */
 const mostPixels = 24e6
+/** The second size to try, a little less than half because sizes are rounded. */
+const smaller = 0.49
 /** A function that never answers must not stop a program forever. A model can need minutes. */
 const mostSeconds = 600
 /** The most that a word counts when the picture shows other points in it. */
 const doubtful = 0.5
 
 type TextOptions = Omit<DrawOptions, 'background'>
+type Drawn = Pick<DrawnPage, 'dataset' | 'notes'>
 interface Paper {
   readonly pages: readonly {
     readonly width: number
@@ -26,14 +31,17 @@ interface Paper {
     readonly rotation: number
   }[]
   text(page: number, options?: TextOptions): Promise<TextOfPage>
-  draw(page: number, options?: DrawOptions): Promise<Pick<DrawnPage, 'dataset'>>
+  draw(page: number, options?: DrawOptions): Promise<Drawn>
 }
 
 interface Read {
   readonly by: string
+  /** On the picture after it was turned. */
   readonly words: readonly ReadWord[]
-  /** Width of the picture that the words count in. */
+  readonly turn: Turn
+  /** Size of the picture before that. */
   readonly width: number
+  readonly height: number
   readonly notes: readonly string[]
 }
 
@@ -81,7 +89,7 @@ export function withWords<P extends Paper>(
 }
 
 function textOf(
-  { by, words, width: across, notes: more }: Read,
+  { by, words, turn, width: across, height: down, notes: more }: Read,
   { width, height, rotation }: Paper['pages'][number],
   { width: w, height: h, scale = 1, region }: TextOptions,
   { width: wide, height: high }: TextOfPage,
@@ -91,6 +99,8 @@ function textOf(
   const { lines, confidence } = wordLines(
     words,
     full / across,
+    turn,
+    { width: full, height: (down * full) / across },
     region ?? { x: 0, y: 0, width: wide, height: high },
     rotation % 180 !== 0,
     (note) => notes.set(note, (notes.get(note) ?? 0) + 1),
@@ -122,10 +132,10 @@ async function readPage(
   if (!points) return
   const inches = (points.width * points.height) / 72 ** 2
   const dpi = Math.min(usual, Math.sqrt(mostPixels / inches))
-  const width = Math.max(1, Math.floor((points.width * dpi) / 72))
-  const gray = await grayOf(await paper.draw(page, { width, ...(signal && { signal }) }), signal)
+  const drawn = await drawFor(paper, page, (points.width * dpi) / 72, signal)
+  const gray = await grayOf(drawn, signal)
   if (!hasInk(gray, { x: 0, y: 0, width: gray.width, height: gray.height })) return
-  const { height } = gray
+  const { width, height } = gray
   const bytes = await grayPng(gray)
   const picture = { bytes, width, height, page, dpi: (width * 72) / points.width }
   const answer = await ask(words, picture, signal)
@@ -136,20 +146,55 @@ async function readPage(
       page,
       `gave ${lost} of ${answer.words.length} words for PAGE at places where the picture is empty. Give the boxes in pixels of the picture, ${width} x ${height}.`,
     )
+  const turn = turnOf(seen)
+  const straight = turnGray(gray, turn)
   return {
     by: answer.by,
-    words: seen.map((word) =>
-      marksFit(gray, word)
-        ? word
-        : { ...word, confidence: Math.min(doubtful, word.confidence ?? doubtful) },
-    ),
+    words: seen.map((word) => {
+      const flat = { ...word, ...upright(word, gray, turn) }
+      if (marksFit(straight, flat)) return flat
+      return { ...flat, confidence: Math.min(doubtful, word.confidence ?? doubtful) }
+    }),
+    turn,
     width,
-    notes: lost
-      ? [
-          `${lost} words of ${answer.by} are left out, because the picture is empty at their places.`,
-        ]
-      : [],
+    height,
+    notes: [
+      ...(lost
+        ? [
+            `${lost} words of ${answer.by} are left out, because the picture is empty at their places.`,
+          ]
+        : []),
+      ...(skipped(drawn)
+        ? ['A picture on this page could not be drawn, so its words are missing here.']
+        : []),
+    ],
   }
+}
+
+const skipped = ({ notes }: Drawn) => notes.some(({ kind }) => kind.startsWith('Picture skipped'))
+
+/** The page for a reader. A scan in color with 600 dpi can only be drawn at a quarter of its size. */
+async function drawFor(
+  paper: Paper,
+  page: number,
+  width: number,
+  signal: AbortSignal | undefined,
+): Promise<Drawn> {
+  const draw = (part: number) =>
+    paper.draw(page, {
+      width: Math.max(1, Math.floor(width * part)),
+      ...(signal && { signal }),
+    })
+  let first: Drawn | undefined
+  try {
+    first = await draw(1)
+    if (!skipped(first)) return first
+  } catch (error) {
+    throwIfAborted(signal)
+    if (!(error instanceof ImageError)) throw error
+  }
+  const second = draw(smaller)
+  return first ? second.then((half) => (skipped(half) ? first : half)) : second
 }
 
 async function ask(
@@ -200,10 +245,7 @@ function messageOf(error: unknown) {
 }
 
 /** A page in shades of gray. Text needs no color, and one byte for each pixel is a third of the memory. */
-async function grayOf(
-  { dataset }: Pick<DrawnPage, 'dataset'>,
-  signal: AbortSignal | undefined,
-): Promise<Gray> {
+async function grayOf({ dataset }: Drawn, signal: AbortSignal | undefined): Promise<Gray> {
   const [width = 1, height = 1] = dataset.descriptor.axes.map(({ length }) => length)
   const data = new Uint8Array(width * height)
   const bands = dataset.readPlane({

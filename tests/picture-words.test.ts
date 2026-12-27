@@ -1,16 +1,21 @@
+import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { findChanges } from '../src/changes/index.ts'
 import { cite, openCitation } from '../src/cite/index.ts'
+import { turnedBack } from '../src/cite/turn.ts'
 import { runCommand } from '../src/command/index.ts'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages, type PageToRead, type ReadWords } from '../src/pdf-pages/index.ts'
 import { sheet } from './helpers/cite.ts'
+import { streamObject } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 import { readerOf, scanOf } from './helpers/scan.ts'
 
-const fans = (high: string) =>
+const fans = (high: string, more = '') =>
   sheet(
     [
+      [more, 20, 20],
       ['Fan', 20, 100],
       ['Power', 120, 100],
       ['Low', 20, 80],
@@ -28,6 +33,22 @@ let scan: Uint8Array
 beforeAll(async () => {
   scan = await scanOf(typed)
 })
+
+/** A page of 600 points with one gray picture on all of it. */
+const pictureFile = (side: number, data: Uint8Array, more = '') =>
+  pageFile(
+    `q 600 0 0 600 0 0 cm /X Do Q ${more}`,
+    '/XObject<</X 5 0 R>>',
+    [
+      streamObject(
+        `/Type/XObject/Subtype/Image/Width ${side}/Height ${side}/BitsPerComponent 8/ColorSpace/DeviceGray/Filter/FlateDecode`,
+        Buffer.from(data).toString('latin1'),
+      ),
+    ],
+    '',
+    '',
+    '600 600',
+  )
 
 const textOf = async (file: Uint8Array, words: ReadWords, more = {}) => {
   const paper = await openPdfPages(file, { words, ...more })
@@ -105,6 +126,51 @@ describe('words of a page that stores none', () => {
     const { channels } = await sharp(pictures[0]?.bytes).stats()
     expect(channels[0]?.mean).toBeGreaterThan(240)
     expect(channels[0]?.min).toBeLessThan(40)
+  })
+
+  it.each([90, 180, 270] as const)(
+    'keep their rows when the page is turned by %i',
+    async (turn) => {
+      const long = fans('23.4', 'Two fans were measured again in May')
+      const turned = await scanOf(long, '', turn)
+      const { width, height } =
+        turn === 180 ? { width: 833, height: 542 } : { width: 542, height: 833 }
+      const words: ReadWords = async (page) => {
+        const { by, words } = await readerOf(long)({ ...page, width: 833 })
+        return {
+          by,
+          words: words.map((word) => ({
+            ...word,
+            ...turnedBack(word, { width, height }, turn === 90 ? 270 : turn === 270 ? 90 : 180),
+          })),
+        }
+      }
+      const { found, citations, reason } = await cite(turned, { find: '23.4', words })
+      expect([found, reason]).toEqual(['yes', expect.stringContaining('in the row "High"')])
+      const parts = citations[0]?.regions.map(({ role, text }) => `${role} ${text}`)
+      expect(parts).toEqual(expect.arrayContaining(['place 23.4', 'label High', 'heading Power']))
+    },
+  )
+
+  it('are read at half the size when a large scan cannot be drawn larger', async () => {
+    const side = 5000
+    const gray = new Uint8Array(side * side).fill(255)
+    gray.fill(0, side * 1000, side * 1100)
+    const seen: number[] = []
+    const { notes } = await textOf(pictureFile(side, deflateSync(gray, { level: 1 })), (page) => {
+      seen.push(page.width, page.dpi)
+      return { by: 'reader 1.0', words: [{ text: 'line', x: 100, y: 240, width: 50, height: 30 }] }
+    })
+    expect(seen).toEqual([1225, expect.closeTo(147, 0)])
+    expect(notes).toHaveLength(1)
+  })
+
+  it('come with a note when a picture on the page could not be drawn', async () => {
+    const damaged = pictureFile(10, Buffer.from('no data'), '0 0 20 20 re f')
+    const { notes } = await textOf(damaged, () => ({ by: 'reader 1.0', words: [] }))
+    expect(notes).toContain(
+      'A picture on this page could not be drawn, so its words are missing here.',
+    )
   })
 
   it('are not asked for where words are stored or the page is blank', async () => {

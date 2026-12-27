@@ -10,7 +10,8 @@ const run = promisify(execFile)
 /** Tesseract gets the picture on its input. Its table has one row for each word. */
 export async function tesseract({ bytes, dpi, signal }: PageToRead) {
   const { stdout: version } = await run('tesseract', ['--version'])
-  const args = ['stdin', 'stdout', '--dpi', `${Math.round(dpi)}`, 'tsv']
+  // Mode 1 also finds out whether the page stands sideways or upside down.
+  const args = ['stdin', 'stdout', '--dpi', `${Math.round(dpi)}`, '--psm', '1', 'tsv']
   const reading = run('tesseract', args, { signal, maxBuffer: 2 ** 26 })
   reading.child.stdin?.end(bytes)
   const rows = (await reading).stdout.split('\n').map((row) => row.split('\t'))

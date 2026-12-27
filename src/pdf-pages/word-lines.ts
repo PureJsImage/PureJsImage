@@ -1,3 +1,4 @@
+import { type Turn, turnedBack } from '../cite/turn.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import type { ReadWord } from './page-reader.ts'
 import { type Letter, lines } from './words.ts'
@@ -82,10 +83,15 @@ function tiltOf(words: readonly Sized[]) {
   return angles.length < 8 ? 0 : Math.atan(middle(angles) ?? 0)
 }
 
-/** Put words from a picture into lines, in the same way as the stored words of a page. */
+/**
+ * Put words from a picture into lines, in the same way as the stored words of a page. `turn` made the
+ * words upright, and `page` is the size of the page before that.
+ */
 export function wordLines(
   words: readonly ReadWord[],
   scale: number,
+  turn: Turn,
+  page: Pick<Area, 'width' | 'height'>,
   region: Area,
   rotated: boolean,
   warn: (message: string) => void,
@@ -93,30 +99,47 @@ export function wordLines(
   const all = words.flatMap(split).map(sized)
   const size = middle(all.flatMap((word) => word.size ?? [])) ?? middle(all.map((w) => w.height))
   const tilt = tiltOf(all)
-  const [dx, dy] = [Math.cos(tilt), Math.sin(tilt)]
+  const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)]
+  // The way of the lines on the page.
+  const [dx, dy] =
+    turn === 90
+      ? [sin, -cos]
+      : turn === 180
+        ? [-cos, -sin]
+        : turn === 270
+          ? [-sin, cos]
+          : [cos, sin]
   const letters: Letter[] = []
   for (const word of all) {
     const { text, x, y, width, height, bottom, tall, confidence, size: own = size ?? height } = word
     // A dash has a flat box. Its middle says where the line is.
     const flat = height / tall > 1.6 * own || height / tall < own / 1.6
     const line = flat ? y + height / 2 + (bottom + tall / 2) * own : y + height + bottom * own
-    const [cx, high] = [x + width / 2, own * scale]
-    const left = x * scale
-    const right = (x + width) * scale
-    const [u, v] = [cx * scale, line * scale]
+    const high = own * scale
+    const across = width * scale
+    const base = line * scale
+    const top = Math.min(y * scale, base - 0.8 * high)
+    const bottomEdge = Math.max((y + height) * scale, base + 0.2 * high)
+    const area = { x: x * scale, y: top, width: across, height: bottomEdge - top }
+    const seen = turnedBack(area, page, turn)
+    const { x: u, y: v } = turnedBack(
+      { x: (x + width / 2) * scale, y: base, width: 0, height: 0 },
+      page,
+      turn,
+    )
     const box = {
-      left: Math.max(region.x, left),
-      right: Math.min(region.x + region.width, right),
-      top: Math.max(region.y, Math.min(y * scale, v - 0.8 * high)),
-      bottom: Math.min(region.y + region.height, Math.max((y + height) * scale, v + 0.2 * high)),
+      left: Math.max(region.x, seen.x),
+      right: Math.min(region.x + region.width, seen.x + seen.width),
+      top: Math.max(region.y, seen.y),
+      bottom: Math.min(region.y + region.height, seen.y + seen.height),
     }
     if (box.right <= box.left || box.bottom <= box.top) continue
-    const start = u * dx + v * dy - (right - left) / 2
+    const start = u * dx + v * dy - across / 2
     const place = {
       dx,
       dy,
       start,
-      end: start + right - left,
+      end: start + across,
       base: v * dx - u * dy,
       size: high,
       raised: false,

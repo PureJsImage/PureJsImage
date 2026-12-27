@@ -102,7 +102,9 @@ export async function wordReader(choice: string): Promise<ReadWords> {
   const path = await pathOf()
   const [version = name] = (await run(path, ['--version'])).split('\n')
   return async ({ bytes, dpi, signal }: PageToRead) => {
-    const args = ['stdin', 'stdout', '-l', languages, '--dpi', `${Math.round(dpi)}`, 'tsv']
+    // Mode 1 finds out whether the page stands sideways or upside down. It works without the data for that.
+    const size = `${Math.round(dpi)}`
+    const args = ['stdin', 'stdout', '-l', languages, '--dpi', size, '--psm', '1', 'tsv']
     return { by: version.trim(), words: wordsOfTable(await run(path, args, bytes, signal)) }
   }
 }

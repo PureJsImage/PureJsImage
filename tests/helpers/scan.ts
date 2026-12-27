@@ -8,15 +8,20 @@ import { pageFile } from './pdf-page.ts'
 
 /**
  * The first page of a file as a scan: one gray picture without words. `hidden` are operators for
- * the invisible words that some programs add.
+ * the invisible words that some programs add. `turn` is how the sheet lies in the scanner, clockwise.
  */
-export async function scanOf(file: Uint8Array, hidden = '') {
+export async function scanOf(file: Uint8Array, hidden = '', turn: 0 | 90 | 180 | 270 = 0) {
   const paper = await openPdfPages(file)
-  const [size = { width: 1, height: 1 }] = paper.pages
-  const width = Math.round((size.width * 150) / 72)
+  const [flat = { width: 1, height: 1 }] = paper.pages
+  const size = turn % 180 ? { width: flat.height, height: flat.width } : flat
+  const width = Math.round((flat.width * 150) / 72)
   const { bytes } = await convert(await paper.draw(1, { width }), { format: 'png' })
   paper.close()
-  const { data, info } = await sharp(bytes).grayscale().raw().toBuffer({ resolveWithObject: true })
+  const { data, info } = await sharp(bytes)
+    .rotate(turn)
+    .grayscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
   return pageFile(
     `q ${size.width} 0 0 ${size.height} 0 0 cm /X Do Q ${hidden && `BT 3 Tr ${hidden} ET`}`,
     '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>>>/XObject<</X 5 0 R>>',
