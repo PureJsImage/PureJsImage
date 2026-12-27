@@ -347,7 +347,7 @@ Built: `purejsimage evidence FOLDER --job JOB.json --output RESULT` and `--check
 | A run that is killed | 65 kills at random moments in 9 runs. Every file of the result was the same as without a stop |
 | One file opened once | 82 s in place of 176 s for 5 questions about 60 filings, with the same 300 answers |
 | Wrong with `yes`, the 5 tasks of the test set that this part had to answer | 0 of 106 |
-| Wrong with `yes`, 9 tasks of the test set | 3 of 175. A slanted line through a number is not seen as crossed out |
+| Wrong with `yes`, 9 tasks of the test set | 0 of 172. It was 3 of 175 before slanted lines through a number were seen |
 | Wrong with `yes`, 200 public filings with 10 questions | 3 of 66, all of them words. No number with a unit was `yes` there |
 | `--check` of these 200 filings | All 384 citations open with the same answer |
 

@@ -5,6 +5,7 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { mostNames } from './check.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { words } from './cite.ts'
+import { strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
 import { clear, Near, scoresOf, termsOf, wantedTerms } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
@@ -333,11 +334,6 @@ export function judge(
       found: 'unclear',
       reason: `${value} Something is drawn there, so look at the picture.`,
     }
-  if (place.struck)
-    return {
-      found: 'unclear',
-      reason: `${value} A line runs through it, so it can be crossed out.`,
-    }
   if (named.row?.level === 2 && isBesideRow(named, row))
     return {
       found: 'unclear',
@@ -400,7 +396,8 @@ export async function citationOf(
     platform,
   )
   const { words } = await paper.text(page)
-  const read = place.match && printed(place.match.text, place.match, words, cited.regions)
+  const read =
+    !strikeNote(own) && place.match && printed(place.match.text, place.match, words, cited.regions)
   return {
     ...cited,
     ...(read && 'value' in read ? { value: read.value } : {}),
@@ -459,7 +456,9 @@ export async function citeNamed(
     text.readBy &&
     (await import('./picture-words.ts')).doubtOfCell(text, first.regions, best.place.named.empty)
   const compared = near === undefined ? cells.length : mostCompared
+  const strike = strikeNote(first.notes)
   const rest = [
+    ...(strike ? [strike] : []),
     ...(doubt ? [doubt] : []),
     ...open(found),
     ...(cells.length > compared

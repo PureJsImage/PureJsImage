@@ -7,6 +7,7 @@ import type { CropOptions } from '../pipeline.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { modelSize } from '../view/model-sizes.ts'
 import { mostQuestion } from './check.ts'
+import { strikeNote } from './crossed.ts'
 import type { Asked } from './fits.ts'
 import { type Host, identify, type OpenedFile, openFile, readAll } from './host.ts'
 import type { SeenPart } from './image.ts'
@@ -251,9 +252,10 @@ async function citePdf(
     options.signal,
   )
   const citation = withNotes(cited, await notesOfDrawing(paper, number, [part], warnings))
+  const strike = strikeNote(cited.notes)
   return {
-    found: 'yes',
-    reason: `This is the part of page ${number} that you chose.`,
+    found: strike ? 'unclear' : 'yes',
+    reason: strike ?? `This is the part of page ${number} that you chose.`,
     picture,
     overviewTokens: pageTokens(grid, options),
     citations: [citation],

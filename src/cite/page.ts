@@ -3,7 +3,8 @@ import type { Area } from '../engine/types.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { modelSize, type SizeOptions, tokensOf } from '../view/model-sizes.ts'
 import { mostText } from './check.ts'
-import type { Paper, Word } from './paper.ts'
+import { crossing } from './crossed.ts'
+import type { Paper } from './paper.ts'
 import { wordsIn } from './picture.ts'
 import type { Turn } from './turn.ts'
 import type { Citation, CitedRegion, CitedRole } from './types.ts'
@@ -14,12 +15,6 @@ export const madeBy = `purejsimage ${measurementBuild.packageVersion}`
 export interface Part extends Area {
   readonly role: CitedRole
 }
-
-/** The words of a part as one text. Stored lines are joined with a space, as in a table cell. */
-const textIn = (words: readonly Word[], part: Area) =>
-  wordsIn(words, part)
-    .map(({ text }) => text)
-    .join(' ')
 
 /** Whole pixels around a rectangle, inside the page. */
 export function outward(
@@ -85,11 +80,16 @@ export async function citePage(
   const size = await paper.grid(page)
   const { words } = await paper.text(page)
   const boxes = parts.map((part) => outward(part, size))
+  const drawing = words.length ? await paper.colors(page) : undefined
   const pixels = await paper.pixels(page, boxes, platform)
+  let strike: string | undefined
   let long = false
   const regions = parts.map(({ role }, i): CitedRegion => {
     const box = boxes[i] ?? { x: 0, y: 0, width: 1, height: 1 }
-    const all = textIn(words, box)
+    const inside = wordsIn(words, box)
+    if (role === 'place' && inside.length)
+      strike ??= crossing(drawing, inside, turn, paper.rules.get(`${page} 0`))
+    const all = inside.map(({ text }) => text).join(' ')
     const text = all.slice(0, mostText)
     if (text.length < all.length) long = true
     const check = pixels[i]?.check
@@ -107,6 +107,7 @@ export async function citePage(
     ...(turn ? { turn } : {}),
     notes: [
       ...notes,
+      ...(strike ? [strike] : []),
       ...(long ? [`Only the first ${mostText} letters of the words of a part are kept.`] : []),
       ...(pixels[0]?.empty && regions[0]?.text
         ? ['Nothing is to be seen at this place. Its words are stored in the file but do not show.']

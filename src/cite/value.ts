@@ -1,5 +1,6 @@
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
+import { strikeNote } from './crossed.ts'
 import { clear, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
 import {
   hasNotes,
@@ -240,7 +241,7 @@ export async function citeValue(
       platform,
     )
     const { words } = await paper.text(number)
-    const read = printed(find, match, words, cited.regions)
+    const read = !strikeNote(said) && printed(find, match, words, cited.regions)
     citations.push({
       ...cited,
       ...(read && 'value' in read ? { value: read.value } : {}),
@@ -255,13 +256,14 @@ export async function citeValue(
   const text = await paper.text(best.page)
   const word = text.words[best.match.words[0] ?? -1]
   const mark = word && marks.get(word)
+  const strike = strikeNote(first.notes)
   const doubt = mark
     ? `It ${mark}. Look at the picture.`
     : text.readBy && (await import('./picture-words.ts')).doubtOf(text, best.match.words, near)
   const judged = judge({ find, near }, found, best, grids)
   return {
-    ...(doubt && judged.found === 'yes'
-      ? { found: 'unclear', reason: `${judged.reason} ${doubt}` }
+    ...(strike || (doubt && judged.found === 'yes')
+      ? { found: 'unclear', reason: `${judged.reason} ${strike ?? doubt}` }
       : judged),
     picture,
     overviewTokens,

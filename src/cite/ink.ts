@@ -1,6 +1,5 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, median, middleX, middleY, rightOf } from './boxes.ts'
-import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
 import type { Plane } from './rules.ts'
 import type { Look } from './table.ts'
@@ -16,22 +15,6 @@ function inksIn({ width, height, data }: Plane, box: Box) {
     rows.push(data.subarray(y * width + left, y * width + right))
   const paper = median(rows.flatMap((row) => [...row])) ?? 255
   return rows.map((row) => Array.from(row, (value) => Math.abs(value - paper)))
-}
-
-/** Whether a line runs through the middle of all words, from the first letter to the last one. */
-export function isStruck(plane: Plane, words: readonly Placed[]) {
-  const letters = words.filter(({ text }) => /[\p{L}\d]/u.test(text))
-  return (
-    letters.length > 0 &&
-    letters.every(({ x, y, width, height }) => {
-      const rows = inksIn(plane, { left: x, right: x + width, top: y, bottom: y + height })
-      const middle = rows.slice(Math.floor(0.3 * rows.length), Math.ceil(0.75 * rows.length))
-      return (
-        width >= height &&
-        middle.some((row) => row.filter((ink) => ink >= step).length >= 0.97 * row.length)
-      )
-    })
-  )
 }
 
 /** Whether something is drawn in a cell without words, such as a check mark. */

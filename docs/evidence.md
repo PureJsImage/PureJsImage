@@ -94,7 +94,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 `yes` can still be wrong. Look at some of the pictures before you use the table.
 
-- A pen line through a number is seen only when it is level. A crossed-out number with a slanted line can be `yes`.
+- A faint pen line through a number can be missed. A line that is easy to see makes the answer `unclear`.
 - A table that goes on on the next page without its headings: the rows there are not read. A line says how many.
 - A limit in a footnote or for a class of rows cannot be asked for each row.
 
@@ -102,7 +102,7 @@ We counted wrong answers with `yes`:
 
 | Files | `yes` | Wrong |
 | --- | --- | --- |
-| 9 sets of made reports with known numbers | 175 | 3. All were crossed out by a slanted line |
+| 9 sets of made reports with known numbers | 172 | 0 |
 | 200 real reports, 10 questions about words and numbers | 66, all of them words | 3. Two took other words, and one had words too many |
 
 Real reports have many names for the same thing. In these 200, only 58 had a `yes`, and most answers were `no`. Try the

@@ -13,6 +13,7 @@ import {
 import { bottomOf, middleX, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, linesOf, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
+import { strikeNote } from './crossed.ts'
 import { type Placed, placed } from './direction.ts'
 import { clear } from './find.ts'
 import type { Asked } from './fits.ts'
@@ -408,7 +409,9 @@ export async function citeRows(
         sameLine(other.place.named.cell, named.cell) &&
         besideHeads(other.place.named, named),
     )
+    const strike = strikeNote(cited.notes)
     const doubts = [
+      ...(strike ? [strike] : []),
       ...(others.length
         ? [
             `Several columns fit in this row: ${[row, ...others].map(({ place }) => quoted(textOf(place.named.table.headings))).join(', ')}. Set "heading" to all names over the right one.`,

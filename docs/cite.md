@@ -80,7 +80,7 @@ and the one below it.
 - One name is enough when the table has no other.
 - Two cells that fit are `unclear`. Add `near` or `page`.
 - `no` says which name is there, and lists the others.
-- An empty cell, a dash, a crossed-out value and a cell over several rows are named as such.
+- Empty cells, dashes and shared cells are named. A visible line through a word can make any PDF citation `unclear`.
 
 ## The row and the headings are experimental
 

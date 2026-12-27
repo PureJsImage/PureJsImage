@@ -3,7 +3,7 @@ import { type Context, Surroundings } from './context.ts'
 import { rowsBeside } from './crossings.ts'
 import { type Placed, placed } from './direction.ts'
 import { type Asked, closestOf, type Read } from './fits.ts'
-import { isDrawn, isStruck } from './ink.ts'
+import { isDrawn } from './ink.ts'
 import { type Match, Search } from './match.ts'
 import { Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
@@ -39,8 +39,6 @@ export interface NamedPlace {
   readonly words: readonly Placed[]
   /** The names of all rows that the cell goes over, when these are several. */
   readonly rows: readonly string[]
-  /** A line runs through its words. */
-  readonly struck: boolean
   /** It has no words, and something is drawn in it. */
   readonly drawn: boolean
   readonly notes: readonly string[]
@@ -123,7 +121,6 @@ export class NamedPage {
     const context = await this.#around.of(own.length ? own : [mark], table)
     const seen = {
       rows: empty ? [] : rowsBeside(tables.look, named),
-      struck: !empty && isStruck(tables.look.plane, cell.words),
       drawn: empty && isDrawn(tables.look, cell),
     }
     // The question agrees with both names, so most doubts about them say nothing more. These two can

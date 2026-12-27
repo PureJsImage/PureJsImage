@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
 - [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
   only JavaScript. The PDF and TIFF examples name the extra APIs to provide.
 - A [Dynamic Worker example](docs/isolates.md) gives an agent one file with the network off. A local benchmark

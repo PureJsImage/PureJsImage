@@ -41,7 +41,7 @@ function notesOfFit(
 export function notesOfNames(
   asked: Asked,
   { cell, table, row, heading, empty }: Read,
-  { rows, struck, drawn }: Pick<NamedPlace, 'rows' | 'struck' | 'drawn'>,
+  { rows, drawn }: Pick<NamedPlace, 'rows' | 'drawn'>,
 ): readonly string[] {
   return [
     ...(empty
@@ -55,7 +55,6 @@ export function notesOfNames(
         : cell.text.length > longText
           ? ['This cell has a longer text, and a value can be any part of it.']
           : []),
-    ...(struck ? ['A line runs through these words, so they can be crossed out.'] : []),
     ...(rows.length > 1 ? [`This cell goes over ${rows.length} rows: ${listed(rows)}.`] : []),
     // The names of all these rows are said already.
     ...notesOfFit(

@@ -259,18 +259,20 @@ it('gives a line for each object of measured data', async () => {
 })
 
 describe('each row', () => {
-  const fans = page(
-    [
-      ['Fan', 'Site', 'Power (W)', 'Limit (W)'],
-      ['F-1', 'North', '41.5', '45.0'],
-      ['F-2', 'South', '46.1', '45.0'],
-      ['F-3', 'East', '', '50.0'],
-      ['F-4', 'West', '40.0', '45.0'],
-    ],
-    [['Table 1. Fans at full speed', 72, 712]],
-    // A line through the last number.
-    line(276, 609, 300, 609),
-  )
+  // The last number has a line through it.
+  const crossed = (stroke: string) =>
+    page(
+      [
+        ['Fan', 'Site', 'Power (W)', 'Limit (W)'],
+        ['F-1', 'North', '41.5', '45.0'],
+        ['F-2', 'South', '46.1', '45.0'],
+        ['F-3', 'East', '', '50.0'],
+        ['F-4', 'West', '40.0', '45.0'],
+      ],
+      [['Table 1. Fans at full speed', 72, 712]],
+      stroke,
+    )
+  const fans = crossed(line(276, 609, 300, 609))
 
   it('has a line for each name below a heading, and compares within a row', async () => {
     const answers = await ask(fans, {
@@ -289,6 +291,14 @@ describe('each row', () => {
       row: ['F-1', 'North'],
       heading: ['Power'],
     })
+  })
+
+  it('says once that a slanted line runs through a number', async () => {
+    const { lines } = await ask(crossed(line(274, 604, 302, 616)), {
+      power: { each: 'Fan', heading: 'Power (W)', unit: 'W' },
+    })
+    expect(lines.map(({ state }) => state)).toEqual(['yes', 'yes', 'look', 'unclear'])
+    expect(lines[3]?.notes.join(' ').match(/A line runs through it/gu)).toHaveLength(1)
   })
 
   it('says when no heading names the rows', async () => {

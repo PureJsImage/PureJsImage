@@ -53,16 +53,19 @@ export interface Grid {
 /** A whole page in built-in letters. */
 export interface WholePage {
   readonly rgb: Rgb | Packed
+  /** Single StrikeOut annotations. The reader combines repeated ones into one large box. */
+  readonly strikes: readonly CropOptions[]
   /** Pixels of this drawing for each pixel of the grid. */
   readonly scale: number
   /** What the drawing warns about. */
   readonly notes: readonly string[]
 }
 
-/** The pixels of a whole page that is not packed. */
-export interface Colors extends Pick<WholePage, 'scale'> {
+/** A whole page that is not packed. */
+export interface Colors extends WholePage {
   readonly rgb: Rgb
 }
+const isPlain = (whole: WholePage): whole is Colors => !('runs' in whole.rgb)
 
 /** A page is drawn in at most this width. A scan is made smaller for it. */
 const mostWhole = 1400
@@ -124,7 +127,7 @@ export class Paper {
   readonly #packed = new Set<number>()
   #packedLeft: number
   /** The colors of the packed page that was read last. Citations come page by page. */
-  #colors: { readonly page: number; readonly rgb: Rgb } | undefined
+  #colors: { readonly page: number; readonly whole: Colors } | undefined
   /** Lines that were found on whole pages, for each direction of the words. */
   readonly rules = new Map<string, Rules>()
   /** Checks of parts that were drawn before a citation asks for them. */
@@ -306,10 +309,10 @@ export class Paper {
   /** The colors of the whole page. */
   async colors(page: number): Promise<Colors | undefined> {
     const whole = await this.whole(page)
-    if (!whole) return
-    const rgb = this.#colors?.page === page ? this.#colors.rgb : colorsOf(whole.rgb)
-    if (this.#packed.has(page)) this.#colors = { page, rgb }
-    return { rgb, scale: whole.scale }
+    if (!whole || isPlain(whole)) return whole
+    if (this.#colors?.page !== page)
+      this.#colors = { page, whole: { ...whole, rgb: colorsOf(whole.rgb) } }
+    return this.#colors.whole
   }
 
   #pack(page: number, whole: WholePage | undefined) {
@@ -346,6 +349,7 @@ export class Paper {
     }
     return {
       rgb: { data, width, height },
+      strikes: parts.flatMap(({ strike }) => strike ?? []),
       notes: parts.flatMap(({ notes }) => notes),
       scale: width / full,
     }
@@ -361,13 +365,19 @@ export class Paper {
     from: number,
     to: number,
     halves: number,
-  ): Promise<readonly { data: Uint8Array; notes: readonly string[] }[] | undefined> {
+  ): Promise<
+    | readonly { data: Uint8Array; notes: readonly string[]; strike: CropOptions | undefined }[]
+    | undefined
+  > {
     const region = { x: 0, y: from, width, height: to - from }
     if (!region.height) return []
     try {
       const drawn = await this.draw(page, width, region, true)
       const { data } = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
-      return [{ data, notes: textsOf(drawn) }]
+      const strike = drawn.notes.find(
+        ({ kind, count }) => count === 1 && kind.startsWith('StrikeOut drawn from corners'),
+      )?.box
+      return [{ data, notes: textsOf(drawn), strike }]
     } catch (error) {
       throwIfAborted(this.#signal)
       if (!isGone(error)) throw error

@@ -187,7 +187,7 @@ async function lineOf(
     return {
       ...facts,
       state: 'unclear',
-      notes: [reason, ...first.notes.filter((one) => !isAboutPicture(one))],
+      notes: [reason, ...first.notes.filter((one) => !isAboutPicture(one) && !reason.includes(one))],
       citations,
     }
   const { note, citation, ...number } = await numberOf(opened, first, unit)
