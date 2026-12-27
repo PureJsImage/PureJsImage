@@ -559,16 +559,17 @@ function bothColumns(
   own: Column,
   columns: readonly Column[],
   letters: number,
+  edges: (column: Column) => ReturnType<typeof edgeOf>,
   isFree: (column: Column) => boolean,
 ): { readonly columns: Column[]; readonly sure: boolean } | undefined {
-  const edge = edgeOf(own, letters)
+  const edge = edges(own)
   if (!edge || edge.off(cell) < 0.6 * letters || saysNothing(cell.text)) return
   const at = columns.indexOf(own)
   const middle = middleX(cell)
   const isLeft = middle > middleOf(edge.span)
   const other = columns[isLeft ? at + 1 : at - 1]
   if (!other || !isFree(other)) return
-  const beside = edgeOf(other, letters)?.span ?? other.span
+  const beside = edges(other)?.span ?? other.span
   const [first, last] = isLeft ? [edge.span, beside] : [beside, edge.span]
   const isMiddle = Math.abs(middle - (first.from + last.to) / 2) < 0.35 * letters
   const isBetween = middle > first.to - 0.6 * letters && middle < last.from + 0.6 * letters
@@ -642,13 +643,18 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
     }),
   )
   const between = new Set<Item>()
+  const edgesOf = new Map<Column, ReturnType<typeof edgeOf>>()
+  const edges = (column: Column) => {
+    if (!edgesOf.has(column)) edgesOf.set(column, edgeOf(column, look.letters))
+    return edgesOf.get(column)
+  }
   for (const line of lines)
     for (const item of line.items) {
       const own = columnOf.get(item)
       if ((item.box && !striped) || !own) continue
       const isFree = (column: Column) =>
         !line.items.some((other) => wide.get(other)?.includes(column))
-      const both = bothColumns(item, own, columns, look.letters, isFree)
+      const both = bothColumns(item, own, columns, look.letters, edges, isFree)
       if (!both) continue
       wide.set(item, both.columns)
       if (!both.sure) between.add(item)

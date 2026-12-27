@@ -397,6 +397,19 @@ it('says what `cite` says about words that are covered or have the color of the 
   ])
 })
 
+it('reads a page that is drawn in strips like the whole page', async () => {
+  const { words, lines } = powerTable()
+  const text = words.map(([one, x, y]) => `/F 10 Tf 1 0 0 1 ${x} ${y} Tm (${one}) Tj`).join(' ')
+  const page = `0.9 g 40 660 430 40 re f 0 g 0 G ${lines} BT ${text} ET`
+  const whole = await readTables(sheet([], page))
+  expect(valuesOf(only(whole)).every(({ sure }) => sure)).toBe(true)
+  // The gray box behind the headings has a seam in each of these places.
+  const strips = [0, 157, 238.5, 361, 612].flatMap((right, i, all) =>
+    i ? [`q ${all[i - 1]} 0 ${right - (all[i - 1] ?? 0)} 792 re W n ${page} Q`] : [],
+  )
+  expect(await readTables(sheet([], strips.join(' ')))).toEqual(whole)
+})
+
 describe('the decimal mark', () => {
   const report = (...numbers: readonly string[]) => {
     const rows = numbers.map((text, i) => [`Pump ${'ABCDE'[i]}`, 'Water', text])
