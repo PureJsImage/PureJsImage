@@ -1,5 +1,6 @@
 import { limitExceeded } from '../errors.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
+import { linesOf, nameIn } from './cells.ts'
 import { mostNames, mostQuestion } from './check.ts'
 import { placed } from './direction.ts'
 import { termsOf } from './find.ts'
@@ -136,6 +137,36 @@ export function pagesFor(searches: readonly Search[]) {
   }
 }
 
+/** The first column of names is outside PageTable.columns. Check the heading beside it. */
+export function overNames(table: PageTable, words: readonly Word[]) {
+  const { region, columns, rows } = table
+  const first = rows[0]
+  const next = columns[0]
+  if (table.kind !== 'table' || !first?.row.length || !next?.length) return
+  const top = Math.min(...first.values.map(({ region }) => region.y))
+  const above = words.filter(
+    (w) =>
+      middleX(w) >= region.x &&
+      middleX(w) <= rightOf(region) &&
+      middleY(w) >= region.y &&
+      bottomOf(w) <= top + 1,
+  )
+  for (const { cells } of linesOf(placed(above, table.size), [])) {
+    const [name, heading] = cells
+    if (!name || !heading || name.value) continue
+    const beside = nameIn(heading)
+    if (next.some((part) => part === beside || part.startsWith(`${beside} `))) return nameIn(name)
+  }
+}
+
+interface Hint extends Count {
+  side: 'title' | 'each'
+  name: string
+  columns: PageTable['columns']
+  file: string
+  page: number
+}
+
 type Search = ReturnType<typeof searchFor>
 type Side = 'row' | 'heading'
 type Path = readonly string[]
@@ -184,7 +215,7 @@ interface Group extends Count {
   numbered: boolean
   spellings: Map<string, Count & { name: string }>
   pairs: Map<string, Pair>
-  best?: { pair: Pair; score: number }
+  best?: { pair: Pair; score: number } | undefined
   ranges: Map<string, { unit: string; min?: number; max?: number }>
   doubts: number
 }
@@ -198,7 +229,7 @@ const countFile = (count: Count, id: number) => {
 /** Count a file once, even if a name occurs on many pages. Keep only one cell per crossing. */
 export class Groups {
   readonly searches: readonly Search[]
-  readonly groups: Map<string, Group>[]
+  readonly groups: Map<string, Group | Hint>[]
   readonly matched: number[]
   omitted = 0
   #left = 50_000
@@ -213,7 +244,48 @@ export class Groups {
         'Too many distinct table names, crossings or units. Ask for a longer phrase or read fewer files.',
       )
   }
-  add(id: number, file: string, page: number, cell: TableValue, side: Side, joins: Joins) {
+  addTable(id: number, file: string, table: PageTable, joins: Joins, each: string | undefined) {
+    const { rows, page, title, columns } = table
+    const found = new Set<number>()
+    for (const { values } of rows)
+      for (const cell of values) {
+        if (!cell.isName) this.#add(id, file, page, cell, 'row', joins, found)
+        if (!cell.isName || this.searches[0]?.phrase)
+          this.#add(id, file, page, cell, 'heading', joins, found)
+      }
+    // A title or a heading over row names can point to a table, but cannot select its cells.
+    if (!each && !title) return
+    for (const [i, search] of this.searches.entries()) {
+      const groups = this.groups[i]
+      if (!search.phrase || found.has(i) || !groups) continue
+      const byName = each && search.why(termsIn(each))
+      const name = byName ? each : title
+      if (!name || (!byName && !search.why(termsIn(name)))) continue
+      if (!valid([name]) || !columns.every(valid)) {
+        this.omitted++
+        continue
+      }
+      const side = byName ? 'each' : 'title'
+      const key = JSON.stringify([side, name, columns])
+      let hint = groups.get(key)
+      if (!hint) {
+        this.#reserve()
+        hint = { side, name, columns, file, page, files: 0, last: 0 }
+        groups.set(key, hint)
+      }
+      countFile(hint, id)
+      this.matched[i] = id
+    }
+  }
+  #add(
+    id: number,
+    file: string,
+    page: number,
+    cell: TableValue,
+    side: Side,
+    joins: Joins,
+    found: Set<number>,
+  ) {
     const row = rowName(cell.row)
     const { heading, text, sure } = cell
     const path = side === 'row' ? row : heading
@@ -230,14 +302,16 @@ export class Groups {
       const why = search.why(terms)
       const groups = this.groups[i]
       if (!why || !groups) continue
+      found.add(i)
       this.matched[i] = id
+      // Preserve the unit of a heading and the size in PM10. Numbered rows still count together.
       const key =
         side +
-        keyOf(path.map((part) => withoutUnit(part).toLowerCase())) +
-        (side === 'heading'
-          ? JSON.stringify(path.map((part) => part.slice(withoutUnit(part).length)))
-          : '') +
-        (terms.includes('pm') ? JSON.stringify(path) : '')
+        (terms.includes('pm')
+          ? JSON.stringify(path)
+          : keyOf(
+              path.map((part) => (side === 'heading' ? part : withoutUnit(part)).toLowerCase()),
+            ))
       let group = groups.get(key)
       if (!group) {
         this.#reserve()
@@ -255,6 +329,7 @@ export class Groups {
         }
         groups.set(key, group)
       }
+      if (!('pairs' in group)) continue
       const spellingKey = keyOf(path)
       let spelling = group.spellings.get(spellingKey)
       if (!spelling) {
@@ -295,19 +370,12 @@ export class Groups {
       countFile(pair, id)
       // One crossing per file. A column of units or limits can come before the reading.
       const label = other.at(-1) ?? ''
-      const score = cell.isName
-        ? -1
-        : unitColumn.test(label)
-          ? 0
-          : /\blimits?\b/iu.test(label)
-            ? 1
-            : numeric
-              ? 3
-              : 2
-      if (fresh || !group.best || score > group.best.score) {
-        if (!fresh && group.best && group.best.score >= 0) group.best.pair.chosen--
+      const score = unitColumn.test(label) ? 0 : /\blimits?\b/iu.test(label) ? 1 : numeric ? 3 : 2
+      if (fresh) group.best = undefined
+      if (!cell.isName && (!group.best || score > group.best.score)) {
+        if (group.best) group.best.pair.chosen--
         group.best = { pair, score }
-        if (!cell.isName) pair.chosen++
+        pair.chosen++
       }
       const { unit = '', number } = cell
       if (!unit && number === undefined) continue
@@ -327,7 +395,8 @@ export class Groups {
 
 const mostFirst = (a: Count, b: Count) => b.files - a.files
 /** When the file counts tie, prefer a short label to a sentence that mentions it. */
-export const rankNames = (a: Group, b: Group) => mostFirst(a, b) || a.name.length - b.name.length
+export const rankNames = (a: Group | Hint, b: Group | Hint) =>
+  Number('pairs' in b) - Number('pairs' in a) || mostFirst(a, b) || a.name.length - b.name.length
 
 function askOf({ row, heading }: Example) {
   return {
@@ -336,7 +405,28 @@ function askOf({ row, heading }: Example) {
   }
 }
 
-export function summary(group: Group, limit: number) {
+type Match = Omit<ReturnType<typeof cellSummary>, 'by'> & {
+  by: Side | Hint['side']
+  each?: string
+  title?: string
+  columns?: PageTable['columns']
+}
+
+export function summary(group: Group | Hint, limit: number): Match {
+  if ('pairs' in group) return cellSummary(group, limit)
+  const { name, side, files, file, page, columns } = group
+  return {
+    files,
+    by: side,
+    columns,
+    ...(side === 'title'
+      ? { title: name, why: 'The table title matches.' }
+      : { each: name, why: 'The heading is over the row names.' }),
+    example: { file, page, text: name, sure: false },
+  }
+}
+
+function cellSummary(group: Group, limit: number) {
   const { side, files, why, pairs, ranges, doubts } = group
   const [first, ...others] = [...pairs.values()].sort(
     (a, b) => b.chosen - a.chosen || mostFirst(a, b),

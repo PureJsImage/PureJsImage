@@ -5,7 +5,7 @@ import { checkKeys } from '../input-keys.ts'
 import { maximumFiles } from '../inspect/selected.ts'
 import { termsOf } from './find.ts'
 import { type Host, openFile, readAll } from './host.ts'
-import { Groups, joinedWords, pagesFor, rankNames, summary } from './name-groups.ts'
+import { Groups, joinedWords, overNames, pagesFor, rankNames, summary } from './name-groups.ts'
 import { Paper } from './paper.ts'
 import type { TablesOptions } from './table-types.ts'
 import { noPdf, tablesOf, usualCells } from './tables.ts'
@@ -48,11 +48,14 @@ async function read(source: Source, options: TableNameOptions, groups: Groups, i
       isSample ? spread(paper.count, 20).map((i) => i + 1) : undefined,
     )
     const tables = []
-    for (const table of answer.tables) {
-      const words = include ? (await paper.text(table.page)).words : []
-      const joins = joinedWords(words, table, groups.searches)
-      tables.push({ ...table, joins })
-      paper.forget(table.page)
+    for (const [page, found] of Map.groupBy(answer.tables, (table) => table.page)) {
+      throwIfAborted(options.signal)
+      const words = include ? (await paper.text(page)).words : []
+      for (const table of found) {
+        const joins = joinedWords(words, table, groups.searches)
+        tables.push({ ...table, joins, each: include ? overNames(table, words) : undefined })
+      }
+      paper.forget(page)
     }
     return { ...answer, tables }
   } finally {
@@ -106,7 +109,7 @@ function draftOf(results: Result[]): Job | undefined {
         .trimEnd() || 'value'
     const asks: Ask[] = []
     for (const group of groups) {
-      if (group.nameOnly) continue
+      if (group.columns || group.nameOnly) continue
       for (const { row, heading } of [group, ...(group.alternatives ?? [])])
         asks.push({ ...(row ? { row } : {}), ...(heading ? { heading } : {}) })
     }
@@ -187,13 +190,8 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
       firstNote ??= { file: source.name, note: answer.notes[0]?.slice(0, 140) ?? '' }
     }
     const id = i + 1
-    for (const { page, rows, joins } of answer.tables)
-      for (const { values } of rows)
-        for (const cell of values) {
-          if (!cell.isName) groups.add(id, source.name, page, cell, 'row', joins)
-          if (!cell.isName || cell.number !== undefined)
-            groups.add(id, source.name, page, cell, 'heading', joins)
-        }
+    for (const table of answer.tables)
+      groups.addTable(id, source.name, table, table.joins, table.each)
     for (const [j, result] of results.entries()) {
       if (groups.matched[j] === id) result.files++
       else {

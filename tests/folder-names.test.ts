@@ -363,3 +363,96 @@ it('keeps columns with distinct units apart and finds both PM headings', async (
     ['PM10', 'PM2.5'],
   ])
 })
+
+it('shows the columns of a matching title without guessing between identical tables', async () => {
+  const file = at('titles.pdf')
+  const table = drawn([30, 150, 290, 450], 700, [
+    ['Test', 'Measured', 'Limit'],
+    ['Low', '12', '13'],
+    ['High', '22', '23'],
+  ])
+  const title = 'Table 1. Output power'
+  table.words.push([title, 36, 708])
+  const other = drawn([30, 150, 290, 450], 550, [
+    ['Test', 'Measured', 'Limit'],
+    ['Low', '120', '130'],
+    ['High', '220', '230'],
+  ])
+  other.words.push(['Table 2. Voltage', 36, 558])
+  await writeFile(
+    file,
+    sheets([
+      { words: [...table.words, ...other.words], lines: [table.lines, other.lines].join(' ') },
+    ]),
+  )
+  const result = await findTableNames(file, { names: ['output power'] })
+  expect(result.results[0]).toMatchObject({
+    files: 1,
+    missing: { count: 0 },
+    groups: [{ by: 'title', title, columns: [['Measured'], ['Limit']] }],
+  })
+  expect(result.draft).toBeUndefined()
+  const text = await tablesCommand([file, '--names', 'output power'], signal)
+  expect(text).toContain('title')
+  expect(text).toContain('Measured')
+  expect(text).toContain('Limit')
+  await expect(
+    tablesCommand([file, '--names', 'output power', '--output', at('titles.json')], signal),
+  ).rejects.toThrow(/title/u)
+})
+
+it('explains how to ask for names below the first heading', async () => {
+  const file = at('first.pdf')
+  const table = drawn([30, 150, 290, 450], 700, [
+    ['Time (min)', 'Current (A)', 'Power (W)'],
+    ['0', '12', '13'],
+    ['10', '22', '23'],
+  ])
+  await writeFile(file, sheets([table]))
+  const result = await findTableNames(file, { names: ['time'] })
+  expect(result.results[0]?.groups).toMatchObject([{ by: 'each', each: 'Time (min)' }])
+  expect(result.missing.count).toBe(0)
+  expect(result.draft).toBeUndefined()
+  const text = await tablesCommand([file, '--names', 'time'], signal)
+  expect(text).toContain('row names')
+  expect(text).toContain('"each":"Time (min)"')
+  expect(text).toContain('Current (A)')
+})
+
+it('finds the first heading beside a heading printed on two lines', async () => {
+  const file = at('wrapped.pdf')
+  const table = drawn(
+    [30, 190, 330, 470],
+    700,
+    [
+      ['Frequency', 'Output', 'Input'],
+      ['', 'power', 'power'],
+      ['100', '42', '51'],
+      ['200', '17', '31'],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ],
+  )
+  await writeFile(file, sheets([table]))
+  const answer = await findTableNames(file, { names: ['frequency'] })
+  expect(answer.results[0]?.groups).toMatchObject([
+    { by: 'each', each: 'Frequency', columns: [['Output power'], ['Input power']] },
+  ])
+})
+
+it('finds a heading when the second column adds words to repeated row names', async () => {
+  const file = at('text-label.pdf')
+  const table = drawn([30, 160, 315, 480], 700, [
+    ['Fan', 'Mode', 'Power (W)'],
+    ['Alpha', 'Low', '42'],
+    ['Alpha', 'High', '51'],
+    ['Beta', 'Low', '17'],
+    ['Beta', 'High', '30'],
+  ])
+  await writeFile(file, sheets([table]))
+  const answer = await findTableNames(file, { names: ['mode'] })
+  expect(answer.results[0]?.groups).toMatchObject([{ by: 'heading', heading: 'Mode' }])
+})
