@@ -694,3 +694,16 @@ it('keeps a raised digit after a number in its own box even with explicit text r
   expect(page.lines[0]?.[1]).toEqual(['23', 22, 31, 7, 6])
   expect(page.notes.join()).toContain('raised')
 })
+
+it('keeps distant columns together when their stored boxes slope across the page', async () => {
+  const code = [0, 1, 2]
+    .map((i) =>
+      ['A', '124', '276', '315']
+        .map((value, j) => show(value, 4 + 24 * j, 84 - 18 * i + 0.8 * j))
+        .join(' '),
+    )
+    .join(' ')
+  const page = await read(code.replaceAll('/F 10 Tf', '/F 4 Tf'))
+  expect(strings(page)).toEqual(Array(3).fill('A 124 276 315'))
+  expect(page.lines[0]?.at(-1)?.[2]).toBeLessThan(page.lines[0]?.[0]?.[2] ?? 0)
+})

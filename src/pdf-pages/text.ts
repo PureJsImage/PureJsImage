@@ -5,6 +5,7 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, type Lexer, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { insides } from './fonts/index.ts'
+import { checkPaint } from './paint-order.ts'
 import { passPaths } from './pass.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
@@ -51,6 +52,7 @@ function changedValue(tag: string, drawn: string) {
 
 function reader({ file, region, room }: View) {
   const letters: Letter[] = []
+  let painted = false
   // Letters that the file does not name, or that only follow from a standard encoding.
   const open = new Map<Letter, { font: PageFont; glyph: PageGlyph }>()
   const fonts = new Set<PageFont>()
@@ -110,6 +112,18 @@ function reader({ file, region, room }: View) {
         warn('Text clips use letter boxes. Check the drawing.')
       }
       const kind = silent.get(op)
+      // A drawing, a change of ink or transparency can hide ordinary black type.
+      if (
+        !painted &&
+        (kind === 'path' ||
+          op === 'Do' ||
+          op === 'BI' ||
+          op === 'gs' ||
+          (kind === 'color' &&
+            !['d', 'w', 'i', 'j', 'J', 'M'].includes(op) &&
+            !(op === 'g' && args[0] === 0)))
+      )
+        painted = true
       // Keep just the bounds until a path ends. Most paths never become clips.
       if (kind === 'path') {
         path.add(op, args, s.matrix)
@@ -294,6 +308,7 @@ function reader({ file, region, room }: View) {
         space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
+      if (s.mode === 3 || s.mode === 7) letter.invisible = true
       if (cut) letter.cut = true
       if (trimmed || actual?.trimmed) letter.trimmed = true
       if (actual) {
@@ -327,6 +342,7 @@ function reader({ file, region, room }: View) {
   }
   return {
     stream,
+    needsDrawing: () => painted,
     letters,
     open,
     fonts,
@@ -369,6 +385,7 @@ export async function readText(view: View): Promise<TextOfPage> {
     letters = letters.filter((letter) => letter.text)
   }
   const rows = lines(letters, region, leaf.matrix[0] <= 0, text.warn)
+  if (text.needsDrawing() || leaf.node.has('Annots')) checkPaint.add(rows)
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
