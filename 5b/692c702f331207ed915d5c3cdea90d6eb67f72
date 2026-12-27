@@ -1,0 +1,23 @@
+src/cite/picture-words.ts
+  s_d4ca00bc3d30aa::t_7dbbdc868e2108 31-43
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_9df571b8071dab 245-246
+tests/picture-words.test.ts
+  s_d4ca00bc3d30aa::t_6a3443ff92b703 258-266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b692c702f331207ed915d5c3cdea90d6eb67f72",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
