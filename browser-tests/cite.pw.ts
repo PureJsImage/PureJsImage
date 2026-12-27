@@ -260,5 +260,6 @@ test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) 
     heading: 'Limit (mW)',
     example: { file: 'power.pdf', page: 1 },
   })
-  expect(names.draft?.values.q1?.ask).toHaveLength(1)
+  expect(names.pagesPerFile).toBe(20)
+  expect(names.draft?.values.limit?.ask).toHaveLength(1)
 })

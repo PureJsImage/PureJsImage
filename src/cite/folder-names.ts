@@ -1,7 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import type { Ask, Job } from '../collect/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import { escaped } from '../escaped.ts'
 import { checkKeys } from '../input-keys.ts'
 import { maximumFiles } from '../inspect/selected.ts'
 import { termsOf } from './find.ts'
@@ -17,11 +16,21 @@ export interface TableNameOptions
   readonly names?: readonly string[]
   /** Show up to this many groups per phrase instead of a short answer. */
   readonly maxNames?: number
+  /** Read every file and page instead of a spread of 30 files and 20 pages each. */
+  readonly all?: boolean
 }
 
 interface Source {
   name: string
   open: () => Host
+}
+
+/** Include both ends, with equal steps between them. */
+function spread(count: number, limit: number) {
+  const size = Math.min(count, limit)
+  return Array.from({ length: size }, (_, i) =>
+    Math.round((i * (count - 1)) / Math.max(1, size - 1)),
+  )
 }
 
 async function read(
@@ -39,6 +48,7 @@ async function read(
       options.signal,
       undefined,
       include,
+      options.all ? undefined : spread(paper.count, 20).map((i) => i + 1),
     )
   } finally {
     paper.close()
@@ -50,9 +60,11 @@ function checked(options: TableNameOptions) {
     throw invalidInput('Pass an object with names, such as { names: ["Power"] }.')
   checkKeys(
     options,
-    ['names', 'maxNames', 'limits', 'signal', 'maxCells', 'words', 'hiddenWords'],
+    ['all', 'names', 'maxNames', 'limits', 'signal', 'maxCells', 'words', 'hiddenWords'],
     'option',
   )
+  if (options.all !== undefined && typeof options.all !== 'boolean')
+    throw invalidInput('Set "all" to true or false.')
   const { names = [], maxNames, maxCells } = options
   if (
     !Array.isArray(names) ||
@@ -66,11 +78,6 @@ function checked(options: TableNameOptions) {
     throw invalidInput('Set "maxNames" to a whole number from 1 to 100.')
   if (maxCells !== undefined && (!Number.isSafeInteger(maxCells) || maxCells < 1))
     throw invalidInput('Set "maxCells" to a whole number from 1.')
-  if (
-    maxNames === undefined &&
-    new TextEncoder().encode(escaped(JSON.stringify(names))).length > 500
-  )
-    throw invalidInput('These phrases need a longer answer. Ask for fewer names or set "maxNames".')
   return names
 }
 
@@ -80,20 +87,52 @@ interface Result {
   files: number
   groups: Match[]
   omitted: number
+  missing: { count: number; files: string[] }
 }
 
 function draftOf(results: Result[]): Job | undefined {
-  const values: Record<string, { ask: Ask[] }> = {}
-  for (const [i, { phrase, groups }] of results.entries()) {
-    for (const [j, { row, heading }] of groups.entries()) {
-      const name = phrase
-        ? `q${i + 1}${j >= 20 ? ` part ${Math.floor(j / 20) + 1}` : ''}`
-        : `name${j + 1}`
-      values[name] ??= { ask: [] }
-      values[name].ask.push({ ...(row ? { row } : {}), ...(heading ? { heading } : {}) })
+  const entries: [string, { ask: Ask[] }][] = []
+  const used = new Set<string>()
+  function add(phrase: string, groups: Match[]) {
+    const base =
+      phrase
+        .replace(/[^\p{L}\p{N}_-]+/gu, ' ')
+        .replace(/^[ _-]+/u, '')
+        .trimEnd() || 'value'
+    const asks: Ask[] = []
+    for (const group of groups)
+      for (const { row, heading } of [group, ...(group.alternatives ?? [])])
+        asks.push({ ...(row ? { row } : {}), ...(heading ? { heading } : {}) })
+    for (let i = 0; i < asks.length; i += 20) {
+      const part = i ? ` part ${i / 20 + 1}` : ''
+      let name = ''
+      for (let j = 1; ; j++) {
+        const suffix = j === 1 ? part : `${part} ${j}`
+        name =
+          Array.from(base)
+            .slice(0, 60 - suffix.length)
+            .join('')
+            .trimEnd() + suffix
+        if (!used.has(name.toLowerCase())) break
+      }
+      used.add(name.toLowerCase())
+      entries.push([name, { ask: asks.slice(i, i + 20) }])
     }
   }
-  return Object.keys(values).length ? { values } : undefined
+  for (const { phrase, groups } of results) {
+    if (phrase) add(phrase, groups)
+    else {
+      for (const group of groups) {
+        const label = group[group.by]
+        add(typeof label === 'string' ? label : (label?.join(' ') ?? ''), [group])
+      }
+    }
+  }
+  if (entries.length > 100)
+    throw invalidInput(
+      'The draft needs over 100 values. Ask for fewer names or use a longer phrase.',
+    )
+  return entries.length ? { values: Object.fromEntries(entries) } : undefined
 }
 
 export async function namesIn(files: readonly Source[], options: TableNameOptions, skipped = 0) {
@@ -106,6 +145,7 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
     files: 0,
     groups: [],
     omitted: 0,
+    missing: { count: 0, files: [] },
   }))
   const missing: string[] = []
   const failed: { file: string; reason: string }[] = []
@@ -113,7 +153,10 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
   let warnings = 0
   let unread = 0
   let firstNote: { file: string; note: string } | undefined
-  for (const [i, source] of files.entries()) {
+  const indices = spread(files.length, options.all ? files.length : 30)
+  for (const i of indices) {
+    const source = files[i]
+    if (!source) continue
     throwIfAborted(options.signal)
     let answer: TablesAnswer
     try {
@@ -143,67 +186,45 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
           groups.add(id, source.name, page, cell, 'row')
           groups.add(id, source.name, page, cell, 'heading')
         }
-    for (const [j, result] of results.entries()) if (groups.matched[j] === id) result.files++
+    for (const [j, result] of results.entries()) {
+      if (groups.matched[j] === id) result.files++
+      else {
+        result.missing.count++
+        if (result.missing.files.length < 3) result.missing.files.push(source.name)
+      }
+    }
     if (!groups.matched.includes(id)) missing.push(source.name)
   }
-  const sorted = groups.groups.map((map, i) => {
-    const result = results[i]
-    if (result) result.omitted = map.size
-    return [...map.values()].sort(rankNames)
-  })
-  const { maxNames } = options
-  const shown: string[] = []
-  const problems = failed.slice(0, 3)
-  const report = () => ({
-    files: files.length,
+  const limit = options.maxNames ?? (names.length > 1 ? 5 : 10)
+  for (const [i, result] of results.entries()) {
+    const sorted = [...(groups.groups[i]?.values() ?? [])].sort(rankNames)
+    result.groups = sorted
+      .slice(0, limit)
+      .map((group) => summary(group, Math.max(3, options.maxNames ?? 3)))
+    result.omitted = sorted.length - result.groups.length
+  }
+  return {
+    files: indices.length,
+    totalFiles: files.length,
+    ...(options.all ? {} : { pagesPerFile: 20 }),
     skipped,
-    ...(failed.length ? { failed: failed.length, problems } : {}),
+    ...(failed.length ? { failed: failed.length, problems: failed.slice(0, 3) } : {}),
     ...(warnings
       ? { filesWithNotes: warnings, pagesWithoutWords: scans, pagesNotRead: unread, firstNote }
       : {}),
     ...(groups.omitted ? { namesTooLong: groups.omitted } : {}),
-    missing: { count: missing.length, files: shown, omitted: missing.length - shown.length },
-    rule: 'All words in any order, including plurals and short forms such as Pwr for power. In numbered groups a row or heading varies by number.',
+    missing: {
+      count: missing.length,
+      files: missing.slice(0, 20),
+      omitted: Math.max(0, missing.length - 20),
+    },
+    rule: 'All words in any order, including plurals and short forms such as Pwr for power. Numbered names vary by number.',
     review:
-      'Names can mean different things. Check units and examples. Each ask uses one example, in group order.',
-    more: 'Set maxNames or use --max-names 100. Check missing files with tables.',
+      'Check each question. Names can mean different things. Ranges include all crossings and doubts.',
+    more: 'Use --all for every page and file, --max-names 100 for more groups.',
     results,
     draft: draftOf(results),
-  })
-  // Even one token per byte leaves room for the final newline.
-  const encoder = new TextEncoder()
-  const fits = () =>
-    maxNames !== undefined || encoder.encode(escaped(JSON.stringify(report()))).length <= 1998
-  while (!fits() && problems.length) problems.pop()
-  if (!fits()) firstNote = undefined
-  // Leave room for groups even when the file names are long.
-  for (const name of missing.slice(0, 20)) {
-    shown.push(name)
-    if (maxNames === undefined && encoder.encode(escaped(JSON.stringify(shown))).length > 430) {
-      shown.pop()
-      break
-    }
-    if (!fits()) {
-      shown.pop()
-      break
-    }
   }
-  // Give each phrase a turn before printing more for the first one.
-  const done = new Set<number>()
-  for (let j = 0; j < (maxNames ?? 20); j++) {
-    for (const [i, result] of results.entries()) {
-      const group = sorted[i]?.[j]
-      if (!group || done.has(i)) continue
-      result.groups.push(summary(group, maxNames ?? 3))
-      result.omitted--
-      if (!fits()) {
-        result.groups.pop()
-        result.omitted++
-        done.add(i)
-      }
-    }
-  }
-  return report()
 }
 
 export type TableNames = Awaited<ReturnType<typeof namesIn>>

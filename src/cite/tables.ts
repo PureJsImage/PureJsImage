@@ -172,9 +172,11 @@ export async function tablesOf(
   signal: AbortSignal | undefined,
   wanted?: Wanted,
   include?: (words: readonly Word[]) => boolean,
+  sample?: readonly number[],
 ): Promise<TablesAnswer> {
   if (page !== undefined) paper.points(page)
-  const pages = page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
+  const pages =
+    sample ?? (page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page])
   const found: Fitted[] = []
   const [without, notRead, unknown, pictured, dense, noTable]: number[][] = [[], [], [], [], [], []]
   let [whyNotRead, readBy]: (string | undefined)[] = []

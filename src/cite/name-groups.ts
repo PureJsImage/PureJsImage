@@ -3,6 +3,7 @@ import { mostNames, mostQuestion } from './check.ts'
 import { termsOf } from './find.ts'
 import type { Word } from './paper.ts'
 import type { TableValue } from './table-types.ts'
+import { isUnit, unitColumn } from './units.ts'
 
 const long = new Map([
   ['pwr', 'power'],
@@ -64,6 +65,21 @@ type Side = 'row' | 'heading'
 type Path = readonly string[]
 const keyOf = (path: Path) =>
   JSON.stringify(path.map((name) => name.split(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu)))
+// Keep conditions like "(peak)" and letters that distinguish "Model A" from "Model B".
+function withoutUnit(text: string) {
+  const match = /[([]\s*([^()[\]\s]+)\s*[)\]]$/u.exec(text)
+  const unit = match?.[1]
+  if (!match || !unit || unit === 'min' || !isUnit(unit)) return text
+  return text.slice(0, match.index).trimEnd() || text
+}
+
+function rowName(row: Path) {
+  const first = row.findIndex((part) => /\p{L}/u.test(part))
+  return first > 0 && row.slice(0, first).every((part) => /^\p{Nd}+[.)]?$/u.test(part))
+    ? row.slice(first)
+    : row
+}
+
 const valid = (path: Path) =>
   path.length <= mostNames && path.every((name) => name.trim() && name.length <= mostQuestion)
 const question = (path: Path) => (path.length === 1 ? (path[0] ?? '') : path)
@@ -82,13 +98,17 @@ interface Count {
 }
 interface Pair extends Count {
   example: Example
+  chosen: number
+  numeric: boolean
 }
 interface Group extends Count {
   side: Side
   why: string
   name: string
   numbered: boolean
+  spellings: Map<string, Count & { name: string }>
   pairs: Map<string, Pair>
+  best?: { pair: Pair; score: number }
   ranges: Map<string, { unit: string; min?: number; max?: number }>
   doubts: number
 }
@@ -118,8 +138,10 @@ export class Groups {
       )
   }
   add(id: number, file: string, page: number, cell: TableValue, side: Side) {
-    const path = cell[side]
-    if (!path.length) return
+    const row = rowName(cell.row)
+    const { heading, text, sure } = cell
+    const path = side === 'row' ? row : heading
+    if (!path.some((part) => /\p{L}/u.test(part))) return
     if (!valid(cell.row) || !valid(cell.heading)) {
       this.omitted++
       return
@@ -130,7 +152,7 @@ export class Groups {
       const groups = this.groups[i]
       if (!why || !groups) continue
       this.matched[i] = id
-      const key = side + keyOf(path)
+      const key = side + keyOf(path.map((part) => withoutUnit(part).toLowerCase()))
       let group = groups.get(key)
       if (!group) {
         this.#reserve()
@@ -142,29 +164,58 @@ export class Groups {
           files: 0,
           last: 0,
           pairs: new Map(),
+          spellings: new Map(),
           ranges: new Map(),
           doubts: 0,
         }
         groups.set(key, group)
       }
-      if (name !== group.name) group.numbered = true
+      const spellingKey = keyOf(path)
+      let spelling = group.spellings.get(spellingKey)
+      if (!spelling) {
+        this.#reserve()
+        spelling = { name: path.join(' > '), files: 0, last: 0 }
+        group.spellings.set(spellingKey, spelling)
+      } else if (spelling.name !== path.join(' > ')) group.numbered = true
+      countFile(spelling, id)
+      const fresh = group.last !== id
       countFile(group, id)
-      if (!cell.sure) group.doubts++
+      if (!sure) group.doubts++
       const across = side === 'row' ? 'heading' : 'row'
-      const other = keyOf(cell[across])
-      let pair = group.pairs.get(other)
-      if (pair?.example[across].some((part, i) => part !== cell[across][i])) group.numbered = true
-      if (!pair || (!pair.example.sure && cell.sure) || (!pair.example.text && cell.text)) {
-        if (!pair) this.#reserve()
-        const { row, heading, text, sure } = cell
+      const other = side === 'row' ? heading : row
+      const pairKey = spellingKey + keyOf(other)
+      const numeric = cell.number !== undefined
+      let pair = group.pairs.get(pairKey)
+      if (!pair) {
+        this.#reserve()
         pair = {
-          files: pair?.files ?? 0,
-          last: pair?.last ?? 0,
+          files: 0,
+          last: 0,
+          chosen: 0,
+          numeric,
           example: { file, page, row, heading, text, sure },
         }
-        group.pairs.set(other, pair)
+        group.pairs.set(pairKey, pair)
+      } else {
+        if (pair.example[across].some((part, i) => part !== other[i])) group.numbered = true
+        if (
+          numeric !== pair.numeric
+            ? numeric
+            : (!pair.example.sure && sure) || (!pair.example.text && text)
+        ) {
+          pair.example = { file, page, row, heading, text, sure }
+          pair.numeric = numeric
+        }
       }
       countFile(pair, id)
+      // One crossing per file. A column of units or limits can come before the reading.
+      const label = other.at(-1) ?? ''
+      const score = unitColumn.test(label) ? 0 : /\blimits?\b/iu.test(label) ? 1 : numeric ? 3 : 2
+      if (fresh || !group.best || score > group.best.score) {
+        if (!fresh && group.best) group.best.pair.chosen--
+        group.best = { pair, score }
+        pair.chosen++
+      }
       const { unit = '', number } = cell
       if (!unit && number === undefined) continue
       let range = group.ranges.get(unit)
@@ -185,15 +236,30 @@ const mostFirst = (a: Count, b: Count) => b.files - a.files
 /** When the file counts tie, prefer a short label to a sentence that mentions it. */
 export const rankNames = (a: Group, b: Group) => mostFirst(a, b) || a.name.length - b.name.length
 
-export function summary(group: Group, limit: number) {
-  const { side, files, why, pairs, ranges, doubts } = group
-  const [first, ...others] = [...pairs.values()].sort(mostFirst)
-  if (!first) throw new Error('Missing table cell.')
-  const { row, heading, ...example } = first.example
-  const ask = {
+function askOf({ row, heading }: Example) {
+  return {
     ...(row.length ? { row: question(row) } : {}),
     ...(heading.length ? { heading: question(heading) } : {}),
   }
+}
+
+export function summary(group: Group, limit: number) {
+  const { side, files, why, pairs, ranges, doubts } = group
+  const [first, ...others] = [...pairs.values()].sort(
+    (a, b) => b.chosen - a.chosen || mostFirst(a, b),
+  )
+  if (!first) throw new Error('Missing table cell.')
+  const { row, heading, ...example } = first.example
+  const spellings = [...group.spellings.values()]
+    .sort(mostFirst)
+    .slice(0, limit)
+    .map(({ name, files }) => ({ name, files }))
+  const chosen = others.filter((pair) => pair.chosen)
+  const alternatives = chosen.slice(0, 19).map(({ example }) => ({
+    ...askOf(example),
+    file: example.file,
+    page: example.page,
+  }))
   const also = others.slice(0, limit).map(({ example, files }) => ({
     name: question(side === 'row' ? example.heading : example.row),
     files,
@@ -202,7 +268,14 @@ export function summary(group: Group, limit: number) {
     files,
     by: side,
     why,
-    ...ask,
+    ...askOf(first.example),
+    ...(alternatives.length ? { alternatives } : {}),
+    ...(chosen.length > alternatives.length
+      ? { moreAlternatives: chosen.length - alternatives.length }
+      : {}),
+    ...(group.spellings.size > 1
+      ? { spellings, moreSpellings: group.spellings.size - spellings.length }
+      : {}),
     ...(group.numbered ? { numbered: true } : {}),
     ...(pairs.size > 1
       ? { pairFiles: first.files, also, morePairs: others.length - also.length }
