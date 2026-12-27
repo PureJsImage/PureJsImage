@@ -9,7 +9,6 @@ import {
 } from '../source.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
-import { failure, oneLine } from './failure.ts'
 import type { Discover } from './formats.ts'
 import { pageMessage } from './geometry.ts'
 import { inspectionLimits } from './limits.ts'
@@ -44,6 +43,7 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
     throw invalidInput('Dataset index is outside the document')
   const { document } = opened
   const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
+  const { oneLine } = await import('./failure.ts')
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(end, start + pageSize); index++) {
     throwIfAborted(options.signal)
@@ -280,6 +280,8 @@ async function prepare(
     } catch (error) {
       throwIfAborted(signal)
       if (error instanceof InspectionError || error instanceof PageError) throw error
+      // An image that opens does not need these texts.
+      const { failure } = await import('./failure.ts')
       let issue = failure(error, state)
       let partialNote: string | undefined
       let partial: InspectedDataset | undefined

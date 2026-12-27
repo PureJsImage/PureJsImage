@@ -173,8 +173,10 @@ test('the comparison guide distinguishes differing pixels from local edits', asy
 
 test('readers can tell which steps need a newer package', async ({ page, request }) => {
   await page.goto('/docs/blocks/')
-  await expect(page.locator('article')).toContainText(/scanned pages.*version/u)
-  expect(await (await request.get('/docs/blocks.md')).text()).toMatch(/scanned pages.*version/u)
+  await expect(page.locator('article')).toContainText(/Scan cleanup.*need 0\.30\.0/u)
+  expect(await (await request.get('/docs/blocks.md')).text()).toMatch(
+    /Scan cleanup.*need 0\.30\.0/u,
+  )
 })
 
 test('the locate source link leads to the pair search', async ({ request }) => {
