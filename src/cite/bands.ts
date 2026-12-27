@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { isBar } from './bars.ts'
-import { bottomOf, middleX, middleY, rightOf, type Span } from './boxes.ts'
+import { bottomOf, median, middleX, middleY, rightOf, type Span } from './boxes.ts'
 import { type Cell, type Line, sameLine } from './cells.ts'
 import { remembered } from './once.ts'
 import type { Rule } from './rules.ts'
@@ -95,9 +95,38 @@ function withFirstRow(look: Look, across: readonly Rule[]): readonly Rule[] {
   })
 }
 
+/**
+ * The name of a group can stand on one band with the first row below it or with the row above. Then the
+ * band is as high as two rows, and the name is one row away from its neighbors. The lines of one name
+ * are closer.
+ */
+function withGroups(look: Look, across: readonly Rule[]): readonly Rule[] {
+  const heights = across.slice(1).map((rule, i) => rule.at - (across[i]?.at ?? 0))
+  const height = median(heights) ?? 0
+  return across.flatMap((rule, i) => {
+    const next = across[i + 1]
+    if (!next || next.at - rule.at < 1.7 * height) return [rule]
+    const lines = look.lines
+      .filter((line) => middleY(line) > rule.at && middleY(line) < next.at)
+      .map(({ cells }) =>
+        cells.filter((cell) => middleX(cell) > rule.from && middleX(cell) < rule.to),
+      )
+      .filter((cells) => cells.length)
+    const isGroup = ([cell, ...others]: readonly Cell[]) =>
+      !!cell && !others.length && !cell.value && /\p{L}{2}/u.test(cell.text)
+    const borders = lines.slice(1).flatMap((lower, k) => {
+      const [[a] = [], [b]] = [lines[k], lower]
+      const isBorder =
+        !!a && !!b && isGroup(lines[k] ?? []) !== isGroup(lower) && b.y - a.y > 0.9 * height
+      return isBorder ? [{ ...rule, at: (bottomOf(a) + b.y) / 2 }] : []
+    })
+    return [rule, ...borders]
+  })
+}
+
 /** The bands between some lines, and the page with the borders between their columns. */
 function bandsIn(look: Look, drawn: readonly Rule[]): Banded | undefined {
-  const across = withFirstRow(look, drawn)
+  const across = withGroups(look, withFirstRow(look, drawn))
   const [first, second, third = second] = across
   if (!first) return
   const table = { from: first.from, to: first.to }
@@ -244,13 +273,38 @@ function bordersOf(bands: readonly Band[], table: Span, letters: number): readon
     for (let x = 0; x < own.length; x++) cover[x] = (cover[x] ?? 0) + (own[x] ?? 0)
   }
   const few = Math.floor(0.1 * parts.length)
+  const cells = parts.flatMap((band) => band.cells)
   const borders: number[] = []
-  let end = -1
-  for (let x = Math.floor(table.from); x < table.to; x++) {
+  /** The borders in a gap. A column can have words in a few rows only, as the names of groups. */
+  const part = (from: number, to: number) => {
+    const inside = cells.filter((cell) => cell.x > from && rightOf(cell) < to)
+    const [left, right] = [
+      Math.min(...inside.map((cell) => cell.x)),
+      Math.max(...inside.map(rightOf)),
+    ]
+    const isColumn =
+      inside.length > 1 &&
+      [(cell: Cell) => cell.x, rightOf, middleX].some((edge) => {
+        const at = inside.map(edge)
+        return Math.max(...at) - Math.min(...at) < 0.35 * letters
+      })
+    const gaps = isColumn
+      ? [
+          { from, to: Math.floor(left) },
+          { from: Math.ceil(right), to },
+        ]
+      : [{ from, to }]
+    for (const gap of gaps)
+      if (gap.from > table.from && gap.to < table.to && gap.to - gap.from > 0.5 * letters)
+        borders.push(emptiest(cover, gap.from, gap.to))
+  }
+  let end = Math.floor(table.from)
+  for (let x = end; x < table.to; x++) {
     if ((cover[x] ?? 0) <= few) continue
-    if (end >= 0 && x - end > 0.5 * letters) borders.push(emptiest(cover, end, x))
+    if (x - end > 0.5 * letters) part(end, x)
     end = x
   }
+  part(end, Math.ceil(table.to))
   return borders
 }
 

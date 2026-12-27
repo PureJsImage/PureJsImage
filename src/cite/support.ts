@@ -22,6 +22,9 @@ const moreBelow = 'more words stand right below the heading'
 export const otherName = 'other words stand between the name and the value'
 export const someGroups = 'some rows have the name of a group and others have none'
 export const sameNames = 'another row has the same names'
+export const emptyName =
+  'a name cell of this row is empty, and the name above it is taken for this row too'
+export const noGroup = 'a name cell of this row is empty, and no name stands above it'
 export const noRow = 'no name of its row was found'
 export const ofFigure = 'a caption says that this is a figure'
 const groupBeside = 'the name of the group stands beside its rows, and no line shows which ones'
@@ -45,6 +48,8 @@ const strong = new Set([
   otherName,
   someGroups,
   sameNames,
+  emptyName,
+  noGroup,
   noRow,
   ofFigure,
   groupBeside,

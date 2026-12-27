@@ -25,7 +25,7 @@ import {
 } from './cells.ts'
 import { sides } from './columns.ts'
 import type { Placed } from './direction.ts'
-import { Grid } from './drawn.ts'
+import { rowOf as cellsBeside, Grid } from './drawn.ts'
 import { entryOf } from './entries.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver } from './headings.ts'
@@ -171,9 +171,18 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
     !gaps || (doubts.length <= gaps.doubts.length && headings.length >= gaps.headings.length)
   if (rows && isBetter(rows)) return rows
   // The first line can stand below the headings. The rows are sure when both ways name them alike.
-  const nameOf = ({ label }: TableParts) => label.map(({ text }) => text).join(' ')
-  if (table && rows && !rows.headings.length && nameOf(rows) && nameOf(rows) === nameOf(table))
-    return withDoubts(table, 'rows')
+  if (table && rows && !rows.headings.length && rows.label.length) {
+    const nameOf = (cells: readonly Cell[]) => cells.map(({ text }) => text).join(' ')
+    const group = rows.context ?? table.context
+    const names = [nameOf(rows.label), nameOf([...(group ? [group] : []), ...rows.label])]
+    if (names.includes(nameOf(table.label))) {
+      // The name of the first group stands right below the headings, and is none of them.
+      const headings = table.headings.filter(
+        (cell, i) => !i || !isGroupLine(look, place, cell, table.headings),
+      )
+      return withDoubts({ ...table, headings, label: rows.label, context: group }, 'rows')
+    }
+  }
   // A list of contents has no headings, and a part of an index has only its letter.
   const isLetter = table?.headings.every(({ text }) => /^(?:\p{L}|\d+)$/u.test(text)) ?? true
   const entry = isLetter ? entryOf(look, place) : undefined
@@ -186,6 +195,20 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
 function bandsAt(look: Look, place: Area): TableParts | undefined {
   const drawn = banded(look, place)
   return drawn && gridAt(drawn, place, true)
+}
+
+/** Whether a cell below some headings is alone in its row. */
+function isGroupLine(look: Look, place: Area, cell: Cell, headings: readonly Cell[]) {
+  const drawn = banded(look, place)
+  const grid = drawn && Grid.of(drawn)
+  const box = grid?.at(middleX(cell), middleY(cell))
+  return (
+    !!grid &&
+    !!box &&
+    grid.cell(box)?.text === cell.text &&
+    cellsBeside(grid, box).filter((one) => grid.cell(one)).length === 1 &&
+    headings.some((other) => other !== cell && bottomOf(other) <= box.top + grid.near)
+  )
 }
 
 /** A single entry of a contents page. */
