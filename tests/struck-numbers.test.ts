@@ -94,6 +94,19 @@ it('finds each kind of line through a number in text and in tables', async () =>
   expect(await marked(rows)).toEqual(rows.map(({ name }) => `${name} crossed`))
 })
 
+it('finds a long line that digits of the same color are printed over', async () => {
+  // Heavy digits hide most of the line, and look like the dark area below a border.
+  const drawn = (more: string) =>
+    sheet([], `${more} BT /F 14 Tf 2 Tr .9 w 1 0 0 1 200 700 Tm (96) Tj ET`)
+  const kinds = async (more: string) => {
+    for await (const page of readText([{ name: 'a.pdf', input: drawn(more) }]))
+      return 'error' in page ? page.error : page.doubts.map(({ kind }) => kind)
+    return
+  }
+  expect(await kinds(`.8 w ${line(60, 704.4, 500, 704.4)}`)).toEqual(['crossed'])
+  expect(await kinds(`.8 w ${line(60, 696, 500, 696)}`)).toEqual([])
+})
+
 it('leaves numbers alone that no line goes through', async () => {
   const eight = (x: number) => `${x} -.1 4.8 7.3 re ${x + 1} .8 2.8 2.4 re ${x + 1} 4 2.8 2.4 re f*`
   const box = (w: number) => `.5 w -2 -2.5 ${w + 4} 12 re S`
