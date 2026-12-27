@@ -1,0 +1,97 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_d4589cb3a5cc82 9,67-68,103-105,107-110
+README.md
+  s_d4ca00bc3d30aa::t_7b75da71d821ae 83
+browser-tests/cite.pw.ts
+  s_d4ca00bc3d30aa::t_5095a8e6d2d471 29,88-103
+docs-astro/public/demo-data/app/lamps/full-load.json
+  s_d4ca00bc3d30aa::t_1f0e7307f472ae 65-66
+docs-astro/src/data/lamp-answers.json
+  s_d4ca00bc3d30aa::t_9befec27fa9e59 2
+scripts/lamp-samples.ts
+  s_d4ca00bc3d30aa::t_c0f9c8d4e3e0ef 151-152
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_aa0bacae1c8608 14,17,21,123-124,135,144,147-155,444-463,501
+src/cite/columns.ts
+  s_d4ca00bc3d30aa::t_a5c90803630059 97-101
+src/cite/command.ts
+  s_d4ca00bc3d30aa::t_33d6b3c908057f 145-147,254-255
+src/cite/crossed.ts
+  s_d4ca00bc3d30aa::t_a053be50dd2f04 10,13-14
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_04a08e0e460a02 37-38,298,308-309,389
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_ef0d65722ea8e0 5,19,25,46,48,123
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_6cb5ca5d5e670d 12,67-73
+src/cite/names.ts
+  s_d4ca00bc3d30aa::t_c69e58fcb66370 237-262
+src/cite/page-search.ts
+  s_d4ca00bc3d30aa::t_437f13749c7c1b 1-50
+src/cite/page.ts
+  s_d4ca00bc3d30aa::t_ffbafd8f67f0f6 11,98-100,102-106
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_8267cf9741b50f 6,16,23,59,152-153,229-230,239,332-335,366,384-389,400
+src/cite/printed.ts
+  s_d4ca00bc3d30aa::t_61595cd6245b7c 2,21-22
+src/cite/table-names.ts
+  s_d4ca00bc3d30aa::t_b6adae5ddd64e1 189,193-200
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_3e0ee2a4d031c6 90,95-99
+src/cite/visibility.ts
+  s_d4ca00bc3d30aa::t_e3e810480ded66 1-197
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_d71b47fe406d78 8,280-293,652-653,672-675
+src/pdf-pages/fonts/cid.ts
+  s_d4ca00bc3d30aa::t_dcab2291ad4eb0 147
+src/pdf-pages/fonts/letters.ts
+  s_d4ca00bc3d30aa::t_f46714a0274b30 8,52,54-57,68-72
+src/pdf-pages/fonts/names.ts
+  s_d4ca00bc3d30aa::t_83978c0ce61bda 48-56,61-62,68-81
+src/pdf-pages/index.ts
+  s_d4ca00bc3d30aa::t_3185a54bf6e957 16,176-177,181
+src/pdf-pages/paint-order.ts
+  s_d4ca00bc3d30aa::t_2704a2399159f4 1-8
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_549fc260e90883 199-206,241,580-582
+src/pdf-pages/scan.ts
+  s_d4ca00bc3d30aa::t_20d7213abfe5db 55,57-58
+src/pdf-pages/text.ts
+  s_d4ca00bc3d30aa::t_ace7207c1a421d 13,36-51,64-73,75-82,99,104,148-166,222-233,238-254,279,290,298,311
+src/pdf-pages/units.ts
+  s_d4ca00bc3d30aa::t_7e3a9c5038dfb6 1-6
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_10734d985f7ad4 4,17-18,26-27,70-71,75,77,105-130,145,147-159,163,212,214-216,244-246,262-282,294,296-299,303,308,377,393-427,489-492,508,525,530,536-538
+tests/cite-command.test.ts
+  s_d4ca00bc3d30aa::t_d60fcdc58941e4 77-80
+tests/cite-visible.test.ts
+  s_d4ca00bc3d30aa::t_ad96d70ba62a76 1-189
+tests/collect-names.test.ts
+  s_d4ca00bc3d30aa::t_2c47db593a2c70 1-46
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_4a2223c20e1bf0 249-261
+tests/pdf-cjk.test.ts
+  s_d4ca00bc3d30aa::t_cbc8fffa49553e 46-51
+tests/pdf-letters.test.ts
+  s_d4ca00bc3d30aa::t_a31dc1064c7db3 397-440
+tests/pdf-stripes.test.ts
+  s_d4ca00bc3d30aa::t_f214f24c3a5851 46-66
+tests/pdf-text.test.ts
+  s_d4ca00bc3d30aa::t_59e0c62bf3fda1 648-696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfb8d3f6ff3a2545bc1af17f45e376fd72630e5a",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
