@@ -1,0 +1,24 @@
+docs/integration-roadmap.md
+  s_0f7ee5fe4520df::t_cacb6e77f77e0f 55-57,59-66
+docs/isolates.md
+  s_0f7ee5fe4520df::t_9afa58f471298f 1-112,124-129,141,149-165
+  s_0f7ee5fe4520df::t_92f77c02c3bd26 113-123,130-140,142-148
+CHANGELOG.md
+  s_0f7ee5fe4520df::t_cacb6e77f77e0f 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca14c09ad39cbde26226c4e5acca21793bdae223",
+  "prompts": {},
+  "sessions": {
+    "s_0f7ee5fe4520df": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5e8-a8ce-7b43-adc7-74ff39c08a01",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
