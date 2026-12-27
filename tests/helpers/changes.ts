@@ -44,10 +44,15 @@ interface PaperPage {
 }
 
 /** A PDF as wide as a letter, with words in one font and pictures 180 by 135 points large. */
-export function paper(pages: readonly PaperPage[], tall = 792, face = 'Helvetica') {
+export function paper(
+  pages: readonly PaperPage[],
+  tall = 792,
+  face = 'Helvetica',
+  encoding = '/WinAnsiEncoding',
+) {
   const items: string[] = ['<</Type/Catalog/Pages 2 0 R>>', '']
   const add = (item: string) => `${items.push(item)} 0 R`
-  const font = add(`<</Type/Font/Subtype/Type1/BaseFont/${face}/Encoding/WinAnsiEncoding>>`)
+  const font = add(`<</Type/Font/Subtype/Type1/BaseFont/${face}/Encoding${encoding}>>`)
   const kids = pages.map(({ lines, pictures = [], shapes = '' }) => {
     const names = pictures.map(([, , data]) =>
       add(

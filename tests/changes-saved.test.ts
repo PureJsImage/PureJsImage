@@ -66,8 +66,11 @@ describe('a report that another program saved', () => {
       paper([{ lines: [[72, 60, 'Open the valve before the pump']], shapes }], 120, font)
     const [old, next] = [page('Unknown-One'), page('Unknown-Two')]
     expect(other(await documents(old, next))).toEqual([])
-    const marked = page('Unknown-Two', '0.1 0.2 0.6 rg 90 50 60 24 re f 0 g')
-    expect(other(await documents(old, marked))).toMatchObject([{ verdict: 'edited' }])
+    // A box larger than the line, one as high as it, and one that begins in the room above it.
+    for (const box of ['90 50 60 24', '90 56 60 14', '90 64 60 14']) {
+      const marked = page('Unknown-Two', `0.1 0.2 0.6 rg ${box} re f 0 g`)
+      expect(other(await documents(old, marked))).toMatchObject([{ verdict: 'unclear' }])
+    }
   })
 
   it('compares the other pages when the commands of one make no sense', async () => {
@@ -107,6 +110,17 @@ describe('a report that another program saved', () => {
     expect(other(await documents(old, next))).toMatchObject([
       { verdict: 'edited', old: { page: 1 }, new: { page: 1 } },
     ])
+  })
+
+  it('says which page has words that nobody can read', async () => {
+    const lines = [[72, 60, 'Pump at 40 W, 230 V, sold in Oslo'] as const]
+    // No program knows these names of letters.
+    const letters = '<</Differences[80/x1 109/x2 112/x3 117/x4]>>'
+    const old = paper([{ lines }], tall)
+    const next = paper([{ lines, shapes: '9 9 9 9 re f' }], tall, 'Times-Roman', letters)
+    const changes = await documents(old, next)
+    expect(changes.words).toEqual([])
+    expect(changes.notes.join()).toContain('Page 1 of the new file: some letters cannot be read')
   })
 
   it('knows a page that is stored on its side', async () => {

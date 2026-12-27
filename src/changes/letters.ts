@@ -1,4 +1,9 @@
 import { around, type Token } from './lines.ts'
+import type { Box } from './places.ts'
+
+interface Placed {
+  readonly box: Box
+}
 
 interface Letter {
   readonly text: string
@@ -51,7 +56,7 @@ function divides(letters: readonly Letter[], at: number) {
 }
 
 /** A smaller gap between two words of a line is no space for a reader. */
-const isSpace = ({ box: [x, , w, h] }: Token, { box: [next, , , high] }: Token) =>
+export const isSpace = ({ box: [x, , w, h] }: Placed, { box: [next, , , high] }: Placed) =>
   next - x - w > 0.12 * Math.min(h, high)
 
 /** True when both groups of words are equally wide, so that only the spaces are set in another way. */

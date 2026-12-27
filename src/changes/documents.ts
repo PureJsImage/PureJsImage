@@ -228,7 +228,7 @@ async function compared(
   const figures = [
     ...rest.same,
     ...placed.figures,
-    ...outcomes.map((outcome) => changeOf(outcome, two.lines)),
+    ...outcomes.map((outcome) => changeOf(outcome, two.lines, pairs)),
     ...drawn.figures,
   ]
   const order = ({ new: next, old }: FigureChange) => {

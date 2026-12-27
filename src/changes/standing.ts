@@ -1,3 +1,4 @@
+import { isSpace } from './letters.ts'
 import { around, sameSpot, type Token } from './lines.ts'
 import { leastUnlike, type PagePair } from './pages.ts'
 import type { Box } from './places.ts'
@@ -70,11 +71,15 @@ function regrouped(
     const inRow = one.length === 1 && two.length === 1
     const row = (words: readonly Placed[]) => (inRow ? lettersOf(words) : alongRow(words)).join('')
     if (row(one) !== row(two) && (inRow || !group.every(({ box }) => weak(box)))) continue
-    // A space that comes or goes moves the letters behind it.
+    // A space that comes or goes leaves a gap, and moves the letters behind it.
+    const spaced = [one, two].some((words) => {
+      const inOrder = words.toSorted((a, b) => a.box[0] - b.box[0])
+      return inOrder.some((word, i) => i > 0 && isSpace(inOrder[i - 1] ?? word, word))
+    })
     const [here, there] = [one, two].map((words) => around(words.map(({ box }) => box)))
     if (!here || !there) continue
     const room = Math.max(2, 0.12 * Math.min(here[3], there[3]))
-    if (Math.abs(here[0] + here[2] - there[0] - there[2]) > room) continue
+    if (spaced && Math.abs(here[0] + here[2] - there[0] - there[2]) > room) continue
     found.push(...group.map(({ token }) => token))
   }
   return found

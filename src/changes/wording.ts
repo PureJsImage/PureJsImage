@@ -423,8 +423,9 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         }
         const [one, two] = [joined(sides.old), joined(sides.new)]
         if ([one, two].some((text) => text.includes(unknownLetter))) {
-          if (two.includes(unknownLetter) ? couldBe(two, one) : couldBe(one, two)) return []
+          // These words do not look the same, so fitting letters are no proof.
           missed(pages)
+          if (two.includes(unknownLetter) ? couldBe(two, one) : couldBe(one, two)) return []
           // One sign that no font names does not hide a long passage.
           const known = {
             old: sides.old.filter((token) => !isUnread(token)),

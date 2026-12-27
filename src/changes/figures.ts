@@ -119,6 +119,8 @@ export const tooSmall = {
 } as const
 const unsure = new Set<Verdict>(['edited', 'other', 'mirrored', 'turned'])
 
+const roughColors =
+  'The colors of this page can only be drawn roughly, and the two files store them in another way. Look at both pages.'
 const smallDifference =
   'A small place looks different. It can be a change or a trace of how the program saved the page.'
 
@@ -129,7 +131,11 @@ const far = 40
 const inOnePlace = (a: FigureItem, b: FigureItem) =>
   a.page === b.page && a.box.every((v, i) => Math.abs(v - (b.box[i] ?? 0)) < 8)
 
-export function changeOf(result: Outcome<FigureItem>, words: Version['lines']): FigureChange {
+export function changeOf(
+  result: Outcome<FigureItem>,
+  words: Version['lines'],
+  pairs: ReadonlyMap<number, PagePair>,
+): FigureChange {
   const { was: twin } = result
   const outcome: Outcome<FigureItem> =
     result.verdict === 'other' && result.old && result.new && twin && inOnePlace(twin, result.old)
@@ -140,6 +146,7 @@ export function changeOf(result: Outcome<FigureItem>, words: Version['lines']): 
   const tiny = place && isIcon(place) && unsure.has(outcome.verdict)
   const weak =
     outcome.verdict === 'edited' && changes?.every(({ strength }) => strength < leastStrength)
+  const rough = outcome.verdict === 'edited' && !!next && pairs.get(next.page)?.rough
   const moved =
     outcome.verdict === 'same' &&
     old &&
@@ -154,6 +161,7 @@ export function changeOf(result: Outcome<FigureItem>, words: Version['lines']): 
     ...found,
     ...(moved ? { verdict: 'moved' } : {}),
     ...(weak ? { verdict: 'unclear', reason: smallDifference } : {}),
+    ...(rough ? { verdict: 'unclear', reason: roughColors } : {}),
     ...(tiny ? tooSmall : {}),
     ...(left
       ? { reason: `Page ${left} still has the words of this picture, but no picture beside them.` }

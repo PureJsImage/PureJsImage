@@ -231,12 +231,10 @@ async function lookAt(
   const { toNew } = turnedBy(turn, two)
   const otherLetters = before.replaced.join() !== after.replaced.join()
   const [olds, news] = otherLetters ? words() : [[], []]
-  const covered = [...olds.map(toNew), ...news].map(
-    ([x, y, w, h]): Box => [x - 2 - h / 4, y - 2 - h / 4, w + 4 + h / 2, h + 4 + h / 2],
-  )
+  const covered = [...olds.map(toNew), ...news]
   const quiet = otherLetters ? { ...found, blocks: found.blocks.slice() } : found
   const places = covered.map(([x, y, w, h]): Box => [x * scale, y * scale, w * scale, h * scale])
-  if (otherLetters) hideWords(quiet, view, planes, places)
+  if (otherLetters) hideWords(quiet, view, planes, places, scale)
   const other = spots(quiet, view, planes, leastUnlike).map((spot) => {
     const placed = ([x, y, w, h]: Box): Box => [x / scale, y / scale, w / scale, h / scale]
     return { ...spot, box: placed(spot.box), core: placed(spot.core) }
@@ -330,13 +328,17 @@ function pairOf(seen: Seen): PagePair {
       w * scale,
       h * scale,
     ]
-    hideWords(other, own, planes, covered.map(place))
+    hideWords(other, own, planes, covered.map(place), scale)
     return parts.map((part) => strongest(other, place(part)))
   }
   const lookAgain = async (places: readonly Box[]) => {
-    if (places.length > mostDrawings) return drawAgain(around(places), places)
-    const results: number[] = []
-    for (const place of places) results.push(...(await drawAgain(place, [place])))
+    const many = places.length > mostDrawings
+    const results = many ? await drawAgain(around(places), places) : places.map(() => 255)
+    const left = places.filter((_, i) => (results[i] ?? 0) >= leastUnlike)
+    // Parts of a turned page do not all lie on the same pixels.
+    if (left.length <= mostDrawings)
+      for (const [i, place] of places.entries())
+        if (left.includes(place)) results[i] = (await drawAgain(place, [place]))[0] ?? 0
     return results
   }
   const known = new Map<string, number>()
