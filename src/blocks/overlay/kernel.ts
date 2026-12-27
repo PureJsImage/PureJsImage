@@ -19,6 +19,7 @@ import {
   ownImage,
   type Step,
   stepKey,
+  withImage,
 } from '../step.ts'
 
 /** The colors of the image on top. A pixel that is zero in `marks` is not drawn. */
@@ -76,8 +77,7 @@ export async function connect(
   values: OperationJsonObject,
   context: Context,
 ): Promise<Step> {
-  const found = context.others?.get('with')
-  if (!found) throw invalidInput('Set "with" to an image.')
+  const found = withImage(context)
   const { kind } = found.image
   if (kind === 'color')
     throw invalidInput(

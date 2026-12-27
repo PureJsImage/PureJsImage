@@ -10,6 +10,8 @@ import type {
   PictureFormat,
   Program,
 } from '../programs/types.ts'
+import type { ImageSink } from '../sink.ts'
+import type { EntrySink } from '../writers/entries.ts'
 
 export type ConvertFit = 'inside' | 'cover' | 'contain' | 'fill'
 
@@ -399,4 +401,11 @@ export function toProgram(
     ],
     outputs: { [outputName]: output },
   }
+}
+
+/** A picture is one file. */
+export function fileSink(sink: ImageSink | EntrySink | undefined): ImageSink | undefined {
+  if (sink && 'put' in sink)
+    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
+  return sink
 }

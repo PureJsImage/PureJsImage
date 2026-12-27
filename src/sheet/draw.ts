@@ -8,17 +8,6 @@ const green = [0, 200, 70] as const
 const yellow = [230, 170, 0] as const
 const red = [214, 39, 40] as const
 const blue = [31, 86, 180] as const
-type Rgb = readonly [number, number, number]
-
-function frame(canvas: Canvas, { x, y, width, height }: Area, color: Rgb) {
-  for (const edge of [
-    { x, y, width, height: 1 },
-    { x, y: y + height - 1, width, height: 1 },
-    { x, y, width: 1, height },
-    { x: x + width - 1, y, width: 1, height },
-  ])
-    canvas.fill(edge, ...color)
-}
 
 /** The box of a row in pixels of its panels, with a little room so that nothing is covered. */
 function boxIn({ view, box, zoom, flipped }: Row, { width, height }: Size): Area {
@@ -121,7 +110,7 @@ export function drawSheet(
     }
     if (framed || rejected)
       for (let k = 0; k < 3; k++)
-        frame(canvas, { ...box, x: x + k * stepX + box.x, y: top + k * stepY + box.y }, color)
+        canvas.frame({ ...box, x: x + k * stepX + box.x, y: top + k * stepY + box.y }, color)
   }
   return canvas
 }

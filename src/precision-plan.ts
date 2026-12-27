@@ -14,12 +14,13 @@ import {
 } from './pipeline.ts'
 import { replacesSourceColor } from './pipeline-color.ts'
 import {
+  formatColorSemantics,
   isByteColorFormat,
   normalizedPixelFormat,
   type PixelFormat,
   pixelStorage,
 } from './pixel.ts'
-import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
+import { createResizeTransform } from './resize.ts'
 
 export type PrecisionPlanMemoryClass = 'streaming-rows' | 'temporary-storage' | 'full-frame'
 export type PrecisionPlanStageReason =
@@ -227,7 +228,7 @@ export const describePrecisionExecution = (options: {
       width = dimensions.width
       height = dimensions.height
       format = dimensions.pixelFormat
-      semantics = resizedPixelColorSemantics(semantics, format)
+      semantics = formatColorSemantics(semantics, format)
     } else if (type === 'rotate') {
       const dimensions = rotationDimensions(width, height, operation.degrees)
       width = dimensions.width

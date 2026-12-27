@@ -23,6 +23,7 @@ import {
   type Step,
   stepKey,
   withoutObjects,
+  withImage,
 } from '../step.ts'
 import { Table } from '../table.ts'
 import { Alignment, alignment, lessDetail, softened, warped } from './align.ts'
@@ -116,8 +117,7 @@ function positionText({ found: { kind, reason, scale } }: Alignment) {
 
 /** Compare an image with another one. The table has the numbers, and the picture shows both. */
 export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
-  const other = context.others?.get('with')
-  if (!other) throw invalidInput('Set "with" to an image.')
+  const other = withImage(context)
   const key = stepKey(whole, context, values)
   const fit = values.align === 'auto' ? alignment(context, `${key}/align`, whole, other) : undefined
   const [a, b] = fit

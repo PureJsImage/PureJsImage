@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 
 export interface CanonicalJsonLimits {
   readonly maxDepth?: number
@@ -73,11 +74,8 @@ export const canonicalJson = (
   const maxDepth = limits.maxDepth ?? 64
   const maxValues = limits.maxValues ?? 1_000_000
   const maxBytes = limits.maxBytes ?? 64 * 1_024 * 1_024
-  for (const [name, limit] of Object.entries({ maxDepth, maxValues, maxBytes })) {
-    if (!Number.isSafeInteger(limit) || limit < 1) {
-      throw invalidInput(`${name} must be a positive safe integer`)
-    }
-  }
+  for (const [name, limit] of Object.entries({ maxDepth, maxValues, maxBytes }))
+    positiveInteger(name, limit)
   const output = canonical(
     value,
     { ancestors: new Set<object>(), maxDepth, maxValues, values: 0 },

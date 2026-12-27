@@ -25,7 +25,14 @@ import type { EntrySink } from '../writers/entries.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
 import type { PhotoFile, PhotoJob } from './photo.ts'
-import { type ConvertRecipe, checkRecipe, headerBytes, holdsValues, needsValues } from './recipe.ts'
+import {
+  type ConvertRecipe,
+  checkRecipe,
+  fileSink,
+  headerBytes,
+  holdsValues,
+  needsValues,
+} from './recipe.ts'
 import type {
   ConvertFacts,
   ConvertInput,
@@ -213,12 +220,9 @@ function endOnce(sink: ImageSink | EntrySink): ImageSink | EntrySink {
 
 type Job = Omit<PhotoJob, 'sink'> & Pick<DataRequest, 'sink'>
 
-/** A picture is one file. */
 function photoJob({ sink, ...job }: Job): PhotoJob {
-  if (!sink) return job
-  if ('put' in sink)
-    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
-  return { ...job, sink }
+  const file = fileSink(sink)
+  return file ? { ...job, sink: file } : job
 }
 
 // The size of the input is checked when its route is known. A slide of many GiB is fine as data.

@@ -1,6 +1,6 @@
 import { canvasBackground } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { type ImageError, invalidInput, truncatedInput } from './errors.ts'
+import { type ImageError, truncatedInput } from './errors.ts'
 import { spoolTiles, temporaryStorageError, tileSize, transfer } from './geometry-storage.ts'
 import {
   type Background,
@@ -8,7 +8,7 @@ import {
   rotationDimensions,
   rotationPixelFormat,
 } from './pipeline.ts'
-import type { PixelBlock, PixelFormat } from './pixel.ts'
+import { eightBitChannels, type PixelBlock, type PixelFormat } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
 export interface RotationTransform {
@@ -20,12 +20,7 @@ export interface RotationTransform {
 
 const outputBlockRows = 32
 
-const channels = (format: PixelFormat): number => {
-  if (format === 'gray8') return 1
-  if (format === 'rgb8') return 3
-  if (format === 'rgba8') return 4
-  throw invalidInput(`Rotate does not support ${format} pixels`)
-}
+const channels = (format: PixelFormat): number => eightBitChannels(format, 'Rotate')
 
 const byte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)))
 

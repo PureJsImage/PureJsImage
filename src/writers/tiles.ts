@@ -1,3 +1,4 @@
+import { arrays } from '../engine/tile.ts'
 import type { Area, Samples, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { Change } from '../programs/types.ts'
@@ -18,19 +19,6 @@ export interface WriterOptions {
 export const defaultHoldBytes = 64 * 1024 * 1024
 
 export type NumberSamples = Exclude<Samples, BigInt64Array | BigUint64Array>
-
-const arrays = {
-  uint8: Uint8Array,
-  uint16: Uint16Array,
-  uint32: Uint32Array,
-  int8: Int8Array,
-  int16: Int16Array,
-  int32: Int32Array,
-  float32: Float32Array,
-  float64: Float64Array,
-  int64: BigInt64Array,
-  uint64: BigUint64Array,
-} as const satisfies Record<SampleType, new (length: number) => Samples>
 
 export const allocate = (type: SampleType, length: number): Samples => new arrays[type](length)
 export const sampleBytes = (type: SampleType) => arrays[type].BYTES_PER_ELEMENT

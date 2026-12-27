@@ -9,7 +9,14 @@ import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
 import { calculateResizeDimensions, scaledDimension } from './pipeline.ts'
-import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
+import {
+  eightBitChannels,
+  formatColorSemantics,
+  type PixelBlock,
+  type PixelFormat,
+  pixelBytesPerPixel,
+  pixelStorage,
+} from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
 interface AxisCoefficients {
@@ -82,12 +89,7 @@ const outputBlockRows = 32
 const coefficientCache = new Map<string, AxisCoefficients>()
 const maximumCachedAxes = 16
 
-const channels = (format: PixelFormat): number => {
-  if (format === 'gray8') return 1
-  if (format === 'rgb8') return 3
-  if (format === 'rgba8') return 4
-  throw invalidInput(`Resize does not support ${format} pixels`)
-}
+const channels = (format: PixelFormat): number => eightBitChannels(format, 'Resize')
 
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value))
@@ -800,22 +802,10 @@ const nativeHorizontalKernel = (format: PixelFormat): NativeHorizontalKernel => 
   throw invalidInput(`Resize does not support ${format} pixels natively`)
 }
 
-export const resizedPixelColorSemantics = (
-  semantics: PixelColorSemantics | undefined,
-  format: PixelFormat,
-): PixelColorSemantics | undefined =>
-  semantics === undefined
-    ? undefined
-    : Object.freeze({
-        ...semantics,
-        family: format.startsWith('gray') ? 'gray' : 'rgb',
-        alpha: format.startsWith('rgba') ? 'straight' : 'none',
-      })
-
 const resizeOutputMetadata = (samples: ResizeSamples, format: PixelFormat) => {
   const count = pixelStorage(format).channels
   const ranges = samples.displayRanges
-  const colorSemantics = resizedPixelColorSemantics(samples.colorSemantics, format)
+  const colorSemantics = formatColorSemantics(samples.colorSemantics, format)
   return {
     ...(ranges === undefined
       ? {}

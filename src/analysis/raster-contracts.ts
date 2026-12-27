@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 import type { NumericSampleType, NumericTile } from '../scientific/numeric-tile.ts'
 import { validateNumericTile } from '../scientific/numeric-tile.ts'
 
@@ -69,13 +70,8 @@ export const defaultRasterOperationLimits: ResolvedRasterOperationLimits = Objec
   maxLineSamples: 1_000_000,
 })
 
-const positiveSafeInteger = (value: number | undefined, fallback: number, name: string): number => {
-  if (value === undefined) return fallback
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
+const positiveSafeInteger = (value: number | undefined, fallback: number, name: string): number =>
+  positiveInteger(name, value === undefined ? fallback : value)
 
 export const resolveRasterOperationLimits = (
   limits: Readonly<RasterOperationLimits> = {},

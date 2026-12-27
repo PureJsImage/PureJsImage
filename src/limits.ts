@@ -29,7 +29,7 @@ const defaults = Object.freeze({
 })
 export const defaultImageLimits: Readonly<ImageLimits> = defaults
 
-const positiveInteger = (name: keyof ImageLimits, value: number): number => {
+export const positiveInteger = (name: string, value: number): number => {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw invalidInput(`${name} must be a positive safe integer`)
   }

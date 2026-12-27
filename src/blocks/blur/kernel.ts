@@ -1,6 +1,7 @@
 import type { Area, SampleType, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
+import { skippedNote } from '../shared/reach.ts'
 import {
   absolute,
   difference,
@@ -198,8 +199,6 @@ export const blurKernels = ({ factorX, factorY }: Layout, sigma: number) =>
   [factorX, factorY].map((factor) =>
     factor > 1 && sigma / factor < 0.5 ? single : gaussian(sigma / factor),
   )
-export const skippedNote = ({ step, block }: Context, sigma: number) =>
-  `Step ${step} (${block}) was skipped. Its sigma of ${sigma} is less than half a pixel of the level that was read.`
 
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
   const chosen = measured(input, values, context)
@@ -233,7 +232,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
           ),
   )
   const skipped = across === single && down === single
-  const notes = skipped ? [skippedNote(context, sigma)] : digitsNote(image, context)
+  const notes = skipped ? [skippedNote(context, 'sigma', sigma)] : digitsNote(image, context)
   const { step: from } = chosen
   if (skipped && from.components.length === 1) return { ...from, notes: [...from.notes, ...notes] }
   const result = oneComponent(from, made, { ...component, missing: [] }, range)

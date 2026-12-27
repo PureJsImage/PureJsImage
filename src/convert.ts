@@ -3,7 +3,7 @@ import { throwIfAborted } from './abort.ts'
 import { canvasBackground } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
-import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
+import { formatColorSemantics, type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
 
 export const rawFormats = [
   'gray8',
@@ -98,17 +98,12 @@ export const convertedPixelColorSemantics = (
   semantics: PixelColorSemantics | undefined,
   outputFormat: PixelFormat,
 ): PixelColorSemantics | undefined => {
-  if (semantics === undefined) return undefined
-  if (semantics.alpha === 'premultiplied') {
+  if (semantics?.alpha === 'premultiplied') {
     throw unsupportedOperation(
       'Pixel format conversion does not support explicitly premultiplied alpha input',
     )
   }
-  return Object.freeze({
-    ...semantics,
-    family: outputFormat.startsWith('gray') ? 'gray' : 'rgb',
-    alpha: outputFormat.startsWith('rgba') ? 'straight' : 'none',
-  })
+  return formatColorSemantics(semantics, outputFormat)
 }
 
 export const convertPixelBlocks = async function* (

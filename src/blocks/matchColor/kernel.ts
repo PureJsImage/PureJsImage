@@ -16,6 +16,7 @@ import {
   type Step,
   stepKey,
   withoutObjects,
+  withImage,
 } from '../step.ts'
 
 /** The new values of the lowest and of the highest sample in every bin of a histogram. */
@@ -105,8 +106,7 @@ const small = /^u?int(?:8|16)$/u
 
 /** Give each channel the histogram of the same channel in another image. */
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
-  const other = context.others?.get('with')
-  if (!other) throw invalidInput('Set "with" to an image.')
+  const other = withImage(context)
   const { image, components, notes } = input
   const { type, channels, kind } = image
   const own = colors(input)

@@ -5,6 +5,7 @@ import type { PixelColorSemantics } from './color.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
+import { positiveInteger } from './limits.ts'
 import { selectJpegCredits } from './jpeg-credits-hook.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
@@ -584,9 +585,7 @@ export type PipelineOperation =
     }
 
 const positiveDimension = (name: string, value: number | undefined): void => {
-  if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
+  if (value !== undefined) positiveInteger(name, value)
 }
 
 export { parseBackground } from './canvas-color.ts'
