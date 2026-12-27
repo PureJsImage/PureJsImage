@@ -59,7 +59,7 @@ the command on the files of another shell.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
   another row or column of the same table makes the answer `unclear`, also when the title has that word.
 - `citations` has up to 8 places, and `reason` their count. The first one is in the picture.
-- `pagesWithoutWords` lists scans. A program such as Tesseract can
+- `pagesWithoutWords` lists scans. Tesseract can
   [read them](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md). Or use `region`.
 - `pagesNotRead` lists pages whose words could not be read, for example because of a limit. Then
   the answer is `unclear` and not `no`.
@@ -79,12 +79,13 @@ and the one below it.
   gives the full one.
 - One name is enough if the table has no other.
 - Two cells that fit are `unclear`. Add `near` or `page`.
+- Headings of a table that goes on can be on an earlier page. Such a region has `page`.
 - `no` says which name is there, and lists the others.
 - Empty cells, dashes and shared cells are named. A visible line through a word can make any PDF citation `unclear`.
 
 ## The row and the headings are experimental
 
-`cite` reads them from the layout of the page, and this can go wrong. So look at the picture. With `find`, the
+`cite` reads them from the layout of the page, and this can go wrong. Look at the picture. With `find`, the
 place of the value does not depend on it.
 
 | Values in tables that were new to it | Values | Right | Right, with extra words | With a note | Wrong without a note |
@@ -96,7 +97,7 @@ place of the value does not depend on it.
 The counts are from 0.31.0. For all cells, use [tables](tables.md).
 
 - A row with a name and a code gives both. Lists have no heading.
-- A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives the reasons.
+- A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives reasons.
 
 ## The size of the picture
 
@@ -190,19 +191,17 @@ headings again, and draws the parts again from the file that you pass.
 | `unclear` | Another file shows the same, or something cannot be confirmed, such as pixels that are only nearly the same |
 | `no` | Something else stands there now, or the page is gone |
 
-`reason` names each difference and `checks` has each comparison. `picture` and `notes` come from the file and
-not from the JSON. The command ends with exit code 1 for `no` or an error and 2 for `unclear`, so a script
+`reason` names each difference and `checks` has each comparison. `picture` and `notes` come from the file. The command ends with exit code 1 for `no` or an error and 2 for `unclear`, so a script
 can test all citations.
 
 For a number, `value` is what this file gives now. A mean, a ratio and a number of a table may differ by one part
-in 10⁹. Everything else must be equal: a sample, the unit, the counts and the hash of the samples. Another number is `no`.
-Another file with the same number is `unclear`, and so is a calculation that cannot run. A calculation from a
+in 10⁹. All else must be equal: a sample, the unit, the counts and the sample hash. Another number is `no`.
+Another file with the same number is `unclear`, as is a calculation that cannot run. A calculation from a
 citation has at most 32 steps and 60 seconds, and it reads only the file that you pass.
 
 The SHA-256 covers only the file that you open. Zarr, ENVI, NRRD and other formats that keep data in more
 files are always `unclear`. Peak ratios and NDVI are the exception: they keep the hash of each file that they read.
 
-A person or a page without the file can read the JSON with `checkCitation(json)`, which throws an
-`ImageError` for damaged input.
+To read the JSON without the file, use `checkCitation(json)`. It throws an `ImageError` for damaged input.
 
 **What this does not show:** whether the value answers your question. It shows that the value stands there.
