@@ -392,6 +392,20 @@ it('takes a short stroke for a column line only when it goes from one row line t
   expect(down.map(({ at }) => Math.round(at))).toEqual([101])
 })
 
+it('takes no name from above for a cell with a picture that has a border', async () => {
+  const table = drawn([72, 172, 282, 402], 700, [
+    ['Display', 'Meaning', 'What to do'],
+    ['', 'The lamp is on', 'Wait for the end'],
+    ['', 'The lamp is off', 'Call the service'],
+  ])
+  const pictures = [664, 644].map((y) => `102 ${y - 1} 34 15 re S 110 ${y + 3} 12 6 re f`).join(' ')
+  const [first] = await read(sheet(table.words, `${table.lines} ${pictures}`))
+  expect(first?.rows.slice(-2).map(({ row }) => row)).toEqual([
+    ['The lamp is on'],
+    ['The lamp is off'],
+  ])
+})
+
 describe('numbers beside the name of a row', () => {
   it('stay values when they are readings, also when names come again', async () => {
     const [table] = await read(
