@@ -15,7 +15,7 @@ import { batchText } from './paint-order.ts'
 import type { TextOfPage } from './text.ts'
 
 export interface TextOptions extends OpenOptions {
-  /** Pages from 1. The default is all pages. */
+  /** Pages from 1. Pass 'all' to go past page 20 of a single PDF. */
   readonly pages?: string
 }
 export interface TextPage extends TextOfPage {
@@ -33,6 +33,7 @@ export interface TextFailure {
 export type TextResult = TextPage | TextFailure
 export interface TextFile {
   name: string
+  folder?: boolean
   open(): Promise<ImageInput>
 }
 
@@ -56,6 +57,7 @@ export interface Batch {
   /** Only the CLI may overlap calls to its external program. */
   jobs?: number
   short?: boolean
+  remaining?: (file: string, pages: string) => string
   hint?: (pdf: PdfPages, page: number, result: TextOfPage) => void
 }
 
@@ -177,8 +179,20 @@ export async function* readMany(
       const { pageCount } = doc
       if (!pageCount || (list?.at(-1) ?? 1) > pageCount)
         throw invalidInput(`Choose a page from 1 through ${pageCount}.`)
-      const first = batch.short && options.pages === undefined && pageCount > 20 && !!doc.close
-      for (let i = 0; i < (list?.length ?? (first ? 1 : pageCount)); i++) {
+      const first =
+        batch.short && !file.folder && options.pages === undefined && pageCount > 20 && !!doc.close
+      const range = pageCount === 21 ? '21' : `21-${pageCount}`
+      const remaining = first
+        ? (batch.remaining?.(file.name, range) ??
+          `Skipped ${pageCount === 21 ? 'page' : 'pages'} ${range}. Pass { pages: '${range}' } to read more.`)
+        : undefined
+      const failed = (error: unknown, page: number) => {
+        const result = failure(file.name, error, page)
+        return page === 1 && remaining
+          ? { ...result, error: `${result.error} ${remaining}` }
+          : result
+      }
+      for (let i = 0; i < (list?.length ?? (first ? 20 : pageCount)); i++) {
         throwIfAborted(signal)
         const page = list?.[i] ?? i + 1
         try {
@@ -186,12 +200,7 @@ export async function* readMany(
           queue.push(
             answer
               .then(async (result) => {
-                if (first)
-                  result.notes.push(
-                    'Only page 1 of ' +
-                      pageCount +
-                      ' was read. Use --pages all or choose a range with --pages 2-9.',
-                  )
+                if (page === 1 && remaining) result.notes.push(remaining)
                 return {
                   file: file.name,
                   page,
@@ -200,11 +209,11 @@ export async function* readMany(
                   doubts: doubts ?? (await doubtsOf(result, page, undefined, signal, gray)),
                 }
               })
-              .catch((error) => failure(file.name, error, page)),
+              .catch((error) => failed(error, page)),
           )
         } catch (error) {
           throwIfAborted(signal)
-          queue.push(Promise.resolve(failure(file.name, error, page)))
+          queue.push(Promise.resolve(failed(error, page)))
         }
         if (queue.length >= (batch.jobs ?? 1)) yield await next()
       }

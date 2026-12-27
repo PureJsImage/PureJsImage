@@ -203,5 +203,7 @@ export async function* readText(
   options: import('./read-many.ts').TextOptions = {},
 ) {
   const { readMany, browserFiles } = await import('./read-many.ts')
-  yield* readMany(browserFiles(files), options)
+  yield* readMany(browserFiles(files), options, {
+    short: Array.isArray(files) && files.length === 1,
+  })
 }

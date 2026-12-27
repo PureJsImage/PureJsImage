@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { textCommand } from '../src/cli/pdf.ts'
+import { runCommand } from '../src/command/index.ts'
 import { readText, type TextResult } from '../src/pdf-pages/node.ts'
 import { sheet, sheets } from './helpers/cite.ts'
 import { pageFile } from './helpers/pdf-page.ts'
@@ -53,6 +54,7 @@ it('writes new JSON lines and keeps one note for pages without words', async () 
     expect(await textCommand([folder, '--output', out], signal)).toContain('2 pages')
     expect(write).toHaveBeenCalledTimes(1)
     expect(write.mock.calls[0]?.[0]).toContain('p. 1-2')
+    expect(write.mock.calls[0]?.[0]).toContain(`text ${path} --pages 1-2 --words tesseract`)
     const rows = (await readFile(out, 'utf8'))
       .trim()
       .split('\n')
@@ -66,8 +68,10 @@ it('writes new JSON lines and keeps one note for pages without words', async () 
       /--page/u,
     )
     await writeFile(path, reports(21))
-    expect(await textCommand([path], signal)).toContain('p. 1\nRow 1')
-    expect(write.mock.calls.at(-1)?.[0]).toContain('--pages all')
+    const first = join(folder, 'first.txt')
+    expect(await textCommand([path, '--output', first], signal)).toContain('20 pages')
+    expect((await readFile(first, 'utf8')).trim()).toMatch(/p\. 20\nRow 20$/u)
+    expect(write.mock.calls.flat().join('')).toContain(`text ${path} --pages 21`)
     const full = join(folder, 'full.txt')
     expect(await textCommand([path, '--pages', 'all', '--output', full], signal)).toContain(
       '21 pages',
@@ -152,6 +156,26 @@ it('reads a PDF without a file extension twice', async () => {
   expect(out.map((r) => 'lines' in r && r.lines[0]?.[0]?.[0])).toEqual(['First', 'First'])
 })
 
+it('names the remaining pages of one PDF and reads a whole folder', async () => {
+  const input = reports(30)
+  const out = await collect(readText([{ name: 'log.pdf', input }]))
+  expect(out).toHaveLength(20)
+  expect(out[0]).toMatchObject({ notes: [expect.stringContaining("pages: '21-30'")] })
+  const folder = await mkdtemp(join(tmpdir(), 'many-'))
+  const path = join(folder, 'a scan.pdf')
+  const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+  try {
+    await writeFile(path, input)
+    expect(await collect(readText(folder))).toHaveLength(30)
+    expect(await collect(readText(path, { pages: 'all' }))).toHaveLength(30)
+    await textCommand([path, '--fonts', 'none', '--output', join(folder, 'log.txt')], signal)
+    expect(write.mock.calls.flat().join('')).toContain(`text '${path}' --pages 21-30 --fonts none`)
+  } finally {
+    write.mockRestore()
+    await rm(folder, { recursive: true })
+  }
+})
+
 const font = '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>'
 const show = (s: string, x: number, y: number) => `BT /F 5 Tf ${x} ${y} Td (${s}) Tj ET`
 async function printed(code: string) {
@@ -213,6 +237,46 @@ it('keeps the unit column and the heading together above a long label', async ()
     'Mode Unit Read',
     'No load at 2 max W 1',
   ])
+})
+
+it('summarizes marked files and uncertain words but names every empty picture', async () => {
+  const picture = stackTiff(1, 50, (_, samples) => {
+    samples.fill(255)
+    samples.fill(0, 510, 522)
+  })
+  const hidden = pageFile('BT /F 10 Tf 3 Tr 10 80 Td (Old) Tj ET', font)
+  const names = Array.from({ length: 14 }, (_, i) => `pic${i}.tif`)
+  const paths = [...names, ...names.map((n) => `${n}.pdf`)]
+  const input = (path: string) => (path.endsWith('.pdf') ? hidden : picture)
+  let index = 0
+  const run = (flags: string[]) =>
+    runCommand(
+      ['text', ...paths, ...flags],
+      {
+        stat: async (path) => ({ folder: false, bytes: input(path).length }),
+        list: async () => [],
+        write: async () => {},
+        read: async (path) => input(path),
+      },
+      {
+        words: () => ({
+          by: 'local reader',
+          words:
+            index++ % 14 >= 10
+              ? []
+              : [{ text: 'card', x: 8, y: 9, width: 20, height: 8, confidence: 0.2 }],
+        }),
+      },
+    )
+  const { stdout, stderr } = await run([])
+  expect(stdout).toContain('[? card]')
+  expect(stderr).toContain('10 words in 10 files')
+  expect(stderr).toContain('pic2.tif and 7 more')
+  expect(stderr).toContain('pic9.tif.pdf and 4 more')
+  for (const name of names.slice(10)) expect(stderr).toContain(`${name} p. 1`)
+  const json = await run(['--json'])
+  expect(String(json.stdout).match(/Uncertain reading/gu)).toHaveLength(10)
+  expect(String(json.stdout).match(/Possibly hidden/gu)).toHaveLength(14)
 })
 
 it('reports a possible decimal point and an unchecked drawing without hiding the digits', async () => {

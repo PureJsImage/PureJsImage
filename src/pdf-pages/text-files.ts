@@ -52,7 +52,8 @@ export async function* textFiles(
     }
     try {
       const { files, skipped } = await enumerate(path, options, undefined, exclude)
-      for (const { name, input } of files) yield { name: join(path, name), open: async () => input }
+      for (const { name, input } of files)
+        yield { name: join(path, name), folder: true, open: async () => input }
       for (const { path: name, reason } of skipped)
         yield {
           name: join(path, name),

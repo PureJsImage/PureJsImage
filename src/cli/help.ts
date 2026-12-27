@@ -67,7 +67,7 @@ const usage = {
       'purejsimage text scan.pdf --page 3 --words tesseract',
     ],
     result:
-      'Read every page. For a single PDF over 20 pages, use --pages all to go past page 1. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
+      'Read the first 20 pages of one PDF or every page in a folder or list. Use --pages all to go past page 20. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
   },
   cite: {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',

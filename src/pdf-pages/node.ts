@@ -34,5 +34,7 @@ export async function* readText(
 ) {
   const { textFiles } = await import('./text-files.ts')
   const { readMany } = await import('./read-many.ts')
-  yield* readMany(textFiles(files, options), options)
+  yield* readMany(textFiles(files, options), options, {
+    short: typeof files === 'string' || (Array.isArray(files) && files.length === 1),
+  })
 }

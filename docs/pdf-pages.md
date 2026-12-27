@@ -11,15 +11,18 @@ npx purejsimage text report.pdf --pages 2-9
 ```
 
 - A folder includes subfolders. A list follows the order you give. Each page starts with its file and page number.
-  A single PDF over 20 pages gives page 1 and a note. Use `--pages all` for the rest too, or `--pages 3,5` for two pages.
+  For one PDF you get up to 20 pages and a command for the rest. Use `--pages all` for the whole file or
+  `--pages 3,5` for two pages.
   Folders and lists read all pages by default. `--page N` keeps the single page form without a heading.
-- Notes go to stderr with the pages they apply to. A file that fails has an error and the others continue.
+- The summary on stderr names each page where no words were read. Use `--json` for all notes by page. A file that fails has an error and the others continue.
   Check for exit code 2. `--output` needs a new file. It prints a count and the notes.
 - Install [Tesseract](scans.md) for photos, TIFF pages and PDF scans. The command prepares one picture at a time
   and runs up to four copies of Tesseract, one per available CPU. Output keeps the order of the inputs.
   A separated caption can get a second try. Pictures use up to 24 million pixels. For animations it reads the first frame.
 - Check `~~crossed~~`, `[hidden words]` and `[? uncertain]` in the picture before using a value.
-  A mark can cover two printed values at the same place. Both can get a warning. A missing mark does not prove a value is current.
+  A value printed over a patch can share its box with an older value underneath. A missing mark does not prove
+  a value is current. Invisible words stored with a scanned page get `[? word]`. The picture can show the word
+  even when the PDF hides its text layer.
 - `--json` and `.jsonl` give one JSON line per page with `file`, `page`, `pageCount`, `lines`, `notes` and `doubts`.
   In a doubt, `line` and `word` count from zero into `lines[line][word]`. Read `kind` and `reason`.
   A failed file or page has `error` instead of `lines`.
@@ -36,7 +39,9 @@ for await (const page of readText('reports')) {
 ```
 
 In a browser, pass the files from a file picker in place of the path. In either runtime you can pass a list of
-`{ name, input }` with bytes for each file. The function reads all pages by default. Pass `{ pages: '2-9' }`
+`{ name, input }` with bytes for each file. For a path to one PDF or an array with one PDF, the function reads up to 20 pages.
+Pass `{ pages: 'all' }` for the whole file. Folders and longer lists include all pages by default.
+Pass `{ pages: '2-9' }`
 to choose a range and a [function in `words`](scans.md) to read pictures. The function never starts a program.
 
 ### Check one PDF page

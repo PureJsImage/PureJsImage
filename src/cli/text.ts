@@ -2,6 +2,7 @@ import type { CommandFiles } from '../command/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { escaped } from '../escaped.ts'
 import { maximumDepth, maximumFiles } from '../inspect/collection.ts'
+import { quoted } from '../inspect/pdf-hint.ts'
 import {
   type Batch,
   readMany,
@@ -59,6 +60,15 @@ export async function textOptions<File>(
     json: !!values.json || /\.jsonl$/iu.test(output ?? ''),
     output,
     one: page !== undefined,
+    again: tokens
+      .flatMap((t) =>
+        t.kind === 'option' &&
+        t.value !== undefined &&
+        ['words', 'hidden-words', 'fonts', 'limits'].includes(t.name)
+          ? [` --${t.name} ${quoted(t.value)}`]
+          : [],
+      )
+      .join(''),
   }
 }
 
@@ -85,37 +95,113 @@ function plain({ file, page, lines, doubts }: TextPage, title: boolean) {
   return title ? `=== ${safe(file)} p. ${page}${text ? `\n${text}` : ''}` : text
 }
 
-/** One line per warning with all its files and pages. Bound the list for large folders. */
+class Files {
+  private readonly names: string[] = []
+  private last: string | undefined
+  count = 0
+  add(file: string, limit: number) {
+    if (file === this.last) return
+    this.last = file
+    this.count++
+    if (this.names.length < limit && this.names.join(', ').length + file.length <= 600)
+      this.names.push(safe(file))
+  }
+  list() {
+    if (!this.names.length) return `${this.count} files`
+    const more = this.count - this.names.length
+    return this.names.join(', ') + (more ? ` and ${more} more` : '')
+  }
+}
+
+function command(file: string, pages: string, flags: string) {
+  const name = quoted(safe(file))
+  const range = `--pages ${pages}${flags}`
+  return `npx purejsimage text ${file.startsWith('-') ? `${range} -- ${name}` : `${name} ${range}`}`
+}
+
+/** Keep gaps by file and page, even when the summary of other warnings is full. */
 class Notes {
-  private readonly runs = new Map<string, { file: string; from: number; to: number }[]>()
-  private count = 0
+  private readonly marked = new Files()
+  private readonly uncertain = new Files()
+  private words = 0
+  private readonly messages = new Map<string, Files>()
+  private omitted = false
+  private gap: { file: string; note: string; ranges: [number, number][]; scan: boolean } | undefined
   readonly write: (line: string) => void
   constructor(write: (line: string) => void) {
     this.write = write
   }
-  add(file: string, page: number, note: string) {
-    if (this.runs.size >= 256 || this.count >= 4096) this.flush()
-    const ranges = this.runs.get(note) ?? []
-    const last = ranges.at(-1)
-    if (last?.file === file && last.to + 1 === page) last.to = page
-    else if (last?.file !== file || last.to !== page) {
-      ranges.push({ file, from: page, to: page })
-      this.count++
+  private gaps() {
+    if (!this.gap) return
+    const { file, note, ranges, scan } = this.gap
+    const pages = ranges.map(([a, b]) => (a === b ? String(a) : `${a}-${b}`)).join(',')
+    const next = scan ? ` Run ${command(file, pages, ' --words tesseract')}` : ''
+    this.write(`${safe(file)} p. ${pages}  ${note}${next}`)
+    this.gap = undefined
+  }
+  add({ file, page, doubts, lines, notes, readBy, blank }: TextPage, scan: boolean) {
+    for (const doubt of doubts) {
+      if (doubt.kind === 'unsure') {
+        this.words++
+        this.uncertain.add(file, 0)
+      } else this.marked.add(file, 10)
     }
-    this.runs.set(note, ranges)
+    if (!lines.length) {
+      const note = blank
+        ? 'The page looks blank. Check the picture.'
+        : (notes[0] ?? 'No words read. Check the picture.')
+      if (this.gap?.file !== file || this.gap.note !== note) {
+        this.gaps()
+        this.gap = { file, note, ranges: [], scan: scan && !readBy && !blank }
+      }
+      const last = this.gap.ranges.at(-1)
+      if (last && last[1] === page - 1) last[1] = page
+      else this.gap.ranges.push([page, page])
+    }
+    for (const message of notes) {
+      if (
+        (!lines.length && message === notes[0]) ||
+        /^(Possibly hidden or covered|Possibly crossed out|Uncertain reading) \(/u.test(message)
+      )
+        continue
+      if (message.startsWith('Skipped page')) {
+        this.write(message)
+        continue
+      }
+      let files = this.messages.get(message)
+      if (!files) {
+        if (this.messages.size >= 16) {
+          this.omitted = true
+          continue
+        }
+        files = new Files()
+        this.messages.set(message, files)
+      }
+      files.add(file, 3)
+    }
   }
   flush() {
-    for (const [note, ranges] of this.runs) {
-      const pages = ranges
-        .map(({ file, from, to }, i) => {
-          const at = ranges[i - 1]?.file === file ? ',' : `${i ? ', ' : ''}${file} p. `
-          return at + (from === to ? String(from) : `${from}-${to}`)
-        })
-        .join('')
-      this.write(`${pages}  ${note}`)
+    this.gaps()
+    let left = 1150
+    const summary = (line: string) => {
+      const size = escaped(JSON.stringify(line)).length + 1
+      if (size > left) this.omitted = true
+      else {
+        left -= size
+        this.write(line)
+      }
     }
-    this.runs.clear()
-    this.count = 0
+    if (this.marked.count)
+      summary(`Check ~~crossed out~~ and [hidden words] in the pictures of ${this.marked.list()}.`)
+    if (this.words) {
+      const count = this.uncertain.count
+      summary(
+        `[? word] marks uncertain readings. Check ${this.words} word${this.words === 1 ? '' : 's'} in ${count} file${count === 1 ? '' : 's'}.`,
+      )
+    }
+    for (const [message, files] of this.messages) summary(`${files.list()}  ${message}`)
+    if (this.omitted)
+      this.write('More warnings were left out. Use --json for every note with its file and page.')
   }
 }
 
@@ -133,7 +219,10 @@ export async function printText(
   let pages = 0,
     failures = 0
   const notes = new Notes(note)
-  for await (const result of readMany(files, options, batch)) {
+  const scan = !options.words && scanHint.includes('--words tesseract')
+  const remaining = (file: string, pages: string) =>
+    `Skipped ${pages.includes('-') ? 'pages' : 'page'} ${pages}. Run ${command(settings.paths[0] ?? file, pages, settings.again)}`
+  for await (const result of readMany(files, options, { ...batch, remaining })) {
     if ('error' in result) {
       failures++
       if (shell && result.code === 'WORDS_FAILED' && batch.short)
@@ -162,7 +251,9 @@ export async function printText(
         n.replace(/^No text in this area\.[^.]*\./u, `No stored words. ${scanHint}`),
       ),
     )
-    if (!json || output) for (const message of result.notes) notes.add(file, page, message)
+    if (!json || output) notes.add(result, scan)
+    if (json && scan && !result.lines.length)
+      result.notes.push(`Run ${command(file, String(page), ' --words tesseract')}`)
     const text = json
       ? escaped(JSON.stringify(result))
       : plain(result, (!one || !batch.short) && file !== '-')

@@ -45,11 +45,18 @@ export async function textCommand(args: string[], signal: AbortSignal) {
         short: single,
         jobs: options.words ? Math.min(4, availableParallelism()) : 1,
         hint(pdf, page, result) {
-          if ((json && !output) || tables || result.lines.length < 2) return
+          if (
+            paths.length !== 1 ||
+            first.length > 160 ||
+            (json && !output) ||
+            tables ||
+            result.lines.length < 2
+          )
+            return
           const suffix = single && (settings.one || pdf.pages.length === 1) ? ` --page ${page}` : ''
           tables =
             'For table values with their rows and headings, use npx purejsimage tables ' +
-            paths.map(quoted).join(' ') +
+            quoted(first) +
             suffix
         },
       },
