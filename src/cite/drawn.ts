@@ -14,6 +14,8 @@ export interface Box {
 
 const mostCells = 200
 
+const grids = new WeakMap<Look, Grid>()
+
 /** The cells of a table whose rows and columns are drawn. */
 export class Grid {
   readonly look: Look
@@ -22,6 +24,14 @@ export class Grid {
   readonly #words: readonly Placed[]
   readonly #cells = new Map<Box, Cell | undefined>()
   readonly #boxes = new Map<string, Box>()
+  readonly #points = new Map<number, Map<number, Box | undefined>>()
+
+  /** The cells of a page, which several places on it share. */
+  static of(look: Look) {
+    const known = grids.get(look) ?? new Grid(look)
+    grids.set(look, known)
+    return known
+  }
 
   constructor(look: Look) {
     this.look = look
@@ -37,6 +47,13 @@ export class Grid {
    * between two columns. The gap between the words is the border then.
    */
   at(x: number, y: number): Box | undefined {
+    const known = this.#points.get(x) ?? new Map<number, Box | undefined>()
+    this.#points.set(x, known)
+    if (!known.has(y)) known.set(y, this.#at(x, y))
+    return known.get(y)
+  }
+
+  #at(x: number, y: number): Box | undefined {
     const { across, down } = this.look.rules
     const columns = down.filter(({ from, to }) => from <= y && to >= y)
     const rows = this.#closed(
@@ -82,6 +99,7 @@ export class Grid {
     const left = columns.findLast(({ at }) => at <= x)
     const right = columns.find(({ at }) => at > x)
     if (!left || !right) return rows
+    if (this.#isGap(left, right, rows)) return rows
     const ends: Rule[] = []
     for (const [a, b, isOpen] of [
       [left.from, right.from, !rows.some(({ at }) => at <= y)],
@@ -90,6 +108,19 @@ export class Grid {
       if (isOpen && Math.abs(a - b) <= this.near)
         ends.push({ at: (a + b) / 2, from: left.at, to: right.at })
     return ends.length ? [...rows, ...ends] : rows
+  }
+
+  /** The space between two tables: the lines of the rows end on both sides of it. */
+  #isGap(left: Rule, right: Rule, rows: readonly Rule[]) {
+    const top = Math.max(left.from, right.from)
+    const bottom = Math.min(left.to, right.to)
+    const ends = this.look.rules.across.filter(({ at }) => at > top && at < bottom)
+    return (
+      !rows.length &&
+      ends.some(({ to }) => Math.abs(to - left.at) <= this.near) &&
+      ends.some(({ from }) => Math.abs(from - right.at) <= this.near) &&
+      !this.#inside({ left: left.at, right: right.at, top, bottom }).length
+    )
   }
 
   known(box: Box) {
