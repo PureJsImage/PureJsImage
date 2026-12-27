@@ -40,6 +40,7 @@
       "purejsimage/variants": ["./src/variants.ts"],
       "purejsimage/text": ["./src/text/index.ts"],
       "purejsimage": ["./src/index.ts"],
+      "purejsimage/pdf-pages": ["./src/pdf-pages/index.ts"],
       "purejsimage/analysis": ["./src/analysis/index.ts"],
       "purejsimage/analysis/measurements": ["./src/analysis/measurements/index.ts"],
       "purejsimage/analysis/measurements/registered": ["./src/analysis/registered/index.ts"],
