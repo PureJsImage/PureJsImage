@@ -1,0 +1,35 @@
+src/pdf-pages/turned-words.ts
+  s_5c93f8d480c3c2::t_fa17fe82f9a332 17-18,26
+tests/pdf-text.test.ts
+  s_5c93f8d480c3c2::t_2ec2bf327b1594 697-698,707-709
+  s_5c93f8d480c3c2::t_14c63c19cd950f 699-706
+src/pdf-pages/paint-order.ts
+  s_5c93f8d480c3c2::t_89e3476840ff01 9-11
+src/pdf-pages/slope.ts
+  s_5c93f8d480c3c2::t_14c63c19cd950f 13-21,29,37,43
+  s_5c93f8d480c3c2::t_fa17fe82f9a332 1-9,22,24-28,30-36,38-42,44
+  s_5c93f8d480c3c2::t_210fbf389eb2e2 10-12,23
+src/pdf-pages/text.ts
+  s_5c93f8d480c3c2::t_89e3476840ff01 8,55,115,126,311,345,388
+  s_5c93f8d480c3c2::t_14c63c19cd950f 116-125
+src/pdf-pages/words.ts
+  s_5c93f8d480c3c2::t_fa17fe82f9a332 477
+  s_5c93f8d480c3c2::t_14c63c19cd950f 5
+  s_5c93f8d480c3c2::t_89e3476840ff01 4,29,309,541
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a29b7a25b49a3f1493885616326baf03c9b2786",
+  "prompts": {},
+  "sessions": {
+    "s_5c93f8d480c3c2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7a0-3c63-7241-b4d2-5f0b0f483ea8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
