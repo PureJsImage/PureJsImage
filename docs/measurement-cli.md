@@ -1,13 +1,45 @@
-# PureJsImage CLI for scientific measurements
+# PureJsImage command line: PDF files, pictures and measurements
 
 ## Quick Answer
 
-The `purejsimage` command inspects a local acquisition, plans a measurement
-and saves a result you can verify in another process. The npm package
-includes the CLI and the JavaScript measurement APIs.
+Run `npx purejsimage COMMAND` in a terminal. It needs Node.js 22 or newer. It
+can [find a value in a PDF, ask a folder of reports and compare two versions](#pdf-files-and-pictures).
+It also inspects a scientific file, plans a measurement and saves a result
+you can verify in another process.
 
 To find a reader automatically, make a preview, extract native values or
 scan a folder, follow the [image inspector guide](/docs/image-inspector/).
+
+## PDF files and pictures
+
+These commands print JSON, except `text`. The files stay on your computer. Save
+[fans-1.pdf](/demo-data/app/cite/fans-1.pdf) and [fans-2.pdf](/demo-data/app/cite/fans-2.pdf) to try them.
+
+```sh
+npx purejsimage text fans-1.pdf --page 2
+npx purejsimage cite fans-1.pdf --find 23.4 --near 'fan A high power'
+npx purejsimage cite fans-1.pdf --row High --heading 'Power (W)' --near 'Fan A'
+npx purejsimage compare fans-1.pdf fans-2.pdf
+```
+
+The last two need a version after 0.31.0.
+
+| Command | What it does |
+| --- | --- |
+| `text PDF` | Prints the stored words of one page. |
+| `cite PDF --find TEXT` | Finds a value and saves its picture and a [citation](/cite/). |
+| `cite PDF --row NAME --heading NAME` | Gives the value that stands there. Needs a version after 0.31.0. |
+| `cite FILE --point X,Y` | Cites a stored sample of measured data. `--measure mean` cites a mean, and `minimum` and `maximum` work too. Needs a version after 0.31.0. |
+| `cite CITATION.json FILE` | Checks whether the place still says the same. |
+| `evidence FOLDER --job JOB.json --output RESULT` | Asks all files the same questions and writes [one table](/guides/one-table-from-many-reports/). `evidence RESULT --check` checks it again. Needs a version after 0.31.0. |
+| `compare OLD NEW` | [Compares two pictures](/compare/). With a version after 0.31.0, it also takes two folders or two PDF files. |
+
+`text`, `cite` and `compare` take `--words tesseract` to [read a scanned PDF](/guides/read-scanned-pdf/)
+with Tesseract, which you install yourself. `--hidden-words replace` also reads pages whose invisible
+words are poor. Both need a version after 0.31.0.
+
+Read `found` in the answer of `cite`. A search ends with exit code 0, also when it finds nothing. `evidence`
+ends with 2 when a line needs a person, and with 1 when a value is missing or a citation does not fit.
 
 ## Install from npm
 

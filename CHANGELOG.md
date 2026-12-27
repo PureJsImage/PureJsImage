@@ -33,6 +33,10 @@ All notable changes to PureJsImage are documented in this file.
   started again. `--check` checks each picture and citation against the table and opens the citations again.
   In code it is `collectFolder` from `purejsimage/collect`, and `collect`
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
+- The website has a guide for [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports/),
+  with eight sample reports to try, and one for [values in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf/).
+- [Check a citation](https://purejsimage.com/cite/) also answers which value stands in a row under a heading. When it is not sure, it
+  lists the places with their values.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
@@ -90,8 +94,14 @@ All notable changes to PureJsImage are documented in this file.
   soft mask that is set around it. Both were applied before.
 - PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
   U+FFFF. A dash in `8–10` was left out without a note.
+- PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
+  Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
+  against the outlines and reads more accented letters and small plus and minus signs.
 - When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
-  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon.
+  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon,
+  leaves that colon out of the value, and warns about a bracket that ends without a start.
+- PDF pages that a program drew in stripes have whole words. Before, the letter at the edge of a stripe stood twice, as in
+  "Au ugust". About 1 of 120 real files that we tried is drawn like this. This applies to `text`, `cite`, `compare` and `find`.
 - The command line explains how to fix repeated flags and trailing commas in JSON files.
   `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
 - `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.

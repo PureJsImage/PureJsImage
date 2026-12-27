@@ -41,9 +41,14 @@ function wraps(look: Look, name: Cell, value: Cell) {
 /** A row name alone does not tell a form field from a heading, a description or part of a sentence. */
 export function fieldNote(look: Look, { cell, table, empty }: Read): string | undefined {
   const [name, other] = table.label
-  if (!name || other || empty || cell.value || table.headings.length || !/\p{L}/u.test(cell.text))
-    return
   const { text, words } = cell
+  if (!name || other || empty || table.headings.length) return
+  if (
+    (table.list || /[:：=]$/u.test(name.text)) &&
+    text.split(/[)\]）]/u).length > text.split(/[([（]/u).length
+  )
+    return 'A bracket ends here that does not start here. Check where the field starts and ends.'
+  if (cell.value || !/\p{L}/u.test(text)) return
   const [first, second] = words
   if (!first) return
   if (!table.list && !/[:：=]$/u.test(name.text)) {

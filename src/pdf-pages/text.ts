@@ -111,9 +111,25 @@ function reader({ file, region, room }: View) {
     function glyph(s: State, tm: Matrix, g: PageGlyph) {
       const font = s.font ?? bad()
       const m = multiply(s.matrix, tm)
-      const [a, b, c, d, x, y] = multiply(m, [s.size * s.horizontal, 0, 0, s.size, 0, s.rise])
-      const size = Math.hypot(c, d),
-        scale = Math.hypot(a, b)
+      // The text scale has no shear. Apply its two scales and rise directly.
+      const across = s.size * s.horizontal
+      const a = across * m[0],
+        b = across * m[1]
+      const c = s.size * m[2],
+        d = s.size * m[3]
+      const x = s.rise * m[2] + m[4],
+        y = s.rise * m[3] + m[5]
+      if (
+        !Number.isFinite(a) ||
+        !Number.isFinite(b) ||
+        !Number.isFinite(c) ||
+        !Number.isFinite(d) ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y)
+      )
+        bad()
+      const size = c === 0 ? Math.abs(d) : Math.hypot(c, d),
+        scale = b === 0 ? Math.abs(a) : Math.hypot(a, b)
       if (Math.min(size, scale) < 1e-5 || Math.max(size, scale) > 1e7 || a * d === b * c) {
         warn('Skipped a letter at an extreme size. Check the scale.')
         return
@@ -208,6 +224,7 @@ function reader({ file, region, room }: View) {
         dy,
         start: actual?.start ?? start,
         end: start + width,
+        firstEnd: !actual && text.length === 1 ? start + width : undefined,
         base,
         size,
         raised: s.rise !== 0,

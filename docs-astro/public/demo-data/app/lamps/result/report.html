@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'sha256-BMSFwV42jexZNP/5hcPfjmUwhdPipah7kkPALNGAnmg='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>8 files, 4 lines to look at</title>
+<style>
+:root { color-scheme: light dark; --line: #8884; --soft: #8881; --bad: #c0392b; --ask: #b7791f; --good: #2f855a }
+body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1200px; padding: 1.5rem }
+h1 { font-size: 1.5rem } h2 { font-size: 1.15rem; margin-top: 2.5rem }
+table { border-collapse: collapse; width: 100% }
+th, td { border-bottom: 1px solid var(--line); padding: .6rem .7rem; text-align: left; vertical-align: top }
+th { font-weight: 600 }
+.lines { table-layout: fixed }
+.lines td { overflow-wrap: anywhere }
+.lines th { width: 32% } .lines th:first-child { width: 18% } .lines th:nth-child(2) { width: 14% } .lines th:last-child { width: 36% }
+.lines tr { content-visibility: auto; contain-intrinsic-size: auto 120px }
+.counts { width: auto }
+.counts td:nth-child(2), .counts th:nth-child(2) { text-align: right }
+.number { font-size: 1.15rem; font-weight: 600 }
+.state { border: 1px solid; border-radius: 4px; font-size: .85rem; padding: .05rem .4rem; white-space: nowrap }
+.yes { color: var(--good) } .look, .unclear { color: var(--ask) } .no, .failed, .over { color: var(--bad) }
+img { background: #fff; display: block; height: auto; max-width: min(560px, 100%) }
+.small { font-size: .85rem; opacity: .8 }
+ul { margin: .3rem 0 0; padding-left: 1.1rem }
+</style>
+</head>
+<body>
+<h1>8 files</h1>
+<table class="counts"><thead><tr><th scope="col">State</th><th scope="col">Lines</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td><span class="state yes">yes</span></td><td>9</td><td>Found, and nothing about it is in doubt</td></tr>
+<tr><td><span class="state look">look</span></td><td>1</td><td>Found, with a note. Look at the picture</td></tr>
+<tr><td><span class="state unclear">unclear</span></td><td>2</td><td>Several places fit, or something is crossed out or drawn there</td></tr>
+<tr><td><span class="state no">no</span></td><td>1</td><td>The file does not say it</td></tr>
+<tr><td><span class="state failed">failed</span></td><td>1</td><td>The file or the question could not be read</td></tr>
+</tbody></table>
+<p><strong class="over">1 value is outside the limit.</strong> Each picture shows the place in the file. Its citation opens it again: <code>npx purejsimage cite CITATION.json FILE</code>. To check all of them, use <code>npx purejsimage evidence FOLDER --check</code>.</p>
+<p class="small">Made by purejsimage 0.31.0. All lines are in <a href="./table.csv">table.csv</a>.</p>
+<h2>What needs a person</h2>
+<table class="lines"><thead><tr><th scope="col">File</th><th scope="col">Value</th><th scope="col">Number or words</th><th scope="col">Where</th></tr></thead><tbody>
+<tr><td>lamp-102.pdf</td><td><div>power</div><span class="state yes">yes</span></td><td><div class="number">12.6 W</div><div>at most 12: <strong class="over">outside the limit</strong></div></td><td>page 1, row “Power at full load”, heading “Measured value”<a href="./pictures/lamp-102.pdf/power.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-102.pdf/power.png" width="338" height="50"></a><a class="small" href="./citations/lamp-102.pdf/power.json">Citation</a></td></tr>
+<tr><td>lamp-104.pdf</td><td><div>power</div><span class="state unclear">unclear</span></td><td><div class="small">In the file: “11.8 W”</div><ul><li>&quot;11.8 W&quot; stands on page 1 in the row &quot;Power at full load&quot; under &quot;Measured value&quot;. Look at &quot;11.8&quot;. A line runs through it, so it can be crossed out.</li></ul></td><td>page 1, row “Power at full load”, heading “Measured value”<a href="./pictures/lamp-104.pdf/power.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-104.pdf/power.png" width="338" height="85"></a><a class="small" href="./citations/lamp-104.pdf/power.json">Citation</a></td></tr>
+<tr><td>lamp-106.pdf</td><td><div>power</div><span class="state look">look</span></td><td><div class="number">11.5</div><div>at most 12: not compared</div><ul><li>No unit was found for this number. Look whether it is in &quot;W&quot;.</li></ul></td><td>page 1, row “Power at full load”, heading “Measured value”<a href="./pictures/lamp-106.pdf/power.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-106.pdf/power.png" width="338" height="50"></a><a class="small" href="./citations/lamp-106.pdf/power.json">Citation</a></td></tr>
+<tr><td>lamp-107.pdf</td><td><span class="state failed">failed</span></td><td><ul><li>Invalid PDF structure. Save a new copy with a PDF program.</li></ul></td><td></td></tr>
+<tr><td>lamp-108.pdf</td><td><span class="state unclear">unclear</span></td><td><ul><li>No page of this file has stored words, so nothing can be found in it. Look at its pages.</li></ul></td><td></td></tr>
+</tbody></table>
+<h2>Everything else</h2>
+<table class="lines"><thead><tr><th scope="col">File</th><th scope="col">Value</th><th scope="col">Number or words</th><th scope="col">Where</th></tr></thead><tbody>
+<tr><td>lamp-101.pdf</td><td><div>power</div><span class="state yes">yes</span></td><td><div class="number">11.2 W</div><div>at most 12: within the limit</div></td><td>page 1, row “Power at full load”, heading “Measured value”<a href="./pictures/lamp-101.pdf/power.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-101.pdf/power.png" width="338" height="50"></a><a class="small" href="./citations/lamp-101.pdf/power.json">Citation</a></td></tr>
+<tr><td>lamp-101.pdf</td><td><div>temperature</div><span class="state yes">yes</span></td><td><div class="number">48 °C</div><div>at most 60: within the limit</div></td><td>page 1, row “Surface temperature after 2 h”, heading “Measured value”<a href="./pictures/lamp-101.pdf/temperature.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-101.pdf/temperature.png" width="334" height="52"></a><a class="small" href="./citations/lamp-101.pdf/temperature.json">Citation</a></td></tr>
+<tr><td>lamp-102.pdf</td><td><div>temperature</div><span class="state yes">yes</span></td><td><div class="number">52 °C</div><div>at most 60: within the limit</div></td><td>page 1, row “Surface temperature after 2 h”, heading “Measured value”<a href="./pictures/lamp-102.pdf/temperature.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-102.pdf/temperature.png" width="334" height="52"></a><a class="small" href="./citations/lamp-102.pdf/temperature.json">Citation</a></td></tr>
+<tr><td>lamp-103.pdf</td><td><div>power</div><span class="state yes">yes</span></td><td><div class="number">9.4 W</div><div>at most 12: within the limit</div><div class="small">In the file: “9400 mW”</div><div class="small">Unit in the file: mW</div></td><td>page 1, row “Full load”, heading “Reading”<a href="./pictures/lamp-103.pdf/power.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-103.pdf/power.png" width="293" height="52"></a><a class="small" href="./citations/lamp-103.pdf/power.json">Citation</a></td></tr>
+<tr><td>lamp-103.pdf</td><td><div>temperature</div><span class="state yes">yes</span></td><td><div class="number">47 °C</div><div>at most 60: within the limit</div></td><td>page 1, row “Warmest surface”, heading “Reading”<a href="./pictures/lamp-103.pdf/temperature.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-103.pdf/temperature.png" width="276" height="51"></a><a class="small" href="./citations/lamp-103.pdf/temperature.json">Citation</a></td></tr>
+<tr><td>lamp-104.pdf</td><td><div>temperature</div><span class="state yes">yes</span></td><td><div class="number">51 °C</div><div>at most 60: within the limit</div></td><td>page 1, row “Surface temperature after 2 h”, heading “Measured value”<a href="./pictures/lamp-104.pdf/temperature.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-104.pdf/temperature.png" width="334" height="52"></a><a class="small" href="./citations/lamp-104.pdf/temperature.json">Citation</a></td></tr>
+<tr><td>lamp-105.pdf</td><td><div>power</div><span class="state yes">yes</span></td><td><div class="number">10.7 W</div><div>at most 12: within the limit</div></td><td>page 1, row “Full load”, heading “Reading”<a href="./pictures/lamp-105.pdf/power.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-105.pdf/power.png" width="279" height="52"></a><a class="small" href="./citations/lamp-105.pdf/power.json">Citation</a></td></tr>
+<tr><td>lamp-105.pdf</td><td><div>temperature</div><span class="state no">no</span></td><td><ul><li>Question 1: No table was found with the row &quot;Surface temperature after 2 h&quot; and the heading &quot;Measured value&quot;.</li><li>Question 2: The heading &quot;Reading&quot; is on page 1. No row there says &quot;Warmest surface&quot;. The rows are &quot;Standby&quot;, &quot;Full load&quot;, &quot;Light, 50 cm&quot;.</li></ul></td><td></td></tr>
+<tr><td>lamp-106.pdf</td><td><div>temperature</div><span class="state yes">yes</span></td><td><div class="number">49 °C</div><div>at most 60: within the limit</div></td><td>page 1, row “Surface temperature after 2 h”, heading “Measured value”<a href="./pictures/lamp-106.pdf/temperature.png"><img loading="lazy" decoding="async" alt="The place in the file" src="./pictures/lamp-106.pdf/temperature.png" width="334" height="52"></a><a class="small" href="./citations/lamp-106.pdf/temperature.json">Citation</a></td></tr>
+</tbody></table>
+</body>
+</html>

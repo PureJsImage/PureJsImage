@@ -1,0 +1,150 @@
+---
+import reader from '../../../../examples/scans/tesseract.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import { answers } from '../../data/lamp-guides.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const docs = 'https://github.com/PureJsImage/PureJsImage/blob/main/docs'
+const files = '/demo-data/app/lamps'
+const { found, reason, places }: { found: string; reason: string; places: { notes: string[] }[] } =
+  JSON.parse(answers.scan)
+const find = 'npx purejsimage cite scan.pdf --find 11.6 --words tesseract'
+const setup = `curl -fsS https://purejsimage.com${files}/reports/lamp-108.pdf -o lamp-108.pdf
+npx purejsimage cite lamp-108.pdf --row 'Full load' --heading Reading --words tesseract --output full-load.png`
+const others = `npx purejsimage text scan.pdf --page 10 --words tesseract
+npx purejsimage cite scan.pdf --find 0,65 --words tesseract:deu+eng
+npx purejsimage cite old-report.pdf --find 0.65 --words tesseract --hidden-words replace`
+const recheck = 'npx purejsimage cite full-load.json lamp-108.pdf --words tesseract'
+---
+<SiteLayout
+  title="Find a value in a scanned PDF with Tesseract | PureJsImage"
+  description="Read a scanned PDF with Tesseract or a reader you choose. Find a number, get a picture of its place, and keep a citation that names who read the words."
+  canonical="https://purejsimage.com/guides/read-scanned-pdf/"
+  current="guides/"
+  markdownPath="/guides/read-scanned-pdf.md"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · PDF files</p>
+      <h1>Find a value in a scanned PDF</h1>
+      <p class="page-lede">A scan is a picture, so a search finds nothing in it. Let a program such as Tesseract read the page, and check the number it found against the picture.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Find a value in a scan"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#try">Try it on a scan</a>
+        <a href="#answer">Read the answer</a>
+        <a href="#mistakes">How often it is wrong</a>
+        <a href="#commands">Other commands</a>
+        <a href="#code">Use your own reader</a>
+        <a href="#hidden">A scan with hidden words</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Install <a href="https://tesseract-ocr.github.io/tessdoc/Installation.html">Tesseract</a> and add <code>--words tesseract</code>:</p>
+          <RecipeCode id="scan-find" label="Terminal" code={find} />
+          <ul>
+            <li>PureJsImage has no text recognition of its own. You choose the program or service that reads the page.</li>
+            <li>The answer and its citation name this reader, such as <code>tesseract 5.5.0</code>.</li>
+            <li>A reader can take a 3 for an 8. Look at the picture before you use the number.</li>
+          </ul>
+          <p>This needs Node.js 22 or newer and a version after 0.31.0. With Tesseract, the pages stay on your computer.</p>
+        </section>
+
+        <section id="try">
+          <h2>Try it on a scan</h2>
+          <p><a href={`${files}/reports/lamp-108.pdf`}>lamp-108.pdf</a> is one page that we made to look like a scan. Its names and numbers are invented. This asks for the power at full load by the names in the table:</p>
+          <RecipeCode id="scan-setup" label="Terminal" code={setup} />
+          <figure>
+            <img src={`${files}/full-load.png`} width="310" height="54" alt="The row Full load with 11.6 W under the heading Reading, cut from a gray scan" />
+            <figcaption>The saved picture, <code>full-load.png</code>. It shows the scan itself, so you can compare the number with it.</figcaption>
+          </figure>
+          <p>The answer is <code>{found}</code>: {reason} It has this note:</p>
+          <blockquote>{places[0]?.notes[0]}</blockquote>
+          <p>The note is there for a reason. In the last row of this page, Tesseract read the unit <code>lx</code> as <code>Ix</code>.</p>
+          <details>
+            <summary>Read the whole output</summary>
+            <RecipeCode id="scan-answer" label="Output" code={answers.scan} />
+          </details>
+        </section>
+
+        <section id="answer">
+          <h2>Read the answer</h2>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Answer</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">yes</th><td>The reader found the value in one place, and was at least 80% sure of it.</td></tr>
+                <tr><th scope="row">unclear</th><td>The value stands in several places, the reader was less sure, or it did not find the value. It also comes when the picture shows a decimal point or a sign that the words lack.</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>A page that was read from its picture never gets <code>no</code>, because the reader can miss a word.</p>
+          <p>The citation, here <code>full-load.json</code>, keeps the name of the reader. Give the reader again when you check it:</p>
+          <RecipeCode id="scan-recheck" label="Terminal" code={recheck} />
+          <p>Without <code>--words</code>, the check compares the file and the pixels and says <code>unclear</code> about the words. The same is true for <a href="/cite/">Check a citation</a> in the browser.</p>
+        </section>
+
+        <section id="mistakes">
+          <h2>How often is it wrong?</h2>
+          <p>We made 679 scans of 58 pages with known words, and Tesseract 5.5.0 read them. Then we looked for numbers with two or more digits.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Scan</th><th scope="col">yes</th><th scope="col">unclear</th><th scope="col">Not found</th><th scope="col">yes for a wrong place</th></tr></thead>
+              <tbody>
+                <tr><td>100 dpi</td><td>35%</td><td>29%</td><td>36%</td><td>3 of 5,160</td></tr>
+                <tr><td>150 dpi</td><td>49%</td><td>31%</td><td>20%</td><td>5 of 5,062</td></tr>
+                <tr><td>200 dpi</td><td>53%</td><td>30%</td><td>17%</td><td>3 of 4,978</td></tr>
+                <tr><td>300 dpi</td><td>55%</td><td>30%</td><td>15%</td><td>1 of 4,979</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <ul>
+            <li>We also asked for 24,721 numbers that are not on the page. 30 of them got a <code>yes</code>, such as 15 where the page says 1.5.</li>
+            <li>Many <code>unclear</code> answers are numbers that stand in several places. Add <code>--near</code> with a word beside it, or <code>--page</code>.</li>
+            <li>Asking by row and heading goes wrong more often. Of 947 questions, 30 answers had a wrong or missing name and 11 a wrong place.</li>
+          </ul>
+          <p>Scan at 200 dpi or more if you can. The <a href={`${docs}/scans.md#how-often-this-goes-wrong`}>guide on GitHub</a> has all counts.</p>
+        </section>
+
+        <section id="commands">
+          <h2>Other commands</h2>
+          <RecipeCode id="scan-others" label="Terminal" code={others} />
+          <ol>
+            <li>Print all words of page 10. A page takes about two seconds.</li>
+            <li>Read German and English. Install the languages for Tesseract first.</li>
+            <li>Read the picture again when the file has a layer of hidden words. See <a href="#hidden">below</a>.</li>
+          </ol>
+          <p>A job for <a href="/guides/one-table-from-many-reports/">many reports</a> does not read scans yet. They get the line <code>unclear</code> there, so you can ask them one by one.</p>
+        </section>
+
+        <section id="code">
+          <h2>Use your own reader</h2>
+          <p>In JavaScript, <code>words</code> is a function. It gets a gray PNG of the page and returns the words with their boxes. This one calls Tesseract:</p>
+          <details>
+            <summary>Read tesseract.ts</summary>
+            <RecipeCode id="scan-reader" label="tesseract.ts" code={reader} />
+          </details>
+          <p>The same function can call another program or a vision model. A service gets pictures of your pages, so ask the owner of the document first. The <a href={`${docs}/scans.md`}>guide on GitHub</a> explains the function and has an example for a vision model. We have no counts for vision models.</p>
+        </section>
+
+        <section id="hidden">
+          <h2>A scan with hidden words</h2>
+          <p>Many scanners store words behind the picture. If you can select text in the scan, it has them. PureJsImage uses these words, and a note says that they can be wrong. If the number that you see is not found, add <code>--hidden-words replace</code> to have the page read again.</p>
+          <p><a href="/demo-data/app/SOURCES.md">Sample credits</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  figure { margin: 22px 0 }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 6px }
+  figcaption { max-width: 62ch; margin-top: 8px; color: var(--text-soft); font-size: .93rem; line-height: 1.55 }
+  blockquote { margin: 14px 0; padding: 2px 16px; border-left: 3px solid var(--line-strong); color: var(--text) }
+  tbody tr:last-child th { border-bottom: 0 }
+  tbody th { text-transform: none; letter-spacing: 0; font-size: .82rem; background: none }
+</style>

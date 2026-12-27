@@ -2,6 +2,7 @@ import { globSync, readdirSync, readFileSync } from 'node:fs'
 import { posix, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
+import { withFullLinks } from '../docs-astro/src/data/docs/markdown.ts'
 import { llms } from '../docs-astro/src/data/llms.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
 import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides.ts'
@@ -18,15 +19,19 @@ const bytes = (value = '') => Buffer.byteLength(value)
 
 it('shows guides on the website whose links work there too', () => {
   // The page of blocks.md changes its own links.
-  const shown = globSync('docs-astro/src/pages/**/*.md.ts').flatMap((page) =>
-    [...readFileSync(page, 'utf8').matchAll(/ '[./]+(docs\/[a-z-]+\.md)\?raw'/gu)].map(
-      ([, path = '']) => path,
-    ),
-  )
-  expect(shown).toContain('docs/image-inspector.md')
-  for (const path of shown.filter((path) => path !== 'docs/blocks.md'))
-    for (const link of relativeLinks(readFileSync(path, 'utf8')))
-      expect(link, path).toMatch(/^[/#]/u)
+  const shown = globSync('docs-astro/src/pages/**/*.md.ts').flatMap((page) => {
+    const source = readFileSync(page, 'utf8')
+    return [...source.matchAll(/ '[./]+(docs\/[a-z-]+\.md)\?raw'/gu)].map(([, path = '']) => ({
+      path,
+      guide: source.includes('withFullLinks(')
+        ? withFullLinks(readFileSync(path, 'utf8'))
+        : readFileSync(path, 'utf8'),
+    }))
+  })
+  const paths = shown.map(({ path }) => path)
+  expect(paths).toEqual(expect.arrayContaining(['docs/image-inspector.md', 'docs/evidence.md']))
+  for (const { path, guide } of shown.filter(({ path }) => path !== 'docs/blocks.md'))
+    for (const link of relativeLinks(guide)) expect(link, path).toMatch(/^[/#]/u)
 })
 
 describe('packed guides', () => {

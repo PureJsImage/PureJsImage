@@ -230,6 +230,19 @@ describe('one file', () => {
     ])
   })
 
+  it('does not call a file a scan when its words cannot be read', async () => {
+    // The page draws a text whose end is missing.
+    const { lines } = await ask(sheet([['Part: AX-17 (new', 70, 700]]), {
+      part: { row: 'Part' },
+      all: { heading: 'Part', each: 'Name' },
+    })
+    expect(lines.map(({ name, state }) => [name, state])).toEqual([
+      ['part', 'unclear'],
+      ['all', 'unclear'],
+    ])
+    for (const { notes } of lines) expect(notes.join()).toContain('could not be read')
+  })
+
   it('stops when the caller does', async () => {
     const stopped = ask(report, { a: { row: 'Model' } }, { signal: AbortSignal.abort('enough') })
     await expect(stopped).rejects.toBe('enough')

@@ -142,6 +142,9 @@ function shortly(value: CitedValue) {
   }
 }
 
+/** One name is stored as it is in JavaScript, without a list around it. */
+const onlyOf = (names: readonly string[]) => (names.length === 1 ? (names[0] ?? '') : names)
+
 /** What a reader needs of a citation. The hashes are in its file. */
 function placeOf({ picture, regions, value, notes }: Citation, scanHint: string) {
   const textOf = (role: string) =>
@@ -248,8 +251,8 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
     ...choice,
     ...(await pictureOptions(host, values, name)),
     ...(find === undefined ? {} : { find }),
-    ...(row === undefined ? {} : { row }),
-    ...(heading === undefined ? {} : { heading }),
+    ...(row === undefined ? {} : { row: onlyOf(row) }),
+    ...(heading === undefined ? {} : { heading: onlyOf(heading) }),
     ...(near === undefined ? {} : { near }),
     ...(region === undefined ? {} : { region: regionArgument(region) }),
     ...(component === undefined ? {} : { component: indexArgument(component, '--component') }),

@@ -161,3 +161,10 @@ export function reference(pinned = false) {
 
 export const markdownResponse = (body: string) =>
   new Response(body, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } })
+
+/** A guide of docs/ links to its neighbors. On the site these links lead to GitHub. */
+export const withFullLinks = (guide: string) =>
+  guide.replace(
+    /\]\((?=[\w-]+\.md[)#])/gu,
+    '](https://github.com/PureJsImage/PureJsImage/blob/main/docs/',
+  )
