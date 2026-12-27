@@ -10,6 +10,7 @@ import {
   type ImageLibrary,
   type ImagePlatform,
 } from '../image-core.ts'
+import { checkedTolerance } from '../input-keys.ts'
 import { type DrawnPage, isDrawnPage } from '../picture.ts'
 import { rasterSampleBytes, swapSampleBytes } from '../sample-bytes.ts'
 import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
@@ -227,6 +228,9 @@ async function ordinary(
   if (issue) throw limitExceeded(issue)
   let image = await library.open(opened.source, {
     limits: imageLimits(limits, opened.codec),
+    ...(options.tolerantDecoding !== undefined && {
+      tolerantDecoding: checkedTolerance(options.tolerantDecoding),
+    }),
     colorOutput: 'srgb',
     ...(opened.codec[sourceFacts]?.normalizeDepth && opened.metadata.hasAlpha
       ? { alphaOutput: 'straight' }
@@ -675,8 +679,10 @@ export async function previewIn(
     notes: shown = [],
     ...result
   } = { notes: [], ...(await previewImage(session, options, platform, bounds, codec)) }
+  const encoded = await encode(image, options)
   const { opened } = session
   const notes = [
+    ...(image.damage ? [image.damage.message] : []),
     ...(opened.kind === 'native' && opened.sampleNote ? [opened.sampleNote] : []),
     ...shown,
   ]
@@ -685,7 +691,7 @@ export async function previewIn(
     reader: inspection.reader?.id ?? '',
     ...result,
     ...(notes.length ? { notes } : {}),
-    ...(await encode(image, options)),
+    ...encoded,
     reads: session.meter.snapshot(),
     ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
   }

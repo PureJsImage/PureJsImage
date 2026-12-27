@@ -19,6 +19,7 @@ import {
   writeCmykIcc,
 } from './icc.ts'
 import { byte, readUint16, segmentEnd } from './jpeg-codestream.ts'
+import { mixedRows } from './jpeg-damage.ts'
 import {
   chrominanceAcCounts,
   chrominanceAcValues,
@@ -3645,8 +3646,9 @@ export const parseCoefficientJpegSource = async (
         components.some((c) => c.successiveBits.some((bits) => bits !== 0))))
   if (failure || lessDetail || (partial && stray.found)) {
     const rows = Math.min(...components.map((component) => component.readRows))
+    const read = Math.min(frame.height, rows * maximumVerticalSampling * 8)
     onDamage(
-      Math.min(frame.height, rows * maximumVerticalSampling * 8),
+      read && read < frame.height ? read - mixedRows(components, maximumVerticalSampling) : read,
       frame.height,
       failure,
       lessDetail ? 'less-detail' : undefined,

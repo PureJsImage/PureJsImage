@@ -327,6 +327,7 @@ async function reopenPicture(
   )
   return {
     ...withNumber(again, compared),
+    ...(now.warning && { same: 'unclear', reason: now.warning }),
     regions: [{ role: 'place', ...now.region }],
     overviewTokens,
     ...seen,

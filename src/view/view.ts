@@ -119,6 +119,10 @@ export interface ImageView extends PicturePlace {
   close(): Promise<void>
 }
 
+export interface ReadView extends ImageView {
+  readonly warnings: readonly string[]
+}
+
 const context: Context = { step: 0, block: 'view', images: new Map() }
 
 /**
@@ -420,7 +424,7 @@ export async function viewOf(
   program: Request,
   { tileSize = 256, store = 'memory', signal, range, scale = 0 }: ViewSettings = {},
   end: () => Promise<void> = async () => {},
-): Promise<ImageView> {
+): Promise<ReadView> {
   // Nothing is read for this. It gives the size of the result, and a wrong program fails here.
   const main = firstOf(file.main, program)
   await file.open([program])
@@ -460,7 +464,7 @@ async function show(
     readonly notes: readonly string[]
   },
   end: () => Promise<void>,
-): Promise<ImageView> {
+): Promise<ReadView> {
   const { engine } = file
   const { memory } = engine
   const steps = shown.map(({ step }) => (wanted ? withoutWindow(step) : step))
@@ -649,8 +653,11 @@ async function show(
     ...placeOf(result),
     ...(pixelSize ? { pixelSize } : {}),
     levels: Object.freeze(levels.map(({ facts }) => facts)),
+    get warnings() {
+      return [...new Set(levels.flatMap(({ step }) => foundOnceRead(step)))]
+    },
     get notes() {
-      return Object.freeze([...notes, ...foundOnceRead(result)])
+      return Object.freeze([...notes, ...this.warnings])
     },
     async tile(at: TileRequest) {
       const made = draw(at)

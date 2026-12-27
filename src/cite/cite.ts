@@ -36,6 +36,7 @@ export const pictureFields = [
   'format',
   'words',
   'hiddenWords',
+  'tolerantDecoding',
 ] as const
 const numberFields = ['point', 'measure', 'object', 'column'] as const
 
@@ -149,8 +150,8 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
     madeBy,
   }
   return {
-    found: 'yes',
-    reason,
+    found: seen.warning ? 'unclear' : 'yes',
+    reason: seen.warning ?? reason,
     picture: seen.picture,
     overviewTokens: seen.overviewTokens,
     citations: [citation],

@@ -145,7 +145,7 @@ export async function photoSource(
   const alone = queue()
   const active = [rows]
   /** The photo pipeline makes a part of the upright photo smaller while it decodes. */
-  function smaller({ width, resize }: SmallerSize, area: Area): SmallerPhoto | undefined {
+  function smaller({ width, height, resize }: SmallerSize, area: Area): SmallerPhoto | undefined {
     const format = smallerFormat(codec, decoder.pixelFormat, resize)
     if (!format || gray?.reduced) return
     const { channels, bytesPerSample } = pixelStorage(format)
@@ -175,6 +175,7 @@ export async function photoSource(
       compute: (area, _inputs, _values, signal) =>
         alone(async () => {
           const data = await rows.read(area.y, area.height, signal)
+          if (area.y + area.height === height) await rows.stop()
           const done = Math.ceil((area.y + area.height) / photoRows)
           counter.tiles += done - next
           next = done

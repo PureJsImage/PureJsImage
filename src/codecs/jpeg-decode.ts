@@ -27,7 +27,7 @@ import {
   parseCoefficientJpegSource,
   type ThumbnailDecoder,
 } from './jpeg-baseline.ts'
-import { jpegDamage } from './jpeg-damage.ts'
+import { jpegDamage, mixedRows } from './jpeg-damage.ts'
 
 type JpegDamage = ReturnType<typeof jpegDamage>
 
@@ -136,6 +136,7 @@ class JpegDecoder implements ImageDecoder {
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
+    damage.mixed = mixedRows(jpeg.components, jpeg.maximumVerticalSampling)
     this.#damage = damage
     if (!accelerations.length) {
       this.storage = mcuRows(jpeg)
