@@ -255,6 +255,15 @@ describe('an answer from words of a picture', () => {
     expect((await found(plain)).found).toBe('yes')
   })
 
+  it('is unclear for one digit, which the reader often misses in other places', async () => {
+    const file = fans('7')
+    const pages = { words: readerOf(file) }
+    const one = await scanOf(file)
+    const { found, reason } = await cite(one, { find: '7', ...pages })
+    expect([found, reason]).toEqual(['unclear', expect.stringContaining('Set "near" to words')])
+    expect((await cite(one, { find: '7', near: 'High', ...pages })).found).toBe('yes')
+  })
+
   it('is never no, because a reader can miss a word', async () => {
     const answer = await found(reader, '99.5')
     expect(answer.found).toBe('unclear')

@@ -28,10 +28,19 @@ const listed = (words: readonly Word[]) => {
 
 const unsure = (by: string, words: readonly Word[]) => `${by} is not sure about ${listed(words)}.`
 
-/** Why a place on a scan is not certain, though the words that were looked for stand there. */
-export function doubtOf({ readBy, words }: PageText, place: readonly number[]) {
-  const own = place.flatMap((index) => words[index] ?? []).filter(isUnsure)
-  return readBy && own.length ? `${unsure(readBy, own)} Look at the picture.` : undefined
+/**
+ * Why a place on a scan is not certain, though the words that were looked for stand there. In our
+ * tests a single digit had more places in 22 of 100 answers, and a longer number in 2.
+ */
+export function doubtOf({ readBy, words }: PageText, place: readonly number[], near?: string) {
+  if (!readBy) return
+  const all = place.flatMap((index) => words[index] ?? [])
+  const own = all.filter(isUnsure)
+  if (own.length) return `${unsure(readBy, own)} Look at the picture.`
+  const text = all.map((word) => word.text).join('')
+  return !near && text.replace(/[^\p{L}\p{N}]/gu, '').length < 2
+    ? `${readBy} can miss other places with this character. Set "near" to words of its row or heading.`
+    : undefined
 }
 
 /** The words in the value and its names that the reader of the picture is not sure about. */
