@@ -65,4 +65,24 @@ describe('signs and spaces inside of words', () => {
     ]
     expect(await words(moved(60), parts)).toEqual([])
   })
+
+  it('counts a moved line as moved when it begins like the line that stood there', async () => {
+    const pages = (first: Lines, second: Lines) => paper([{ lines: first }, { lines: second }])
+    const floor = 'Made for the second floor, order number 85941'
+    const tank = 'Made for the small tank, order number 55110'
+    const names: Lines = [
+      [72, 60, 'Blue lamp with a long cable'],
+      [72, 200, 'Quiet frame of the workshop'],
+    ]
+    const valve: Lines = [
+      [72, 60, 'Small valve and its housing'],
+      [72, 200, 'Old charger near the north wall'],
+    ]
+    const changes = await findChanges(
+      pages([...names, [72, 80, floor]], [...valve, [72, 80, tank]]),
+      pages(names, [...valve, [72, 80, floor], [72, 100, tank]]),
+    )
+    if (changes.kind !== 'documents') throw new Error('Expected documents')
+    expect([changes.words, changes.moved]).toEqual([[], 1])
+  })
 })

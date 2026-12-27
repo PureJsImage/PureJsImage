@@ -195,6 +195,19 @@ const leastPassage = 8
 
 /** The reader gives this letter when a font does not say which one it draws. */
 export const unknownLetter = '\uFFFD'
+/**
+ * Leaves out the words that stand on a place that looks the same. A new or moved passage can begin
+ * with the same words as the one that stood there before. It stays whole.
+ */
+function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordChange>): Sides {
+  const left = {
+    old: old.filter((token) => !standing.has(token)),
+    new: next.filter((token) => !standing.has(token)),
+  }
+  const [all, rest] = [old.length + next.length, left.old.length + left.new.length]
+  return rest > all / 2 || sameText(old, next) ? { old, new: next } : left
+}
+
 const isUnread = ({ text }: Word) => text.includes(unknownLetter)
 
 /** True when the known letters of the pattern stand in the text in the same order. */
@@ -417,10 +430,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         return found
       }
       const changes = parts.flatMap(({ pages, ...part }) => {
-        const sides = {
-          old: part.old.filter((token) => !standing.has(token)),
-          new: part.new.filter((token) => !standing.has(token)),
-        }
+        const sides = without(part, standing)
         const [one, two] = [joined(sides.old), joined(sides.new)]
         if ([one, two].some((text) => text.includes(unknownLetter))) {
           // These words do not look the same, so fitting letters are no proof.
