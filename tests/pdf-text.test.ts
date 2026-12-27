@@ -645,3 +645,12 @@ it('warns when ActualText crosses lines, even if only the second line is visible
     paper.close()
   }
 })
+
+it('reads named Greek vowels and Latin letters with accents without ToUnicode', async () => {
+  const page = await read(
+    show('ABCD EFGH'),
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /alphatonos /epsilontonos /Omegatonos /iotadieresis /aogonek /gbreve /sacute /zdotaccent]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['άέΏϊ ąğśż'])
+  expect(page.notes).toEqual([])
+})

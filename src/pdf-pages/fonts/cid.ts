@@ -144,6 +144,7 @@ export function collection(key: string) {
     sequence(594, 595, 0xfe3b)
     sequence(596, 597, 0xfe37)
     chars[7716] = 0x3000
+    sequence(10050, 10051, 0xfe62) // Small plus and minus signs.
     sequence(29064, 30228, 0xa000)
     sequence(30229, 30283, 0xa490)
   } else if (key === 'CNS1') {
