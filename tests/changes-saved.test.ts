@@ -98,6 +98,20 @@ describe('a report that another program saved', () => {
     expect(other(both)[0]?.reason).toContain('look different here too')
   })
 
+  it('says nothing about a drawing that moved by a hair, unless it has one line more', async () => {
+    const page = (move: number, more = '') => {
+      const boxes = '120 60 70 50 re S 130 70 20 15 re S 160 70 20 25 re S 120 90 m 100 60 l S'
+      const shapes = `0.5 w q 1 0 0 1 ${move} ${move} cm ${boxes} Q ${more}`
+      return paper([{ lines: [[72, 20, 'The cab from the left']], shapes }], tall)
+    }
+    expect(other(await documents(page(0), page(0.5)))).toEqual([])
+    // A tick beside the drawing and one inside of it.
+    for (const tick of ['200 60 m 200 66 l S', '155 62 m 158 62 l S'])
+      expect(other(await documents(page(0), page(0.5, tick)))).toMatchObject([
+        { verdict: 'edited', name: 'drawing on page 1' },
+      ])
+  })
+
   it('lays a page that was drawn a little smaller on the old one before it compares them', async () => {
     // Boxes and lines on the whole page. Those far from the lower left corner moved the most.
     const marks = Array.from({ length: 60 }, (_, i) => {
