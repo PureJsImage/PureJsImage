@@ -1,0 +1,47 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_78d147682ba453 111
+src/analysis/measurements/graph.ts
+  s_d4ca00bc3d30aa::t_dfd3518506ebb2 11,49,51-57
+src/analysis/measurements/replay.ts
+  s_d4ca00bc3d30aa::t_fe41d2bef0a100 17-22,109-113,215-219,309-312,346-348
+src/analysis/measurements/session.ts
+  s_d4ca00bc3d30aa::t_46b568d4207d4d 14,55-56,99-104,114,290-291,324
+src/analysis/measurements/spectral.ts
+  s_d4ca00bc3d30aa::t_49ccc0e0f61701 197,209,219
+src/analysis/measurements/verify.ts
+  s_d4ca00bc3d30aa::t_14fec1b8a78bed 165
+src/analysis/registered/bundle.ts
+  s_d4ca00bc3d30aa::t_69ead2b884785f 14,205-211,305-309
+src/analysis/registered/counts.ts
+  s_d4ca00bc3d30aa::t_44adeaff9bf027 52-56,61,121-122,145
+src/analysis/registered/plan.ts
+  s_d4ca00bc3d30aa::t_670b1b13367488 104,170-176
+src/analysis/registered/session.ts
+  s_d4ca00bc3d30aa::t_16397ee3a27349 13,49-50,268,271-272,305
+src/scientific/spectral-window-plan.ts
+  s_d4ca00bc3d30aa::t_261715c734e2d1 94-97,101,192,274
+src/scientific/spectral-windows.ts
+  s_d4ca00bc3d30aa::t_9ea8f6669997d7 306,402-430,432
+tests/fixtures/measurement-v1/README.md
+  s_d4ca00bc3d30aa::t_425ff624c61d2d 91-98
+tests/measurement-golden.test.ts
+  s_d4ca00bc3d30aa::t_f512ff435b1768 92-104
+tests/registered-measurements.test.ts
+  s_d4ca00bc3d30aa::t_e178e2280b4156 489-497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1eeaac2a97b91dedef46ff840d1a69322c45707",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
