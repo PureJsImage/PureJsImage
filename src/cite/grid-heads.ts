@@ -1,5 +1,6 @@
 import { hasNumber, isYear } from './cells.ts'
 import { type Box, type Grid, rowOf, widthOf as width } from './drawn.ts'
+import { sectionIn } from './grid-names.ts'
 import { saysNothing } from './names-notes.ts'
 
 /** Rows on each side of a cell that show how thick the letters of a row are here. */
@@ -92,13 +93,21 @@ export function headsOf(
   // Numbers can be headings too, in the shade that starts at the top or beside a higher cell.
   let shades = column.length
   while (shaded && shades > 0 && !grid.isShaded(column[shades - 1] ?? own, top)) shades--
+  /** The name of a group in the first row, below the name of its column. */
+  const isGroupRow = (box: Box) => {
+    const over = column[column.indexOf(box) + 1]
+    const name = over && !grid.cell(box) ? sectionIn(grid, box) : undefined
+    const [first] = (over && rowOf(grid, over)) ?? []
+    return !!name && !!first && !!over && !!grid.cell(first) && !!grid.cell(over)
+  }
   const isHead = (box: Box) =>
-    ((box.bottom <= depth || column.indexOf(box) >= shades) &&
+    !isGroupRow(box) &&
+    (((box.bottom <= depth || column.indexOf(box) >= shades) &&
       (!isValue(box) || isOver(top, box) || isOver(box, own))) ||
-    (!isValue(box) &&
-      (shaded
-        ? grid.isShaded(box, own) && !grid.isShaded(box, top)
-        : isBolder(box) && (box === top || !(isPhrase(box) || isBesideNumber(box)))))
+      (!isValue(box) &&
+        (shaded
+          ? grid.isShaded(box, own) && !grid.isShaded(box, top)
+          : isBolder(box) && (box === top || !(isPhrase(box) || isBesideNumber(box))))))
   let from = column.findIndex(isHead)
   const wide = column.findIndex((box) => isOver(box, own))
   if (from > wide + 1 && wide >= 0 && isOver(column[from], own)) {

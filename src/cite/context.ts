@@ -1,5 +1,7 @@
 import type { Area } from '../engine/types.ts'
+import { headLines, withBars } from './bars.ts'
 import { type Cell, linesOf } from './cells.ts'
+import { withCloseCells } from './close-cells.ts'
 import type { Placed } from './direction.ts'
 import { colorsOf, grayOf } from './packed.ts'
 import type { Part } from './page.ts'
@@ -99,7 +101,11 @@ export class Surroundings {
     if (words.length < mostWords) this.#paper.rules.set(key, rules)
     const heights = words.map(({ height }) => height).sort((a, b) => a - b)
     const letters = heights[heights.length >> 1] ?? 12
-    const lines = linesOf(words, rules.down)
+    const { lines, bars } = withBars(withCloseCells(linesOf(words, rules.down), letters), {
+      rules,
+      plane: gray,
+      letters,
+    })
     const page = { width: size.width * scale, height: size.height * scale }
     // Headings of narrow columns can be turned. Drawn cells show where they belong.
     const sideways = this.#words
@@ -108,13 +114,26 @@ export class Surroundings {
         const area = upright(turnedBack(word, this.#grid, word.turn), this.#grid, turn)
         return { ...word, ...scaled(area, scale) }
       })
+    const numbered = captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines }))
+    const named = new Set(numbered.flatMap((cell) => cell.words))
+    const others = headLines(lines, { rules, plane: gray, letters }).filter(
+      (cell) => !cell.words.some((word) => named.has(word)),
+    )
+    const captions = [...numbered, ...others]
+    const inCaption = new Set(captions.flatMap((cell) => cell.words))
+    // A cell of a table can start with "Table 2" too. Then other cells stand beside it.
+    const titles = lines
+      .filter(({ cells }) => cells.every((cell) => cell.words.every((word) => inCaption.has(word))))
+      .flatMap(({ cells }) => cells.flatMap(({ words: [word] }) => word ?? []))
     const look: Look = {
       ...page,
       sideways,
       plane: gray,
       rules,
       lines,
-      captions: captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines })),
+      captions,
+      bars,
+      titles: new Set(titles),
       letters,
       space: spaceOf(lines),
     }

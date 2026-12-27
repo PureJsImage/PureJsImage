@@ -144,6 +144,8 @@ function startsHeadings(
   if (near.length) return near.every(isShort)
   const next = all[at + 1]
   if (!next || next.y - bottomOf(cell) > 0.3 * letters) return false
+  // The other headings stand at the middle of this one, which has several lines.
+  if (next.y < bottomOf(cell) - 0.2 * letters && next.cells.every(isShort)) return true
   if (!next.cells.some((one) => one.x < rightOf(cell) && cell.x < rightOf(one))) return false
   // A word or two that would have found room in the caption.
   if (free && cell.words.length < 3 && !cell.text.startsWith('(')) return true

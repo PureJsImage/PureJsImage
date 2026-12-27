@@ -170,10 +170,12 @@ export function labelsOf(
     y = box.top - 3
   }
   const isTall = (box: Box) => box.bottom - box.top > own.bottom - own.top + grid.near
-  let same = names.reduce(
-    (rows, name) => rowsWith(grid, name, rows, heads),
-    sectionAround(grid, own, heads),
-  )
+  const section = sectionAround(grid, own, heads)
+  let same = names.reduce((rows, name) => rowsWith(grid, name, rows, heads), section)
+  const followEachOther = ([first, ...others]: readonly Box[]) => {
+    const at = first ? section.indexOf(first) : -1
+    return others.every((box, i) => section[at + i + 1] === box)
+  }
   // Numbers below the same wide heading as the value stand beside it and name nothing.
   const wide = heads.find((head) => head.right - head.left > own.right - own.left + grid.near)
   const kindOver = (box: Box) => textOver(grid, heads, box)?.replace(/\d+/gu, '').trim()
@@ -196,8 +198,13 @@ export function labelsOf(
     if (!cell || !/[\p{L}\d]/u.test(cell.text)) continue
     if (!/\p{L}/u.test(cell.text) && isBeside(box)) break
     const fewer = rowsWith(grid, box, same, heads)
-    // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows.
-    const isKey = same.length > 1 && fewer.length < same.length && cell.words.length <= mostWords
+    // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows. A plain
+    // number does that only for rows that follow each other. Others are rows of several groups.
+    const isKey =
+      same.length > 1 &&
+      fewer.length < same.length &&
+      cell.words.length <= mostWords &&
+      (/\p{L}/u.test(cell.text) || followEachOther(same))
     // The name of a group needs the next cell, unless the names say already which row it is.
     const isOpen = isTall(last) && same.length > 1
     if (i > words && !isOpen && !isWords(cell) && !isKey && !isCode(cell)) break

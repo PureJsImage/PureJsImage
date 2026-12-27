@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
+import { isBar } from './bars.ts'
 import {
   bottomOf,
   holdsX,
@@ -37,6 +38,10 @@ export interface Look extends Paper {
   readonly rules: Rules
   readonly lines: readonly Line[]
   readonly captions: readonly Cell[]
+  /** The first word of each line of a caption. A table ends there. */
+  readonly titles: ReadonlySet<Placed>
+  /** The first word of each cell that goes over all columns. */
+  readonly bars: ReadonlySet<Placed>
   /** Words that run in another direction, at their places on this page. */
   readonly sideways: readonly Placed[]
   /** The usual height of a word. */
@@ -309,9 +314,11 @@ const tops = remembered<Table, ReturnType<typeof topOf>>()
 function topOf(table: Table, heads: Heads, column: number) {
   const { lines, look, held, numeric } = table
   // A line above the headings that stands alone names the table.
-  const [above] = heads.lines
-  const alone = above?.cells.length === 1 && heads.lines.length > 1 ? above.cells[0] : undefined
-  const names = alone && namesTable(alone, table) ? alone : undefined
+  const [above, next] = heads.lines
+  // Headings beside the middle of a line show that it is the first line of a high heading.
+  const isPart = !!above && !!next && next.y < bottomOf(above) - 0.2 * look.letters
+  const alone = above?.cells.length === 1 && next && !isPart ? above.cells[0] : undefined
+  const names = alone && (isBar(look, alone) || namesTable(alone, table)) ? alone : undefined
   const cells = lines.flatMap((line) => (line.cells.length > 1 ? line.cells : []))
   const found = headingsOver(names ? heads.lines.slice(1) : heads.lines, column, {
     held,

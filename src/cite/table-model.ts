@@ -1,4 +1,5 @@
 import type { Area } from '../engine/types.ts'
+import { isBar } from './bars.ts'
 import {
   bottomOf,
   median,
@@ -18,7 +19,7 @@ import { isDrawn } from './ink.ts'
 import { joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
-import { besideHeading } from './support.ts'
+import { besideHeading, sameNames, someGroups } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { boxOf } from './zone.ts'
 
@@ -180,6 +181,26 @@ const bulletsOf = ({ lines, letters }: Look) =>
     ),
   )
 
+/** Titles, names over all columns, and a line that stands alone between two tables with drawn cells. */
+function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
+  const { lines, titles } = look
+  const isBoxed = (line: { readonly cells: readonly Cell[] } | undefined) =>
+    !!line && line.cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
+  return new Set(
+    lines.flatMap((line, i) => {
+      const { cells } = line
+      const [only, ...others] = cells
+      const isApart =
+        !others.length && !isBoxed(line) && isBoxed(lines[i - 1]) && isBoxed(lines[i + 1])
+      return only && isApart
+        ? [only]
+        : cells.filter(
+            (cell) => isBar(look, cell) || cell.words.slice(0, 1).some((word) => titles.has(word)),
+          )
+    }),
+  )
+}
+
 /** All cells of an upright page that belong to a table. The lines of one cell are joined. */
 function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
@@ -189,8 +210,9 @@ function itemsOf(look: Look): readonly Item[] {
   const isBullet = (cell: Cell) =>
     bullets.has(cell) ||
     (isBullets(cell) && columns.some((x) => Math.abs(x - middleX(cell)) < 0.3 * look.letters))
+  const others = noCells(look, grid)
   const reads = cellsOf(look.lines).flatMap((cell) => {
-    const table = isBullet(cell) ? undefined : tableAt(look, cell)
+    const table = isBullet(cell) || others.has(cell) ? undefined : tableAt(look, cell)
     if (!table || table.contents || !withoutColon(cell)) return []
     const headings = table.headings.filter((heading) => !isBullets(heading))
     return [{ cell, table: { ...table, headings }, empty: false as const }]
@@ -578,6 +600,36 @@ function bothColumns(
     : undefined
 }
 
+/** What the rows of a table say about each other. One row alone does not show that its group is lost. */
+function withDoubts(rows: readonly Row[]): readonly Row[] {
+  const from = rows.findIndex(({ group }) => group)
+  const isMixed = from >= 0 && rows.slice(from).some(({ group }) => !group)
+  const namesOf = ({ names, group }: Row) =>
+    names.length ? [...(group ? [group] : []), ...names].map(({ text }) => text) : []
+  // "Site 1" without a group can be one of the rows "North > Site 1" and "South > Site 1".
+  const counts = new Map<string, number>()
+  for (const row of rows)
+    for (let own = namesOf(row); own.length; own = own.slice(1)) {
+      const end = own.join('\n')
+      counts.set(end, (counts.get(end) ?? 0) + 1)
+    }
+  return rows.map((row, i) => {
+    const name = namesOf(row).join('\n')
+    const { group } = row
+    const isOpen = !!group && row.values.some(({ table: { context } }) => !context)
+    const doubts = [
+      ...((isMixed && i >= from) || isOpen ? [someGroups] : []),
+      ...(name && (counts.get(name) ?? 0) > 1 ? [sameNames] : []),
+    ]
+    if (!doubts.length) return row
+    const values = row.values.map((value) => ({
+      ...value,
+      table: { ...value.table, doubts: [...value.table.doubts, ...doubts] },
+    }))
+    return { ...row, values }
+  })
+}
+
 function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   const grid = Grid.of(look)
   const striped = isStriped(grid, read)
@@ -733,8 +785,8 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   })
   // A bullet of a text has no name, and it says nothing.
   const says = ({ cell: { text } }: Value) => !!text && !saysNothing(text)
-  const rows = made.filter(
-    ({ names, values }) => values.some(says) || (names.length && values.length),
+  const rows = withDoubts(
+    made.filter(({ names, values }) => values.some(says) || (names.length && values.length)),
   )
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
   if (!rows.some(({ values }) => values.some(isNamed))) return

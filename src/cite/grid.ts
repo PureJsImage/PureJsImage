@@ -5,7 +5,7 @@ import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
 import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
 import { remembered } from './once.ts'
-import { firstRow, noHeading } from './support.ts'
+import { crossedLine, firstRow, noHeading, numberBelow, wideHeading } from './support.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
 
@@ -119,6 +119,18 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     })
     return [...otherColumns, ...otherRows]
   }
+  const lowestHead = heads.boxes.at(-1)
+  const countIn = (box: Box) => cellsIn(rowOf(grid, box)).length
+  // Without lines between the columns, nothing shows how far the words above the headings reach.
+  const isWide =
+    single &&
+    !!lowestHead &&
+    heads.boxes.some((box) => box !== lowestHead && countIn(box) < countIn(lowestHead))
+  const isRowBelow = heads.boxes.some((box) => {
+    const lines = grid.lines(box)
+    const [value] = lines.at(-1)?.cells ?? []
+    return lines.length > 1 && !!value?.value && /^\D?\d+[.,]\d/u.test(value.text) && text.value
+  })
   return {
     row: (pair ? [pair, own] : all.slice(half.from, half.to))
       .filter((box) => box.bottom - box.top < 6 * (own.bottom - own.top))
@@ -138,11 +150,49 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     context,
     corner: cellsIn([...beside.filter(isCorner), ...column.filter(isOver)]),
     others,
-    doubts: [...(isMissing ? [noHeading] : []), ...(heads.guess ? [firstRow] : [])],
+    doubts: [
+      ...(isMissing ? [noHeading] : []),
+      ...(heads.guess ? [firstRow] : []),
+      ...(isWide ? [wideHeading] : []),
+      ...(isRowBelow ? [numberBelow] : []),
+      ...(heads.boxes.some((box) => isCrossed(grid, box)) ? [crossedLine] : []),
+    ],
     list: false,
     area: { x: left, y: top, width: right - left, height: bottom - top },
   }
 }
+
+const crossed = remembered<Box, boolean>()
+
+/**
+ * Whether words of a heading run over a line on one side of it, so that they can belong to this column
+ * or to the next one. A long word with its middle on one side and words of its own on the other side
+ * is no question.
+ */
+const isCrossed = (grid: Grid, box: Box) =>
+  crossed(box, '', () => {
+    const row = rowOf(grid, box)
+    const words = row.flatMap((one) => grid.cell(one)?.words ?? [])
+    const space = 0.5 * grid.look.letters
+    return words.some((word) =>
+      [box.left, box.right].some((at) => {
+        if (word.x > at - 2 || rightOf(word) < at + 2) return false
+        const isOwn = middleX(word) < at
+        const rest = words.filter(
+          (other) =>
+            other !== word &&
+            middleX(other) > at &&
+            row.some(
+              (one) => one.left < at + 2 && one.right > at + 2 && middleX(other) < one.right,
+            ),
+        )
+        const isClose = rest.some(
+          (other) => sameLine(other, word) && other.x - rightOf(word) < space,
+        )
+        return !isOwn || !rest.length || isClose
+      }),
+    )
+  })
 
 /**
  * Whether several rows stand between two lines of the drawing. Then the cells next to a place have a

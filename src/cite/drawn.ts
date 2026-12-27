@@ -1,3 +1,4 @@
+import { isBar } from './bars.ts'
 import { median, middleX, middleY } from './boxes.ts'
 import { type Cell, cellOf, type Line, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
@@ -291,20 +292,30 @@ export class Grid {
     up: new Map<Box, Map<number, readonly Box[]>>(),
     down: new Map<Box, Map<number, readonly Box[]>>(),
   }
+
+  /** A row with the title of a table. Another table can end right above it. */
+  #isTitle(box: Box) {
+    const [first] = this.cell(box)?.words ?? []
+    if (!first || !this.look.titles.has(first)) return false
+    const y = middleOf(box)
+    return !this.next(box, 'left', y) && !this.next(box, 'right', y)
+  }
+
   walk(from: Box, side: Side, at: number): readonly Box[] {
     const walks = this.#walks[side]
     const place = (side === 'left' || side === 'right' ? this.#down : this.#across).at(at)
     const known = walks.get(from)?.get(place)
     if (known) return known
     const found: Box[] = []
-    let last: Box | undefined = from
+    let last: Box | undefined = side === 'up' && this.#isTitle(from) ? undefined : from
     let isCut = false
     while (last && found.length < mostCells) {
       const next = this.#next(last, side, at)
       isCut ||= !!next.isCut
       last = next.box
-      if (!last) break
+      if (!last || (side === 'down' && this.#isTitle(last))) break
       found.push(last)
+      if (side === 'up' && this.#isTitle(last)) break
       const rest = walks.get(last)?.get(place)
       if (!rest) continue
       found.push(...rest)
@@ -326,7 +337,11 @@ export class Grid {
   }
 
   lines(box: Box): readonly Line[] {
-    return lines(box, '', () => linesOf(this.cell(box)?.words ?? [], []))
+    return lines(box, '', () => {
+      const cell = this.cell(box)
+      if (cell && isBar(this.look, cell)) return [{ y: cell.y, height: cell.height, cells: [cell] }]
+      return linesOf(cell?.words ?? [], [])
+    })
   }
 
   /** Whether a cell has another background than another one. */

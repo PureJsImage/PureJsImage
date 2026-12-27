@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, holdsX, middleX, middleY, rightOf, spanOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
+import { numberBehindGap } from './close-cells.ts'
 import { Grid } from './drawn.ts'
 import { cellAt, cellsBetween, cellsOf } from './places.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
@@ -14,7 +15,14 @@ const moreWords = 'more words stand right above the headings'
 export const secondName = 'the cell beside the name can name the row too'
 export const besideHeading = 'the heading does not stand right over the value'
 const otherHeading = 'another heading stands right over the value'
+export const crossedLine = 'words of a heading run over a line into the next column'
+export const numberBelow = 'a number stands below the heading in the same cell'
+const moreBelow = 'more words stand right below the heading'
 export const otherName = 'other words stand between the name and the value'
+export const someGroups = 'some rows have the name of a group and others have none'
+export const sameNames = 'another row has the same names'
+const groupBeside = 'the name of the group stands beside its rows, and no line shows which ones'
+const numberInName = 'a number stands close behind the name'
 const turnedWords = 'words that run up or down stand above the value'
 const noName = 'the words beside the value are not taken for its name'
 
@@ -28,7 +36,14 @@ const strong = new Set([
   moreWords,
   secondName,
   otherHeading,
+  crossedLine,
+  numberBelow,
+  moreBelow,
   otherName,
+  someGroups,
+  sameNames,
+  groupBeside,
+  numberInName,
   turnedWords,
   noName,
 ])
@@ -59,6 +74,16 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     bottomOf(cell) <= top + 0.3 * size &&
     top - bottomOf(cell) < 1.2 * size &&
     !cell.words.some((word) => known.has(word))
+  // The last line of a heading can stand lower than the others beside it.
+  const beneath = !!lowest && [...corner, ...headings].filter((cell) => cell !== lowest)
+  const isBelow = (cell: Cell) =>
+    !!lowest &&
+    lap(cell, lowest) > 0 &&
+    cell.y > middleY(lowest) &&
+    bottomOf(cell) < place.y &&
+    !cell.words.some((word) => known.has(word)) &&
+    !!beneath &&
+    beneath.some((other) => bottomOf(other) > cell.y + 0.2 * size)
   const isRuled = look.rules.across.some(
     ({ at, from, to }) =>
       !!lowest && at > middleY(lowest) && at < middleY(place) && from <= x && to >= x,
@@ -112,7 +137,10 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [!lowest && !list && new Set(row).size > 2 && !table.doubts.includes(noHeading), noHeading],
     [!title && !list, 'the table has no title'],
     [!!lowest && cellsAt(top - 1.2 * size, 1.5 * size).some(isAbove), moreWords],
+    [!!lowest && cellsAt(bottomOf(lowest) - 0.3 * size, 1.5 * size).some(isBelow), moreBelow],
     [isNumber, 'the name of the row is a number'],
+    [label.some((cell) => numberBehindGap(cell, look.letters) > 0), numberInName],
+    [!!context && !!label[0] && rightOf(context) < label[0].x - 1.5 * size, groupBeside],
     [list && isLed, 'other words stand right before the name'],
     [list && !!second?.value, 'another number stands between the name and the value'],
     [
