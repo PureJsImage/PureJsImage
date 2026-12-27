@@ -234,8 +234,8 @@ console.log(input.shape.join(' x ')) // 1 x 3 x 224 x 224
 | `missing` | The number for a missing sample. Without it, `float32` holds `NaN` and `uint8` holds 0. |
 | `background` | The color behind transparent pixels. White by default. Alpha is left out. |
 
-`data` is the typed array and `shape` its size. `changes` says when values were cut off or missing.
-Without `type`, samples stay as stored. Color becomes sRGB; see `report`.
+`data` is the typed array, `shape` its size. `changes` says when values were cut off or missing.
+Without `type`, samples are as stored. Colors are sRGB; see `report`.
 
 ## Write your own block
 
