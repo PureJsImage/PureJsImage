@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { cite } from '../src/cite/index.ts'
+import { rowsOfWords as rows, sheet, type Written } from './helpers/cite.ts'
+
+/** The names of the row and of the column that `cite` gives for a value. */
+async function namesOf(file: Uint8Array, find: string) {
+  const answer = await cite(file, { find })
+  const texts = (role: string) =>
+    answer.citations[0]?.regions.flatMap((one) => (one.role === role ? [one.text] : []))
+  return [texts('label'), texts('heading')]
+}
+/** Words that end at a place. Digits of Helvetica are 0.556 of their size wide. */
+const endingAt = (right: number, y: number, digits: string): Written => [
+  digits,
+  right - 5.56 * digits.length,
+  y,
+]
+
+describe('tables as web pages and word processors print them', () => {
+  it('reads wide headings that start at the left of their columns', async () => {
+    const x = [72, 170, 290, 370, 500]
+    const file = sheet([
+      ...rows([72, 170, 370], 700, [['', 'After repair', 'Summer']]),
+      ...rows(x, 682, [
+        ['Place', 'Nitrate (mg/L)', 'Depth', 'Output power (W)', 'Cost'],
+        ['Well A', '12', '31', '41', '51'],
+        ['Well B', '13', '32', '42', '52'],
+      ]),
+    ])
+    expect(await namesOf(file, '12')).toEqual([['Well A'], ['After repair', 'Nitrate (mg/L)']])
+    expect(await namesOf(file, '31')).toEqual([['Well A'], ['After repair', 'Depth']])
+    expect(await namesOf(file, '42')).toEqual([['Well B'], ['Summer', 'Output power (W)']])
+    expect(await namesOf(file, '52')).toEqual([['Well B'], ['Summer', 'Cost']])
+  })
+
+  it('gives each wide heading its share of the headings that come again', async () => {
+    const heads = rows([200, 280, 360, 440], 682, [['Flow', 'Depth', 'Flow', 'Depth']])
+    const values = [664, 646].flatMap((y, i) =>
+      [228, 306, 382, 466].map((right, j) => endingAt(right, y, `${i + 1}${j}`)),
+    )
+    const names = rows([72], 682, [['Place'], ['Well A'], ['Well B']])
+    // The wide headings end where their last columns end.
+    const file = sheet([['Winter', 276, 694], ['Summer', 430, 694], ...heads, ...names, ...values])
+    const wide = ['Winter', 'Winter', 'Summer', 'Summer']
+    for (const [i, inner] of ['Flow', 'Depth', 'Flow', 'Depth'].entries())
+      expect(await namesOf(file, `1${i}`)).toEqual([['Well A'], [wide[i], inner]])
+  })
+})

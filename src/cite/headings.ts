@@ -14,7 +14,7 @@ import {
 } from './boxes.ts'
 import { type Cell, cellOf, type Line, sameLine } from './cells.ts'
 import type { Rules } from './rules.ts'
-import { type Distance, middleTo, runsOf } from './runs.ts'
+import { type Distance, middleTo, type Runs, runsOf } from './runs.ts'
 import { boxOf } from './zone.ts'
 
 /** The columns of a table as the search for headings needs them. */
@@ -166,6 +166,16 @@ export function split(
   return isName && !fits ? [cell] : each
 }
 
+/**
+ * How many headings stand below each wide one, when the same ones come again: "Before | After" over
+ * "Cost | Depth | Cost | Depth" gives 2.
+ */
+function periodOf(wide: number, texts: readonly string[]) {
+  const size = texts.length / wide
+  const isAgain = (text: string, i: number) => text === texts[i % size]
+  return wide > 1 && size > 1 && Number.isInteger(size) && texts.every(isAgain) ? size : undefined
+}
+
 /** Join the lines of each heading. A heading over several others stays apart from them. */
 function joined(lines: readonly Line[], columns: Columns): Heading[] {
   const { rules, letters } = columns
@@ -183,7 +193,18 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
     const reach = reachOf(upper, beside([upper]), columns)
     return !!reach && cells.filter((one) => holdsX(reach, middleX(one))).length > 1
   }
-  for (const line of lines) {
+  const isOfValues = (cell: Cell) =>
+    !columns.held.some(
+      (span, i) => !columns.numeric.has(i) && shared(span, spanOf(cell)) > 0.5 * cell.width,
+    )
+  for (const [i, line] of lines.entries()) {
+    const below = line.cells.filter(isOfValues).map(({ text }) => text)
+    const isWide = (cell: Cell) =>
+      lines
+        .slice(0, i)
+        .some(
+          ({ cells }) => cells.includes(cell) && !!periodOf(cells.filter(isOfValues).length, below),
+        )
     for (const cell of line.cells) {
       const chain = chains.findLast((one) => {
         const last = one.at(-1)
@@ -195,6 +216,7 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
         !last ||
         cell.y - bottomOf(last) > 0.6 * letters ||
         drawnBetween(last, cell) ||
+        isWide(last) ||
         Math.abs(cell.height - last.height) > 0.4 * last.height ||
         line.cells.filter((one) => over(last, one)).length > 1 ||
         (!goesOn(last.text, cell.text) && reaches(last, line.cells))
@@ -208,28 +230,42 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
   })
 }
 
+interface Placement extends Runs {
+  /** Whether the headings stand in the middle of their columns. */
+  readonly centered: boolean
+  readonly distance: Distance
+  /** The column at the edge of which the heading of a run stands. */
+  readonly edge: (run: Span) => number
+}
+
 /**
  * The columns that wide headings of one line hold for. They stand in the middle of their columns, or
  * at the left or right edge of them. All distances count in the usual distance of two columns.
  */
-function placed(cells: readonly Cell[], items: readonly Span[], skip: (item: number) => number) {
+function placed(
+  cells: readonly Cell[],
+  items: readonly Span[],
+  /** Where the words of the columns start and end. */
+  sides: readonly Span[],
+  letters: number,
+  skip: (item: number) => number,
+) {
   const steps = items.slice(1).map((item, i) => middleOf(item) - middleOf(items[i] ?? item))
   const pitch = ranked(steps, 0.3) || 1
   const middle = middleTo(cells.map(middleX), items)
   const kinds: readonly Distance[] = [
     middle,
-    (name, first) => Math.abs((cells[name]?.x ?? 0) - (items[first]?.from ?? 0)),
+    (name, first) => Math.abs((cells[name]?.x ?? 0) - (sides[first]?.from ?? 0)),
     (name, _, last) =>
-      Math.abs(rightOf(cells[name] ?? { x: 0, width: 0 }) - (items[last]?.to ?? 0)),
+      Math.abs(rightOf(cells[name] ?? { x: 0, width: 0 }) - (sides[last]?.to ?? 0)),
   ]
-  const all = kinds.flatMap((kind, i) => {
+  const all = kinds.flatMap((kind, i): Placement[] => {
     const cost: Distance = (name, first, last) => kind(name, first, last) / pitch
     const found = runsOf(cells.length, items, cost, skip)
-    /** The column at the edge of which the heading stands. */
-    const edge = (run: { from: number; to: number }) => (i === 1 ? run.from : run.to - 1)
+    const edge = (run: Span) => (i === 1 ? run.from : run.to - 1)
     return found ? [{ ...found, centered: !i, distance: cost, edge }] : []
   })
-  const none = {
+  const none: Placement = {
     runs: [],
     off: Infinity,
     cost: Infinity,
@@ -237,6 +273,12 @@ function placed(cells: readonly Cell[], items: readonly Span[], skip: (item: num
     distance: middle,
     edge: () => -1,
   }
+  // Several headings that all start or all end exactly at columns share them up to the next one.
+  const isExact = ({ runs, distance }: Placement) =>
+    runs.every(({ from, to }, i) => distance(i, from, to - 1) * pitch < 0.15 * letters)
+  const [center = none, ...edges] = all
+  const exact = cells.length > 1 && !isExact(center) && edges.find(isExact)
+  if (exact) return exact
   // At an edge nothing shows how far a heading reaches, so the middle comes first.
   return all.reduce(
     (a, b) => (b.off < Math.min(a.off - 0.12 * cells.length, 0.1 * cells.length) ? b : a),
@@ -370,13 +412,11 @@ export function headingsOver(
     (one) => !isName(one) && (!leaves.includes(one) || (left.has(one) && middleY(one.cell) < top)),
   )
   /** What a wide heading stands in the middle of: the headings below it, and the values. */
-  const items = cellsOf(
-    held.map((span, i): Span => {
-      const one = result[i]?.cell
-      return one ? { from: Math.min(span.from, one.x), to: Math.max(span.to, rightOf(one)) } : span
-    }),
-    columns.align,
-  )
+  const sides = held.map((span, i): Span => {
+    const one = result[i]?.cell
+    return one ? { from: Math.min(span.from, one.x), to: Math.max(span.to, rightOf(one)) } : span
+  })
+  const items = cellsOf(sides, columns.align)
   let unsure = false
   const found: Cell[] = []
   for (const level of levelsOf(upper)) {
@@ -400,7 +440,21 @@ export function headingsOver(
       const alone = !numeric.has(item) || (one && one.y < bottom - 0.3 * letters)
       return alone ? 0.01 : 0.2
     }
-    const best = placed(cells, items, skip)
+    const below = held.flatMap((_, i) => {
+      const one = numeric.has(i) ? result[i]?.cell : undefined
+      return one && one.y > bottom - 0.3 * letters ? [{ i, text: one.text }] : []
+    })
+    const size = periodOf(
+      cells.length,
+      below.map(({ text }) => text),
+    )
+    const place = below.findIndex(({ i }) => i === column)
+    const repeated = size && place >= 0 ? cells[Math.floor(place / size)] : undefined
+    if (repeated) {
+      found.push(repeated)
+      continue
+    }
+    const best = placed(cells, items, sides, letters, skip)
     const at = best.runs.findIndex(({ from, to }) => column >= from && column < to)
     const cell = cells[at]
     const run = best.runs[at]

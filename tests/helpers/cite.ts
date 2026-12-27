@@ -19,6 +19,16 @@ export const sheet = (words: readonly Written[], more = '', attrs = '', size = '
     size,
   )
 
+/** Rows of 18 points without lines around their cells. An empty text gives an empty cell. */
+export const rowsOfWords = (
+  x: readonly number[],
+  top: number,
+  cells: readonly (readonly string[])[],
+) =>
+  cells.flatMap((row, i) =>
+    row.flatMap((text, j): Written[] => (text ? [[text, x[j] ?? 0, top - 18 * i]] : [])),
+  )
+
 export const line = (x: number, y: number, right: number, top: number) =>
   `${x} ${y} m ${right} ${top} l S`
 /**
