@@ -79,7 +79,6 @@ function duplicate(a: Letter, b: Letter, whole = false) {
 // A single ActualText span can supply several words. Divide its box along the baseline.
 function parts(a: Letter) {
   const text = a.text
-  if (!/\s/u.test(text)) return [a]
   let offset = 0
   const unit = (a.end - a.start) / text.length
   // Count the thin space when locating later words, then omit it from the number.
@@ -209,7 +208,9 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
     if (previous && duplicate(previous, a)) continue
     const wasRaised = previous?.raised
     previous = a
-    for (const b of parts(a)) {
+    const split = /\s/u.test(a.text) ? parts(a) : undefined
+    for (let j = 0; j < (split?.length ?? 1); j++) {
+      const b = split ? split[j] : a
       if (!b) {
         if (mixed) finish()
         last = undefined
