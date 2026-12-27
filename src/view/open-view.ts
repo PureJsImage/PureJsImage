@@ -615,10 +615,12 @@ export class Viewer {
     const window = this.#window ? ` ${this.#window.text}` : ''
     const missing = holes ? ' Samples that are missing in the file are black too.' : ''
     return [
-      (this.warnings.length && scale <= 1 ? '' : small) + cut + window + missing + this.#dark(seen),
+      (this.#warnings.size && scale <= 1 ? '' : small) + cut + window + missing + this.#dark(seen),
       ...this.warnings,
       ...this.#others,
-    ].join(' ')
+    ]
+      .join(' ')
+      .trimStart()
   }
 
   /** All parts at full size. */

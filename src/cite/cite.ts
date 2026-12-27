@@ -144,7 +144,7 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
     picture,
     size: seen.size,
     regions: [{ role: 'place', ...seen.region, ...(seen.pixels ? { pixels: seen.pixels } : {}) }],
-    ...(value ? { value } : {}),
+    ...(value && !seen.warning ? { value } : {}),
     ...(seen.range ? { range: seen.range } : {}),
     notes,
     madeBy,

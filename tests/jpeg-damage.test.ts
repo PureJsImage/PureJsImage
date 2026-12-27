@@ -260,6 +260,9 @@ it('warns on enlarged filler, also when checking a citation again', async () => 
   const answer = await cite(file, { region, ...options })
   expect(answer.found).toBe('unclear')
   expect(answer.reason).toContain('24 of 64')
+  const point = await cite(file, { point: { x: 1, y: 50 }, component: 0, ...options })
+  expect(point.found).toBe('unclear')
+  expect(point.citations[0]?.value).toBeUndefined()
   expect(answer.picture?.shows).toContain('damaged')
   const [citation] = answer.citations
   if (!citation) throw Error('No citation')
