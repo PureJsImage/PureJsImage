@@ -1,0 +1,29 @@
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_9b98461dbac4d6 344-345,355-357
+docs/evidence.md
+  s_1aac7e6b6809b7::t_219c0a7e48c70f 115-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d006975c34adbfcb3bc6d037a210fbf7f0eefc79",
+  "prompts": {},
+  "sessions": {
+    "s_1aac7e6b6809b7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b651-5f3c-76b3-8ae1-3f00f4fed9f0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
