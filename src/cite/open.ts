@@ -79,7 +79,8 @@ const missing = (file: boolean, reason: string, overviewTokens: number): Reopene
   notes: [],
 })
 
-const bare = ({ role, x, y, width, height, text }: CitedRegion) => ({
+const bare = ({ role, x, y, width, height, text, page }: CitedRegion) => ({
+  ...(page ? { page } : {}),
   role,
   x,
   y,
@@ -112,6 +113,7 @@ async function readAgain(
   paper: Paper,
   { find, row, heading, regions, size, turn }: Citation,
   page: number,
+  from: number | undefined,
 ): Promise<Again | undefined> {
   const [first] = regions
   if (!first) return
@@ -124,17 +126,28 @@ async function readAgain(
             'The citation does not say what was looked for, so its row and headings cannot be checked.',
         }
   const named = isNamed
-    ? await (await import('./ask.ts')).namedAt(paper, page, { row, heading }, first)
+    ? await (await import('./ask.ts')).namedAt(
+        paper,
+        page,
+        { row, heading },
+        first,
+        undefined,
+        from,
+      )
     : undefined
   const place = find === undefined ? named : await placeAt(paper, page, find, first)
   if (!place) return { holds: false }
   const { context, match } = place
-  const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, size) }))
   const fit =
-    parts.length === regions.length &&
-    parts.every((part, i) => {
+    context.parts.length === regions.length &&
+    context.parts.every((part, i) => {
       const given = regions[i]
-      return given && part.role === given.role && isNear(part, given)
+      return (
+        given &&
+        part.role === given.role &&
+        part.page === given.page &&
+        isNear(part.page ? part : outward(part, size), given)
+      )
     }) &&
     context.turn === (turn ?? 0)
   return {
@@ -189,33 +202,64 @@ async function reopenPage(
       : pictured && reader
         ? pictured.notReadAgain(reader)
         : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
-  const again = hasWords ? await readAgain(paper, citation, page) : undefined
+  let from: number | undefined
+  for (const part of more) {
+    const earlier = part.page
+    if (!earlier) continue
+    const grid = await paper.grid(earlier)
+    if (part.x + part.width > grid.width || part.y + part.height > grid.height)
+      return missing(
+        same,
+        `The cited name is outside page ${earlier}. Check the page size.`,
+        overviewTokens,
+      )
+    from = Math.min(from ?? page, earlier)
+  }
+  const again = hasWords ? await readAgain(paper, citation, page, from) : undefined
   const turn = again?.turn ?? citation.turn
   // The citation of these parts in this file.
-  const now = await citePage(
+  const now = from
+    ? await (await import('./ask.ts')).citeParts(
+        paper,
+        identity,
+        page,
+        citation.regions,
+        turn,
+        (same && again?.notes) || [],
+        { row, heading, alone: true },
+        file.platform,
+      )
+    : await citePage(
+        paper,
+        {
+          file: identity,
+          page,
+          parts: citation.regions.map(({ role, x, y, width, height }) => ({
+            role,
+            x,
+            y,
+            width,
+            height,
+          })),
+          find,
+          row,
+          heading,
+          ...(turn ? { turn } : {}),
+          notes: [
+            ...((same && again?.notes) || []),
+            ...(await notesOfWords(paper, page, citation.regions)),
+          ],
+        },
+        file.platform,
+      )
+  const shown = now.regions.filter((part) => !part.page)
+  const { picture, warnings } = await drawCited(
     paper,
-    {
-      file: identity,
-      page,
-      parts: citation.regions.map(({ role, x, y, width, height }) => ({
-        role,
-        x,
-        y,
-        width,
-        height,
-      })),
-      find,
-      row,
-      heading,
-      ...(turn ? { turn } : {}),
-      notes: [
-        ...((same && again?.notes) || []),
-        ...(await notesOfWords(paper, page, citation.regions)),
-      ],
-    },
+    { ...now, regions: shown },
     file.platform,
+    options,
+    options.signal,
   )
-  const { picture, warnings } = await drawCited(paper, now, file.platform, options, options.signal)
   const { match } = again ?? {}
   const strike = strikeNote(now.notes)
   const number =
@@ -234,7 +278,7 @@ async function reopenPage(
     ...(number && 'why' in number && (citation.value || citation.notes.some(isNoNumber))
       ? [number.why]
       : []),
-    ...(await notesOfDrawing(paper, page, now.regions, warnings)),
+    ...(await notesOfDrawing(paper, page, shown, warnings)),
   ]
   const { doubts, remarks } = aboutFile(citation.file, identity)
   const silent = now.regions.findIndex(

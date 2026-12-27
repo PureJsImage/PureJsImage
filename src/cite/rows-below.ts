@@ -267,7 +267,7 @@ export async function citeRows(
 ): Promise<RowsBelow> {
   const { signal } = options
   const asked: Asked = { row: [], heading }
-  const found = await search(paper, asked, page, 1, signal)
+  const found = await search(paper, asked, page, signal)
   const wanted = Map.groupBy(found.places, (one) => one.page)
   const all: Row[] = []
   /** Names whose rows have no value of their own. */

@@ -43,16 +43,24 @@ function pixelsOf(value: unknown): CitedPixels {
   }
 }
 
-function regionOf(value: unknown, size: Citation['size']): CitedRegion {
+function regionOf(value: unknown, size: Citation['size'], page: number | undefined): CitedRegion {
   const region = record(value, 'regions')
   const role = roles.find((known) => known === region.role)
   if (!role) throw wrong(`the "role" of a region must be ${roles.join(', ')}`)
+  const earlier = optional(region.page, (value) => {
+    if (!page || page < 2 || role === 'place' || role === 'row')
+      throw wrong('only a name on an earlier PDF page can have a "page"')
+    return whole(value, 'regions.page', 1, page - 1)
+  })
+  // The earlier page can have a different size. Check its bounds when the PDF is open.
+  if (earlier) size = { width: mostSide, height: mostSide }
   const x = whole(region.x, 'x', 0, size.width - 1)
   const y = whole(region.y, 'y', 0, size.height - 1)
   const words = optional(region.text, (value) => text(value, 'text', mostText))
   const pixels = optional(region.pixels, pixelsOf)
   return {
     role,
+    ...(earlier ? { page: earlier } : {}),
     x,
     y,
     width: whole(region.width, 'width', 1, size.width - x),
@@ -122,8 +130,9 @@ function citationOf(input: unknown): Citation {
     width: whole(grid.width, 'size.width', 1, mostSide),
     height: whole(grid.height, 'size.height', 1, mostSide),
   }
+  const picture = selection(given.picture)
   const regions = list(given.regions, 'regions', mostRegions).map((region) =>
-    regionOf(region, size),
+    regionOf(region, size, picture.page),
   )
   if (regions[0]?.role !== 'place') throw wrong('the first region must have the role "place"')
   const { turn } = given
@@ -135,9 +144,10 @@ function citationOf(input: unknown): Citation {
   const heading = optional(given.heading, (value) => namesOf(value, 'heading'))
   if (find !== undefined && (row !== undefined || heading !== undefined))
     throw wrong('it has "find", so it cannot have "row" or "heading"')
+  if (regions.some((part) => part.page) && row === undefined && heading === undefined)
+    throw wrong('a name from an earlier page needs "row" or "heading"')
   const range = optional(given.range, rangeOf)
   const value = optional(given.value, readValue)
-  const picture = selection(given.picture)
   const { page, ...others } = picture
   const [extra] = [...Object.keys(others), ...(range ? ['range'] : [])]
   if (page !== undefined && extra) throw wrong(`a PDF page has no "${extra}"`)

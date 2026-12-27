@@ -40,6 +40,8 @@ export type CitedRole = 'place' | 'label' | 'row' | 'heading' | 'title' | 'conte
 
 export interface CitedRegion extends CropOptions {
   readonly role: CitedRole
+  /** The page of a name that stands before the page of the value, in a table over several pages. */
+  readonly page?: number
   /** The stored words inside, when the file has them. */
   readonly text?: string
   /** What the pixels looked like. Left out for a very large part. */

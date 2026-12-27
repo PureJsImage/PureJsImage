@@ -18,6 +18,8 @@ export const notToSee =
 /** A part before its pixels are looked at. */
 export interface Part extends Area {
   readonly role: CitedRole
+  /** Set for a name on a page before the one of the value. */
+  readonly page?: number
 }
 
 /** Whole pixels around a rectangle, inside the page. */

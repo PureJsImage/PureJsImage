@@ -133,7 +133,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 `yes` can still be wrong. Look at some of the pictures before you use the table.
 
 - A pen line can be missed. Check the row name, heading, value, unit and limit in the pictures.
-- A table that goes on on the next page without its headings: the rows there are not read. A line says how many.
+- `each: "row"` and `each: "value"` follow tables across pages. Check the names at the break.
 - A limit in a footnote or for a class of rows cannot be asked for each row.
 
 We counted wrong answers with `yes`:

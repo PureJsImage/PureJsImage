@@ -2,7 +2,7 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { strikeNote } from './crossed.ts'
 import { decimalMarkAt } from './decimal-mark.ts'
-import { clear, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
+import { clear, earlierHeading, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
 import {
   hasNotes,
   notesOfDrawing,
@@ -281,7 +281,9 @@ export async function citeValue(
   const doubt = mark
     ? `It ${mark}. Look at the picture.`
     : text.readBy && (await import('./picture-words.ts')).doubtOf(text, best.match.words, near)
-  const judged = judge({ find, near }, found, best, grids)
+  const answer = judge({ find, near }, found, best, grids)
+  const earlier = await earlierHeading(paper, best)
+  const judged = earlier ? { ...answer, reason: `${answer.reason} ${earlier}` } : answer
   return {
     ...(strike || (doubt && judged.found === 'yes')
       ? { found: 'unclear', reason: `${judged.reason} ${strike ?? doubt}` }
