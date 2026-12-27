@@ -82,9 +82,11 @@ export async function citeEach(
       if (!parts) return []
       const limits = new Set(parts.beside.flat().map(middle))
       const isWanted = (value: TableValue) =>
-        !value.isName &&
-        (asked.heading.length > 0 ||
-          (parts.numeric.has(value.column) && !limits.has(middle(value)) && !isOther(value)))
+        asked.heading.length > 0 ||
+        (!value.isName &&
+          parts.numeric.has(value.column) &&
+          !limits.has(middle(value)) &&
+          !isOther(value))
       return row.values.filter(isWanted).map((value) => ({ value, parts, group: row.group }))
     }),
   )

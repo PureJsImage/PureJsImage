@@ -115,7 +115,7 @@ const spanX = ({ box, cell }: Item): Span =>
   box ? { from: box.left, to: box.right } : spanOf(cell)
 const isOver = (a: Span, b: Span) => shared(a, b) > 0.3 * Math.min(a.to - a.from, b.to - b.from)
 
-function around(areas: readonly Area[]): Area {
+export function around(areas: readonly Area[]): Area {
   let [x, y, right, bottom] = [Infinity, Infinity, 0, 0]
   for (const area of areas) {
     x = Math.min(x, area.x)
@@ -160,14 +160,38 @@ class Groups<Key> {
 const areTwo = (upper: Cell, lower: Cell) =>
   upper.value && lower.value && !/^[([±+]/u.test(lower.text)
 
+const isBullets = ({ text }: Cell) => /^[\u2022\u25aa\u2023\u25e6\u25cf\u25a0\uf0b7 ]+$/u.test(text)
+
+/** Bullets that stand right before a text of the same line. In a table of marks no text follows. */
+const bulletsOf = ({ lines, letters }: Look) =>
+  new Set(
+    lines.flatMap(({ cells }) =>
+      cells.filter((cell, i) => {
+        const next = cells[i + 1]
+        return (
+          !!next &&
+          isBullets(cell) &&
+          /\p{L}{2}/u.test(next.text) &&
+          next.x - rightOf(cell) < 3 * letters
+        )
+      }),
+    ),
+  )
+
 /** All cells of an upright page that belong to a table. The lines of one cell are joined. */
 function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
+  const bullets = bulletsOf(look)
+  // The bullets of a list in one cell can stand alone, when the text beside them has more lines.
+  const columns = [...bullets].map(middleX)
+  const isBullet = (cell: Cell) =>
+    bullets.has(cell) ||
+    (isBullets(cell) && columns.some((x) => Math.abs(x - middleX(cell)) < 0.3 * look.letters))
   const reads = cellsOf(look.lines).flatMap((cell) => {
-    const table = tableAt(look, cell)
-    return table && !table.contents && withoutColon(cell)
-      ? [{ cell, table, empty: false as const }]
-      : []
+    const table = isBullet(cell) ? undefined : tableAt(look, cell)
+    if (!table || table.contents || !withoutColon(cell)) return []
+    const headings = table.headings.filter((heading) => !isBullets(heading))
+    return [{ cell, table: { ...table, headings }, empty: false as const }]
   })
   // The names of two rows are two cells, although they can stand as close as the lines of one.
   const labels = new Map(
@@ -475,7 +499,9 @@ function modelOf(look: Look, all: readonly Item[]): Model | undefined {
   // A heading over an empty column is no heading of any cell. It stands beside the other ones.
   const isHead = (item: Item) =>
     // In the row of the headings, the first one can be taken for the name of the others.
-    item.table.label.some((name) => allIn(name, heads)) ||
+    (item.table.label.some((name) => allIn(name, heads)) &&
+      // A number below a heading is a value, also when its row is taken for headings elsewhere.
+      !(item.cell.value && item.table.headings.length)) ||
     (!isLabel(item) &&
       headCells.some(
         (head) =>

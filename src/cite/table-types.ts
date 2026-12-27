@@ -10,7 +10,7 @@ export interface TableValue {
   readonly row: readonly string[]
   /** The headings, from the wide one down. */
   readonly heading: readonly string[]
-  /** The column from the left, from 1. Two columns of a table can have the same heading. */
+  /** Its place in `columns`, from 1. Two columns of a table can have the same heading. */
   readonly column: number
   /** Pixels of the page at the `size` of the table, as `cite` and `view` take them. */
   readonly region: Readonly<CropOptions>

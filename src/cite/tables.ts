@@ -15,6 +15,7 @@ import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
+import { pairLines } from './pair-lines.ts'
 import { Paper, unionOf } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
@@ -320,7 +321,9 @@ async function readPage(
     const colors = await paper.colors(page)
     const rules = paper.rules.get(`${page} 0`)
     const reader = new CellReader({ look, scale, turn, grid, text, words, colors, rules })
-    for (const model of modelsOf(look)) {
+    const models = modelsOf(look).filter(kindOf)
+    const taken = new Set(models.flatMap(wordsIn))
+    for (const model of [...models, ...pairLines(look, taken)]) {
       const kind = kindOf(model)
       if (!kind) continue
       any = true
@@ -369,6 +372,14 @@ async function readPage(
   return { tables, cells, any, stopped, dense }
 }
 
+/** All words of a table with its names. */
+const wordsIn = ({ title, columns, rows }: Model) =>
+  [
+    ...(title ? [title] : []),
+    ...columns.flat(),
+    ...rows.flatMap(({ names, values }) => [...names, ...values.map(({ cell }) => cell)]),
+  ].flatMap(({ words }) => words)
+
 /** What a picture of a row shows. */
 function regionsOf(
   { names, group, values }: Row,
@@ -397,7 +408,10 @@ function isContents({ title, columns, rows }: Model) {
     [title, ...columns.flat()].some((cell) => cell && /^(?:table of )?contents$/iu.test(cell.text))
   )
     return true
-  const dotted = rows.filter(({ names }) => names.some(({ text }) => /\.{5}/u.test(text))).length
+  const dotted = rows.filter(
+    ({ names, values }) =>
+      names.some(({ text }) => /\.{5}/u.test(text)) || values.some(({ cell }) => cell.led),
+  ).length
   const pages = rows.flatMap(({ values }) => values.flatMap(({ cell: { text } }) => text || []))
   return (
     dotted > 0 &&
@@ -415,7 +429,7 @@ function kindOf(model: Model): PageTable['kind'] | undefined {
   const isMost = (test: (value: Value) => boolean) =>
     filled.length > 0 && 2 * filled.filter(test).length >= filled.length
   // Nobody can use a table whose letters are not known. A note says that the page has such ones.
-  if (isMost(({ cell: { text } }) => 2 * text.split('\ufffd').length > text.length)) return
+  if (isMost(({ cell: { text } }) => 2 * (text.split('\ufffd').length - 1) > text.length)) return
   const isNumber = ({ cell }: Value) => cell.value
   const hasHeading = ({ table }: Value) => table.headings.length > 0
   const isPair = ({ table: { label } }: Value) => /[:：=]$/u.test(label.at(-1)?.text ?? '')
