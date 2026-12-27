@@ -79,6 +79,22 @@ describe('tables as web pages and word processors print them', () => {
     expect(await namesOf(file, '31')).toEqual([['Upper weir'], ['Depth']])
   })
 
+  it('takes no footnote below the table for the name of its last rows', async () => {
+    const file = sheet([
+      ...rows([72, 200, 280], 700, [
+        ['Test', 'Load', 'Unit 1'],
+        ['', 'No load', '12'],
+        ['', 'Full load', '13'],
+        ['', 'No load', '14'],
+        ['', 'Full load', '15'],
+      ]),
+      ['Power (W)', 72, 673],
+      ['Noise (dBA)', 72, 637],
+      ['1 Measured with the short cable.', 72, 604],
+    ])
+    expect(await namesOf(file, '15')).toEqual([['Noise (dBA)', 'Full load'], ['Unit 1']])
+  })
+
   it('reads a list of facts whose values have different forms', async () => {
     const lists = [
       [

@@ -51,12 +51,15 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
   const span = table.columns[column]
   if (!span || column > 8) return []
   const rows = valuesOf(table, body)
+  const end = Math.max(...rows.map(bottomOf))
+  /** "1 Measured with the short cable." below the table names no rows. */
+  const isFootnote = ({ text, words, y }: Cell) => y > end && words.length > 3 && /\.$/u.test(text)
   const cells = table.lines
     .slice(body)
     .flatMap((line) => {
       const isFilled = [...table.numeric].some((i) => i !== column && table.cellIn(line, i))
       return line.cells
-        .filter((cell) => holdsX(span, middleX(cell)))
+        .filter((cell) => holdsX(span, middleX(cell)) && !isFootnote(cell))
         .map((cell) => ({ cell, isFilled }))
     })
     .sort((a, b) => a.cell.y - b.cell.y)
