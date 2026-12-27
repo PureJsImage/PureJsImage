@@ -11,7 +11,9 @@ import { type Budget, bad, bound, type Dict, dict } from '../readers/pdf/syntax.
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { bands } from './bands.ts'
 import type { PageFontOptions } from './font.ts'
+import { openedBytes } from './opened.ts'
 import type { WordOptions } from './page-reader.ts'
+import { paintOrder } from './paint-order.ts'
 import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
@@ -152,6 +154,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       file = undefined
       root = undefined
       leaves.length = 0
+      openedBytes.delete(answer)
     },
     async text(number: number, options: Omit<DrawOptions, 'background'> = {}) {
       const view = viewport(number, options)
@@ -171,10 +174,12 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
         const { marks, notes } = await program(file, root, leaf, region, room, settings)
         throwIfAborted(signal)
         const color = (background[0] << 16) | (background[1] << 8) | background[2]
+        const dataset = await bands(marks, { ...region }, color, room, signal)
+        paintOrder.set(dataset, marks)
         return {
           width: region.width,
           height: region.height,
-          dataset: await bands(marks, { ...region }, color, room, signal),
+          dataset,
           notes,
         }
       } catch (e) {
@@ -187,5 +192,6 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       ? (await import('./picture-words.ts')).withWords(paper, options)
       : paper
   opened.set(answer, () => file && root && { file, root, leaves })
+  if (file) openedBytes.set(answer, file.bytes)
   return answer
 }

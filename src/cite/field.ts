@@ -67,7 +67,10 @@ export function fieldNote(look: Look, { cell, table, empty }: Read): string | un
   }
   // A range can have a colon before the reading and words after its unit.
   const number = /^[-+−]?\d+(?:[.,]\d+)?$/u.test(first.text)
-  if ((!number && /[:：=](?!\d)/u.test(text)) || table.others.some((other) => other.text === text))
+  if (
+    (!number && /[:：=](?!\d)/u.test(text)) ||
+    table.others().some((other) => other.text === text)
+  )
     return 'These words can name another field. Check where the first field ends.'
   if (
     second &&

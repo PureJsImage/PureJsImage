@@ -18,9 +18,17 @@ export interface Ask
    *
    * - The heading over the names of the rows, such as `"Fan"`: every value below `heading`.
    * - `"row"`: the same for a table whose names have no heading.
+   * - `"value"`: every value whose row has the names of `row` and whose column has those of
+   *   `heading`, such as one test at three loads for four units. Without `heading`, these are all
+   *   numbers of the row, except the ones under the headings of `min` and `max`.
    * - `"object"`: every object in the table of the program in `measure`.
    */
   readonly each?: string
+}
+
+/** A limit in the row of the value, which can be a cell over several rows. For `"each": "value"`. */
+export interface LimitInRow {
+  readonly heading: string | readonly string[]
 }
 
 /** A value that a table needs from each file. */
@@ -33,10 +41,10 @@ export interface JobValue extends Ask {
   readonly ask?: readonly Ask[]
   /** The unit of the number in the table. `"1"` is a number without a unit. */
   readonly unit?: string
-  /** The smallest number that is allowed, or the name of another value. */
-  readonly min?: number | string
-  /** The largest number that is allowed, or the name of another value. */
-  readonly max?: number | string
+  /** The smallest number that is allowed, the name of another value, or a heading of the same row. */
+  readonly min?: number | string | LimitInRow
+  /** The largest number that is allowed, the name of another value, or a heading of the same row. */
+  readonly max?: number | string | LimitInRow
 }
 
 /** The questions for each file. It is plain JSON. */
@@ -84,7 +92,7 @@ export interface Line {
 }
 
 export interface Answer extends Line {
-  /** The place of the value. A second one is the place of its unit. An unclear value has all places. */
+  /** The place of the value. The others are the places of its unit and limits. An unclear value has all places. */
   readonly citations: readonly Citation[]
   readonly picture?: CitedPicture
 }

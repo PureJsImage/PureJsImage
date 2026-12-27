@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
 - `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
 - [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
   only JavaScript. The PDF and TIFF examples name the extra APIs to provide.
@@ -33,6 +34,13 @@ All notable changes to PureJsImage are documented in this file.
   started again. `--check` checks each picture and citation against the table and opens the citations again.
   In code it is `collectFolder` from `purejsimage/collect`, and `collect`
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
+- `purejsimage tables PDF` prints every table of a PDF. Each value has the names of its row and its column, also under merged cells,
+  and a note when a name or the number is not sure. A folder gives one CSV line for each row, and `--pictures` a small picture of
+  it. In code it is `readTables` from `purejsimage/cite`. [The guide](docs/tables.md) has three scripts.
+- A job of `evidence` can take every value of a row or a column with `each: "value"`, and compare it with a limit in the same row:
+  `"max": { "heading": "Limit" }`.
+- `cite` reads `3,188` as a number when the other numbers of the table or the page show which mark is the decimal one. It finds more
+  headings, such as `Unit 1` and `Unit 2` in a plain first row, and no longer takes a number of a row for a year.
 - The website has a guide for [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports/),
   with eight sample reports to try, and one for [values in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf/).
 - [Check a citation](https://purejsimage.com/cite/) also answers which value stands in a row under a heading. When it is not sure, it
@@ -56,6 +64,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `evidence` reuses the layout of the last PDF page. Jobs that ask by name skip drawing pages
+  whose words cannot answer a row question.
 - For a drawn PDF page, the `cite` command in `inspect` covers the upper half of the page.
 - A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
   mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
@@ -94,6 +104,7 @@ All notable changes to PureJsImage are documented in this file.
   soft mask that is set around it. Both were applied before.
 - PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
   U+FFFF. A dash in `8–10` was left out without a note.
+- Folder jobs check the whole cell, units and footnote marks before comparing a limit. A resumed job checks companion files too.
 - PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
   Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
   against the outlines and reads more accented letters and small plus and minus signs.

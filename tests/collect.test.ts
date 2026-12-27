@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Program } from '../src/blocks/index.ts'
+import { openCitation } from '../src/cite/node.ts'
 import { answersOf } from '../src/collect/file.ts'
 import { checkedJob } from '../src/collect/job.ts'
 import type { Job, JobValue } from '../src/collect/types.ts'
@@ -8,6 +9,7 @@ import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { browserInput } from '../src/view/browser-input.ts'
 import { asianSheet, drawn, line, sheet, sheets, type Written } from './helpers/cite.ts'
 import { npyFile, npyPlane } from './helpers/engine-job.ts'
+import { powerReport } from './helpers/merged-table.ts'
 
 const page = (rows: readonly (readonly string[])[], more: readonly Written[] = [], mark = '') => {
   const table = drawn([72, 172, 272, 372, 472], 700, rows)
@@ -59,6 +61,20 @@ describe('a job', () => {
       [{ values: { a: { ask: [{ row: 'x' }], heading: 'y' } } }, /Put "heading" into each one/u],
       [{ values: { a: { each: 'row', row: 'x' } } }, /Set "heading"/u],
       [{ values: { a: { each: 'object', measure: 'mean' } } }, /needs a program in "measure"/u],
+      [
+        { values: { a: { each: 'value', page: 2 } } },
+        /^Value "a": "each": "value" takes every value/u,
+      ],
+      [{ values: { a: { each: 'value' } } }, /^Value "a": It has no question/u],
+      [{ values: { a: { each: 'value', row: 'x', find: '3' } } }, /Leave out "find"/u],
+      [
+        { values: { a: { row: 'x', heading: 'y', unit: 'W', max: { heading: 'z' } } } },
+        /Set "each" to "value"/u,
+      ],
+      [
+        { values: { a: { each: 'value', row: 'x', unit: 'W', max: { row: 'z' } } } },
+        /^Value "a": .*"heading": "Limit"/u,
+      ],
     ]
     for (const [job, message] of wrong)
       await expect(checkedJob(job)).rejects.toMatchObject({
@@ -718,4 +734,83 @@ it('does not choose between two values in a drawn cell', async () => {
   })
   expect(lines[0]?.within).toBeUndefined()
   expect(lines[0]?.notes.join(' ')).toContain('Several values')
+})
+
+describe('every value', () => {
+  const standby = { row: 'Standby power', each: 'value', unit: 'mW', max: { heading: 'Limit' } }
+  const parts = ['item', 'text', 'value', 'unit', 'state', 'max', 'within']
+
+  it('has a line for each reading of a row with the limit of a merged cell', async () => {
+    const answers = await ask(powerReport(), { standby })
+    expect(short(answers, ...parts)).toEqual([
+      ['Standby power > No load', '412', 412, 'mW', 'yes', 500, 'yes'],
+      ['Standby power > No load', '433', 433, 'mW', 'yes', 500, 'yes'],
+      ['Standby power > No load', '398', 398, 'mW', 'yes', 500, 'yes'],
+      ['Standby power > Half load', '455', 455, 'mW', 'yes', 500, 'yes'],
+      ['Standby power > Half load', '512', 512, 'mW', 'yes', 500, 'no'],
+      // A dash and an empty cell are no reading, and they do not vanish.
+      ['Standby power > Half load', '-', '-', 'look', 500],
+      ['Standby power > Full load', 'look'],
+      ['Standby power > Full load', '487', 487, 'mW', 'yes', 500, 'yes'],
+      ['Standby power > Full load', '530', 530, 'mW', 'yes', 500, 'no'],
+    ])
+    const over = answers.lines.find(({ text }) => text === '512')
+    expect(over).toMatchObject({ page: 1, heading: 'Measured (mW) > Unit 2' })
+    // The second citation is the place of the limit. Both lead back to their cells.
+    expect(over?.citations.map(({ value }) => value?.value)).toEqual([512, 500])
+    expect(over?.picture?.bytes.length).toBeGreaterThan(100)
+    for (const citation of over?.citations ?? [])
+      expect(await openCitation(citation, { file: powerReport() })).toMatchObject({ same: 'yes' })
+  })
+
+  it('takes only the columns with a heading, and converts the unit', async () => {
+    const values = { one: { ...standby, heading: 'Unit 2', unit: 'W' } }
+    expect(short(await ask(powerReport(), values), 'text', 'value', 'max', 'within')).toEqual([
+      ['433', 0.433, 0.5, 'yes'],
+      ['512', 0.512, 0.5, 'no'],
+      ['487', 0.487, 0.5, 'yes'],
+    ])
+  })
+
+  it('leaves a line open when its limit is missing or has two numbers', async () => {
+    const limited = (limit: string) =>
+      page([
+        ['Test', 'Unit 1 (W)', 'Unit 2 (W)', 'Limit (W)'],
+        ['Idle power', '0.31', '0.62', limit],
+        ['Peak power', '3.1', '3.2', '4.0'],
+        ['Mean power', '2.1', '2.2', '3.0'],
+      ])
+    const values = { idle: { ...standby, row: 'Idle power', unit: 'W' } }
+    for (const limit of ['', '0.4 to 0.5']) {
+      const { lines } = await ask(limited(limit), values)
+      expect(lines.map(({ text, state, within }) => [text, state, within])).toEqual([
+        ['0.31', 'look', undefined],
+        ['0.62', 'look', undefined],
+      ])
+      expect(lines[0]?.notes.join(' ')).toMatch(/"Limit"/iu)
+    }
+    const { lines } = await ask(limited('0.5'), values)
+    expect(lines.map(({ within, notes }) => [within, notes])).toEqual([
+      ['yes', []],
+      ['no', []],
+    ])
+  })
+
+  it('says that no table has the row', async () => {
+    const answers = await ask(powerReport(), { peak: { ...standby, row: 'Peak power' } })
+    expect(short(answers, 'state', 'text')).toEqual([['no']])
+    expect(answers.lines[0]?.notes.join(' ')).toContain('Peak power')
+  })
+})
+
+it('allows for binary rounding in samples and means at a limit', async () => {
+  const file = npyFile(2, Float64Array.of(0.1, 0.2, 0.15000000000000002, 0.4))
+  const sample = { ...npyPlane, unit: '1', max: 0.15 }
+  const mean = { ...sample, region: { x: 0, y: 0, width: 2, height: 1 }, measure: 'mean' as const }
+  const { lines } = await ask(file, {
+    equal: mean,
+    over: { ...mean, max: 0.149999999999999 },
+    atLimit: { ...sample, point: { x: 0, y: 1 } },
+  })
+  expect(lines.map((line) => line.within)).toEqual(['yes', 'no', 'yes'])
 })

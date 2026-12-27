@@ -57,17 +57,19 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
   const down = scan(data, height, width, width, 1, least, leastPiece.down)
   return {
     across: long(
-      across.filter(({ at, from, to }) => !inWord(from, to, at, at)),
+      withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))),
       leastAcross,
     ),
     down: long(
-      down.filter(({ at, from, to }) => {
-        if (inWord(at, at, from, to)) return false
-        // The stroke of a "p" can run into the one of a "b" in the next line.
-        const middle = (from + to) / 2
-        const joined = to - from < 2.2 * usual
-        return !(joined && inWord(at, at, from, middle) && inWord(at, at, middle, to))
-      }),
+      withoutSeams(
+        down.filter(({ at, from, to }) => {
+          if (inWord(at, at, from, to)) return false
+          // The stroke of a "p" can run into the one of a "b" in the next line.
+          const middle = (from + to) / 2
+          const joined = to - from < 2.2 * usual
+          return !(joined && inWord(at, at, from, middle) && inWord(at, at, middle, to))
+        }),
+      ),
       leastDown,
     ),
   }
@@ -93,6 +95,34 @@ function inside(words: readonly Placed[]) {
 }
 
 /**
+ * Two backgrounds can meet inside a pixel, which is then a little lighter: by a quarter of the way
+ * to white at most.
+ */
+const isSeam = (before: number, pixel: number, after: number) =>
+  pixel > before && Math.abs(before - after) < 3 && pixel - before <= 0.27 * (255 - before) + 1
+
+interface Run extends Rule {
+  readonly seam: boolean
+}
+
+/**
+ * A page can be drawn in strips, and then each background has seams that nobody sees. A seam between
+ * the backgrounds of two cells is a border, and the line between the cells below goes on from it.
+ */
+function withoutSeams(runs: Run[]): Rule[] {
+  if (!runs.some(({ seam }) => seam)) return runs
+  const lines = Map.groupBy(
+    runs.filter(({ seam }) => !seam),
+    ({ at }) => at,
+  )
+  const goesOn = ({ at, from, to }: Run) =>
+    [-2, -1, 0, 1, 2].some((off) =>
+      lines.get(at + off)?.some((one) => one.from <= to + mostBreak && one.to >= from - mostBreak),
+    )
+  return runs.filter((one) => !one.seam || goesOn(one))
+}
+
+/**
  * Runs of equal steps between line `i` and `i + 1`. `along` leads to the next pixel of a line and
  * `apart` to the same pixel of the next line.
  */
@@ -104,29 +134,37 @@ function scan(
   apart: number,
   least: number,
   shortest: number,
-): Rule[] {
-  const found: Rule[] = []
+): Run[] {
+  const found: Run[] = []
   for (let line = 0; line + 1 < count; line++) {
     let at = line * apart
     let start = -1
     let end = -1
     let sign = 0
+    let seam = false
     for (let i = 0; i < length; i++, at += along) {
-      const step = (data[at + apart] ?? 0) - (data[at] ?? 0)
+      const pixel = data[at] ?? 0
+      const next = data[at + apart] ?? 0
+      const step = next - pixel
       if (step < least && step > -least) continue
       const now = step > 0 ? 1 : -1
-      if (start >= 0 && now === sign && i === end + 1) {
+      const isFaint =
+        step > 0
+          ? isSeam(pixel, next, data[at + 2 * apart] ?? 0)
+          : isSeam(data[at - apart] ?? 0, pixel, next)
+      if (start >= 0 && now === sign && isFaint === seam && i === end + 1) {
         end = i
         continue
       }
       if (start >= 0 && end - start >= shortest)
-        found.push({ at: line + 1, from: start, to: end + 1 })
+        found.push({ at: line + 1, from: start, to: end + 1, seam })
       start = i
       end = i
       sign = now
+      seam = isFaint
     }
     if (start >= 0 && end - start >= shortest)
-      found.push({ at: line + 1, from: start, to: end + 1 })
+      found.push({ at: line + 1, from: start, to: end + 1, seam })
   }
   if (found.length <= mostRules) return found
   return found.sort((a, b) => b.to - b.from - (a.to - a.from)).slice(0, mostRules)

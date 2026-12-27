@@ -34,6 +34,8 @@ export interface Places {
   readonly longer: readonly string[]
   readonly searched: readonly number[]
   readonly pagesWithoutWords: readonly number[]
+  /** First page whose printed value differs from ActualText. */
+  readonly replacedOn?: number
   /** Pages with letters that the file does not name. */
   readonly pagesWithUnknown: readonly number[]
   /** Pages whose words could not be read, for example because of a limit. */
@@ -196,9 +198,9 @@ export class Near {
     const rest = storedTerms(context.rest)
     // "Total revenue" has a word of "the total net income", and "Net income" has more of them.
     // The "profit" of the row "Gross profit" does not count for the column "Profit".
-    const rivals = context.others.filter(
-      ({ text, own, across }) => this.#count(text, across) > this.#count(own, across),
-    )
+    const rivals = context
+      .others()
+      .filter(({ text, own, across }) => this.#count(text, across) > this.#count(own, across))
     // A title or a wide heading can name every column, as in "Power and noise". When another name has
     // the word, only a name of this place that is as exact says that it is meant.
     const isOther = (term: string, within: (text: string, term: string) => boolean) =>
@@ -293,6 +295,7 @@ export async function findPlaces(
   const searched =
     page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
   const pagesWithoutWords: number[] = []
+  let replacedOn: number | undefined
   const pagesWithUnknown: number[] = []
   const pagesNotRead: number[] = []
   const pagesFromPicture: number[] = []
@@ -302,7 +305,8 @@ export async function findPlaces(
   const hits: Hit[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    const { words: stored, unread, readBy, blank } = await paper.text(number)
+    const { words: stored, unread, readBy, blank, notes } = await paper.text(number)
+    if (notes.some((note) => note.includes('ActualText differs'))) replacedOn ??= number
     if (unread !== undefined) {
       pagesNotRead.push(number)
       whyNotRead ??= unread
@@ -382,6 +386,7 @@ export async function findPlaces(
     longer: [...longer].slice(0, 5),
     searched,
     pagesWithoutWords,
+    ...(replacedOn && { replacedOn }),
     pagesWithUnknown,
     pagesNotRead,
     whyNotRead,

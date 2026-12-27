@@ -1,5 +1,5 @@
 import type { Area } from '../engine/types.ts'
-import { bottomOf, median, middleX, middleY, rightOf } from './boxes.ts'
+import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { type Box, Grid } from './drawn.ts'
 import type { Plane } from './rules.ts'
 import type { Look } from './table.ts'
@@ -7,14 +7,23 @@ import type { Look } from './table.ts'
 /** Difference in brightness between a line and the paper. */
 const step = 60
 
-/** The brightness of the paper in a part of a page, and how far each pixel is from it. */
+/** How many pixels of a part of a page are darker or lighter than its paper. */
 function inksIn({ width, height, data }: Plane, box: Box) {
   const [left, right] = [Math.max(0, Math.floor(box.left)), Math.min(width, Math.ceil(box.right))]
-  const rows: Uint8Array[] = []
-  for (let y = Math.max(0, Math.floor(box.top)); y < Math.min(height, box.bottom); y++)
-    rows.push(data.subarray(y * width + left, y * width + right))
-  const paper = median(rows.flatMap((row) => [...row])) ?? 255
-  return rows.map((row) => Array.from(row, (value) => Math.abs(value - paper)))
+  const [first, last] = [Math.max(0, Math.floor(box.top)), Math.min(height, box.bottom)]
+  const counts = new Uint32Array(256)
+  let all = 0
+  for (let y = first; y < last; y++)
+    for (let at = y * width + left; at < y * width + right; at++, all++) {
+      const value = data[at] ?? 0
+      counts[value] = (counts[value] ?? 0) + 1
+    }
+  // The color in the middle of all of them.
+  let paper = 0
+  for (let below = counts[0] ?? 0; below <= all >> 1 && paper < 255; ) below += counts[++paper] ?? 0
+  let inks = 0
+  for (const [value, count] of counts.entries()) if (Math.abs(value - paper) >= step) inks += count
+  return inks
 }
 
 /** Whether something is drawn in a cell without words, such as a check mark. */
@@ -26,6 +35,5 @@ export function isDrawn(look: Look, cell: Area) {
   const inner = isCell
     ? { left: box.left + 4, right: box.right - 4, top: box.top + 4, bottom: box.bottom - 4 }
     : { left: cell.x, right: rightOf(cell), top: cell.y, bottom: bottomOf(cell) }
-  const inks = inksIn(look.plane, inner).flat()
-  return inks.filter((ink) => ink >= step).length >= look.letters
+  return inksIn(look.plane, inner) >= look.letters
 }

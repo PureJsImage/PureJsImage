@@ -1,12 +1,14 @@
 import type { Area } from '../engine/types.ts'
 import { type Cell, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
+import { isQualified, type NumberContext, numberContext } from './number-context.ts'
 import { colorsOf, grayOf } from './packed.ts'
 import type { Part } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
+import { cellAt } from './places.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
 import { rulesOf } from './rules.ts'
-import { noteOf } from './support.ts'
+import { noOthers, noteOf } from './support.ts'
 import { type Look, type OtherName, type TableParts, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
 import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
@@ -36,10 +38,11 @@ export interface Context {
   /** The names of the row and the column, each on its own. */
   readonly names: readonly string[]
   /** The names of other rows and columns of the table. */
-  readonly others: readonly OtherName[]
+  readonly others: () => readonly OtherName[]
   /** In running text, a few words before and after the place. */
   readonly line: string
   readonly table: boolean
+  readonly number?: NumberContext
 }
 
 const scaled = (area: Area, by: number): Area => ({
@@ -147,10 +150,12 @@ export class Surroundings {
         .filter((word) => !isOwn(word))
         .map(({ text }) => text)
         .join(' ')
+    const numeric = match.some((word) => /\d/u.test(word.text))
     const isMark = !known && isFootnoteMark(look, first)
     const table = known ?? (isMark ? undefined : tableAt(look, first))
     if (!table) {
       const sentence = sentenceAt(look, first)
+      const cell = numeric && cellAt(look.lines, first)?.text
       const text = sentence?.words ?? []
       const [from, to] = [text.findIndex(isOwn), text.findLastIndex(isOwn)]
       return {
@@ -167,12 +172,14 @@ export class Surroundings {
         headings: [],
         around: '',
         names: [],
-        others: [],
+        others: noOthers,
         line: text
           .slice(Math.max(0, from - 4), to + 5)
           .map((word) => word.text)
           .join(' '),
         table: false,
+        // A comma can separate list items. Words on the same line can qualify a number.
+        ...(cell && isQualified(cell) ? { number: { cell, headings: [], titles: [] } } : {}),
       }
     }
     const { row, label, headings, title, context, corner } = table
@@ -204,6 +211,16 @@ export class Surroundings {
       others: table.others,
       line: '',
       table: true,
+      ...(numeric
+        ? {
+            number: {
+              ...numberContext(look, first, table),
+              cell: known
+                ? undefined
+                : (table.row.find(own)?.text ?? cellAt(look.lines, first)?.text),
+            },
+          }
+        : {}),
     }
   }
 }

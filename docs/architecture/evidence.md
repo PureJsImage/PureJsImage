@@ -356,6 +356,7 @@ Built: `purejsimage evidence FOLDER --job JOB.json --output RESULT` and `--check
 | Time of the same run | 28 minutes on a computer with other work. The slowest file took 118 seconds |
 | A run that is killed | 65 kills at random moments in 9 runs. Every file of the result was the same as without a stop |
 | One file opened once | 82 s in place of 176 s for 5 questions about 60 filings, with the same 300 answers |
+| 12 questions about 240 filings, later that day | 632 s of processor time in place of 1,555 s, with the same answers for all but 9 of 2,880 |
 | Wrong with `yes`, the 5 tasks of the test set that this part had to answer | 0 of 106 |
 | Wrong with `yes`, 9 tasks of the test set | 0 of 172. It was 3 of 175 before slanted lines through a number were seen |
 | Wrong with `yes`, 200 public filings with 10 questions | 3 of 66, all of them words. No number with a unit was `yes` there |
@@ -373,7 +374,30 @@ Two attempts in each group:
 Two attempts prove nothing about the groups, but they show how an agent works. It read the guide for the folder job and did not use the job, which
 needed 13 questions for this request. It took the words of the pages with their places and wrote its own reader for tables, and that
 reader failed on merged cells. The names of all cells are known to `cite`, and nothing gave them out at once. So the next
-step is a function and a command that give the tables of a page as data, with the names, the place and the doubts of each value.
+step was a function and a command that give the tables of a page as data, with the names, the place and the doubts of each value.
+
+That is built: `readTables` from `purejsimage/cite`, and `purejsimage tables`. [The guide](../tables.md) has examples. The same agent got the
+same task three more times. It used the new command in each of them and wrote no table reader of its own:
+
+| Attempt | Readings over the limit | Reports with a gap | Time | Tokens |
+| --- | --- | --- | ---: | ---: |
+| Third | 66 of 66 | 8 of 8 | 63 s | 273,000 |
+| Fourth | 66 of 66 | 8 of 8 | 94 s | 337,000 |
+| Fifth | 66 of 66 | 8 of 8 | 44 s | 158,000 |
+
+In the third and the fifth, three numbers had lost a zero, such as 7.7 for a printed 7.70, and the scorer calls that wrong. The CSV file of the
+command wrote them so. It now keeps the printed digits.
+
+Tables as data, counted on 27 December 2026:
+
+| Cells | Right and sure | Right, with a note | Wrong, with a note | Wrong, without a note | Missing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 360 made tables | 7,815 | 2,152 | 8 | 0 | 70 |
+| 160 other made pages, 3,477 values | 1,231 | 2,158 | 74 | 10 | 4 |
+| 298 labeled values of real pages | 56 | 120 | 55 | 2 | 65 |
+
+The 10 and the 2 have three reasons, and a second round works on them: two tables with only a title between them, a heading that runs over
+the line of its cell, and a bar over all columns.
 
 The goal was at most 1 wrong of 100. The five tasks reach it, and real filings do not. What is open:
 

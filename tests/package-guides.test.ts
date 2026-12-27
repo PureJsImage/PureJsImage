@@ -52,6 +52,7 @@ describe('packed guides', () => {
       'docs/inspect.md': 10,
       'docs/locate.md': 8,
       'docs/pdf-pages.md': 5,
+      'docs/tables.md': 6,
       'docs/view.md': 7,
     }
     expect(guides.toSorted()).toEqual(Object.keys(limits))

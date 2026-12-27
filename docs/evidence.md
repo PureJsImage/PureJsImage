@@ -59,12 +59,16 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | Field | Meaning |
 | --- | --- |
 | `ask` | Several questions for one value, when laboratories use other names. The first one with a `yes` counts. The table says which |
-| `each` | One line for each row of a table. Set it to the heading over the names of the rows, such as `"Fan"` |
+| `each` | One line for each row of a table. Set it to the heading over the names of the rows, such as `"Fan"`. `"value"` gives one line for each value |
 | `unit` | The unit in the table. `812 mW` becomes `0.812` for `"W"`. `"1"` is a number without a unit |
-| `min`, `max` | A number, or the name of another value. They need `unit` |
+| `min`, `max` | A number, the name of another value, or a heading of the same row. They need `unit` |
 
 - `each: "row"` is for a table whose names have no heading. `each: "object"` gives a line for each object that a
   [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
+- `each: "value"` takes every value of a row or a column, such as three units under three loads. Give `row`, `heading` or both. The
+  limit can stand in the same row, also as one merged cell for several rows:
+  `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with
+  [`tables`](tables.md) first.
 - When one name stands over several rows, the second name is added: `Weight (kg) > No load`. When a name stands several times in a
   table, the group above it is added: `Fan B, 30 cm > High`.
 - Each question in `ask` can have its own `each`, when laboratories name the first column in different ways. An `each` beside
@@ -85,6 +89,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 - Nothing is left out. A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
+- Written numbers and integers compare exactly, while fractional samples and calculations count as equal within twice `Number.EPSILON` times the larger absolute value.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
 - A large whole number can be text. Comparisons keep its digits. If a conversion would give zero or infinity for a nonzero
   number, the table keeps the digits and gives `look`.
@@ -114,7 +119,7 @@ job on a few of your files first, and add the names that they use to `ask`.
 ## Many files
 
 - After a stop, run the same command again. Finished files are not read again, and the table is the same as without the stop.
-- After a change in the job, all files are read again. New and changed files are read on the next run.
+- After a change in the job, all files are read again. The next run reads new and changed files, including a header whose data file changed.
 - One file at a time is in memory. A run over 1,000 real reports with 4 questions used at most 460 MB. It took 28 minutes on a
   busy computer, and the slowest file took 2 minutes. In code, a run can use more, because the command makes Node.js free memory earlier.
 - A file may take 300 seconds. Change it with `--max-seconds`. Its open questions then are `failed`, and the run goes on.

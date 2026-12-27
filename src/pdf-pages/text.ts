@@ -10,6 +10,7 @@ import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
+import { isUnit } from './units.ts'
 import { WordClip } from './word-clip.ts'
 import { type Letter, lines, union, type Word } from './words.ts'
 
@@ -32,6 +33,22 @@ const silent = new Map<string, 'path' | 'paint' | 'color'>([
     .map((op) => [op, 'color'] as const),
 ])
 
+/** Allow spelling changes such as a ligature or a soft hyphen. Keep signs and unit prefixes. */
+function changedValue(tag: string, drawn: string) {
+  const plain = (s: string) =>
+    s
+      .normalize('NFC')
+      .replace(/[ﬀ-ﬆ]/gu, (c) => c.normalize('NFKC'))
+      .replace(/[\s\u00ad\u200b]/gu, '')
+      .replace(/[‐‑−]/gu, '-')
+  if (plain(tag) === plain(drawn)) return false
+  // A program can start the dots of a list of contents with a space.
+  if (/^\.+$/u.test(tag) && !drawn.trim()) return false
+  const value = (s: string) =>
+    /[\p{N}+−±%‰$€£¥<>≤≥]|^[-.,]$/u.test(s) || s.split(/[\s()[\],:]+/u).some(isUnit)
+  return value(tag) || value(drawn)
+}
+
 function reader({ file, region, room }: View) {
   const letters: Letter[] = []
   // Letters that the file does not name, or that only follow from a standard encoding.
@@ -44,8 +61,25 @@ function reader({ file, region, room }: View) {
     notes.set(message, (notes.get(message) ?? 0) + 1)
   }
   let actual:
-    | { text: string; start?: number; base?: number; multiline?: boolean; first?: Letter }
+    | {
+        text: string
+        drawn: string
+        unknown?: boolean
+        start?: number
+        base?: number
+        multiline?: boolean
+        trimmed?: boolean
+        first?: Letter
+      }
     | undefined
+  function finishActual() {
+    if (actual?.first && !actual.unknown && changedValue(actual.text, actual.drawn)) {
+      actual.first.text = actual.drawn
+      warn('ActualText differs from the printed value. Check the printed letters in the picture.')
+    }
+    if (actual?.first && !actual.first.text && letters.at(-1) === actual.first) letters.pop()
+    actual = undefined
+  }
   function stream(resources: Dict) {
     let depth = -1
     let path = new WordClip(),
@@ -62,12 +96,12 @@ function reader({ file, region, room }: View) {
         const bytes = d instanceof Map && file.get(d.get('ActualText'))
         if (bytes instanceof Uint8Array) {
           room.take(bytes.length * 8)
-          actual = { text: replacement(bytes) }
+          actual = { text: replacement(bytes), drawn: '' }
           depth = level + 1
         }
       }
       if (op === 'EMC' && depth === level) {
-        actual = undefined
+        finishActual()
         depth = -1
       }
       if (op === 'ET' && textClip) {
@@ -185,10 +219,39 @@ function reader({ file, region, room }: View) {
         if (g.text !== ' ' && right > left && bottom > low)
           union(textClip, { left, right, top: low, bottom })
       }
+      // The font box includes space above and below the ink. Count only cuts well inside it.
+      const trimmed =
+        !vertical &&
+        !b &&
+        !c &&
+        a > 0 &&
+        d < 0 &&
+        (left > u + a * w * 0.4 ||
+          right < u + a * w * 0.6 ||
+          low > y + d * Math.min(top, 0.48) ||
+          bottom < y + d * Math.max(h, 0.12)) &&
+        /[\p{L}\p{N}.,%+−-]/u.test(g.text ?? '')
       // Divide ActualText across the full advance, even when only one word is visible.
       const start = x * dx + y * dy,
         base = y * dx - x * dy
       if (actual) {
+        if (
+          !g.text ||
+          g.issue ||
+          g.unknown ||
+          font.missingMap ||
+          insides.get(font)?.guessed.has(g) ||
+          /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(g.text)
+        )
+          actual.unknown = true
+        else if (!actual.unknown) {
+          bound(actual.drawn.length + g.text.length <= 8192)
+          actual.drawn += g.text
+        }
+        if (trimmed || right <= left || bottom <= low) {
+          actual.trimmed = true
+          if (actual.first) actual.first.trimmed = true
+        }
         actual.start ??= start
         actual.base ??= base
         // A span across lines gives no way to assign words to individual lines.
@@ -213,7 +276,7 @@ function reader({ file, region, room }: View) {
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
       if (!actual && (!text || /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(text))) text = '�'
-      if (!text) return
+      if (text === undefined || (!text && !actual)) return
       if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
       const letter: Letter = {
         left,
@@ -232,6 +295,7 @@ function reader({ file, region, room }: View) {
         text,
       }
       if (cut) letter.cut = true
+      if (trimmed || actual?.trimmed) letter.trimmed = true
       if (actual) {
         actual.first = letter
         if (actual.multiline) actual.first.sharedBox = true
@@ -244,7 +308,7 @@ function reader({ file, region, room }: View) {
       pass,
       glyph,
       close() {
-        if (depth !== -1) actual = undefined
+        if (depth !== -1) finishActual()
       },
     }
   }

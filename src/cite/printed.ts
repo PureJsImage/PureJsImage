@@ -1,25 +1,24 @@
-import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
 import { type Again, compareValues } from './compare-value.ts'
+import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
+import { isQualified, type NumberContext } from './number-context.ts'
 import { marks } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
-import { wordsIn } from './picture.ts'
-import type { CitedRegion, CitedValue, CitedWords } from './types.ts'
+import type { CitedValue, CitedWords } from './types.ts'
+import { isUnit, unitOf } from './units.ts'
 
 /** What the words of a place are as a number, or why that is not certain. */
 export type Printed = { readonly value: CitedWords } | { readonly why: string } | undefined
 
 const start = 'No number is given: '
+/** The note about a text that is no clear number. */
+export const noNumber = (text: string, why: string) => `${start}${quoted(text)} ${why}.`
 export const isNoNumber = (note: string) => note.startsWith(start)
 
-/** Units that are clear anywhere. The case counts, because mW is not MW. */
-const units =
-  /^(?:[%‰°℃℉]|°[CF]|[kKMG]H[zZ]|[mµμnp]C|[kMGTmµμnp]?(?:Hz|W|V|A|Ω|J|Pa|F)|[kMG]?bit\/s|[kMG]bps|[kMGT]i?B|[kMGT]?Wh|dB(?:m|i|c|d|µV|μV|A|C)?|V[AD]C|(?:kilo|centi|milli)?met(?:er|re)s?|inch(?:es)?|feet|miles|hours|minutes|seconds|days|months|years|[kcmµμn]m[²³]?|[kmµμ]?g|[mµμ]?[lL]|[mµμn]s|mmol|kcal|psi|pp[mb]|rpm|kg|lbs?|oz|USD|EUR|GBP|[kcmµμn]?[mg]?\/[kcmµμ]?(?:m[²³]?|[lLgsh])|W\/m[²³]?|W\/kg|V\/m|A\/m|dBm\/[kM]?Hz)$/u
-/** Other uses of these are common, so they count only in some places. */
-const letters = /^(?:m[²³]?|[shKNTHS]|min|in|ft|yd|mi|cal|bar|mol|[$€£¥])$/u
-export const isUnit = (text: string) => units.test(text) || letters.test(text)
+export { isUnit }
+
 const money = /^[$€£¥]$/u
 
 /** Sign, currency, sign, digits, power of ten, space, rest. */
@@ -37,12 +36,21 @@ function isNumeric(text: string) {
   return /^[^\p{L}]*\d[^\p{L}]*$/u.test(text) || (parts.test(text) && (!rest || isUnit(rest)))
 }
 
-/** The heading says that its column holds thousands or a power of ten of the value. */
-const factor =
-  /[×x*]\s*10|\b10\s*[\^⁻⁰-⁹²³]|\b(?:thousands?|millions?|billions?)\b|(?<![\d,.])[’']?000s?\b/iu
+const marked = {
+  '.': /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)?(?:\.\d+)?$/u,
+  ',': /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:\.\d{3})+)?(?:,\d+)?$/u,
+}
 
-/** The digits as JavaScript reads them, or why they are not clear. */
-function digitsOf(text: string): { readonly digits: string } | { readonly why: string } {
+/**
+ * The digits as JavaScript reads them, or why they are not clear. `mark` is the decimal mark when
+ * other numbers of the table or the page show it.
+ */
+export function digitsOf(
+  text: string,
+  mark?: DecimalMark,
+): { readonly digits: string } | { readonly why: string } {
+  if (mark && marked[mark].test(text))
+    return { digits: text.replaceAll(mark === '.' ? ',' : '.', '').replace(',', '.') }
   const isGrouped = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u.test(text)
   // The dot of 1.234 can separate thousands. The dots of 0.385 and of 1234.567 cannot.
   if (/^[1-9]\d{0,2}\.\d{3}$/u.test(text))
@@ -52,18 +60,6 @@ function digitsOf(text: string): { readonly digits: string } | { readonly why: s
     return { digits: text.replaceAll(',', '') }
   if (/^\d+,\d+$/u.test(text)) return { why: 'has a decimal comma or a comma for thousands' }
   return { why: 'is not one plain number' }
-}
-
-/** The unit of a heading: the only one in brackets, or behind a comma at its end, or its last word. */
-function unitOf(heading: string) {
-  const inside = [...heading.matchAll(/[([]\s*([^()[\]]{1,16}?)\s*[)\]]/gu)].map(
-    ([, text = '']) => text,
-  )
-  // "(min)" can say that these are the minimum values.
-  const [unit, ...others] = inside.filter((text) => isUnit(text) && text !== 'min')
-  if (inside.length) return others.length ? undefined : unit
-  const [, comma, word = ''] = /(,?)\s*(\S+)\s*$/u.exec(heading) ?? []
-  return units.test(word) && (comma || !/^\p{Lu}$/u.test(word)) ? word : undefined
 }
 
 /** The next word of the line in some direction, when it is close. */
@@ -89,21 +85,81 @@ function withoutBracket(text: string, words: readonly Word[], first: number | un
   return /[([][^)\]]*$/u.test(before) ? text.replace(/[)\]][.,;:]*$/u, '') : text
 }
 
-/** Read the words of a match as a number. What can have two meanings has none. */
+/** A number, a space and a word. A month makes it a date, and one small letter can be a footnote. */
+const counted =
+  /^([-+\u2212]?)([\d.,]*\d) (?!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\p{L}[\p{L}/²³]{0,7})$/iu
+export function withWord(text: string) {
+  const parts = counted.exec(text)
+  return parts && !/^\p{Ll}$/u.test(parts[3] ?? '') ? parts : undefined
+}
+
+const footnote =
+  /^[-+−]?(?:\d[.,\d]*)(?:\s*[a-zA-Z%µμ]+)?\s*([*†‡]+|[a-z]\)|\(\d+\)|\[\d+\]|[¹²³⁰⁴-⁹]+)$/u
+
+/** Point to the line of the note without deciding whether it changes the number. */
+function markedLimit(text: string, symbol: string, words: readonly Word[]) {
+  const plain = symbol.normalize('NFKC')
+  const at = words.findIndex(
+    (word, i) =>
+      word.line !== words[i - 1]?.line &&
+      (word.text === symbol ||
+        word.text === plain ||
+        word.text === `${plain})` ||
+        word.text === `${plain}.`),
+  )
+  const first = words[at]
+  const line =
+    first &&
+    words
+      .slice(at, at + 12)
+      .filter((word) => word.line === first.line)
+      .map((word) => word.text)
+      .join(' ')
+  const where =
+    first && line && line !== symbol
+      ? ` at y=${Math.round(first.y)} on this page, on the line ${quoted(line)}`
+      : ' on this page'
+  return {
+    why: `${start}Check the mark ${quoted(symbol)} after the number in ${quoted(text)}. Look for its note${where}.`,
+  }
+}
+
+/** Read the whole cell even when the search matched only its digits. */
 export function printed(
   find: string,
   { text, likeness, raised, apart, words: indexes, mark }: Match,
   words: readonly Word[],
-  regions: readonly (Area & Pick<CitedRegion, 'role'>)[],
+  facts?: NumberContext,
+  decimalMark?: DecimalMark,
 ): Printed {
   const first = words[indexes[0] ?? -1]
   mark ??= first && marks.get(first)
+  const full = facts?.cell
+  const longer = full && full.length > text.length && full.includes(text) && isNumeric(plain(text))
+  const cell = longer ? full : text
+  const symbol = raised ?? footnote.exec(cell)?.[1]
+  if (symbol && !/\d\s*(?:[kcmµμn]?m|ft|in)[²³]$/u.test(cell))
+    return markedLimit(cell, symbol, words)
+  if (longer) {
+    if (/^[-+−]/u.test(text) && /\d$/u.test(beside(words, indexes[0], -1)))
+      return { why: noNumber(text, 'can be the end of a range') }
+    text = full
+  }
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
-  if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
-  const no = (why: string) => ({ why: `${start}${quoted(text)} ${why}.` })
+  if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
+    if (longer && isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
+    // Tables can infer an unfamiliar unit when it occurs in several cells.
+    const word = facts && withWord(text)?.[3]
+    if (word) {
+      const { why } = unitOf(text, word, facts)
+      if (why) return { why: start + why }
+    }
+    return
+  }
+  const no = (why: string) => ({ why: noNumber(text, why) })
   if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
-  if (raised !== undefined || apart !== undefined) return no('has another mark beside it')
+  if (apart !== undefined) return no('has another mark beside it')
   const [, sign = '', currency = '', inner = '', amount = '', power = '', gap = '', rest = ''] =
     parts.exec(amountText) ?? []
   // The A of 23A can be a part of a name.
@@ -112,34 +168,21 @@ export function printed(
     return no('is not one plain number')
   const before = beside(words, indexes[0], -1)
   if (sign && /\d$/u.test(before)) return no('can be the end of a range')
-  const read = digitsOf(amount)
+  const read = digitsOf(amount, decimalMark)
   if ('why' in read) return no(read.why)
   const { digits } = read
   if (digits.replace('.', '').replace(/^0+/u, '').length > 15) return no('has too many digits')
   const value = Number(`${sign || inner}${digits}${power}`)
   if (!Number.isFinite(value) || (value === 0 && /[1-9]/u.test(digits)))
     return no('is outside the range of JavaScript numbers')
-  const textsOf = (role: CitedRegion['role']) =>
-    regions.flatMap((part) =>
-      part.role === role
-        ? wordsIn(words, part)
-            .map(({ text }) => text)
-            .join(' ')
-        : [],
-    )
-  const headings = textsOf('heading')
-  const times = [...headings, ...textsOf('title')].find((text) => factor.test(text))
-  if (times !== undefined)
-    return { why: `${start}${quoted(times)} says that this is only a part of the value.` }
   const after = beside(words, indexes.at(-1), 1)
-  const [above, ...others] = new Set(headings.flatMap((heading) => unitOf(heading) ?? []))
-  const unit =
+  const inline =
     rest ||
     currency ||
     (money.test(before) ? before : undefined) ||
-    // "5 in" and "2023 A" can go on as a sentence.
-    (isUnit(after) && after !== 'in' && after !== 'A' ? after : undefined) ||
-    (others.length ? undefined : above)
+    (!longer && isUnit(after) && after !== 'in' && after !== 'A' ? after : undefined)
+  const { unit, why } = unitOf(text, inline, facts)
+  if (why) return { why: start + why }
   return {
     value: {
       kind: 'words',

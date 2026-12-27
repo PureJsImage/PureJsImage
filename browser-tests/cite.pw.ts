@@ -2,9 +2,14 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
-import { cite as citeInNode, openCitation as openInNode } from '../src/cite/node.ts'
+import {
+  cite as citeInNode,
+  openCitation as openInNode,
+  readTables as tablesInNode,
+} from '../src/cite/node.ts'
 import { sheet } from '../tests/helpers/cite.ts'
 import { npyFile } from '../tests/helpers/engine-job.ts'
+import { powerReport } from '../tests/helpers/merged-table.ts'
 import { readerOf, scanOf } from '../tests/helpers/scan.ts'
 
 declare const citations: typeof import('../src/cite/index.ts')
@@ -21,7 +26,7 @@ const file = (high: string) =>
       row.map((text, j) => [text === '23.4' ? high : text, columns[j] ?? 0, 700 - 20 * i] as const),
     ),
     // A shading and a thin turned line, whose edges depend on rounding.
-    '0.2 0.5 0.9 RG 0.4 w 60 652 m 420 716 l S 0.93 0.95 1 rg 60 654 360 16 re f',
+    '0.2 0.5 0.9 RG 0.4 w 60 652 m 420 716 l S 0.93 0.95 1 rg 60 654 360 16 re f 0 g',
   )
 
 const bundled = async () => {
@@ -80,6 +85,22 @@ test('finds a value and opens a citation in a browser with the pixels of Node.js
   expect(await openInNode(browser.citation, { file: first, name: 'fans.pdf' })).toMatchObject({
     same: 'yes',
   })
+
+  // Removing the warning from the citation cannot hide a patch over the first digit.
+  const input = sheet([], 'BT /F 10 Tf 80 50 Td (45) Tj ET 1 g 79 48 6 12 re f', '', '800 100')
+  const result = await page.evaluate(
+    async (bytes) => {
+      const file = Uint8Array.from(bytes)
+      const answer = await citations.cite(file, { find: '45' })
+      const [saved] = answer.citations
+      if (!saved) throw Error('Missing citation')
+      const opened = await citations.openCitation({ ...saved, notes: [] }, { file })
+      return { found: answer.found, notes: opened.notes }
+    },
+    [...input],
+  )
+  expect(result.found).toBe('unclear')
+  expect(result.notes.join()).toContain('covered')
 })
 
 test('calculates the numbers of Node.js in a browser, and calculates them again', async ({
@@ -207,5 +228,29 @@ test('keeps small terms and 64-bit extrema when reopening a number', async ({ pa
   expect(results).toEqual([
     [1, 1, 'yes'],
     ['9007199254740995', '9007199254740995', 'yes'],
+  ])
+})
+
+test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) => {
+  await page.addScriptTag({ content: await bundled() })
+  const pdf = powerReport()
+  const node = await tablesInNode(pdf)
+  expect(node.tables[0]?.rows).toHaveLength(4)
+  const browser = await page.evaluate(
+    async (bytes) => {
+      const file = new File([Uint8Array.from(bytes)], 'power.pdf')
+      return [
+        await citations.readTables(file),
+        await citations.readTables(file, { row: 'Standby power', heading: 'Limit' }),
+      ]
+    },
+    [...pdf],
+  )
+  expect(browser[0]).toEqual(JSON.parse(JSON.stringify(node)))
+  const limits = browser[1]?.tables[0]?.rows.flatMap(({ values }) => values)
+  expect(limits?.map(({ number, unit, sure }) => [number, unit, sure])).toEqual([
+    [500, 'mW', true],
+    [500, 'mW', true],
+    [500, 'mW', true],
   ])
 })

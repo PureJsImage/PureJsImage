@@ -563,3 +563,12 @@ it('prints all the digits needed to recover the cited number', async () => {
   const result = await cite(file, { point: { x: 0, y: 0 }, maxTokens: 64 })
   expect(result.reason).toBe('The sample at this pixel is 1000000.01.')
 })
+
+it('keeps the exact sample when the ends of the picture range round to one value', async () => {
+  const low = 2n ** 53n
+  const file = npyFile(2, BigUint64Array.of(low, low + 1n, low, low + 1n))
+  const citation = only(await cite(file, { point: { x: 1, y: 0 } }))
+  expect(citation.value?.value).toBe(String(low + 1n))
+  expect(citation.notes.join(' ')).toContain('stored samples')
+  expect((await openCitation(citation, { file })).same).toBe('yes')
+})
