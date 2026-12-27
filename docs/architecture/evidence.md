@@ -228,8 +228,9 @@ A second look the same day, after the merge of `text` for whole folders, one att
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 **A search for wrong answers** (2026-12-27): an agent with the task to break the library found 21 answers that were wrong or incomplete
-without a note. Fixed and merged so far: four about spectral maps, a digit that was read wrong in a caption strip, and four about names in a folder.
-Still open: strikes that were not seen, forms and check boxes, a scan with one stored line, and tables that go on over pages. Each case is a test.
+without a note. All 21 are repaired: five about spectral maps and caption strips, four about names in a folder, five about lines through numbers and
+near-white numbers, four about forms, check boxes, stamped scans and marks that a page prints itself, and three about headings and totals in tables.
+Each case is a test.
 
 Results that 0.31.0 saved must stay true. The repair of the spectral maps changed the last digits of some ratios, and `verify` then called
 old folders wrong. The calculation has a version now, and old folders are checked with the earlier one.
@@ -336,6 +337,22 @@ private pages and 62 pages of 50 public reports, 230 table values.
 - `benchmark/cite` lost exact answers, 70 to 55 of 88 on its open tables. The first round was tuned on them. On unseen pages exact answers
   rose.
 - Next: fewer notes on right answers, without new silent mistakes. A table without lines needs another sign that its names are right.
+
+**Tables over many pages** (2026-12-27). A table that goes on keeps its headings, its group and the first name of its row. The answer says from
+which page they are. 400 made documents from three programs, with 2 to 6 pages, 32 designs and every value known, gave this:
+
+| 22,432 readings with `tables` | Before | After |
+| --- | --- | --- |
+| Right | 11,498 | 12,376 |
+| Right, with a note | 6,022 | 6,376 |
+| Wrong, with a note | 4,237 | 3,544 |
+| Wrong, without a note | 629 | 136 |
+| Missing, without a note | 46 | 0 |
+
+- All 136 come from one design. There the next page has a new table with the same columns and without a title or a heading. A person cannot tell it from the
+  same table.
+- We compared 1,153 cells of real pages that had no doubt before. 1,086 are the same. Most of the others had a wrong heading and have the right one now,
+  such as a battery code over a column of weights.
 
 Done when: both goals hold on the documents that were set aside, counted once at the end.
 

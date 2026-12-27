@@ -105,7 +105,7 @@ function digitsAt(tokens: readonly Token[]) {
   return places
 }
 
-/** True when a digit went from one number to the next, such as from "12 34" to "1 234". */
+/** True when a digit went from one number to the next: "12 34" became "1 234". */
 function otherNumbers(one: readonly Token[], two: readonly Token[]) {
   const [a, b] = [digitsAt(one), digitsAt(two)]
   if (!a || !b || a.length !== b.length) return false
