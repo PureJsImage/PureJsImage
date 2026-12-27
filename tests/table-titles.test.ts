@@ -337,3 +337,29 @@ describe('no table', () => {
     )
   })
 })
+
+describe('the values of a list', () => {
+  it('have a note when their words go on', async () => {
+    const lines: Word[] = [
+      ['Model: NX-20', 60, 700],
+      ['Rating: 12 V', 60, 686],
+      // A sign that the file draws as a picture stands before these words.
+      ['1.5 A', 123, 686],
+      ['Lock: Select a kind of safety from the', 60, 672],
+      ['list of the device.', 70, 660],
+      ['Users: View all users.', 60, 646],
+    ]
+    const { tables } = await readTables(sheet(lines))
+    const values = tables.flatMap(({ rows }) => rows.flatMap((row) => row.values))
+    expect(values.map(({ text, sure, notes }) => [text, sure, notes])).toEqual([
+      ['NX-20', true, []],
+      ['12 V', false, ['More words stand right behind the value. Look at the page.']],
+      [
+        'Select a kind of safety from the',
+        false,
+        ['The value can go on in the next line. Look at the page.'],
+      ],
+      ['View all users.', true, []],
+    ])
+  })
+})

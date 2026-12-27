@@ -21,6 +21,7 @@ const moreBelow = 'more words stand right below the heading'
 export const otherName = 'other words stand between the name and the value'
 export const someGroups = 'some rows have the name of a group and others have none'
 export const sameNames = 'another row has the same names'
+export const noRow = 'no name of its row was found'
 const groupBeside = 'the name of the group stands beside its rows, and no line shows which ones'
 const numberInName = 'a number stands close behind the name'
 const turnedWords = 'words that run up or down stand above the value'
@@ -42,11 +43,17 @@ const strong = new Set([
   otherName,
   someGroups,
   sameNames,
+  noRow,
   groupBeside,
   numberInName,
   turnedWords,
   noName,
 ])
+
+const moreBehind = 'More words stand right behind the value. Look at the page.'
+const goesOn = 'The value can go on in the next line. Look at the page.'
+/** What is open about the words of a value, as whole sentences. */
+const ends = new Set([moreBehind, goesOn])
 
 /** For a place that has no table around it, or a table with nothing to compare. */
 export const noOthers = (): readonly OtherName[] => []
@@ -162,6 +169,27 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
 }
 
+/** What is open about the end of a value in a list of "Name: value". */
+export function endDoubts({ lines, letters }: Look, name: Cell, value: Cell): readonly string[] {
+  const size = Math.max(value.height, letters)
+  const isMore = (cell: Cell) =>
+    sameLine(cell, value) &&
+    cell.x > rightOf(value) &&
+    cell.x - rightOf(value) < 1.2 * size &&
+    !cell.text.includes(':')
+  // A sentence goes on below its first word or below the name.
+  const isUnfinished = value.words.length > 3 && !/[.!?)]$/u.test(value.text)
+  const isNextLine = (cell: Cell) =>
+    cell.y > middleY(value) &&
+    (/^\p{Ll}/u.test(cell.text) || (isUnfinished && /^\p{L}[^:]*$/u.test(cell.text))) &&
+    [name, value].some((one) => Math.abs(cell.x - one.x) < 1.5 * size)
+  const end = bottomOf(value)
+  return [
+    ...(cellsBetween(lines, value.y, end).some(isMore) ? [moreBehind] : []),
+    ...(cellsBetween(lines, end, end + 0.8 * size).some(isNextLine) ? [goesOn] : []),
+  ]
+}
+
 const withoutNumber = ({ text }: Cell) => text.replace(/\d+/gu, '').trim()
 
 /**
@@ -215,7 +243,13 @@ function canName(cell: Cell, { lines }: Look, top: number) {
  * The other doubts are common on pages that are read right, so a table needs two of them. A list has
  * fewer signs that can speak for its names.
  */
-export const noteOf = ({ doubts, list }: TableParts) =>
-  doubts.length > (list ? 0 : 1) || doubts.some((doubt) => strong.has(doubt))
-    ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
-    : []
+export function noteOf({ doubts: all, list }: TableParts): readonly string[] {
+  const [doubts, others] = [all.filter((one) => !ends.has(one)), all.filter((one) => ends.has(one))]
+  const isOpen = doubts.length > (list ? 0 : 1) || doubts.some((doubt) => strong.has(doubt))
+  return [
+    ...(isOpen
+      ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
+      : []),
+    ...others,
+  ]
+}

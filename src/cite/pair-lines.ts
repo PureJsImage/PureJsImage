@@ -2,7 +2,7 @@ import { middleY } from './boxes.ts'
 import { type Cell, cellOf } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { cellsOf } from './places.ts'
-import { noOthers } from './support.ts'
+import { endDoubts, noOthers } from './support.ts'
 import type { Look, TableParts } from './table.ts'
 import { around, type Model, type Row } from './table-model.ts'
 
@@ -26,7 +26,7 @@ function pairIn(cell: Cell): Pair | undefined {
 }
 
 /** The names and values as a table of one column. */
-function modelOf(pairs: readonly Pair[]): Model {
+function modelOf(look: Look, pairs: readonly Pair[]): Model {
   const rows = pairs.map(([name, cell]): Row => {
     const table: TableParts = {
       row: [name, cell],
@@ -37,7 +37,7 @@ function modelOf(pairs: readonly Pair[]): Model {
       context: undefined,
       corner: [],
       others: noOthers,
-      doubts: [],
+      doubts: endDoubts(look, name, cell),
       list: true,
     }
     const plain = { empty: false, drawn: false, isName: false, shared: false, between: false }
@@ -62,7 +62,8 @@ function modelOf(pairs: readonly Pair[]): Model {
  * that start at the same place, and each one has a name with a colon. `taken` has the words of
  * the tables of this page.
  */
-export function pairLines({ lines, letters }: Look, taken: ReadonlySet<Placed>): readonly Model[] {
+export function pairLines(look: Look, taken: ReadonlySet<Placed>): readonly Model[] {
+  const { lines, letters } = look
   const lists: Pair[][] = []
   const open: { readonly x: number; y: number; readonly pairs: Pair[] }[] = []
   for (const cell of cellsOf(lines)) {
@@ -82,5 +83,5 @@ export function pairLines({ lines, letters }: Look, taken: ReadonlySet<Placed>):
     lists.push(pairs)
     open.push({ x: cell.x, y: middleY(cell), pairs })
   }
-  return lists.filter(({ length }) => length >= leastLines).map(modelOf)
+  return lists.filter(({ length }) => length >= leastLines).map((pairs) => modelOf(look, pairs))
 }

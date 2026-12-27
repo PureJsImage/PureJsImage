@@ -19,7 +19,7 @@ import { isDrawn } from './ink.ts'
 import { joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
-import { besideHeading, sameNames, someGroups } from './support.ts'
+import { besideHeading, noRow, sameNames, someGroups } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { boxOf } from './zone.ts'
 
@@ -165,15 +165,17 @@ const areTwo = (upper: Cell, lower: Cell) =>
 
 const isBullets = ({ text }: Cell) => /^[\u2022\u25aa\u2023\u25e6\u25cf\u25a0\uf0b7 ]+$/u.test(text)
 
-/** Bullets that stand right before a text of the same line. In a table of marks no text follows. */
-const bulletsOf = ({ lines, letters }: Look) =>
+const isCount = ({ text }: Cell) => /^\d{1,2} ?[.)]$/u.test(text)
+
+/** Marks that stand right before a text of the same line. In a table of marks no text follows. */
+const marksOf = ({ lines, letters }: Look, isMark: (cell: Cell) => boolean) =>
   new Set(
     lines.flatMap(({ cells }) =>
       cells.filter((cell, i) => {
         const next = cells[i + 1]
         return (
           !!next &&
-          isBullets(cell) &&
+          isMark(cell) &&
           /\p{L}{2}/u.test(next.text) &&
           next.x - rightOf(cell) < 3 * letters
         )
@@ -221,7 +223,8 @@ function lineOfHeadings(headings: readonly Cell[]) {
 /** All cells of an upright page that belong to a table. The lines of one cell are joined. */
 function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
-  const bullets = bulletsOf(look)
+  const bullets = marksOf(look, isBullets)
+  const counts = marksOf(look, isCount)
   // The bullets of a list in one cell can stand alone, when the text beside them has more lines.
   const columns = [...bullets].map(middleX)
   const isBullet = (cell: Cell) =>
@@ -231,6 +234,8 @@ function itemsOf(look: Look): readonly Item[] {
   const reads = cellsOf(look.lines).flatMap((cell) => {
     const table = isBullet(cell) || others.has(cell) ? undefined : tableAt(look, cell)
     if (!table || table.contents || !withoutColon(cell)) return []
+    // "2." before the text of a list. Below a heading it is the number of a row.
+    if (counts.has(cell) && !table.headings.length) return []
     const headings = table.headings.filter((heading) => !isBullets(heading))
     return [{ cell, table: { ...table, headings }, empty: false as const }]
   })
@@ -646,6 +651,7 @@ function withDoubts(rows: readonly Row[]): readonly Row[] {
       const end = own.join('\n')
       counts.set(end, (counts.get(end) ?? 0) + 1)
     }
+  const isNamed = 2 * rows.filter(({ names }) => names.length).length >= rows.length
   return rows.map((row, i) => {
     const name = namesOf(row).join('\n')
     const { group } = row
@@ -653,6 +659,7 @@ function withDoubts(rows: readonly Row[]): readonly Row[] {
     const doubts = [
       ...((isMixed && i >= from) || isOpen ? [someGroups] : []),
       ...(name && (counts.get(name) ?? 0) > 1 ? [sameNames] : []),
+      ...(!name && isNamed ? [noRow] : []),
     ]
     if (!doubts.length) return row
     const values = row.values.map((value) => ({
