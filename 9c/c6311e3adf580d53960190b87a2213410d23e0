@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_bf361eac4e8aef 49-50
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_7c727a32efdddf 102,121,137-138
+src/cite/row-pages.ts
+  s_d4ca00bc3d30aa::t_ce685c16a78535 1-171
+src/cite/rows-below.ts
+  s_d4ca00bc3d30aa::t_84383c723ba0f5 3-5,8,10-17,22,34-35,47-48,60-64,173-174,193-196,212-213,215-266,268,270-293,308,312,320-328,330-337,342-347,358-361,363-370,379,381,392-393,396-402,406-409,415,417-423,449-451,454-455,458,463,468,470-471,489-495,497,507-527,546,550,555,591-592
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_be497be2cee8f2 222,231,274,317,327-332,449,451-462
+src/collect/job.ts
+  s_d4ca00bc3d30aa::t_a9e2c1006b4726 173,176
+src/collect/types.ts
+  s_d4ca00bc3d30aa::t_f00e85a0ec3c95 30
+tests/collect-over-pages.test.ts
+  s_d4ca00bc3d30aa::t_b782d91ff7c5ad 1-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9cc6311e3adf580d53960190b87a2213410d23e0",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
