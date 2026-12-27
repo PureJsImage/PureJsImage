@@ -106,3 +106,4 @@ await joinModules('blocks/entry', [
 ])
 await joinModules('image-core', ['raw-input'])
 await joinModules('image', ['node-image'])
+await joinModules('inspect/inspect', ['inspect/error'])

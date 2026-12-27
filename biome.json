@@ -55,7 +55,10 @@
   },
   "overrides": [
     {
-      "includes": ["docs-astro/public/docs/v/*/index.json"],
+      "includes": [
+        "docs-astro/public/docs/v/*/index.json",
+        "docs-astro/public/demo-data/app/lamps/**"
+      ],
       "formatter": { "enabled": false }
     },
     {

@@ -14,19 +14,20 @@ import {
   checkTitles,
   factsOf,
   findTitles,
+  namedTitle,
   pictureName,
   roleName,
   savingOf,
   short,
+  shownValue,
   type Tone,
   whereOf,
 } from './words.ts'
-import type { CiteCalls, Question, ShownPicture } from './work.ts'
+import type { CiteCalls, Question, Search, ShownPicture } from './work.ts'
 
 type Made = CiteCalls['citeMake']['give']
 type Checked = CiteCalls['citeCheck']['give']
 type Whole = CiteCalls['citeSheet']['give']
-type Search = Extract<Question, { readonly find: string }>
 interface Doc {
   readonly file: File
   readonly pdf: boolean
@@ -74,6 +75,8 @@ export function start() {
   let mode: 'check' | 'make' = 'make'
   let places: readonly Citation[] = []
   let at = 0
+  /** The person asked by the names of a row and a column, so the value is the answer. */
+  let named = false
   /** The last search, when the command in a terminal gives its first place too. */
   let searched: Search | undefined
   /** The answer for each place of a list that someone gave. */
@@ -323,8 +326,14 @@ export function start() {
     )
   }
   function showFound(made: Made, part: boolean) {
-    const title = part ? 'Cited' : findTitles[made.found]
-    showVerdict(made.found, title, made.reason)
+    const { found, reason, doubts, citations } = made
+    const [first] = citations
+    if (named) {
+      const value = first ? shownValue(first) : ''
+      const noted = found === 'yes' && doubts.length > 0
+      showVerdict(noted ? 'unclear' : found, namedTitle(found, value, doubts.length), reason)
+      if (noted) element('extra').append(...doubts.map((note) => h('p', {}, note)))
+    } else showVerdict(found, part ? 'Cited' : findTitles[found], reason)
     // The words of these pages are in their pictures, so a person has to look.
     if (made.found !== 'yes' && made.pagesWithoutWords.length) {
       const line = element('blank-pages')
@@ -345,7 +354,9 @@ export function start() {
     list.replaceChildren(
       ...places.map((citation, i) => {
         const answer = mode === 'check' ? answers[i] : undefined
-        const where = whereOf(citation)
+        // A search by names finds other values, and a search for a value the same one.
+        const value = named ? shownValue(citation) || 'Empty' : ''
+        const where = `${value ? `${value}: ` : ''}${whereOf(citation)}`
         const item = button(answer ? `${checkTitles[answer]}: ${where}` : where, () =>
           choosePlace(i),
         )
@@ -447,7 +458,13 @@ export function start() {
     const search = mode === 'make' && at === 0 ? searched : undefined
     const make = search
       ? [
-          `${command} ${name}${flag('find', search.find)}`,
+          `${command} ${name}`,
+          ...('find' in search
+            ? [flag('find', search.find)]
+            : [
+                search.row ? flag('row', search.row) : '',
+                search.heading ? flag('heading', search.heading) : '',
+              ]),
           search.near ? flag('near', search.near) : '',
           search.page ? ` --page ${search.page}` : '',
           model === 'claude' ? '' : ` --for ${model}`,
@@ -456,6 +473,7 @@ export function start() {
       : ''
     element('command').textContent = `${make}${command} ${quote(`${saved}.json`)} ${name}`
     element('command-json').hidden = search !== undefined
+    element('command-names').hidden = !search || 'find' in search
     // The browser lets a page copy only at once after a click, so the link is ready before.
     link = ''
     address.setCustomValidity('')
@@ -550,8 +568,11 @@ export function start() {
     const signal = next()
     const citation = places[index]
     // The person decides now, so the answer of the search is no longer the last word.
-    if (mode === 'make' && citation)
-      showVerdict('yes', 'Chosen', `You chose this place: ${whereOf(citation)}.`)
+    if (mode === 'make' && citation) {
+      const value = named ? shownValue(citation) || 'an empty cell' : ''
+      const title = value ? `Chosen: ${value}` : 'Chosen'
+      showVerdict('yes', title, `You chose this place: ${whereOf(citation)}.`)
+    }
     void job(() => check(index, signal), signal)
   }
 
@@ -569,8 +590,8 @@ export function start() {
       places = made.citations
       at = 0
       // The command keeps the best place of a clear answer, and every place of an unclear one.
-      searched =
-        'find' in question && (made.found === 'yes' || places.length === 1) ? question : undefined
+      searched = !part && (made.found === 'yes' || places.length === 1) ? question : undefined
+      named = !part && !('find' in question)
       say('')
       showFound(made, part)
       showPlaces()
@@ -674,6 +695,7 @@ export function start() {
     const signal = next()
     clearResult()
     mode = 'check'
+    named = false
     places = shared.citations
     at = 0
     remote = shared.address
@@ -769,7 +791,24 @@ export function start() {
     }, signal)
   }
 
-  function sample(name: string, citation?: string) {
+  /** Show the fields for a value or for names, as chosen. */
+  function showWay() {
+    const names = input('by-names').checked
+    element('way-value').hidden = names
+    element('way-names').hidden = !names
+  }
+  /** Put a question into the form. */
+  function write(question: Search) {
+    const { find, row, heading, near } = { find: '', row: '', heading: '', near: '', ...question }
+    input('find' in question ? 'by-value' : 'by-names').checked = true
+    for (const [id, text] of Object.entries({ find, row, heading, near })) input(id).value = text
+    input('only').value = String(question.page ?? '')
+    showWay()
+  }
+
+  /** Open a sample with its citation, or ask it a question. */
+  function sample(name: string, next: string | Search) {
+    const citation = typeof next === 'string' ? next : undefined
     disconnect()
     const { signal } = main
     doc = undefined
@@ -792,16 +831,15 @@ export function start() {
       }
       if (signal.aborted) return
       mode = text ? 'check' : 'make'
+      named = false
       places = text ? (await readText(text)).citations : []
       at = 0
       remote = undefined
       address.value = folder.protocol === 'https:' ? new URL(name, folder).href : ''
       if (signal.aborted) return
-      if (text) return open(file)
-      input('find').value = '23.4'
-      input('near').value = ''
-      input('only').value = ''
-      open(file, { find: '23.4' })
+      if (typeof next === 'string') return open(file)
+      write(next)
+      open(file, next)
     }, signal)
   }
 
@@ -829,7 +867,9 @@ export function start() {
   }
   element('sample-same').onclick = () => sample('fans-1.pdf', 'fans-citation.json')
   element('sample-changed').onclick = () => sample('fans-2.pdf', 'fans-citation.json')
-  element('sample-find').onclick = () => sample('fans-1.pdf')
+  element('sample-find').onclick = () => sample('fans-1.pdf', { find: '23.4' })
+  element('sample-names').onclick = () =>
+    sample('fans-1.pdf', { row: 'High', heading: 'Power (W)', near: 'Fan A' })
   element('load').onclick = () => {
     if (remote) load(remote)
   }
@@ -845,24 +885,34 @@ export function start() {
       json.focus()
     }
   }
+  for (const id of ['by-value', 'by-names']) input(id).onchange = showWay
+  // A browser can bring back the choice when the page loads again.
+  showWay()
   byId('make', HTMLFormElement).onsubmit = (event) => {
     event.preventDefault()
-    const find = input('find').value.trim()
-    const near = input('near').value.trim()
+    const names = input('by-names').checked
+    const [find = '', row = '', heading = '', near = ''] = ['find', 'row', 'heading', 'near'].map(
+      (id) => input(id).value.trim(),
+    )
     const only = input('only')
     if (!doc) return say('Choose a document first.', true)
     if (!doc.pdf)
       return say('A search needs the stored words of a PDF. Drag over a part of the picture.', true)
-    if (!find) {
-      say('Type a value or a few words to find.', true)
-      return input('find').focus()
+    if (names ? !row && !heading : !find) {
+      say(
+        names
+          ? 'Type the name of a row, of a heading, or of both.'
+          : 'Type a value or a few words to find.',
+        true,
+      )
+      return input(names ? 'row' : 'find').focus()
     }
     if (only.value && !(only.valueAsNumber >= 1 && only.valueAsNumber <= doc.pages.length)) {
       say(`Choose a page from 1 to ${doc.pages.length}, or leave it empty.`, true)
       return only.focus()
     }
     make({
-      find,
+      ...(names ? { ...(row ? { row } : {}), ...(heading ? { heading } : {}) } : { find }),
       ...(near ? { near } : {}),
       ...(only.value ? { page: Math.floor(only.valueAsNumber) } : {}),
     })

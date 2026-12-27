@@ -1,14 +1,15 @@
 import { combineAbortSignals } from '../abort.ts'
 import { quoted } from '../cite/choose.ts'
 import { askFile, type Known, openPaper, questionOf } from '../cite/cite.ts'
+import { strikeNote } from '../cite/crossed.ts'
 import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
 import { isAboutPicture } from '../cite/notes.ts'
-import { isNoNumber, printed } from '../cite/printed.ts'
+import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
-import { moved, stepsBetween } from './units.ts'
+import { compareNumbers, moved, stepsBetween } from './units.ts'
 
 /** A file of a run. */
 export interface Entry {
@@ -49,24 +50,40 @@ async function unitBeside({ file, known, options }: Opened, citation: Citation) 
   const row = textsOf(citation, 'label')
   const { page } = citation.picture
   if (!row.length || page === undefined) return
+  if (
+    !known.paper ||
+    !(await known.paper.text(page)).words.some((word) => /^units?$/iu.test(word.text))
+  )
+    return
   const asked = { ...options, row, heading: 'Unit', page }
   const { found, citations } = await askFile(file, await questionOf(asked), asked, known)
-  const [unit] = citations
+  const matches = citations.filter(
+    (unit) =>
+      isBeside(citation, unit) && textsOf(unit, 'heading').some((text) => /^units?$/iu.test(text)),
+  )
+  const [unit] = matches
   const text = unit?.regions[0]?.text
-  if (found !== 'yes' || !unit || !text || !isBeside(citation, unit)) return
-  return { text, citation: unit }
+  if (!unit || !text) return
+  const note =
+    found !== 'yes' || matches.length !== 1
+      ? `Check the unit ${quoted(text)}. ${strikeNote(unit.notes) ?? 'Its place in the row is uncertain.'}`
+      : undefined
+  return { text, citation: unit, note }
 }
 
-/** "Input power in W at 115 V" gives the unit of a whole table. */
-function unitSaid(citation: Citation, wanted: string) {
-  const texts = [...textsOf(citation, 'heading'), ...textsOf(citation, 'title')]
-  const units = texts.flatMap((text) =>
-    [...text.matchAll(/\bin (\S+?)[,;:.)]*(?=\s|$)/gu)].flatMap(([, word = '']) =>
-      stepsBetween(word, wanted) === undefined ? [] : [word],
-    ),
-  )
-  const [unit, ...others] = new Set(units)
-  return others.length ? undefined : unit
+/** Collect all explicit units before deciding whether this is a plain number. */
+function unitsOnPage(citation: Citation) {
+  const headings = textsOf(citation, 'heading')
+  const titles = textsOf(citation, 'title')
+  const units: string[] = []
+  for (const text of [...headings, ...titles]) {
+    for (const [, word = ''] of text.matchAll(
+      /(?:\bin\s+|[([]\s*)([^\s()[\],;:]+?)[,;:.)\]]*(?=\s|$)/gu,
+    )) {
+      if ((isUnit(word) && word !== 'min') || /^Δ[°℃℉]/u.test(word)) units.push(word)
+    }
+  }
+  return { units, names: [...headings, ...titles].join(' ') }
 }
 
 /** The number at the start of a longer text, as in "1.0 W in this band." */
@@ -128,16 +145,35 @@ async function numberOf(
   }
   const { value } = read
   const isPure = read.unit === undefined || read.unit === '1' || read.unit === 'ratio'
-  const beside = isPure && read.kind === 'words' ? await unitBeside(opened, citation) : undefined
-  if (wanted === '1' && isPure && !beside) return { value, unit: wanted }
-  const fileUnit = beside?.text ?? (isPure ? unitSaid(citation, wanted) : read.unit)
+  const beside = read.kind === 'words' ? await unitBeside(opened, citation) : undefined
+  const extra = beside ? { citation: beside.citation } : {}
+  if (beside?.note) return { value, ...extra, fileUnit: beside.text, note: beside.note }
+  const { units, names } = unitsOnPage(citation)
+  if (!isPure && read.unit) units.push(read.unit)
+  if (beside) units.push(beside.text)
+  const [fileUnit] = units
+  if (fileUnit && units.some((unit) => stepsBetween(unit, fileUnit) !== 0))
+    return {
+      value,
+      ...extra,
+      note: `The units disagree. Check ${[...new Set(units)].map(quoted).join(' and ')} on the page.`,
+    }
+  if (
+    fileUnit &&
+    /^[A-Z]$/u.test(fileUnit) &&
+    /\b(?:model|type|serial|group|class|version|code|id)\b/iu.test(names) &&
+    !beside &&
+    !text?.endsWith(fileUnit)
+  )
+    return { value, note: `Check whether ${quoted(fileUnit)} is part of a name or a unit.` }
+  if (wanted === '1' && !fileUnit) return { value, unit: wanted }
   if (fileUnit === undefined)
     return {
       value,
       note: `No unit was found for this number. Look whether it is in ${quoted(wanted)}.`,
     }
   const steps = stepsBetween(fileUnit, wanted)
-  const more = { fileUnit, ...(beside ? { citation: beside.citation } : {}) }
+  const more = { fileUnit, ...extra }
   if (steps === undefined)
     return {
       value,
@@ -148,7 +184,9 @@ async function numberOf(
           ? `The file gives ${quoted(fileUnit)}, and the job says that this number has no unit.`
           : `The file gives ${quoted(fileUnit)}, and this cannot be converted to ${quoted(wanted)}.`,
     }
-  return { value: moved(value, steps), unit: wanted, ...more }
+  const converted = moved(value, steps)
+  if (outOfRange(converted)) return { value: converted, unit: wanted, ...more, note: rangeNote }
+  return { value: converted, unit: wanted, ...more }
 }
 
 interface Found extends Pick<CiteAnswer, 'found' | 'reason' | 'picture'> {
@@ -313,25 +351,45 @@ async function drafted(opened: Opened, value: CheckedValue): Promise<readonly Dr
   return [{ state: 'no', notes, citations: [] }]
 }
 
-/** The line of another value that belongs to this one: in the same row, or of the same item. */
-function limitFor(line: Draft, lines: readonly Draft[], hasRows: boolean) {
-  if (!hasRows) return lines[0]
-  const [place] = line.citations
-  const beside = lines.filter(
-    ({ citations: [other] }) =>
-      place && other && place.value?.kind !== 'table' && isBeside(place, other),
-  )
-  const [only, ...more] = beside.length
-    ? beside
-    : lines.filter(({ item }) => item !== undefined && item === line.item)
-  return more.length ? undefined : only
+const rangeNote =
+  'The converted number is outside the range of JavaScript numbers. Check the digits or choose another unit.'
+const outOfRange = (value: number | string) =>
+  typeof value === 'string' &&
+  (!Number.isFinite(Number(value)) || (Number(value) === 0 && compareNumbers(value, 0) !== 0))
+
+/** Keep the group and quantity when comparing headings such as "Power (W)" and "Power limit". */
+function sameColumns(line: Draft, limit: Draft) {
+  const column = (one: Draft) => {
+    const names = (one.heading ?? '').split(' > ')
+    const quantity = (names.pop() ?? '')
+      .replace(/[([]([^()[\]]+)[)\]]/gu, (text, unit: string) => (isUnit(unit) ? '' : text))
+      .replace(/\b(?:measured|reading|result|limit|minimum|maximum|min|max)\b/giu, '')
+      .trim()
+    return { group: names.join(' > '), quantity }
+  }
+  const a = column(line),
+    b = column(limit)
+  return a.group === b.group && (!a.quantity || !b.quantity || a.quantity === b.quantity)
 }
 
-const isEach = (value: CheckedValue | undefined) =>
-  value?.asks.some(({ each }) => each !== undefined) ?? false
-
-const isNumber = (line: Draft | undefined, unit: string | undefined) =>
-  line?.value !== undefined && line.unit === unit && Number.isFinite(Number(line.value))
+/**
+ * A limit without `each` is one place that the job names, and counts for all lines. With `each`,
+ * a row can move between tables, and only a unique name in the same group identifies it.
+ */
+function limitFor(line: Draft, lines: readonly Draft[], value: CheckedValue, other: CheckedValue) {
+  const each = (question: CheckedValue, result: Draft) =>
+    question.asks[(result.question ?? 1) - 1]?.each
+  const [only] = lines
+  if (lines.length === 1 && only && !each(other, only)) return only
+  const matches = lines.filter((limit) => {
+    if (each(other, limit) !== each(value, line)) return false
+    if (line.item !== limit.item || (each(other, limit) && !line.item)) return false
+    if (!line.page || !limit.page) return true
+    if (line.row !== limit.row) return false
+    return sameColumns(line, limit)
+  })
+  return matches.length === 1 ? matches[0] : undefined
+}
 
 /** Compare a value with its limits. An uncertain number gives no answer, only a hint for the reader. */
 function compared(
@@ -344,7 +402,9 @@ function compared(
   if ((min ?? max) === undefined || line.value === undefined) return line
   const bounds: Partial<Record<'min' | 'max', number | string>> = {}
   const notes: string[] = []
-  let [isSure, isKnown, isWithin] = [line.state === 'yes', isNumber(line, unit), true]
+  let [isSure, isKnown, isWithin] = [line.state === 'yes', line.unit === unit, true]
+  // The line of an uncertain limit says so itself. Any other doubt has to stand in this line.
+  let isOpen = false
   for (const [side, bound] of [
     ['min', min],
     ['max', max],
@@ -353,33 +413,51 @@ function compared(
     let limit: number | string = bound
     if (typeof bound === 'string') {
       const other = job.values.find(({ name }) => name === bound)
-      const found = limitFor(line, all.get(bound) ?? [], isEach(other))
+      const found = other && limitFor(line, all.get(bound) ?? [], value, other)
       const steps = stepsBetween(other?.unit ?? '1', unit)
       if (
         !found ||
         found.value === undefined ||
-        !isNumber(found, other?.unit) ||
+        found.unit !== other?.unit ||
         steps === undefined
       ) {
-        notes.push(`Not compared, because ${quoted(bound)} has no number for it.`)
+        notes.push(
+          found
+            ? `Check the number and unit of ${quoted(bound)} before comparing.`
+            : `No single limit named ${quoted(bound)} matches this row. Check the row and column names.`,
+        )
         isSure = false
         isKnown = false
+        if (!found || found.state === 'yes') isOpen = true
         continue
       }
       limit = moved(found.value, steps)
+      if (outOfRange(limit)) {
+        notes.push(rangeNote)
+        isSure = false
+        isKnown = false
+        isOpen = true
+      }
       if (found.state !== 'yes') {
         notes.push(`Not compared, because ${quoted(bound)} is not certain.`)
         isSure = false
       }
     }
     bounds[side] = limit
-    const number = Number(line.value)
-    if (side === 'min' ? number < Number(limit) : number > Number(limit)) isWithin = false
+    const order = compareNumbers(line.value, limit)
+    if (order === undefined) {
+      if (line.state === 'yes')
+        notes.push('Check the digits of the reading and limit before comparing.')
+      isKnown = false
+      isSure = false
+      isOpen = true
+    } else if (side === 'min' ? order < 0 : order > 0) isWithin = false
   }
   if (isSure) return { ...line, ...bounds, within: isWithin ? ('yes' as const) : ('no' as const) }
   return {
     ...line,
     ...bounds,
+    state: isOpen && line.state === 'yes' ? ('look' as const) : line.state,
     notes: [
       ...line.notes,
       ...notes,

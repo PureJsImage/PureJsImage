@@ -140,7 +140,9 @@ describe('the type of the values', () => {
     // (1,000,000 / 0.01 + 65,535) steps from 0 are more than the 24 bits of float32.
     ['uint16', 0.01, 1_000_000, 'float64'],
     ['int16', -0.001, 10_000, 'float64'],
-    ['float32', 0.1, 0, 'float32'],
+    // Two neighbours can get the same float32 after the scale, and the smallest one can become 0.
+    ['float32', 0.1, 0, 'float64'],
+    ['float32', -1, 0, 'float32'],
     ['float32', 0.1, 5, 'float64'],
     ['int32', 0.5, 0, 'float64'],
   ] as const)('%s x %f + %f exports as %s', (type, scale, offset, expected) => {

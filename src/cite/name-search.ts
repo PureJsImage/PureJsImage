@@ -1,7 +1,7 @@
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, isValue, sameLine } from './cells.ts'
+import { type Cell, cellOf, isValue, nameIn, sameLine } from './cells.ts'
 import { crossings } from './crossings.ts'
-import { Grid } from './drawn.ts'
+import { type Box, Grid } from './drawn.ts'
 import {
   type Asked,
   type Beside,
@@ -104,9 +104,13 @@ export class Tables {
   }
 
   #read(cells: readonly Cell[], asked: Asked): readonly Read[] {
-    return [...new Set(cells)].slice(0, this.#most()).flatMap((cell) => {
-      const table = this.#tableOf(cell)
-      if (!table) return []
+    return [...new Set(cells)].slice(0, this.#most()).flatMap((one) => {
+      const table = this.#tableOf(one)
+      // A colon with a gap before it belongs to the name of a field.
+      const [first, ...rest] = one.words
+      const isApart = /^[:：]$/u.test(first?.text ?? '')
+      if (!table || (isApart && !rest.length)) return []
+      const cell = isApart ? cellOf(rest) : one
       return [{ cell, table, ...compared(asked, table, this.#beside(cell, table)), empty: false }]
     })
   }
@@ -170,6 +174,34 @@ export class Tables {
     })
   }
 
+  /** A tab can put the colon on either side of the gap in a single field. */
+  #acrossGap(names: readonly Cell[], asked: Asked) {
+    const exact = new Set(names.filter((name) => fitOf(asked.row, [nameIn(name)]).level === 3))
+    if (!exact.size) return []
+    const fields: Cell[] = []
+    for (const { cells } of this.look.lines) {
+      const [name, next, last] = cells
+      if (!name || !next || !exact.has(name) || cells.length > 3) continue
+      if (last ? !/^:$/u.test(next.text) : !/:$/u.test(name.text) && !/^: /u.test(next.text))
+        continue
+      const value = last ?? next
+      // A bare word across a gap can be the next label. Require a single code.
+      const code = value.text.replace(/^: /u, '')
+      if (!/^[\p{L}\d._/-]+$/u.test(code) || !/\d/u.test(code) || !/\p{L}/u.test(code)) continue
+      if (value.x - rightOf(name) > 6 * name.height || !sameLine(name, value)) continue
+      if (
+        this.look.rules.down.some(
+          ({ at, from, to }) =>
+            at > rightOf(name) && at < value.x && from < middleY(name) && to > middleY(name),
+        )
+      )
+        continue
+      fields.push(cellOf(cells.flatMap((cell) => cell.words)))
+      if (fields.length >= this.#most()) return []
+    }
+    return this.#inText(fields, asked).filter(({ table }) => !table.headings.length)
+  }
+
   /** Cells in the row of a name. A drawn cell can be higher than its name. */
   #inRow = (name: Cell) => {
     const box = this.#grid.at(middleX(name), middleY(name))
@@ -212,7 +244,25 @@ export class Tables {
 
   find(asked: Asked): Cells {
     const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
-    const headNames = asked.heading.length ? anchorsOf(this.#cells, asked.heading) : []
+    let heads = this.#cells
+    let more = false
+    if (!asked.row.length && asked.heading.length && this.look.sideways.length) {
+      // A vertical heading belongs to the column inside its two borders.
+      const boxes = new Set<Box>()
+      more = this.look.sideways.length > this.#most()
+      for (const word of this.look.sideways.slice(0, this.#most())) {
+        const box = this.#grid.at(middleX(word), middleY(word))
+        if (box) boxes.add(box)
+      }
+      heads = [
+        ...heads,
+        ...[...boxes].flatMap((box) => {
+          const cell = this.#grid.cell(box)
+          return cell ? [{ ...cell, x: box.left, width: box.right - box.left }] : []
+        }),
+      ]
+    }
+    const headNames = asked.heading.length ? anchorsOf(heads, asked.heading) : []
     const whole = [
       ...rowNames.flat().filter((cell) => fitIn(asked.row, cell).level > 1),
       ...headNames.flat().filter((cell) => fitIn(asked.heading, cell).level > 1),
@@ -220,7 +270,6 @@ export class Tables {
     const isUnder = (cell: Cell) =>
       headNames.flat().some((name) => shared(spanOf(name), spanOf(cell)) > 0)
     const reads: Read[] = []
-    let more = false
     let both: readonly Read[] = []
     // Names that fit as a whole come first. Most pages have a word such as "1" in many rows.
     for (const names of asked.row.length ? rowNames : headNames) {
@@ -232,7 +281,31 @@ export class Tables {
         const under = new Set(cells.filter(isUnder))
         cells = [...under, ...cells.filter((cell) => !under.has(cell))]
       }
-      reads.push(...this.#read(cells, asked))
+      const candidates = this.#read(cells, asked)
+      reads.push(...candidates)
+      if (!asked.row.length) {
+        // A replacement can stand beside the old number inside the same drawn cell.
+        const extra = new Set<Cell>()
+        for (const { cell, heading } of candidates) {
+          if (!cell.value || !isFit(heading)) continue
+          const box = this.#grid.at(middleX(cell), middleY(cell))
+          if (!box || (this.#grid.cell(box)?.words.length ?? 0) <= cell.words.length) continue
+          for (const line of this.#grid.lines(box))
+            for (const other of line.cells)
+              if (other.value && other.x !== cell.x && sameLine(cell, other)) extra.add(other)
+        }
+        if (extra.size) reads.push(...this.#read([...extra], asked))
+      }
+      if (asked.row.length && !asked.heading.length) {
+        const fields = this.#acrossGap(names, asked)
+        if (fields.length) {
+          reads.push(...fields)
+          // The same label can also stand in one piece with its value.
+          for (const group of rowNames) {
+            if (group !== names) reads.push(...this.#inText(group, asked))
+          }
+        }
+      }
       const fits = reads.filter(
         (read) =>
           isFit(read.row) &&

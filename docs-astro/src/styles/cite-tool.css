@@ -47,6 +47,23 @@
   align-items: center;
   gap: 8px 12px;
 }
+.cite .fields > div {
+  display: contents;
+}
+.cite fieldset {
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app.cite fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cite fieldset input {
+  margin: 0;
+}
 .cite #progress .line {
   gap: 10px;
 }

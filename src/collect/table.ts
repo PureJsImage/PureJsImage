@@ -3,7 +3,9 @@ import type { Line } from './types.ts'
 
 /** Where the files of a line are, in the folder of the result. */
 export interface Saved {
-  readonly citation?: string
+  readonly citation: string
+  readonly citationSha256: string
+  readonly pictureSha256?: string
   readonly picture?: string
 }
 
@@ -26,6 +28,9 @@ const columns = [
   'notes',
   'citation',
   'picture',
+  'source sha256',
+  'citation sha256',
+  'picture sha256',
 ] as const
 
 /** A number with a sign, which can have a unit without digits behind it, such as "-3.5 dBm". */
@@ -42,7 +47,10 @@ const csvLines = (rows: readonly (readonly (number | string | undefined)[])[]) =
 
 export const tableHead = csvLines([columns])
 
-export const tableLines = (lines: readonly (Line & { readonly saved?: Saved })[]) =>
+export const tableLines = (
+  lines: readonly (Line & { readonly saved?: Saved })[],
+  source?: string,
+) =>
   csvLines(
     lines.map((line) => [
       line.file,
@@ -63,6 +71,9 @@ export const tableLines = (lines: readonly (Line & { readonly saved?: Saved })[]
       line.notes.join(' '),
       line.saved?.citation,
       line.saved?.picture,
+      source,
+      line.saved?.citationSha256,
+      line.saved?.pictureSha256,
     ]),
   )
 

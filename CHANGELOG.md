@@ -30,8 +30,13 @@ All notable changes to PureJsImage are documented in this file.
 - `purejsimage evidence FOLDER --job JOB.json --output RESULT` asks many files the same questions and writes one table. Each value
   has its page, a small picture and a citation that opens again, and `report.html` shows them next to each other. A value is
   compared with its limit when both are certain. Missing, doubtful and failed ones keep their line. A stopped run goes on when it is
-  started again, and `--check` opens all citations again. In code it is `collectFolder` from `purejsimage/collect`, and `collect`
+  started again. `--check` checks each picture and citation against the table and opens the citations again.
+  In code it is `collectFolder` from `purejsimage/collect`, and `collect`
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
+- The website has a guide for [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports/),
+  with eight sample reports to try, and one for [values in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf/).
+- [Check a citation](https://purejsimage.com/cite/) also answers which value stands in a row under a heading. When it is not sure, it
+  lists the places with their values.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
@@ -85,6 +90,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
+  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon.
 - The command line explains how to fix repeated flags and trailing commas in JSON files.
   `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
 - `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.

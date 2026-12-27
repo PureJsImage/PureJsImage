@@ -6,7 +6,8 @@ import type { Job, JobValue } from '../src/collect/types.ts'
 import { moved, stepsBetween } from '../src/collect/units.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { browserInput } from '../src/view/browser-input.ts'
-import { drawn, line, sheet, sheets, type Written } from './helpers/cite.ts'
+import { asianSheet, drawn, line, sheet, sheets, type Written } from './helpers/cite.ts'
+import { npyFile, npyPlane } from './helpers/engine-job.ts'
 
 const page = (rows: readonly (readonly string[])[], more: readonly Written[] = [], mark = '') => {
   const table = drawn([72, 172, 272, 372, 472], 700, rows)
@@ -510,4 +511,198 @@ describe('each row', () => {
     const near = { power: { ...values.power, near: '115 V' } }
     expect(short(await ask(file, near), 'value', 'state')).toEqual([[2.5, 'yes']])
   })
+})
+
+it('matches limits by name when two tables put their rows in different orders', async () => {
+  const first = drawn([40, 110, 180], 700, [
+    ['Fan', 'Power (W)'],
+    ['Alpha', '45'],
+    ['Beta', '26'],
+  ])
+  const second = drawn([300, 380, 460], 700, [
+    ['Fan', 'Limit (W)'],
+    ['Beta', '20'],
+    ['Alpha', '30'],
+  ])
+  const values = {
+    power: { each: 'Fan', heading: 'Power', unit: 'W', max: 'cap' },
+    cap: { each: 'Fan', heading: 'Limit', unit: 'W' },
+  }
+  const { lines } = await ask(
+    sheet([...first.words, ...second.words], `${first.lines} ${second.lines}`),
+    values,
+  )
+  expect(lines.slice(0, 2)).toMatchObject([
+    { item: 'Alpha', max: 30 },
+    { item: 'Beta', max: 20 },
+  ])
+  const twice = await ask(sheets([first, second, second]), values)
+  expect(twice.lines[0]?.state).toBe('look')
+  expect(twice.lines[0]?.within).toBeUndefined()
+})
+
+it('compares every row with one limit that the job names by its own place', async () => {
+  const fans = drawn([40, 110, 180], 700, [
+    ['Fan', 'Power (W)'],
+    ['Alpha', '45'],
+    ['Beta', '26'],
+  ])
+  const limit = drawn([300, 420, 500], 700, [
+    ['Limits', 'Value (W)'],
+    ['Highest power', '30'],
+    ['Lowest power', '3'],
+  ])
+  const { lines } = await ask(
+    sheet([...fans.words, ...limit.words], `${fans.lines} ${limit.lines}`),
+    {
+      power: { each: 'Fan', heading: 'Power', unit: 'W', max: 'cap' },
+      cap: { row: 'Highest power', heading: 'Value', unit: 'W' },
+    },
+  )
+  const [alpha, beta] = lines
+  expect([alpha?.max, beta?.max]).toEqual([30, 30])
+  expect(alpha?.notes.join(' ')).toContain('outside its limit')
+  expect(beta?.notes.join(' ')).not.toContain('outside its limit')
+})
+
+it('compares exact integer samples and extrema above 2^53', async () => {
+  const data = npyFile(3, new BigInt64Array([9007199254740993n, 9007199254740992n, 0n]))
+  const sample = { ...npyPlane, unit: '1' }
+  const { lines } = await ask(data, {
+    p: { ...sample, point: { x: 0, y: 0 }, max: 'cap' },
+    cap: { ...sample, point: { x: 1, y: 0 } },
+    top: { ...sample, measure: 'maximum', max: 'cap' },
+  })
+  expect(lines.map((l) => l.within)).toEqual(['no', undefined, 'no'])
+})
+
+it.each([
+  ['1e300 TW', '1e312'],
+  ['1e-320 pW', '1e-332'],
+])('keeps %s as decimal text when watts are out of range', async (text, exact) => {
+  const { lines } = await ask(
+    page([
+      ['Fan', 'Power', 'Limit'],
+      ['Alpha', text, '0 W'],
+      ['Beta', '0.1 mW', '0.0001 W'],
+    ]),
+    {
+      p: { each: 'Fan', heading: 'Power', unit: 'W', max: 'cap' },
+      cap: { each: 'Fan', heading: 'Limit', unit: 'W' },
+    },
+  )
+  expect(lines[0]).toMatchObject({ state: 'look', value: exact })
+  expect(lines[0]?.within).toBeUndefined()
+  expect(lines[1]).toMatchObject({ value: 0.0001, within: 'yes' })
+})
+
+describe('the words that support a reading', () => {
+  const read = async (heading: string, unit: string, stroke = '', title = '', cell = '') => {
+    const file = page(
+      [
+        ['Fan', heading, 'Unit', 'Limit'],
+        ['Alpha', '45', cell, '30'],
+        ['Beta', '16', cell, '20'],
+      ],
+      title ? [[title, 72, 712]] : [],
+      stroke,
+    )
+    return (await ask(file, { p: { each: 'Fan', heading, unit, max: 30 } })).lines[0]
+  }
+  it('checks the unit column even when the heading has a unit', async () => {
+    const row = await read('Power (mW)', 'W', '', '', 'W')
+    expect(row?.notes.join(' ')).toMatch(/units disagree/u)
+    expect(row?.within).toBeUndefined()
+  })
+  it('checks a slash that leaves through the top and bottom of a value', async () => {
+    expect(
+      (await read('Power (W)', 'W', `1.5 w ${line(177, 661, 190, 678)}`))?.notes.join(' '),
+    ).toContain('crossed out')
+  })
+  it.each([
+    ['row', 74, 669, 108],
+    ['heading', 175, 689, 226],
+  ] as const)('checks a crossed out %s', async (_, x, y, end) => {
+    expect((await read('Power (W)', 'W', line(x, y, end, y)))?.notes.join(' ')).toContain(
+      'crossed out',
+    )
+  })
+  it('keeps the warning and citation of a crossed out unit', async () => {
+    const row = await read('Power', 'W', line(275, 669, 295, 669), '', 'mW')
+    expect(row?.notes.join(' ')).toContain('crossed out')
+    expect(row?.citations).toHaveLength(2)
+    expect(row?.within).toBeUndefined()
+  })
+  it('does not treat a model letter as a current', async () => {
+    expect(
+      (await read('Model (A)', 'A', '', 'Table 1. Serial numbers by model'))?.notes.join(' '),
+    ).toContain('part of a name')
+  })
+  it('checks the title before accepting a plain number', async () => {
+    expect((await read('Power', '1', '', 'Table 1. Power in W'))?.notes.join(' ')).toContain(
+      'no unit',
+    )
+  })
+  it('checks the unit of a temperature difference', async () => {
+    const table = drawn([72, 172, 272], 700, [
+      ['Fan', 'Rise (Ｄ°C)'],
+      ['Alpha', '45'],
+      ['Beta', '16'],
+    ])
+    const file = asianSheet(table.words, table.lines)
+    const bytes = Buffer.from(file)
+    // Map the fullwidth D in the test font to Greek delta.
+    bytes.write('0394', bytes.indexOf('ff24'))
+    const { lines } = await ask(bytes, { p: { each: 'Fan', heading: 'Rise', unit: '1', max: 30 } })
+    expect(lines[0]?.notes.join(' ')).toContain('Δ°C')
+    expect(lines[0]?.within).toBeUndefined()
+  })
+  it('reads rows under vertical headings', async () => {
+    const table = drawn([72, 172, 272, 372], 700, [
+      ['Alpha', '45', '30'],
+      ['Beta', '16', '20'],
+      ['Gamma', '12', '15'],
+    ])
+    const headings = ['Fan', 'Power (W)', 'Limit (W)'].map((text, i) => {
+      const x = 72 + i * 100
+      return `${line(x, 700, x, 780)} BT /F 10 Tf 0 1 -1 0 ${x + 50} 706 Tm (${text}) Tj ET`
+    })
+    const file = sheet(table.words, [table.lines, ...headings, line(372, 700, 372, 780)].join(' '))
+    const { lines } = await ask(file, {
+      p: { each: 'Fan', heading: 'Power (W)', unit: 'W', max: 30 },
+    })
+    expect(lines.map((l) => l.value)).toEqual([45, 16, 12])
+  })
+})
+
+it('does not compare different named columns of one row', async () => {
+  const { lines } = await ask(
+    page([
+      ['Fan', 'East (W)', 'West (W)', 'Note'],
+      ['Alpha', '45', '30', 'ok'],
+      ['Beta', '16', '20', 'ok'],
+    ]),
+    {
+      power: { each: 'Fan', heading: 'East', unit: 'W', max: 'cap' },
+      cap: { each: 'Fan', heading: 'West', unit: 'W' },
+    },
+  )
+  expect(lines[0]?.within).toBeUndefined()
+  expect(lines[0]?.notes.join(' ')).toContain('row and column names')
+})
+
+it('does not choose between two values in a drawn cell', async () => {
+  const file = page(
+    [
+      ['Fan', 'Power (W)', 'Limit (W)', 'Site'],
+      ['Alpha', '45', '30', 'West'],
+      ['Beta', '16', '20', 'East'],
+    ],
+    [['27', 240, 666]],
+  )
+  const { lines } = await ask(file, {
+    power: { each: 'Fan', heading: 'Power', unit: 'W', max: 30 },
+  })
+  expect(lines[0]?.within).toBeUndefined()
+  expect(lines[0]?.notes.join(' ')).toContain('Several values')
 })

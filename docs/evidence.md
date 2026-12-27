@@ -12,7 +12,7 @@ npx purejsimage evidence result/ --check
 1. The first command writes `result/table.csv` and `result/report.html`. Each value has its page, a small picture and a
    [citation](cite.md), a JSON file that opens the place again.
 2. Open `report.html` in a browser. The lines that need a person come first.
-3. The second command opens all citations again. It lists only those that are not the same any more.
+3. The second command checks the table, source files, citations and pictures. It lists what changed.
 
 This needs a version after 0.31.0. The name of the command can still change.
 
@@ -69,6 +69,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
   table, the group above it is added: `Fan B, 30 cm > High`.
 - Each question in `ask` can have its own `each`, when laboratories name the first column in different ways. An `each` beside
   `ask` is for all questions without one.
+- For a limit in another table, use the same row names and the same heading over those names. The rows can be in a different order.
 - Several tables with the same heading: add `near` with words of the title.
 - A wrong job fails before a file is read. The message names the field and says what to write there.
 
@@ -84,7 +85,9 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 - Nothing is left out. A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
-- `text` and `unit in file` keep what the file says. A unit that is missing or another one gives `look`, and no comparison.
+- `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
+- A large whole number can be text. Comparisons keep its digits. If a conversion would give zero or infinity for a nonzero
+  number, the table keeps the digits and gives `look`.
 - `citation` and `picture` are paths in the result folder. `npx purejsimage cite CITATION.json FILE` opens one place.
 - A text that a spreadsheet would run as a formula starts with `'`.
 - Exit code 2: something needs a person. Exit code 1: a value is missing, or an error. A value outside its limit
@@ -94,7 +97,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 `yes` can still be wrong. Look at some of the pictures before you use the table.
 
-- A faint pen line through a number can be missed. A line that is easy to see makes the answer `unclear`.
+- A pen line can be missed. Check the row name, heading, value, unit and limit in the pictures.
 - A table that goes on on the next page without its headings: the rows there are not read. A line says how many.
 - A limit in a footnote or for a class of rows cannot be asked for each row.
 
@@ -116,7 +119,8 @@ job on a few of your files first, and add the names that they use to `ask`.
   busy computer, and the slowest file took 2 minutes. In code, a run can use more, because the command makes Node.js free memory earlier.
 - A file may take 300 seconds. Change it with `--max-seconds`. Its open questions then are `failed`, and the run goes on.
 - `RESULT --check` finds the files by the path in `job.json`. When they have moved, give the folder too:
-  `evidence result reports --check`. It also names files that are gone, changed or new.
+  `evidence result reports --check`. The table keeps SHA-256 hashes of the source, citation and picture for each line.
+  If evidence changed or an older result has no hashes, run the job in a new folder.
 - Only this computer reads the files. The report loads nothing from a network.
 
 ## In code

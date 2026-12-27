@@ -1,0 +1,74 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "lamp-104.pdf",
+    "bytes": 13454,
+    "sha256": "ad234276a28f7f2962c6863088d9ac651fb91232a5216eb889cd6565479fdb4e"
+  },
+  "picture": {
+    "page": 1
+  },
+  "size": {
+    "width": 924,
+    "height": 1309
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 476,
+      "y": 564,
+      "width": 59,
+      "height": 29,
+      "text": "51 °C",
+      "pixels": {
+        "sha256": "8c49a2cdcdb9cd67f1c78696cf753bf48a8127cb17d30e295b0dc81d21dfbed2",
+        "fingerprint": "9be4d49bad407817"
+      }
+    },
+    {
+      "role": "label",
+      "x": 114,
+      "y": 564,
+      "width": 300,
+      "height": 29,
+      "text": "Surface temperature after 2 h",
+      "pixels": {
+        "sha256": "7ccaf3fee0bf8a0108f2bbe74570ba36504bc183672f1f94169d5597913f49fe",
+        "fingerprint": "a3dcd4233b4ac5d0"
+      }
+    },
+    {
+      "role": "row",
+      "x": 114,
+      "y": 564,
+      "width": 421,
+      "height": 29,
+      "text": "Surface temperature after 2 h 51 °C",
+      "pixels": {
+        "sha256": "44d1ec2614ec7fe4af4a8269d3d36feed1c72c31e4faece9bd6c4bfbe8eb8505",
+        "fingerprint": "b4cbcb32ba14c1c4"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 476,
+      "y": 396,
+      "width": 161,
+      "height": 28,
+      "text": "Measured value",
+      "pixels": {
+        "sha256": "4b2a3e5a33681365d492c8e39955913ba38ad29fdfc244c07eb3771a876a4b9e",
+        "fingerprint": "9281fd7b857e8184"
+      }
+    }
+  ],
+  "row": "Surface temperature after 2 h",
+  "heading": "Measured value",
+  "value": {
+    "kind": "words",
+    "value": 51,
+    "unit": "°C"
+  },
+  "notes": [],
+  "madeBy": "purejsimage 0.31.0"
+}

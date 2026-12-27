@@ -277,6 +277,8 @@ test('new guides and posts keep code and tables inside small screens', async ({ 
     '/guides/text-watermark/',
     '/guides/image-endpoints/',
     '/guides/react-image-upload/',
+    '/guides/one-table-from-many-reports/',
+    '/guides/read-scanned-pdf/',
     ...integrationGuides.map(([, path]) => path),
     '/exif-orientation-test/',
   ]) {
