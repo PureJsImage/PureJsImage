@@ -1,0 +1,21 @@
+src/cite/image.ts
+  s_29478b9e1fdf01::t_4887034b55e85d 79-81,91,97-101
+tests/cite-values.test.ts
+  s_29478b9e1fdf01::t_ab209c284a4f11 566-574
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52cfcf75f875c061deabbb9238c0abc8b9570c0d",
+  "prompts": {},
+  "sessions": {
+    "s_29478b9e1fdf01": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b744-6f40-7c71-bb83-804cd89d7f37",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
