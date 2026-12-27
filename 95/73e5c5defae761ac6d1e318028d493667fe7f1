@@ -1,0 +1,65 @@
+src/analysis/measurements/places.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 269
+src/inspect/envi-header.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 4,34-35
+src/scientific/spectral-window-plan.ts
+  s_ec681ad54a0593::t_0394b654491a5a 145
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 15,18,266,268
+tests/measurement-envi.test.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 155-159,161-183,185-195,199-203
+  s_ec681ad54a0593::t_6511b12bf0a189 160,184
+tests/scientific-region-spectrum.test.ts
+  s_ec681ad54a0593::t_0394b654491a5a 98
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 12-14
+src/scientific/envi-unit.ts
+  s_ec681ad54a0593::t_3471d404eac515 1-10
+tests/ratio-places.test.ts
+  s_ec681ad54a0593::t_6511b12bf0a189 10,139,158-161
+src/scientific/spectral-notes.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 1,5-18,20,22,24-26,29-41
+  s_ec681ad54a0593::t_3471d404eac515 2-4,19,21,23,27-28,42-43
+src/analysis/measurements/request.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 3,146,153
+src/inspect/discover.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 110
+src/analysis/measurements/cost-preview.ts
+  s_ec681ad54a0593::t_0394b654491a5a 21
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 149
+browser-tests/scientific-spectral-windows.pw.ts
+  s_ec681ad54a0593::t_0394b654491a5a 562
+src/inspect/inspect.ts
+  s_ec681ad54a0593::t_0394b654491a5a 245
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 4,242,281,292,317-324
+src/analysis/measurements/replay.ts
+  s_ec681ad54a0593::t_0394b654491a5a 125
+tests/envi.test.ts
+  s_ec681ad54a0593::t_0394b654491a5a 872,878,884
+src/cite/ratio.ts
+  s_ec681ad54a0593::t_6511b12bf0a189 109,155
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 9,159-160
+src/scientific/formats/envi.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 17,380-382
+src/analysis/measurements/inspect.ts
+  s_ec681ad54a0593::t_0394b654491a5a 118,120,182,184,191
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 6,162-163,183,188-190
+src/analysis/measurements/spectral.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 7,215,217-218
+src/cite/measurement.ts
+  s_ec681ad54a0593::t_a0aec0dcaf8fc5 15,56-60,70-76,137,161-162,197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9573e5c5defae761ac6d1e318028d493667fe7f1",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
