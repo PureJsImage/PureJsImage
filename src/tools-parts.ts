@@ -78,12 +78,14 @@ import { invalidInput } from './errors.ts'
 import * as executor from './executor.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
 import * as drawnPage from './inspect/drawn-page.ts'
+import * as inspectFailure from './inspect/failure.ts'
 import * as inspect from './inspect/inspect.ts'
 import * as projection from './inspect/projection.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cfProjection from './netcdf/cf-projection.ts'
 import * as flirProbe from './scientific/formats/flir-probe.ts'
 import * as palettes from './scientific/palettes.ts'
+import * as spectralNotes from './scientific/spectral-notes.ts'
 import * as httpRange from './sources/http-range.ts'
 import * as answers from './view/answers.ts'
 import * as openFile from './view/open-file.ts'
@@ -141,6 +143,8 @@ export const parts: readonly object[] = [
   photo,
   executor,
   describeDataset,
+  inspectFailure,
+  spectralNotes,
   inspect,
   projection,
   jpegxlWorker,

@@ -40,6 +40,7 @@ import * as storedPicture from '../convert/stored-picture.ts'
 import * as executor from '../executor.ts'
 import * as inspectDescribeDataset from '../inspect/describe-dataset.ts'
 import * as drawnPage from '../inspect/drawn-page.ts'
+import * as inspectFailure from '../inspect/failure.ts'
 import * as inspectInspect from '../inspect/inspect.ts'
 import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
@@ -48,6 +49,7 @@ import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as cfProjection from '../netcdf/cf-projection.ts'
 import * as flirProbe from '../scientific/formats/flir-probe.ts'
 import * as scientificPalettes from '../scientific/palettes.ts'
+import * as spectralNotes from '../scientific/spectral-notes.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 import * as writersCog from '../writers/cog.ts'
 import * as writersEntries from '../writers/entries.ts'
@@ -100,6 +102,8 @@ export const convertParts: readonly object[] = [
   convertSize,
   executor,
   inspectDescribeDataset,
+  inspectFailure,
+  spectralNotes,
   inspectInspect,
   inspectPlanes,
   inspectProjection,
