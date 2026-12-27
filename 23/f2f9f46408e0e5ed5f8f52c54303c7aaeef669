@@ -1,0 +1,37 @@
+examples/scans/tesseract.ts
+  s_d4ca00bc3d30aa::t_64b70717ea3186 1-39
+examples/scans/vision-model.ts
+  s_d4ca00bc3d30aa::t_c1f0c2e826ca7c 1-91
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_f028a0a39c8412 157-158,162-163
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_f55a7583e29b0f 244-245
+src/cli/tesseract.ts
+  s_d4ca00bc3d30aa::t_73e87968bef798 11-12,42,57,59-65
+src/pdf-pages/gray-png.ts
+  s_d4ca00bc3d30aa::t_34b28947d31e51 1-65
+src/pdf-pages/picture-words.ts
+  s_d4ca00bc3d30aa::t_44d66f4464a2d2 5,16-17,128-129
+tests/picture-words.test.ts
+  s_d4ca00bc3d30aa::t_61305ff7aa0f61 90-109,303,328,331
+tests/scan-examples.test.ts
+  s_d4ca00bc3d30aa::t_4b1a1200350b78 1-121
+tsconfig.json
+  s_d4ca00bc3d30aa::t_411f60b4d741fb 268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "23f2f9f46408e0e5ed5f8f52c54303c7aaeef669",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
