@@ -1,0 +1,79 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_4c49584087be61 86-88
+README.md
+  s_d4ca00bc3d30aa::t_4aba95a5b4cc51 85,97,100,123
+docs/blocks.md
+  s_d4ca00bc3d30aa::t_d555120d7bf61d 3-4,26-27,31-33,38-40,47,49-51,53-57,94,151-152,168,200,210-211,228-229
+docs/cite.md
+  s_d4ca00bc3d30aa::t_703f7cd7923661 10-12,15
+docs/compare.md
+  s_d4ca00bc3d30aa::t_d4a2f2f3467a4e 43,60
+docs/convert.md
+  s_d4ca00bc3d30aa::t_e16be891acb1aa 3,18-19,38,133,159,162,195
+docs/index.md
+  s_d4ca00bc3d30aa::t_37a1c6ebf10448 75
+docs/inspect.md
+  s_d4ca00bc3d30aa::t_5000afc8f01bf5 3-4,28,71-72,106,200,214,231
+docs/isolates.md
+  s_d4ca00bc3d30aa::t_92882d9b069fe8 46,76-77,110-116,118-119,140-156
+docs/pdf.md
+  s_d4ca00bc3d30aa::t_4c3c4f108436bc 35,275
+docs/scans.md
+  s_d4ca00bc3d30aa::t_283881dc7acaec 5,14,17-19,21,26,55,218
+docs/view.md
+  s_d4ca00bc3d30aa::t_dd5e8c44afda2c 3-4,8-9,15-16,19,23,26,103,119
+npm/AGENTS.md
+  s_d4ca00bc3d30aa::t_d8b69372271f3c 5,17-18,41,49
+scripts/render-docs-index.ts
+  s_d4ca00bc3d30aa::t_1d79f7cad566ca 141
+src/analysis/measurements/command.ts
+  s_d4ca00bc3d30aa::t_9f4bd69be78442 2,96,110-111,147-148
+src/analysis/measurements/directory.ts
+  s_d4ca00bc3d30aa::t_1680d2d63f5dc1 60-65,73-78,83-85,91-92
+src/blocks/session.ts
+  s_d4ca00bc3d30aa::t_df3ef47b7b5b55 60,265-273
+src/cli/arguments.ts
+  s_d4ca00bc3d30aa::t_0474f286259bc2 178
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_6dbeb312518472 82-83,86,89,107
+src/convert/photo.ts
+  s_d4ca00bc3d30aa::t_1f3ad9b96436b5 313
+src/inspect/flags.ts
+  s_d4ca00bc3d30aa::t_4c3ede4b274cab 77
+src/programs/types.ts
+  s_d4ca00bc3d30aa::t_10f4782dae4bbe 84
+tests/command.test.ts
+  s_d4ca00bc3d30aa::t_b80270128bc3f8 259-262,279-314,322
+tests/jpeg-damage.test.ts
+  s_7fd8271fd00e35::t_88608a26d6e4a0 223-227
+tests/measurement-cli.test.ts
+  s_d4ca00bc3d30aa::t_c486504a5fde2d 12-13,259-262,266,272,345-350
+tests/measurement-directory.test.ts
+  s_d4ca00bc3d30aa::t_562627e1f7189e 5,23-39
+tests/scientific-dicom-shortened.test.ts
+  s_7fd8271fd00e35::t_6e16d531c3a69e 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "033305acde133371b53c2007d7408bd8e2ca4227",
+  "prompts": {},
+  "sessions": {
+    "s_7fd8271fd00e35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b65c-e091-78a3-b04f-d64bc29da6a4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
