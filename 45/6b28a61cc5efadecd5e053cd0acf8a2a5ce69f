@@ -1,0 +1,19 @@
+tests/pdf-stripes.test.ts
+  s_226d90a74b09bc::t_f291221359eeda 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "456b28a61cc5efadecd5e053cd0acf8a2a5ce69f",
+  "prompts": {},
+  "sessions": {
+    "s_226d90a74b09bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b6c2-2761-72a3-91d0-b3c73b91de14",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
