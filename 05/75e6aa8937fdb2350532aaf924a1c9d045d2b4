@@ -1,0 +1,19 @@
+tests/read-tables.test.ts
+  s_f946e3f7c1891a::t_f62aa2a01b3802 86-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0575e6aa8937fdb2350532aaf924a1c9d045d2b4",
+  "prompts": {},
+  "sessions": {
+    "s_f946e3f7c1891a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-ae29f8ad6000b5f23",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
