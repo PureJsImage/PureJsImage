@@ -1,0 +1,68 @@
+src/pdf-pages/paint-order.ts
+  s_05fc1e5550b011::t_90c3e1350dc785 10-12
+src/pdf-pages/text-rules.ts
+  s_05fc1e5550b011::t_9607d19ee8fa9b 30
+  s_05fc1e5550b011::t_f6b6539ee22e08 31-37
+tests/text-many.test.ts
+  s_05fc1e5550b011::t_39f3c729447d7e 157-161,167
+  s_05fc1e5550b011::t_cb9d71f25b7d20 212
+  s_05fc1e5550b011::t_1e5d0e49ece888 209-211,213-215
+  s_05fc1e5550b011::t_face5c81a84b50 174,181,186-188,191-196
+  s_05fc1e5550b011::t_b099b4331062ab 9,189-190
+  s_05fc1e5550b011::t_161f06f8f3d345 197
+  s_05fc1e5550b011::t_d6c397abad5392 198-208
+  s_05fc1e5550b011::t_f6b6539ee22e08 154-156,162-166
+  s_05fc1e5550b011::t_aedc247506d696 169-173,175-180,182-185
+  s_05fc1e5550b011::t_9592957dea2024 168,216-217
+browser-tests/pdf-text.pw.ts
+  s_05fc1e5550b011::t_f6b6539ee22e08 134-144
+  s_05fc1e5550b011::t_39f3c729447d7e 128-133,145-146
+src/pdf-pages/read-many.ts
+  s_05fc1e5550b011::t_face5c81a84b50 109-114
+  s_05fc1e5550b011::t_90c3e1350dc785 14
+  s_05fc1e5550b011::t_9d33a6700f2261 79,115-116
+src/pdf-pages/doubts.ts
+  s_05fc1e5550b011::t_1e5d0e49ece888 139,147,149,155-158,160-161
+  s_05fc1e5550b011::t_2ad57042677a73 166
+  s_05fc1e5550b011::t_b099b4331062ab 110,148
+  s_05fc1e5550b011::t_bcef1c6e68623b 150-151,163-165
+  s_05fc1e5550b011::t_f6b6539ee22e08 167-168
+  s_05fc1e5550b011::t_a071a62ad458bc 141,169-170
+  s_05fc1e5550b011::t_90c3e1350dc785 6
+  s_05fc1e5550b011::t_d5578101a2f6ac 18,28-29,56-75,77,115,124-126,174-180
+src/pdf-pages/scan.ts
+  s_05fc1e5550b011::t_90c3e1350dc785 59-60
+src/cite/visibility.ts
+  s_05fc1e5550b011::t_f6b6539ee22e08 116-121
+  s_05fc1e5550b011::t_1e5d0e49ece888 208
+  s_05fc1e5550b011::t_d6c397abad5392 108-112,126-131,151,205,209-212
+  s_05fc1e5550b011::t_03bba7a193c18e 83
+  s_05fc1e5550b011::t_90c3e1350dc785 15,72,178,190-191
+  s_05fc1e5550b011::t_2e9d741aaad09c 113-114,124-125,132,181,206-207,229
+  s_05fc1e5550b011::t_a071a62ad458bc 115,122-123,133-135,142-143
+src/pdf-pages/words.ts
+  s_05fc1e5550b011::t_90c3e1350dc785 4,14,439,543
+src/pdf-pages/program.ts
+  s_05fc1e5550b011::t_9607d19ee8fa9b 689-690
+  s_05fc1e5550b011::t_90c3e1350dc785 88,243,521,534
+src/pdf-pages/text.ts
+  s_05fc1e5550b011::t_90c3e1350dc785 8,167,304
+  s_05fc1e5550b011::t_f6b6539ee22e08 57-58,130,402-409
+  s_05fc1e5550b011::t_9607d19ee8fa9b 332-336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d9d7ae4bfc3dde6c7b47d0c67642451e0390b46",
+  "prompts": {},
+  "sessions": {
+    "s_05fc1e5550b011": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7bd-bc59-78b1-bc9d-f3acbd5f0d7f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
