@@ -75,7 +75,7 @@ const usage = {
       'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--tolerant-decoding partial] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
       'cite FILE|URL --point X,Y | --measure mean|minimum|maximum [--region X,Y,W,H] [--dataset N] [--at AXIS=N] [--component N]',
       'cite FILE|URL --measure REQUEST.json [--point X,Y] | --measure PROGRAM.json [--object LABEL --column NAME]',
-      'cite CITATION.json FILE|URL, with the options above for the picture, words, fonts, limits and damaged photos',
+      'cite CITATION.json FILE|URL, with the options above that do not say where to look',
     ],
     examples: [
       "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
