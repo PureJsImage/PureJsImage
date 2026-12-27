@@ -1,6 +1,7 @@
 import { type Line, type Phrase, type Token, textOf, type Word } from './lines.ts'
 import { nearOf } from './near.ts'
-import { besides, headingOf, type Row, rowsOf } from './table.ts'
+import type { Box } from './places.ts'
+import { besides, headingOf, isName, type Row, rowsOf } from './table.ts'
 
 /** The same words of a table in both files. */
 interface Moved {
@@ -48,6 +49,9 @@ function pageOf(lines: readonly Line[], tokens: readonly Token[]): Page {
 /** A longer cell is running text, which other words around it push to the side. */
 const mostWords = 5
 const mostRows = 60
+
+const samePlace = ([x, y, , h]: Box, [u, v, , k]: Box) =>
+  Math.abs(x - u) < h / 2 && Math.min(y + h, v + k) > Math.max(y, v)
 
 const isValue = ({ words }: Phrase) =>
   words.length === 1 || words.some(({ text }) => /\d/u.test(text))
@@ -133,14 +137,11 @@ function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>):
   /** The name at the start of the row stands in another row of the other file. */
   const otherName = ({ row, cell }: Place, there: Place, from: Page, to: Page) => {
     const [label] = row.cells
-    if (!label || label === cell || label.words.length > mostWords) return false
+    if (!label || label === cell || label.words.length > mostWords || !isName(label)) return false
     const partner = partnerOf(label, from, to)
     return !!partner && partner.row !== there.row
   }
   const isMoved = (here: Place, there: Place) => {
-    const [[x, y, , h], [u, v, , k]] = [here.cell.box, there.cell.box]
-    // On its old place, a value only seems to be in another row or below another heading.
-    if (Math.abs(x - u) < h / 2 && Math.min(y + h, v + k) > Math.max(y, v)) return false
     // Without a heading, two columns of running text look like a table too.
     const sure =
       isValue(here.cell) ||
@@ -148,7 +149,7 @@ function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>):
     if (!sure) return false
     if (otherName(here, there, after, before) && otherName(there, here, before, after)) return true
     const beside = here.row.cells.some(
-      (one) => one !== here.cell && partnerOf(one, after, before)?.row === there.row,
+      (one) => one !== here.cell && isName(one) && partnerOf(one, after, before)?.row === there.row,
     )
     if (!beside) return false
     const [head, was] = [above(here, after, before), above(there, before, after)]
@@ -164,6 +165,8 @@ function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>):
     for (const cell of row.cells) {
       const there = partnerOf(cell, after, before)
       if (!there || row.cells.length < 2 || there.row.cells.length < 2) continue
+      // On its old place, a value only seems to be in another row or below another heading.
+      if (samePlace(cell.box, there.cell.box)) continue
       if (cell.words.length <= mostWords)
         pairs.push({ here: { row, at, cell }, there, text: textOf(cell.words) })
     }

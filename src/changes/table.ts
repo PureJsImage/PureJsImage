@@ -1,6 +1,9 @@
 import { type Line, type Phrase, phrases, textOf, type Word } from './lines.ts'
 import type { Box } from './places.ts'
 
+/** A dash of an empty cell names no row. */
+export const isName = ({ words }: Phrase) => words.some(({ text }) => /[\p{L}\p{N}]/u.test(text))
+
 /** The cells of a page that stand at one height, from left to right. */
 export interface Row {
   readonly cells: Phrase[]

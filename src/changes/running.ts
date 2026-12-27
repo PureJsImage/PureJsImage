@@ -111,9 +111,20 @@ export function running(pages: readonly PageLines[]) {
       }
     }
   }
+  // Another program can store a page on its side, and then the title runs along the edge.
+  const titles = [...new Set(rows.map(({ side, text }) => text.slice(side.length).trim()))]
+  const onSide = ({ box, words }: Line) => {
+    if (box[3] < 4 * box[2]) return false
+    const text = textOf(words)
+    return titles.some(
+      (title) => title && text.includes(title) && /^\s*\d*\s*$/u.test(text.replace(title, '')),
+    )
+  }
   const tokens = pages.flatMap(({ page, lines }) =>
     lines.flatMap((line) =>
-      outside.has(line) ? [] : line.words.map((word, at): Token => ({ ...word, page, line, at })),
+      outside.has(line) || onSide(line)
+        ? []
+        : line.words.map((word, at): Token => ({ ...word, page, line, at })),
     ),
   )
   return { heads, tokens, rows }

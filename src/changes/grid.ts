@@ -1,5 +1,5 @@
 import { type Line, type Token, textOf, type Word } from './lines.ts'
-import { headingOf, rowsOf } from './table.ts'
+import { headingOf, isName, rowsOf } from './table.ts'
 
 /** The cells beside one name of a page, by their headings. */
 interface Named {
@@ -37,7 +37,8 @@ function gridOf(lines: readonly Line[], tokens: readonly Token[]): Grid {
   const rows = rowsOf(lines)
   for (const [at, { cells }] of rows.entries()) {
     const [first] = cells
-    if (!first || cells.length > mostCells || first.words.length > mostWords) continue
+    if (!first || !isName(first) || cells.length > mostCells || first.words.length > mostWords)
+      continue
     const name = textOf(first.words)
     const before = named.get(name)
     if (before) before.sure = false
