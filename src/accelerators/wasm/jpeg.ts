@@ -7,9 +7,14 @@ import {
   type JpegAccelerationRequest,
   type JpegCoefficientAccelerationRequest,
 } from '../../codecs/jpeg.ts'
-import type { JpegCoefficientRenderImage, JpegIccChunk } from '../../codecs/jpeg-baseline.ts'
+import type { JpegCoefficientRenderImage } from '../../codecs/jpeg-baseline.ts'
 import { readUint16 } from '../../codecs/jpeg-codestream.ts'
-import { isJfifSegment } from '../../codecs/jpeg-metadata.ts'
+import {
+  assembleJpegIccProfile,
+  isJfifSegment,
+  type JpegIccChunk,
+  parseJpegIccChunk,
+} from '../../codecs/jpeg-metadata.ts'
 import { type DecodeScalePlan, plannedDecodeScale, subsampling } from '../../decode-scale.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../limits.ts'
@@ -541,9 +546,6 @@ const readProgressiveCoefficients = async (
   minimumPixels: number,
   acquire: () => Promise<{ run: RunProgressiveScan; release(): void } | undefined>,
 ): Promise<JpegCoefficientRenderImage | undefined> => {
-  const { assembleJpegIccProfile, parseJpegIccChunk } = await import(
-    '../../codecs/jpeg-baseline.ts'
-  )
   const input = new ProgressiveInput(source)
   if (readUint16(await input.read(2), 0) !== 0xffd8) return undefined
   let frame: ReturnType<typeof allocateProgressiveFrame> | undefined

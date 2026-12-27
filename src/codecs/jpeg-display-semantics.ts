@@ -2,7 +2,7 @@ import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '.
 import { createPureJsImageSrgbIcc } from '../hdr/srgb-icc.ts'
 import { xmpOrientation } from '../xmp-orientation.ts'
 import { inspectIccProfile } from './icc.ts'
-import { assembleJpegIccProfile, type JpegIccChunk, parseJpegIccChunk } from './jpeg-baseline.ts'
+import { assembleJpegIccProfile, type JpegIccChunk, parseJpegIccChunk } from './jpeg-metadata.ts'
 import { walkJpegMarkers } from './jpeg-marker-walk.ts'
 import {
   isJpegExif,

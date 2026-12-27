@@ -34,8 +34,16 @@ import {
   luminanceAcValues,
   luminanceDcCounts,
   luminanceDcValues,
+  zigZag,
 } from './jpeg-huffman-tables.ts'
-import { isJfifSegment, jpegAdobeTransform, segmentHasName } from './jpeg-metadata.ts'
+import {
+  assembleJpegIccProfile,
+  isJfifSegment,
+  type JpegIccChunk,
+  jpegAdobeTransform,
+  parseJpegIccChunk,
+  segmentHasName,
+} from './jpeg-metadata.ts'
 import {
   finishRestartPadding,
   indexJpegEntropy,
@@ -50,73 +58,6 @@ const coefficientOverflow = () =>
 const missingAcTable = () => invalidInput('Progressive JPEG AC table is missing')
 const missingColorComponents = () => invalidInput('JPEG color components are missing')
 const unknownScanComponent = () => invalidInput('JPEG scan references an unknown component')
-const zigZag = Int32Array.of(
-  0,
-  1,
-  8,
-  16,
-  9,
-  2,
-  3,
-  10,
-  17,
-  24,
-  32,
-  25,
-  18,
-  11,
-  4,
-  5,
-  12,
-  19,
-  26,
-  33,
-  40,
-  48,
-  41,
-  34,
-  27,
-  20,
-  13,
-  6,
-  7,
-  14,
-  21,
-  28,
-  35,
-  42,
-  49,
-  56,
-  57,
-  50,
-  43,
-  36,
-  29,
-  22,
-  15,
-  23,
-  30,
-  37,
-  44,
-  51,
-  58,
-  59,
-  52,
-  45,
-  38,
-  31,
-  39,
-  46,
-  53,
-  60,
-  61,
-  54,
-  47,
-  55,
-  62,
-  63,
-)
-
 const createIdctBasis = (size: number): Float64Array =>
   Float64Array.from({ length: size * size }, (_, index) => {
     const frequency = Math.floor(index / size)
@@ -511,57 +452,6 @@ function sourceTransform(
   }
   const fallback = n === 3 ? transform : pdf && n === 4 ? (transform ? 2 : 0) : undefined
   return colorTransform(frame, adobe ?? fallback, false, jfif && !pdf && transform === undefined)
-}
-
-export interface JpegIccChunk {
-  readonly sequence: number
-  readonly count: number
-  readonly data: Uint8Array
-}
-
-export const parseJpegIccChunk = (
-  data: Uint8Array,
-  start: number,
-  end: number,
-  budgeted = false,
-): JpegIccChunk | undefined => {
-  if (end - start < 14 || !segmentHasName(data, 'ICC_PROFILE\0', start)) return undefined
-  if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
-  const sequence = byte(data, start + 12)
-  const count = byte(data, start + 13)
-  if (sequence < 1 || count < 1 || sequence > count) {
-    throw invalidInput('JPEG ICC chunk numbering is invalid')
-  }
-  return { sequence, count, data: copySegment(data, start + 14, end) }
-}
-
-export const assembleJpegIccProfile = (
-  chunks: readonly JpegIccChunk[],
-  maximumBytes = 16 * 1024 * 1024,
-): Uint8Array | undefined => {
-  if (chunks.length === 0) return undefined
-  const count = chunks[0]?.count ?? 0
-  if (count !== chunks.length || chunks.some((chunk) => chunk.count !== count)) {
-    throw invalidInput('JPEG ICC profile chunks are incomplete')
-  }
-  const ordered = new Array<Uint8Array | undefined>(count)
-  let bytes = 0
-  for (const chunk of chunks) {
-    if (ordered[chunk.sequence - 1]) throw invalidInput('JPEG ICC profile repeats a chunk')
-    ordered[chunk.sequence - 1] = chunk.data
-    bytes += chunk.data.byteLength
-    if (bytes > maximumBytes) {
-      throw limitExceeded(`JPEG ICC profile exceeds ${maximumBytes} bytes`)
-    }
-  }
-  const profile = new Uint8Array(bytes)
-  let offset = 0
-  for (const chunk of ordered) {
-    if (!chunk) throw invalidInput('JPEG ICC profile chunks are incomplete')
-    profile.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return profile
 }
 
 const createIccTransform = (
