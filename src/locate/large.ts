@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
-import { ImageError } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
@@ -191,6 +191,7 @@ export async function closerView(
           .grayscale()
           .resize({ width, height: band.height, fit: 'fill', kernel: 'mitchell' })
           .toRaw(options)
+        if (image.damage) throw invalidInput(image.damage.message)
         view.data.set(data, band.top * width)
       }
       return true

@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
-import type { ImageCodec } from '../codec.ts'
+import type { DecodeDamage, ImageCodec } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
@@ -100,6 +100,7 @@ export interface PreviewPanel extends SheetCell {
 }
 
 export interface PreviewResult {
+  readonly damage?: DecodeDamage
   readonly notes?: readonly string[]
   readonly schemaVersion: 1
   readonly width: number
@@ -691,6 +692,7 @@ export async function previewIn(
     reader: inspection.reader?.id ?? '',
     ...result,
     ...(notes.length ? { notes } : {}),
+    ...(image.damage && { damage: image.damage }),
     ...encoded,
     reads: session.meter.snapshot(),
     ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
