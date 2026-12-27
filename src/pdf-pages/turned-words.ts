@@ -14,8 +14,8 @@ export function turnOf(words: readonly ReadWord[]): Turn {
   let tall = 0
   let wide = 0
   for (const { text, width, height } of words) {
-    if (text.length < 4 || ideographs.test(text)) continue
-    if (height > width) tall++
+    if (text.length < 3 || ideographs.test(text)) continue
+    if (height > width && height <= width * text.length * 2) tall++
     else wide++
   }
   const sideways = tall > wide
@@ -23,7 +23,7 @@ export function turnOf(words: readonly ReadWord[]): Turn {
   let backward = 0
   for (const [i, word] of words.entries()) {
     const next = words[i + 1]
-    if (!next || !/\p{L}/u.test(word.text) || !/\p{L}/u.test(next.text)) continue
+    if (!next || !/[\p{L}\p{N}]/u.test(word.text) || !/[\p{L}\p{N}]/u.test(next.text)) continue
     if (leftward.test(word.text) || leftward.test(next.text)) continue
     const across = next.x + next.width / 2 - word.x - word.width / 2
     const down = next.y + next.height / 2 - word.y - word.height / 2

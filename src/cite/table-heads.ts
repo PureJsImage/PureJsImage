@@ -202,6 +202,16 @@ export function namesTable(
         shared(spanOf(one), spanOf(cell)) > 0,
     )
   if (further) return false
+  // The lines of the table show its middle. One heading over a column is not much wider than the next.
+  const below = lines[at + 1]?.cells.filter((one) => shared(spanOf(one), spanOf(cell)) > 0) ?? []
+  const isMiddle = rules.across.some(
+    ({ at: y, from: start, to: end }) =>
+      Math.abs(y - middleY(cell)) < 4 * letters &&
+      start < from &&
+      end > to &&
+      Math.abs(x - (start + end) / 2) < 0.15 * letters,
+  )
+  if (isMiddle && below.every(({ width }) => cell.width > 1.5 * width)) return true
   const single = columns.find((span, index) => numeric.has(index) && holdsX(span, x))
   if (under || (single && cell.x > single.from && rightOf(cell) < single.to)) return false
   const held = columns.filter((_, column) => numeric.has(column))

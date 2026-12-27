@@ -12,14 +12,20 @@ export interface Obstacle {
   readonly y: number
   readonly size: number
   readonly why: string
+  readonly glyphNumber?: number | undefined
 }
+/** Thin shapes of a page that are kept, such as the lines of tables and the ones through words. */
+const mostThin = 4096
 const dot = 'A drawn mark between digits can be a decimal point.'
 const covered = 'A letter may be covered by a later picture or shape.'
 const clear = 'A letter is transparent.'
 const crowded = 'There are too many overlapping shapes to check the words.'
 
-/** Read the drawing backwards. Keep the positions of covered letters, never their images. */
-export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
+/**
+ * Read the drawing backwards. Keep the positions of covered letters, never their images. `thin` takes
+ * the shapes that are long and thin.
+ */
+export function obstacles(dataset: DrawnPage['dataset'], area: Area, thin: Area[] = []) {
   const found: Obstacle[] = []
   // A page can be printed twice, each time with its background first.
   const visible = new Map<number, string>()
@@ -63,12 +69,15 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
         if (m.opacity) visit(m.group.marks, box)
         continue
       }
+      const [short, long] = w < h ? [w, h] : [h, w]
+      if (m.letter === undefined && short <= 8 && long >= 2.5 * short && thin.length < mostThin)
+        thin.push({ x: x0, y: top, width: w, height: h })
       const x = (x0 + right) / 2,
         y = (top + bottom) / 2
       if (m.letter !== undefined) {
         const key = Math.round(2 * y) * 10000 + Math.round(2 * x)
         if (m.letter && visible.get(key) === m.letter) continue
-        if (!m.opacity) found.push({ x, y, size: 0, why: clear })
+        if (!m.opacity) found.push({ x, y, size: 0, why: clear, glyphNumber: m.glyphNumber })
         else if (bands.size) {
           const row = bands.get(band(y))
           if (row)
@@ -79,7 +88,7 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
                 Math.min(bottom, patch.bottom) - Math.max(top, patch.top) > h * 0.35 &&
                 isInside(clip, x, y)
               ) {
-                found.push({ x, y, size: 0, why: covered })
+                found.push({ x, y, size: 0, why: covered, glyphNumber: m.glyphNumber })
                 break
               }
             }
@@ -104,14 +113,42 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
   return found
 }
 
+function overlap(a: Word, b: Word) {
+  return (
+    Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x) > 0.6 * Math.min(a.width, b.width) &&
+    Math.min(bottomOf(a), bottomOf(b)) - Math.max(a.y, b.y) > 0.6 * Math.min(a.height, b.height)
+  )
+}
+
+/** An unchecked page or a possible decimal point is not evidence of a hidden word. */
+export function wordVisibility(
+  page: Colors | undefined,
+  word: Word,
+  all: readonly Word[],
+  firstGlyph = 0,
+) {
+  const issue = problem(page, word, all, firstGlyph)
+  if (!issue) return
+  // A picture can be a stamp or a watermark. If ink remains and there is no
+  // replacement at this place, flag the reading for a check.
+  const partial =
+    firstGlyph &&
+    issue === covered &&
+    page &&
+    !blankInside(page, word) &&
+    !all.some((other) => other !== word && overlap(word, other))
+  const kind = issue === crowded ? 'page' : issue === dot || partial ? 'unsure' : 'hidden'
+  return { kind, reason: `Look at ${quoted(word.text)}. ${issue} ${checkWords}` } as const
+}
+
 export function visibilityNote(
   page: Colors | undefined,
   words: readonly Word[],
   all: readonly Word[],
 ) {
   for (const word of words) {
-    const note = problem(page, word, all)
-    if (note) return `Look at ${quoted(word.text)}. ${note} ${checkWords}`
+    const note = wordVisibility(page, word, all)
+    if (note) return note.reason
   }
   // A stamp or form can print a correction directly on the old number.
   if (words.length > 1 && words.length <= 24) {
@@ -119,13 +156,7 @@ export function visibilityNote(
       if (!/\d/u.test(a.text)) continue
       for (const b of words) {
         if (a.text === b.text || !/\d/u.test(b.text)) continue
-        if (
-          Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x) >
-            0.6 * Math.min(a.width, b.width) &&
-          Math.min(bottomOf(a), bottomOf(b)) - Math.max(a.y, b.y) >
-            0.6 * Math.min(a.height, b.height)
-        )
-          return `Two numbers overlap. ${checkWords}`
+        if (overlap(a, b)) return `Two numbers overlap. ${checkWords}`
       }
     }
   }
@@ -152,10 +183,10 @@ function between(word: Word, all: readonly Word[], at: number) {
   )
 }
 
-function problem(page: Colors | undefined, word: Word, all: readonly Word[]) {
+function problem(page: Colors | undefined, word: Word, all: readonly Word[], firstGlyph: number) {
   if (word.clipped) return 'A clip hides part of the word.'
   if (!page || word.confidence !== undefined || !/[\p{N}\p{L}+−%-]/u.test(word.text)) return
-  const { scale, rgb } = page
+  const { scale } = page
   const x = word.x * scale,
     y = word.y * scale,
     w = word.width * scale,
@@ -164,6 +195,8 @@ function problem(page: Colors | undefined, word: Word, all: readonly Word[]) {
     for (const mark of page.obstacles) {
       if (mark.why === crowded) return crowded
       if (mark.y < y || mark.y > y + h) continue
+      // A correction can occupy the same box as the word under the patch.
+      if (mark.glyphNumber !== undefined && mark.glyphNumber < firstGlyph) continue
       if (mark.why !== dot) {
         if (mark.x >= x && mark.x <= x + w) return mark.why
         continue
@@ -177,6 +210,14 @@ function problem(page: Colors | undefined, word: Word, all: readonly Word[]) {
       )
         return dot
     }
+  if (blankInside(page, word)) return 'The word has the same color as its background.'
+}
+
+export function blankInside({ scale, rgb }: Colors, word: Word) {
+  const x = word.x * scale,
+    y = word.y * scale,
+    w = word.width * scale,
+    h = word.height * scale
   // Ignore surrounding rules. Stop on the first pixel of another color.
   if (w < 3 || h < 5 || w * h > 250_000) return
   const l = Math.floor(x + 0.08 * w),
@@ -193,5 +234,5 @@ function problem(page: Colors | undefined, word: Word, all: readonly Word[]) {
         data[i + 2] !== data[first + 2]
       )
         return
-  return 'The word has the same color as its background.'
+  return true
 }

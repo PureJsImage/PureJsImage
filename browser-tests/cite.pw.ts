@@ -120,6 +120,7 @@ test('calculates the numbers of Node.js in a browser, and calculates them again'
     { at, region: { x: 0, y: 0, width: 2, height: 2 }, measure: 'mean' as const },
     { measure: request },
     { measure: { ...request, above: 1.5, take: 1 } },
+    { measure: { ...request, order: 'highest', take: 1, reject: 'spectrum', saturation: 65535 } },
     { at, measure: { version: 1 as const, steps: [{ statistics: {} }] }, column: 'max' },
   ]
   for (const options of ways) {
@@ -261,6 +262,7 @@ test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) 
     heading: 'Limit (mW)',
     example: { file: 'power.pdf', page: 1 },
   })
-  expect(names.pagesPerFile).toBe(20)
+  // A search by name reads all pages.
+  expect(names.pagesPerFile).toBeUndefined()
   expect(names.draft?.values.limit?.ask).toHaveLength(1)
 })

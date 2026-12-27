@@ -134,6 +134,51 @@ function through({ rgb, scale }: Colors, word: Word, sideways: boolean) {
   return clear >= n * 0.18
 }
 
+/** Places along a word where a line through it is looked at. */
+const samples = 16
+
+/**
+ * The line of a browser or a word processor is a shape of its own, exactly as long as the word. In the
+ * picture it looks like the bar of a 4.
+ */
+function isStruck({ rgb, scale, thin = [] }: Colors, word: Word, sideways: boolean) {
+  const { width, data } = rgb
+  const shade = (x: number, y: number) => {
+    const k = 3 * (Math.floor(y) * width + Math.floor(x))
+    return Math.min(data[k] ?? 255, data[k + 1] ?? 255, data[k + 2] ?? 255)
+  }
+  const h = (sideways ? word.width : word.height) * scale
+  const middle = (sideways ? middleX(word) : middleY(word)) * scale
+  const from = (sideways ? word.y : word.x) * scale
+  const to = (sideways ? bottomOf(word) : rightOf(word)) * scale
+  return thin.some((line) => {
+    const [start, end] = sideways ? [line.y, bottomOf(line)] : [line.x, rightOf(line)]
+    const at = sideways ? middleX(line) : middleY(line)
+    if (start > from + 0.12 * h || end < to - 0.12 * h) return false
+    if (Math.abs(at - middle) > 0.25 * h || (sideways ? line.width : line.height) > 0.25 * h)
+      return false
+    // Something can lie over the line, or it is the edge of a cell or a strip of a background. Letters
+    // go on above and below it, and it is as dark as they are where nothing else is to be seen.
+    const near = Math.max(2, 0.12 * h)
+    let [clear, above, below] = [0, 0, 0]
+    let [darkest, plain] = [255, 0]
+    for (let i = 0; i < samples; i++) {
+      const u = from + 1 + ((to - from - 2) * (i + 0.5)) / samples
+      const tone = (v: number) => (sideways ? shade(v, u) : shade(u, v))
+      const own = Math.min(tone(at), tone(at - 0.5), tone(at + 0.5))
+      if (own > 200) return false
+      const [up, down] = [tone(at - 0.2 * h), tone(at + 0.2 * h)]
+      if (tone(at - near) < 200) above++
+      if (tone(at + near) < 200) below++
+      if (Math.max(up, down) > own + 40) clear++
+      else plain = Math.max(plain, own)
+      darkest = Math.min(darkest, own)
+    }
+    if (!above || !below || plain > darkest + 40) return false
+    return clear > 1
+  })
+}
+
 /** Reuse the border lines found while reading the page. A region can be the first request. */
 const cancelled = new WeakMap<Colors, Area[]>()
 
@@ -225,6 +270,8 @@ export function crossing(
           (side ? box.width : box.height) <= 2 * (side ? word.width : word.height) * scale,
       ) ||
       areas.some((box) => contains(box, x, y)) ||
+      isStruck(page, word, false) ||
+      (side && isStruck(page, word, true)) ||
       through(page, word, side)
     )
       return words.length > 1 ? `Look at ${quoted(word.text)}. ${warning}` : warning

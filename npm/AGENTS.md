@@ -12,7 +12,7 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | --- | --- | --- |
 | Look into a file, read values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [inspect](docs/inspect.md) |
 | Look at a large picture | `openView` from `purejsimage` | [view](docs/view.md) |
-| Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [pdf-pages](docs/pdf-pages.md) |
+| PDF pages | `readText`, `openPdfPages` from `purejsimage/pdf-pages` | [pdf-pages](docs/pdf-pages.md) |
 | Cite or recheck a value | `cite`, `openCitation` from `purejsimage/cite` | [cite](docs/cite.md) |
 | Tables of a PDF as data | `readTables` from `purejsimage/cite` | [tables](docs/tables.md) |
 | Same values from many files | `collectFolder` from `purejsimage/collect` | [evidence](docs/evidence.md) |
@@ -39,7 +39,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-After `npx purejsimage` use `view FILE`, `text PDF`, `tables PDF`, `cite PDF --find TEXT` or `--row NAME --heading NAME`, `evidence FOLDER --job JOB.json --output NEW`, `convert FILE NEW.webp --width 480`,
+After `npx purejsimage` use `view FILE`, `text FOLDER`, `tables PDF`, `cite PDF --find TEXT` or `--row NAME --heading NAME`, `evidence FOLDER --job JOB.json --output NEW`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 

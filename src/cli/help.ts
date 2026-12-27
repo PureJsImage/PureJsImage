@@ -57,16 +57,17 @@ const usage = {
     about: ['inspection'],
   },
   text: {
-    line: 'text FILE: read a PDF page as lines of text or words with pixel positions',
+    line: 'text FOLDER|FILE...: read PDFs and pictures as lines or words with positions',
     commands: [
-      'text FILE|URL [--page N] [--json] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
+      'text FOLDER|FILE|URL ... [--page N | --pages all|2-9|3,5] [--json] [--output NEW.txt|NEW.jsonl] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
     ],
     examples: [
+      'purejsimage text reports --output words.txt',
       'purejsimage text paper.pdf --page 3 --json',
       'purejsimage text scan.pdf --page 3 --words tesseract',
     ],
     result:
-      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words, such as a scan, prints only a note on stderr. --words tesseract reads its picture with that program, which you install, and a note says so. --words tesseract:deu takes another language. --hidden-words replace also reads pages whose invisible words are poor.',
+      'Read the first 20 pages of one PDF or every page in a folder or list. Use --pages all to go past page 20. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
   },
   cite: {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
@@ -130,7 +131,7 @@ const usage = {
       `purejsimage run ${exampleInput} --plan job.json --output result --embed-subset`,
     ],
     result:
-      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Add above or below for matching places and --output NEW_DIRECTORY for spectra. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
+      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Add above, below or order (highest, lowest or file) for places and --output NEW_DIRECTORY for CSV and plots. Set reject to spectrum and saturation to the detector limit to check all channels. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
   },
   tables: {
@@ -323,7 +324,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'Except for text and tables without --json, read one JSON result on stdout. Errors use JSON on stderr.'
+  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. Errors use JSON on stderr.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,

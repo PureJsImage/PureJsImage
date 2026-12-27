@@ -435,7 +435,9 @@ describe('an answer from words of a picture', () => {
     }
     const run = (args: string[], words?: ReadWords) =>
       runCommand(args, files, words ? { words } : {})
-    expect((await run(['text', 'a.pdf'], reader)).stdout).toBe('Fan Power\nLow 17.9\nHigh 23.4\n')
+    expect((await run(['text', 'a.pdf'], reader)).stdout).toBe(
+      '=== a.pdf p. 1\nFan Power\nLow 17.9\nHigh 23.4\n',
+    )
     expect(await run(['cite', 'a.pdf', '--find', '23.4'], reader)).toMatchObject({
       exitCode: 0,
       stdout: expect.stringContaining('"yes"'),

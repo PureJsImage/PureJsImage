@@ -109,7 +109,7 @@ export async function operations(
         list.push({
           name: 'cite',
           about:
-            'List places above a ratio, with stage positions and spectra. Replace all four windows and the limit and remove --example.',
+            'List places above a ratio with positions and spectra. Set the windows and the limit and remove --example. Add "order":"highest","take":3 for the three highest and "reject":"spectrum","saturation":65535 to leave out clipped spectra. For all matches as CSV, give this JSON to run --request with --output DIR.',
           measure: { ...entry.request, above: 1.5 },
         })
     }

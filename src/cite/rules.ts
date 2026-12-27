@@ -55,24 +55,52 @@ export function rulesOf(plane: Plane, words: readonly Placed[], least: number): 
   const inWord = inside(words)
   const across = scan(data, width, height, 1, width, least, leastPiece.across)
   const down = scan(data, height, width, width, 1, least, leastPiece.down)
-  return {
-    across: long(
-      withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))),
-      leastAcross,
+  const rows = long(
+    withoutSeams(across.filter(({ at, from, to }) => !inWord(from, to, at, at))),
+    leastAcross,
+  )
+  const columns = long(
+    withoutSeams(
+      down.filter(({ at, from, to }) => {
+        if (inWord(at, at, from, to)) return false
+        // The stroke of a "p" can run into the one of a "b" in the next line.
+        const middle = (from + to) / 2
+        const joined = to - from < 2.2 * usual
+        return !(joined && inWord(at, at, from, middle) && inWord(at, at, middle, to))
+      }),
     ),
-    down: long(
-      withoutSeams(
-        down.filter(({ at, from, to }) => {
-          if (inWord(at, at, from, to)) return false
-          // The stroke of a "p" can run into the one of a "b" in the next line.
-          const middle = (from + to) / 2
-          const joined = to - from < 2.2 * usual
-          return !(joined && inWord(at, at, from, middle) && inWord(at, at, middle, to))
-        }),
-      ),
-      leastDown,
-    ),
-  }
+    leastDown,
+  )
+  return { across: rows, down: behindWords(columns, rows, words) }
+}
+
+/**
+ * The letters of a word that is wider than its column cover the line between two columns. A line that
+ * ends inside of a word goes on to the line above or below that word.
+ */
+function behindWords(down: readonly Rule[], across: readonly Rule[], words: readonly Placed[]) {
+  const reach = 4
+  return down.map((rule): Rule => {
+    const { at } = rule
+    const crossing = across.filter(({ from, to }) => from < at + reach && to > at - reach)
+    const isEnd = (y: number) => crossing.some((line) => Math.abs(line.at - y) < reach)
+    const [atTop, atBottom] = [isEnd(rule.from), isEnd(rule.to)]
+    if (atTop && atBottom) return rule
+    let { from, to } = rule
+    for (const { x, y, width, height } of words) {
+      if (x + 1 >= at || x + width - 1 <= at) continue
+      const bottom = y + height
+      if (!atTop && from > y && from <= bottom + 1) {
+        const line = crossing.findLast((one) => one.at <= y + 2)
+        if (line && y - line.at < 1.5 * height) from = line.at
+      }
+      if (!atBottom && to < bottom && to >= y - 1) {
+        const line = crossing.find((one) => one.at >= bottom - 2)
+        if (line && line.at - bottom < 1.5 * height) to = line.at
+      }
+    }
+    return from === rule.from && to === rule.to ? rule : { ...rule, from, to }
+  })
 }
 
 /** Whether a rectangle lies inside of a word. */

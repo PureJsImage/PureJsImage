@@ -268,5 +268,16 @@ async function citePdf(
   }
 }
 
+export const placeFields = [
+  'above',
+  'below',
+  'order',
+  'reject',
+  'saturation',
+  'take',
+  'offset',
+  'spectra',
+] as const
+
 export const asksPlaces = (value: unknown) =>
-  typeof value === 'object' && value !== null && ('above' in value || 'below' in value)
+  typeof value === 'object' && value !== null && placeFields.some((field) => field in value)

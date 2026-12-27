@@ -1,5 +1,6 @@
 import type { Area } from '../engine/types.ts'
-import { middleX, middleY, rightOf, type Span } from './boxes.ts'
+import { isBar } from './bars.ts'
+import { bottomOf, middleX, middleY, rightOf, type Span } from './boxes.ts'
 import { type Cell, type Line, sameLine } from './cells.ts'
 import { remembered } from './once.ts'
 import type { Rule } from './rules.ts'
@@ -53,8 +54,50 @@ const tables = remembered<
 
 const crosses = (x: number) => (cell: Cell) => cell.x < x - 1 && rightOf(cell) > x + 1
 
+/**
+ * When every second row has a background, the headings and the first row lie on one band. The space
+ * between them is the border.
+ */
+function withFirstRow(look: Look, across: readonly Rule[]): readonly Rule[] {
+  const { lines, letters } = look
+  return across.flatMap((rule, i) => {
+    const next = across[i + 1]
+    if (!next) return [rule]
+    const inside = lines.filter((line) => middleY(line) > rule.at && middleY(line) < next.at)
+    const at = inside.findIndex((line, k) => {
+      const heads = inside.slice(0, k)
+      const isHeads =
+        heads.some(({ cells }) => cells.length > 1) &&
+        heads.every((head, i) => {
+          const before = heads[i - 1]
+          // "5 m" ends "Output noise at".
+          const goesOn =
+            !!before && head.cells.length === 1 && head.y < bottomOf(before) + 0.3 * letters
+          return goesOn || head.cells.every(({ value }) => !value)
+        })
+      const above = heads.at(-1)
+      if (!isHeads || !above) return false
+      const values = line.cells.filter(({ value }) => value).length
+      // The name of a group can stand alone in the first row. The next line of a heading is closer.
+      const gap = line.y - bottomOf(above)
+      const isMiddle = line.cells.some(
+        (cell) => Math.abs(middleX(cell) - (rule.from + rule.to) / 2) < 0.3 * letters,
+      )
+      const isGroup =
+        line.cells.length === 1 &&
+        k === inside.length - 1 &&
+        gap > (above.cells.length > 1 || isMiddle ? 0.35 : 0.6) * letters
+      return isGroup || (line.cells.length > 1 && 2 * values >= line.cells.length)
+    })
+    const [above, below] = [inside[at - 1], inside[at]]
+    if (!above || !below) return [rule]
+    return [rule, { ...rule, at: (bottomOf(above) + below.y) / 2 }]
+  })
+}
+
 /** The bands between some lines, and the page with the borders between their columns. */
-function bandsIn(look: Look, across: readonly Rule[]): Banded | undefined {
+function bandsIn(look: Look, drawn: readonly Rule[]): Banded | undefined {
+  const across = withFirstRow(look, drawn)
   const [first, second, third = second] = across
   if (!first) return
   const table = { from: first.from, to: first.to }
@@ -94,9 +137,20 @@ function bandsIn(look: Look, across: readonly Rule[]): Banded | undefined {
   // The lines of a chart are no rows. Only one of them has numbers in most columns.
   const full = bands.filter(({ cells }) => cells.length > 1 && 2 * cells.length > borders.length)
   if (full.length < leastBands - 1) return
+  const middle = (table.from + table.to) / 2
+  const isOverAll = (cell: Cell) =>
+    isBar(look, cell) ||
+    (!cell.value &&
+      (borders.some((at) => crosses(at)(cell)) ||
+        Math.abs(middleX(cell) - middle) < 0.3 * look.letters))
   const down: Rule[] = [table.from, ...borders, table.to].flatMap((at) => {
     // A name over all columns has no borders inside.
-    const open = bands.filter(({ cells }) => !cells.some(crosses(at)))
+    const open = bands.filter(
+      ({ cells }) =>
+        at === table.from ||
+        at === table.to ||
+        !(cells.some(crosses(at)) || (cells.length === 1 && cells.some(isOverAll))),
+    )
     return open.map(({ top, bottom }) => ({ at, from: top, to: bottom }))
   })
   return { bands, borders, drawn: { ...look, rules: { across, down: joined(down) } } }
@@ -108,10 +162,39 @@ const rows = remembered<
   Map<Rule, { readonly next: Rule; readonly isRow: boolean }>
 >()
 
+/**
+ * A title can lie on one band with the last row of a table and the headings of the next one. Its upper
+ * and its lower side are borders.
+ */
+function withTitles(across: readonly Rule[], { captions, titles }: Look): readonly Rule[] {
+  const [first, last] = [across[0], across.at(-1)]
+  if (!first || !last) return across
+  // "Exhibits" with other headings beside it is no title.
+  const inside = captions.filter(
+    ({ y, words: [word] }) => !!word && titles.has(word) && y > first.at && y < last.at,
+  )
+  if (!inside.length) return across
+  const borders = inside.flatMap((title) => {
+    const above = across.findLast(({ at }) => at < middleY(title))
+    const below = across.find(({ at }) => at > middleY(title))
+    return above && below
+      ? [
+          { ...above, at: Math.max(above.at + 0.5, title.y - 1) },
+          { ...below, at: Math.min(below.at - 0.5, bottomOf(title) + 1) },
+        ]
+      : []
+  })
+  return [...across, ...borders].sort((a, b) => a.at - b.at)
+}
+
 /** All lines of one table that run over its whole width, from the top. */
-function rowsAround({ rules, letters, lines }: Look, place: Area): readonly Rule[] {
+function rowsAround(look: Look, place: Area): readonly Rule[] {
+  const { rules, letters, lines, titles } = look
   const [x, y] = [middleX(place), middleY(place)]
-  const all = rules.across.filter(({ from, to }) => from < x && to > x)
+  const all = withTitles(
+    rules.across.filter(({ from, to }) => from < x && to > x),
+    look,
+  )
   const above = all.findLast(({ at }) => at < y)
   const below = all.find(({ at }) => at > y)
   if (!above || !below) return []
@@ -127,7 +210,10 @@ function rowsAround({ rules, letters, lines }: Look, place: Area): readonly Rule
     const cells = lines.flatMap((line) =>
       middleY(line) > a.at && middleY(line) < b.at ? line.cells : [],
     )
+    const [first] = cells[0]?.words ?? []
+    const isTitle = cells.length === 1 && !!first && titles.has(first)
     const isRow =
+      !isTitle &&
       (cells.length > 1 || b.at - a.at <= 4 * letters) &&
       !cells.some(({ width, words }) => width > 0.7 * (a.to - a.from) && words.length > 9)
     known.set(a, { next: b, isRow })
@@ -162,10 +248,25 @@ function bordersOf(bands: readonly Band[], table: Span, letters: number): readon
   let end = -1
   for (let x = Math.floor(table.from); x < table.to; x++) {
     if ((cover[x] ?? 0) <= few) continue
-    if (end >= 0 && x - end > 0.5 * letters) borders.push((x + end) / 2)
+    if (end >= 0 && x - end > 0.5 * letters) borders.push(emptiest(cover, end, x))
     end = x
   }
   return borders
+}
+
+/** The middle of the widest part of a gap in which the fewest rows have something. */
+function emptiest(cover: Uint16Array, from: number, to: number) {
+  let least = Number.POSITIVE_INFINITY
+  for (let x = from + 1; x < to; x++) least = Math.min(least, cover[x] ?? 0)
+  let [start, best, size] = [-1, (from + to) / 2, 0]
+  for (let x = from + 1; x <= to; x++) {
+    const isIn = x < to && cover[x] === least
+    if (isIn && start < 0) start = x
+    if (isIn || start < 0) continue
+    if (x - start > size) [best, size] = [(x + start - 1) / 2, x - start]
+    start = -1
+  }
+  return best
 }
 
 /** Whether the columns of a row have the same number of lines, side by side. */

@@ -210,6 +210,7 @@ One attempt says little about chance, and the transcripts say a lot about the re
 - In `big-map` the agent did not use our ratio command. It read the source of our WDF reader to learn the format, and calculated in
   Python. The command would have found 728 places instead of 726, because it checks only the channels in the four windows. The task rejects a place when any
   channel of its spectrum is saturated or missing. It also could not list the highest ratios first.
+  Both are possible since then: the command gives the 726 places and the 273 without a usable ratio, equal to NumPy, in half a second.
 
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 

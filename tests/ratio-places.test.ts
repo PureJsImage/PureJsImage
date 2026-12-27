@@ -41,11 +41,11 @@ it('counts strict bounds, pages the matches and checks the actual sums and plot'
   })
   // One place has details here, and the table has all of them.
   expect(places?.table?.split('\r\n')).toEqual([
-    'column,row,stage x,stage y,stage unit,ratio,net A,net B,reason',
-    expect.stringMatching(/^1,0,.*,3,30,10,$/u),
-    expect.stringMatching(/^2,0,.*,3,30,10,$/u),
-    expect.stringMatching(/^1,1,.*,3,30,10,$/u),
-    expect.stringMatching(/^2,1,.*,3,30,10,$/u),
+    'column,row,stage x,stage y,stage unit,ratio,net A,net B,channel,position,value,reason',
+    expect.stringMatching(/^1,0,.*,3,30,10,,,,$/u),
+    expect.stringMatching(/^2,0,.*,3,30,10,,,,$/u),
+    expect.stringMatching(/^1,1,.*,3,30,10,,,,$/u),
+    expect.stringMatching(/^2,1,.*,3,30,10,,,,$/u),
     '',
   ])
   expect(places?.pictures[0]?.tokens).toBeLessThan(1000)
@@ -187,6 +187,12 @@ it('saves spectra for run and for a job and checks the CSV', async () => {
     )
     const csv = await readFile(join(output, 'spectra.csv'), 'utf8')
     expect(await readFile(join(output, 'places.csv'), 'utf8')).toMatch(/^column,row,/u)
+    expect(await readFile(join(output, 'place-1-0.csv'), 'utf8')).toBe(
+      'shift,counts\r\n500,2\r\n525,12\r\n575,22\r\n610,32\r\n',
+    )
+    expect(await readFile(join(output, 'matches.csv'), 'utf8')).toBe(
+      'x,y,ratio\r\n1,0,3\r\n2,0,3\r\n',
+    )
     expect(csv).toContain('"1,0","2,0"')
     const job = join(dir, 'job')
     const result = await collectFolder([file], job, {
@@ -230,4 +236,141 @@ it('reports BCF offsets and separates EDS places without a denominator', async (
   const cited = citations[1]
   if (!cited) throw Error('Missing EDS citation')
   expect((await openCitation(cited, { file })).same).toBe('yes')
+})
+
+const search: PlaceQuestion = {
+  schemaVersion: 1,
+  operation: 'peak-ratio',
+  datasetId: 'image',
+  spectralAxis: 'shift',
+  unit: 'cm⁻¹',
+  roi: { x: 0, y: 0, width: 2, height: 4 },
+  peakA: point(504),
+  backgroundA: point(503),
+  peakB: point(501),
+  backgroundB: point(500),
+  saturation: 65535,
+  order: 'highest',
+  take: 3,
+}
+
+it('checks every channel on request, even without plots, and cites the first bad sample', async () => {
+  const { bytes, shiftOffset, dataOffset } = wdfMap(2, 4, 5, 'y')
+  const view = new DataView(bytes.buffer)
+  for (let k = 0; k < 5; k++) view.setFloat32(shiftOffset + 4 * k, 504 - k, true)
+  const points = [
+    [9, 1, NaN, 3, 1],
+    [7, 1, 65535, 3, 1],
+    [3, 1, Infinity, 3, 1],
+    [5, 1, 1, 3, 1],
+    [5, 1, 1, 3, 1],
+    [1, 1, 0, 2, 1],
+    [0, 1, 1, 3, 1],
+    [8, 1, 1, 1, 1],
+  ]
+  for (const [i, values] of points.entries())
+    for (const [k, v] of values.entries()) view.setFloat32(dataOffset + 4 * (i * 5 + k), v, true)
+  const result = await cite(bytes, { measure: { ...search, above: 1 } })
+  expect(result.places?.cautions.join()).toMatch(
+    /3 of 6 usable places and 2 of 4 matches.*"reject":"spectrum"/u,
+  )
+  expect(result.places?.rows).toMatchObject([{ ratio: 4 }, { ratio: 3 }, { ratio: 2, x: 0, y: 3 }])
+  expect(result.places?.spectraCsv?.[0]).toBe(
+    'shift,counts\r\n504,9\r\n503,1\r\n502,NaN\r\n501,3\r\n500,1\r\n',
+  )
+  const strict = { ...search, reject: 'spectrum' as const, spectra: false }
+  const { places, citations } = await cite(bytes, { measure: strict })
+  expect(places?.answer).toEqual({ visited: 8, invalid: 5, matches: 3, other: 0 })
+  expect(places?.cautions).toEqual([])
+  expect(places?.rows).toMatchObject([
+    { x: 0, y: 3, ratio: 2 },
+    { x: 1, y: 0, ratio: 2 },
+    { x: 1, y: 1, ratio: 0 },
+  ])
+  expect(places?.invalid.map((row) => row.sample)).toEqual(
+    ['NaN', 65535, 'Infinity'].map((value) => ({ channel: 2, position: 502, value })),
+  )
+  expect(places?.table).toContain(',2,502,65535,"Possible saturation outside')
+  const gap = citations[4]
+  if (!gap?.spectrum) throw Error('Missing saturation citation')
+  expect((await openCitation(JSON.stringify(gap), { file: bytes })).same).toBe('yes')
+  const changed = { ...gap, spectrum: { ...gap.spectrum, reject: 'windows' } }
+  expect((await openCitation(changed, { file: bytes })).same).not.toBe('yes')
+  const low = await cite(bytes, { measure: { ...strict, order: 'lowest', offset: 1, take: 1 } })
+  expect(low.places?.rows).toMatchObject([{ x: 0, y: 3, ratio: 2 }])
+  const single = await cite(bytes, {
+    measure: { ...strict, roi: { x: 1, y: 1, width: 1, height: 1 } },
+  })
+  expect(single.places?.rows).toMatchObject([{ ratio: 0 }])
+})
+
+it('ranks across tiles and returns only the requested page of spectra', async () => {
+  const { bytes, dataOffset } = wdfMap(12, 10, 5, 'x')
+  const data = new DataView(bytes.buffer)
+  for (let i = 0; i < 120; i++) {
+    for (const [k, v] of [1, 3, i, 1, 2 + i].entries())
+      data.setFloat32(dataOffset + 4 * (i * 5 + k), v, true)
+  }
+  const roi = { x: 0, y: 0, width: 12, height: 10 }
+  const { places } = await cite(bytes, {
+    limits: { maxWorkingBytes: 2048 },
+    measure: { ...search, roi, offset: 40, take: 2 },
+  })
+  expect(places?.rows).toMatchObject([
+    { x: 7, y: 6, ratio: 40 },
+    { x: 6, y: 6, ratio: 39.5 },
+  ])
+  expect(places?.csv).toContain('502,79,78')
+  const low = await cite(bytes, {
+    measure: { ...search, roi, order: 'lowest', above: 1, below: 3, spectra: false },
+  })
+  expect(low.places?.rows.map((r) => r.ratio)).toEqual([1.5, 2, 2.5])
+})
+
+it('names the fields of a search when run receives an incomplete request', async () => {
+  const run = (q: unknown) =>
+    command(
+      ['run', '--reader', 'wdf', '--input', file, '--request', JSON.stringify(q)],
+      new AbortController().signal,
+    )
+  await expect(run({ ...search, order: undefined })).rejects.toThrow(/above, below or order/u)
+  await expect(run({ ...search, order: 'top' })).rejects.toThrow(/highest.*lowest.*file/u)
+  await expect(run({ ...search, reject: 'all' })).rejects.toThrow(/windows.*spectrum/u)
+  await expect(run({ ...search, saturate: 5 })).rejects.toThrow(/saturation/u)
+  await expect(run({ ...search, peakA: undefined })).rejects.toThrow(/peakA/u)
+})
+
+it('keeps a windows search within its working limit and reports the unchecked channels', async () => {
+  const { bytes } = wdfMap(2, 4, 74, 'x')
+  const limits = { maxWorkingBytes: 640 }
+  const request = { ...search, spectra: false, order: 'file' as const }
+  const { places } = await cite(bytes, { measure: request, limits })
+  expect(places?.cautions.join()).toContain('Only the four windows')
+  expect(places?.answer.matches).toBe(8)
+  await expect(
+    cite(bytes, { measure: { ...request, reject: 'spectrum' }, limits }),
+  ).rejects.toThrow(/maxWorkingBytes/u)
+})
+
+it('checks an ENVI ignore value outside the windows at a single place', async () => {
+  const header = new TextEncoder().encode(
+    'ENVI\nsamples = 1\nlines = 1\nbands = 5\nfile type = ENVI Standard\ndata type = 12\ninterleave = bip\nbyte order = 0\ndata ignore value = 65534\nwavelength = {500,501,502,503,504}\nwavelength units = nm\n',
+  )
+  const data = new Uint8Array(new Uint16Array([1, 3, 65534, 1, 9]).buffer)
+  const options = { name: 'one.hdr', companions: [{ name: 'one.bin', input: data }] }
+  const q = {
+    ...search,
+    datasetId: 'raster',
+    spectralAxis: 'channel',
+    unit: 'nm',
+    roi: { x: 0, y: 0, width: 1, height: 1 },
+  }
+  const result = await cite(header, { ...options, measure: q })
+  expect(result.places?.spectraCsv?.[0]).toContain('502,65534')
+  expect(result.places?.cautions.join()).toContain('1 of 1 matches')
+  const strict = await cite(header, {
+    ...options,
+    measure: { ...q, reject: 'spectrum', spectra: false },
+  })
+  expect(strict.places?.invalid[0]?.sample).toEqual({ channel: 2, position: 502, value: 65534 })
 })

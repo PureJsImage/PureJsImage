@@ -1,6 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
+import { isBar } from './bars.ts'
 import {
   bottomOf,
   holdsX,
@@ -12,7 +13,16 @@ import {
   shared,
   spanOf,
 } from './boxes.ts'
-import { type Cell, cellOf, hasNumber, holds, isCode, type Line, sameLine } from './cells.ts'
+import {
+  type Cell,
+  cellOf,
+  hasNumber,
+  holds,
+  isCode,
+  isLoose,
+  type Line,
+  sameLine,
+} from './cells.ts'
 import { sides } from './columns.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
@@ -38,6 +48,10 @@ export interface Look extends Paper {
   readonly rules: Rules
   readonly lines: readonly Line[]
   readonly captions: readonly Cell[]
+  /** The first word of each line of a caption. A table ends there. */
+  readonly titles: ReadonlySet<Placed>
+  /** The first word of each cell that goes over all columns. */
+  readonly bars: ReadonlySet<Placed>
   /** Words that run in another direction, at their places on this page. */
   readonly sideways: readonly Placed[]
   /** The usual height of a word. */
@@ -310,9 +324,18 @@ const tops = remembered<Table, ReturnType<typeof topOf>>()
 function topOf(table: Table, heads: Heads, column: number) {
   const { lines, look, held, numeric } = table
   // A line above the headings that stands alone names the table.
-  const [above] = heads.lines
-  const alone = above?.cells.length === 1 && heads.lines.length > 1 ? above.cells[0] : undefined
-  const names = alone && namesTable(alone, table) ? alone : undefined
+  const [above, ...lower] = heads.lines
+  const [next] = lower
+  // Other headings stand beside the middle of a high one, between its first line and its last one.
+  const end = above ? bottomOf(above) - 0.2 * look.letters : 0
+  const [under, ...more] = lower.flatMap(({ cells }) => cells.filter(({ y }) => y >= end))
+  const isPart =
+    !!under &&
+    !more.length &&
+    !!next?.cells.some(({ y }) => y < end) &&
+    !!above?.cells.some((cell) => shared(spanOf(cell), spanOf(under)) > 0)
+  const alone = above?.cells.length === 1 && next && !isPart ? above.cells[0] : undefined
+  const names = alone && (isBar(look, alone) || namesTable(alone, table)) ? alone : undefined
   const cells = lines.flatMap((line) => (line.cells.length > 1 ? line.cells : []))
   const found = headingsOver(names ? heads.lines.slice(1) : heads.lines, column, {
     held,
@@ -367,7 +390,7 @@ function partsOf(table: Table, at: number, place: Area): Parts {
     topOf(table, heads, column),
   )
   // A line over all columns is a heading when the table has a title too.
-  const wide = names && title && isShort(names) ? [names] : []
+  const wide = names && title && title.y < names.y && isShort(names) ? [names] : []
   const value = own?.cells.find((cell) => holds(cell, place)) ?? place
   const headings = tied ? [...wide, ...exactly(found.cells, heads, value, look.letters)] : []
   const row = rowOf(table, at, place, body)
@@ -386,7 +409,8 @@ function partsOf(table: Table, at: number, place: Area): Parts {
   const doubts: string[] = []
   if (!inHeading && !isName && (headings.length || !(isForm || isEntry))) {
     if (!headings.length) doubts.push(noHeading)
-    if (found.unsure) doubts.push(wideHeading)
+    if (found.unsure || headings.some((cell) => isLoose(cell, look.letters)))
+      doubts.push(wideHeading)
   }
   const nameColumns = new Set(label.map((cell) => table.columnAt(middleX(cell))))
   const isCorner = (cell: Cell) => nameColumns.has(table.columnAt(middleX(cell)))

@@ -85,6 +85,7 @@ export async function program(
   reader?: TextReader,
 ) {
   let marks: Mark[] = []
+  let glyphNumber = 0
   const pageRegion = region
   type Entry = Note & { sources?: readonly string[] }
   const notes = new Map<string, Entry>()
@@ -239,6 +240,7 @@ export async function program(
     room.take(384)
     marks.push({
       letter,
+      glyphNumber,
       shape,
       color: ink.rgb,
       opacity: stroke ? s.CA : s.ca,
@@ -518,6 +520,7 @@ export async function program(
       const face = s.font ?? bad()
       if (shown && s.textKnockout && (s.ca < 1 || s.CA < 1 || s.soft || s.blend)) knockout = true
       for (const glyph of items) {
+        glyphNumber++
         if (
           capture &&
           shown &&
@@ -530,7 +533,7 @@ export async function program(
           capture.value += glyph.text ?? '�'
         const space = glyph.bytes === 1 && glyph.code === 32
         if (text) {
-          if (shown) text.glyph(s, tm, glyph)
+          if (shown) text.glyph(s, tm, glyph, glyphNumber)
         } else if (shown && s.mode !== 3) {
           const [x, y] = glyph.origin ?? [0, 0]
           const m = multiply(multiply(s.matrix, tm), [
@@ -685,7 +688,8 @@ export async function program(
               warn('Incomplete PDF content. Check the page.')
               break
             }
-            if (!text) {
+            if (text) text.graphics(entry)
+            else {
               graphics(file, s, entry, warn)
               if (entry.has('SMask')) await setMask(s, entry)
             }

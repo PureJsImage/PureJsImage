@@ -1,4 +1,5 @@
 import type { Area } from '../engine/types.ts'
+import { isBar } from './bars.ts'
 import {
   bottomOf,
   median,
@@ -18,8 +19,9 @@ import { isDrawn } from './ink.ts'
 import { joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
-import { besideHeading } from './support.ts'
+import { besideHeading, noRow, ofFigure, sameNames, someGroups } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
+import { isCaption, isFigure } from './title.ts'
 import { boxOf } from './zone.ts'
 
 export type Names = readonly Cell[]
@@ -164,15 +166,17 @@ const areTwo = (upper: Cell, lower: Cell) =>
 
 const isBullets = ({ text }: Cell) => /^[\u2022\u25aa\u2023\u25e6\u25cf\u25a0\uf0b7 ]+$/u.test(text)
 
-/** Bullets that stand right before a text of the same line. In a table of marks no text follows. */
-const bulletsOf = ({ lines, letters }: Look) =>
+const isCount = ({ text }: Cell) => /^\d{1,2} ?[.)]$/u.test(text)
+
+/** Marks that stand right before a text of the same line. In a table of marks no text follows. */
+const marksOf = ({ lines, letters }: Look, isMark: (cell: Cell) => boolean) =>
   new Set(
     lines.flatMap(({ cells }) =>
       cells.filter((cell, i) => {
         const next = cells[i + 1]
         return (
           !!next &&
-          isBullets(cell) &&
+          isMark(cell) &&
           /\p{L}{2}/u.test(next.text) &&
           next.x - rightOf(cell) < 3 * letters
         )
@@ -180,29 +184,74 @@ const bulletsOf = ({ lines, letters }: Look) =>
     ),
   )
 
+/** Titles, names over all columns, and a line that stands alone between two tables with drawn cells. */
+function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
+  const { lines, titles } = look
+  const isBoxed = (line: { readonly cells: readonly Cell[] } | undefined) =>
+    !!line && line.cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
+  return new Set(
+    lines.flatMap((line, i) => {
+      const { cells } = line
+      const [only, ...others] = cells
+      const isApart =
+        !others.length && !isBoxed(line) && isBoxed(lines[i - 1]) && isBoxed(lines[i + 1])
+      return only && isApart
+        ? [only]
+        : cells.filter(
+            (cell) => isBar(look, cell) || cell.words.slice(0, 1).some((word) => titles.has(word)),
+          )
+    }),
+  )
+}
+
+/**
+ * Finds a heading that has the words of several others. A number below a table, such as the one of the
+ * page, can take the whole line of its headings for one.
+ */
+function lineOfHeadings(headings: readonly Cell[]) {
+  const shortest = new Map<Placed, Cell>()
+  for (const heading of headings)
+    for (const word of heading.words) {
+      const known = shortest.get(word)
+      if (!known || heading.words.length < known.words.length) shortest.set(word, heading)
+    }
+  return ({ words }: Cell) => {
+    const parts = words.flatMap((word) => shortest.get(word) ?? [])
+    return new Set(parts.filter((part) => part.words.length < words.length)).size > 1
+  }
+}
+
 /** All cells of an upright page that belong to a table. The lines of one cell are joined. */
 function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
-  const bullets = bulletsOf(look)
+  const bullets = marksOf(look, isBullets)
+  const counts = marksOf(look, isCount)
   // The bullets of a list in one cell can stand alone, when the text beside them has more lines.
   const columns = [...bullets].map(middleX)
   const isBullet = (cell: Cell) =>
     bullets.has(cell) ||
     (isBullets(cell) && columns.some((x) => Math.abs(x - middleX(cell)) < 0.3 * look.letters))
+  const others = noCells(look, grid)
   const reads = cellsOf(look.lines).flatMap((cell) => {
-    const table = isBullet(cell) ? undefined : tableAt(look, cell)
+    const table = isBullet(cell) || others.has(cell) ? undefined : tableAt(look, cell)
     if (!table || table.contents || !withoutColon(cell)) return []
+    // "2." before the text of a list. Below a heading it is the number of a row.
+    if (counts.has(cell) && !table.headings.length) return []
     const headings = table.headings.filter((heading) => !isBullets(heading))
     return [{ cell, table: { ...table, headings }, empty: false as const }]
   })
+  const isLine = lineOfHeadings(reads.flatMap(({ table }) => table.headings))
+  const inside = reads.filter(({ table }) => table.label.length || !table.headings.some(isLine))
   // The names of two rows are two cells, although they can stand as close as the lines of one.
   const labels = new Map(
-    reads.flatMap(({ table }) =>
+    inside.flatMap(({ table }) =>
       table.label.flatMap((name) => name.words.map((word) => [word, keyOf([name])] as const)),
     ),
   )
   const labelOf = ({ words: [word] }: Cell) => (word && labels.get(word)) ?? ''
-  return [...Map.groupBy(reads, ({ cell, table }) => `${namesOf(table)}|${labelOf(cell)}`).values()]
+  return [
+    ...Map.groupBy(inside, ({ cell, table }) => `${namesOf(table)}|${labelOf(cell)}`).values(),
+  ]
     .flatMap((same) => joined(same, grid, areTwo))
     .map((one) => {
       const box = grid.at(middleX(one.cell), middleY(one.cell))
@@ -228,7 +277,10 @@ function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
   ].map((all) => ({
     all,
     list: all.every(({ table }) => table.list),
-    area: all.find(({ table }) => table.area)?.table.area,
+    area: usual(
+      all.flatMap(({ table }) => table.area ?? []),
+      ({ x, y, width, height }) => `${x} ${y} ${width} ${height}`,
+    ),
     place: around(all.map(({ cell }) => cell)),
   }))
   // Rows without a heading and without a common name have only their place in common.
@@ -243,6 +295,32 @@ function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
   return [...Map.groupBy(pieces.entries(), ([i]) => together.of(i)).values()].map((some) =>
     some.flatMap(([, { all }]) => all),
   )
+}
+
+/** Whether the caption of a figure stands right below a table that has no title of its own. */
+const isInFigure = ({ captions, letters }: Look, area: Area, title: Cell | undefined) =>
+  !(title && isCaption(title.text)) &&
+  captions.some(
+    (one) =>
+      isFigure(one.text) &&
+      one.x < rightOf(area) &&
+      rightOf(one) > area.x &&
+      one.y > bottomOf(area) - 0.3 * letters &&
+      one.y - bottomOf(area) < 2.5 * letters,
+  )
+
+/**
+ * The words of a drawing, such as the front of a device with its connectors, can stand between lines
+ * too. Most of them have no heading, and most places in their rows and columns are empty. Or two equal
+ * parts stand below each other, so each value is a word of its own heading.
+ */
+function isDrawing(columns: readonly Column[], rows: number, filled: readonly Value[]) {
+  const without = columns.filter(({ heading }) => !heading.length).length
+  const isSparse =
+    columns.length > 4 && 2 * without > columns.length && 4 * filled.length < rows * columns.length
+  const isRepeated = ({ cell, table: { headings } }: Value) =>
+    headings.some(({ text }) => text.includes(cell.text) && text !== cell.text)
+  return isSparse || (filled.length > 2 && filled.every(isRepeated))
 }
 
 const isBoxed = (grid: Grid, cells: readonly Cell[]) =>
@@ -578,14 +656,62 @@ function bothColumns(
     : undefined
 }
 
+/** What the rows of a table say about each other. One row alone does not show that its group is lost. */
+function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
+  const from = rows.findIndex(({ group }) => group)
+  const isMixed = from >= 0 && rows.slice(from).some(({ group }) => !group)
+  const namesOf = ({ names, group }: Row) =>
+    names.length ? [...(group ? [group] : []), ...names].map(({ text }) => text) : []
+  // "Site 1" without a group can be one of the rows "North > Site 1" and "South > Site 1".
+  const known = new Map<string, Row[]>()
+  for (const row of rows)
+    for (let own = namesOf(row); own.length; own = own.slice(1)) {
+      const end = own.join('\n')
+      const some = known.get(end)
+      if (some) some.push(row)
+      else known.set(end, [row])
+    }
+  const isNamed = 2 * rows.filter(({ names }) => names.length).length >= rows.length
+  return rows.map((row, i) => {
+    const name = namesOf(row).join('\n')
+    const { group } = row
+    const isOpen = !!group && row.values.some(({ table: { context } }) => !context)
+    const doubts = [
+      ...((isMixed && i >= from) || isOpen ? [someGroups] : []),
+      ...(!name && isNamed ? [noRow] : []),
+      ...(isInFigure ? [ofFigure] : []),
+    ]
+    const others = (name ? (known.get(name) ?? []) : []).filter((other) => other !== row)
+    if (!doubts.length && !others.length) return row
+    // One cell can stand in both rows.
+    const isAlone = ({ column, cell }: Value) =>
+      others.every(({ values }) =>
+        values.some((other) => other.column === column && other.cell === cell),
+      )
+    const values = row.values.map((value) => ({
+      ...value,
+      table: {
+        ...value.table,
+        doubts: [...value.table.doubts, ...doubts, ...(isAlone(value) ? [] : [sameNames])],
+      },
+    }))
+    return { ...row, values }
+  })
+}
+
 function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   const grid = Grid.of(look)
   const striped = isStriped(grid, read)
   const all = striped ? withoutSeams(read) : read
   const wordsOf = (cells: readonly (Cell | undefined)[]) =>
     new Set(cells.flatMap((cell) => cell?.words ?? []))
-  const heads = wordsOf(all.flatMap(({ table }) => [...table.headings, ...table.corner]))
   const above = wordsOf(all.flatMap(({ table }) => [table.title, table.context]))
+  // The name of a group has no heading. The row above it can look like one.
+  const heads = wordsOf(
+    all.flatMap(({ cell, table }) =>
+      allIn(cell, above) ? [] : [...table.headings, ...table.corner],
+    ),
+  )
   const labels = wordsOf(all.flatMap(({ table }) => table.label))
   // The name of a row can stand as a heading over the name below it. It is no heading of values.
   const overValues = wordsOf(
@@ -733,20 +859,24 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   })
   // A bullet of a text has no name, and it says nothing.
   const says = ({ cell: { text } }: Value) => !!text && !saysNothing(text)
-  const rows = made.filter(
-    ({ names, values }) => values.some(says) || (names.length && values.length),
+  const area = around(all.map(({ cell }) => cell))
+  const title = usual(
+    all.flatMap(({ table }) => table.title ?? []),
+    (cell) => keyOf([cell]),
+  )
+  const rows = withDoubts(
+    made.filter(({ names, values }) => values.some(says) || (names.length && values.length)),
+    isInFigure(look, area, title),
   )
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
   if (!rows.some(({ values }) => values.some(isNamed))) return
   const filled = rows.flatMap(({ values }) => values.filter(({ empty }) => !empty))
+  if (isDrawing(columns, rows.length, filled)) return
   return {
     list: all.every(({ table }) => table.list),
     drawn: 2 * filled.filter(({ cell }) => isBoxed(grid, [cell])).length >= filled.length,
-    area: around(all.map(({ cell }) => cell)),
-    title: usual(
-      all.flatMap(({ table }) => table.title ?? []),
-      (cell) => keyOf([cell]),
-    ),
+    area,
+    title,
     columns: columns.map(({ heading }) => heading),
     rows,
   }

@@ -5,11 +5,13 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, type Lexer, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { insides } from './fonts/index.ts'
+import { batchText, checkPaint } from './paint-order.ts'
 import { passPaths } from './pass.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
+import { Rules } from './text-rules.ts'
 import { isUnit } from './units.ts'
 import { WordClip } from './word-clip.ts'
 import { type Letter, lines, union, type Word } from './words.ts'
@@ -49,8 +51,11 @@ function changedValue(tag: string, drawn: string) {
   return value(tag) || value(drawn)
 }
 
-function reader({ file, region, room }: View) {
+function reader({ file, region, room, settings }: View) {
   const letters: Letter[] = []
+  let painted = false
+  let rules =
+    batchText in settings && !('limits' in settings && settings.limits) ? new Rules() : undefined
   // Letters that the file does not name, or that only follow from a standard encoding.
   const open = new Map<Letter, { font: PageFont; glyph: PageGlyph }>()
   const fonts = new Set<PageFont>()
@@ -110,6 +115,20 @@ function reader({ file, region, room }: View) {
         warn('Text clips use letter boxes. Check the drawing.')
       }
       const kind = silent.get(op)
+      // A drawing, a change of ink or transparency can hide ordinary black type.
+      if (
+        !painted &&
+        (kind === 'path' ||
+          op === 'Do' ||
+          op === 'BI' ||
+          op === 'gs' ||
+          (kind === 'color' &&
+            !['d', 'w', 'i', 'j', 'J', 'M'].includes(op) &&
+            !(op === 'g' && args[0] === 0)))
+      )
+        painted = true
+      if (rules && (op === 'Do' || op === 'BI' || (kind && !rules.add(op, args, s.matrix))))
+        rules = undefined
       // Keep just the bounds until a path ends. Most paths never become clips.
       if (kind === 'path') {
         path.add(op, args, s.matrix)
@@ -139,10 +158,13 @@ function reader({ file, region, room }: View) {
       if (pending || silent.get(op) !== 'path') return lex.p
       const from = lex.p
       const stop = passPaths(lex, matrix, room, dense)
-      if (lex.p > from) path.clear()
+      if (lex.p > from) {
+        if (rules && !rules.passed(lex.b.subarray(from, lex.p), matrix)) rules = undefined
+        path.clear()
+      }
       return stop
     }
-    function glyph(s: State, tm: Matrix, g: PageGlyph) {
+    function glyph(s: State, tm: Matrix, g: PageGlyph, glyphNumber: number) {
       const font = s.font ?? bad()
       const m = multiply(s.matrix, tm)
       // The text scale has no shear. Apply its two scales and rise directly.
@@ -279,6 +301,7 @@ function reader({ file, region, room }: View) {
       if (text === undefined || (!text && !actual)) return
       if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
       const letter: Letter = {
+        glyphNumber,
         left,
         right,
         top: low,
@@ -294,6 +317,7 @@ function reader({ file, region, room }: View) {
         space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
+      if (s.mode === 3 || s.mode === 7) letter.invisible = true
       if (cut) letter.cut = true
       if (trimmed || actual?.trimmed) letter.trimmed = true
       if (actual) {
@@ -305,6 +329,11 @@ function reader({ file, region, room }: View) {
     }
     return {
       skip,
+      // An opaque fill with normal blending cannot hide a word on its own.
+      graphics(entry: Dict) {
+        if (entry.size !== 2 || entry.get('ca') !== 1 || name(entry.get('BM')) !== 'Normal')
+          rules = undefined
+      },
       pass,
       glyph,
       close() {
@@ -327,6 +356,8 @@ function reader({ file, region, room }: View) {
   }
   return {
     stream,
+    needsDrawing: (rows: Word[][], warned: boolean) =>
+      painted && (!rules || warned || notes.size > 0 || rules.touches(rows)),
     letters,
     open,
     fonts,
@@ -368,7 +399,16 @@ export async function readText(view: View): Promise<TextOfPage> {
     throwIfAborted(settings.signal)
     letters = letters.filter((letter) => letter.text)
   }
-  const rows = lines(letters, region, leaf.matrix[0] <= 0, text.warn)
+  const rows = lines(
+    letters,
+    region,
+    leaf.matrix[0] <= 0,
+    text.warn,
+    undefined,
+    batchText in settings,
+  )
+  if (text.needsDrawing(rows, result.notes.length > 0) || leaf.node.has('Annots'))
+    checkPaint.add(rows)
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,

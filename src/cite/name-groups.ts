@@ -65,7 +65,7 @@ type Side = 'row' | 'heading'
 type Path = readonly string[]
 const keyOf = (path: Path) =>
   JSON.stringify(path.map((name) => name.split(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu)))
-// Keep conditions like "(peak)" and letters that distinguish "Model A" from "Model B".
+// Keep conditions like "(peak)", and letters that tell "Model A" and "Model B" apart.
 function withoutUnit(text: string) {
   const match = /[([]\s*([^()[\]\s]+)\s*[)\]]$/u.exec(text)
   const unit = match?.[1]
