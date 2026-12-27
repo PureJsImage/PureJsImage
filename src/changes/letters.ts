@@ -1,4 +1,4 @@
-import { around, type Token } from './lines.ts'
+import type { Token } from './lines.ts'
 import type { Box } from './places.ts'
 
 interface Placed {
@@ -55,19 +55,35 @@ function divides(letters: readonly Letter[], at: number) {
   )
 }
 
-/** A smaller gap between two words of a line is no space for a reader. */
-export const isSpace = ({ box: [x, , w, h] }: Placed, { box: [next, , , high] }: Placed) =>
-  next - x - w > 0.12 * Math.min(h, high)
-
-/** True when both groups of words are equally wide, so that only the spaces are set in another way. */
-function asWide(one: readonly Token[], two: readonly Token[]) {
-  if (new Set(one.map(({ line }) => line)).size > 1) return false
-  if (new Set(two.map(({ line }) => line)).size > 1) return false
-  const [, , first, high] = around(one.map(({ box }) => box))
-  const [, , second, tall] = around(two.map(({ box }) => box))
-  // A space is at least twice as wide. The height of a word says little about the size of its letters.
-  return Math.abs(first - second) < Math.max(1.5, 0.1 * Math.min(high, tall))
+/** The gaps in a line of words that a reader sees as spaces, and how wide the line is. */
+function gapsIn(words: readonly Placed[]) {
+  const [first, ...others] = words.toSorted((a, b) => a.box[0] - b.box[0])
+  if (!first) return { gaps: 0, width: 0, height: 0 }
+  let [gaps, right, height] = [0, first.box[0] + first.box[2], first.box[3]]
+  for (const {
+    box: [x, , w, h],
+  } of others) {
+    if (x - right > 0.12 * Math.min(h, height)) gaps += x - right
+    right = Math.max(right, x + w)
+    height = Math.min(height, h)
+  }
+  return { gaps, width: right - first.box[0], height }
 }
+
+/**
+ * True when a space came or went between the same letters. It makes the line wider. Programs also
+ * store one word in parts, with small gaps that change nothing.
+ */
+export function otherSpaces(one: readonly Placed[], two: readonly Placed[]) {
+  const [a, b] = [gapsIn(one), gapsIn(two)]
+  const [more, wider] = [a.gaps - b.gaps, a.width - b.width]
+  // A space is at least twice as wide. The height of a word says little about the size of its letters.
+  if (!more || Math.abs(wider) < Math.max(1.5, 0.1 * Math.min(a.height, b.height))) return false
+  // The letters of the line with the gaps can be a little narrower. More than that is no trace.
+  return more > 0 === wider > 0 || Math.abs(wider) > 0.1 * Math.max(a.width, b.width)
+}
+
+const inLine = (tokens: readonly Token[]) => new Set(tokens.map(({ line }) => line)).size < 2
 
 /**
  * True when two passages have the same letters and signs in the same words. Programs divide words at
@@ -80,7 +96,9 @@ export function sameText(old: readonly Token[], next: readonly Token[]) {
   let [from, to, doubt] = [0, 0, false]
   const close = () => {
     const tokens = (letters: readonly Letter[]) => [...new Set(letters.map(({ token }) => token))]
-    return !doubt || asWide(tokens(a.slice(from, i)), tokens(b.slice(to, j)))
+    if (!doubt) return true
+    const [one, two] = [tokens(a.slice(from, i)), tokens(b.slice(to, j))]
+    return inLine(one) && inLine(two) && !otherSpaces(one, two)
   }
   while (i < a.length || j < b.length) {
     const [one, two] = [a[i], b[j]]
@@ -105,7 +123,7 @@ export function sameText(old: readonly Token[], next: readonly Token[]) {
       const last = one.begins ? a[i - 1] : b[j - 1]
       const free = unspaced.test(first.text) || (!!last && unspaced.test(last.text))
       if (!free) {
-        if (first.token.at) doubt ||= !!last && isSpace(last.token, first.token)
+        if (first.token.at) doubt = true
         else if (!(last && dash.test(last.text)) && !address.test(whole.token.text)) return false
       }
     }

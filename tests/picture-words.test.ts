@@ -398,7 +398,7 @@ describe('an answer from words of a picture', () => {
   })
 
   it('compares two versions, and marks what the reader is not sure about', async () => {
-    const small = (value: string) => sheet([[value, 8, 10]], '', '', '40 30')
+    const small = (value: string) => sheet([[value, 8, 20]], '', '', '200 40')
     const words = readerOf(small('28.4'), (word) => ({ ...word, confidence: 0.6 }))
     // The old file has stored words, so only the new one is read. Both pages are pictures too.
     const file = await scanOf(small('28.4'))
@@ -416,7 +416,7 @@ describe('an answer from words of a picture', () => {
     expect([alone.words, alone.figures]).toMatchObject([[], [{ verdict: 'unclear' }]])
     expect(report.notes[0]).toContain('reader 1.0 read the words of page 1 of the new file')
     // White words on the same picture. There, another number is a mistake of the reader.
-    const old = await scanOf(small('23.4'), '0 Tr 1 g /F 8 Tf 1 0 0 1 8 20 Tm (23.4) Tj')
+    const old = await scanOf(small('23.4'), '0 Tr 1 g /F 8 Tf 1 0 0 1 90 20 Tm (23.4) Tj')
     const equal = await findChanges(old, await scanOf(small('23.4')), { words })
     if (equal.kind !== 'documents') throw new Error('Expected documents')
     expect([equal.words, equal.figures.map(({ verdict }) => verdict)]).toEqual([[], ['same']])

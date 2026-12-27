@@ -41,7 +41,8 @@ The answer stays near 4,000 characters. `--all` lists everything.
 Files belong together when their names are equal. The ending can differ. The others are searched for in the whole old version.
 
 **`unclear` is no change and no proof of a copy.** It comes with a second photo of the same thing, a turn by a few degrees, very
-strong compression, a faint mark, or an icon on a page. Files that cannot be read are in `failed`.
+strong compression, a faint mark, an icon on a page, or a page whose words only one file stores as text. Files that cannot be
+read are in `failed`.
 
 ## Two PDF files
 

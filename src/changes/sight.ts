@@ -324,8 +324,9 @@ export function hideWords(
     const [a, b] = [paperAround(first, found, at, reach), paperAround(second, found, at, reach)]
     return Math.abs(a[0] - b[0]) < 45 && Math.abs(a[1] - b[1]) < 14 && Math.abs(a[2] - b[2]) < 14
   }
-  const zoom = Math.max(1, Math.round(scale / 1.7))
-  const newPaper = ([x, y, w, h]: Box) => {
+  const newPaper = ([x, y, w, h]: Box, high: number) => {
+    // A stroke of a large letter is no background.
+    const zoom = Math.max(1, Math.round(scale / 1.7), Math.round(high / 10 / side))
     const [left, top] = [Math.max(0, Math.floor(x / side)), Math.max(0, Math.floor(y / side))]
     const [right, bottom] = [Math.min(across, (x + w) / side), Math.min(down, (y + h) / side)]
     // The rows above each block, with the block itself, that have another paper.
@@ -335,8 +336,8 @@ export function hideWords(
       for (let u = left; u < right; u++) {
         const own = samePaper(v * across + u, 0) ? 0 : (rows[u - left] ?? 0) + 1
         rows[u - left] = own
-        for (const [i, [wide, high]] of groups.entries()) {
-          const run = own >= high * zoom ? (runs[i] ?? 0) + 1 : 0
+        for (const [i, [wide, tall]] of groups.entries()) {
+          const run = own >= tall * zoom ? (runs[i] ?? 0) + 1 : 0
           if (run >= wide * zoom) return true
           runs[i] = run
         }
@@ -348,7 +349,7 @@ export function hideWords(
     // The letters of another font can be larger.
     const room = 2 * scale + high / 4
     const [x, y, w, h] = [left - room, top - room, wide + 2 * room, high + 2 * room]
-    if (newPaper([x, y, w, h])) continue
+    if (newPaper([x, y, w, h], high)) continue
     // Some paper shows between letters of this height.
     const reach = Math.min(mostReach, Math.max(1, Math.round(high / 2 / side)))
     const [right, bottom] = [Math.min(across, (x + w) / side), Math.min(down, (y + h) / side)]
