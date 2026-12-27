@@ -79,7 +79,6 @@ import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cfProjection from './netcdf/cf-projection.ts'
 import * as flirProbe from './scientific/formats/flir-probe.ts'
 import * as palettes from './scientific/palettes.ts'
-import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
 import * as answers from './view/answers.ts'
 import * as openFile from './view/open-file.ts'
@@ -178,7 +177,6 @@ export const parts: readonly object[] = [
   cfProjection,
   flirProbe,
   palettes,
-  sourceIdentity,
   httpRange,
   answers,
   openFile,
