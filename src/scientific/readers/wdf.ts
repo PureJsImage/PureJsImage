@@ -76,10 +76,14 @@ const spatialAxes = async (
   map: DataView,
   origins: Block,
   records: number,
+  capacity: number,
+  acquired: number,
 ) => {
   const { source, id: resourceId } = context.primary
   const points = grid.width * grid.height
-  const size = 24 + points * 8
+  // ORGN can reserve a whole scan even when only its prefix was measured.
+  const reserved = origins.size === 4 + (24 + capacity * 8) * records
+  const size = 24 + (reserved ? capacity : acquired) * 8
   if (records < 2 || records > 128 || origins.size !== 4 + size * records)
     throw invalidInput('Invalid WDF origin table size')
   const count = viewOf(await readExactly(source, origins.offset, 4, context)).getUint32(0, true)
@@ -104,8 +108,9 @@ const spatialAxes = async (
     const last = viewOf(
       await readExactly(source, start + (length - 1) * stride * 8, 8, context),
     ).getFloat64(0, true)
-    const step = (last - origin) / (length - 1)
     const field = id === 'x' ? 8 : 12
+    // A single complete line has only one observed position on the slow axis.
+    const step = length === 1 ? map.getFloat32(field + 12, true) : (last - origin) / (length - 1)
     if (
       !Number.isFinite(origin) ||
       !Number.isFinite(step) ||
@@ -331,6 +336,7 @@ const mapDataset = (
   axes: ScientificAxisDescriptor[],
   wavelengths: number[],
   laser: number,
+  warning?: string,
 ): ScientificDataset => {
   const { width, height, bands, yFast } = grid
   const descriptor = normalizeScientificDatasetDescriptor({
@@ -341,6 +347,7 @@ const mapDataset = (
     metadata: {
       wdf: {
         fastAxis: yFast ? 'y' : 'x',
+        ...(warning ? { warning } : {}),
         ...(wavelengths.length ? { wavelengthsNm: wavelengths, laserWavenumber: laser } : {}),
       },
     },
@@ -427,7 +434,11 @@ export const wdfReader: ScientificReader = Object.freeze({
       throw unsupportedOperation('WDF requires unflagged, single-trace mapping data in counts')
     const bands = header.getUint32(60, true)
     const capacity = uint64(header, 64)
-    if (capacity !== uint64(header, 72)) throw unsupportedOperation('Incomplete WDF acquisition')
+    const acquired = uint64(header, 72)
+    if (acquired > capacity)
+      throw invalidInput(
+        'WDF reports more spectra than its capacity. Check the original acquisition.',
+      )
     if (!bands || bands !== header.getUint32(88, true))
       throw invalidInput('Invalid WDF spectral dimensions')
     if (bands > 65536 || capacity > 4_194_304)
@@ -436,7 +447,16 @@ export const wdfReader: ScientificReader = Object.freeze({
     const mode = header.getUint32(132, true)
     const laser = header.getFloat32(156, true)
     const { data, map, coordinates, origins } = await mapBlocks(context)
-    if (data.size !== capacity * bands * 4) throw invalidInput('WDF DATA size mismatch')
+    const incomplete = acquired < capacity
+    const progress = `Incomplete WDF acquisition. The header reports ${acquired} of ${capacity} spectra, with ${capacity - acquired} missing.`
+    if (data.size !== capacity * bands * 4 && data.size !== acquired * bands * 4)
+      throw invalidInput(
+        `WDF DATA size mismatch. The header reports ${acquired} of ${capacity} spectra. Export the acquired spectra again.`,
+      )
+    if (incomplete && (mode !== 3 || !map || !acquired))
+      throw unsupportedOperation(
+        `${progress} Export the acquired spectra separately or use a complete map.`,
+      )
     if (mode !== 3) {
       if (map || capacity < 1 || (mode === 1 && capacity !== 1))
         throw unsupportedOperation('Inconsistent WDF acquisition mode')
@@ -460,6 +480,10 @@ export const wdfReader: ScientificReader = Object.freeze({
     const flags = geometry.getUint32(0, true)
     const width = geometry.getUint32(32, true)
     const height = geometry.getUint32(36, true)
+    if (incomplete && flags !== 0 && flags !== 2)
+      throw unsupportedOperation(
+        `${progress} The scan order is unclear. Export the acquired spectra separately.`,
+      )
     if (flags === 128 && height === 1 && width === capacity && geometry.getUint32(40, true) === 1)
       return traceDocument(
         context,
@@ -481,16 +505,41 @@ export const wdfReader: ScientificReader = Object.freeze({
       throw unsupportedOperation('WDF requires an X-fast or Y-fast rectangular map')
     if (width * height !== capacity)
       throw invalidInput('WDF map dimensions disagree with spectrum count')
-    const grid = { width, height, bands, yFast: flags === 2 }
-    const axes = await spatialAxes(context, grid, geometry, origins, originsCount)
+    const yFast = flags === 2
+    const line = yFast ? height : width
+    const lines = Math.floor(acquired / line)
+    const direction = yFast ? 'column' : 'row'
+    if (!lines)
+      throw unsupportedOperation(
+        `${progress} No complete ${direction} is stored. Export the individual spectra.`,
+      )
+    const grid = { width: yFast ? lines : width, height: yFast ? height : lines, bands, yFast }
+    const tail = acquired % line
+    const warning = incomplete
+      ? `${progress} Use the ${grid.width} by ${grid.height} map of complete ${direction}s.${tail ? ` Export the ${tail} remaining ${tail === 1 ? 'spectrum' : 'spectra'} separately.` : ''}`
+      : undefined
+    const axes = await spatialAxes(
+      context,
+      grid,
+      geometry,
+      origins,
+      originsCount,
+      capacity,
+      acquired,
+    )
     const spectral = await shifts(context, coordinates, bands, laser)
     axes.push(spectral.axis)
     return singleDatasetDocument({
       context,
       reader: wdfReaderDescriptor,
-      metadata: { width, height, bands },
+      metadata: {
+        width: grid.width,
+        height: grid.height,
+        bands,
+        ...(warning ? { warning, capacity, acquired } : {}),
+      },
       datasetId: 'image',
-      dataset: mapDataset(source, grid, data.offset, axes, spectral.wavelengths, laser),
+      dataset: mapDataset(source, grid, data.offset, axes, spectral.wavelengths, laser, warning),
     })
   },
 })

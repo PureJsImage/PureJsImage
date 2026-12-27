@@ -30,6 +30,9 @@ export function spectralNote(
   descriptor: ScientificDatasetDescriptor,
   selected?: readonly number[],
 ) {
+  const wdf = descriptor.metadata?.wdf
+  if (wdf && typeof wdf === 'object' && 'warning' in wdf && typeof wdf.warning === 'string')
+    return wdf.warning
   const envi = descriptor.metadata?.['purejsimage:envi']
   if (envi && typeof envi === 'object' && 'fields' in envi) {
     const fields = envi.fields
