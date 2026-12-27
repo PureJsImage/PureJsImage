@@ -77,12 +77,8 @@ const isUnread = ({ text }: Word) => text.includes(unknownLetter)
  * Leaves out the words that stand on a place that looks the same. A new or moved passage can begin
  * with the same words as the one that stood there before. It stays whole, as far as it can be read.
  */
-function without(
-  { old, new: next }: Sides,
-  standing: ReadonlySet<Token | WordChange>,
-  kept: ReadonlySet<Token>,
-): Sides {
-  const changed = (token: Token) => kept.has(token) || !standing.has(token)
+function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordChange>): Sides {
+  const changed = (token: Token) => !standing.has(token)
   const left = { old: old.filter(changed), new: next.filter(changed) }
   const [all, rest] = [old.length + next.length, left.old.length + left.new.length]
   const readable = ![...old, ...next].some(isUnread)
@@ -177,6 +173,8 @@ export interface Matched {
   readonly partners: ReadonlyMap<Token, Token>
   /** Words without a partner. */
   readonly free: Both<readonly Token[]>
+  /** Changed words of tables, by the name of the row and the heading. */
+  readonly sure: ReadonlySet<Token>
   /** Changes of the lines that come back on the pages. */
   readonly heads: readonly WordChange[]
   /** The old page for each new one. No page is there twice. */
@@ -191,12 +189,13 @@ export interface Matched {
  */
 export function matchWords(old: readonly PageLines[], next: readonly PageLines[]): Matched {
   if (inOrder(old, next)) return joinedTexts(old, next)
-  const { tokens, partners, free, heads, pages, changes } = joinedTexts(next, old)
+  const { tokens, partners, free, sure, heads, pages, changes } = joinedTexts(next, old)
   const seen = new Map(heads.map((head) => [mirrored(head), head]))
   return {
     tokens: { old: tokens.new, new: tokens.old },
     partners,
     free: { old: free.new, new: free.old },
+    sure,
     heads: [...seen.keys()],
     pages: new Map([...pages].map(([page, own]) => [own.page, { ...own, page }])),
     changes(standing) {
@@ -267,7 +266,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     old: new Map([...pages].map(([page, { page: from }]) => [from, page])),
     new: new Map([...pages].map(([page, { page: from }]) => [page, from])),
   })
-  const { parts, kept, sure } = traded(found, partners, a, b, pageOf, mateOf)
+  const { parts, sure } = traded(found, partners, a, b, pageOf, mateOf)
   const headGroups = [
     ...runningChanges(before.heads, after.heads).map((change) => [change]),
     ...rowChanges(
@@ -289,6 +288,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     partners,
     pages,
     free: { old: parts.flatMap((part) => part.old), new: parts.flatMap((part) => part.new) },
+    sure,
     heads,
     changes(standing) {
       const unread = { old: new Set<number>(), new: new Set<number>() }
@@ -314,7 +314,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
           new: all.new.filter((token) => !inCells.has(token)),
         }
         if (sameText(part.old, part.new)) return []
-        const sides = without(part, standing, kept)
+        const sides = without(part, standing)
         const [one, two] = [joined(sides.old), joined(sides.new)]
         if ([one, two].some((text) => text.includes(unknownLetter))) {
           // These words do not look the same, so fitting letters are no proof.

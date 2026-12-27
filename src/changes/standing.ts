@@ -54,7 +54,8 @@ function regrouped(
   olds: readonly Placed[],
   news: readonly Placed[],
   open: (word: Placed) => boolean,
-  partners: ReadonlyMap<Token, Token>,
+  /** True for a word whose place the same word of another place has now. */
+  taken: (word: Placed, group: readonly Placed[]) => boolean,
   weak: (box: Box) => boolean,
 ): Token[] {
   const left = new Set([...olds, ...news])
@@ -68,10 +69,7 @@ function regrouped(
         left.delete(other)
         group.push(other)
       }
-    // Another word of the other file has the place of this one.
-    const own = new Set(group.map(({ token }) => token))
-    if (group.some(({ token }) => partners.has(token) && !own.has(partners.get(token) ?? token)))
-      continue
+    if (group.some((word) => taken(word, group))) continue
     const [one, two] = [olds, news].map((all) => group.filter((word) => all.includes(word)))
     if (!one?.length || !two?.length || sorted(one) !== sorted(two)) continue
     // Two digits that changed places are a change. The place of a letter in a long word is a guess.
@@ -90,7 +88,7 @@ function regrouped(
  * as shapes.
  */
 export function standing(
-  { tokens, partners, free, heads }: Matched,
+  { tokens, partners, free, sure, heads }: Matched,
   pairs: ReadonlyMap<number, PagePair>,
 ): Set<Token | WordChange> {
   const found = new Set<Token | WordChange>()
@@ -102,6 +100,7 @@ export function standing(
   const looksSame = (pair: PagePair, box: Box, side: 'old' | 'new') =>
     pair.strongest(box, side, 'word') < leastUnlike
   for (const pair of pairs.values()) {
+    const changed = pair.spots.length > 0
     const olds = (byPage.old.get(pair.old) ?? []).map((token) => ({
       token,
       box: pair.toNew(token.box),
@@ -113,10 +112,12 @@ export function standing(
     ] as const) {
       for (const { token, box } of own) {
         if (!alone[side].has(token) || !looksSame(pair, token.box, side)) continue
+        // When the rows of a table move, an equal value can stand on the place of a lost one.
+        if (changed && sure.has(token)) continue
         const here = others.filter((word) => covers(word.box, box))
         // In a list of equal rows, the next row can stand where a lost one was.
         const moved =
-          pair.spots.length > 0 &&
+          changed &&
           here.some((word) => {
             const partner = partners.get(word.token)
             if (!partner || word.token.text !== token.text) return false
@@ -147,9 +148,15 @@ export function standing(
       }
     }
     const open = ({ token }: Placed) =>
-      (alone.old.has(token) || alone.new.has(token)) && !found.has(token)
+      (alone.old.has(token) || alone.new.has(token)) &&
+      !found.has(token) &&
+      !(changed && sure.has(token))
+    const taken = ({ token }: Placed, group: readonly Placed[]) => {
+      const partner = changed && partners.get(token)
+      return !!partner && !group.some((word) => word.token === partner)
+    }
     const weak = (box: Box) => pair.otherLetters || pair.strongest(box, 'new', 'word') < clear
-    for (const token of regrouped(olds, news, open, partners, weak)) found.add(token)
+    for (const token of regrouped(olds, news, open, taken, weak)) found.add(token)
   }
   const pairOf = (page: number, side: 'old' | 'new') =>
     side === 'new' ? pairs.get(page) : [...pairs.values()].find((pair) => pair.old === page)

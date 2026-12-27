@@ -23,6 +23,12 @@ interface Page {
   readonly texts: ReadonlyMap<string, number>
 }
 
+/** The words of a page that a program turned stand upright, and its rows are columns. */
+function isTurned(lines: readonly Line[]) {
+  const long = lines.flatMap(({ words }) => words.filter(({ text }) => text.length > 3))
+  return long.filter(({ box }) => box[3] > box[2]).length > long.length / 2
+}
+
 function pageOf(lines: readonly Line[], tokens: readonly Token[]): Page {
   const rows = rowsOf(lines)
   const places = new Map<Word, Place>()
@@ -62,7 +68,7 @@ export function movedCells(
   const moved: Moved[] = []
   for (const [page, { page: from }] of pages) {
     const [before, after] = [oldPages.get(from), newPages.get(page)]
-    if (!before || !after) continue
+    if (!before || !after || isTurned(before) !== isTurned(after)) continue
     moved.push(
       ...onPage(
         pageOf(before, olds?.get(from) ?? []),
@@ -132,6 +138,9 @@ function onPage(before: Page, after: Page, partners: ReadonlyMap<Token, Token>):
     return !!partner && partner.row !== there.row
   }
   const isMoved = (here: Place, there: Place) => {
+    const [[x, y, , h], [u, v, , k]] = [here.cell.box, there.cell.box]
+    // On its old place, a value only seems to be in another row or below another heading.
+    if (Math.abs(x - u) < h / 2 && Math.min(y + h, v + k) > Math.max(y, v)) return false
     // Without a heading, two columns of running text look like a table too.
     const sure =
       isValue(here.cell) ||

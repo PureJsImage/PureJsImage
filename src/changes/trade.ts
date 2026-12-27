@@ -10,11 +10,14 @@ interface Part {
 /** Two words this near stand on the same place, in pixels. */
 const near = 6
 const cell = 8
+/** So much of a page stands where it stood when no row or line of it moved. */
+const leastCalm = 0.85
 
 /** Finds the word with the same text that stands on a place of a page. */
 function placesOf(tokens: readonly Token[], pageOf: (token: Token) => number) {
   const key = (page: number, text: string, x: number, y: number) => `${page} ${x} ${y} ${text}`
-  const at = ({ box }: Token) => [Math.floor(box[0] / cell), Math.floor(box[1] / cell)] as const
+  const at = ({ box: [x, y, , h] }: Token) =>
+    [Math.floor(x / cell), Math.floor((y + h) / cell)] as const
   const places = new Map<string, Token>()
   for (const token of tokens) places.set(key(pageOf(token), token.text, ...at(token)), token)
   return (token: Token, page: number) => {
@@ -28,18 +31,25 @@ function placesOf(tokens: readonly Token[], pageOf: (token: Token) => number) {
   }
 }
 
-const stands = ({ box: [x, y] }: Token, { box: [u, v] }: Token) =>
-  Math.abs(x - u) < near && Math.abs(y - v) < near
+const stands = ({ box: [x, y, w, h] }: Token, { box: [u, v, t, k] }: Token) =>
+  Math.abs(x - u) < Math.max(2, Math.min(near, w / 2, t / 2)) && Math.abs(y + h - v - k) < near
 
 /**
- * Tells whether the other words of a row stand where they stood in the other file, above all its name
+ * Tells whether nearly all words of a page or the other words of a row stand where they stood in the other file, above all its name
  * at the left. Text that moved down can have an equal word on any place.
  */
 function standingRows(tokens: readonly Token[], stood: (token: Token) => boolean) {
   const middle = ({ box }: Token) => box[1] + box[3] / 2
   const bands = Map.groupBy(tokens, (token) => `${token.page} ${Math.round(middle(token) / cell)}`)
   const rows = new Map<string, { readonly first: readonly Token[]; still: number; all: number }>()
+  const pages = new Map(
+    [...Map.groupBy(tokens, ({ page }) => page)].map(([page, on]) => [
+      page,
+      on.filter(stood).length / on.length,
+    ]),
+  )
   return (token: Token) => {
+    if ((pages.get(token.page) ?? 0) > leastCalm) return true
     const band = Math.round(middle(token) / cell)
     const key = `${token.page} ${band}`
     let row = rows.get(key)
@@ -58,8 +68,7 @@ function standingRows(tokens: readonly Token[], stood: (token: Token) => boolean
 /**
  * Of equal words, such as the marks of a table, the order of the text can leave over one that stands
  * where it was before. Gives the place in its stead that has no such word in the other file. A changed
- * cell of a table becomes a part of its own. The words in `kept` are changes even when their place
- * looks as before, because rows or lines that moved can show an equal word there.
+ * cell of a table becomes a part of its own.
  */
 export function traded(
   parts: readonly Part[],
@@ -70,7 +79,6 @@ export function traded(
   mateOf: (token: Token, side: 'old' | 'new') => Mate,
 ): {
   readonly parts: Part[]
-  readonly kept: ReadonlySet<Token>
   readonly sure: ReadonlySet<Token>
 } {
   const inParts = {
@@ -99,7 +107,10 @@ export function traded(
       const mate = mateOf(token, side)
       const partner = partners.get(token)
       // A row whose name has a partner went to another page.
-      if (mate.changed && !mate.label?.some((word) => partners.has(word))) {
+      const label = mate.label?.some((word) => partners.has(word))
+      // Programs set spaces in other ways, so one of them can seem to have other cells.
+      const same = stood[side](token) && calm[side](token)
+      if (mate.changed && !label && !same) {
         const key = `${pageOf[side](token)}\n${mate.changed}`
         const cell = cells.get(key) ?? { old: [], new: [] }
         cells.set(key, cell)
@@ -135,13 +146,6 @@ export function traded(
       if (!loser) continue
       partners.delete(loser)
       leave(loser, own)
-    }
-  // The same word of the other file belongs to another place, so this one is a change all the same.
-  const kept = new Set(sure)
-  for (const side of ['old', 'new'] as const)
-    for (const token of free[side]) {
-      const there = place[side](token, pageOf[side](token))
-      if (there && partners.has(there)) kept.add(token)
     }
   const rest = (tokens: readonly Token[], side: 'old' | 'new') =>
     tokens.filter((token) => free[side].has(token) && !sure.has(token))
@@ -179,7 +183,6 @@ export function traded(
     ]
       .filter((part) => part.old.length || part.new.length)
       .sort((one, two) => orderOf(one) - orderOf(two)),
-    kept,
     sure,
   }
 }
