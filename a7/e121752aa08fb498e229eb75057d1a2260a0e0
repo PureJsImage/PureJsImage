@@ -1,0 +1,69 @@
+docs/compare.md
+  s_d4ca00bc3d30aa::t_56081901137fa2 38,55-58
+src/changes/answer.ts
+  s_d4ca00bc3d30aa::t_f96d73409dde27 80-82,84,90,92,100,109,111,201-203
+src/changes/documents.ts
+  s_d4ca00bc3d30aa::t_68b9f0f7546757 7-19,24,33-48,52-58,60-61,67-75,82,141-151,153-160,162-173,175-190,192-200,209-210,212,214,216,222-228
+src/changes/drawings.ts
+  s_d4ca00bc3d30aa::t_0d04eb52fff4fe 1-160
+src/changes/figures.ts
+  s_d4ca00bc3d30aa::t_4115b1017c4891 1-419
+src/changes/folders.ts
+  s_d4ca00bc3d30aa::t_bda7fe0e06f169 123,128
+src/changes/inplace.ts
+  s_d4ca00bc3d30aa::t_d98ea01d6bec69 1-86
+src/changes/judge.ts
+  s_d4ca00bc3d30aa::t_edcf1cb6384fa0 90-92,244
+src/changes/letters.ts
+  s_d4ca00bc3d30aa::t_8beda6e331d873 1-111
+src/changes/lines.ts
+  s_d4ca00bc3d30aa::t_a8e948e67191a6 26-32
+src/changes/matcher.ts
+  s_d4ca00bc3d30aa::t_ef46d3b3c91069 3,6,16-17,27,34-37,48-50,63-68,72-73,100-116,129-130,136-144,151-160,162-163,165,173-174,177,179-186,191-193,208-209,236-237,242,254,257,267,287,305,309-347
+src/changes/mirror.ts
+  s_d4ca00bc3d30aa::t_eaf40738336fce 1-20
+src/changes/pages.ts
+  s_d4ca00bc3d30aa::t_efba931e69261e 1-371
+src/changes/pair.ts
+  s_d4ca00bc3d30aa::t_6a68de88e10225 99-104,107-109,122-127
+src/changes/paper.ts
+  s_d4ca00bc3d30aa::t_0f6da36b630898 5-6,10-11,28,34-46,53-58,67-68,73-78,83,118,125-156,158,160,165-174,177-199,204-239,271-272,274,278-302
+src/changes/places.ts
+  s_d4ca00bc3d30aa::t_9272a358498cd4 7-13
+src/changes/planes.ts
+  s_d4ca00bc3d30aa::t_450ec3ee183b8e 43,64-67,73,109-150,152,157,159,170
+src/changes/sight.ts
+  s_d4ca00bc3d30aa::t_8b0ade6d634892 1-409
+src/changes/standing.ts
+  s_d4ca00bc3d30aa::t_e93966de6e2667 1-159
+src/changes/thumb.ts
+  s_d4ca00bc3d30aa::t_9ca71d3ebbbe46 56-92
+src/changes/types.ts
+  s_d4ca00bc3d30aa::t_e3eea8f0e21272 65-66,124-125
+src/changes/wording.ts
+  s_d4ca00bc3d30aa::t_2568bfb34b223c 4-14,31,36,91,126-131,134-137,146,154-155,169-170,178-180,187-189,192-194,224,247-256,260-262,264,266-275,277,281-342,363-364,372-381,383-395,398-458
+tests/changes-letters.test.ts
+  s_d4ca00bc3d30aa::t_423ec491b9045f 1-68
+tests/changes-saved.test.ts
+  s_d4ca00bc3d30aa::t_064088bd06989d 1-202
+tests/changes.test.ts
+  s_d4ca00bc3d30aa::t_308a28555a3cbb 335,338-339
+tests/helpers/changes.ts
+  s_d4ca00bc3d30aa::t_0ac5b51bd44c12 46-47,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7e121752aa08fb498e229eb75057d1a2260a0e0",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
