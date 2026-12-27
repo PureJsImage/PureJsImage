@@ -159,6 +159,27 @@ describe('a text of several lines in one cell', () => {
   })
 })
 
+describe('a sentence below two parts of a text', () => {
+  it('is no remark, because no row of numbers stands above it', async () => {
+    const file = sheet(
+      [
+        ...rowsOfWords([72, 200, 330], 700, [
+          ['Key', 'What it does', 'Turns'],
+          ['', 'Switches the lock on:', 'its sign'],
+          ['', 'and lights up the keys with blue letters.', ''],
+          ['Fan', '45', '60'],
+          ['Pump', '51', '70'],
+          ['Lamp', '12', '20'],
+        ]),
+      ],
+      [712, 694].map((y) => line(66, y, 460, y)).join(' '),
+    )
+    const said = JSON.stringify(await read(file))
+    expect(said).toContain('blue letters')
+    expect(said).not.toContain('Not read as rows')
+  })
+})
+
 describe('numbers beside the name of a row', () => {
   it('stay values when they are readings, also when names come again', async () => {
     const [table] = await read(
