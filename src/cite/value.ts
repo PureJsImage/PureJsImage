@@ -9,6 +9,7 @@ import {
   notesOfWords,
   notSeen,
 } from './notes.ts'
+import { checkGroups } from './number-marks.ts'
 import { citePage, outward, pageTokens, withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -196,7 +197,7 @@ export async function citeValue(
   options: CiteOptions,
 ): Promise<CiteAnswer> {
   const { signal } = options
-  const found = await findPlaces(paper, find, { near, page, signal })
+  const found = await checkGroups(paper, await findPlaces(paper, find, { near, page, signal }))
   const [best] = found.places
   const shown = best?.page ?? page ?? 1
   const overviewTokens = pageTokens(await paper.grid(shown), options)

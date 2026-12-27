@@ -7,7 +7,9 @@ import { isDrawn, isStruck } from './ink.ts'
 import { type Match, Search } from './match.ts'
 import { Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
+import { cellNumber } from './number-marks.ts'
 import type { Paper } from './paper.ts'
+import { isUnit } from './printed.ts'
 import { firstRow, noteOf, otherName } from './support.ts'
 import type { Turn } from './turn.ts'
 
@@ -111,10 +113,11 @@ export class NamedPage {
             ? [i]
             : [],
         )
-    const own = indexes.flatMap((i) => this.#words[i] ?? [])
     const mark: Placed = { text: '', line: -1, turn, ...inside(cell) }
-    const context = await this.#around.of(own.length ? own : [mark], table)
     const { tables } = await this.#tablesOf(turn, mark)
+    const match = cellNumber(this.#words, matchOf(this.#words, indexes), tables.look, scale, isUnit)
+    const own = (match?.words ?? indexes).flatMap((i) => this.#words[i] ?? [])
+    const context = await this.#around.of(own.length ? own : [mark], table)
     const seen = {
       rows: empty ? [] : rowsBeside(tables.look, named),
       struck: !empty && isStruck(tables.look.plane, cell.words),
@@ -128,9 +131,12 @@ export class NamedPage {
       : table.doubts
     return {
       page: this.#page,
-      named,
+      named:
+        match && match.words.length > indexes.length
+          ? { ...named, cell: { ...cell, text: match.text } }
+          : named,
       context,
-      match: matchOf(this.#words, indexes),
+      match,
       words: this.#words,
       ...seen,
       notes: [...notesOfNames(asked, named, seen), ...noteOf({ ...table, doubts })],
