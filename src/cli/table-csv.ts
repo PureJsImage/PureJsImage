@@ -1,5 +1,6 @@
 import { quoted } from '../cite/choose.ts'
 import type { PageTable, TableRow, TableValue } from '../cite/table-types.ts'
+import { pagesOf } from '../cite/value.ts'
 import { csvLines } from '../collect/table.ts'
 import { invalidInput } from '../errors.ts'
 import { NotesOnce } from './notes-once.ts'
@@ -92,6 +93,13 @@ export class CsvTable {
   readonly #headings = new Set<string>()
   /** All headings from the left. A row can lack some of them. */
   readonly #inOrder = new Set<string>()
+  /** Pages whose headings stand on an earlier page. */
+  readonly #later: {
+    readonly file: string
+    readonly number: number
+    readonly from: number
+    readonly pages: number[]
+  }[] = []
 
   /** A line about a whole file, or about what is missing from it. */
   note(file: string, note: string) {
@@ -109,6 +117,14 @@ export class CsvTable {
       const last = tables[i - 1]
       const goesOn = table.goesOnFrom !== undefined && table.goesOnFrom === last?.page
       if (!goesOn) number++
+      if (table.headingsOn !== undefined) {
+        const from = table.headingsOn
+        const same = this.#later.find(
+          (one) => one.file === file && one.number === number && one.from === from,
+        )
+        if (same) same.pages.push(table.page)
+        else this.#later.push({ file, number, from, pages: [table.page] })
+      }
       for (const value of table.rows
         .flatMap(({ values }) => values)
         .toSorted((a, b) => a.column - b.column))
@@ -251,10 +267,18 @@ export class CsvTable {
       ['notes', (_, i) => written[i]],
       ...(hasPictures ? [['picture', ({ picture }) => picture] satisfies Column] : []),
     ]
+    const hasNumbers = columns.some(([heading]) => heading === 'table')
+    const later = this.#later.map(({ file, number, from, pages }) => ({
+      file,
+      note: `The headings${hasNumbers ? ` of table ${number}` : ''} on ${pagesOf(pages)} are those of page ${from}.`,
+    }))
+    const last = [...later, ...once.lines().map((note) => ({ file: '', note }))]
     return csvLines([
       columns.map(([heading]) => heading),
       ...lines.map((line, i) => columns.map(([, cellOf]) => cellOf(line, i))),
-      ...once.lines().map((note) => columns.map(([heading]) => (heading === 'notes' ? note : ''))),
+      ...last.map(({ file, note }) =>
+        columns.map(([heading]) => (heading === 'notes' ? note : heading === 'file' ? file : '')),
+      ),
     ])
   }
 }

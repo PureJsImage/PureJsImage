@@ -140,14 +140,35 @@ export class CellReader {
     return crossing(colors, inside, turn, rules) ?? visibilityNote(colors, inside, text.words)
   }
 
-  /** The same for a name. It can stand over or beside many values. */
+  /** The same for a name. It can stand over or beside many values, and on an earlier page. */
   nameNotes(role: 'row name' | 'heading' | 'title', cells: Names): readonly string[] {
-    return cells.filter(this.isOwn).flatMap((cell) => {
-      const key = `${cell.x} ${cell.y} ${cell.text}`
-      if (!this.#names.has(key)) this.#names.set(key, this.#hides(this.regionOf(cell)))
-      const note = this.#names.get(key)
+    return cells.flatMap((cell) => {
+      const note = this.isOwn(cell) ? this.#hidesName(cell) : this.#earlierNote(cell)
       return note ? [`Check the ${role}. ${note}`] : []
     })
+  }
+
+  #hidesName(cell: Cell) {
+    const key = `${cell.x} ${cell.y} ${cell.text}`
+    if (!this.#names.has(key)) this.#names.set(key, this.#hides(this.regionOf(cell)))
+    return this.#names.get(key)
+  }
+
+  #earlierNote({ words }: Cell) {
+    const { joined } = this.#side
+    return words.map((word) => joined?.notes.get(word)).find(Boolean)
+  }
+
+  /** What is not certain about some names of this page, for the next page where they are used too. */
+  warningsOf(page: number, cells: Names): ReadonlyMap<Placed, string> {
+    return new Map(
+      cells.filter(this.isOwn).flatMap((cell) => {
+        const part = { role: 'heading' as const, ...this.regionOf(cell) }
+        const notes = [this.#hidesName(cell) ?? [], notesOfDoubt(this.#side.text, [part])].flat()
+        const note = `On page ${page}: ${notes.join(' ')}`
+        return notes.length ? cell.words.map((word) => [word, note] as const) : []
+      }),
+    )
   }
 
   /** `mark` is the decimal mark of the table. */

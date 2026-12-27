@@ -32,9 +32,9 @@ import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
 import type { Model, Row, Value } from './table-model.ts'
 import { type GoesOn, goOn, withOpenTop } from './table-pages.ts'
-import { carriedInto, carriedOf, lowestOf, partsOf, sidesOf } from './table-sides.ts'
+import { carriedInto, carriedOf, lowestOf, partsOf, readersOf, sidesOf } from './table-sides.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
-import { CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
+import { type CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
 import type { CitedPicture, CitedRegion, CitedRole, PictureOptions } from './types.ts'
 import { gaps, pagesOf } from './value.ts'
@@ -230,6 +230,16 @@ export async function tablesOf(
         wanted,
       )
     }
+    if (ends && read.cut)
+      replaceRow(
+        found,
+        ends,
+        withNote(
+          ends,
+          `This row can go on on page ${number}, so its name can lack a part: ${quoted(read.cut)}.`,
+        ),
+        wanted,
+      )
     ends = read.ends
     if (read.dense) dense?.push(number)
     if (!read.any) noTable?.push(number)
@@ -357,7 +367,7 @@ async function readPage(
   most: number,
   wanted: Wanted | undefined,
 ) {
-  const { grid, text, words, turns, sideOf } = await sidesOf(paper, page, running)
+  const { grid, text, turns, sideOf } = await sidesOf(paper, page, running)
   const tables: Fitted[] = []
   let [cells, any, stopped] = [0, false, false]
   let carried: Carried | undefined
@@ -365,6 +375,8 @@ async function readPage(
   let ends: TableRow | undefined
   /** Set when the first row belongs to the last one of the page before: the columns of its texts. */
   let goesOn: ReadonlySet<number> | undefined
+  /** The first name of the page, when it can be a part of the last name of the page before. */
+  let cut: string | undefined
   /** Words of the direction that has most of them. */
   let mostOwn = 0
   for (const [turn, own] of turns) {
@@ -372,24 +384,18 @@ async function readPage(
     // A table has at least two names and a value.
     if (!first || own.length < 3) continue
     const read = await sideOf(turn, first)
-    const { scale, place, all } = read
-    const { look } = place
-    const colors = await paper.colors(page)
-    const rules = paper.rules.get(`${page} 0`)
-    const side = { scale, turn, grid, text, words, colors, rules }
+    const { place, all } = read
     const more = before && goOn(before, place, all)
     const parts = partsOf(read, more)
-    const plain = new CellReader({ ...side, look })
-    const both =
-      more && new CellReader({ ...side, look: more.look, joined: more.joined, page: look })
+    const readerFor = await readersOf(paper, read, more)
     const lowest = lowestOf(parts)
     if (lowest && own.length >= mostOwn) {
       mostOwn = own.length
-      carried = carriedOf(read, parts, before)
+      carried = carriedOf(read, parts, before, readerFor)
     }
     for (const [i, part] of parts.entries()) {
       const { kind, look } = part
-      const reader = (part.joined && both) ?? plain
+      const reader = readerFor(part)
       const model = page > 1 && !i ? withOpenTop(part.model, look) : part.model
       any = true
       const kept: Fitting = asked
@@ -414,10 +420,14 @@ async function readPage(
       ]
       const mark = markFor(marksOf(model), pageMarks(text.words))
       const made = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts, mark)
-      const table = part.goesOn ? withPages(made, part.goesOn, model.rows, kept.from) : made
+      const table = part.goesOn
+        ? withPages(made, part.goesOn, model.rows, kept.from, reader.isOwn)
+        : made
       tables.push({ levels: kept.levels, table })
       const { rest } = part.goesOn ?? {}
       if (rest?.isSame) goesOn = textColumns(rest, model.rows[0])
+      if (part.goesOn?.tail) cut = part.goesOn.tail.cell.text
+      else if (part.goesOn?.cut !== undefined) cut = table.rows[0]?.row.at(-1)
       if (part === lowest && kept.from.at(-1) === model.rows.at(-1)) ends = table.rows.at(-1)
       if (!wanted) continue
       const numeric = new Set(
@@ -445,7 +455,7 @@ async function readPage(
     if (stopped) break
   }
   const dense = [...turns.values()].some(({ length }) => length > mostWords)
-  return { tables, cells, any, stopped, dense, carried, ends, goesOn }
+  return { tables, cells, any, stopped, dense, carried, ends, goesOn, cut }
 }
 
 const perhaps = ({ page }: GoesOn) =>
@@ -468,24 +478,49 @@ const withNote = (row: TableRow, note: string, columns?: ReadonlySet<number>): T
 /** A table with the pages of its headings and of its first row. */
 function withPages(
   table: PageTable,
-  { page, headingsOn, rest }: GoesOn,
+  goesOn: GoesOn,
   all: readonly Row[],
   kept: readonly Row[],
+  isOwn: (cell: Cell) => boolean,
 ): PageTable {
+  const { page, headingsOn, isSure, rest, cut, tail } = goesOn
   const { rows, ...others } = table
   const texts = textColumns(rest, all[0])
   const first = (row: TableRow): TableRow => {
+    if (cut !== undefined)
+      return withNote(
+        row,
+        `This row can be the rest of the row ${quoted(cut)} on page ${page}, so its name can lack a part.`,
+      )
     if (!rest) return row
     if (!rest.isSame)
       return withNote(row, `This row has no name. The last name of page ${page} is taken for it.`)
     const more = { ...row, startsOn: page }
     return texts.size ? withNote(more, `Its text can begin on page ${page}.`, texts) : more
   }
+  // A name in small letters can be that of a group too.
+  const group = tail && !tail.isSure ? tail.cell.text : undefined
+  const inGroup = (row: TableRow) =>
+    group !== undefined && row.group === group
+      ? withNote(
+          row,
+          `${quoted(group)} can be the rest of the last name on page ${page} and not the name of a group.`,
+        )
+      : row
+  // Below headings of this page, only the names from the other page are not certain.
+  const isGuess = ({ names, group }: Row) =>
+    !isSure &&
+    headingsOn === undefined &&
+    [...names, ...(group ? [group] : [])].some((cell) => !isOwn(cell))
   return {
     ...others,
     goesOnFrom: page,
     ...(headingsOn === undefined ? {} : { headingsOn }),
-    rows: rows.map((row, i) => (kept[i] && kept[i] === all[0] ? first(row) : row)),
+    rows: rows.map((row, i) => {
+      const own = kept[i]
+      const made = inGroup(own && own === all[0] ? first(row) : row)
+      return own && isGuess(own) ? withNote(made, perhaps(goesOn)) : made
+    }),
   }
 }
 

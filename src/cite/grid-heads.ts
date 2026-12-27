@@ -164,7 +164,8 @@ export function headsOf(
     return (
       !!name &&
       (!holdsNumber(name) || isCountedName(name, lowest)) &&
-      texts.length > 1 &&
+      // The rows of an earlier page have shown already that these are headings.
+      texts.length > (body ? 0 : 1) &&
       texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
     )
   }

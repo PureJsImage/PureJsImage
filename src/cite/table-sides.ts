@@ -1,11 +1,12 @@
 import { type Carried, carriedFrom, type Joined, type PageSide } from './carried.ts'
 import { Surroundings } from './context.ts'
 import { type Placed, placed } from './direction.ts'
-import type { Paper } from './paper.ts'
+import type { Grid, PageText, Paper } from './paper.ts'
 import { type Running, type RunningLines, titleWithout } from './running.ts'
 import type { Look } from './table.ts'
 import { type FoundTable, tablesIn } from './table-kinds.ts'
 import { areAlike, type GoesOn, goOn, headingsOf, lacksHeadings, type More } from './table-pages.ts'
+import { CellReader } from './table-values.ts'
 import type { Turn } from './turn.ts'
 
 /** Pages before a single page on which the headings of its first table are looked for. */
@@ -21,6 +22,10 @@ export interface Part extends FoundTable {
 /** All tables of one direction of a page. */
 interface Side {
   readonly scale: number
+  readonly grid: Grid
+  readonly text: PageText
+  /** The words of the page, upright, in the same order. */
+  readonly words: readonly Placed[]
   readonly place: PageSide
   readonly all: readonly FoundTable[]
 }
@@ -45,7 +50,7 @@ export async function sidesOf(paper: Paper, page: number, running: Running) {
       from: running.from.has(turn),
       to: running.to.has(turn),
     }
-    return { scale, place, all: tablesIn(look) }
+    return { scale, grid, text, words, place, all: tablesIn(look) }
   }
   return { grid, text, words, turns: Map.groupBy(words, ({ turn }) => turn), sideOf }
 }
@@ -66,20 +71,42 @@ export const lowestOf = (parts: readonly Part[]) =>
     undefined,
   )
 
+/** Reads the cells of a page alone, and those of the page together with the one before. */
+export async function readersOf(paper: Paper, side: Side, more: More | undefined) {
+  const { scale, place, grid, text, words } = side
+  const { page, turn, look } = place
+  const [colors, rules] = [await paper.colors(page), paper.rules.get(`${page} 0`)]
+  const own = { scale, turn, grid, text, words, colors, rules }
+  const plain = new CellReader({ ...own, look })
+  const both = more && new CellReader({ ...own, look: more.look, joined: more.joined, page: look })
+  return (part: Part | undefined) => (part?.joined && both) ?? plain
+}
+
 /** What a page leaves for the next one. */
 export function carriedOf(
   { place }: Side,
   parts: readonly Part[],
   before: Carried | undefined,
+  readerFor: Awaited<ReturnType<typeof readersOf>> | undefined,
 ): Carried | undefined {
   const lowest = lowestOf(parts)
   if (lowest?.kind !== 'table') return
-  const bottom = place.bottom + (lowest.joined?.shift ?? 0)
-  return carriedFrom(
-    { ...place, look: lowest.look, bottom },
-    lowest.model,
-    lowest.goesOn?.headingsOn === undefined ? undefined : before,
+  const { look, model, joined, goesOn } = lowest
+  const bottom = place.bottom + (joined?.shift ?? 0)
+  const carried = carriedFrom(
+    { ...place, look, bottom },
+    model,
+    goesOn?.headingsOn === undefined ? undefined : before,
   )
+  if (!carried || !readerFor) return carried && { ...carried, notes: joined?.notes ?? new Map() }
+  const names = [
+    ...model.columns.flat(),
+    ...(model.rows.at(-1)?.values.flatMap(({ table }) => [...table.headings, ...table.label]) ??
+      []),
+    ...(carried.group ? [carried.group] : []),
+  ]
+  const own = readerFor(lowest).warningsOf(place.page, names)
+  return { ...carried, notes: new Map([...(joined?.notes ?? []), ...own]) }
 }
 
 /** Where the last table of a page begins: here, on a page before, or nowhere without a table. */
@@ -141,7 +168,10 @@ export async function carriedInto(
   let carried: Carried | undefined
   for (const side of chain) {
     const more = carried && goOn(carried, side.place, side.all)
-    carried = carriedOf(side, partsOf(side, more), carried)
+    // The headings stand on the first page, and the names of the last row on the last one.
+    const isUsed = side === chain[0] || side === chain.at(-1)
+    const readers = isUsed ? await readersOf(paper, side, more) : undefined
+    carried = carriedOf(side, partsOf(side, more), carried, readers)
   }
   return carried && { ...carried, isCut }
 }

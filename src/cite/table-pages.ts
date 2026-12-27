@@ -1,4 +1,4 @@
-import { bottomOf, middleY, rightOf } from './boxes.ts'
+import { bottomOf, middleY, rightOf, shared, spanOf } from './boxes.ts'
 import {
   type Carried,
   columnAt,
@@ -8,7 +8,7 @@ import {
   type PageSide,
   type Rest,
 } from './carried.ts'
-import type { Cell } from './cells.ts'
+import type { Cell, Line } from './cells.ts'
 import { titleWithout } from './running.ts'
 import { firstRow, pageBefore } from './support.ts'
 import type { Look } from './table.ts'
@@ -22,6 +22,10 @@ export interface GoesOn {
   readonly isSure: boolean
   /** Its first row has no name, so it got that of the last row there. */
   readonly rest?: Rest
+  /** The last name of the page before, when the name of the first row can be the rest of it. */
+  readonly cut?: string
+  /** The first line of the page alone, when it can be the rest of that name. */
+  readonly tail?: { readonly cell: Cell; readonly isSure: boolean }
 }
 
 export interface More extends FoundTable {
@@ -47,10 +51,18 @@ const cellsOf = ({ names, values }: Row) => [
 export const headingsOf = ({ columns }: Model) =>
   columns.map((names) => names.map(({ text }) => text).join(' ')).filter(Boolean)
 
-/** Whether nearly all headings are the same. A page can have a word more or less among them. */
+/**
+ * Whether nearly all headings are the same, in the same order. A page can have a word more or less
+ * among them.
+ */
 export function areAlike(a: readonly string[], b: readonly string[]) {
-  const same = a.filter((text) => b.includes(text)).length
-  return same > 0 && same >= 0.7 * Math.min(a.length, b.length)
+  const same = a.filter((text) => b.includes(text))
+  const other = b.filter((text) => a.includes(text))
+  return (
+    same.length > 0 &&
+    same.length >= 0.7 * Math.min(a.length, b.length) &&
+    same.join('\n') === other.join('\n')
+  )
 }
 
 const boxOf = (cells: readonly Cell[]) => {
@@ -79,6 +91,32 @@ function isSameRow({ names, columns, filled }: Carried, row: Row, isMarked: bool
   )
 }
 
+const isOpen = (name: string) => /\p{Ll}[-\u2010\u00ad]$/u.test(name)
+const isSmall = (name: string) => /^\p{Ll}/u.test(name)
+
+/** The first line of a page when it has only the rest of a name, and no name of a group. */
+function tailOf({ names, group }: Carried, { cells: [cell, ...others] }: Line): GoesOn['tail'] {
+  const last = names.at(-1)
+  if (!cell || !last || others.length || cell.value) return
+  if (shared(spanOf(cell), spanOf(last)) <= 0) return
+  if (isOpen(last.text)) return { cell, isSure: true }
+  return isSmall(cell.text) && !isSmall(group?.text ?? '') ? { cell, isSure: false } : undefined
+}
+
+/** The last name of the page before, when the break can go through it: "Transmis-" and "sion 1". */
+function cutName({ names, columns, filled, size }: Carried, row: Row | undefined) {
+  const [last, first] = [names.at(-1)?.text, row?.names.at(-1)?.text]
+  if (!row || !last || !first) return
+  // Without the hyphen, the two rows fill each other up.
+  const isRest =
+    isSmall(first) &&
+    filled.length < size &&
+    !row.values.some(
+      ({ cell, empty, isName }) => !empty && !isName && filled.includes(columnAt(columns, cell)),
+    )
+  return isOpen(last) || isRest ? last : undefined
+}
+
 /**
  * The first table of a page when it goes on from the page before, with the headings and names from
  * there. Nothing when its columns are others, or when it has its own headings and names.
@@ -94,13 +132,14 @@ export function goOn(
     .toSorted((a, b) => a.model.area.y - b.model.area.y)[0]
   let fit = before.head && fitOf(before, side, 0)
   // The first row can look like headings. Its numbers show that it is none.
-  const isAlone = !!fit && (!own || lacksHeadings(own.model) || fit.isRow)
+  const isAlone = !!fit && (!own || lacksHeadings(own.model) || (fit.isRow && !fit.isAgain))
   if (!isAlone) {
     if (!own) return
     const { title, rows } = own.model
     if (!areAlike(headingsOf(own.model), before.headings)) return
+    // Another title starts another table, also when the one before has none.
     const [now, then] = [title, before.title].map((cell) => cell && titleWithout(cell.text))
-    if (now && then && now !== then && !side.from) return
+    if (now && now === title?.text && now !== then && !side.from) return
     const lowest = Math.max(
       ...rows.flatMap(({ values }) => values.flatMap(({ table }) => table.headings.map(bottomOf))),
     )
@@ -138,14 +177,22 @@ export function goOn(
   // A column can have no heading there too. A heading on this page would be a row of it.
   if (headed.length < 0.6 * values.length) return
   if (isAlone && foreign.length < 0.95 * headed.length) return
-  const named = found.model.rows.findIndex(({ group }) => group)
+  const tail = tailOf(before, line)
+  const isTail = (cell: Cell | undefined) =>
+    !!cell &&
+    !!tail &&
+    cell.words.some((word) => tail.cell.words.includes(joined.origins.get(word) ?? word))
+  const grouped = found.model.rows.map((row) =>
+    tail?.isSure && isTail(row.group) ? { ...row, group: undefined } : row,
+  )
+  const named = grouped.findIndex(({ group }) => group)
   const { group } = before
   // A name of the page before is a name here, and no cell of this page.
   const here = (value: Value): Value =>
     value.empty || isOwn(value.cell)
       ? value
       : { ...value, empty: true, isName: false, cell: { ...value.cell, words: [], text: '' } }
-  const rows = found.model.rows.map((row, i) => ({
+  const rows = grouped.map((row, i) => ({
     ...row,
     values: row.values.map(here),
     ...(group && (named < 0 || i < named) ? { group } : {}),
@@ -153,6 +200,7 @@ export function goOn(
   const rest =
     joined.rest ??
     (rows[0] && isSameRow(before, rows[0], side.from) ? { isSame: true, texts: [] } : undefined)
+  const cut = rest || tail ? undefined : cutName(before, rows[0])
   const ownWords = ({ model }: FoundTable) =>
     wordsIn(model).map((word) => joined.origins.get(word) ?? word)
   const replaced = new Set(all.filter((one) => ownWords(one).some((word) => words.has(word))))
@@ -176,6 +224,8 @@ export function goOn(
       headingsOn: isAlone ? before.head?.page : undefined,
       isSure: fit.isSure && !(isAlone && before.isCut),
       ...(rest ? { rest } : {}),
+      ...(cut === undefined ? {} : { cut }),
+      ...(tail ? { tail } : {}),
     },
     replaced,
   }

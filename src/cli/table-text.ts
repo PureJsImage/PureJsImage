@@ -10,7 +10,7 @@ export const oneLine = (text: string) => text.replace(/[\s\p{Cc}]+/gu, ' ').trim
 export const headingOf = ({ heading, column }: TableValue) =>
   heading.length ? oneLine(named(heading)) : `column ${column}`
 
-export const allValues = 'All values'
+export const allValues = 'All values that are not sure'
 
 /** A note with the values that have it, or without them when all have it. */
 export interface Noted {

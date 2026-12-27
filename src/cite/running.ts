@@ -129,8 +129,11 @@ const pageWord =
   /(?:^|[^\p{L}])(?:page|pages|pg|p|sheet|seite|blatt|página|pagina|pág|pag|folio|sida|side|strona|str|strana|страница|стр|лист)\.?\s*(?:no\.?\s*|:\s*|-\s*)*#|第\s*#|#\s*(?:页|頁|ページ|쪽)|페이지\s*#/iu
 const pageOf = /^\W*#\s*(?:of|von|de|di|sur|van|av|из|\/)\s*#\W*$/iu
 
-/** Whether a line has the number of its page: it grows with the pages from the other line. */
-function isNumbered(line: EdgeLine, other: EdgeLine, step: number) {
+/**
+ * Whether a line has the number of its page: it grows with the pages from the other line. A number
+ * without a word such as "page" can also be a reading, so its line must not be a row of a table.
+ */
+function isNumbered(line: EdgeLine, other: EdgeLine, step: number, isRow: () => boolean) {
   if (!isAt(line, other)) return false
   return line.pieces.some((piece) => {
     const same = other.pieces.find((one) => isBelow(piece, one, line.height))
@@ -144,9 +147,32 @@ function isNumbered(line: EdgeLine, other: EdgeLine, step: number) {
       others.every(
         ({ text, numbers }) =>
           !numbers.length && other.pieces.some((one) => one !== same && one.text === text),
-      )
+      ) &&
+      !isRow()
     )
   })
+}
+
+const pitch = (a: EdgeLine, b: EdgeLine) => Math.abs(middleY(a) - middleY(b))
+
+/**
+ * Whether a line belongs to the rows next to it: it is as far from them as they are from each other,
+ * its letters are as large, and all of it stands in their columns. More space is around the number of
+ * a page. `near` has no line that comes again on other pages, such as the rest of a header.
+ */
+function isRowOf(line: EdgeLine, near: readonly EdgeLine[]) {
+  const { pieces, height } = line
+  const [next, after] = near
+  if (!next || Math.abs(height - next.height) > 0.15 * height) return false
+  // The next line can stand on the other side, with this one between them.
+  const usual = after ? Math.max(pitch(next, after) / 2, pitch(line, after) - pitch(line, next)) : 0
+  if (pitch(line, next) > (after ? 1.25 * usual : 2.5 * height)) return false
+  const isIn = (piece: Piece, one: EdgeLine) =>
+    one.pieces.length > 1 && one.pieces.some((cell) => isAligned(cell, piece, height))
+  const count = near.length
+  return pieces.length > 1
+    ? pieces.every((piece) => near.some((one) => isIn(piece, one)))
+    : count > 2 && pieces.every((piece) => near.every((one) => isIn(piece, one)))
 }
 
 /** Headings that are printed again, and rows, stand in the columns of the lines next to them. */
@@ -194,10 +220,22 @@ function runningIn(
   others: readonly { readonly step: number; readonly lines: readonly EdgeLine[] }[],
   isTop: boolean,
 ): readonly EdgeLine[] {
+  const isElsewhere = (line: EdgeLine) =>
+    others.some((other) => other.lines.some((one) => isSame(line, one)))
+  /** The lines next to one, the closest first. */
+  const besideOf = (at: number) =>
+    lines
+      .slice(Math.max(0, at - 4), at + 5)
+      .filter((line) => line !== lines[at] && !isElsewhere(line))
+      .toSorted((a, b) => pitch(a, lines[at] ?? a) - pitch(b, lines[at] ?? b))
   const numbered = lines.map(
     (line, i) =>
       i < numberLines &&
-      others.some((other) => other.lines.some((one) => isNumbered(line, one, other.step))),
+      others.some((other) =>
+        other.lines.some((one) =>
+          isNumbered(line, one, other.step, () => isRowOf(line, besideOf(i))),
+        ),
+      ),
   )
   const last = numbered.lastIndexOf(true)
   const run: number[] = []
