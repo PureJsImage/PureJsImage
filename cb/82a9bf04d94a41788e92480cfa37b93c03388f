@@ -1,0 +1,21 @@
+docs-astro/src/pages/guides/one-table-from-many-reports.astro
+  s_d4ca00bc3d30aa::t_8e15ff5323184b 157
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_9580e120c30448 354-357,541-547,678-680
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb82a9bf04d94a41788e92480cfa37b93c03388f",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
