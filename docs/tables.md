@@ -16,6 +16,25 @@ It works for PDF files with stored words. This needs a version after 0.31.0.
 
 Use [`tables reports --names "power"`](evidence.md#find-the-names-first) to find names across files and draft a job.
 
+## Check the pictures
+
+Run `npx purejsimage tables reports --check check.png` to see the uncertain cells beside their readings.
+For doubts about the table layout or missing headings alone, check the original page. A crop cannot show them.
+With `text` the same flag shows marked words. With `evidence` it shows places for `look`, `unclear` and `no`.
+Use `evidence result --check` without a name to check the saved citations again.
+
+Each sheet holds up to 20 lines. The next files are `check-2.png` through `check-8.png`. Use new names.
+The summary counts places shown and left out. Choose fewer files or one page to see more.
+A caption keeps the end of a long name and shortens long readings with `...`. Letters missing from
+the caption font appear as Unicode codes. The crop shows the page as drawn by the PDF reader.
+
+In Node.js or a browser, import `checkSheets` from `purejsimage/cite`. Pass one original file and its
+result from `readTables` or `readText`. For example, `await checkSheets(file, await readTables(file))`
+returns `sheets` (a list of PNG byte arrays), `shown`, `omitted` and `notes`. Check the notes for drawing
+problems. Use a path in Node.js or a `File` in a browser. For bytes, give the name in the third argument
+as `{ name: 'report.pdf' }`. For text from several files, give a function that returns the original
+file for each name, such as `checkSheets(name => files.get(name), results)` with a map of selected files.
+
 ## In code
 
 This finds every reading of the standby power over its limit. The limit is one merged cell for three rows.
