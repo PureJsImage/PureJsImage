@@ -170,13 +170,15 @@ export function sectionOf(table: Table, label: readonly Cell[], body: number): C
   const { lines, at, numeric } = table
   const words = new Set(label.flatMap((cell) => cell.words))
   // A line of a name with several lines stands alone too.
-  const wrapped = new Set(
-    namesIn(table, 0, body).flatMap(({ cell }) => (isWrapped(cell) ? cell.words : [])),
-  )
+  let wrapped: ReadonlySet<Cell['words'][number]> | undefined
   for (let i = at - 1; i >= body; i--) {
     const [only, ...others] = lines[i]?.cells ?? []
     if (!only || others.length || only.value) continue
-    if (only.words.some((word) => wrapped.has(word))) continue
+    wrapped ??= new Set(
+      namesIn(table, 0, body).flatMap(({ cell }) => (isWrapped(cell) ? cell.words : [])),
+    )
+    const parts = wrapped
+    if (only.words.some((word) => parts.has(word))) continue
     // The last line of a cell of the row above.
     const above = lines[i - 1]?.cells.find(({ x }) => Math.abs(x - only.x) < 2)
     if (above && only.y - bottomOf(above) < 0.5 * table.look.letters && /^\p{Ll}/u.test(only.text))
