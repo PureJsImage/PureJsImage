@@ -89,6 +89,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 - Nothing is left out. A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
+- Written numbers and integers compare exactly, while fractional samples and calculations count as equal within twice `Number.EPSILON` times the larger absolute value.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
 - A large whole number can be text. Comparisons keep its digits. If a conversion would give zero or infinity for a nonzero
   number, the table keeps the digits and gives `look`.
@@ -118,7 +119,7 @@ job on a few of your files first, and add the names that they use to `ask`.
 ## Many files
 
 - After a stop, run the same command again. Finished files are not read again, and the table is the same as without the stop.
-- After a change in the job, all files are read again. New and changed files are read on the next run.
+- After a change in the job, all files are read again. The next run reads new and changed files, including a header whose data file changed.
 - One file at a time is in memory. A run over 1,000 real reports with 4 questions used at most 460 MB. It took 28 minutes on a
   busy computer, and the slowest file took 2 minutes. In code, a run can use more, because the command makes Node.js free memory earlier.
 - A file may take 300 seconds. Change it with `--max-seconds`. Its open questions then are `failed`, and the run goes on.

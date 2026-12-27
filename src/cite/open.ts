@@ -13,6 +13,7 @@ import { placeAt } from './find.ts'
 import { type Host, identify, type OpenedFile, openFile } from './host.ts'
 import type { Match } from './match.ts'
 import { compareNotes, notesOfDrawing, notesOfMatch, notesOfWords, notRead } from './notes.ts'
+import type { NumberContext } from './number-context.ts'
 import { citePage, outward, pageTokens } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -93,7 +94,7 @@ const isNear = (a: Area, b: Area) =>
 interface Again {
   /** The words in this file, and its own parts around them. */
   readonly match?: Match
-  readonly own?: readonly (Area & Pick<CitedRegion, 'role'>)[]
+  readonly number?: NumberContext | undefined
   /** False when the words that were looked for do not stand there. */
   readonly holds?: boolean
   readonly parts?: boolean
@@ -134,7 +135,7 @@ async function readAgain(
     context.turn === (turn ?? 0)
   return {
     ...(match ? { match } : {}),
-    own: parts,
+    number: context.number,
     turn: context.turn,
     notes: named?.notes ?? [
       ...(find === undefined || !match ? [] : notesOfMatch(find, match)),
@@ -211,7 +212,7 @@ async function reopenPage(
     file.platform,
   )
   const { picture, warnings } = await drawCited(paper, now, file.platform, options, options.signal)
-  const { match, own = [] } = again ?? {}
+  const { match } = again ?? {}
   const strike = strikeNote(now.notes)
   const number =
     !strike && match && asked !== undefined
@@ -219,7 +220,7 @@ async function reopenPage(
           find ?? match.text,
           match,
           words,
-          own,
+          again?.number,
           await decimalMarkAt(paper, page, now.regions[0], match.text),
         )
       : undefined
