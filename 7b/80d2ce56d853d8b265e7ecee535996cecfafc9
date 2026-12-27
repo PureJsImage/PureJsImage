@@ -1,0 +1,33 @@
+tests/pdf-page-limits.test.ts
+  s_fd864a4b31eef0::t_8ce6a481e5c30f 180
+  s_fd864a4b31eef0::t_76b9fd693f5d44 154
+  s_fd864a4b31eef0::t_8f4dc7ae221b4b 174,182
+  s_fd864a4b31eef0::t_4b4be082a99094 181,184
+tests/picture-words.test.ts
+  s_fd864a4b31eef0::t_76b9fd693f5d44 162
+  s_fd864a4b31eef0::t_7fe010ac18563d 155,164
+CHANGELOG.md
+  s_fd864a4b31eef0::t_8ce6a481e5c30f 35-36
+src/pdf-pages/picture-cache.ts
+  s_fd864a4b31eef0::t_7fe010ac18563d 2,4-6,21,30-39,41-46,53-69,71-108,177,179-183
+  s_fd864a4b31eef0::t_8f4dc7ae221b4b 40,47-50,70
+  s_fd864a4b31eef0::t_b09d6e548b5ce1 51-52,178
+src/pdf-pages/picture-words.ts
+  s_fd864a4b31eef0::t_7fe010ac18563d 180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b80d2ce56d853d8b265e7ecee535996cecfafc9",
+  "prompts": {},
+  "sessions": {
+    "s_fd864a4b31eef0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5a0-7ea7-7ac3-bf93-a93f04108bda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
