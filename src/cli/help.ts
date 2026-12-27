@@ -57,16 +57,17 @@ const usage = {
     about: ['inspection'],
   },
   text: {
-    line: 'text FILE: read a PDF page as lines of text or words with pixel positions',
+    line: 'text FOLDER|FILE...: read PDFs and pictures as lines or words with positions',
     commands: [
-      'text FILE|URL [--page N] [--json] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
+      'text FOLDER|FILE|URL ... [--page N | --pages all|2-9|3,5] [--json] [--output NEW.txt|NEW.jsonl] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
     ],
     examples: [
+      'purejsimage text reports --output words.txt',
       'purejsimage text paper.pdf --page 3 --json',
       'purejsimage text scan.pdf --page 3 --words tesseract',
     ],
     result:
-      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words, such as a scan, prints only a note on stderr. --words tesseract reads its picture with that program, which you install, and a note says so. --words tesseract:deu takes another language. --hidden-words replace also reads pages whose invisible words are poor.',
+      'Read every page. For a single PDF over 20 pages, use --pages all to go past page 1. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
   },
   cite: {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
@@ -323,7 +324,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'Except for text and tables without --json, read one JSON result on stdout. Errors use JSON on stderr.'
+  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. Errors use JSON on stderr.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,
