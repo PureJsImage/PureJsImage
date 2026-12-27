@@ -7,7 +7,7 @@ import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
 import { pageSize, readPages } from '../readers/pdf/pages.ts'
-import { type Packed, packed, unpacked } from './packed.ts'
+import { colorsOf, type Packed, packed } from './packed.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
 import type { Rules } from './rules.ts'
 import type { CitedPixels, PictureOptions } from './types.ts'
@@ -40,7 +40,7 @@ export interface Grid {
 
 /** A whole page in built-in letters. */
 export interface WholePage {
-  readonly rgb: Rgb
+  readonly rgb: Rgb | Packed
   /** Pixels of this drawing for each pixel of the grid. */
   readonly scale: number
   /** What the drawing warns about. */
@@ -51,9 +51,9 @@ export interface WholePage {
 const mostWhole = 1400
 /** A page with more words than that is drawn in parts. */
 const mostAtOnce = 12_000
-/** Whole pages that stay in memory, with up to 8 MB each. */
+/** Whole pages that stay in memory as they are, with up to 8 MB each. */
 const keptPages = 4
-/** Other pages stay packed for more questions about the same file. That is about 80 pages of text. */
+/** For more questions about the same file, pages stay packed. That is about 80 pages of text. */
 const mostPacked = 24 << 20
 /** Word boxes come from a larger drawing, so that a place between two columns stays clear. */
 const finer = 4
@@ -104,8 +104,10 @@ export class Paper {
   readonly #text = new Map<number, Promise<PageText>>()
   readonly #grids = new Map<number, Promise<Grid>>()
   readonly #wholes = new Map<number, Promise<WholePage | undefined>>()
-  readonly #packed = new Map<number, Omit<WholePage, 'rgb'> & { readonly rgb: Packed }>()
+  readonly #packed = new Set<number>()
   #packedLeft: number
+  /** The colors of the packed page that was read last. Citations come page by page. */
+  #colors: { readonly page: number; readonly rgb: Rgb } | undefined
   /** Lines that were found on whole pages, for each direction of the words. */
   readonly rules = new Map<string, Rules>()
   /** Checks of parts that were drawn before a citation asks for them. */
@@ -243,6 +245,7 @@ export class Paper {
     this.#text.delete(page)
     this.#wholes.delete(page)
     this.#packed.delete(page)
+    this.#colors = undefined
     this.rules.clear()
     this.#seen.clear()
     return true
@@ -269,26 +272,19 @@ export class Paper {
     const known = this.#wholes.get(page)
     if (known) return known
     // Places come in the order of the pages, so the oldest page is not needed again soon.
-    const [oldest] = this.#wholes.keys()
-    if (oldest !== undefined && this.#wholes.size >= keptPages) this.#wholes.delete(oldest)
-    const small = this.#packed.get(page)
-    const made = small
-      ? Promise.resolve({ ...small, rgb: unpacked(small.rgb) })
-      : this.#drawWhole(page)
+    const [oldest, ...others] = [...this.#wholes.keys()].filter((one) => !this.#packed.has(one))
+    if (oldest !== undefined && others.length + 1 >= keptPages) this.#wholes.delete(oldest)
+    const made = this.#drawWhole(page).then((whole) => this.#pack(page, whole))
     this.#wholes.set(page, made)
-    if (!small && this.#packedLeft)
-      made.then(
-        (whole) => this.#pack(page, whole),
-        () => {},
-      )
     return made
   }
 
   #pack(page: number, whole: WholePage | undefined) {
-    const rgb = whole && packed(whole.rgb)
-    if (!rgb || rgb.runs.length > this.#packedLeft) return
+    const rgb = this.#packedLeft && whole ? packed(colorsOf(whole.rgb)) : undefined
+    if (!whole || !rgb || rgb.runs.length > this.#packedLeft) return whole
     this.#packedLeft -= rgb.runs.length
-    this.#packed.set(page, { ...whole, rgb })
+    this.#packed.add(page)
+    return { ...whole, rgb }
   }
 
   async #drawWhole(page: number): Promise<WholePage | undefined> {
@@ -391,13 +387,13 @@ export class Paper {
     const { width } = await this.grid(page)
     const signal = this.#signal
     const whole = await this.#wholes.get(page)
-    if (whole?.scale === 1)
+    if (whole?.scale === 1) {
+      const rgb = this.#colors?.page === page ? this.#colors.rgb : colorsOf(whole.rgb)
+      if (this.#packed.has(page)) this.#colors = { page, rgb }
       return parts.map((part) =>
-        seenIn(
-          part.width * part.height > mostPixels ? undefined : cropped(whole.rgb, part),
-          platform,
-        ),
+        seenIn(part.width * part.height > mostPixels ? undefined : cropped(rgb, part), platform),
       )
+    }
     const known = parts.flatMap((part) =>
       part.width * part.height > mostPixels
         ? seenIn(undefined, platform)

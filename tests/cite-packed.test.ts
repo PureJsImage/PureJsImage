@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { packed, unpacked } from '../src/cite/packed.ts'
+import { colorsOf, grayOf, packed } from '../src/cite/packed.ts'
 
 /** Every length of a run and of a list, up to more than one count can say. */
 const page = (() => {
@@ -14,7 +14,9 @@ const page = (() => {
 it('gives back every pixel of a packed page', () => {
   const small = packed(page)
   expect(small?.runs.length).toBeLessThan(page.data.length / 3)
-  expect(small && unpacked(small)).toEqual(page)
+  expect(small && colorsOf(small)).toEqual(page)
+  expect(small && grayOf(small)).toEqual(grayOf(page))
+  expect(grayOf(page).data.slice(0, 2)).toEqual(Uint8Array.of(5, 178))
 })
 
 it('does not pack pixels that need more than half of their memory', () => {

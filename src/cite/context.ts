@@ -1,11 +1,11 @@
 import type { Area } from '../engine/types.ts'
 import { type Cell, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
+import { colorsOf, grayOf } from './packed.ts'
 import type { Part } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
-import type { Rgb } from './pixels.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
-import { type Plane, rulesOf } from './rules.ts'
+import { rulesOf } from './rules.ts'
 import { noteOf } from './support.ts'
 import { type Look, type OtherName, type TableParts, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
@@ -40,14 +40,6 @@ export interface Context {
   /** In running text, a few words before and after the place. */
   readonly line: string
   readonly table: boolean
-}
-
-function grayOf({ width, height, data }: Rgb): Plane {
-  const gray = new Uint8Array(width * height)
-  for (let i = 0, from = 0; i < gray.length; i++, from += 3)
-    gray[i] =
-      (77 * (data[from] ?? 0) + 150 * (data[from + 1] ?? 0) + 29 * (data[from + 2] ?? 0)) >> 8
-  return { width, height, data: gray }
 }
 
 const scaled = (area: Area, by: number): Area => ({
@@ -97,9 +89,9 @@ export class Surroundings {
       words = words.sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y)).slice(0, mostWords)
     }
     const size = uprightSize(this.#grid, turn)
-    const gray = grayOf(
-      plane ? turnPixels(plane.rgb, turn) : { width: 1, height: 1, data: new Uint8Array(3) },
-    )
+    const gray = plane
+      ? grayOf(turn ? turnPixels(colorsOf(plane.rgb), turn) : plane.rgb)
+      : { width: 1, height: 1, data: new Uint8Array(1) }
     const key = `${this.#page} ${turn}`
     const kept = this.#paper.rules.get(key)
     const rules = kept ?? rulesOf(gray, words, scale < 1 ? scannedStep : drawnStep)

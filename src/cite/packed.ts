@@ -1,3 +1,6 @@
+import type { Rgb } from './pixels.ts'
+import type { Plane } from './rules.ts'
+
 /** Pixels in runs of the same color. A page of text takes about a fortieth of its memory. */
 export interface Packed {
   readonly width: number
@@ -9,15 +12,7 @@ export interface Packed {
 const mostRun = 128
 
 /** Nothing when the runs would take more than half of the memory, as in a scan. */
-export function packed({
-  data,
-  width,
-  height,
-}: {
-  data: Uint8Array
-  width: number
-  height: number
-}): Packed | undefined {
+export function packed({ data, width, height }: Rgb): Packed | undefined {
   const runs = new Uint8Array(data.length >> 1)
   const end = data.length
   let to = 0
@@ -46,7 +41,7 @@ export function packed({
   return { width, height, runs: runs.slice(0, to) }
 }
 
-export function unpacked({ runs, width, height }: Packed) {
+function unpacked({ runs, width, height }: Packed): Rgb {
   const data = new Uint8Array(3 * width * height)
   for (let from = 0, to = 0; from < runs.length; ) {
     const count = runs[from++] ?? 0
@@ -70,4 +65,34 @@ export function unpacked({ runs, width, height }: Packed) {
     to = end
   }
   return { data, width, height }
+}
+
+export const colorsOf = (rgb: Rgb | Packed): Rgb => ('runs' in rgb ? unpacked(rgb) : rgb)
+
+const lightOf = (r: number, g: number, b: number) => (77 * r + 150 * g + 29 * b) >> 8
+
+/** The brightness of each pixel. Packed colors do not take the memory of a whole page for it. */
+export function grayOf(rgb: Rgb | Packed): Plane {
+  const { width, height } = rgb
+  const gray = new Uint8Array(width * height)
+  if (!('runs' in rgb)) {
+    const { data } = rgb
+    for (let i = 0, from = 0; i < gray.length; i++, from += 3)
+      gray[i] = lightOf(data[from] ?? 0, data[from + 1] ?? 0, data[from + 2] ?? 0)
+    return { width, height, data: gray }
+  }
+  const { runs } = rgb
+  for (let from = 0, to = 0; from < runs.length; ) {
+    const count = runs[from++] ?? 0
+    const [colors, times] = count < 128 ? [count + 1, 1] : [1, count - 126]
+    for (let i = 0; i < colors; i++, from += 3) {
+      const light = lightOf(runs[from] ?? 0, runs[from + 1] ?? 0, runs[from + 2] ?? 0)
+      if (times === 1) gray[to++] = light
+      else {
+        gray.fill(light, to, to + times)
+        to += times
+      }
+    }
+  }
+  return { width, height, data: gray }
 }

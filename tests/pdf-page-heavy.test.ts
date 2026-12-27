@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cite, openCitation } from '../src/cite/node.ts'
+import { colorsOf } from '../src/cite/packed.ts'
 import { Paper } from '../src/cite/paper.ts'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
@@ -174,7 +175,7 @@ it('cuts only the part of a page that needs too much memory', async () => {
   // Each part is drawn once, and only a part that failed is cut in half.
   expect(new Set(parts.map(String)).size).toBe(parts.length)
   const usual = await drawn(file, { width: 952 })
-  expect(whole && Buffer.compare(whole.rgb.data, usual.data)).toBe(0)
+  expect(whole && Buffer.compare(colorsOf(whole.rgb).data, usual.data)).toBe(0)
 })
 
 it('does not cut a page that is damaged', async () => {
