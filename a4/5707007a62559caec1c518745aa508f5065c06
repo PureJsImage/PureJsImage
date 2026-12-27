@@ -1,0 +1,28 @@
+tests/inspect-commands.test.ts
+  s_5417966a04cd21::t_ef97636af0a24d 84-87,97-101
+  s_5417966a04cd21::t_96be28b7872f5d 83,102
+src/cli/help.ts
+  s_5417966a04cd21::t_2352f3e425ba2c 133
+src/inspect/cli.ts
+  s_5417966a04cd21::t_861fada15a63b5 71-73
+src/inspect/measurement.ts
+  s_5417966a04cd21::t_9c02d11bbe4f52 104
+src/inspect/operations.ts
+  s_5417966a04cd21::t_0838bcec3cceb7 112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a45707007a62559caec1c518745aa508f5065c06",
+  "prompts": {},
+  "sessions": {
+    "s_5417966a04cd21": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7a1-23c5-77c0-b68d-efd31e7af747",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
