@@ -70,7 +70,7 @@ export function cellOf(words: readonly Placed[]): Cell {
     bottom = Math.max(bottom, word.y + word.height)
   }
   const text = words.map((word) => word.text).join(' ')
-  return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(text) }
+  return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(plainOf(words)) }
 }
 
 /** Whether two boxes stand in one line of text. */
@@ -93,32 +93,28 @@ export const isRaised = (word: Placed, before: Placed, most = 0.8) =>
  * nearly as large as the letters. A small number behind "m" is an exponent.
  */
 const isNote = (word: Placed, before: Placed) =>
+  isMark(word) &&
   isRaised(word, before, 0.9) &&
   // A digit right behind "(02)" is lower than the parentheses, and ends higher than they do.
   word.y < before.y + 0.03 * before.height &&
   word.y + word.height < before.y + 0.72 * before.height &&
   // A digit of the line above ends where the letters of this one start.
   word.y + word.height > before.y + 0.2 * before.height &&
-  isMark(word) &&
-  /[\p{Lu}\p{Ll}]{3}|\)$/u.test(before.text)
+  /(?:[\p{Lu}\p{Ll}]{3}|\))$/u.test(before.text)
 const isMark = ({ text }: Placed) => /^[\d*\u2020\u2021\u00a7]{1,2}$/u.test(text)
 
+const plainOf = (words: readonly Placed[]) =>
+  words
+    .filter((word, i) => !i || !isNote(word, words[i - 1] ?? word))
+    .map((word) => word.text)
+    .join(' ')
+
 /** The text of a name without the numbers of its footnotes. */
-export const nameIn = ({ words, text }: Cell) => {
-  const own = words.filter((word, i) => !words[i - 1] || !isNote(word, words[i - 1] ?? word))
-  return own.length < words.length ? own.map((word) => word.text).join(' ') : text
-}
+export const nameIn = ({ words }: Cell) => plainOf(words)
 
 /** Join words into cells, and cells into lines. A vertical line always separates. */
 export function linesOf(words: readonly Placed[], down: readonly Rule[]): readonly Line[] {
-  const notes = new Map<Placed, Placed>()
-  for (const word of words.filter(isMark)) {
-    const name = words.find((one) => isNote(word, one))
-    if (name) notes.set(word, name)
-  }
-  const sorted = words
-    .filter((word) => !notes.has(word))
-    .sort((a, b) => middle(a) - middle(b) || a.x - b.x)
+  const sorted = [...words].sort((a, b) => middle(a) - middle(b) || a.x - b.x)
   // Rows of words first. A row can hold the words of several columns.
   const rows: Placed[][] = []
   for (const word of sorted) {
@@ -129,7 +125,14 @@ export function linesOf(words: readonly Placed[], down: readonly Rule[]): readon
     if (row) row.push(word)
     else rows.push([word])
   }
-  for (const [note, name] of notes) rows.find((row) => row.includes(name))?.push(note)
+  // The raised number of a footnote can have a row of its own above its name.
+  for (const word of words.filter(isMark)) {
+    const name = words.find((one) => isNote(word, one))
+    const [from, to] = [word, name].map((one) => rows.find((row) => one && row.includes(one)))
+    if (!from || !to || from === to) continue
+    from.splice(from.indexOf(word), 1)
+    to.push(word)
+  }
   return rows
     .flatMap((row) => {
       row.sort((a, b) => a.x - b.x)

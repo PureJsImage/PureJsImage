@@ -91,7 +91,12 @@ export function labelOf(
   }
   const index = table.rows(body).indexOf(line)
   const value = line.cells.find((cell) => holds(cell, place))
-  const isPlain = index < 0 && at >= body && !!value && value.words.length < 5
+  // Lines of an index stand beside each other too, so more columns need a heading.
+  const isPlain =
+    index < 0 &&
+    (at > body || (at === body && columns.length === 2)) &&
+    !!value &&
+    value.words.length < 5
   const cells: Cell[] = []
   let several = false
   for (let column = used; column < own && cells.length < 3; column++) {
