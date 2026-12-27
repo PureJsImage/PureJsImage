@@ -83,6 +83,8 @@ it('finds each kind of line through a number in text and in tables', async () =>
     { name: 'gray', text: '5120', draw: (w) => `.73 G .7 w ${level(w)}` },
     { name: 'short', text: '88000', draw: (w) => `.6 w ${line(2, 3.5, w - 2, 3.5)}` },
     { name: 'slash', text: '26', draw: () => `.6 w ${line(2, -1, 9, 8.5)}` },
+    // The line of a drawing goes on, and leaves the number at its foot.
+    { name: 'long', text: '602193', draw: () => `.6 w ${line(-40, -6.3, 80, 11.7)}` },
     {
       name: 'under',
       text: '61',

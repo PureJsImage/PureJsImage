@@ -390,6 +390,13 @@ function passes(
     closed = 0,
     inner = 0,
     visible = 0
+  // Sums for the straight line that is closest to the places above.
+  let count = 0,
+    sumI = 0,
+    sumV = 0,
+    sumII = 0,
+    sumIV = 0,
+    sumVV = 0
   let before = -Infinity,
     dash = false
   for (let i = 0; i < long; i++) {
@@ -408,6 +415,14 @@ function passes(
       } else if (ink) {
         // The middle of the line at this place.
         const v = (moment / ink - high) / size
+        if (v > -0.3 && v < 1.3 && i >= first && i < last) {
+          count++
+          sumI += i
+          sumV += v
+          sumII += i * i
+          sumIV += i * v
+          sumVV += v * v
+        }
         any ||= v >= 0 && v <= 1
         // A circle or a box has one side above the letters and one below.
         middle ||= v >= least && v <= (above ? 0.72 : most)
@@ -433,10 +448,15 @@ function passes(
         break
       }
   }
+  const spread = count * sumII - sumI * sumI
+  const both = count * sumIV - sumI * sumV
+  const error = spread ? (count * sumVV - sumV * sumV - (both * both) / spread) / count ** 2 : 1
+  // A straight, slanted line can enter above the letters and leave below them. A curve is a drawing.
+  const isStraight = error < (0.03 + 0.2 / size) ** 2
   return (
     covered >= 0.25 * length &&
     closed >= 0.65 * length &&
-    inner >= level * covered &&
+    inner >= (isStraight ? 0.5 : level) * covered &&
     // Letters can lie over the line.
     visible >= seenPart * inner
   )
