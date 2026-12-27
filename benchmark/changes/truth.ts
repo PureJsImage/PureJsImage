@@ -61,4 +61,25 @@ export interface TrueDocument {
   /** Pages of the new file that have no stored words. */
   readonly scanned: boolean
 }
-export type Truth = TrueFolder | TrueDocument
+/** One product of a catalog, with everything that is true about it. */
+export interface TrueItem {
+  /** The line that names it in both files. Some products have none. */
+  readonly code?: string
+  /** Its page in each file. */
+  readonly pages: { readonly old?: number; readonly new?: number }
+  /** Its lines in each file, the one with the code too. */
+  readonly lines: { readonly old?: readonly string[]; readonly new?: readonly string[] }
+  readonly photo: 'same' | 'other' | 'edited'
+  /** The codes of the products that had the new photo before. */
+  readonly was?: readonly string[]
+  /** Several products of the old file show its photo. */
+  readonly shared: boolean
+}
+export interface TrueCatalog {
+  readonly kind: 'catalog'
+  readonly name: string
+  readonly by: readonly [string, string]
+  readonly made: readonly string[]
+  readonly items: readonly TrueItem[]
+}
+export type Truth = TrueFolder | TrueDocument | TrueCatalog

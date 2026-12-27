@@ -707,3 +707,20 @@ it('keeps distant columns together when their stored boxes slope across the page
   expect(strings(page)).toEqual(Array(3).fill('A 124 276 315'))
   expect(page.lines[0]?.at(-1)?.[2]).toBeLessThan(page.lines[0]?.[0]?.[2] ?? 0)
 })
+
+it('keeps two level columns with few words apart from sloping rows', async () => {
+  const columns = [
+    ['Art. no.', '6079-611', 'USD 22.02', 'Last pieces'],
+    ['Art. no.', '6009-833', 'USD 7.66'],
+  ]
+  const code = columns
+    .flatMap((rows, i) => rows.map((text, j) => show(text, 4 + 60 * i, 80 - 3 * j)))
+    .join(' ')
+  const page = await read(code.replaceAll('/F 10 Tf', '/F 2 Tf'))
+  expect(strings(page)).toEqual([
+    'Art. no. Art. no.',
+    '6079-611 6009-833',
+    'USD 22.02 USD 7.66',
+    'Last pieces',
+  ])
+})

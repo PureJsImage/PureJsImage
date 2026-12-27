@@ -24,7 +24,7 @@ This needs a version after 0.31.0. The answer is short JSON with one line for ea
 
 A box is x, y, width and height in pixels, in the old and in the new picture. `--sheet NEW.png` draws old and new
 next to each other. `--pictures FOLDER` saves each changed part as `NAME-old.png` and `NAME-new.png`.
-The answer stays near 4,000 characters. `--all` lists everything.
+The answer has about 4,000 characters. `--all` lists everything.
 
 ## The words for a picture
 
@@ -35,13 +35,14 @@ The answer stays near 4,000 characters. `--all` lists everything.
 | `other` | Another picture with the same name. `was` names it when the old version has it under another name |
 | `moved` | The same picture under another name, or in another place of a PDF |
 | `mirrored`, `turned` | The same picture, mirrored or turned by 90, 180 or 270 degrees |
-| `new`, `gone` | Only the new or only the old version has it |
+| `new`, `gone` | Only the new or only the old version has it. `like` names an old picture that it can be a copy of |
 | `unclear` | Not enough to decide. `reason` says why. Look at both pictures |
 
 Files belong together when their names are equal. The ending can differ. The others are searched for in the whole old version.
 
-**`unclear` means that a change is still possible. Check both pictures.** It comes with a second photo of the same thing, a turn by a few degrees, very
-strong compression, a faint mark, or an icon on a page. Files that cannot be read are in `failed`.
+**`unclear` means that a change is still possible. Check both pictures.** It comes with a second photo of the same thing, a turn by a
+few degrees, very strong compression, a faint mark, an icon on a page, other transparent parts, or a page whose words only one file
+stores as text. Unreadable files are in `failed`.
 
 ## Two PDF files
 
@@ -52,19 +53,32 @@ strong compression, a faint mark, or an icon on a page. Files that cannot be rea
 ```
 
 - `kind` is `value` for a number, `words` for other words, `new` and `gone` for text that only one file has.
-- `running` is a line at the top or bottom of the pages, such as a date. It is one entry, and `times` counts the pages.
-- Text that only moved to another line or page is counted in `summary` and not listed.
-- A page without stored words, such as a scan, is compared as a picture and gets the name `page 3`. A note lists these pages.
+- `cell` is a value under another heading or beside another name. `was` names its old cell, and `near` the new one.
+- `running` is a line at the top or bottom of the pages, or the same words on one place of many pages. `times` counts the pages.
+- Text that only moved to another line or page is counted in `summary` and not listed. A sign, a hyphen or a space that comes or goes
+  is a change, except for a hyphen that divides a word at the end of a line.
+- A page that another program saved is no change when it looks the same.
+- A page without stored words, such as a scan, is compared as a picture with the name `page 3`. A note lists them.
   `--words tesseract` [reads its words](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) too.
 
-Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Cite each side with its page and its box from `words`:
+Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Cite each side:
 
 ```sh
 npx purejsimage cite manual-1.pdf --page 2 --region 439,565,27,19
-npx purejsimage cite manual-2.pdf --page 2 --region 439,565,27,19
 ```
 
-Add `--page N` to compare one page of each file as pictures.
+`--page N` compares one page of each file as pictures.
+
+### Catalogs
+
+Each picture with its lines is one item. Items are paired by the line that names them, such as a code, on all pages. `near` and `name`
+give this line, `part` is what changed in a line, and `summary` counts the items:
+
+```text
+{"kind":"value","old":{…,"text":"Ships in 7 days."},"new":…,"part":{"old":"7","new":"8"},"near":"P-5171 / 20 cm"}
+```
+
+Others are paired by picture and price. When both changed, the answer is `unclear`.
 
 ## In code
 
@@ -81,20 +95,10 @@ if (report.sheet) await writeFile('pairs.png', report.sheet.bytes)
 ```
 
 Each version is a folder, a list of files, one PDF or one picture. For PDF files `report.kind` is `documents`, with `words`, `figures`,
-`moved` and `pages`. `pictures: true` gives the changed parts in `parts`. `signal` stops the run, and `onProgress` gets
+`items` and `pages`. `pictures: true` gives the changed parts in `parts`. `signal` stops the run, and `onProgress` gets
 `completed`, `total` and `file`.
 
-A browser takes a `File`, a `Blob`, bytes, or a list of files. The folder that a person chose is no part of the names:
-
-```js
-import { findChanges } from 'purejsimage/changes'
-
-const [before, after] = ['#old', '#new'].map((id) => document.querySelector(id))
-after.onchange = async () => {
-  const report = await findChanges(before.files, after.files)
-  console.log(report.summary)
-}
-```
+A browser takes a `File`, a `Blob`, bytes, or a list of files, such as `input.files` of a chosen folder.
 
 ## Two pictures
 
@@ -110,5 +114,5 @@ similarity and the changed places. A smaller copy is lined up first. [More about
 - Files with measured values, such as FITS, are `same` only with equal bytes. When they look the same but were saved again, the
   answer is `unclear`. Compare the two files alone for numbers.
 - Lines and shapes on a page are compared only where the words stay in place. A note names the other pages. Another color or line at
-  words that stayed the same gives `unclear` with the name `drawing on page 3`.
+  equal words gives `unclear` with the name `drawing on page 3`.
 - Words in a font that does not say which letters it has are left out, and a note names the pages.

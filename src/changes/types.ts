@@ -71,6 +71,8 @@ export interface PictureChange extends Found {
   readonly new?: string
   /** The new picture is a copy of this picture of the old version. */
   readonly was?: string
+  /** The new picture can be a copy of this picture of the old version, but that is not certain. */
+  readonly like?: string
 }
 
 export interface ChangeProgress {
@@ -128,6 +130,8 @@ export interface FigureChange extends Found {
   readonly new?: FigurePlace
   /** The new picture stood here in the old file. */
   readonly was?: FigurePlace & { readonly name: string }
+  /** The new picture can be this one of the old file, but that is not certain. */
+  readonly like?: FigurePlace & { readonly name: string }
 }
 
 /** A place on a page, in pixels of the page grid. */
@@ -143,21 +147,35 @@ export interface TextPlace {
 export interface WordChange {
   /**
    * `value`: a number changed. `words`: other words in a line. `new` and `gone`: lines or parts of
-   * them. `running`: a line at the top or bottom of the pages, such as a date or a title.
+   * them. `running`: a line at the top or bottom of the pages, such as a date or a title. `cell`: the
+   * same words in another cell of a table, below another heading or beside another name.
    */
-  readonly kind: 'value' | 'words' | 'new' | 'gone' | 'running'
+  readonly kind: 'value' | 'words' | 'new' | 'gone' | 'running' | 'cell'
   readonly old?: TextPlace
   readonly new?: TextPlace
   /** What the value belongs to: the first cell of its row and the head of its column, or the words around it. */
   readonly near?: string
+  /** The words that differ, when `old` and `new` are whole lines of an item. */
+  readonly part?: { readonly old: string; readonly new: string }
+  /** What the words of a `cell` belonged to before. */
+  readonly was?: string
   /** This many places changed in the same way. The places are those of the first one. */
   readonly times?: number
   /** Number of lines, when it is more than one. */
   readonly lines?: number
 }
 
+/**
+ * How many pictures with their own lines, such as the products of a catalog, changed or not. Each
+ * item counts once. `both` has changed words and another picture.
+ */
+export type ItemCounts = Readonly<Partial<Record<ItemState, number>>>
+export type ItemState = 'same' | 'moved' | 'words' | 'picture' | 'both' | 'new' | 'gone' | 'unclear'
+
 export interface DocumentChanges extends Report {
   readonly kind: 'documents'
+  /** Left out when the pictures have no lines that name them. */
+  readonly items?: ItemCounts
   readonly pages: { readonly old: number; readonly new: number }
   readonly words: readonly WordChange[]
   /** Passages of the text that stand on another line or page and did not change. */

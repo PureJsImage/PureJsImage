@@ -40,11 +40,14 @@ it('follows an indirect layer view state when reading and drawing a page', async
     expect((await read(input)).at(50, 80)).toBe(state === 'ON' ? 0 : white)
   }
 })
-it('keeps a TrueType character map with a zero delta on the end marker', async () => {
-  const page = await read(sentinelFontPage())
-  expect(page.notes).toEqual([])
-  expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
-})
+it.each([0, -1])(
+  'keeps a TrueType character map with %i as delta of the end marker',
+  async (delta) => {
+    const page = await read(sentinelFontPage(delta))
+    expect(page.notes).toEqual([])
+    expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
+  },
+)
 it('draws individual features at page coordinates', async () => {
   const samples: Record<keyof typeof examples, number[][]> = {
     winding: [
@@ -831,6 +834,28 @@ it('shares a diagonal mask sample between adjacent reduced pixels', async () => 
   const mask = streamObject(base, '\0\0\xff\0\0')
   const p = await read(pdf(undefined, img, '', [mask]))
   expect([p.at(0, 0), p.at(1, 0)]).toEqual([0xcccccc, 0xcccccc])
+})
+it('lets the soft mask of a picture take the place of the current one', async () => {
+  const base =
+    '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray'
+  const half = streamObject(
+    '/Type/XObject/Subtype/Form/BBox[0 0 100 100]/Group<</S/Transparency/CS/DeviceGray>>',
+    '.5 g 0 0 100 100 re f',
+  )
+  const file = pageFile(
+    '/G gs q 40 0 0 40 0 50 cm /X Do Q q 40 0 0 40 50 50 cm /Y Do Q 0 0 40 40 re f',
+    '/ExtGState<</G<</SMask<</S/Luminosity/G 8 0 R>>>>>>/XObject<</X 5 0 R/Y 7 0 R>>',
+    [
+      streamObject(`${base}/SMask 6 0 R`, '\0'),
+      streamObject(base, '\x80'),
+      streamObject(base, '\0'),
+      half,
+    ],
+  )
+  const p = await read(file)
+  const levels = [p.at(20, 30), p.at(70, 30), p.at(20, 80)].map((color) => color & 255)
+  // Each of the two masks lets half of the black through. Together they would leave 191.
+  for (const level of levels) expect(Math.abs(level - 127)).toBeLessThan(3)
 })
 it('keeps a strip thinner than one alpha step from covering a whole row', async () => {
   const img = streamObject(

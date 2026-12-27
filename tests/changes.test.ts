@@ -332,11 +332,11 @@ describe('two PDF files', () => {
       0,
     ])
     expect(await look(`${rule} 200 10 350 100 re f`)).toMatchObject([
-      { verdict: 'unclear', reason: expect.stringContaining('parts of the page') },
+      { verdict: 'unclear', reason: expect.stringContaining('their background') },
       0,
     ])
-    // The page cannot be drawn in full. Its words are still compared.
-    expect(await look(`Q ${rule}`)).toMatchObject([undefined, 1])
+    // A command that makes no sense changes nothing on the page.
+    expect(await look(`Q ${rule}`)).toEqual([undefined, 0])
   })
 
   it('wants two PDF files', async () => {

@@ -80,9 +80,13 @@ export interface Hunk {
 
 /**
  * Finds the same words in two texts, also when parts of them stand in another order. The result has
- * the partner of each word of the new text, or -1.
+ * the partner of each word of the new text, or -1. Words in `known` belong together from the start.
  */
-export function align(a: Int32Array, b: Int32Array) {
+export function align(
+  a: Int32Array,
+  b: Int32Array,
+  known: readonly (readonly [number, number])[] = [],
+) {
   const [toNew, toOld] = [
     new Int32Array(a.length).fill(alone),
     new Int32Array(b.length).fill(alone),
@@ -91,6 +95,7 @@ export function align(a: Int32Array, b: Int32Array) {
     toNew[i] = j
     toOld[j] = i
   }
+  for (const [i, j] of known) join(i, j)
   // Long runs first. A run that stands once in each text belongs together wherever it moved.
   for (const size of [12, 6, 4]) {
     const old = runs(a, toNew, size)

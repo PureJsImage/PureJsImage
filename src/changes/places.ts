@@ -4,6 +4,13 @@ import type { Planes } from './planes.ts'
 /** Left, top, width and height. */
 export type Box = readonly [number, number, number, number]
 
+/** True when two places touch, or lie closer than `room`. */
+export const meets = (a: Box, b: Box, room: number) =>
+  a[0] < b[0] + b[2] + room &&
+  b[0] < a[0] + a[2] + room &&
+  a[1] < b[1] + b[3] + room &&
+  b[1] < a[1] + a[3] + room
+
 /** A connected place where the pictures differ. */
 export interface Place {
   /** In pixels of the grid. */

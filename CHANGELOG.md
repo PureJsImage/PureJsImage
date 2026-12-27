@@ -21,7 +21,7 @@ All notable changes to PureJsImage are documented in this file.
 - Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
 - `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
   edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
-  values and words that changed. In code it is `findChanges` from
+  values and words that changed. Products of a catalog are paired by their code or name. In code it is `findChanges` from
   `purejsimage/changes`. [The guide](docs/compare.md) explains the words.
 - `cite`, `compare` and `text` read scanned pages with a program or service that you choose. Pass a function in `words`, or use
   `--words tesseract` in a shell. Every answer names the reader, and a value that it is not sure about is `unclear`.
@@ -109,6 +109,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF pages draw shadows from InDesign as dark as other programs do. The mask of a picture now takes the place of the
+  soft mask that is set around it. Both were applied before.
+- PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
+  U+FFFF. A dash in `8–10` was left out without a note.
 - Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
 - ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.
 - `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.
@@ -190,6 +194,10 @@ All notable changes to PureJsImage are documented in this file.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
   photo was beside it on the other side, and strips of a scan could have light lines between them. `compare` reported changes
   between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.
+- PDF pages that Ghostscript saved show all their pictures. Pictures with one bit for each pixel and JPEG 2000 pictures could be
+  missing, with a note on the page.
+- A JPEG 2000 picture in a PDF uses the `Decode` array of the file, as Poppler, Ghostscript and Firefox do. Before, photos that
+  need it were drawn as negatives.
 - A JPEG in a PDF that lost its end marker is drawn. Before, its place stayed white.
 - `inspect` names the right width for a page that is not US Letter in the call that draws it, such as 924 for A4.
 - `openCitation` answers `no` when the same file has no such page, plane or part. Before, it threw an error for pictures.

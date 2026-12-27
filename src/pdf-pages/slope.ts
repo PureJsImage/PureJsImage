@@ -1,6 +1,27 @@
 import type { Letter } from './words.ts'
 
 /**
+ * On a page with few words, two level columns can look like sloping rows, because the last line of one
+ * column comes just before the first line of the next one. Then the words beside each other in a line
+ * are level.
+ */
+function isLevel(group: readonly Letter[], slope: number) {
+  let level = 0
+  let all = 0
+  for (const [i, a] of group.entries()) {
+    const b = group[i + 1]
+    if (!b || a.raised || b.raised) continue
+    const gap = b.start - a.end
+    const rise = Math.abs(slope * (b.start + b.end - a.start - a.end)) / 2
+    // A small rise is lost when a scanner program rounds its boxes.
+    if (gap < -0.2 * a.size || gap > 2 * a.size || rise < 0.05 * a.size) continue
+    all++
+    if (Math.abs(b.base - a.base) < 0.2 * rise) level++
+  }
+  return all > 0 && level > 0.8 * all
+}
+
+/**
  * A scan can give each word a horizontal box even when a row slopes. Measure between
  * distant words in reading order. Close neighbors give a poor angle after rounding.
  * Work along the writing direction, so the same calculation works on a sideways page.
@@ -39,6 +60,6 @@ export function alignRows(group: Letter[]) {
   if (Math.abs(slope) < 0.006) return
   let agree = 0
   for (const s of slopes) if (Math.abs(s - slope) < 0.01) agree++
-  if (agree < Math.max(3, slopes.length * 0.65)) return
+  if (agree < Math.max(3, slopes.length * 0.65) || isLevel(group, slope)) return
   for (const w of group) w.rowBase = (w.rowBase ?? w.base) - (slope * (w.start + w.end)) / 2
 }

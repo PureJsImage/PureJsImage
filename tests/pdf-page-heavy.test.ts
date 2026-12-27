@@ -8,6 +8,7 @@ import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { Kept } from '../src/readers/pdf/kept.ts'
 import { sheet, type Written } from './helpers/cite.ts'
+import { page as jbig2Page, region as jbig2Region, segment } from './helpers/jbig2.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { drawn } from './helpers/pdf-read.ts'
@@ -107,6 +108,37 @@ it('gives the same pixels from a picture that is kept', async () => {
     expect(b.notes).toEqual(a.notes)
   }
   expect(find.mock.results.map(({ value }) => value !== undefined)).toContain(true)
+  once.close()
+  again.close()
+})
+
+it('decodes a scan with one bit for each pixel once for all its drawings', async () => {
+  const [width, height] = [2900, 2912]
+  const bits = [
+    ...jbig2Page(width, height),
+    ...segment(2, 38, [...jbig2Region(width, height), 2, 3, -1, 255, 172]),
+  ]
+  const image = streamObject(
+    `/Type/XObject/Subtype/Image/Width ${width}/Height ${height}/BitsPerComponent 1/ColorSpace/DeviceGray/Filter/JBIG2Decode`,
+    Buffer.from(bits).toString('latin1'),
+  )
+  const file = pageFile(
+    'q 612 0 0 612 0 0 cm /X Do Q',
+    '/XObject<</X 5 0 R>>',
+    [image],
+    '',
+    '',
+    '612 612',
+  )
+  const [once, again] = [await openPdfPages(file), await openPdfPages(file, {}, 8 << 20)]
+  const add = vi.spyOn(Kept.prototype, 'add')
+  const region = { x: 200, y: 100, width: 60, height: 50 }
+  for (const options of [{ width: 700 }, { width: 1400, region }, { width: 1390, region }]) {
+    const [a, b] = [await drawn(once, options), await drawn(again, options)]
+    expect(Buffer.compare(a.data, b.data)).toBe(0)
+    expect(b.notes).toEqual(a.notes)
+  }
+  expect(add).toHaveBeenCalledTimes(1)
   once.close()
   again.close()
 })

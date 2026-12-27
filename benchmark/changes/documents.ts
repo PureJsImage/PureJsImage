@@ -1,5 +1,4 @@
 // Pairs of PDF files with known changes. Four programs write them: Chrome, ReportLab, Cairo and LibreOffice.
-import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -9,6 +8,7 @@ import { boxOf, gone, leastVisible, png, rawOf, visibleIn } from './edit.ts'
 import { type Half, pool } from './pool.ts'
 import type { Random } from './random.ts'
 import type { TrueDocument, TrueFigure, TrueWords } from './truth.ts'
+import { chrome, run, runPython, throughGhostscript } from './write.ts'
 
 type Block =
   | { readonly kind: 'title'; readonly text: string }
@@ -36,14 +36,6 @@ interface Doc {
 const programs = ['chrome', 'reportlab', 'cairo', 'libreoffice', 'chrome and ghostscript'] as const
 type Program = (typeof programs)[number]
 
-function run(command: string, args: readonly string[]) {
-  // Ubuntu lets Ghostscript keep its temporary files in /tmp only.
-  const env = command === 'gs' ? { ...process.env, TMPDIR: '/tmp' } : process.env
-  const { status, signal, stderr, error } = spawnSync(command, args, { env, maxBuffer: 1 << 28 })
-  if (error) throw error
-  if (status !== 0) throw new Error(`${command}: ${signal ?? stderr.toString().slice(-1500)}`)
-}
-
 const escaped = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 function html(doc: Doc) {
   const family = doc.font === 'serif' ? 'Liberation Serif' : 'Liberation Sans'
@@ -62,12 +54,8 @@ function html(doc: Doc) {
   return `<!doctype html><meta charset="utf-8"><style>body{font:${doc.size}pt/1.35 "${family}"}h2{font-size:1.4em}.photo{break-inside:avoid}td{text-align:right}td:first-child{text-align:left}td,th{padding:3px 9px}</style>${body.join('\n')}`
 }
 
-/** Starts Chrome when the first file needs it. */
-let browser: import('playwright').Browser | undefined
-async function chrome(doc: Doc, out: string) {
-  const { chromium } = await import('playwright')
-  browser ??= await chromium.launch({ channel: 'chrome' })
-  const page = await browser.newPage()
+async function print(doc: Doc, out: string) {
+  const page = await (await chrome()).newPage()
   await page.setContent(html(doc), { waitUntil: 'load' })
   const line = (text: string, side: string) =>
     `<div style="font-size:8px;width:100%;padding:0 50px;text-align:${side}">${text}</div>`
@@ -81,22 +69,12 @@ async function chrome(doc: Doc, out: string) {
   })
   await page.close()
 }
-export const closeBrowser = () => browser?.close()
-
-const python = process.env.CHANGES_PYTHON ?? 'python3'
 async function write(doc: Doc, by: Program, out: string, scratch: string) {
-  if (by === 'chrome') return chrome(doc, out)
+  if (by === 'chrome') return print(doc, out)
   if (by === 'chrome and ghostscript') {
     const first = join(scratch, 'first.pdf')
-    await chrome(doc, first)
-    return run('gs', [
-      '-q',
-      '-dBATCH',
-      '-dNOPAUSE',
-      '-sDEVICE=pdfwrite',
-      `-sOutputFile=${out}`,
-      first,
-    ])
+    await print(doc, first)
+    return throughGhostscript(first, out)
   }
   if (by === 'libreoffice') {
     const page = join(scratch, `${basename(out, '.pdf')}.html`)
@@ -113,9 +91,7 @@ async function write(doc: Doc, by: Program, out: string, scratch: string) {
     ])
     return renameSync(join(scratch, basename(out)), out)
   }
-  const job = join(scratch, 'job.json')
-  writeFileSync(job, JSON.stringify({ by, out, doc }))
-  run(python, ['-I', join(import.meta.dirname, 'flow.py'), job])
+  runPython({ by, out, doc }, scratch)
 }
 
 /** The pages as pictures, in a PDF without words. */
@@ -132,9 +108,7 @@ async function scan(pdf: string, dpi: number, quality: number, scratch: string) 
     const { width, height } = await sharp(join(scratch, name)).jpeg({ quality }).toFile(file)
     pages.push({ file, width: (width * 72) / dpi, height: (height * 72) / dpi })
   }
-  const job = join(scratch, 'scan.json')
-  writeFileSync(job, JSON.stringify({ by: 'scan', out: pdf, doc: { pages } }))
-  run(python, ['-I', join(import.meta.dirname, 'flow.py'), job])
+  runPython({ by: 'scan', out: pdf, doc: { pages } }, scratch)
   return names.map((name) => join(scratch, name))
 }
 

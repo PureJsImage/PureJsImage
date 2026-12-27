@@ -23,6 +23,8 @@ export interface Cells {
   readonly inside: Uint8Array
   /** Mean change of the brightness. */
   readonly brighter: number
+  /** Mean change of the two color planes, as one distance. */
+  readonly tinted: number
   readonly tone: Tone
   /** The source on the pixels of the grid, with the light of the grid. */
   readonly drawn: Planes
@@ -132,6 +134,12 @@ export function cellsOf(grid: Planes, source: Planes, fit: Fit): Cells {
   const color = new Float32Array(cells)
   const [low, up] = [new Uint8Array(cells).fill(255), new Uint8Array(cells)]
   measure(grid.data, drawn.data, width, height, fit.sharp, light, low, up)
+  const shift = (one: Uint8Array, two: Uint8Array) => {
+    let sum = 0
+    for (let i = 0; i < one.length; i++) sum += (one[i] ?? 0) - (two[i] ?? 0)
+    return sum / one.length
+  }
+  const tinted = Math.hypot(shift(grid.blue, drawn.blue), shift(grid.red, drawn.red))
   const tones = [balance(grid.blue, drawn.blue), balance(grid.red, drawn.red)] as const
   const [left, right] = [new Uint8Array(cells).fill(255), new Uint8Array(cells)]
   const tint = new Uint8Array(cells)
@@ -148,6 +156,7 @@ export function cellsOf(grid: Planes, source: Planes, fit: Fit): Cells {
     tone,
     drawn,
     brighter: before / Math.max(1, seen),
+    tinted,
   }
 }
 
