@@ -623,17 +623,10 @@ const parseFillValue = (
     }
     return { kind: 'defined', ...writeNumericSample(sampleType, parsed, littleEndian) }
   }
-  if (format === 3) {
-    if (typeof value !== 'number') {
-      throw invalidInput('Zarr v3 integer fill_value must be a number')
-    }
-    if (!Number.isInteger(value) || !Number.isSafeInteger(value)) {
+  if (format === 3 && typeof value !== 'bigint') {
+    if (typeof value !== 'number') throw invalidInput('Zarr v3 integer fill_value must be a number')
+    if (!Number.isSafeInteger(value))
       throw invalidInput('Zarr v3 integer fill_value must be an exact integer')
-    }
-    const written = writeExactIntegerValue(BigInt(value), sampleType, littleEndian)
-    return written.numeric === undefined
-      ? { kind: 'defined', bytes: written.bytes }
-      : { kind: 'defined', bytes: written.bytes, numeric: written.numeric }
   }
   if (typeof value === 'string') {
     const trimmed = value.trim()
@@ -653,10 +646,7 @@ const parseFillValue = (
     }
   }
   const integer = parseIntegerCandidate(value, `Zarr fill_value ${String(value)}`)
-  const written = writeExactIntegerValue(integer, sampleType, littleEndian)
-  return written.numeric === undefined
-    ? { kind: 'defined', bytes: written.bytes }
-    : { kind: 'defined', bytes: written.bytes, numeric: written.numeric }
+  return { kind: 'defined', ...writeExactIntegerValue(integer, sampleType, littleEndian) }
 }
 
 const codecsForEndian = (codecs: readonly ZarrCodec[]): readonly ZarrCodec[] => {
@@ -1819,26 +1809,13 @@ class ObjectZarrStore implements ZarrStore {
   async readJson(relative: string, signal?: AbortSignal): Promise<unknown> {
     const bytes = await this.#readJsonBytes(relative, false, signal)
     if (bytes === undefined) throw invalidInput(`Zarr metadata ${relative} is missing`)
-    const text = decodeZarrJsonText(bytes)
-    if (text === undefined) throw invalidInput(`Zarr metadata ${relative} is not valid UTF-8`)
-    try {
-      return JSON.parse(text) as unknown
-    } catch {
-      throw invalidInput(`Zarr metadata ${relative} is not valid JSON`)
-    }
+    return requiredJson(bytes, `Zarr metadata ${relative}`)
   }
 
   async readJsonOptional(relative: string, signal?: AbortSignal): Promise<unknown> {
     const bytes = await this.#readJsonBytes(relative, true, signal)
     if (bytes === undefined) return undefined
-    const text = decodeZarrJsonText(bytes)
-    if (text === undefined) throw invalidInput(`Zarr metadata ${relative} is not valid UTF-8`)
-    if (text.trim().length === 0) return undefined
-    try {
-      return JSON.parse(text) as unknown
-    } catch {
-      throw invalidInput(`Zarr metadata ${relative} is not valid JSON`)
-    }
+    return requiredJson(bytes, `Zarr metadata ${relative}`, true)
   }
 
   async openArray(relative: string, signal?: AbortSignal): Promise<ZarrArrayMetadata> {
@@ -2150,12 +2127,17 @@ const readRootObject = async (
   const bytes = await readExactly(object.source, 0, object.source.size, {
     ...(signal === undefined ? {} : { signal }),
   })
+  return requiredJson(bytes, `Zarr root metadata ${name}`)
+}
+
+function requiredJson(bytes: Uint8Array, label: string, optional = false): unknown {
   const text = decodeZarrJsonText(bytes)
-  if (text === undefined) throw invalidInput(`Zarr root metadata ${name} is not valid UTF-8`)
+  if (text === undefined) throw invalidInput(`${label} is not valid UTF-8`)
+  if (optional && !text.trim()) return undefined
   try {
-    return JSON.parse(text) as unknown
+    return parseMetadata(text)
   } catch {
-    throw invalidInput(`Zarr root metadata ${name} is not valid JSON`)
+    throw invalidInput(`${label} is not valid JSON`)
   }
 }
 
@@ -2197,8 +2179,35 @@ export const readZarrJsonBytes = (bytes: Uint8Array): unknown => {
   const text = decodeZarrJsonText(bytes)
   if (text === undefined) return undefined
   try {
-    return JSON.parse(text) as unknown
+    return parseMetadata(text)
   } catch {
     return undefined
   }
+}
+
+/** A JSON number can lose digits before the reader sees its type. Keep the token of a wide fill value. */
+function parseMetadata(text: string): unknown {
+  if (!/\d{16}/u.test(text)) return JSON.parse(text)
+  return JSON.parse(
+    text,
+    function (this: unknown, key: string, value: unknown, context?: { source?: string }) {
+      if (
+        typeof value !== 'number' ||
+        Number.isSafeInteger(value) ||
+        !context?.source ||
+        !/^-?\d{16,20}$/u.test(context.source)
+      )
+        return value
+      if (key === '_FillValue' || key === 'missing_value') return context.source
+      if (
+        key === 'fill_value' &&
+        this &&
+        typeof this === 'object' &&
+        (('data_type' in this && (this.data_type === 'uint64' || this.data_type === 'int64')) ||
+          ('dtype' in this && typeof this.dtype === 'string' && /[iu]8$/u.test(this.dtype)))
+      )
+        return BigInt(context.source)
+      return value
+    },
+  )
 }

@@ -3,13 +3,13 @@ import {
   type RasterBandMathExpression,
   type RasterBandMathFunction,
 } from '../../analysis/raster-band-math.ts'
-import { blankTile } from '../../engine/tile.ts'
+import { blankTile, is64Bit } from '../../engine/tile.ts'
 import type { Area, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { sharedAll } from '../shared/align.ts'
 import { digitsNote } from '../shared/measured.ts'
-import { type Markers, readWindow, scratch } from '../shared/window.ts'
+import { difference, type Markers, readWindow, scratch } from '../shared/window.ts'
 import {
   type Component,
   type Context,
@@ -185,6 +185,11 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const rowBuffer = scratch()
   const empty = new Float64Array(0)
 
+  // Subtract original samples, even inside a longer expression such as abs(image - b).
+  const direct = (place: Place) => 'image' in place || numbers.has(place.row)
+  const rawDifference = ({ loop, a, b }: Operation) => loop === subtract && direct(a) && direct(b)
+  const onlyDifference = operations.length === 1 && operations.every(rawDifference)
+
   /** One component of an area. */
   function run(tiles: readonly Tile[], area: Area, channel: number, output: Float64Array) {
     const { width, height } = area
@@ -200,14 +205,51 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     for (const [row, value] of numbers) line[row]?.fill(value)
     const dataOf = (place: Place) =>
       ('image' in place ? windows[place.image] : line[place.row]) ?? empty
-    const plan = operations.map(({ loop, a, b, to }) => ({
-      loop,
-      out: line[to] ?? empty,
-      a: dataOf(a),
-      stepA: 'image' in a ? width : 0,
-      b: dataOf(b),
-      stepB: 'image' in b ? width : 0,
-    }))
+    const operand = (place: Place) => {
+      if ('row' in place)
+        return { data: line[place.row] ?? empty, stride: 0, channels: 1, start: 0 }
+      const tile = tiles[place.image]
+      if (!tile) throw invalidInput('The formula needs another image.')
+      const { data, stride, channels } = tile
+      const start =
+        (area.y - tile.y) * stride +
+        (area.x - tile.x) * channels +
+        (missing[place.image]?.[channel]?.channel ?? 0)
+      return { data, stride, channels, start }
+    }
+    const plan = operations.map((operation) => {
+      const { loop, a, b, to } = operation
+      const normal = {
+        loop,
+        out: line[to] ?? empty,
+        a: dataOf(a),
+        stepA: 'image' in a ? width : 0,
+        b: dataOf(b),
+        stepB: 'image' in b ? width : 0,
+      }
+      if (!context.precision || !rawDifference(operation)) return normal
+      const left = operand(a),
+        right = operand(b)
+      if (!is64Bit(left.data) && !is64Bit(right.data)) return normal
+      return {
+        ...normal,
+        loop: (out: Row, first: Row, i: number, second: Row, j: number, width: number) => {
+          let l = left.start + (i / width) * left.stride
+          let r = right.start + (j / width) * right.stride
+          for (let x = 0; x < width; x++, l += left.channels, r += right.channels) {
+            const u = first[i + x] ?? NaN,
+              v = second[j + x] ?? NaN
+            if (!Number.isFinite(u) || !Number.isFinite(v)) {
+              out[x] = u - v
+              continue
+            }
+            const p = left.data[l] ?? 0,
+              q = right.data[r] ?? 0
+            out[x] = difference(p, q, context.precision)
+          }
+        },
+      }
+    })
     const from = dataOf(result)
     const step = 'image' in result ? width : 0
     const count = components.length
@@ -255,6 +297,9 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
           ? { id: 'result', kind: 'intensity', name: 'Result', missing: [] }
           : { id, kind, missing: [], ...(name ? { name } : {}) },
     ),
-    notes: [...input.notes, ...images.flatMap((one) => digitsNote(one, context)).slice(0, 1)],
+    notes: [
+      ...input.notes,
+      ...images.flatMap((one) => digitsNote(one, context, !onlyDifference)).slice(0, 1),
+    ],
   }
 }

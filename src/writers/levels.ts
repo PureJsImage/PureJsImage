@@ -122,7 +122,10 @@ function shrinker(image: WrittenImage): Shrink {
     }
   const { marker = Number.NaN, others } = missingMarkers(image)
   const markers = [marker, ...others].filter(Number.isFinite)
-  const wide = type === 'int64' || type === 'uint64' ? markers.map(BigInt) : []
+  const wide =
+    type === 'int64' || type === 'uint64'
+      ? [...markers.map(BigInt), ...(image.wideMissing ?? [])]
+      : []
   const weighted = kind === 'color' && (channels === 2 || channels === 4)
   const whole = !isFloat(type)
   const fill = Number.isNaN(marker) && whole ? 0 : marker
@@ -294,7 +297,7 @@ function averageWide(
   marker: number,
   markers: readonly bigint[],
 ) {
-  const missing = Number.isNaN(marker) ? undefined : BigInt(marker)
+  const missing = Number.isNaN(marker) ? markers[0] : BigInt(marker)
   for (let y = 0; y < height; y += 2)
     for (let x = 0; x < width; x += 2)
       for (let c = 0; c < channels; c++) {
@@ -305,7 +308,7 @@ function averageWide(
         for (let i = 0; i < 4; i++) {
           const right = i % 2 && x + 1 < width ? channels : 0
           const value = from[at + right + (i > 1 && y + 1 < height ? stride : 0)] ?? 0n
-          if (value === missing) continue
+          if (value === missing || (markers.length > 1 && markers.includes(value))) continue
           sum += value
           count++
         }

@@ -1,4 +1,4 @@
-import { arrays } from '../../engine/tile.ts'
+import { arrays, is64Bit } from '../../engine/tile.ts'
 import type { Area, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
@@ -26,19 +26,24 @@ export function findEdges(objects: Tile, { x, y, width, height }: Area, line: nu
   const left = objects.x - x + line
   const top = objects.y - y + line
   // Outside the image is background, so an object is closed at the border.
-  const values = new Float64Array(width + 2 * line)
+  // Signed and unsigned labels have the same equality test on their 64 bits.
+  const Type = is64Bit(data) ? BigUint64Array : Float64Array
+  const values = new Type(width + 2 * line)
   // For each column: rows in a line whose whole width holds the same object, and that object.
   const streaks = new Uint32Array(width)
-  const owners = new Float64Array(width)
-  const own = new Float64Array((line + 1) * width)
+  const owners = new Type(width)
+  const own = new Type((line + 1) * width)
   const edges = new Uint8Array(width * height)
   for (let row = 0; row < height + 2 * line; row++) {
     const from = (row - top) * stride
-    if (row >= top && row < top + objects.height)
-      for (let i = 0; i < objects.width; i++) values[left + i] = Number(data[from + i])
+    if (row >= top && row < top + objects.height) {
+      if (is64Bit(values) && is64Bit(data))
+        values.set(data.subarray(from, from + objects.width), left)
+      else for (let i = 0; i < objects.width; i++) values[left + i] = Number(data[from + i])
+    } else if (is64Bit(values)) values.fill(0n)
     else values.fill(0)
     let same = 0
-    let last = 0
+    let last: number | bigint = 0
     for (let column = 0; column < values.length; column++) {
       const value = values[column] ?? 0
       same = value && value === last ? same + 1 : value ? 1 : 0
@@ -49,7 +54,9 @@ export function findEdges(objects: Tile, { x, y, width, height }: Area, line: nu
       owners[to] = value
     }
     // Remember the middle column of each window until its last row is known.
-    own.set(values.subarray(line, line + width), (row % (line + 1)) * width)
+    const offset = (row % (line + 1)) * width
+    if (is64Bit(own) && is64Bit(values)) own.set(values.subarray(line, line + width), offset)
+    else if (!is64Bit(own) && !is64Bit(values)) own.set(values.subarray(line, line + width), offset)
     const output = row - 2 * line
     if (output < 0) continue
     const middle = ((row - line) % (line + 1)) * width

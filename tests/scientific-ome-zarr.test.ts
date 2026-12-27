@@ -2780,7 +2780,7 @@ describe('OME-Zarr PR 24 correctness', () => {
     await rejectFill({ data_type: 'int8', fill_value: -129 })
     await rejectFill({ data_type: 'int8', fill_value: 128 })
     await rejectFill({ data_type: 'uint16', fill_value: 65_536 })
-    await rejectFill({ data_type: 'uint64', fill_value: Number.MAX_SAFE_INTEGER + 1 })
+    await rejectFill({ data_type: 'uint64', fill_value: 2 ** 64 })
 
     const boundaries: readonly {
       readonly data_type: string

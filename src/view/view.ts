@@ -10,6 +10,7 @@ import {
   cut,
   foundOnceRead,
   given,
+  notesOf,
   type Range,
   type Step,
   sourceArea,
@@ -658,7 +659,7 @@ async function show(
       return warnings()
     },
     get notes() {
-      return Object.freeze([...notes, ...warnings()])
+      return Object.freeze([...notesOf(notes), ...warnings()])
     },
     async tile(at: TileRequest) {
       const made = draw(at)

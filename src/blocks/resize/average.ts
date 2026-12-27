@@ -1,8 +1,9 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { remainder } from '../../sample-sum.ts'
+import { integerMean } from '../shared/integer-mean.ts'
 import { presentColor } from '../shared/markers.ts'
-import { difference, type Markers, meanOf } from '../shared/window.ts'
+import type { Markers } from '../shared/window.ts'
 import type { Component } from '../step.ts'
 
 /**
@@ -49,13 +50,14 @@ function checkedMean(sum: number, count: number) {
   return mean
 }
 
-/** A sum, a count and a correction or integer origin per output cell, even across input tiles. */
+/** Keep both words of an integer sum across tiles. Alpha weights need a third word. */
 export function average64(
   components: readonly Component[],
   across: Int32Array,
   down: Int32Array,
   type: SampleType,
   color: boolean,
+  precision?: { rounded: boolean },
 ): Averager {
   const channels = components.length
   const alpha = color && channels === 4
@@ -70,18 +72,15 @@ export function average64(
     }
     return present
   }
-  const references = (sums: Float64Array) => {
-    const count = sums.length / 3
-    const start = sums.byteOffset + 16 * count
-    if (type === 'uint64') return new BigUint64Array(sums.buffer, start, count)
-    if (type === 'int64') return new BigInt64Array(sums.buffer, start, count)
-    return sums.subarray(2 * count)
-  }
+  const wide = type === 'uint64' || type === 'int64'
+  const planes = wide && alpha ? 5 : 3
+  const words = (sums: Float64Array) =>
+    new BigUint64Array(sums.buffer, sums.byteOffset, sums.length)
   return {
-    planes: 3 * channels,
+    planes: planes * channels,
     add(tile, cells, sums) {
-      const refs = references(sums)
-      const count = refs.length
+      const count = sums.length / planes
+      const bits = words(sums)
       const right = cells.x + cells.width
       const bottom = cells.y + cells.height
       let first = cells.x
@@ -107,40 +106,65 @@ export function average64(
             const weight = c === 3 ? 1 : opacity
             if (!weight) continue
             const i = cell + c * cells.width * cells.height
-            const n = sums[count + i] ?? 0
-            const sum = sums[i] ?? 0
             if (typeof value === 'number') {
+              const sum = sums[i] ?? 0
               const term = weight * value
               const next = sum + term
-              refs[i] = Number(refs[i]) + remainder(sum, term, next)
+              sums[2 * count + i] = (sums[2 * count + i] ?? 0) + remainder(sum, term, next)
               sums[i] = next
+              sums[count + i] = (sums[count + i] ?? 0) + weight
             } else {
-              if (!n) refs[i] = value
-              sums[i] = sum + weight * difference(value, refs[i] ?? 0)
+              const w = alpha && c !== 3 ? BigInt(tile.data[at + 3] ?? 0) : 1n
+              const low = (bits[i] ?? 0n) + value * w
+              const high = (bits[count + i] ?? 0n) + (low >> 64n)
+              bits[i] = low
+              bits[count + i] = high
+              const weights = (bits[2 * count + i] ?? 0n) + w
+              bits[2 * count + i] = weights
+              if (alpha) {
+                bits[3 * count + i] = (bits[3 * count + i] ?? 0n) + (high >> 64n)
+                bits[4 * count + i] = (bits[4 * count + i] ?? 0n) + (weights >> 64n)
+              }
             }
-            sums[count + i] = n + weight
           }
         }
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
-      const refs = references(sums)
+      const count = sums.length / planes
+      const bits = words(sums)
       for (let c = 0; c < channels; c++)
         for (let y = 0, i = c * width * height; y < rows; y++)
           for (let x = 0; x < width; x++, i++) {
-            const n = sums[refs.length + i] ?? 0
             const at = start + y * stride + x * channels + c
-            const base = refs[i] ?? 0
-            const sum = sums[i] ?? 0
-            if (typeof base === 'bigint' && color) {
-              output[at] = n ? base + BigInt(Math.round(sum / n)) : 0n
-            } else if (n) {
-              output[at] =
-                typeof base === 'number' ? checkedMean(sum + base, n) : meanOf(base, sum, n)
-            } else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
-            else output[at] = color ? Number(components[c]?.missing[0] ?? NaN) : Number.NaN
-            if (markers && c === 2 && n)
-              presentColor(output, at - 2, markers, Number(output[at - 2]))
+            if (wide) {
+              const upper = alpha ? (bits[3 * count + i] ?? 0n) << 128n : 0n
+              const total = BigInt.asIntN(
+                alpha ? 192 : 128,
+                upper + ((bits[count + i] ?? 0n) << 64n) + (bits[i] ?? 0n),
+              )
+              const n =
+                (bits[2 * count + i] ?? 0n) + (alpha ? (bits[4 * count + i] ?? 0n) << 64n : 0n)
+              if (!color) output[at] = integerMean(total, Number(n), precision)
+              else if (!n) output[at] = 0n
+              else {
+                const remainder = total % n
+                const adjustment = 2n * remainder >= n ? 1n : 2n * remainder < -n ? -1n : 0n
+                output[at] = total / n + adjustment
+              }
+              if (!n) continue
+            } else {
+              const n = sums[count + i] ?? 0
+              if (n) output[at] = checkedMean((sums[i] ?? 0) + (sums[2 * count + i] ?? 0), n)
+              else {
+                output[at] =
+                  alpha && sums[count + (3 * height + y) * width + x]
+                    ? 0
+                    : Number(components[c]?.missing[0] ?? NaN)
+                continue
+              }
+            }
+            if (markers && c === 2) presentColor(output, at - 2, markers, Number(output[at - 2]))
           }
     },
   }

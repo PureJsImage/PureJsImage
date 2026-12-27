@@ -69,7 +69,13 @@ export function drawn(
   kind: 'mask' | 'labels',
 ): Step {
   const { width, height, place } = input.image
-  const type = kind === 'mask' ? 'uint8' : 'uint32'
+  const type =
+    kind === 'mask'
+      ? 'uint8'
+      : input.image.kind === 'labels' &&
+          (input.image.type === 'int64' || input.image.type === 'uint64')
+        ? input.image.type
+        : 'uint32'
   const image = ownImage(context, {
     key,
     width,

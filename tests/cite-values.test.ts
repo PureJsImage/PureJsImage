@@ -504,15 +504,16 @@ describe('the number of words in a PDF', () => {
   })
 })
 
-it('cites 64-bit extrema as exact integers and warns about rounding the mean', async () => {
+it('cites 64-bit extrema and whole means as exact integers', async () => {
   const low = 2n ** 53n + 1n
   const file = npyFile(2, BigUint64Array.of(low, low + 2n, low + 4n, low + 6n))
   for (const measure of ['minimum', 'maximum', 'mean'] as const) {
     const saved = only(await cite(file, { measure, maxTokens: 64 }))
     const checked = await openCitation(JSON.stringify(saved), { file, maxTokens: 64 })
     if (measure === 'mean') {
-      expect(saved.notes.join(' ')).toContain('float64')
-      expect(checked.notes.join(' ')).toContain('float64')
+      expect(saved.value?.value).toBe(String(low + 3n))
+      expect(checked.value).toEqual(saved.value)
+      expect(checked.notes.join(' ')).not.toContain('float64')
     } else {
       expect(saved.value?.value).toBe(String(measure === 'minimum' ? low : low + 6n))
       expect(checked.value).toEqual(saved.value)

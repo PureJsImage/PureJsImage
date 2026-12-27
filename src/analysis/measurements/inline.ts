@@ -39,7 +39,7 @@ export async function inlineTable(args: string[], signal: AbortSignal) {
       exact,
       rowCount,
       columns: columns.map(({ name, unit }) => ({ name, ...(unit ? { unit } : {}) })),
-      rows: Array.from({ length: Math.min(rowCount, 10) }, (_, i) => table.row(i)),
+      rows: Array.from({ length: Math.min(rowCount, 10) }, (_, i) => table.printedRow(i)),
       ...(rowCount > 10
         ? {
             more: 'These are the first 10 rows. Save the program to a file and use --out table=NEW.csv for all.',

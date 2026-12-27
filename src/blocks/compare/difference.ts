@@ -1,7 +1,7 @@
 import { blankTile, part } from '../../engine/tile.ts'
 import type { EngineImage, EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
-import { type Reading, readWindow, scratch, type Window } from '../shared/window.ts'
+import { difference, type Reading, readWindow, scratch, type Window } from '../shared/window.ts'
 import { around, type Context, given, isWide, ownImage } from '../step.ts'
 import { Alignment, outside } from './align.ts'
 import { colorDifference } from './color.ts'
@@ -227,6 +227,7 @@ export function differenceImage(
             q.samples,
             p.start,
             p.stride,
+            context.precision,
           )
         subtract(p, q, data, counts, channels, c)
       }
@@ -276,6 +277,7 @@ export function exactDifferences(
   q: Float64Array,
   start: number,
   stride: number,
+  precision?: Context['precision'],
 ) {
   if (!first || !second) return
   for (let y = 0; y < a.height; y++) {
@@ -289,12 +291,7 @@ export function exactDifferences(
       if (Number.isNaN(p[i]) || Number.isNaN(q[i])) continue
       const u = a.data[left] ?? 0
       const v = b.data[right] ?? 0
-      const whole = typeof u === 'bigint' ? u : BigInt(Math.trunc(u))
-      const other = typeof v === 'bigint' ? v : BigInt(Math.trunc(v))
-      p[i] =
-        Number(whole - other) +
-        (typeof u === 'number' ? u % 1 : 0) -
-        (typeof v === 'number' ? v % 1 : 0)
+      p[i] = difference(u, v, precision)
       q[i] = 0
     }
   }
