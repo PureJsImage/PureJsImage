@@ -1,0 +1,23 @@
+src/cite/rules.ts
+  s_d4ca00bc3d30aa::t_9d1285641a62dd 58-70,72-103
+src/cite/title.ts
+  s_d4ca00bc3d30aa::t_01278eb4fa34aa 62,70-72,76-77
+tests/table-titles.test.ts
+  s_d4ca00bc3d30aa::t_39d4db2eb527d7 1-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "510b3132a90a71cd89adcc356b82caa04eacbcde",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
