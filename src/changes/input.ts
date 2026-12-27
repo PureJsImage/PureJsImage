@@ -3,7 +3,7 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
-import { compareFiles, type Input, type Versions } from './folders.ts'
+import type { Input, Versions } from './folders.ts'
 import type { ChangeOptions, ChangeReport } from './types.ts'
 
 export type Listed = ImageInput | NamedInput
@@ -66,5 +66,6 @@ export async function changesOf(
         options,
       )
   }
+  const { compareFiles } = await import('./folders.ts')
   return compareFiles({ old, next, ...rest }, platform, options)
 }
