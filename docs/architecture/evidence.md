@@ -221,7 +221,9 @@ questions use the exact names, shorter names, names that the page does not have,
 
 A separate test with 180 tables from web pages found a mistake that these pages did not show: when two rows have the
 same name and one of the two cells is empty, or when a wide heading is missed, the answer was a plain `yes` for the
-other cell in 70 of 1,284 questions. This part stays open until that is `unclear`.
+other cell in 70 of 1,284 questions. In 60 made test reports, 3 of 30 questions for a limit that goes over several rows gave
+the number beside it. The other 690 questions about these reports had no wrong answer without a note. This part stays open until
+both are fixed.
 
 ### 2.4 Rows and headings of real tables
 
