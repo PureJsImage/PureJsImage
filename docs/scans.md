@@ -207,7 +207,7 @@ if (import.meta.main && file && find && key) {
 
 - `notes` name the reader: `tesseract 5.5.0 read these words from the picture.` The citation keeps the note.
 - `found` is `unclear` when the reader is less than 80% sure of a word in the value. It is also `unclear`
-  when the picture shows a decimal point that the word lacks.
+  when the picture shows a decimal point, a sign or a first digit that the word lacks.
 - A single digit is `unclear` until you set `near`, because it often stands in more places than the reader sees.
 - `found` is never `no` for a page that was read from its picture. The reader can miss a word.
 - `openCitation` without `words` compares the file and the pixels. It answers `unclear`, because it cannot tell
