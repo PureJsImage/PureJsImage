@@ -1,0 +1,23 @@
+scripts/check-package-guides.ts
+  s_d4ca00bc3d30aa::t_2d599860230397 93-94
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_ef378c6fec6c34 35-36,40-41
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_0ace613020245e 626-635
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d22d8d9a3159cabf549a63c7ceb33a29437e66db",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
