@@ -893,7 +893,7 @@ const subIfdOffsets = async (
   return entryValues(source, entry, littleEndian, 330, maximumCount)
 }
 
-/** An overview shrinks both sides alike and keeps the page's sample layout. */
+/** An overview shrinks the page alike on both sides and keeps its sample layout. */
 async function followsPage(
   source: ImageSource,
   littleEndian: boolean,
@@ -908,11 +908,15 @@ async function followsPage(
     if (type?.kind !== 'numbers' || !((type.values[0] ?? 0) & 1)) return false
     const [width, height] = [await value(current, 256), await value(current, 257)]
     const [across, down] = [await value(root, 256), await value(root, 257)]
+    const [w, h] = [await value(previous, 256), await value(previous, 257)]
+    // Sides are rounded, by some scanners to whole tiles. A label of a slide has another shape
+    // and is a page of its own.
+    const more = 2 + (await value(current, 322, 0))
+    const higher = 2 + (await value(current, 323, 0))
     return (
-      width < (await value(previous, 256)) &&
-      height < (await value(previous, 257)) &&
-      // Each side is rounded. The label of a slide has another shape and is a page of its own.
-      Math.abs(width * down - height * across) <= 2 * (across + down) &&
+      (width < w || (width === 1 && w === 1 && height < h)) &&
+      (height < h || (height === 1 && h === 1)) &&
+      Math.abs(width * down - height * across) <= more * down + higher * across &&
       (await value(current, 277, 1)) === (await value(root, 277, 1)) &&
       (await value(current, 262)) === (await value(root, 262)) &&
       ((await value(current, 284, 1)) === 2) === ((await value(root, 284, 1)) === 2)

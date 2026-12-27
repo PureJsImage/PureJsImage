@@ -1280,6 +1280,24 @@ describe('TIFF codec', () => {
     },
   )
 
+  it.each([
+    ['one pixel wide', [1, 17, 1, 9, 1, 5, 1, 3]],
+    ['three pixels wide', [3, 31, 2, 16, 1, 8, 1, 4]],
+  ])('keeps the smaller copies of a page that is %s', async (_, sides) => {
+    const input = tiffGraphFixture(
+      [0, 1, 2, 3].map((i) => {
+        const [width = 0, height = 0] = sides.slice(2 * i)
+        const pixels = new Uint8Array(width * height)
+        return { width, height, pixels, newSubfileType: i && 1, ...(i < 3 && { next: i + 1 }) }
+      }),
+    )
+    expect(await (await Image.open(input, { resolutionLevel: 3 })).metadata()).toMatchObject({
+      frames: 1,
+      resolutionLevels: 4,
+      height: sides[7],
+    })
+  })
+
   it('keeps smaller pages that are not marked, or have another shape', async () => {
     const input = tiffGraphFixture([
       { width: 4, height: 4, pixels: new Uint8Array(16), next: 1 },
