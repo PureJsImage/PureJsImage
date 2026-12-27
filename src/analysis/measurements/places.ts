@@ -4,6 +4,7 @@ import type { ScientificAxisDescriptor, ScientificDataset } from '../../scientif
 import { finiteNumber, recordValue } from '../../scientific/input-values.ts'
 import { scalarNoData } from '../../scientific/scalar-no-data.ts'
 import { spectralStorage } from '../../scientific/spectra-source.ts'
+import { spectralCenter } from '../../scientific/spectral-center.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import {
   type PreparedSpectralWindows,
@@ -258,8 +259,9 @@ export async function scanPlaces(
   let low = Infinity,
     high = -Infinity
   const centers: number[] = []
+  const centerAt = spectralCenter(axis)
   for (let i = 0; i < axis.length; i++) {
-    const v = coordinate(axis, i)
+    const v = centerAt(i)
     low = Math.min(low, v)
     high = Math.max(high, v)
     if (full) centers.push(v)
@@ -360,7 +362,7 @@ export async function scanPlaces(
           }
           sample = {
             channel,
-            position: coordinate(axis, channel),
+            position: centerAt(channel),
             value: Number.isFinite(v) ? v : String(v),
           }
           const where = inWindow[channel] ? 'in a window' : 'outside the windows'

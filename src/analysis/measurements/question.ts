@@ -1,6 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import type { ScientificAxisDescriptor } from '../../scientific/dataset.ts'
 import { finiteNumber, recordValue } from '../../scientific/input-values.ts'
+import { spectralCenter } from '../../scientific/spectral-center.ts'
 import {
   type MeasurementWindow,
   measurementKeys,
@@ -36,10 +37,10 @@ function nearest(axis: ScientificAxisDescriptor, target: number, label: string) 
   let best = Infinity
   let selected = 0
   let tied = false
+  const centerAt = spectralCenter(axis)
   for (let i = 0; i < axis.length; i++) {
-    const center = c.type === 'linear' ? c.origin + i * c.step : c.values[i]
-    if (center === undefined || !Number.isFinite(center))
-      throw invalidInput('Check the spectral calibration.')
+    const center = centerAt(i)
+    if (!Number.isFinite(center)) throw invalidInput('Check the spectral calibration.')
     low = Math.min(low, center)
     high = Math.max(high, center)
     const distance = Math.abs(center - target)

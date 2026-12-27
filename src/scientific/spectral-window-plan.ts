@@ -13,6 +13,7 @@ import {
   type ScientificPlaneReadRequest,
 } from './dataset.ts'
 import { isSignalAxis } from './spectral.ts'
+import { spectralCenter } from './spectral-center.ts'
 import { maximumSpectrumReadBytes } from './spectrum-runs.ts'
 
 export interface SpectralWindow {
@@ -177,10 +178,7 @@ export function resolveSpectralWindows(
   }
   const selectedIndices: number[] = []
   const centers: number[] = []
-  const centerAt = (i: number) =>
-    coordinates.type === 'linear'
-      ? coordinates.origin + coordinates.step * i
-      : (coordinates.values[i] ?? Number.NaN)
+  const centerAt = spectralCenter(axis)
   let memberships = 0
   for (let i = 0; i < axis.length; i++) {
     const center = centerAt(i)

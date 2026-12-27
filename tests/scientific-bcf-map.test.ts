@@ -421,3 +421,29 @@ describe('Bruker BCF spatial EDS', () => {
     await expect(open(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 })
+
+it('counts decimal centers at either edge without admitting adjacent out-of-range values', async () => {
+  const data = bytes()
+  const xml = new TextDecoder('latin1').decode(data)
+  for (const [field, value] of [
+    ['CalibAbs', '0.10'],
+    ['CalibLin', '0.100'],
+  ] as const) {
+    const tag = `<${field}>`
+    data.set(new TextEncoder().encode(value), xml.indexOf(tag) + tag.length)
+  }
+  const map = await (await open(data)).openDataset('map/0')
+  const { spectralAxis } = counts
+  for (const [from, to, indices] of [
+    [0.2, 0.3, [1, 2]],
+    [0.3, 0.3, [2]],
+    [0.2, 0.29999999999999993, [1]],
+    [0.30000000000000004, 0.4, [3]],
+  ] as const) {
+    const window = { name: 'peak', from, to, reduction: 'sum' } as const
+    const plan = prepareSpectralWindows(map, { ...counts, windows: [window] }).plan
+    expect(plan.selectedIndices).toEqual(indices)
+    expect(reduceSpectralRange(map, { spectralAxis, ...window }).sourceIndices).toEqual(indices)
+    expect(integrateSpectralRange(map, { spectralAxis, from, to }).sourceIndices).toEqual(indices)
+  }
+})

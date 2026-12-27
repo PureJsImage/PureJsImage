@@ -37,6 +37,7 @@ import {
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { inheritSpectralStorage } from './spectra-source.ts'
+import { spectralCenter } from './spectral-center.ts'
 import {
   accumulateSpectrumRun,
   planSpectralPlanes,
@@ -109,10 +110,10 @@ const scientificSpectralChannels = (
       ...(axis.unit === undefined ? {} : { unit: axis.unit }),
     }))
   } else if (axis.coordinates.type === 'linear') {
-    const coordinates = axis.coordinates
+    const centerAt = spectralCenter(axis)
     channels = Array.from({ length: axis.length }, (_, channel) => ({
       channel,
-      center: coordinates.origin + coordinates.step * channel,
+      center: centerAt(channel),
       ...(axis.unit === undefined ? {} : { unit: axis.unit }),
     }))
   } else if (axis.entries?.every((entry) => entry.spectral !== undefined)) {
@@ -859,13 +860,10 @@ export const reduceSpectralRange = (
   const indices: number[] = []
   const { coordinates } = axis
   if (coordinates.type === 'linear' || coordinates.type === 'lookup') {
-    // A narrow window on a long axis only needs to retain the selected indices.
+    const centerAt = spectralCenter(axis)
     for (let i = 0; i < axis.length; i++) {
-      const center =
-        coordinates.type === 'linear'
-          ? coordinates.origin + coordinates.step * i
-          : coordinates.values[i]
-      if (center !== undefined && center >= from && center <= to) indices.push(i)
+      const center = centerAt(i)
+      if (center >= from && center <= to) indices.push(i)
     }
   } else {
     for (const { center, channel } of scientificSpectralChannels(dataset, spectralAxis)) {
