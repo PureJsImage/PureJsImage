@@ -176,10 +176,14 @@ export async function drawings(
       ...two.paper.figures.filter((f) => f.page === page).map(({ box }) => box),
       ...one.paper.figures.filter((f) => f.page === pair.old).map(({ box }) => pair.toNew(box)),
     ]
+    const others = known.filter((box) => pair.strongest(box, 'new', 'figure') >= leastUnlike)
     const free = pair.spots.flatMap((spot) => {
       if (spot.bare < leastUnlike && spot.strength < leastOther) return []
       const box = beside(spot.box, known)
-      return box && !onEdge(box, grid) ? [{ ...spot, box }] : []
+      if (!box || onEdge(box, grid)) return []
+      // The second look at a small place shows the edge of the picture beside it too.
+      const thin = Math.min(box[2], box[3]) < 7 && others.some((figure) => meets(figure, box, 3))
+      return thin ? [] : [{ ...spot, box }]
     })
     const { explained, moveOf } = changedWords(texts, one, two, pair)
     const onWords = (box: Box) => [...news, ...olds].some((word) => meets(word.box, box, 1))

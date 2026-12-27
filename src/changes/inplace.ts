@@ -4,6 +4,7 @@ import type { Matcher, Outcome } from './matcher.ts'
 import { leastUnlike, type PagePair } from './pages.ts'
 import type { Paper } from './paper.ts'
 import { meets } from './places.ts'
+import type { Products } from './products.ts'
 import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
 
@@ -19,6 +20,12 @@ const isWeak = (edits: readonly Spot[]) => edits.every(({ strength }) => strengt
 
 const sameBox = (one: FigureItem, two: FigureItem) =>
   one.box.every((v, i) => Math.abs(v - (two.box[i] ?? 0)) < 1)
+
+/** True for one product, and for two pictures that belong to none. */
+const isSameProduct = (one: FigureItem, two: FigureItem, products: Products | undefined) =>
+  one.product && two.product
+    ? products?.partners.get(two.product) === one.product && !products.doubt.has(two.product)
+    : !one.product && !two.product
 
 /** The places that differ in a figure that both pages show on one place, when it is surely edited. */
 async function editsOf(pair: PagePair, item: FigureItem) {
@@ -102,6 +109,7 @@ export async function inPlace(
   news: readonly FigureItem[],
   pairs: ReadonlyMap<number, PagePair>,
   matcher: Matcher<FigureItem>,
+  products?: Products,
 ) {
   const figures: FigureChange[] = []
   const taken = new Set<FigureItem>()
@@ -109,7 +117,11 @@ export async function inPlace(
     const pair = pairs.get(item.page)
     if (!pair || pair.turn) continue
     const old = olds.find(
-      (other) => !taken.has(other) && other.page === pair.old && sameBox(other, item),
+      (other) =>
+        !taken.has(other) &&
+        other.page === pair.old &&
+        sameBox(other, item) &&
+        isSameProduct(other, item, products),
     )
     const edits = old ? await editsOf(pair, item) : []
     if (!old || !edits.length) continue

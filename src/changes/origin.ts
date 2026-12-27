@@ -3,7 +3,7 @@ import { type PageLines, sameSpot, type Token } from './lines.ts'
 /** For each page of one file: the page of the other file that most of its words are on. */
 export type Origin = ReadonlyMap<number, { readonly page: number; readonly still: number }>
 
-interface Vote {
+export interface Vote {
   readonly old: number
   readonly new: number
   /** Words that are on both pages, and how many of them stand on the same place. */
@@ -11,8 +11,14 @@ interface Vote {
   still: number
 }
 
-export function votesOf(a: readonly Token[], b: readonly Token[], toOld: Int32Array): Vote[] {
-  const votes = new Map<string, Vote>()
+export function votesOf(
+  a: readonly Token[],
+  b: readonly Token[],
+  toOld: Int32Array,
+  /** Votes of words that are compared elsewhere. */
+  more: readonly Vote[],
+): Vote[] {
+  const votes = new Map(more.map((vote) => [`${vote.old} ${vote.new}`, { ...vote }]))
   for (const [j, i] of toOld.entries()) {
     const [from, to] = [a[i], b[j]]
     if (!from || !to) continue

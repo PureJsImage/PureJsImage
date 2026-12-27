@@ -13,6 +13,8 @@ export interface Item {
   open<T>(use: (picture: Picture) => Promise<T>): Promise<T>
   /** True when both have the same bytes, so that nothing has to be decoded. */
   identical?(other: Item): Promise<boolean>
+  /** Items of one version with the same number show one picture. */
+  readonly stored?: number
   /** A cheap way to a small view, for finding the picture among many. */
   glance?(): Promise<Gray>
   thumb?: Thumb
@@ -33,6 +35,8 @@ const mostLooks = 3
 const similar = 0.8
 /** Copies of one picture, such as an icon on each page, differ less in their resemblance. */
 const asGood = 0.03
+/** Two copies of one photo resemble each other this much in a tiny view. */
+const sameLook = 0.95
 /** When more of two tiny views differs, they show two pictures. */
 const mostApart = 0.1
 
@@ -113,6 +117,21 @@ export class Matcher<T extends Item> {
     return this.#known.get(next)?.get(old)
   }
 
+  /** The old pictures that show the same as the new one in a tiny view. */
+  async alike(next: T, olds: readonly T[]): Promise<T[]> {
+    const own = await this.#thumb(next)
+    if (!own) return []
+    const part = new Part(own, 0)
+    const found: T[] = []
+    for (const old of olds) {
+      const thumb = await this.#thumb(old)
+      if (!thumb) continue
+      const { score, matrix } = part.in(thumb)
+      if (score > sameLook && apart(own, thumb, matrix) < mostApart / 2) found.push(old)
+    }
+    return found
+  }
+
   async #compare(old: T, next: T): Promise<Compared> {
     const answers = this.#known.get(next) ?? new Map<T, Compared>()
     this.#known.set(next, answers)
@@ -133,6 +152,17 @@ export class Matcher<T extends Item> {
     )
     answers.set(old, compared)
     return compared
+  }
+
+  /** True for two items of one version that show the same picture, such as two products. */
+  async #isCopy(one: T, two: T) {
+    if (one.stored !== undefined && one.stored === two.stored) return true
+    try {
+      return settled.has((await this.#compare(one, two)).found.verdict)
+    } catch {
+      throwIfAborted(this.#options.signal)
+      return false
+    }
   }
 
   async #thumb(item: T): Promise<Thumb | undefined> {
@@ -288,7 +318,12 @@ export class Matcher<T extends Item> {
       if (partner) {
         // An edited copy of a third picture says less than the pair with the same name.
         if (settled.has(found.verdict))
-          results.set(next, { verdict: 'other', old: partner, new: next, was: item })
+          results.set(
+            next,
+            (await this.#isCopy(item, partner))
+              ? { ...found, old: partner, new: next }
+              : { verdict: 'other', old: partner, new: next, was: item },
+          )
         else if (result?.verdict === 'other') results.set(next, { ...result, like: item })
       } else if (!settled.has(found.verdict)) uncertain.push({ next, item, found })
       else if (present.has(item)) {
@@ -347,7 +382,12 @@ export class Matcher<T extends Item> {
         taken.add(next)
       }
       if (partner && result?.verdict === 'unclear' && settled.has(found.verdict))
-        results.set(partner, { verdict: 'other', old, new: partner })
+        results.set(
+          partner,
+          (await this.#isCopy(next, partner))
+            ? { ...found, old, new: partner }
+            : { verdict: 'other', old, new: partner },
+        )
     }
   }
 }

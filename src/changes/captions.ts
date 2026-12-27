@@ -10,7 +10,7 @@ type Side = (typeof sides)[number]
 const reach = 70
 const mostLines = 4
 
-const overlap = (a: number, b: number, c: number, d: number) =>
+export const overlap = (a: number, b: number, c: number, d: number) =>
   Math.min(a + b, c + d) - Math.max(a, c)
 
 /** Distance of a phrase on one side of a figure, or nothing when it stands elsewhere. */
@@ -60,7 +60,7 @@ export function otherCaption(one: string, two: string) {
 }
 
 /** Lines at the top or bottom that stand on most pages in the same place name no figure. */
-function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
+export function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
   const found = new Map<string, Line[]>()
   for (const [page, lines] of pages)
     for (const line of lines) {
@@ -73,7 +73,7 @@ function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
 }
 
 /** A line with more cells than two for each figure above or below it belongs to a table. */
-function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[]) {
+export function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[]) {
   return lines.flatMap((line) => {
     const cells = phrases([line])
     if (cells.length < 3) return cells

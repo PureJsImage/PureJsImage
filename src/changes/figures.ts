@@ -5,6 +5,7 @@ import type { Origin } from './origin.ts'
 import { type Lost, leastUnlike, type PagePair, pageDetail } from './pages.ts'
 import type { Paper } from './paper.ts'
 import { type Box, meets } from './places.ts'
+import { type Product, type Products, splitLines } from './products.ts'
 import type { Picture } from './read.ts'
 import type { FigureChange, FigurePlace, Verdict } from './types.ts'
 import { unknownLetter } from './wording.ts'
@@ -19,6 +20,8 @@ export interface FigureItem extends Item {
   readonly detail: number
   readonly paper: Paper
   readonly whole: boolean
+  /** The product that it shows, when the file is a catalog. */
+  readonly product?: Product
 }
 
 export interface Version {
@@ -29,6 +32,8 @@ export interface Version {
   readonly items: readonly FigureItem[]
   /** Pages that are compared as pictures. Some have words too, which a function read from there. */
   readonly pictured: ReadonlySet<number>
+  /** Lines of products, which are compared on their own. */
+  readonly own: ReadonlySet<Line>
 }
 
 export function itemOf(
@@ -58,9 +63,18 @@ export function versionOf(
   lines: Map<number, readonly Line[]>,
   boxes: Version['boxes'],
   pictured: ReadonlySet<number>,
+  products: readonly Product[] = [],
 ): Version {
+  const own = new Set<Line>(products.flatMap((product) => product.lines))
+  if (own.size) for (const [page, all] of lines) lines.set(page, splitLines(all, own))
+  const text = new Map(
+    [...lines].map(([page, all]) => [page, all.filter((line) => !own.has(line))]),
+  )
+  const productOf = new Map(products.map((product) => [product.figure, product]))
   const figures = paper.figures.filter(({ page }) => !pictured.has(page))
-  const words = captions(figures, lines)
+  const free = figures.filter((figure) => !productOf.has(figure))
+  const found = new Map(captions(free, text).map((caption, i) => [free[i], caption]))
+  const words = figures.map((figure) => productOf.get(figure)?.lines ?? found.get(figure) ?? [])
   // A logo on every page is one picture. A picture with two captions is two.
   const seen = new Set<string>()
   const items = figures.flatMap((figure, i) => {
@@ -70,14 +84,19 @@ export function versionOf(
     if (seen.has(key)) return []
     seen.add(key)
     const { page, box, detail } = figure
-    const [first = ''] = texts
-    const name =
-      first && !first.includes(unknownLetter) ? first.slice(0, 80) : `picture on page ${page}`
-    return [itemOf(paper, { name, page, box, caption, detail, whole: false })]
+    const product = productOf.get(figure)
+    const first = (product ? product.name : texts[0]) ?? ''
+    const readable = first && !first.includes(unknownLetter)
+    // A price is no name, but it helps to find the picture.
+    const beside = product && !product.name && texts[0] ? ` (${texts[0].slice(0, 40)})` : ''
+    const name = readable ? first.slice(0, 80) : `picture on page ${page}${beside}`
+    const facts = { name, page, box, caption, detail, stored: figure.stored, whole: false }
+    return [itemOf(paper, product ? { ...facts, product } : facts)]
   })
-  for (const [page, all] of lines) {
-    const own = figures.flatMap((figure, i) => (figure.page === page ? [words[i] ?? []] : []))
-    lines.set(page, joinHeads(own.length ? byCaption(all, own) : all))
+  for (const [page, all] of text) {
+    const names = free.flatMap((figure) => (figure.page === page ? [found.get(figure) ?? []] : []))
+    const rest = joinHeads(names.length ? byCaption(all, names) : all)
+    lines.set(page, [...rest, ...(lines.get(page) ?? []).filter((line) => own.has(line))])
   }
   for (const { page, grid } of paper.pages.filter((facts) => pictured.has(facts.page)))
     items.push(
@@ -90,7 +109,7 @@ export function versionOf(
         whole: true,
       }),
     )
-  return { paper, lines, boxes, items, pictured }
+  return { paper, lines, boxes, items, pictured, own }
 }
 
 /** From pixels of a picture to the page grid. */
@@ -199,21 +218,32 @@ function captionPage({ caption }: FigureItem, pages: Version['lines']) {
   return
 }
 
-/** Pairs the figures by their captions, and the others by their place on the page. */
+/**
+ * Pairs the figures of products with the products, others by their captions, and the rest by their
+ * place on the page.
+ */
 export function partnersOf(
   all: readonly FigureItem[],
   others: readonly FigureItem[],
   pages: Origin,
   even: boolean,
+  products?: Products,
 ) {
   const near = (old: FigureItem, next: FigureItem) => {
     if (old.page !== pages.get(next.page)?.page) return 0
     const apart = Math.max(...old.box.map((v, i) => Math.abs(v - (next.box[i] ?? 0))))
     return Math.max(0, 1 - apart / 300)
   }
-  const [olds, news] = [all, others].map((items) => items.filter((item) => !item.whole))
+  const [olds, news] = [all, others].map((items) =>
+    items.filter((item) => !item.whole && !item.product),
+  )
   if (!olds || !news) return new Map<FigureItem, FigureItem>()
   const partners = sameCaptions(olds, news, near)
+  const byProduct = new Map(all.map((item) => [item.product, item]))
+  for (const next of others) {
+    const old = next.product && byProduct.get(products?.partners.get(next.product))
+    if (old) partners.set(next, old)
+  }
   const taken = new Set(partners.values())
   for (const next of news) {
     if (partners.has(next)) continue
@@ -338,6 +368,7 @@ export async function standingFigures(
   two: Version,
   pairs: ReadonlyMap<number, PagePair>,
   lost: Lost,
+  products?: Products,
 ): Promise<Rest> {
   const same: FigureChange[] = []
   const still = new Set<FigureItem>()
@@ -351,6 +382,21 @@ export async function standingFigures(
     const olds = before.filter(({ page }) => page === pair.old)
     const news = after.filter(({ page }) => page === pair.new)
     const alike = await alikeOn(pair, olds, news)
+    // Two products can have equal pictures. The place says nothing when another one stands there now.
+    for (const item of [...alike]) {
+      if (!item.product) continue
+      const partner = products?.partners.get(item.product)
+      const [others, box] = olds.includes(item) ? [news, pair.toNew(item.box)] : [olds, item.box]
+      const stays = others.some(
+        (one) =>
+          partner &&
+          one.product === partner &&
+          (others === news ? one.box : pair.toNew(one.box)).every(
+            (v, i) => Math.abs(v - (box[i] ?? 0)) < 8,
+          ),
+      )
+      if (!stays) alike.delete(item)
+    }
     const placed = {
       old: olds
         .filter((item) => alike.has(item))

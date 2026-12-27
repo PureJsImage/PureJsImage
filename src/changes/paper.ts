@@ -9,7 +9,7 @@ import type { ImageSource } from '../source.ts'
 import { pageGrid } from '../view/page-grid.ts'
 import { around, type Line, type Word } from './lines.ts'
 import { type Box, meets } from './places.ts'
-import { half, type Planes, Shrinker } from './planes.ts'
+import { half, type Planes, Shrinker, shrunk } from './planes.ts'
 import type { Picture } from './read.ts'
 import type { ChangeOptions } from './types.ts'
 
@@ -155,13 +155,16 @@ export async function openPaper(
     last = { page, width, look: seen }
     return seen
   }
-  /** A part of a drawing of the whole page. */
-  const cutFrom = async (page: number, box: Box) => {
-    const grid = gridOf(page).width
-    const { planes, missing } = await look(page, Math.round(grid * glanceDetail))
+  /** The drawing of the whole page, when nothing is missing in this part of it. */
+  const drawnFor = async (page: number, box: Box) => {
+    const { planes, missing } = await look(page, Math.round(gridOf(page).width * glanceDetail))
     const [first] = missing.filter((part) => meets(part.box, box, 0))
     if (first) throw invalidInput(first.message)
-    return cut(planes, placeIn(planes, box, planes.width / grid))
+    return planes
+  }
+  const cutFrom = async (page: number, box: Box) => {
+    const planes = await drawnFor(page, box)
+    return cut(planes, placeIn(planes, box, planes.width / gridOf(page).width))
   }
   return {
     pages: pages.map(({ page, text, scan, drawings }) => {
@@ -192,18 +195,12 @@ export async function openPaper(
       const part = partOf(paper, page, grid.width, box, detail, abort)
       if (detail > glanceDetail) return part
       // The pictures of a page that need no more pixels come from one drawing of it.
-      const width = Math.round(grid.width * glanceDetail)
-      const size = { width, height: Math.ceil((grid.height * width) / grid.width) }
-      const [, , wide, high] = placeIn(size, box, width / grid.width)
       return {
         ...part,
-        width: wide,
-        height: high,
         async read(w, h) {
-          if (w !== wide || h !== high) return part.read(w, h)
-          const planes = await cutFrom(page, box)
-          // The last row of a page can be a rounded one.
-          return planes.width === w && planes.height === h ? planes : part.read(w, h)
+          const planes = await drawnFor(page, box)
+          const by = planes.width / grid.width
+          return shrunk(planes, [box[0] * by, box[1] * by, box[2] * by, box[3] * by], w, h)
         },
       }
     },

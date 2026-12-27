@@ -1,5 +1,5 @@
 // Counts how often `compare OLD NEW` says what the script did.
-//   node benchmark/changes/score.ts DIR [--part folders|documents|unchanged] [--shard i/n] [--show]
+//   node benchmark/changes/score.ts DIR [--part folders|documents|catalogs|unchanged] [--shard i/n] [--show]
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -10,7 +10,8 @@ import type {
   PictureChange,
   WordChange,
 } from '../../src/changes/types.ts'
-import type { Box, TrueDocument, TrueFolder, TruePicture, TrueWords } from './truth.ts'
+import { judgeCatalog } from './score-catalogs.ts'
+import type { Box, TrueCatalog, TrueDocument, TrueFolder, TruePicture, TrueWords } from './truth.ts'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -169,9 +170,22 @@ async function documents() {
   }
 }
 
+async function catalogs() {
+  const names = readdirSync(root).filter((name) => name.startsWith('catalog-'))
+  for (const name of names.sort().filter((_, i) => i % shards === shard)) {
+    const truth: TrueCatalog = JSON.parse(readFileSync(join(root, name, 'truth.json'), 'utf8'))
+    const report = await findChanges(join(root, name, 'old.pdf'), join(root, name, 'new.pdf'))
+    if (report.kind !== 'documents') continue
+    show(name, truth.by, truth.made, report.summary, report.notes, report.failed)
+    count('catalogs')
+    judgeCatalog(truth, report, count, (...words) => show(name, ...words))
+  }
+}
+
 const start = performance.now()
 if (values.part === 'folders') await folders()
 if (values.part === 'documents') await documents()
+if (values.part === 'catalogs') await catalogs()
 if (values.part === 'unchanged') await unchanged()
 for (const [name, n] of [...counts].sort()) console.log(String(n).padStart(5), name)
 console.log(((performance.now() - start) / 1000).toFixed(1), 's')

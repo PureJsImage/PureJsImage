@@ -15,11 +15,15 @@ import {
   versionOf,
 } from './figures.ts'
 import { drawnBefore, inPlace, prepareFigures } from './inplace.ts'
+import { pairByLooks } from './itemlooks.ts'
+import { countItems, itemsLine, outcomesOf } from './items.ts'
+import { ItemWords } from './itemwords.ts'
 import type { Line, PageLines } from './lines.ts'
 import { Matcher, type Outcome } from './matcher.ts'
 import { Looks, onlyWords } from './pages.ts'
 import { openPaper, type Paper } from './paper.ts'
 import type { Box } from './places.ts'
+import { findProducts } from './products.ts'
 import { counted, type Failure, withPictures } from './report.ts'
 import type { Scene, Shoot } from './shots.ts'
 import { standing } from './standing.ts'
@@ -90,11 +94,11 @@ async function wordsOf(
 const picturesOf = ({ pages, readers }: Paper, lines: ReadonlyMap<number, readonly Line[]>) =>
   pages.flatMap(({ page }) => (lines.has(page) && !readers.has(page) ? [] : [page]))
 
-const pageLines = ({ paper, lines }: Version): PageLines[] =>
+const pageLines = ({ paper, lines, own }: Version): PageLines[] =>
   [...lines].map(([page, words]) => ({
     page,
     height: paper.pages[page - 1]?.grid[1] ?? 1,
-    lines: words,
+    lines: words.filter((line) => !own.has(line)),
   }))
 
 function wordsLine(words: readonly WordChange[], moved: number) {
@@ -195,11 +199,19 @@ async function compared(
     }
   let [oldPictures, newPictures] = [picturesOf(before, olds.lines), picturesOf(after, news.lines)]
   if (even) oldPictures = newPictures = [...oldPictures, ...newPictures]
+  const products = findProducts(
+    { paper: before, lines: olds.lines },
+    { paper: after, lines: news.lines },
+  )
   const [one, two] = [
-    versionOf(before, olds.lines, olds.boxes, new Set(oldPictures)),
-    versionOf(after, news.lines, news.boxes, new Set(newPictures)),
+    versionOf(before, olds.lines, olds.boxes, new Set(oldPictures), products?.old),
+    versionOf(after, news.lines, news.boxes, new Set(newPictures), products?.new),
   ]
-  const matched = matchWords(pageLines(one), pageLines(two))
+  const matcher = new Matcher<FigureItem>(options)
+  if (products) await pairByLooks(products, one.items, two.items, matcher)
+  const itemWords = products && new ItemWords(products)
+  const rest = matchWords(pageLines(one), pageLines(two), itemWords?.votes)
+  const matched = itemWords?.joined(rest) ?? rest
   const pages = new Map(matched.pages)
   if (even) {
     // Pages without common words belong together by their number.
@@ -207,7 +219,6 @@ async function compared(
     for (const { page } of after.pages)
       if (!pages.has(page) && !taken.has(page)) pages.set(page, { page, still: 1 })
   }
-  const matcher = new Matcher<FigureItem>(options)
   await looks.compareAll(
     matched,
     pages,
@@ -217,20 +228,21 @@ async function compared(
   const { pairs, lost } = looks
   failed.push(...looks.failed)
   const wording = matched.changes(standing(matched, pairs))
-  const rest = await standingFigures(one, two, pairs, lost)
-  const placed = await inPlace(rest.olds, rest.news, pairs, matcher)
-  const partners = partnersOf(placed.olds, placed.news, pages, even)
+  const stood = await standingFigures(one, two, pairs, lost, products)
+  const placed = await inPlace(stood.olds, stood.news, pairs, matcher, products)
+  const partners = partnersOf(placed.olds, placed.news, pages, even, products)
   // Small views of all pictures on a page come from one drawing of it.
   const sorted = (items: readonly FigureItem[]) => items.toSorted((a, b) => a.page - b.page)
-  const all = sorted([...placed.olds, ...rest.still])
+  const all = sorted([...placed.olds, ...stood.still])
   const outcomes: Outcome<FigureItem>[] = []
-  for (const outcome of await matcher.run(all, sorted(placed.news), partners, rest.still))
+  const compared = await matcher.run(all, sorted(placed.news), partners, stood.still)
+  for (const outcome of products ? outcomesOf(compared, products) : compared)
     outcomes.push(await drawnBefore(outcome, [before, after], pairs, matcher))
   for (const { item, message } of matcher.failed)
     failed.push({ file: `${item.paper === after ? 'new' : 'old'}, ${item.name}`, message })
   const drawn = await drawings(one, two, { matched, wording }, pages, pairs, lost)
   const figures = [
-    ...rest.same,
+    ...stood.same,
     ...placed.figures,
     ...outcomes.map((outcome) => changeOf(outcome, two.lines, pairs)),
     ...drawn.figures,
@@ -241,6 +253,10 @@ async function compared(
   }
   figures.sort((a, b) => order(a) - order(b))
   const { counts, summary } = counted(figures, failed.length, 'figure')
+  const items =
+    products &&
+    itemWords &&
+    countItems(products, figures, wording.changes, itemWords.owners, [one, two])
   const words = one.lines.size || two.lines.size ? wordsLine(wording.changes, wording.moved) : ''
   const notes: string[] = []
   if (!even) {
@@ -272,8 +288,11 @@ async function compared(
   }
   const report: DocumentChanges = {
     kind: 'documents',
-    summary: [figures.length || failed.length ? summary : '', words].filter(Boolean).join('. '),
+    summary: [items && itemsLine(items), figures.length || failed.length ? summary : '', words]
+      .filter(Boolean)
+      .join('. '),
     counts,
+    ...(items ? { items } : {}),
     pages: { old: before.pages.length, new: after.pages.length },
     words: wording.changes,
     moved: wording.moved,

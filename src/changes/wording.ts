@@ -7,7 +7,7 @@ import { joinLines, merged, parted, settle, slid, trimmed } from './hunks.ts'
 import { sameText } from './letters.ts'
 import { type PageLines, type Token, textOf, type Word } from './lines.ts'
 import { inOrder, mirrored } from './mirror.ts'
-import { type Origin, originOf, pagesOf, votesOf, wholePages } from './origin.ts'
+import { type Origin, originOf, pagesOf, type Vote, votesOf, wholePages } from './origin.ts'
 import type { Box } from './places.ts'
 import { rowChanges, running, runningChanges, sideTitles } from './running.ts'
 import { alignPages } from './titles.ts'
@@ -86,7 +86,7 @@ function without({ old, new: next }: Sides, standing: ReadonlySet<Token | WordCh
 }
 
 /** True when the known letters of the pattern stand in the text in the same order. */
-function couldBe(pattern: string, text: string) {
+export function couldBe(pattern: string, text: string) {
   const parts = pattern.split(/\uFFFD+/u)
   const [first = '', last = ''] = [parts[0], parts.at(-1)]
   if (text.length < first.length + last.length) return false
@@ -191,9 +191,18 @@ export interface Matched {
  * Joins the words of two files. A word that comes back can have several partners that fit, so the
  * two files are always compared in the same direction. The answer for the other one is its mirror.
  */
-export function matchWords(old: readonly PageLines[], next: readonly PageLines[]): Matched {
-  if (inOrder(old, next)) return joinedTexts(old, next)
-  const matched = joinedTexts(next, old)
+export function matchWords(
+  old: readonly PageLines[],
+  next: readonly PageLines[],
+  /** Pages that have words in common which are not in these lines. */
+  votes: readonly Vote[] = [],
+): Matched {
+  if (inOrder(old, next)) return joinedTexts(old, next, votes)
+  const matched = joinedTexts(
+    next,
+    old,
+    votes.map((vote) => ({ ...vote, old: vote.new, new: vote.old })),
+  )
   const { tokens, partners, free, sure, calm, heads, pages, changes } = matched
   const seen = new Map(heads.map((head) => [mirrored(head), head]))
   return {
@@ -218,7 +227,11 @@ export function matchWords(old: readonly PageLines[], next: readonly PageLines[]
   }
 }
 
-function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Matched {
+function joinedTexts(
+  old: readonly PageLines[],
+  next: readonly PageLines[],
+  more: readonly Vote[],
+): Matched {
   const before = running(old, running(next).heads)
   const after = running(next, before.heads)
   const [a, b] = [before.tokens, after.tokens]
@@ -236,7 +249,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     toNew[i] = -1
   }
   joinLines(toNew, toOld, a, b)
-  const votes = votesOf(a, b, toOld)
+  const votes = votesOf(a, b, toOld, more)
   const origin = originOf(votes, 'new')
   const still = unmoved(a, b, joins, origin)
   const hunks = merged(

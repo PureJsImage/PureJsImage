@@ -1,4 +1,5 @@
 import type { Gray } from '../locate/features.ts'
+import type { Box } from './places.ts'
 
 /** A small color picture: brightness for every pixel, and color for every two by two pixels. */
 export interface Planes extends Gray {
@@ -173,5 +174,61 @@ export class Shrinker {
   finish(): Planes {
     if (!this.#straight) this.#empty()
     return this.#planes
+  }
+}
+
+/** The mean of the area that each new pixel covers, from `start` on, along one axis. */
+function reducedRows(
+  from: Uint8Array | Float32Array,
+  [width, height]: readonly [number, number],
+  start: number,
+  length: number,
+  to: number,
+): Float32Array {
+  const out = new Float32Array(width * to)
+  const step = length / to
+  for (let row = 0; row < to; row++) {
+    const top = Math.max(0, start + row * step)
+    const bottom = Math.max(top + 1e-6, Math.min(height, start + (row + 1) * step))
+    const last = Math.min(height, Math.ceil(bottom))
+    for (let y = Math.min(height - 1, Math.floor(top)); y < last; y++) {
+      const share = (Math.min(bottom, y + 1) - Math.max(top, y)) / (bottom - top)
+      if (share <= 0) continue
+      for (let x = 0, i = y * width, o = row * width; x < width; x++, i++, o++)
+        out[o] = (out[o] ?? 0) + (from[i] ?? 0) * share
+    }
+  }
+  return out
+}
+
+function flipped(from: Float32Array, width: number, height: number) {
+  const out = new Float32Array(from.length)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) out[x * height + y] = from[y * width + x] ?? 0
+  return out
+}
+
+/** Cuts a part out of a picture and makes it smaller. The part can begin inside of a pixel. */
+export function shrunk(planes: Planes, box: Box, width: number, height: number): Planes {
+  const plane = (
+    from: Uint8Array,
+    wide: number,
+    high: number,
+    by: number,
+    w: number,
+    h: number,
+  ) => {
+    const [x, y, across, down] = [box[0] / by, box[1] / by, box[2] / by, box[3] / by]
+    const rows = reducedRows(from, [wide, high], y, down, h)
+    const columns = reducedRows(flipped(rows, wide, h), [h, wide], x, across, w)
+    return Uint8Array.from(flipped(columns, h, w), (v) => v + 0.5)
+  }
+  const small = [half(planes.width), half(planes.height), 2, half(width), half(height)] as const
+  return {
+    width,
+    height,
+    data: plane(planes.data, planes.width, planes.height, 1, width, height),
+    blue: plane(planes.blue, ...small),
+    red: plane(planes.red, ...small),
   }
 }

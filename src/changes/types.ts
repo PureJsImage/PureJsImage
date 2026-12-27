@@ -155,6 +155,8 @@ export interface WordChange {
   readonly new?: TextPlace
   /** What the value belongs to: the first cell of its row and the head of its column, or the words around it. */
   readonly near?: string
+  /** The words that differ, when `old` and `new` are whole lines of an item. */
+  readonly part?: { readonly old: string; readonly new: string }
   /** What the words of a `cell` belonged to before. */
   readonly was?: string
   /** This many places changed in the same way. The places are those of the first one. */
@@ -163,8 +165,17 @@ export interface WordChange {
   readonly lines?: number
 }
 
+/**
+ * How many pictures with their own lines, such as the products of a catalog, changed or not. Each
+ * item counts once. `both` has changed words and another picture.
+ */
+export type ItemCounts = Readonly<Partial<Record<ItemState, number>>>
+export type ItemState = 'same' | 'moved' | 'words' | 'picture' | 'both' | 'new' | 'gone' | 'unclear'
+
 export interface DocumentChanges extends Report {
   readonly kind: 'documents'
+  /** Left out when the pictures have no lines that name them. */
+  readonly items?: ItemCounts
   readonly pages: { readonly old: number; readonly new: number }
   readonly words: readonly WordChange[]
   /** Passages of the text that stand on another line or page and did not change. */
