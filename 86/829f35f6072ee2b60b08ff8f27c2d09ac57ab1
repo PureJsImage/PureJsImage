@@ -1,0 +1,20 @@
+tests/missing-samples.test.ts
+  s_733fa708a09790::t_8a580347b5788e 146-149,159-160,164
+  s_733fa708a09790::t_da8ab33efb1c46 161-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86829f35f6072ee2b60b08ff8f27c2d09ac57ab1",
+  "prompts": {},
+  "sessions": {
+    "s_733fa708a09790": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-766d-7323-a643-2050b0053bd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
