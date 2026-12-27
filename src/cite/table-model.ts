@@ -19,8 +19,9 @@ import { isDrawn } from './ink.ts'
 import { joined, keyOf, namesOf } from './name-ties.ts'
 import { saysNothing } from './names-notes.ts'
 import { cellsBetween, cellsOf } from './places.ts'
-import { besideHeading, noRow, sameNames, someGroups } from './support.ts'
+import { besideHeading, noRow, ofFigure, sameNames, someGroups } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
+import { isCaption, isFigure } from './title.ts'
 import { boxOf } from './zone.ts'
 
 export type Names = readonly Cell[]
@@ -296,14 +297,31 @@ function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
   )
 }
 
+/** Whether the caption of a figure stands right below a table that has no title of its own. */
+const isInFigure = ({ captions, letters }: Look, area: Area, title: Cell | undefined) =>
+  !(title && isCaption(title.text)) &&
+  captions.some(
+    (one) =>
+      isFigure(one.text) &&
+      one.x < rightOf(area) &&
+      rightOf(one) > area.x &&
+      one.y > bottomOf(area) - 0.3 * letters &&
+      one.y - bottomOf(area) < 2.5 * letters,
+  )
+
 /**
  * The words of a drawing, such as the front of a device with its connectors, can stand between lines
- * too. Most of them have no heading, and most places in their rows and columns are empty.
+ * too. Most of them have no heading, and most places in their rows and columns are empty. Or two equal
+ * parts stand below each other, so each value is a word of its own heading.
  */
-const isDrawing = (columns: readonly Column[], rows: number, filled: number) =>
-  columns.length > 4 &&
-  2 * columns.filter(({ heading }) => !heading.length).length > columns.length &&
-  4 * filled < rows * columns.length
+function isDrawing(columns: readonly Column[], rows: number, filled: readonly Value[]) {
+  const without = columns.filter(({ heading }) => !heading.length).length
+  const isSparse =
+    columns.length > 4 && 2 * without > columns.length && 4 * filled.length < rows * columns.length
+  const isRepeated = ({ cell, table: { headings } }: Value) =>
+    headings.some(({ text }) => text.includes(cell.text) && text !== cell.text)
+  return isSparse || (filled.length > 2 && filled.every(isRepeated))
+}
 
 const isBoxed = (grid: Grid, cells: readonly Cell[]) =>
   cells.length > 0 && cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
@@ -639,17 +657,19 @@ function bothColumns(
 }
 
 /** What the rows of a table say about each other. One row alone does not show that its group is lost. */
-function withDoubts(rows: readonly Row[]): readonly Row[] {
+function withDoubts(rows: readonly Row[], isInFigure: boolean): readonly Row[] {
   const from = rows.findIndex(({ group }) => group)
   const isMixed = from >= 0 && rows.slice(from).some(({ group }) => !group)
   const namesOf = ({ names, group }: Row) =>
     names.length ? [...(group ? [group] : []), ...names].map(({ text }) => text) : []
   // "Site 1" without a group can be one of the rows "North > Site 1" and "South > Site 1".
-  const counts = new Map<string, number>()
+  const known = new Map<string, Row[]>()
   for (const row of rows)
     for (let own = namesOf(row); own.length; own = own.slice(1)) {
       const end = own.join('\n')
-      counts.set(end, (counts.get(end) ?? 0) + 1)
+      const some = known.get(end)
+      if (some) some.push(row)
+      else known.set(end, [row])
     }
   const isNamed = 2 * rows.filter(({ names }) => names.length).length >= rows.length
   return rows.map((row, i) => {
@@ -658,13 +678,22 @@ function withDoubts(rows: readonly Row[]): readonly Row[] {
     const isOpen = !!group && row.values.some(({ table: { context } }) => !context)
     const doubts = [
       ...((isMixed && i >= from) || isOpen ? [someGroups] : []),
-      ...(name && (counts.get(name) ?? 0) > 1 ? [sameNames] : []),
       ...(!name && isNamed ? [noRow] : []),
+      ...(isInFigure ? [ofFigure] : []),
     ]
-    if (!doubts.length) return row
+    const others = (name ? (known.get(name) ?? []) : []).filter((other) => other !== row)
+    if (!doubts.length && !others.length) return row
+    // One cell can stand in both rows.
+    const isAlone = ({ column, cell }: Value) =>
+      others.every(({ values }) =>
+        values.some((other) => other.column === column && other.cell === cell),
+      )
     const values = row.values.map((value) => ({
       ...value,
-      table: { ...value.table, doubts: [...value.table.doubts, ...doubts] },
+      table: {
+        ...value.table,
+        doubts: [...value.table.doubts, ...doubts, ...(isAlone(value) ? [] : [sameNames])],
+      },
     }))
     return { ...row, values }
   })
@@ -830,21 +859,24 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   })
   // A bullet of a text has no name, and it says nothing.
   const says = ({ cell: { text } }: Value) => !!text && !saysNothing(text)
+  const area = around(all.map(({ cell }) => cell))
+  const title = usual(
+    all.flatMap(({ table }) => table.title ?? []),
+    (cell) => keyOf([cell]),
+  )
   const rows = withDoubts(
     made.filter(({ names, values }) => values.some(says) || (names.length && values.length)),
+    isInFigure(look, area, title),
   )
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
   if (!rows.some(({ values }) => values.some(isNamed))) return
   const filled = rows.flatMap(({ values }) => values.filter(({ empty }) => !empty))
-  if (isDrawing(columns, rows.length, filled.length)) return
+  if (isDrawing(columns, rows.length, filled)) return
   return {
     list: all.every(({ table }) => table.list),
     drawn: 2 * filled.filter(({ cell }) => isBoxed(grid, [cell])).length >= filled.length,
-    area: around(all.map(({ cell }) => cell)),
-    title: usual(
-      all.flatMap(({ table }) => table.title ?? []),
-      (cell) => keyOf([cell]),
-    ),
+    area,
+    title,
     columns: columns.map(({ heading }) => heading),
     rows,
   }

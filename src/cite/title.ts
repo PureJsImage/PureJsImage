@@ -5,7 +5,7 @@ import { type Rule, styleOf } from './rules.ts'
 import type { Look } from './table.ts'
 
 const caption =
-  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|[ivxlc]+\b|[a-z]\b)(?=(.*)$)/iu
+  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|(?<!\p{L})(?:[ivxlc]+|[a-z])\b)(?=(.*)$)/iu
 
 /** "Table 2: Datasets" is a caption, and "Table 2 shows" is the start of a sentence. */
 export function isCaption(text: string) {
@@ -14,7 +14,7 @@ export function isCaption(text: string) {
   return rest !== undefined && !/^\)?,?\s+\p{Ll}/u.test(rest)
 }
 
-const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
+export const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
 
 /** All captions of a page, each with its further lines. */
 export function captionsOf(

@@ -296,6 +296,24 @@ describe('the names of rows', () => {
   })
 })
 
+describe('a heading', () => {
+  it('that starts like a caption stays a heading', async () => {
+    const { words, lines } = drawn([40, 160, 280, 400], 700, [
+      ['Exhibits', 'Long', 'Short'],
+      ['Photos', '12', '15'],
+      ['Reports', '18', '11'],
+    ])
+    const [table] = await read(sheet(words, lines))
+    expect(table?.title).toBeUndefined()
+    expect(table?.values.map((value) => value.replace(' ?', ''))).toEqual([
+      'Photos | Long | 12',
+      'Photos | Short | 15',
+      'Reports | Long | 18',
+      'Reports | Short | 11',
+    ])
+  })
+})
+
 describe('no table', () => {
   it('is made of a drawing with words between its lines', async () => {
     // The front of a device: five modules with the names of their connectors.
@@ -318,6 +336,22 @@ describe('no table', () => {
     ]
     const answer = await readTables(sheet([...modules, ...lamps], lines.join(' ')))
     expect([answer.tables, answer.pagesWithoutTables]).toEqual([[], [1]])
+  })
+
+  it('is sure when a caption says that it is a figure', async () => {
+    const { words, lines } = drawn([40, 140, 240, 340], 700, [
+      ['Mode', 'Depth', 'Width'],
+      ['Main', '4.8', '16.2'],
+      ['Back', '2.6', '14.7'],
+    ])
+    const [table] = await read(
+      sheet([...words, ['Figure 3. The buttons of the screen', 60, 622]], lines),
+    )
+    expect(table?.values.map((value) => value.endsWith(' ?'))).toEqual([true, true, true, true])
+    const [other] = await read(
+      sheet([...words, ['Table 3. The size of the parts', 60, 622]], lines),
+    )
+    expect(other?.values.some((value) => value.endsWith(' ?'))).toBe(false)
   })
 
   it('is lost when each line of a list starts with a mark close to its name', async () => {

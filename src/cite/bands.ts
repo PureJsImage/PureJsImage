@@ -166,10 +166,13 @@ const rows = remembered<
  * A title can lie on one band with the last row of a table and the headings of the next one. Its upper
  * and its lower side are borders.
  */
-function withTitles(across: readonly Rule[], { captions }: Look): readonly Rule[] {
+function withTitles(across: readonly Rule[], { captions, titles }: Look): readonly Rule[] {
   const [first, last] = [across[0], across.at(-1)]
   if (!first || !last) return across
-  const inside = captions.filter(({ y }) => y > first.at && y < last.at)
+  // "Exhibits" with other headings beside it is no title.
+  const inside = captions.filter(
+    ({ y, words: [word] }) => !!word && titles.has(word) && y > first.at && y < last.at,
+  )
   if (!inside.length) return across
   const borders = inside.flatMap((title) => {
     const above = across.findLast(({ at }) => at < middleY(title))

@@ -5,6 +5,7 @@ import { numberBehindGap } from './close-cells.ts'
 import { Grid } from './drawn.ts'
 import { cellAt, cellsBetween, cellsOf } from './places.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
+import { isFigure } from './title.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
 export const noHeading = 'no heading was found'
@@ -22,6 +23,7 @@ export const otherName = 'other words stand between the name and the value'
 export const someGroups = 'some rows have the name of a group and others have none'
 export const sameNames = 'another row has the same names'
 export const noRow = 'no name of its row was found'
+export const ofFigure = 'a caption says that this is a figure'
 const groupBeside = 'the name of the group stands beside its rows, and no line shows which ones'
 const numberInName = 'a number stands close behind the name'
 const turnedWords = 'words that run up or down stand above the value'
@@ -44,6 +46,7 @@ const strong = new Set([
   someGroups,
   sameNames,
   noRow,
+  ofFigure,
   groupBeside,
   numberInName,
   turnedWords,
@@ -143,6 +146,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [!!lowest && !isRuled && !list, 'no line sets off the headings'],
     [!lowest && !list && new Set(row).size > 2 && !table.doubts.includes(noHeading), noHeading],
     [!title && !list, 'the table has no title'],
+    [!!title && isFigure(title.text), ofFigure],
     [!!lowest && cellsAt(top - 1.2 * size, 1.5 * size).some(isAbove), moreWords],
     [!!lowest && cellsAt(bottomOf(lowest) - 0.3 * size, 1.5 * size).some(isBelow), moreBelow],
     [isNumber, 'the name of the row is a number'],
@@ -178,7 +182,8 @@ export function endDoubts({ lines, letters }: Look, name: Cell, value: Cell): re
     cell.x - rightOf(value) < 1.2 * size &&
     !cell.text.includes(':')
   // A sentence goes on below its first word or below the name.
-  const isUnfinished = value.words.length > 3 && !/[.!?)]$/u.test(value.text)
+  const isUnfinished =
+    /[/,;&(+]$/u.test(value.text) || (value.words.length > 3 && !/[.!?)]$/u.test(value.text))
   const isNextLine = (cell: Cell) =>
     cell.y > middleY(value) &&
     (/^\p{Ll}/u.test(cell.text) || (isUnfinished && /^\p{L}[^:]*$/u.test(cell.text))) &&
