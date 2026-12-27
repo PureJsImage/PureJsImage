@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import type { Area } from '../engine/types.ts'
+import { quoted } from './choose.ts'
 import { type Context, Surroundings } from './context.ts'
 import { type Placed, placed } from './direction.ts'
 import { type Match, plain, Search } from './match.ts'
@@ -393,4 +394,55 @@ export async function findPlaces(
     pagesFromPicture,
     readBy: reader,
   }
+}
+
+/** A match can lie below a heading printed on another page. Only the joined table can say so. */
+export async function earlierHeading(paper: Paper, { page, match, context }: Place) {
+  if (page < 2) return
+  const { RunningLines } = await import('./running.ts')
+  const { carriedInto, sidesOf } = await import('./table-sides.ts')
+  const running = new RunningLines(paper)
+  const before = await carriedInto(paper, running, page)
+  if (!before || before.turn !== context.turn) return
+  const { words, turns, sideOf } = await sidesOf(paper, page, await running.on(page))
+  const first = turns.get(context.turn)?.[0]
+  if (!first) return
+  const { scale, place, all } = await sideOf(context.turn, first)
+  const { goOn } = await import('./table-pages.ts')
+  const more = goOn(before, place, all)
+  if (!more) return
+  const { model, joined, goesOn } = more
+  const value = model.rows
+    .flatMap((row) => row.values)
+    .find(({ cell }) =>
+      match.words.every((index) => {
+        const target = words[index]
+        return (
+          target &&
+          cell.words.some((word) => {
+            const own = joined.origins.get(word) ?? word
+            return (
+              own.line === target.line &&
+              own.text === target.text &&
+              Math.abs(own.x - target.x * scale) < 1 &&
+              Math.abs(own.y - target.y * scale) < 1
+            )
+          })
+        )
+      }),
+    )
+  if (!value) return
+  const note = `The table goes on from page ${goesOn.page}.`
+  if (!goesOn.isSure)
+    return `The table may go on from page ${goesOn.page}. Check the headings there.`
+  const { headings } = value.table
+  if (
+    !goesOn.headingsOn ||
+    !headings.length ||
+    value.between ||
+    !headings.every((cell) => cell.words.every((word) => joined.foreign.has(word)))
+  )
+    return note
+  const name = headings.map((cell) => cell.text).join(' > ')
+  return `${note} Check the heading ${quoted(name)} on page ${goesOn.headingsOn}.`
 }
