@@ -73,6 +73,29 @@ describe('a report that another program saved', () => {
     }
   })
 
+  it('says nothing about a line that moved by a hair, unless something behind it is new', async () => {
+    const page = (right: number, up: number, more = '') => {
+      const text = `BT /F 11 Tf ${72 + right} ${600 + up} Td (The pump ran for a day) Tj ET`
+      return paper([{ lines: [], shapes: `${more}\n100 200 60 60 re f\n${text}` }])
+    }
+    const old = page(0, 0)
+    for (const [right, up] of [
+      [0.8, 0],
+      [0, 1.2],
+      [1, 1],
+    ] as const) {
+      expect(other(await documents(old, page(right, up)))).toEqual([])
+      // An underline and a yellow background.
+      for (const more of ['72 597 120 0.4 re f', '1 1 0.4 rg 66 594 170 20 re f 0 g'])
+        expect(other(await documents(old, page(right, up, more)))).toMatchObject([
+          { name: 'drawing on page 1', verdict: 'unclear' },
+        ])
+    }
+    const both = await documents(old, page(1, 1, '72 597 120 0.4 re 300 300 50 50 re f'))
+    expect(other(both)).toMatchObject([{ verdict: 'edited' }])
+    expect(other(both)[0]?.reason).toContain('look different here too')
+  })
+
   it('compares the other pages when the commands of one make no sense', async () => {
     const page = (text: string, shapes = '') => ({ lines: [[72, 60, text] as const], shapes })
     const old = paper([page('Page one', 'Q Q 72 20 200 2 re f'), page('Page two at 40 W')], 120)

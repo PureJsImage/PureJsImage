@@ -28,6 +28,9 @@ export interface Spot {
   readonly core: Box
 }
 
+/** How far something moved to the right and down, in pixels. */
+export type Move = readonly [number, number]
+
 /** Smaller differences of a pixel are noise. */
 const least = 6
 
@@ -406,13 +409,97 @@ export function spots(found: Unlike, one: Planes, two: Planes, from: number): Sp
   return result
 }
 
+/** The brightness of a part of a drawing that begins between two pixels. */
+function between(
+  { width, height, data }: Planes,
+  x: number,
+  y: number,
+  wide: number,
+  high: number,
+) {
+  const part = new Uint8Array(wide * high)
+  const [left, top] = [Math.floor(x), Math.floor(y)]
+  const [right, below] = [x - left, y - top]
+  const column = (u: number) => Math.max(0, Math.min(width - 1, left + u))
+  const row = (v: number) => Math.max(0, Math.min(height - 1, top + v)) * width
+  for (let v = 0, i = 0; v < high; v++) {
+    const [one, two] = [row(v), row(v + 1)]
+    for (let u = 0; u < wide; u++, i++) {
+      const [a, b] = [column(u), column(u + 1)]
+      const upper = (data[one + a] ?? 0) * (1 - right) + (data[one + b] ?? 0) * right
+      const lower = (data[two + a] ?? 0) * (1 - right) + (data[two + b] ?? 0) * right
+      part[i] = upper * (1 - below) + lower * below + 0.5
+    }
+  }
+  return part
+}
+
+/** The brightness of each column of a place and of `room` more columns on both sides, or of rows. */
+function profile({ width, height, data }: Planes, [x, y, w, h]: Box, room: number, rows = false) {
+  const result = new Float32Array((rows ? h : w) + 2 * room)
+  const [left, top] = rows ? [x, y - room] : [x - room, y]
+  const [wide, high] = rows ? [w, result.length] : [result.length, h]
+  for (let v = 0; v < high; v++) {
+    const row = Math.max(0, Math.min(height - 1, top + v)) * width
+    for (let u = 0; u < wide; u++) {
+      const to = rows ? v : u
+      result[to] = (result[to] ?? 0) + (data[row + Math.max(0, Math.min(width - 1, left + u))] ?? 0)
+    }
+  }
+  return result
+}
+
+/** The boxes of words are rounded. The best move is at most this many pixels away from theirs. */
+const nearMove = 4
+/** The move that lays one profile on the other one, which has no more places at its sides. */
+function bestMove(one: Float32Array, two: Float32Array, guess: number) {
+  const room = (one.length - two.length) / 2
+  let [best, least] = [guess, Number.POSITIVE_INFINITY]
+  for (let step = -2 * nearMove; step <= 2 * nearMove; step++) {
+    const move = guess + step / 2
+    let sum = 0
+    for (let i = 0; i < two.length; i++) {
+      const at = i + room - move
+      const from = Math.floor(at)
+      const share = at - from
+      const own = (one[from] ?? 0) * (1 - share) + (one[from + 1] ?? 0) * share
+      sum += Math.abs(own - (two[i] ?? 0))
+    }
+    if (sum < least) [best, least] = [move, sum]
+  }
+  return best
+}
+
+/**
+ * The largest difference in a place of two large drawings when the words of the first one are laid
+ * on those of the second one. They moved by about this many pixels.
+ */
+export function strongestMoved(one: Planes, two: Planes, box: Box, guess: Move) {
+  // Parts of letters that come in from outside of the place may not be drawn.
+  const room = Math.ceil(Math.max(Math.abs(guess[0]), Math.abs(guess[1]))) + nearMove + 1
+  const [left, top] = [Math.floor(box[0]) + room, Math.floor(box[1]) + room]
+  const [wide, high] = [Math.ceil(box[2]) - 2 * room, Math.ceil(box[3]) - 2 * room]
+  if (wide < side || high < side) return 255
+  const place: Box = [left, top, wide, high]
+  const exact = (move: number, rows: boolean) =>
+    bestMove(profile(one, place, room, rows), profile(two, place, 0, rows), move)
+  const [right, below] = [exact(guess[0], false), exact(guess[1], true)]
+  const part = (from: Planes, x: number, y: number) =>
+    softened({
+      ...turned(from, 0, wide, high, [Math.round(x), Math.round(y)]),
+      data: between(from, x, y, wide, high),
+    })
+  const moved = unlike(part(one, left - right, top - below), part(two, left, top), 2)
+  return strongest(moved, [0, 0, wide, high])
+}
+
 /** A drawing that is turned clockwise by quarters and gets this size. */
 export function turned(
   planes: Planes,
   quarters: number,
   width: number,
   height: number,
-  [right, below]: readonly [number, number] = [0, 0],
+  [right, below]: Move = [0, 0],
 ): Planes {
   const plane = (
     from: Uint8Array,
@@ -437,7 +524,8 @@ export function turned(
     return to
   }
   const { width: w, height: h } = planes
-  const small = [half(w), half(h), half(width), half(height), [0, 0]] as const
+  const colors = [Math.trunc(right / 2), Math.trunc(below / 2)] as const
+  const small = [half(w), half(h), half(width), half(height), colors] as const
   return {
     width,
     height,

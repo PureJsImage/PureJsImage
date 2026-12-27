@@ -3,7 +3,7 @@ import type { Change } from './judge.ts'
 import { sameSpot, type Word } from './lines.ts'
 import { type Lost, leastUnlike, type PagePair } from './pages.ts'
 import { type Box, meets } from './places.ts'
-import type { Spot } from './sight.ts'
+import type { Move, Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
 import type { Matched, Origin, Wording } from './wording.ts'
 
@@ -14,6 +14,7 @@ const mostPlaces = 100
 
 const otherLook =
   'Lines or shapes look different here. It can be a change or another way to draw them. Look at both pages.'
+const more = 'Other lines, or the background of words, look different here too. Look at both pages.'
 const sameWords =
   'The words are the same, but they or their background look different. Look at both pages.'
 
@@ -60,7 +61,29 @@ function changedWords({ matched, wording }: Texts, one: Version, two: Version, p
   const running = wording.changes.filter(({ kind }) => kind === 'running')
   const pattern = ({ text }: Word) => text.replace(/\d+/gu, '#')
   const placeOf = new Map([...old.tokens, ...next.tokens].map(({ word, box }) => [word, box]))
-  return (box: Box) =>
+  /** Programs move words by a hair. This is how far the words of a place moved. */
+  const moveOf = (place: Box): Move | undefined => {
+    const [rights, belows]: [number[], number[]] = [[], []]
+    const add = ([x, y, , h]: Box, from: Box | undefined) => {
+      if (!from || !sameSpot([x, y, 0, h], from)) return
+      rights.push(x - from[0])
+      belows.push(y + h - from[1] - from[3])
+    }
+    for (const { word, box } of next.tokens)
+      if (meets(box, place, 0)) {
+        const partner = matched.partners.get(word)
+        add(box, partner && placeOf.get(partner))
+      }
+    for (const { word, box } of next.heads)
+      if (meets(box, place, 0))
+        add(
+          box,
+          old.heads.find((head) => head.word.text === word.text && sameSpot(head.box, box))?.box,
+        )
+    const mean = (all: readonly number[]) => all.reduce((sum, v) => sum + v, 0) / all.length
+    return rights.length ? [mean(rights), mean(belows)] : undefined
+  }
+  const explained = (box: Box) =>
     [old, next].some(({ tokens, heads }, i) => {
       const others = (i ? old : next).heads
       const told = running.flatMap((change) => (i ? change.new : change.old)?.text.split(' ') ?? [])
@@ -87,6 +110,7 @@ function changedWords({ matched, wording }: Texts, one: Version, two: Version, p
         )
       )
     })
+  return { explained, moveOf }
 }
 
 /** Compares lines and shapes on pages whose words stand still, and says which pages it left out. */
@@ -128,7 +152,7 @@ export async function drawings(
         !onEdge(box, grid) &&
         !known.some((place) => meets(place, box, 1)),
     )
-    const explained = changedWords(texts, one, two, pair)
+    const { explained, moveOf } = changedWords(texts, one, two, pair)
     const onWords = (box: Box) => [...news, ...olds].some((word) => meets(word.box, box, 1))
     const drawn = free.filter(({ box }) => !onWords(box))
     // The same words can have another color, or another background.
@@ -136,7 +160,10 @@ export async function drawings(
       ({ box, strength }) => strength >= leastOther && onWords(box) && !explained(box),
     )
     const places = [...drawn, ...looks].sort((a, b) => b.strength - a.strength).slice(0, mostPlaces)
-    const again = await pair.closer(places.map(({ box }) => box))
+    const again = await pair.closer(
+      places.map(({ box }) => box),
+      places.map(({ box }) => moveOf(box)),
+    )
     const seen = places.filter((_, i) => (again[i] ?? 0) >= leastUnlike)
     if (!seen.length) continue
     const clear = pair.rough
@@ -149,7 +176,7 @@ export async function drawings(
       old: { page: pair.old, box: [0, 0, ...(before?.grid ?? grid)] },
       new: { page, box: [0, 0, ...grid] },
       ...(clear.length
-        ? { verdict: 'edited' }
+        ? { verdict: 'edited', ...(clear.length < seen.length ? { reason: more } : {}) }
         : {
             verdict: 'unclear',
             reason: seen.some((spot) => drawn.includes(spot)) ? otherLook : sameWords,

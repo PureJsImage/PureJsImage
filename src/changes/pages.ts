@@ -8,6 +8,7 @@ import type { Planes } from './planes.ts'
 import type { Failure } from './report.ts'
 import {
   hideWords,
+  type Move,
   type Share,
   type Spot,
   shareOf,
@@ -15,6 +16,7 @@ import {
   softened,
   spots,
   strongest,
+  strongestMoved,
   turned,
   type Unlike,
   unlike,
@@ -26,6 +28,9 @@ export const pageDetail = 1.7
 
 /** Weaker differences come from another program that wrote the same page. */
 export const leastUnlike = 14
+
+/** How far the words of each place moved, in pixels of the page grid. */
+type Moves = readonly (Move | undefined)[]
 
 /** A page of the new file and its page of the old file, as a reader sees them. */
 export interface PagePair {
@@ -46,9 +51,10 @@ export interface PagePair {
   /**
    * The differences in these places of the new page when both pages are drawn twice as large. Thin
    * lines and dense patterns depend on where their pixels fall, so that two programs draw the same
-   * ones in another way. This is gone in a larger drawing, and a change is not.
+   * ones in another way. This is gone in a larger drawing, and a change is not. With a move, the
+   * place is also compared with the old page moved by that much, and the smaller difference counts.
    */
-  closer(boxes: readonly Box[]): Promise<number[]>
+  closer(boxes: readonly Box[], moves?: Moves): Promise<number[]>
   /** From the page grid of the old page to that of the new one, and back. */
   toNew(box: Box): Box
   toOld(box: Box): Box
@@ -313,7 +319,7 @@ function pairOf(seen: Seen): PagePair {
     (w + 2 * room) * scale,
     (h + 2 * room) * scale,
   ]
-  const drawAgain = async (box: Box, parts: readonly Box[]) => {
+  const drawAgain = async (box: Box, parts: readonly Box[], moves: Moves) => {
     await nextTurn()
     const [view, planes] = [await part('old', toOld(box)), await part('new', box)]
     if (!view || !planes) return parts.map(() => 255)
@@ -329,16 +335,22 @@ function pairOf(seen: Seen): PagePair {
       h * scale,
     ]
     hideWords(other, own, planes, covered.map(place), scale)
-    return parts.map((part) => strongest(other, place(part)))
+    return parts.map((part, i) => {
+      const [differs, move] = [strongest(other, place(part)), moves[i]]
+      if (!move || differs < leastUnlike) return differs
+      const [right, below] = move
+      const moved = strongestMoved(own, planes, place(part), [right * scale, below * scale])
+      return Math.min(differs, moved)
+    })
   }
-  const lookAgain = async (places: readonly Box[]) => {
+  const lookAgain = async (places: readonly Box[], moves: Moves) => {
     const many = places.length > mostDrawings
-    const results = many ? await drawAgain(around(places), places) : places.map(() => 255)
+    const results = many ? await drawAgain(around(places), places, moves) : places.map(() => 255)
     const left = places.filter((_, i) => (results[i] ?? 0) >= leastUnlike)
     // Parts of a turned page do not all lie on the same pixels.
     if (left.length <= mostDrawings)
       for (const [i, place] of places.entries())
-        if (left.includes(place)) results[i] = (await drawAgain(place, [place]))[0] ?? 0
+        if (left.includes(place)) results[i] = (await drawAgain(place, [place], [moves[i]]))[0] ?? 0
     return results
   }
   const known = new Map<string, number>()
@@ -352,14 +364,17 @@ function pairOf(seen: Seen): PagePair {
     strongest: (box, side, what) =>
       strongest(what === 'word' ? found : quiet, drawn(side === 'old' ? toNew(box) : box, 1)),
     share: (box) => shareOf(quiet, sharp, drawn(box, 0), leastUnlike),
-    async closer(boxes) {
+    async closer(boxes, moves = []) {
       const fresh = boxes.filter((box) => !known.has(box.join()))
       const near = fresh.map(([x, y, w, h]): Box => {
         const [left, top] = [Math.max(0, Math.floor(x) - 6), Math.max(0, Math.floor(y) - 6)]
         const [right, bottom] = [Math.ceil(x + w) + 6, Math.ceil(y + h) + 6]
         return [left, top, Math.min(wide, right) - left, Math.min(high, bottom) - top]
       })
-      const results = await lookAgain(near)
+      const results = await lookAgain(
+        near,
+        fresh.map((box) => moves[boxes.indexOf(box)]),
+      )
       for (const [i, box] of fresh.entries()) known.set(box.join(), results[i] ?? 0)
       return boxes.map((box) => known.get(box.join()) ?? 0)
     },
