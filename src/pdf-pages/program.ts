@@ -196,7 +196,14 @@ export async function program(
     packer ??= new Packer(region, room)
     return packer.pack(shape, extent(s.clip))
   }
-  function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
+  function add(
+    s: State,
+    shape: Edges,
+    stroke = false,
+    picture?: Picture,
+    group?: Mark['group'],
+    letter?: string,
+  ) {
     if (outside(shape)) return
     if (stroke && s.negativeOddDash)
       note('Viewers can reverse dashes with a negative phase and an odd pattern length.', shape)
@@ -231,6 +238,7 @@ export async function program(
     }
     room.take(384)
     marks.push({
+      letter,
       shape,
       color: ink.rgb,
       opacity: stroke ? s.CA : s.ca,
@@ -569,8 +577,9 @@ export async function program(
               )
             if (glyph.unknown) missing = true
             else readable = true
-            if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
-            if (stroke) add(s, stroke, true)
+            if (s.mode % 4 === 0 || s.mode % 4 === 2)
+              add(s, shape, false, undefined, undefined, glyph.text ?? '')
+            if (stroke) add(s, stroke, true, undefined, undefined, glyph.text ?? '')
             if (drawn && s.mode >= 4) {
               textClip ??= new Path()
               textClip.parts.push(...drawn.parts)
