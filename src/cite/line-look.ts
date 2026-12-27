@@ -172,13 +172,13 @@ export class Look {
       const [u, v] = sideways ? [box.x + j, box.y + i] : [box.x + i, box.y + j]
       return this.#colorAt(3 * ((v - this.#from) * this.#rgb.width + u))
     }
-    // The border of a dark area has its color on one side.
+    // The border of a dark area has its color on one side, also beyond the letters.
     const isEdge = (i: number, j: number, color: number) =>
       [-1, 1].some((step) => {
         let k = j
         while (k >= 0 && k < wide && seen[i * wide + k]) k += step
-        k += step
-        return k >= 0 && k < wide && apart(toneAt(i, k), color) < 16
+        const isArea = (at: number) => at >= 0 && at < wide && apart(toneAt(i, at), color) < 16
+        return isArea(k + step) && isArea(Math.round(step < 0 ? word.high : word.low) + 2 * step)
       })
     // Something that was drawn later can lie over a part of the line.
     const shows = (i: number, j: number) => {
@@ -192,7 +192,8 @@ export class Look {
       // At its edges a line is paler than its color, never stronger.
       const strength = apart(ground, color)
       if (cover < 250) return apart(tone, ground) < strength + 24
-      return apart(tone, color) < 0.42 * strength && (isOwn || !isEdge(i, j, color))
+      if (apart(tone, color) >= 0.42 * strength) return false
+      return isOwn || !isEdge(i, j, color) || 'edge'
     }
     if (passes(seen, word, isOwn, shows)) return true
     // One stroke can go across from the top to the foot. The line of a drawing goes on.
@@ -374,7 +375,7 @@ function passes(
   seen: Uint8Array,
   { long, wide, start, end, high, low }: Place,
   isOwn: boolean,
-  shows: (i: number, j: number) => boolean,
+  shows: Shows,
 ) {
   const size = low - high
   const first = Math.max(0, Math.floor(start + 0.3)),
@@ -383,13 +384,12 @@ function passes(
   if (length < 1) return false
   const gap = 0.6 * size
   // The places of small letters are rough, and the lines of a table touch the tops of some.
-  const [least, most, level, seenPart] = isOwn
-    ? [0.2, 0.88, 0.6, 0.35]
-    : [0.27 + 0.5 / size, 0.8, 0.75, 0.5]
+  const [least, most, level] = isOwn ? [0.2, 0.88, 0.6] : [0.27 + 0.5 / size, 0.8, 0.75]
   let covered = 0,
     closed = 0,
     inner = 0,
-    visible = 0
+    visible = 0,
+    edges = 0
   // Sums for the straight line that is closest to the places above.
   let count = 0,
     sumI = 0,
@@ -442,11 +442,17 @@ function passes(
     closed++
     if (!middle) continue
     inner++
-    for (let j = Math.max(0, Math.floor(high)); j < Math.min(wide, low); j++)
-      if (shows(i, j)) {
+    let isBorder = false
+    for (let j = Math.max(0, Math.floor(high)); j < Math.min(wide, low); j++) {
+      const state = shows(i, j)
+      if (state === true) {
         visible++
+        isBorder = false
         break
       }
+      isBorder ||= state === 'edge'
+    }
+    if (isBorder) edges++
   }
   const spread = count * sumII - sumI * sumI
   const both = count * sumIV - sumI * sumV
@@ -458,19 +464,19 @@ function passes(
     closed >= 0.65 * length &&
     inner >= (isStraight ? 0.5 : level) * covered &&
     // Letters can lie over the line.
-    visible >= seenPart * inner
+    visible >= 0.35 * inner &&
+    edges <= visible
   )
 }
+
+/** Whether a line shows at a place, or only the edge of a dark area. */
+type Shows = (i: number, j: number) => boolean | 'edge'
 
 /** Steps along a slanted stroke. */
 const steps = 24
 
 /** Whether a slanted stroke goes through the middle of a word, from its top to its foot. */
-function crosses(
-  seen: Uint8Array,
-  { long, wide, start, end, high, low }: Place,
-  shows: (i: number, j: number) => boolean,
-) {
+function crosses(seen: Uint8Array, { long, wide, start, end, high, low }: Place, shows: Shows) {
   const size = low - high
   const top = Math.max(0, Math.floor(high + 0.2 * size)),
     foot = Math.min(wide, Math.ceil(low - 0.2 * size)) - 1
@@ -494,7 +500,7 @@ function crosses(
         const i = Math.round(a + ((b - a) * k) / steps),
           j = Math.round(top + ((foot - top) * k) / steps)
         if (!seen[i * wide + j]) missed++
-        else if (shows(i, j)) visible++
+        else if (shows(i, j) === true) visible++
       }
       if (missed <= 0.15 * steps && visible >= 0.35 * steps) return true
     }
