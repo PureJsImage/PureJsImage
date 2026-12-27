@@ -40,13 +40,30 @@ function wraps(look: Look, name: Cell, value: Cell) {
 
 /** A row name alone does not tell a form field from a heading, a description or part of a sentence. */
 export function fieldNote(look: Look, { cell, table, empty }: Read): string | undefined {
-  const name = table.label.at(-1)
-  if (!name || empty || cell.value || !/\p{L}/u.test(cell.text)) return
+  const [name, other] = table.label
+  if (!name || other || empty || cell.value || table.headings.length || !/\p{L}/u.test(cell.text))
+    return
   const { text, words } = cell
-  if (/[:：=](?!\d)/u.test(text) || table.others.some((other) => other.text === text))
-    return 'These words can name another field. Check where the first field ends.'
   const [first, second] = words
   if (!first) return
+  if (!table.list && !/[:：=]$/u.test(name.text)) {
+    const grid = Grid.of(look)
+    const box = grid.at(middleX(cell), middleY(cell))
+    if (box && !grid.next(box, 'up', middleX(cell))) {
+      const below = grid.next(box, 'down', middleX(cell))
+      if (
+        below &&
+        (cell.height > 1.5 * first.height ||
+          (!/\d/u.test(text) && /\d/u.test(grid.cell(below)?.text ?? '')))
+      )
+        return 'This is the first row of a box. Check whether it holds headings or a description.'
+    }
+    return
+  }
+  // A range can have a colon before the reading and words after its unit.
+  const number = /^[-+−]?\d+(?:[.,]\d+)?$/u.test(first.text)
+  if ((!number && /[:：=](?!\d)/u.test(text)) || table.others.some((other) => other.text === text))
+    return 'These words can name another field. Check where the first field ends.'
   if (
     second &&
     words.length <= 3 &&
@@ -66,6 +83,7 @@ export function fieldNote(look: Look, { cell, table, empty }: Read): string | un
   if (
     second &&
     /\d/u.test(first.text) &&
+    /\p{L}/u.test(first.text) &&
     words.some((word, i) => i > 0 && /^\p{Ll}{2}/u.test(word.text))
   )
     return 'A sentence may follow the code. Check where the code ends.'
@@ -78,20 +96,7 @@ export function fieldNote(look: Look, { cell, table, empty }: Read): string | un
     })
   )
     return 'The text repeats the name of the field. Check whether it describes the field.'
-  if (!table.headings.length && !table.list && !/[:：=]$/u.test(name.text)) {
-    const grid = Grid.of(look)
-    const box = grid.at(middleX(cell), middleY(cell))
-    if (box && !grid.next(box, 'up', middleX(cell))) {
-      const below = grid.next(box, 'down', middleX(cell))
-      if (
-        below &&
-        (cell.height > 1.5 * first.height ||
-          (!/\d/u.test(text) && /\d/u.test(grid.cell(below)?.text ?? '')))
-      )
-        return 'This is the first row of a box. Check whether it holds headings or a description.'
-    }
-  }
-  if ((second || !/\d/u.test(text)) && wraps(look, name, cell))
+  if (cell.height < 1.5 * first.height && (second || !/\d/u.test(text)) && wraps(look, name, cell))
     return 'Another line may belong to this value. Check the lines above and below it.'
   return
 }

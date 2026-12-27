@@ -27,6 +27,16 @@ describe('words beside a field name', () => {
     expect((await openCitation(citation, { file: input })).same).toBe('yes')
   })
 
+  it.each(['500 MHz to 610 MHz: 6.5 dBm', '20 to 30 degrees with a fan'])(
+    'keeps the units and words of a range in %s',
+    async (value) => {
+      expect(await field(sheet([[`Part: ${value}`, 70, 700]]))).toMatchObject({
+        state: 'yes',
+        value,
+      })
+    },
+  )
+
   it('leaves a time in one piece', async () => {
     expect(await field(sheet([['Part: Shift 12:45', 70, 700]]))).toMatchObject({
       state: 'yes',

@@ -129,9 +129,12 @@ export class NamedPage {
     }
     // The question agrees with both names, so most doubts about them say nothing more.
     const isSure = isRow && named.heading?.level === 3
-    const field =
-      asked.row.length && !asked.heading.length ? fieldNote(tables.look, named) : undefined
     const doubts = isSure ? table.doubts.filter((doubt) => serious.has(doubt)) : table.doubts
+    const notes = [...notesOfNames(asked, named, seen), ...noteOf({ ...table, doubts })]
+    if (asked.row.length && !asked.heading.length && !notes.length) {
+      const note = fieldNote(tables.look, named)
+      if (note) notes.push(note)
+    }
     return {
       page: this.#page,
       named:
@@ -142,11 +145,7 @@ export class NamedPage {
       match,
       words: this.#words,
       ...seen,
-      notes: [
-        ...(field ? [field] : []),
-        ...notesOfNames(asked, named, seen),
-        ...noteOf({ ...table, doubts }),
-      ],
+      notes,
     }
   }
 }
