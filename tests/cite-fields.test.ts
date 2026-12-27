@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openCitation } from '../src/cite/node.ts'
+import { cite, openCitation } from '../src/cite/node.ts'
 import { collect } from '../src/collect/index.ts'
 import { drawn, sheet, type Written } from './helpers/cite.ts'
 
@@ -106,5 +106,62 @@ describe('words beside a field name', () => {
       state: 'look',
       notes: expect.arrayContaining([expect.stringContaining('touch')]),
     })
+  })
+})
+
+describe('a gap at the colon of a form field', () => {
+  it('reads a code with the colon on either side or on its own', async () => {
+    const rows: Written[][] = [
+      [
+        ['Part:', 70, 700],
+        ['AX-17', 140, 700],
+      ],
+      [
+        ['Part', 70, 700],
+        [': AX-17', 112, 700],
+      ],
+      [
+        ['Part', 70, 700],
+        [':', 107, 700],
+        ['AX-17', 130, 700],
+      ],
+    ]
+    for (const row of rows) {
+      const input = sheet(row)
+      expect(await field(input)).toMatchObject({ state: 'yes', value: 'AX-17' })
+      const {
+        citations: [citation],
+      } = await cite(input, { row: 'Part' })
+      if (!citation) throw Error('Missing citation')
+      expect((await openCitation(citation, { file: input })).same).toBe('yes')
+    }
+  })
+
+  it('stops at a vertical line', async () => {
+    const input = sheet(
+      [
+        ['Part:', 70, 700],
+        ['AX-17', 140, 700],
+      ],
+      '120 690 m 120 720 l S',
+    )
+    expect((await field(input))?.state).not.toBe('yes')
+  })
+
+  it('does not use a value on the line below the name as a value beside it', async () => {
+    const input = sheet([
+      ['Part:', 70, 700],
+      ['AX-17', 70, 686],
+    ])
+    expect((await field(input))?.state).toBe('no')
+  })
+
+  it('keeps both choices when another line has no gap', async () => {
+    const input = sheet([
+      ['Part:', 70, 700],
+      ['AX-17', 140, 700],
+      ['Part: BQ-12', 70, 650],
+    ])
+    expect((await field(input))?.state).toBe('unclear')
   })
 })
