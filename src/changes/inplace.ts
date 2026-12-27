@@ -3,6 +3,7 @@ import { alikeOn, type FigureItem, isIcon, placeOf, tooSmall } from './figures.t
 import type { Matcher } from './matcher.ts'
 import { leastUnlike, type PagePair } from './pages.ts'
 import { meets } from './places.ts'
+import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
 
 /** In a picture that moved by a pixel or two, more of the sharp edges differ. */
@@ -11,6 +12,9 @@ const mostEdges = 0.15
 const mostSeen = 4
 /** Such a difference is no trace of how a program draws a line. */
 const clear = 45
+
+/** Weak places, such as the rings of a JPEG around a line. The pictures themselves say more. */
+const isWeak = (edits: readonly Spot[]) => edits.every(({ strength }) => strength < clear)
 
 const sameBox = (one: FigureItem, two: FigureItem) =>
   one.box.every((v, i) => Math.abs(v - (two.box[i] ?? 0)) < 1)
@@ -49,7 +53,7 @@ export async function prepareFigures(
   for (const item of news) {
     const old = olds.find((other) => sameBox(other, item))
     if (!old || alike.has(item)) continue
-    if (!(await editsOf(pair, item)).length) await matcher.prepare(item, old)
+    if (isWeak(await editsOf(pair, item))) await matcher.prepare(item, old)
   }
 }
 
@@ -61,6 +65,7 @@ export async function inPlace(
   olds: readonly FigureItem[],
   news: readonly FigureItem[],
   pairs: ReadonlyMap<number, PagePair>,
+  matcher: Matcher<FigureItem>,
 ) {
   const figures: FigureChange[] = []
   const taken = new Set<FigureItem>()
@@ -72,6 +77,7 @@ export async function inPlace(
     )
     const edits = old ? await editsOf(pair, item) : []
     if (!old || !edits.length) continue
+    if (isWeak(edits) && matcher.known(old, item)) continue
     taken.add(old).add(item)
     figures.push({
       name: item.name,

@@ -216,7 +216,7 @@ async function compared(
   failed.push(...looks.failed)
   const wording = matched.changes(standing(matched, pairs))
   const rest = await standingFigures(one, two, pairs, lost)
-  const placed = await inPlace(rest.olds, rest.news, pairs)
+  const placed = await inPlace(rest.olds, rest.news, pairs, matcher)
   const partners = partnersOf(placed.olds, placed.news, pages, even)
   // Small views of all pictures on a page come from one drawing of it.
   const sorted = (items: readonly FigureItem[]) => items.toSorted((a, b) => a.page - b.page)

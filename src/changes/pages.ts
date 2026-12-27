@@ -1,14 +1,14 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
-import { around } from './lines.ts'
+import { around, type Token } from './lines.ts'
+import { type Drift, driftOf, type Move, straightened, strongestMoved } from './moves.ts'
 import type { Look, Paper } from './paper.ts'
 import { type Box, meets } from './places.ts'
 import type { Planes } from './planes.ts'
 import type { Failure } from './report.ts'
 import {
   hideWords,
-  type Move,
   type Share,
   type Spot,
   shareOf,
@@ -16,7 +16,6 @@ import {
   softened,
   spots,
   strongest,
-  strongestMoved,
   turned,
   type Unlike,
   unlike,
@@ -94,6 +93,24 @@ const mostDrawings = 4
 
 /** Fewer words at their old place say that the text runs in another way. */
 const leastStill = 0.2
+
+/**
+ * The share of lines that stand on the same place with the same width. Another program can divide a
+ * line into other words, and a number that comes back on a calendar can have another partner.
+ */
+function linesStanding(olds: readonly Token[], news: readonly Token[]) {
+  const linesOf = (tokens: readonly Token[]) => [...new Set(tokens.map(({ line }) => line.box))]
+  const [one, two] = [linesOf(olds), linesOf(news)]
+  const standing = two.filter(([x, y, w, h]) =>
+    one.some(
+      ([u, v, p, q]) =>
+        Math.abs(x - u) < 3 &&
+        Math.abs(w - p) < 3 &&
+        Math.abs(2 * (y - v) + h - q) < Math.min(h, q),
+    ),
+  )
+  return standing.length / Math.max(1, two.length)
+}
 
 /** Draws pages of both files and compares them. Each pair is drawn once. */
 export class Looks {
@@ -176,7 +193,7 @@ export class Looks {
    * `then` can use the drawings of both pages again before the next ones take their place.
    */
   async compareAll(
-    { free, heads }: Matched,
+    { free, heads, tokens }: Matched,
     pages: Origin,
     isPicture: (page: number) => boolean,
     then: (pair: PagePair) => Promise<void>,
@@ -194,7 +211,10 @@ export class Looks {
       const before = this.#one.paper.pages[from - 1]
       if (!before || !(olds.has(from) || news.has(page) || isPicture(page))) continue
       const upright = before.grid[0] < before.grid[1] === grid[0] < grid[1]
-      if (upright && still < leastStill && !isPicture(page)) continue
+      if (upright && still < leastStill && !isPicture(page)) {
+        const on = (all: readonly Token[], page: number) => all.filter((one) => one.page === page)
+        if (linesStanding(on(tokens.old, from), on(tokens.new, page)) < leastStill) continue
+      }
       const pair = await this.compare(from, page)
       if (pair) await then(pair)
     }
@@ -232,7 +252,12 @@ async function lookAt(
   })
   const [best] = views.sort((a, b) => a.sum - b.sum)
   if (!best) return
-  const { turn, view, found } = best
+  const { turn } = best
+  const drift = best.found.blocks.some((v) => v >= leastUnlike)
+    ? driftOf(best.view, planes)
+    : undefined
+  const view = drift ? straightened(best.view, drift) : best.view
+  const found = drift ? unlike(view, planes) : best.found
   const scale = w / two[0]
   const { toNew } = turnedBy(turn, two)
   const otherLetters = before.replaced.join() !== after.replaced.join()
@@ -257,6 +282,7 @@ async function lookAt(
     covered,
     otherLetters,
     rough: before.rough || after.rough,
+    drift,
     part,
   })
   const missing = [
@@ -291,6 +317,8 @@ interface Seen {
   readonly covered: readonly Box[]
   readonly otherLetters: boolean
   readonly rough: boolean
+  /** In pixels of the drawing. */
+  readonly drift: Drift | undefined
   readonly part: Part
 }
 
@@ -310,7 +338,7 @@ function fitted(view: Planes, turn: number, planes: Planes): Planes {
 
 /** Answers questions about two pages. It lives on, so it must not hold the drawings. */
 function pairOf(seen: Seen): PagePair {
-  const { grid, turn, scale, found, quiet, sharp, spots, covered, otherLetters, part } = seen
+  const { grid, turn, scale, found, quiet, sharp, spots, covered, otherLetters, drift, part } = seen
   const [wide, high] = grid
   const { toNew, toOld } = turnedBy(turn, grid)
   const drawn = ([x, y, w, h]: Box, room: number): Box => [
@@ -353,6 +381,8 @@ function pairOf(seen: Seen): PagePair {
         if (left.includes(place)) results[i] = (await drawAgain(place, [place], [moves[i]]))[0] ?? 0
     return results
   }
+  const drifted = ([x, y, w, h]: Box): Move | undefined =>
+    drift && [drift.right((x + w / 2) * scale) / scale, drift.below((y + h / 2) * scale) / scale]
   const known = new Map<string, number>()
   return {
     old: seen.pages[0],
@@ -373,7 +403,7 @@ function pairOf(seen: Seen): PagePair {
       })
       const results = await lookAgain(
         near,
-        fresh.map((box) => moves[boxes.indexOf(box)]),
+        fresh.map((box) => moves[boxes.indexOf(box)] ?? drifted(box)),
       )
       for (const [i, box] of fresh.entries()) known.set(box.join(), results[i] ?? 0)
       return boxes.map((box) => known.get(box.join()) ?? 0)

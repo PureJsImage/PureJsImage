@@ -108,6 +108,11 @@ export class Matcher<T extends Item> {
     }
   }
 
+  /** The answer for two pictures that were compared before. */
+  known(old: T, next: T): Found | undefined {
+    return this.#known.get(next)?.get(old)?.found
+  }
+
   async #compare(old: T, next: T): Promise<Compared> {
     const answers = this.#known.get(next) ?? new Map<T, Compared>()
     this.#known.set(next, answers)

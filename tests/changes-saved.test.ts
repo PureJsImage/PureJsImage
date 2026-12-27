@@ -1,7 +1,9 @@
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { findChanges } from '../src/changes/node.ts'
 import type { DocumentChanges, FolderChanges } from '../src/changes/types.ts'
 import { paper, scene, signed } from './helpers/changes.ts'
+import { objects, streamObject } from './helpers/pdf.ts'
 
 async function documents(old: Buffer, next: Buffer): Promise<DocumentChanges> {
   const changes = await findChanges(old, next)
@@ -96,6 +98,23 @@ describe('a report that another program saved', () => {
     expect(other(both)[0]?.reason).toContain('look different here too')
   })
 
+  it('lays a page that was drawn a little smaller on the old one before it compares them', async () => {
+    // Boxes and lines on the whole page. Those far from the lower left corner moved the most.
+    const marks = Array.from({ length: 60 }, (_, i) => {
+      const [x, y] = [40 + (i % 6) * 95, 40 + Math.floor(i / 6) * 72]
+      return `${x} ${y} ${20 + (i % 4) * 9} 14 re S ${x + 60} ${y + 7} m ${x + 78} ${y + 20} l S`
+    }).join(' ')
+    const page = (size: number, more = '') => {
+      const text = 'BT /F 11 Tf 72 392 Td (The pump ran for a day) Tj ET'
+      const shapes = `q ${size} 0 0 ${size} 0 0 cm 0.6 w ${marks} ${more} ${text} Q`
+      return paper([{ lines: [], shapes }])
+    }
+    expect(other(await documents(page(1), page(0.999)))).toEqual([])
+    const more = other(await documents(page(1), page(0.999, '520 725 m 545 737 l S')))
+    expect(more).toMatchObject([{ verdict: 'edited', name: 'drawing on page 1' }])
+    expect(more[0]?.changes).toHaveLength(1)
+  })
+
   it('compares the other pages when the commands of one make no sense', async () => {
     const page = (text: string, shapes = '') => ({ lines: [[72, 60, text] as const], shapes })
     const old = paper([page('Page one', 'Q Q 72 20 200 2 re f'), page('Page two at 40 W')], 120)
@@ -133,6 +152,64 @@ describe('a report that another program saved', () => {
     expect(other(await documents(old, next))).toMatchObject([
       { verdict: 'edited', old: { page: 1 }, new: { page: 1 } },
     ])
+  })
+
+  it('sees that numbers were set letter by letter below a heading that is new', async () => {
+    const page = (joined: boolean, first = 1234567) => {
+      const rows = Array.from({ length: 12 }, (_, i) => {
+        const [x, y] = [72 + 240 * (i % 2), 150 - 14 * Math.floor(i / 2)]
+        const text = String(first + 811_111 * i)
+        if (joined) return `BT /F 11 Tf 14 Tc ${x} ${y} Td (${text}) Tj 0 Tc ET`
+        return [...text].map((digit, j) => show(x + 20.116 * j, tall - y, digit)).join(' ')
+      })
+      const heading = `BT /F 11 Tf ${joined ? 8 : 0} Tc 72 180 Td (A day of the year in two rows) Tj 0 Tc ET`
+      return paper([{ lines: [], shapes: [heading, ...rows].join('\n') }], tall)
+    }
+    expect((await documents(page(true), page(false))).words).toEqual([])
+    expect((await documents(page(true), page(false, 1234568))).words.length).toBeGreaterThan(0)
+  })
+
+  it('does not call the rings of a strong JPEG an edit of a plot', async () => {
+    const [w, h] = [400, 180]
+    const save = async (strong: boolean, more = '') => {
+      let seed = 3
+      const random = () => {
+        seed = (seed * 16807) % 2147483647
+        return seed / 2147483647
+      }
+      const lines = ['#00f', '#f00'].map((color, k) => {
+        const points = Array.from(
+          { length: 20 },
+          (_, i) => `${20 + (i * 360) / 19},${(40 + k * 64 + 60 * (random() - 0.5)).toFixed(1)}`,
+        )
+        return `<polyline stroke="${color}" points="${points.join(' ')}"/>
+          <rect x="20.5" y="${k * 64 + 6.5}" width="360" height="68" stroke="#000"/>`
+      })
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+        <g fill="none">${lines.join('')}</g>${more}</svg>`
+      const made = sharp(Buffer.from(svg)).flatten({ background: '#fff' })
+      const [data, how] = strong
+        ? [await made.jpeg({ quality: 55 }).toBuffer(), '/Filter/DCTDecode']
+        : [await made.raw().toBuffer(), '']
+      const picture = `/Subtype/Image/Width ${w}/Height ${h}/BitsPerComponent 8/ColorSpace/DeviceRGB${how}`
+      const font = '<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>'
+      return objects([
+        '<</Type/Catalog/Pages 2 0 R>>',
+        '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</XObject<</P 5 0 R>>/Font${font}>>>>`,
+        streamObject(
+          '',
+          `q 360 0 0 162 60 50 cm /P Do Q BT /F 11 Tf 72 20 Td (Figure 5. Depth of the core) Tj ET`,
+        ),
+        streamObject(picture, data.toString('latin1')),
+      ])
+    }
+    const old = await save(false)
+    const same = await documents(old, await save(true))
+    expect(same.figures.map(({ verdict }) => verdict)).not.toContain('edited')
+    const dot = '<circle cx="200" cy="150" r="5"/>'
+    const edited = await documents(old, await save(true, dot))
+    expect(other(edited)).toMatchObject([{ verdict: 'edited' }])
   })
 
   it('says which page has words that nobody can read', async () => {

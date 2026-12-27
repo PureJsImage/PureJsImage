@@ -1,9 +1,10 @@
 import type { Version } from './figures.ts'
 import type { Change } from './judge.ts'
 import { sameSpot, type Word } from './lines.ts'
+import type { Move } from './moves.ts'
 import { type Lost, leastUnlike, type PagePair } from './pages.ts'
 import { type Box, meets } from './places.ts'
-import type { Move, Spot } from './sight.ts'
+import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
 import type { Matched, Origin, Wording } from './wording.ts'
 
