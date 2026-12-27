@@ -2,11 +2,12 @@ import type { Version } from './figures.ts'
 import type { Change } from './judge.ts'
 import { sameSpot, type Word } from './lines.ts'
 import type { Move } from './moves.ts'
+import type { Origin } from './origin.ts'
 import { type Lost, leastUnlike, type PagePair } from './pages.ts'
 import { type Box, meets } from './places.ts'
 import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
-import type { Matched, Origin, Wording } from './wording.ts'
+import type { Matched, Wording } from './wording.ts'
 
 /** A smaller difference where both pages show something is how another program draws a line. */
 export const leastOther = 24

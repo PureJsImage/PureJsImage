@@ -3,6 +3,7 @@ import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
 import { around, type Token } from './lines.ts'
 import { type Drift, driftOf, type Move, straightened, strongestMoved } from './moves.ts'
+import type { Origin } from './origin.ts'
 import type { Look, Paper } from './paper.ts'
 import { type Box, meets } from './places.ts'
 import type { Planes } from './planes.ts'
@@ -20,7 +21,7 @@ import {
   type Unlike,
   unlike,
 } from './sight.ts'
-import type { Matched, Origin } from './wording.ts'
+import type { Matched } from './wording.ts'
 
 /** Pixels of a compared page for one pixel of the page grid: enough for the small print. */
 export const pageDetail = 1.7

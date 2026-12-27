@@ -1,12 +1,13 @@
 import { byCaption, captions, joinHeads, sameCaptions } from './captions.ts'
 import { around, type Line, type Phrase, textOf } from './lines.ts'
 import type { Item, Outcome } from './matcher.ts'
+import type { Origin } from './origin.ts'
 import { type Lost, leastUnlike, type PagePair, pageDetail } from './pages.ts'
 import type { Paper } from './paper.ts'
 import { type Box, meets } from './places.ts'
 import type { Picture } from './read.ts'
 import type { FigureChange, FigurePlace, Verdict } from './types.ts'
-import { type Origin, unknownLetter } from './wording.ts'
+import { unknownLetter } from './wording.ts'
 
 /** A picture on a page. A page without stored words is one picture. */
 export interface FigureItem extends Item {
