@@ -498,7 +498,9 @@ const readVariables = async (
     )
     // The 32 bits of versions 1 and 2 hold all ones for a variable of 4 GiB or more.
     const tooLarge = version < 5 && align4(logicalBytes) > 0xffff_fffc
-    if (declaredSize !== (tooLarge ? 0xffff_ffff : align4(logicalBytes))) {
+    // SciPy leaves out the padding of a single record variable.
+    const unpadded = record && declaredSize === logicalBytes
+    if (!unpadded && declaredSize !== (tooLarge ? 0xffff_ffff : align4(logicalBytes))) {
       throw invalidInput(`NetCDF variable ${name} size and aligned shape disagree`)
     }
     output.push(
@@ -795,48 +797,55 @@ export const readNetCdfVariableSection = async (
     return fixed
   })
   const strides = dimensionStrides(variable)
-  const xStride = strides[xIndex] ?? 0
   const output = new Uint8Array(outputBytes)
   const signal = request.signal === undefined ? {} : { signal: request.signal }
-  if (xStride === 1) {
-    if (request.height > limits.maxReadOperations)
-      throw limitExceeded('NetCDF section exceeds maxReadOperations')
-    indices[yIndex] = request.y
-    indices[xIndex] = request.x
-    const rowBytes = request.width * variable.elementBytes
-    const step =
-      variable.record && yIndex === 0
-        ? file.recordStride
-        : (strides[yIndex] ?? 0) * variable.elementBytes
+  const { elementBytes } = variable
+  const stepOf = (index: number) =>
+    variable.record && index === 0 ? file.recordStride : (strides[index] ?? 0) * elementBytes
+  // Samples that touch each other are read together. That can be a row or a column of the plane.
+  const upright = stepOf(yIndex) === elementBytes && stepOf(xIndex) !== elementBytes
+  const [along, across] = upright ? [yIndex, xIndex] : [xIndex, yIndex]
+  const [length, lines] = upright
+    ? [request.height, request.width]
+    : [request.width, request.height]
+  const touching = stepOf(along) === elementBytes
+  if ((touching ? lines : valueCount) > limits.maxReadOperations)
+    throw limitExceeded('NetCDF section exceeds maxReadOperations')
+  indices[xIndex] = request.x
+  indices[yIndex] = request.y
+  if (touching) {
+    const rowBytes = length * elementBytes
     const rows = rawRows(
       file.source,
       {
         offset: elementOffset(file, variable, indices, strides),
         rowBytes,
-        step,
-        rows: request.height,
+        step: stepOf(across),
+        rows: lines,
         maxBytes: limits.maxBytes,
       },
       signal,
     )
-    for (let row = 0; row < request.height; row += 1) {
+    for (let line = 0; line < lines; line += 1) {
       throwIfAborted(request.signal)
-      output.set(await rows.read(row, 1), row * rowBytes)
+      const bytes = await rows.read(line, 1)
+      if (!upright) output.set(bytes, line * rowBytes)
+      else
+        for (let row = 0; row < length; row += 1)
+          for (let byte = 0; byte < elementBytes; byte += 1)
+            output[(row * lines + line) * elementBytes + byte] =
+              bytes[row * elementBytes + byte] ?? 0
     }
     return output
   }
-  let reads = 0
   for (let row = 0; row < request.height; row += 1) {
     throwIfAborted(request.signal)
     indices[yIndex] = request.y + row
     for (let column = 0; column < request.width; column += 1) {
       indices[xIndex] = request.x + column
-      reads += 1
-      if (reads > limits.maxReadOperations)
-        throw limitExceeded('NetCDF section exceeds maxReadOperations')
       const offset = elementOffset(file, variable, indices, strides)
-      const bytes = await readExactly(file.source, offset, variable.elementBytes, signal)
-      output.set(bytes, (row * request.width + column) * variable.elementBytes)
+      const bytes = await readExactly(file.source, offset, elementBytes, signal)
+      output.set(bytes, (row * request.width + column) * elementBytes)
     }
   }
   return output
