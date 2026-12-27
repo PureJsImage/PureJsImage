@@ -266,7 +266,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     old: new Map([...pages].map(([page, { page: from }]) => [from, page])),
     new: new Map([...pages].map(([page, { page: from }]) => [page, from])),
   })
-  const { parts, sure } = traded(found, partners, a, b, pageOf, mateOf)
+  const { parts, sure, moved: single } = traded(found, partners, a, b, pageOf, mateOf)
   const headGroups = [
     ...runningChanges(before.heads, after.heads).map((change) => [change]),
     ...rowChanges(
@@ -287,7 +287,10 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     tokens: { old: a, new: b },
     partners,
     pages,
-    free: { old: parts.flatMap((part) => part.old), new: parts.flatMap((part) => part.new) },
+    free: {
+      old: [...parts, ...single].flatMap((part) => part.old),
+      new: [...parts, ...single].flatMap((part) => part.new),
+    },
     sure,
     heads,
     changes(standing) {
@@ -348,10 +351,13 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         if (!first) return []
         return [more.length ? { ...first, times: more.length + 1 } : first]
       })
+      const away = single.filter(
+        (move) => ![move.old, move.new].some((token) => standing.has(token) || inCells.has(token)),
+      )
       const left = withoutMoves([...outer, ...changes, ...cells], a, b, { origin, back })
       return {
         changes: grouped(left.changes, ofCells),
-        moved: movedParts(toOld).length + left.moved,
+        moved: Math.max(movedParts(toOld).length + left.moved, away.length),
         unread: [...unread.new].sort((one, two) => one - two),
         unreadOld: [...unread.old].sort((one, two) => one - two),
         told,

@@ -18,6 +18,38 @@ async function compare(old: readonly Sheet[], next: readonly Sheet[]): Promise<D
 const said = ({ words }: DocumentChanges) =>
   words.map(({ kind, old, new: next, near }) => [kind, old?.text, next?.text, near])
 
+/** Words of a map: left, distance from the top and text. */
+const names: readonly Text[] = [
+  [60, 46, '47'],
+  [150, 41, 'Beach'],
+  [240, 45, '49'],
+  [60, 58, 'Antonio'],
+  [150, 61, 'Total'],
+  [240, 59, 'Lake'],
+  [330, 58, '80'],
+  [420, 62, 'Total'],
+  [60, 73, 'Antonio'],
+  [150, 72, 'Total'],
+  [240, 76, 'Woodruff'],
+  [150, 84, '19'],
+  [240, 86, 'Lake'],
+  [330, 87, '49'],
+  [420, 88, 'Lake'],
+  [60, 104, 'East'],
+  [240, 101, '49'],
+  [420, 96, '85'],
+  [60, 113, '47'],
+  [150, 115, 'Woodruff'],
+  [420, 115, 'Total'],
+  [60, 131, '49'],
+  [330, 127, '19'],
+  [420, 132, '85'],
+  [60, 140, 'Total'],
+  [150, 139, 'Total'],
+  [240, 145, '19'],
+  [330, 145, 'Beach'],
+  [420, 145, 'Lake'],
+]
 const columns = [72, 220, 330, 440]
 const table = (rows: readonly (readonly string[])[], top = 80): Text[] =>
   rows.flatMap((row, i) =>
@@ -212,5 +244,32 @@ describe('lines at the top of pages', () => {
     const slip = { lines: [[72, 15, 'Retest required'] as const] }
     const { notes } = await compare([slip, slip, slip], [slip, slip])
     expect(notes).toEqual(['The new file has 2 pages, and the old one has 3.'])
+  })
+})
+
+describe('words of a map', () => {
+  it('tells two names of a map that traded their places', async () => {
+    const [one, two] = [5, 15]
+    const swapped = names.map(([x, y, text], i): Text => {
+      const other = i === one ? names[two] : i === two ? names[one] : undefined
+      return [x, y, other?.[2] ?? text]
+    })
+    const found = said(await compare([{ lines: names }], [{ lines: swapped }]))
+    for (const name of ['East', 'Lake']) expect(found.flat().join(' ')).toContain(name)
+    expect(found.map(([kind]) => kind)).not.toContain('cell')
+  })
+
+  it('says nothing about a map whose words have lower boxes in another file', async () => {
+    // A program that saves a page again can cut each word at the height of its letters.
+    const drawn = (cut: boolean): Sheet => ({
+      lines: [],
+      shapes: names
+        .map(([x, y, text]) => {
+          const clip = cut ? `${x - 1} ${299.6 - y} 60 8.6 re W n` : ''
+          return `q ${clip} BT /F 11 Tf ${x} ${300 - y} Td (${text}) Tj ET Q`
+        })
+        .join('\n'),
+    })
+    expect((await compare([drawn(false)], [drawn(true)])).summary).toBe('Words: no change')
   })
 })

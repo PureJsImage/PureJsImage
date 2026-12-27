@@ -69,7 +69,8 @@ function regrouped(
         left.delete(other)
         group.push(other)
       }
-    if (group.some((word) => taken(word, group))) continue
+    // Cells of a table do not overlap. The parts of a formula do, and its letters come back.
+    if (group.length < 5 && group.some((word) => taken(word, group))) continue
     const [one, two] = [olds, news].map((all) => group.filter((word) => all.includes(word)))
     if (!one?.length || !two?.length || sorted(one) !== sorted(two)) continue
     // Two digits that changed places are a change. The place of a letter in a long word is a guess.

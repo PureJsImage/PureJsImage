@@ -1,5 +1,6 @@
 import type { Mate } from './grid.ts'
 import type { Token } from './lines.ts'
+import { type Move, moves } from './trades.ts'
 
 interface Part {
   readonly old: readonly Token[]
@@ -10,8 +11,14 @@ interface Part {
 /** Two words this near stand on the same place, in pixels. */
 const near = 6
 const cell = 8
-/** So much of a page stands where it stood when no row or line of it moved. */
+/** Near a word, so many pixels and such a share of the words tell that no row or line moved. */
+const reach = 48
 const leastCalm = 0.85
+const leastAround = 3
+
+/** True without a word right before or after it, as in a line of text. */
+const isApart = ({ line: { words }, at, box: [x, , w, h] }: Token) =>
+  words.every(({ box }, i) => i === at || Math.max(x - box[0] - box[2], box[0] - x - w) > h / 2)
 
 /** Finds the word with the same text that stands on a place of a page. */
 function placesOf(tokens: readonly Token[], pageOf: (token: Token) => number) {
@@ -35,33 +42,48 @@ const stands = ({ box: [x, y, w, h] }: Token, { box: [u, v, t, k] }: Token) =>
   Math.abs(x - u) < Math.max(2, Math.min(near, w / 2, t / 2)) && Math.abs(y + h - v - k) < near
 
 /**
- * Tells whether nearly all words of a page or the other words of a row stand where they stood in the other file, above all its name
- * at the left. Text that moved down can have an equal word on any place.
+ * Tells how the words around a word stand. `calm`: nearly all of them, or the other words of its row
+ * and above all its name, are where they were in the other file. Text that moved down can have an
+ * equal word on any place. `still`: not one line around the word moved.
  */
-function standingRows(tokens: readonly Token[], stood: (token: Token) => boolean) {
+function rowsAround(tokens: readonly Token[], stood: (token: Token) => boolean) {
   const middle = ({ box }: Token) => box[1] + box[3] / 2
   const bands = Map.groupBy(tokens, (token) => `${token.page} ${Math.round(middle(token) / cell)}`)
-  const rows = new Map<string, { readonly first: readonly Token[]; still: number; all: number }>()
-  const pages = new Map(
-    [...Map.groupBy(tokens, ({ page }) => page)].map(([page, on]) => [
-      page,
-      on.filter(stood).length / on.length,
-    ]),
-  )
-  return (token: Token) => {
-    if ((pages.get(token.page) ?? 0) > leastCalm) return true
+  const rows = new Map<string, ReturnType<typeof countRow>>()
+  const countRow = (page: number, band: number) => {
+    const on = [-1, 0, 1].flatMap((by) => bands.get(`${page} ${band + by}`) ?? [])
+    let [around, stand] = [0, 0]
+    for (let by = -reach / cell; by <= reach / cell; by++)
+      for (const other of bands.get(`${page} ${band + by}`) ?? []) {
+        around++
+        if (stood(other)) stand++
+      }
+    const first = on.toSorted((a, b) => a.box[0] - b.box[0]).slice(0, 2)
+    return { first, still: on.filter(stood).length, all: on.length, around, stand }
+  }
+  const rowOf = (token: Token) => {
     const band = Math.round(middle(token) / cell)
     const key = `${token.page} ${band}`
-    let row = rows.get(key)
-    if (!row) {
-      const on = [-1, 0, 1].flatMap((by) => bands.get(`${token.page} ${band + by}`) ?? [])
-      const first = on.toSorted((a, b) => a.box[0] - b.box[0]).slice(0, 2)
-      row = { first, still: on.filter(stood).length, all: on.length }
-      rows.set(key, row)
-    }
-    const name = row.first.find((other) => other !== token)
-    const still = row.still - (stood(token) ? 1 : 0)
-    return !!name && stood(name) && still >= (row.all - 1) / 3
+    const row = rows.get(key) ?? countRow(token.page, band)
+    rows.set(key, row)
+    return row
+  }
+  return {
+    calm(token: Token) {
+      const row = rowOf(token)
+      const own = stood(token) ? 1 : 0
+      if (row.around > leastAround && row.stand - own > leastCalm * (row.around - 1)) return true
+      const name = row.first.find((other) => other !== token)
+      const still = row.still - own
+      return !!name && stood(name) && still >= (row.all - 1) / 3
+    },
+    still(token: Token) {
+      const { still, all, around, stand } = rowOf(token)
+      // The word itself, and the one that took its place.
+      return (
+        stand >= Math.min(3, around - 2) && stand > leastCalm * (around - 2) && still >= all - 2
+      )
+    },
   }
 }
 
@@ -80,6 +102,7 @@ export function traded(
 ): {
   readonly parts: Part[]
   readonly sure: ReadonlySet<Token>
+  readonly moved: readonly Move[]
 } {
   const inParts = {
     old: new Set(parts.flatMap((part) => part.old)),
@@ -92,7 +115,7 @@ export function traded(
     old: (token: Token) => !!place.old(token, pageOf.old(token)),
     new: (token: Token) => !!place.new(token, pageOf.new(token)),
   }
-  const calm = { old: standingRows(a, stood.old), new: standingRows(b, stood.new) }
+  const rows = { old: rowsAround(a, stood.old), new: rowsAround(b, stood.new) }
   const cells = new Map<string, { old: Token[]; new: Token[] }>()
   const sure = new Set<Token>()
   const leave = (token: Token, side: 'old' | 'new') => {
@@ -109,7 +132,7 @@ export function traded(
       // A row whose name has a partner went to another page.
       const label = mate.label?.some((word) => partners.has(word))
       // Programs set spaces in other ways, so one of them can seem to have other cells.
-      const same = stood[side](token) && calm[side](token)
+      const same = stood[side](token) && rows[side].calm(token)
       if (mate.changed && !label && !same) {
         const key = `${pageOf[side](token)}\n${mate.changed}`
         const cell = cells.get(key) ?? { old: [], new: [] }
@@ -125,7 +148,7 @@ export function traded(
         leave(partner, other)
       } else if (!partner) {
         free[side].add(token)
-        if (mate.token || calm[side](token)) queue[side].push(token)
+        if (mate.token || rows[side].calm(token)) queue[side].push(token)
       }
     }
   for (const [own, other] of [
@@ -138,7 +161,7 @@ export function traded(
       const there = mate ?? place[own](token, pageOf[own](token))
       if (!there || sure.has(there)) continue
       const loser = partners.get(there)
-      if (loser && !mate && (stands(loser, there) || !calm[own](loser))) continue
+      if (loser && !mate && (stands(loser, there) || !rows[own].calm(loser))) continue
       if (loser && mateOf(there, other).token === loser) continue
       partners.set(token, there).set(there, token)
       free[own].delete(token)
@@ -146,6 +169,25 @@ export function traded(
       if (!loser) continue
       partners.delete(loser)
       leave(loser, own)
+    }
+  // Two equal words that both stand still belong together.
+  for (const token of a) {
+    const [partner, there] = [partners.get(token), place.old(token, pageOf.old(token))]
+    const other = there && partners.get(there)
+    if (!partner || !other || partner === there || !rows.old.calm(token)) continue
+    if (mateOf(token, 'old').token === partner || mateOf(there, 'new').token === other) continue
+    partners.set(token, there).set(there, token).set(other, partner).set(partner, other)
+  }
+  const alone = (side: 'old' | 'new') => (token: Token) =>
+    !stood[side](token) && rows[side].still(token) && isApart(token)
+  const { pairs, single } = moves(a, partners, pageOf, { old: alone('old'), new: alone('new') })
+  for (const pair of pairs)
+    for (const token of [pair.old, pair.new]) {
+      free.old.delete(token)
+      free.new.delete(token)
+      const partner = partners.get(token)
+      if (partner) partners.delete(partner)
+      partners.delete(token)
     }
   const rest = (tokens: readonly Token[], side: 'old' | 'new') =>
     tokens.filter((token) => free[side].has(token) && !sure.has(token))
@@ -178,11 +220,17 @@ export function traded(
         ...cell,
         pages: { old: cell.old[0]?.page, new: cell.new[0]?.page },
       })),
+      ...pairs.map((pair) => ({
+        old: [pair.old],
+        new: [pair.new],
+        pages: { old: pair.old.page, new: pair.new.page },
+      })),
       ...more('old'),
       ...more('new'),
     ]
       .filter((part) => part.old.length || part.new.length)
       .sort((one, two) => orderOf(one) - orderOf(two)),
     sure,
+    moved: single,
   }
 }
