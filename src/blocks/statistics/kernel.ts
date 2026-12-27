@@ -46,7 +46,7 @@ export function summarize(reading: Reading): Scan<Summary> {
   let maximum = Number.NEGATIVE_INFINITY
   let atMaximum = 0
   const origin = new Reference()
-  let unshifted: SampleSum | undefined
+  const exact = new SampleSum()
   let sum = 0
   let squares = 0
   let scale = 1
@@ -73,20 +73,10 @@ export function summarize(reading: Reading): Scan<Summary> {
       let high = maximum
       let hits = atMaximum
       let n = present
-      // A float32 has 24 significant bits. With 4096 samples, a range of 16 binary
-      // orders of magnitude still fits within 53 bits.
-      const singlePrecision = data instanceof Float32Array
-      if (
-        singlePrecision ||
-        data instanceof Float64Array ||
-        data instanceof Int32Array ||
-        data instanceof Uint32Array
-      )
-        unshifted ??= new SampleSum()
-      const length = samples.length
-      const group = singlePrecision ? 4096 : length
-      for (let start = 0; start < length; start += group) {
-        const end = Math.min(length, start + group)
+      // The sum of 4096 whole numbers fits in 53 bits. A float32 has 24 bits, so the same is true
+      // for samples within 16 binary orders of magnitude.
+      for (let start = 0; start < samples.length; start += 4096) {
+        const end = Math.min(samples.length, start + 4096)
         let raw = 0
         let smallest = Infinity
         for (let i = start; i < end; i++) {
@@ -105,19 +95,15 @@ export function summarize(reading: Reading): Scan<Summary> {
           }
         }
 
-        if (!unshifted) continue
-        const bound = Math.max(-low, high) * (end - start)
-        if (
-          singlePrecision
-            ? bound <= smallest * 2 ** 28
-            : !(data instanceof Float64Array) && bound <= Number.MAX_SAFE_INTEGER
-        )
-          unshifted.add(raw)
-        else
+        if (integer) continue
+        const wide =
+          data instanceof Float32Array && Math.max(-low, high) * (end - start) > smallest * 2 ** 28
+        if (wide || data instanceof Float64Array)
           for (let i = start; i < end; i++) {
             const value = samples[i] ?? 0
-            if (Number.isFinite(value)) unshifted.add(value)
+            if (Number.isFinite(value)) exact.add(value)
           }
+        else exact.add(raw)
       }
       if (n === present) return
       minimum = low
@@ -157,7 +143,9 @@ export function summarize(reading: Reading): Scan<Summary> {
           : maximum
         : Number.NaN,
       mean: present
-        ? (unshifted?.mean(present) ?? meanOf(origin.value ?? 0, sum, present))
+        ? typeof origin.value === 'bigint'
+          ? meanOf(origin.value, sum, present)
+          : exact.mean(present)
         : Number.NaN,
       populationStandardDeviation:
         present && Number.isFinite(sum)

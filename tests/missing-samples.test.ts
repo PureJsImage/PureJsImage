@@ -66,12 +66,13 @@ describe('more markers and a range of valid numbers', () => {
     expect(Array.from(data, Number)).toEqual(Array.from(right.data, Number))
     expect(report).toContain('Numbers in the file outside -500 to 700 count as missing.')
     const known = Array.from(right.data, Number).filter((value) => !Number.isNaN(value))
-    const table = await openImage(file).statistics().table()
-    expect(table.row(0)).toMatchObject({
-      finiteCount: known.length,
-      min: Math.min(...known),
-      max: Math.max(...known),
-    })
+    // Statistics apply the scale in float64. The pixels above are float32.
+    const { finiteCount, min = 0, max = 0 } = (await openImage(file).statistics().table()).row(0)
+    expect([finiteCount, Math.fround(min), Math.fround(max)]).toEqual([
+      known.length,
+      Math.min(...known),
+      Math.max(...known),
+    ])
   })
 
   it('writes the marker of the file for a stored number outside the range', async () => {
