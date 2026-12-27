@@ -136,20 +136,50 @@ const covers = (word: { page: number; box: Box }, page: number, [x, y, w, h]: Bo
   Math.min(x + w, word.box[0] + word.box[2]) > Math.max(x, word.box[0]) &&
   Math.min(y + h, word.box[1] + word.box[3]) + 10 > Math.max(y, word.box[1])
 
+/** True for two words of lines that stand equally high, whatever font they have. */
+const level = ({ box: [, y, , h] }: Token, { box: [, v, , k] }: Token) =>
+  Math.abs(y + h - v - k) < Math.max(10, 0.6 * h, 0.6 * k)
+
+/**
+ * Words without a partner whose line stands higher or lower in the other file, as most of its other
+ * words tell. An equal word on the old place belongs to another sentence.
+ */
+function leftBehind(
+  own: readonly Token[],
+  other: readonly Token[],
+  partner: Int32Array,
+  samePage: (one: Token, two: Token) => boolean,
+) {
+  const found: Token[] = []
+  for (const [at, token] of own.entries()) {
+    if (partner[at] !== -1) continue
+    let left = 0
+    for (const step of [-1, 1])
+      for (let i = at + step; own[i]?.line === token.line; i += step) {
+        const [word, twin] = [own[i], other[partner[i] ?? -1]]
+        if (word && twin && !isUnread(word))
+          left += samePage(word, twin) && level(word, twin) ? -1 : 1
+      }
+    if (left > 0) found.push(token)
+  }
+  return found
+}
+
 /** Words that stand in the same place on the page as before, whatever order the file has them in. */
 function unmoved(
   a: readonly Token[],
   b: readonly Token[],
   { toNew, toOld }: { readonly toNew: Int32Array; readonly toOld: Int32Array },
   origin: Origin,
+  left: ReadonlySet<Token>,
 ) {
   const free = Map.groupBy(
-    [...a.keys()].filter((i) => toNew[i] === -1),
+    [...a.entries()].flatMap(([i, token]) => (toNew[i] !== -1 || left.has(token) ? [] : [i])),
     (i) => `${a[i]?.page} ${a[i]?.text}`,
   )
   const [old, next] = [new Map<number, number>(), new Map<number, number>()]
   for (const [j, token] of b.entries()) {
-    if (toOld[j] !== -1) continue
+    if (toOld[j] !== -1 || left.has(token)) continue
     const list = free.get(`${origin.get(token.page)?.page ?? token.page} ${token.text}`)
     const at = list?.findIndex((i) => {
       const box = a[i]?.box ?? [0, 0]
@@ -177,6 +207,8 @@ export interface Matched {
   readonly sure: ReadonlySet<Token>
   /** True where the words around a word stand on their old places. */
   readonly calm: Both<(token: Token) => boolean>
+  /** Words without a partner in a line that stands on another place in the other file. */
+  readonly left: ReadonlySet<Token>
   /** Titles at the side of a page, which stand above the text in the other file. */
   readonly sideways: ReadonlySet<Token>
   /** Changes of the lines that come back on the pages. */
@@ -211,6 +243,7 @@ export function matchWords(
     free: { old: free.new, new: free.old },
     sure,
     calm: { old: calm.new, new: calm.old },
+    left: matched.left,
     sideways: matched.sideways,
     heads: [...seen.keys()],
     pages: new Map([...pages].map(([page, own]) => [own.page, { ...own, page }])),
@@ -251,7 +284,15 @@ function joinedTexts(
   joinLines(toNew, toOld, a, b)
   const votes = votesOf(a, b, toOld, more)
   const origin = originOf(votes, 'new')
-  const still = unmoved(a, b, joins, origin)
+  const pageOf = {
+    old: (token: Token) => token.page,
+    new: (token: Token) => origin.get(token.page)?.page ?? token.page,
+  }
+  const left = new Set([
+    ...leftBehind(a, b, toNew, (one, two) => one.page === pageOf.new(two)),
+    ...leftBehind(b, a, toOld, (one, two) => pageOf.new(one) === two.page),
+  ])
+  const still = unmoved(a, b, joins, origin, left)
   const hunks = merged(
     hunksOf(toNew, toOld).flatMap((hunk) => parted(trimmed(slid(hunk, a, b), a, b), a, b)),
     b,
@@ -263,10 +304,6 @@ function joinedTexts(
     new: b.slice(k, l).filter((_, n) => !inside('old', still.next.get(k + n))),
     pages: { old: (a[i] ?? a[i - 1])?.page, new: (b[k] ?? b[k - 1])?.page },
   }))
-  const pageOf = {
-    old: (token: Token) => token.page,
-    new: (token: Token) => origin.get(token.page)?.page ?? token.page,
-  }
   /** Words with letters that no font names, which can stand for any other word of the place. */
   const lost = {
     old: a.filter(isUnread).map((token) => ({ page: pageOf.old(token), box: token.box })),
@@ -314,6 +351,7 @@ function joinedTexts(
     },
     sure,
     calm,
+    left,
     sideways: new Set([
       ...sideTitles(a, after.rows, (page) => back.get(page)?.page),
       ...sideTitles(b, before.rows, (page) => origin.get(page)?.page),
@@ -380,10 +418,10 @@ function joinedTexts(
       const away = single.filter(
         (move) => ![move.old, move.new].some((token) => standing.has(token) || inCells.has(token)),
       )
-      const left = withoutMoves([...outer, ...changes, ...cells], a, b, { origin, back })
+      const rest = withoutMoves([...outer, ...changes, ...cells], a, b, { origin, back })
       return {
-        changes: grouped(left.changes, ofCells),
-        moved: Math.max(movedParts(toOld).length + left.moved, away.length),
+        changes: grouped(rest.changes, ofCells),
+        moved: Math.max(movedParts(toOld).length + rest.moved, away.length),
         unread: [...unread.new].sort((one, two) => one - two),
         unreadOld: [...unread.old].sort((one, two) => one - two),
         told,

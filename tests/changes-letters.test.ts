@@ -86,6 +86,25 @@ describe('signs and spaces inside of words', () => {
     expect([changes.words, changes.moved]).toEqual([[], 1])
   })
 
+  it('tells a changed value when a new sentence has the old one on its place', async () => {
+    const lay = (texts: readonly string[]): Lines => texts.map((text, i) => [72, 60 + 16 * i, text])
+    const first = 'The first line of the report.'
+    const [more, last] = [
+      'A second try gave 45 after the parts were cleaned.',
+      'units in the test.',
+    ]
+    const old = lay([first, `The pump showed 45 ${last}`])
+    const next = lay([first, more, `The pump showed 46 ${last}`])
+    expect(await words(old, next)).toEqual([
+      ['new', undefined, more],
+      ['value', '45', '46'],
+    ])
+    expect(await words(next, old)).toEqual([
+      ['gone', more, undefined],
+      ['value', '46', '45'],
+    ])
+  })
+
   it('says nothing about more dots in a table of contents', async () => {
     const dots = '.'.repeat(60)
     const old: Lines = [
