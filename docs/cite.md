@@ -9,10 +9,10 @@ npx purejsimage cite report-cite-0.38-t400.json report.pdf
 
 1. The first command looks for the value in the words of the PDF. It prints the page, the name of the
    row and the headings of the column. It writes a small picture of them and a JSON file, the citation.
-2. Look at the picture before you use the value. The same number can stand for something else.
+2. Look at the picture. The same number can stand for something else.
 3. The second command opens the citation again and says whether the file still shows the same there.
 
-This needs version 0.31.0 or newer. It is a separate import, `purejsimage/cite`.
+Since version 0.31.0 this is a separate import, `purejsimage/cite`.
 
 ## In code
 
@@ -53,22 +53,40 @@ the command on the files of another shell.
 | `unclear` | Several places fit, or something is in doubt | Set `near` to words that `reason` names, or set `page` |
 | `no` | The words are not there | Read `reason` and `pagesWithoutWords` |
 
-- `find` also matches other ways to write a number, such as `1,234` for `1234`, and says so in `notes`.
-  It never takes a part of a longer number.
+- `find` also matches other ways to write a number, such as `1,234` for `1234`, and says so in `notes`,
+  and never a part of a longer number.
 - A number that can mean something else is `unclear`: `23.4` where the file says `-23.4`, `(23.4)`,
   `23.4 × 10³` or `23.4-25`, and `5 m` where it says `5 m/s`.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
   another row or column of the same table makes the answer `unclear`, also when the title has that word.
-- `citations` has up to 8 places. The first one is in the picture.
+- `citations` has up to 8 places, and `reason` their count. The first one is in the picture.
 - `pagesWithoutWords` lists pages that are only a picture. Text recognition is not included. Draw such
   a page with [`view`](view.md) and cite a part of it with `region`.
-- `pagesNotRead` lists pages whose words could not be read, for example because of a limit. The value can
-  stand there, so the answer is `unclear` and not `no`. `reason` names the cause.
+- `pagesNotRead` lists pages whose words could not be read, for example because of a limit. Then
+  the answer is `unclear` and not `no`.
+
+## Ask by names
+
+When you do not know the value, name its row and its column. This needs a version after 0.31.0.
+
+```sh
+npx purejsimage cite report.pdf --row 30 --heading 'Bits per pixel'
+```
+
+In code: `cite('report.pdf', { row: '30', heading: 'Bits per pixel' })`. A list also works, such as a wide heading
+and the one below it.
+
+- Words can have another order, and a unit can be missing. For a shorter name, such as `Max. power`, `notes`
+  gives the full one.
+- One name is enough when the table has no other.
+- Two cells that fit are `unclear`. Add `near` or `page`.
+- `no` says which name is there, and lists the others.
+- An empty cell, a dash, a crossed-out value and a cell over several rows are named as such.
 
 ## The row and the headings are experimental
 
-`cite` reads them from the layout of the page, and this can go wrong. Look at the picture before you use a
-row or a heading. The place of the value itself does not depend on it.
+`cite` reads them from the layout of the page, and this can go wrong. So look at the picture. With `find`, the
+place of the value does not depend on it.
 
 | Values in tables that were new to it | Values | Right | Right, with extra words | With a note | Wrong without a note |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -76,11 +94,10 @@ row or a heading. The place of the value itself does not depend on it.
 | New tables of these designs, after fixes | 720 | 707 | 0 | 8 | 5 |
 | Public reports, posters and maps, first try | 59 | 7 | 8 | 37 | 7 |
 
-These counts are from 0.31.0. Posters and maps are hard.
+These counts are from 0.31.0.
 
-- A row with a name and a code gives both. Contents entries keep their number. Lists have no heading.
+- A row with a name and a code gives both. Lists have no heading.
 - A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives the reasons.
-- For a number with more than eight places, `reason` gives the count. Choose one with `near`.
 
 ## The size of the picture
 
@@ -97,7 +114,6 @@ of the picture to the page, and `fromFile` back.
 `region` works for everything that opens, not only for PDF pages. It counts in pixels of the upright picture.
 
 ```js
-import { findCopies } from 'purejsimage'
 import { cite } from 'purejsimage/cite'
 
 const photo = await cite('photo.jpg', { region: { x: 200, y: 150, width: 240, height: 180 } })
@@ -106,20 +122,12 @@ console.log(photo.found, photo.citations[0].size) // yes { width: 696, height: 4
 // A plane of measured values keeps the range that became black and white.
 const plane = await cite('hela-z.gsf', { region: { x: 20, y: 20, width: 60, height: 40 } })
 console.log(plane.citations[0].range.length) // 2
-
-// The place of a match. `picture` is the address of the page or figure.
-const { places } = await findCopies('papers', { of: 'crop.png' })
-const [{ picture, box }] = places
-const match = await cite(picture, { region: box, name: 'paper.pdf' })
-console.log(match.citations[0].file.name) // paper.pdf
 ```
 
-Choose a page, a plane or a channel in the same way as for [other functions](view.md):
-`{ page: 5, region }` or `{ dataset: 2, at: { z: 7 }, region }`.
+Choose a page, a plane or a channel as in [`view`](view.md): `{ page: 5, region }` or
+`{ dataset: 2, at: { z: 7 }, region }`. For a place from `findCopies`, pass its `picture`, and its `box` as `region`.
 For a PDF page, the boxes of `purejsimage text report.pdf --page 2 --json` fit as they are. In code, call
 [`paper.text`](pdf-pages.md#in-code) with the `width` of `citation.size`.
-
-In a shell: `npx purejsimage cite photo.jpg --region 200,150,240,180`.
 
 ## Cite a number
 
@@ -165,7 +173,6 @@ npx purejsimage cite raman.wdf --measure raman.json --point 2,1
 | A [program](blocks.md) or a chain of `openImage` | `column` of the row with the label `object`. Without them, the number of rows |
 
 - A photo has several numbers for each pixel. Choose one with `component`.
-- When the file has no number there, `found` is `no`.
 - A statistic keeps the SHA-256 of its samples, row by row and little endian, for parts of up to 4 million pixels.
 - **Words of a PDF** get `value` too, when their number is certain. `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`
   and `±1.2` have no `value`, and a note says why. The unit must stand beside the number or in its heading.
