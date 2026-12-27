@@ -93,13 +93,16 @@ const mostDrawings = 4
 
 /** Fewer words at their old place say that the text runs in another way. */
 const leastStill = 0.2
+/** More lines of a page say nothing new about how it is set. */
+const mostLines = 1000
 
 /**
  * The share of lines that stand on the same place with the same width. Another program can divide a
  * line into other words, and a number that comes back on a calendar can have another partner.
  */
 function linesStanding(olds: readonly Token[], news: readonly Token[]) {
-  const linesOf = (tokens: readonly Token[]) => [...new Set(tokens.map(({ line }) => line.box))]
+  const linesOf = (tokens: readonly Token[]) =>
+    [...new Set(tokens.map(({ line }) => line.box))].slice(0, mostLines)
   const [one, two] = [linesOf(olds), linesOf(news)]
   const standing = two.filter(([x, y, w, h]) =>
     one.some(
