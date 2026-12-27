@@ -22,6 +22,8 @@ const shared = {
   'max-tokens': string,
   'max-edge': string,
   fonts: string,
+  words: string,
+  'hidden-words': string,
   limits: string,
   output: string,
   overwrite: { type: 'boolean' },
@@ -106,14 +108,16 @@ async function pictureOptions<File>(
     ...(tokens === undefined ? {} : { maxTokens: indexArgument(tokens, '--max-tokens') }),
     ...(values.output === undefined ? {} : { format: pictureFormat(values.output) }),
     ...(await host.fonts(values.fonts)),
+    ...(await host.words(values.words, values['hidden-words'])),
   }
 }
 
 /** The library names its options. Show them as flags, but leave words of the file alone. */
-const asFlags = (message: string) =>
+const asFlags = (message: string, scanHint: string) =>
   message
+    .replace(/, or set "words" to read it\./gu, `. ${scanHint}`)
     .replace(
-      /\b([Ss]et|and|to|or|out) "(find|near|page|region|dataset|limits|point|measure|object|column)"(?= to |[ ,.])/gu,
+      /\b([Ss]et|and|to|or|out) "(find|near|page|region|dataset|limits|words|point|measure|object|column)"(?= to |[ ,.])/gu,
       '$1 --$2',
     )
     .replaceAll('with "near" or "page"', 'with --near or --page')
@@ -134,7 +138,7 @@ function shortly(value: CitedValue) {
 }
 
 /** What a reader needs of a citation. The hashes are in its file. */
-function placeOf({ picture, regions, value, notes }: Citation) {
+function placeOf({ picture, regions, value, notes }: Citation, scanHint: string) {
   const textOf = (role: string) =>
     regions.flatMap((part) => (part.role === role && part.text ? [part.text] : []))
   const [place] = regions
@@ -156,7 +160,7 @@ function placeOf({ picture, regions, value, notes }: Citation) {
     ...(place
       ? { region: { x: place.x, y: place.y, width: place.width, height: place.height } }
       : {}),
-    ...(notes.length ? { notes: notes.map(asFlags) } : {}),
+    ...(notes.length ? { notes: notes.map((note) => asFlags(note, scanHint)) } : {}),
   }
 }
 
@@ -182,7 +186,7 @@ export async function citeWithFlags<File>(
     const message = Object.entries(flags).reduce(
       (text, [name, flag]) => text.replaceAll(`"${name}"`, `--${flag}`),
       error.message.replace(
-        /"(find|near|for|channel|component|frame|stored|point|measure|object|column)"/gu,
+        /"(find|near|for|words|channel|component|frame|stored|point|measure|object|column)"/gu,
         '--$1',
       ),
     )
@@ -245,7 +249,7 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
   const result = {
     schemaVersion: 1,
     found,
-    reason: asFlags(reason),
+    reason: asFlags(reason, host.scanHint),
     ...(pagesWithoutWords.length ? { pagesWithoutWords } : {}),
     ...(pagesNotRead.length ? { pagesNotRead } : {}),
   }
@@ -261,11 +265,15 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
   await writePicture(host, saved, new TextEncoder().encode(json), overwrite, signal)
   return {
     ...result,
-    places: kept.map(placeOf),
+    places: kept.map((one) => placeOf(one, host.scanHint)),
     ...facts(output, picture),
     overviewTokens,
     citation: saved,
-    check: `${host.program} cite ${quoted(saved)} ${quoted(first)}`,
+    check: [
+      `${host.program} cite ${quoted(saved)} ${quoted(first)}`,
+      ...(values.words === undefined ? [] : [`--words ${quoted(values.words)}`]),
+      ...(values['hidden-words'] === undefined ? [] : ['--hidden-words replace']),
+    ].join(' '),
   }
 }
 
@@ -366,18 +374,18 @@ async function check<File>(
       (error: unknown) => {
         if (signal.aborted || !(error instanceof ImageError)) throw error
         failed ??= error
-        results.push({ same: 'unclear', reason: asFlags(error.message) })
+        results.push({ same: 'unclear', reason: asFlags(error.message, host.scanHint) })
       },
     )
     if (!answer) continue
     const { same, reason, checks, value, regions, picture, overviewTokens, notes } = answer
     results.push({
       same,
-      reason,
+      reason: asFlags(reason, host.scanHint),
       checks,
       ...(value ? { value: shortly(value) } : {}),
       parts: regions.map(({ role, text }) => ({ role, ...(text ? { text } : {}) })),
-      ...(notes.length ? { notes: notes.map(asFlags) } : {}),
+      ...(notes.length ? { notes: notes.map((note) => asFlags(note, host.scanHint)) } : {}),
     })
     if (values.output !== undefined && picture) {
       await writePicture(host, values.output, picture.bytes, values.overwrite === true, signal)

@@ -36,16 +36,23 @@ export function pagesOf(pages: readonly number[]) {
 }
 
 /** Pages whose words cannot answer. */
-function gaps({ pagesWithoutWords, pagesWithUnknown, pagesNotRead, whyNotRead }: Places) {
+function gaps(places: Places) {
+  const { pagesWithoutWords, pagesWithUnknown, pagesNotRead, whyNotRead } = places
+  const { pagesFromPicture, readBy } = places
   const without = pagesWithoutWords.length
   const unknown = pagesWithUnknown.length
   return [
     ...(whyNotRead === undefined
       ? []
       : [`The words of ${pagesOf(pagesNotRead)} could not be read. ${whyNotRead}`]),
+    ...(readBy
+      ? [
+          `${readBy} read the words of ${pagesOf(pagesFromPicture)} from the picture, and it can miss or misread some. Look at the picture.`,
+        ]
+      : []),
     ...(without
       ? [
-          `${upper(pagesOf(pagesWithoutWords))} ${without > 1 ? 'have' : 'has'} no stored words, so look at the picture.`,
+          `${upper(pagesOf(pagesWithoutWords))} ${without > 1 ? 'have' : 'has'} no stored words. Look at the picture, or set "words" to read it.`,
         ]
       : []),
     ...(unknown
@@ -59,12 +66,15 @@ const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The file has no such words, or some of its words could not be read. */
 function notFound(find: string, places: Places): CiteAnswer {
-  const { searched, longer, pagesWithoutWords, pagesNotRead } = places
+  const { searched, longer, pagesWithoutWords, pagesNotRead, readBy } = places
   const read = searched.length - pagesWithoutWords.length - pagesNotRead.length
   const where =
-    searched.length === 1 ? `page ${searched[0]}` : `the ${read} pages with stored words`
+    searched.length === 1
+      ? `page ${searched[0]}`
+      : `the ${read} pages with ${readBy ? '' : 'stored '}words`
   return {
-    found: pagesNotRead.length ? 'unclear' : 'no',
+    // A program that reads pictures misses about one number of six.
+    found: pagesNotRead.length || readBy ? 'unclear' : 'no',
     reason: [
       read
         ? `${quoted(find)} is not in the words of ${where}.`
@@ -231,8 +241,13 @@ export async function citeValue(
   if (!first) return { ...notFound(find, found), overviewTokens }
   const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
   const more = await notesOfDrawing(paper, best.page, first.regions, warnings)
+  const { doubtOf } = await import('./picture-words.ts')
+  const doubt = doubtOf(await paper.text(best.page), best.match.words)
+  const judged = judge({ find, near }, found, best, grids)
   return {
-    ...judge({ find, near }, found, best, grids),
+    ...(doubt && judged.found === 'yes'
+      ? { found: 'unclear', reason: `${judged.reason} ${doubt}` }
+      : judged),
     picture,
     overviewTokens,
     citations: [withNotes(first, more), ...others],

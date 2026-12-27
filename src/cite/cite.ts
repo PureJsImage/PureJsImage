@@ -32,6 +32,8 @@ export const pictureFields = [
   'signal',
   'fonts',
   'format',
+  'words',
+  'hiddenWords',
 ] as const
 const numberFields = ['point', 'measure', 'object', 'column'] as const
 const mostWords = 400

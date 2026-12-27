@@ -131,7 +131,8 @@ async function located(
 
 /** What the words of the parts of a citation need a warning for. */
 export async function notesOfWords(paper: Paper, page: number, parts: readonly Part[]) {
-  const { notes, unread } = await paper.text(page)
+  const text = await paper.text(page)
+  const { notes, unread } = text
   if (unread !== undefined) return [notRead(unread)]
   const open = worded(notes)
   const places = parts.filter(({ role }) => role === 'place')
@@ -142,7 +143,8 @@ export async function notesOfWords(paper: Paper, page: number, parts: readonly P
   // One look at all other parts together often says that there is nothing to tell.
   const near = around ? worded(await read(around)) : new Set<string>()
   const left = new Set([...near].filter((text) => open.has(text)))
-  return [...found, ...(await located(others, left, read))]
+  const doubts = text.readBy ? (await import('./picture-words.ts')).notesOfDoubt(text, parts) : []
+  return [...found, ...doubts, ...(await located(others, left, read))]
 }
 
 /**

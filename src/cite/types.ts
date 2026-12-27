@@ -2,11 +2,20 @@ import type { Question } from '../analysis/measurements/question.ts'
 import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { PageFontOptions } from '../pdf-pages/font.ts'
+import type { WordOptions } from '../pdf-pages/page-reader.ts'
 import type { PictureAddress } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { Program } from '../programs/types.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import type { Point, PositionFormula } from '../view/positions.ts'
+
+export type {
+  PageToRead,
+  PageWords,
+  ReadWord,
+  ReadWords,
+  WordOptions,
+} from '../pdf-pages/page-reader.ts'
 
 /** Which picture of a file to open, such as `{ page: 5 }`. It is a picture address without the file. */
 export type PictureChoice = Omit<PictureAddress<unknown>, 'file'>
@@ -141,7 +150,8 @@ export interface CitedPicture {
 
 /** Options of both functions. */
 export interface PictureOptions
-  extends SizeOptions,
+  extends WordOptions,
+    SizeOptions,
     Pick<InspectionOptions, 'name' | 'companions' | 'limits' | 'signal'> {
   /** Fonts for the picture when a PDF omits its own. The check of the pixels never uses them. */
   readonly fonts?: PageFontOptions['fonts']
