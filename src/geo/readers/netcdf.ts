@@ -43,7 +43,7 @@ import {
   createScientificDatasetIdentity,
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
-import { storedMissing } from '../../scientific/scalar-no-data.ts'
+import { scalarNoData, storedMissing, usableScalar } from '../../scientific/scalar-no-data.ts'
 import { normalizeScientificSeriesReadRequest } from '../../scientific/series.ts'
 import { wktAuthority } from '../../wkt.ts'
 import type {
@@ -219,11 +219,37 @@ const noDataValue = (variable: NetCdfVariable): GeoNoDataValue | undefined => {
   const fill = sampleNumbers(variable, '_FillValue')
   const missing = sampleNumbers(variable, 'missing_value')
   const { sampleType } = variable
-  let value = fill?.length === 1 ? fill[0] : missing?.find(Number.isFinite)
-  if (!fill && !missing && sampleType && !reinterpreted(variable)) value = defaultFill[sampleType]
+  if (!fill && !reinterpreted(variable)) {
+    if (sampleType === 'int64') return '-9223372036854775806'
+    if (sampleType === 'uint64') return '18446744073709551614'
+  }
+  const implicit = sampleType && !reinterpreted(variable) ? defaultFill[sampleType] : undefined
+  const value = fill?.length === 1 ? fill[0] : (implicit ?? missing?.find(Number.isFinite))
   if (value === undefined) return undefined
   if (Number.isNaN(value)) return 'NaN'
   return Number.isFinite(value) ? value : undefined
+}
+
+const missingFor = (variable: NetCdfVariable) => {
+  const range = validRange(variable)
+  const noData = noDataValue(variable)
+  const exact = typeof noData === 'string' && noData !== 'NaN'
+  return {
+    ...storedMissing(
+      noData === undefined || exact ? undefined : Number(noData),
+      sampleNumbers(variable, 'missing_value'),
+      range?.[0],
+      range?.[1],
+    ),
+    // Only the spatial marker can hold the exact decimal text of a 64-bit integer.
+    ...(exact && {
+      spatialReference: {
+        crs: { kind: 'unknown' },
+        pixelInterpretation: 'unspecified',
+        noData: { kind: 'scalar', value: noData },
+      } as const,
+    }),
+  }
 }
 
 const coordinateTokens = (variable: NetCdfVariable): readonly string[] =>
@@ -594,8 +620,8 @@ const createReaderDocument = async (
       variable.dimensionIds[0] !== undefined &&
       variable.name === file.dimensions[variable.dimensionIds[0]]?.name,
   )
-  const coordinateCache = new Map<string, Promise<readonly number[]>>()
-  const valuesFor = (variable: NetCdfVariable): Promise<readonly number[]> => {
+  const coordinateCache = new Map<string, Promise<readonly number[] | undefined>>()
+  const valuesFor = (variable: NetCdfVariable): Promise<readonly number[] | undefined> => {
     const cached = coordinateCache.get(variable.name)
     if (cached !== undefined) return cached
     const values = readNetCdfVariableValues(
@@ -611,7 +637,12 @@ const createReaderDocument = async (
       // CF packs coordinate vectors with the same two attributes as data.
       const scale = scalarAttribute(variable.attributes, 'scale_factor') ?? 1
       const offset = scalarAttribute(variable.attributes, 'add_offset') ?? 0
-      return scale === 1 && offset === 0 ? stored : stored.map((value) => value * scale + offset)
+      if (!variable.sampleType) return undefined
+      const missing = scalarNoData({ sampleType: variable.sampleType, ...missingFor(variable) })
+      if (!stored.every((value) => usableScalar(value, missing))) return undefined
+      const values =
+        scale === 1 && offset === 0 ? stored : stored.map((value) => value * scale + offset)
+      return values.every(Number.isFinite) ? values : undefined
     })
     coordinateCache.set(variable.name, values)
     return values
@@ -682,7 +713,10 @@ const createReaderDocument = async (
     coordinates: ScientificAxisDescriptor['coordinates'],
   ): ScientificAxisDescriptor => {
     if (coordinate && coordinates.type !== 'index') axisCoordinates.add(coordinate)
-    const unit = coordinate && netCdfAttributeString(coordinate.attributes, 'units')
+    const unit =
+      coordinates.type === 'index'
+        ? undefined
+        : coordinate && netCdfAttributeString(coordinate.attributes, 'units')
     return Object.freeze({
       id: dimension.id,
       name:
@@ -706,8 +740,6 @@ const createReaderDocument = async (
     metadata: ScientificMetadataObject = {},
   ) => {
     const { attributes, name } = variable
-    const range = validRange(variable)
-    const noData = noDataValue(variable)
     const descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes,
@@ -727,12 +759,7 @@ const createReaderDocument = async (
           ),
         },
       ],
-      ...storedMissing(
-        noData === undefined ? undefined : Number(noData),
-        sampleNumbers(variable, 'missing_value'),
-        range?.[0],
-        range?.[1],
-      ),
+      ...missingFor(variable),
       metadata: normalizeScientificMetadataObject({
         'purejsimage:netcdf': variableMetadata(variable),
         ...metadata,
@@ -755,13 +782,18 @@ const createReaderDocument = async (
       const coordinate = coordinateVariables.find(({ dimensionIds }) => dimensionIds[0] === id)
       const values = coordinate && (await boundedValues(coordinate))
       // A covariance matrix has the same dimension twice. Each axis needs its own id.
-      const twice = dimensions.some((other, place) => other.id === id && place !== index)
+      let axisId = name
+      if (dimensions.some((other, place) => other.id === id && place !== index)) {
+        axisId = `${name}#${index}`
+        while (dimensions.some((d) => d.name === axisId) || axes.some((a) => a.id === axisId))
+          axisId = `_${axisId}`
+      }
       axes.push(
         axisOf(
-          { id: twice ? `${name}#${index}` : name, length },
+          { id: axisId, length },
           coordinateRole(coordinate ?? { ...variable, attributes: [], name }),
           coordinate,
-          values?.every(Number.isFinite) ? { type: 'lookup', values } : { type: 'index' },
+          values ? { type: 'lookup', values } : { type: 'index' },
         ),
       )
     }
@@ -877,7 +909,12 @@ const createReaderDocument = async (
       indexed || cellGrid
         ? variable.dimensions.find((d) => d.name === 'y')
         : file.dimensions[yCoordinate?.dimensionIds[0] ?? -1]
-    if (!xDimension || !yDimension || xDimension.id === yDimension.id) {
+    if (
+      !xDimension ||
+      !yDimension ||
+      xDimension.id === yDimension.id ||
+      new Set(variable.dimensionIds).size !== variable.dimensionIds.length
+    ) {
       records.push(
         Object.freeze({
           variable: variable.name,
@@ -935,12 +972,7 @@ const createReaderDocument = async (
         }),
       )
       // Only bounded, complete and finite coordinate vectors place the samples.
-      if (
-        !xValues ||
-        !yValues ||
-        !xValues.every(Number.isFinite) ||
-        !yValues.every(Number.isFinite)
-      ) {
+      if (!xValues || !yValues) {
         await readByIndex(variable)
         continue
       }

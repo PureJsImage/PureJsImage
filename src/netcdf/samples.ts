@@ -23,9 +23,11 @@ export const unsignedNumber = (value: number, unsigned: RasterSampleType) =>
 
 /**
  * The library writes these numbers where a program stored nothing. Readers treat them as missing
- * when a variable names no marker of its own. Eight-bit types have no such number.
+ * unless the variable sets its own _FillValue. A missing_value adds another marker.
  */
 export const defaultFill: Partial<Record<RasterSampleType, number>> = {
+  int8: -127,
+  uint8: 255,
   int16: -32767,
   uint16: 65535,
   int32: -2147483647,

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { geoNetCdfReader } from '../src/geo/readers/netcdf.ts'
 import { geoNetCdf4Reader } from '../src/geo/readers/netcdf4.ts'
 import { extract, inspect, readPoint } from '../src/inspect/index.ts'
 import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
@@ -238,4 +239,106 @@ it('takes the code of the whole reference system from WKT, not that of a unit or
     '32611',
   ])
   expect(wktAuthority('GEOGCRS["WGS 84",ID["EPSG",4326]]')).toEqual(['EPSG', '4326'])
+})
+
+it('masks default fills alongside missing_value before scaling coordinates', async () => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'time', length: 2 },
+      { name: 'probe', length: 3 },
+    ],
+    variables: [
+      {
+        name: 'probe',
+        dimensions: ['probe'],
+        type: 'short',
+        values: [0, 1, -99],
+        attributes: [
+          { name: 'units', type: 'char', values: 'mm' },
+          { name: 'scale_factor', type: 'float', values: [0.5] },
+          { name: '_FillValue', type: 'short', values: [-99] },
+        ],
+      },
+      ...(
+        [
+          ['short', -32767],
+          ['int', -2147483647],
+          ['float', 9.969209968386869e36],
+          ['double', 9.969209968386869e36],
+          ['byte', -127],
+        ] as const
+      ).map(([type, fill]) => ({
+        name: `data${type}`,
+        dimensions: ['time', 'probe'],
+        type,
+        values: [1, 2, 3, fill, -1, 6],
+        attributes: [
+          { name: 'missing_value', type, values: [-1] },
+          { name: 'valid_range', type, values: [Math.min(-128, fill), Math.max(6, fill)] },
+        ],
+      })),
+    ],
+  })
+  if (!bytes) throw Error('No data')
+  for (let dataset = 0; dataset < 5; dataset++) {
+    const at = { name: 'a.nc', dataset, axes: ['axis-1', 'time'] as const, y: 1 }
+    for (const x of [0, 1]) expect((await readPoint(bytes, { ...at, x })).valid).toBe(false)
+    const point = await readPoint(bytes, { ...at, x: 2 })
+    expect(point.value).toBe(6)
+    expect(point.position[0]).not.toHaveProperty('coordinate')
+  }
+})
+
+it('keeps real dimension names when it gives repeated axes distinct ids', async () => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'probe', length: 2 },
+      { name: 'probe#0', length: 1 },
+    ],
+    variables: [
+      {
+        name: 'cov',
+        dimensions: ['probe', 'probe', 'probe#0'],
+        type: 'short',
+        values: [1, 2, 3, 4],
+      },
+    ],
+  })
+  if (!bytes) throw Error('No data')
+  const doc = await geoNetCdfReader.open({ primary: { id: 'a', source: new MemorySource(bytes) } })
+  const ids = doc.pixelSpace?.datasets[0]?.descriptor.axes.map((axis) => axis.id)
+  expect(new Set(ids).size).toBe(3)
+  expect(ids?.[2]).toBe('probe#0')
+})
+
+// Generated with netCDF4. The enum has codes 1, 2 and fill 255. Only row zero of the short array was written.
+it('reads enum fill attributes and unwritten samples in NetCDF-4', async () => {
+  const data = file('flags.nc')
+  const { datasets } = await inspect(data, { name: 'flags.nc' })
+  for (const name of ['flag', 'missing']) {
+    const dataset = datasets.findIndex((d) => d.name === name)
+    const at = { dataset, name: 'flags.nc', axes: ['axis1', 'axis0'] as const, x: 1 }
+    const p = await readPoint(data, { ...at, y: 1 })
+    expect(p.valid, name).toBe(false)
+    expect(p.position[0]).not.toHaveProperty('coordinate')
+    expect((await readPoint(data, { ...at, y: 0 })).valid).toBe(name === 'flag')
+  }
+})
+
+// h5py wrote a short image, a string array and six 2 by 2 arrays of short and float pairs.
+it('names each HDF5 array that cannot be shown', async () => {
+  const { message } = await inspect(file('records.h5'), { name: 'records.h5' })
+  expect(message).toContain('/text')
+  for (let i = 0; i < 6; i++) expect(message).toContain(`/compound${i} (`)
+})
+
+// netCDF4 wrote the default fill, the extra missing code 1 and the value 2 for each CDF-5 type.
+it('keeps the exact CDF-5 fill even when it exceeds safe integer precision', async () => {
+  const data = file('fill64.nc')
+  for (let dataset = 0; dataset < 5; dataset++) {
+    for (const x of [0, 1, 2])
+      expect((await readPoint(data, { name: 'fill64.nc', dataset, x, y: 0 })).valid).toBe(x === 2)
+  }
 })
