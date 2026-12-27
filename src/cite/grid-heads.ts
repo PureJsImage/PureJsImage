@@ -215,6 +215,3 @@ export function partsOf(grid: Grid, box: Box, own: Box): readonly Box[] | undefi
     }
   return parts.toReversed().flatMap((part) => grid.known(part.box) ?? [])
 }
-
-const _spans = (grid: Grid, box: Box, left: number, right: number) =>
-  box.left <= left + grid.near && box.right >= right - grid.near
