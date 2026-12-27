@@ -48,6 +48,15 @@ The job uses one example of numbered names like `Channel 1`. Each list of 20 que
 
 Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'] }`.
 
+## Check the pictures
+
+Add `--check check.png` to `text`, `tables` or `evidence`. Each marked word or cell gets a small picture beside its reading. The names of files
+must be new. A sheet has up to 20 places, and the next ones are `check-2.png` to `check-8.png`. The output says how many places are shown and left out.
+
+`text` shows crossed, hidden and unsure words, `tables` unsure cells, and `evidence` the lines that say `look`, `unclear` or `no`. Doubts about
+headings or the layout need the whole page. In code, `checkSheets(file, await readTables(file))` from `purejsimage/cite` returns the same `sheets`
+as PNG bytes. It takes the result of `readText` too. For several files pass a function that returns a file by its name.
+
 ## Write a job
 
 A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`, `page`, `region`, `point`, `measure`,

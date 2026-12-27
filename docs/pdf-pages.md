@@ -25,7 +25,7 @@ use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`. [`inspect
   gives all pages.
 - Look at the picture before you use a word in `~~crossed out~~`, `[hidden words]` or `[? unsure]`. A value without
   a mark can still be an old one.
-- `--check check.png` frames the marked words on up to eight [sheets](tables.md#check-the-pictures).
+- `--check check.png` frames the marked words on up to eight [sheets](evidence.md#check-the-pictures).
   With no marks it writes no picture. For one file use `checkSheets(file, readText([file]))` from `purejsimage/cite`.
 - `--json` prints one line per page with `lines`, `notes` and `doubts`. A doubt names its `line` and `word`, counted
   from zero. A file that fails has an `error`, and the exit code is 2.

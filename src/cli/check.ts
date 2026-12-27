@@ -14,8 +14,7 @@ export function checkAgain(command: string, args: readonly string[]) {
   const keep = ['npx', 'purejsimage', command]
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? ''
-    if (arg === '--')
-      return hint([...keep, '--check', 'check.png', ...args.slice(i)])
+    if (arg === '--') return hint([...keep, '--check', 'check.png', ...args.slice(i)])
     if (/^--(out|output|pictures|max-tokens|for)(=|$)/u.test(arg)) {
       if (!arg.includes('=')) i++
     } else if (arg !== '--overwrite') keep.push(arg)
