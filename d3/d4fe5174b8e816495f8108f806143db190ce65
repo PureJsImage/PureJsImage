@@ -1,0 +1,37 @@
+README.md
+  s_d4ca00bc3d30aa::t_df575b45422c99 375-376,379,381,383
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_f4543daf364cd3 190,1514,1517,1520,1604,1607,1610,1649,1652,1655,1694,1697,1700,1739,1742,1745,1754,1757,1760,1769,1772,1775,1784,1787,1790,1799,1802,1805,1814,1817,1820,1829,1835,1844,1847,1850,1859,1862,1865,2054,2057,2060,2114,2117,2120,2264,2267,2270,2459,2462,2465,2489,2492,2495,2549,2552,2555,2564,2567,2570,2600,2669,2672,2675,2684,2687,2690,2849,2855,3299,3302,3305,3464,3467,3470,4049,4052,4055
+docs-astro/public/capabilities.json
+  s_d4ca00bc3d30aa::t_f09a44e0545324 6342,8472
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_e5af4cae274cd6 221-223,226-228,241-243,251,256-258,757
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_1e7a4857158e97 190,1514,1517,1520,1604,1607,1610,1649,1652,1655,1694,1697,1700,1739,1742,1745,1754,1757,1760,1769,1772,1775,1784,1787,1790,1799,1802,1805,1814,1817,1820,1829,1835,1844,1847,1850,1859,1862,1865,2054,2057,2060,2114,2117,2120,2264,2267,2270,2459,2462,2465,2489,2492,2495,2549,2552,2555,2564,2567,2570,2600,2669,2672,2675,2684,2687,2690,2849,2855,3299,3302,3305,3464,3467,3470,4049,4052,4055
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_31e89e88a405cb 228-247,700-701
+docs/codecs/envi-scientific-raster-support.md
+  s_d4ca00bc3d30aa::t_154f8bad807bf5 18
+docs/performance-and-size.md
+  s_d4ca00bc3d30aa::t_bc8bc9dc583a51 73-74,76,78,92-93
+src/analysis/measurements/build-id.generated.ts
+  s_d4ca00bc3d30aa::t_1506cacde12a14 5
+src/scientific/browser-reader-catalog.generated.ts
+  s_d4ca00bc3d30aa::t_242a3dd83f2093 162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3d4fe5174b8e816495f8108f806143db190ce65",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
