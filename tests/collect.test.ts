@@ -529,7 +529,7 @@ it('matches limits by name when two tables put their rows in different orders', 
     cap: { each: 'Fan', heading: 'Limit', unit: 'W' },
   }
   const { lines } = await ask(
-    sheet([...first.words, ...second.words], first.lines + ' ' + second.lines),
+    sheet([...first.words, ...second.words], `${first.lines} ${second.lines}`),
     values,
   )
   expect(lines.slice(0, 2)).toMatchObject([
@@ -592,7 +592,7 @@ describe('the words that support a reading', () => {
   })
   it('checks a slash that leaves through the top and bottom of a value', async () => {
     expect(
-      (await read('Power (W)', 'W', '1.5 w ' + line(177, 661, 190, 678)))?.notes.join(' '),
+      (await read('Power (W)', 'W', `1.5 w ${line(177, 661, 190, 678)}`))?.notes.join(' '),
     ).toContain('crossed out')
   })
   it.each([
@@ -627,6 +627,7 @@ describe('the words that support a reading', () => {
     ])
     const file = asianSheet(table.words, table.lines)
     const bytes = Buffer.from(file)
+    // Map the fullwidth D in the test font to Greek delta.
     bytes.write('0394', bytes.indexOf('ff24'))
     const { lines } = await ask(bytes, { p: { each: 'Fan', heading: 'Rise', unit: '1', max: 30 } })
     expect(lines[0]?.notes.join(' ')).toContain('Δ°C')
