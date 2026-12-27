@@ -1,0 +1,25 @@
+src/scientific/readers/minc2.ts
+  s_999e13bc0df47b::t_bd9ae0f2cb01e2 4
+src/scientific/readers/jpeg.ts
+  s_999e13bc0df47b::t_bd9ae0f2cb01e2 3
+src/scientific/readers/datx.ts
+  s_999e13bc0df47b::t_bd9ae0f2cb01e2 2
+CHANGELOG.md
+  s_999e13bc0df47b::t_90d616ba95d558 80-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f18249d23eee4fe633c39c35249f5fd6bd2716e2",
+  "prompts": {},
+  "sessions": {
+    "s_999e13bc0df47b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-7547-7b22-ae36-fdcb34e3104a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
