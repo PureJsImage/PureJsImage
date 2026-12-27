@@ -1,0 +1,21 @@
+tests/lookup-over-pages.test.ts
+  s_741a58ba7bec69::t_13af04bc3cfd24 55-56,147-148,158-168
+src/cite/name-search.ts
+  s_741a58ba7bec69::t_b97ff834af1d68 449-450
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6793611da84e7ed095c1a80f1ba52607db91b5bd",
+  "prompts": {},
+  "sessions": {
+    "s_741a58ba7bec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8a1-557c-7cb0-9895-4b3ef8d57be1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
