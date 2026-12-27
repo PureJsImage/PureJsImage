@@ -82,6 +82,46 @@ describe('values of a table', () => {
     ])
   })
 
+  it('finds each changed cell of random tables whose values are nearly all equal', async () => {
+    let seed = 7
+    const random = (below: number) => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+      return (seed >>> 8) % below
+    }
+    const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Eta', 'Zeta', 'Kappa']
+    const top = ['Device', 'Low', 'Middle', 'High']
+    for (let run = 0; run < 8; run++) {
+      const values =
+        [
+          ['X', ''],
+          ['Pass', 'Fail'],
+          ['12', '45', '7'],
+        ][random(3)] ?? []
+      const value = () => values[random(values.length)] ?? ''
+      const old = names.map((name) => [name, value(), value(), value()])
+      const next = old.map((row) => [...row])
+      const [i, k, text] = [random(names.length), 1 + random(3), value()]
+      const row = next[i] ?? []
+      const before = row[k]
+      row[k] = text
+      // In half of the cases, all rows below a new one move down.
+      const added = random(2) ? ['Theta', value(), value(), value()] : []
+      if (added.length) next.splice(random(names.length), 0, added)
+      const byColumn = random(2)
+      const sheet = (rows: string[][]): Sheet => {
+        const lines = table([top, ...rows])
+        return { lines: byColumn ? lines.toSorted((a, b) => a[0] - b[0]) : lines }
+      }
+      const told = said(await compare([sheet(old)], [sheet(next)]))
+      const whole = added.filter(Boolean).join(' ')
+      const one = before && text ? (/\d/u.test(text) ? 'value' : 'words') : text ? 'new' : 'gone'
+      const cell = [one, before || undefined, text || undefined, `${names[i]}, ${top[k]}`]
+      expect(told).toEqual(expect.arrayContaining(before === text ? [] : [cell]))
+      if (whole) expect(told).toContainEqual(['new', undefined, whole, undefined])
+      expect(told).toHaveLength((before === text ? 0 : 1) + (whole ? 1 : 0))
+    }
+  })
+
   it('takes no cell of another row for the heading', async () => {
     const rows = (power: string): Sheet => ({
       lines: table([head, ['Alpha', 'Pending', '30', 'Pass'], ['Beta', power, '25', 'Pass']]),
@@ -111,6 +151,23 @@ describe('values of a table', () => {
     }
     const { words, figures } = await compare([whole], [raised])
     expect([...words, ...figures].length).toBeGreaterThan(0)
+  })
+})
+
+describe('running text', () => {
+  it('lists a lost word when an equal one moves to its place', async () => {
+    const text = (line: string): Sheet => ({
+      lines: [
+        [72, 80, 'The laboratory near the main line has two of them.'],
+        [72, 98, line],
+      ],
+    })
+    const old = [text('Of 12 the pump pump valve was cleaned')]
+    const next = [text('Of 12 main the pump days valve was cleaned')]
+    expect(said(await compare(old, next)).map(([, before, after]) => [before, after])).toEqual([
+      [undefined, 'main'],
+      ['pump', 'days'],
+    ])
   })
 })
 
