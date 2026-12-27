@@ -168,3 +168,25 @@ it('looks for the unit column on the page with the heading', async () => {
   const result = await answersOf({ name: 'units.pdf', host: browserInput(file) }, job, {})
   expect(result.lines[0]).toMatchObject({ page: 2, value: 0.02, unit: 'W' })
 })
+
+it('checks the row name and the heading where a row begins', async () => {
+  const first = drawn(x, 160, [
+    ['Port', 'Power', 'Limit'],
+    ['A1', '10', '11'],
+    ['A2', '12', '13'],
+    ['A3', '', '15'],
+  ])
+  const next = drawn(x, 740, [
+    ['', '20', ''],
+    ['B2', '22', '23'],
+    ['B3', '24', '25'],
+  ])
+  const file = sheets([first, next])
+  const answer = await cite(file, { row: 'A3', heading: 'Power', page: 2 })
+  expect(answer.citations[0]?.regions).toMatchObject([
+    { role: 'place', text: '20' },
+    { role: 'label', text: 'A3', page: 1 },
+    { role: 'heading', text: 'Power', page: 1 },
+  ])
+  expect(answer.picture?.shows).not.toContain('label')
+})
