@@ -36,9 +36,14 @@ function isCount(cells: readonly Cell[], above: readonly Line[], below: Line | u
   if (cells.length < 3) return false
   const orders = cells.map(({ text }) => orderOf(text))
   if (!orders.every((order, i) => order === i + 1)) return false
-  const heads = above.flatMap((line) =>
-    line.cells.filter(({ value, text }) => !value && /\p{L}/u.test(text)),
-  )
+  // The same line again is a row.
+  if (below?.cells.map(({ text }) => text).join(' ') === cells.map(({ text }) => text).join(' '))
+    return false
+  // Only the first line below the headings can count the columns.
+  const last = above.findLastIndex((line) => line.cells.filter(({ value }) => value).length > 1)
+  const heads = above
+    .slice(last + 1)
+    .flatMap((line) => line.cells.filter(({ value, text }) => !value && /\p{L}/u.test(text)))
   const over = cells.map((cell) =>
     heads.findLast(
       (head) => shared(spanOf(head), spanOf(cell)) > 0 || holdsX(spanOf(head), cell.x),

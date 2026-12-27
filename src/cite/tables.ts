@@ -729,6 +729,7 @@ function tableOf(
     }
   })
   const heads = nameHeadings(model)
+  const open = left.filter(({ text }) => !heads?.some((head) => head.includes(text)))
   const names = [
     ...Map.groupBy(
       rows.filter(({ row }) => row.length),
@@ -750,7 +751,7 @@ function tableOf(
     notes: [
       ...doubts,
       ...(remarks.length ? [`Not read as rows: ${someOf(remarks)}.`] : []),
-      ...(left.length ? [`These texts found no place in the table: ${someOf(left)}.`] : []),
+      ...(open.length ? [`These texts found no place in the table: ${someOf(open)}.`] : []),
       ...(names.length
         ? [`${shown.join(', ')}${names.length > mostNamed ? ' and others too' : ''}.`]
         : []),

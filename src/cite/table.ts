@@ -197,9 +197,24 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
   const isBetter = ({ doubts, headings }: TableParts) =>
     !gaps || (doubts.length <= gaps.doubts.length && headings.length >= gaps.headings.length)
   if (rows && isBetter(rows)) return rows
-  // The first line can stand below the headings. The rows are sure when both ways name them alike.
-  if (table && rows && !rows.headings.length && rows.label.length) {
-    const nameOf = (cells: readonly Cell[]) => cells.map(({ text }) => text).join(' ')
+  // The first line can stand below the headings, or below a wide one over all of them. The rows are
+  // sure when both ways name them alike.
+  const nameOf = (cells: readonly Cell[]) => cells.map(({ text }) => text).join(' ')
+  const wide = table && rows ? table.headings.length - rows.headings.length : -1
+  const isPart =
+    !!table &&
+    !!rows &&
+    nameOf(rows.headings) === nameOf(table.headings.slice(wide)) &&
+    // A wide heading that is read in parts does not stand alone in its line.
+    (!rows.headings.length ||
+      table.headings
+        .slice(0, wide)
+        .every((cell) =>
+          cellsBetween(look.lines, cell.y, bottomOf(cell)).every(
+            (one) => one === cell || !sameLine(one, cell),
+          ),
+        ))
+  if (table && rows && isPart && rows.label.length) {
     const group = rows.context ?? table.context
     const names = [nameOf(rows.label), nameOf([...(group ? [group] : []), ...rows.label])]
     if (names.includes(nameOf(table.label))) {

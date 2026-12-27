@@ -1,5 +1,7 @@
 import { bottomOf, median, middleX, middleY, shared, spanOf } from './boxes.ts'
 import { type Cell, type Line, numberOf } from './cells.ts'
+import type { Placed } from './direction.ts'
+import { type Box, Grid, rowOf } from './drawn.ts'
 import { remembered } from './once.ts'
 import { styleOf } from './rules.ts'
 import { openGroup } from './support.ts'
@@ -13,6 +15,56 @@ export const isRemark = ({ text, words }: Cell) =>
   /^[*\u2020\u2021\u00a7]+\s*\p{L}/u.test(text) ||
   /^(?:notes?|remarks?|remarque|nota|hinweis|anmerkung)\s*\d*\s*[:.]/iu.test(text) ||
   (words.length > 5 && /[^.][.!]$/u.test(text))
+
+/** Lines above a remark that show where the columns are. */
+const nearLines = 6
+/** A longer text below a table is no remark of one of its rows. */
+const mostLines = 8
+
+/** Whether a drawn cell below a row of several cells has only a remark, and goes over all of them. */
+function isRemarkBox(grid: Grid, box: Box) {
+  const lines = grid.lines(box)
+  if (lines.length > mostLines || lines.some(({ cells }) => cells.length > 1)) return false
+  const upper = grid.at(box.left + 2 * grid.near, box.top - grid.near)
+  const cell = grid.cell(box)
+  if (!cell || !upper || !isRemark(cell) || rowOf(grid, box).length > 1) return false
+  const row = rowOf(grid, upper)
+  return (
+    row.length > 1 &&
+    row.every(({ left, right }) => left > box.left - grid.near && right < box.right + grid.near)
+  )
+}
+
+const remarks = remembered<readonly Line[], ReadonlySet<Placed>>()
+
+/**
+ * The words of all remarks that go over several columns of a table, from the first one on. The last
+ * line of a long text in one cell can look like a remark, and stands in one column.
+ */
+export const remarksOf = (look: Look): ReadonlySet<Placed> =>
+  remarks(look.lines, '', () => {
+    const { lines } = look
+    const grid = Grid.of(look)
+    const known = new Map<Box, boolean>()
+    return new Set(
+      lines.flatMap(({ cells: [only, ...others] }, i) => {
+        if (!only || others.length) return []
+        const box = grid.at(middleX(only), middleY(only))
+        if (box) {
+          if (!known.has(box)) known.set(box, isRemarkBox(grid, box))
+          return known.get(box) ? only.words : []
+        }
+        if (!isRemark(only)) return []
+        const [near] = lines
+          .slice(Math.max(0, i - nearLines), i)
+          .filter(({ cells }) => cells.length > 1)
+          .slice(-1)
+        const [first, ...more] = (near?.cells ?? []).toSorted((a, b) => a.x - b.x)
+        const isOver = (cell: Cell | undefined) => !!cell && shared(spanOf(cell), spanOf(only)) > 0
+        return isOver(first) && more.some(isOver) ? only.words : []
+      }),
+    )
+  })
 
 const total =
   /^(?:grand |over ?all |sub-?)?totals?\b|^(?:sum|overall|combined)\b|^all\s+\p{L}|^(?:insgesamt|gesamt|summe|somme|totale|totaal|suma|celkem|razem)\b|^[合总總]\s*[计計]/iu
@@ -85,8 +137,9 @@ function placesOf(look: Look, group: Cell, top: number) {
     left,
   )
   const below = lines.slice(at + 1, at + 1 + mostRows)
-  const remarks = below.flatMap(({ cells: [only, ...others] }) =>
-    only && !others.length && isRemark(only) ? [only] : [],
+  const isRemarked = remarksOf(look)
+  const breaks = below.flatMap(({ cells: [only] }) =>
+    only?.words[0] && isRemarked.has(only.words[0]) ? [only] : [],
   )
   const ink = (cell: Cell) => inks(cell, '', () => styleOf(plane, cell.words).ink)
   const known = new Map<Cell['words'][number], Place>()
@@ -111,7 +164,7 @@ function placesOf(look: Look, group: Cell, top: number) {
       else if (
         isStrong ||
         isApart(look, upper, row) ||
-        remarks.some((one) => one.y > upper.name.y && one.y < name.y)
+        breaks.some((one) => one.y > upper.name.y && one.y < name.y)
       )
         place = 'open'
     }

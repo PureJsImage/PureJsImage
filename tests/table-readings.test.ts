@@ -135,6 +135,30 @@ describe('the end of the last group', () => {
   })
 })
 
+describe('a text of several lines in one cell', () => {
+  it('is no remark, although its last line stands alone and is a sentence', async () => {
+    const table = drawn([72, 182, 512], 700, [
+      ['Key', 'What it does'],
+      ['Fan', ''],
+      ['Lamp', 'Turns on.'],
+    ])
+    const text: Written[] = [
+      ['Press it for two seconds. The fan starts', 188, 673, 7],
+      ['and stops again after five more minutes.', 188, 664, 7],
+    ]
+    const [first] = await read(sheet([...table.words, ...text], table.lines))
+    expect(
+      rowsOf(first)
+        ?.slice(-2)
+        .map((row) => row.replaceAll('?', '')),
+    ).toEqual([
+      'Fan: Press it for two seconds. The fan starts and stops again after five more minutes.',
+      'Lamp: Turns on.',
+    ])
+    expect(first?.notes.join()).not.toContain('Not read')
+  })
+})
+
 describe('numbers beside the name of a row', () => {
   it('stay values when they are readings, also when names come again', async () => {
     const [table] = await read(
@@ -212,6 +236,15 @@ describe('a row that counts the columns', () => {
     const [table] = await read(file)
     expect(table?.columns.map((names) => names.at(-1))).toEqual(['1', '2', '3'])
     expect(rowsOf(table)).toEqual(['Low: 45 46 44', 'High: 82 81 83'])
+  })
+  it('is a row when the same row comes again', async () => {
+    const [table] = await read(one(heads, ['1', '2', '3'], ['1', '2', '3'], ...rows))
+    expect(rowsOf(table)?.map((row) => row.replaceAll('?', ''))).toEqual([
+      '1: 2 3',
+      '1: 2 3',
+      'Low: 45 1.5',
+      'High: 82 2.5',
+    ])
   })
   it('is a reading when the first column goes on counting', async () => {
     const [table] = await read(

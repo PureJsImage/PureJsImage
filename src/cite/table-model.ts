@@ -15,7 +15,7 @@ import { type Cell, cellOf, sameLine, withoutColon } from './cells.ts'
 import { isColumnCount } from './column-kinds.ts'
 import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
-import { isRemark } from './group-end.ts'
+import { remarksOf } from './group-end.ts'
 import { highCell, isParted, levelIn } from './high-cells.ts'
 import { isDrawn } from './ink.ts'
 import { areRows, isOneCell, joined, keyOf, namesOf } from './name-ties.ts'
@@ -72,7 +72,7 @@ export interface Model {
   readonly drawn: boolean
   readonly area: Area
   readonly title: Cell | undefined
-  /** Cells that found no place in a row. */
+  /** Cells in no row, no heading of a column and not in the title. They can stand over the names. */
   readonly left: readonly Cell[]
   /** Lines between its rows that are no rows: a remark over all columns, or the counts of the columns. */
   readonly remarks: readonly Cell[]
@@ -202,6 +202,7 @@ const marksOf = ({ lines, letters }: Look, isMark: (cell: Cell) => boolean) =>
 /** Titles, remarks, names over all columns, and a line that stands alone between two tables with drawn cells. */
 function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
   const { lines, titles } = look
+  const remarks = remarksOf(look)
   const isBoxed = (line: { readonly cells: readonly Cell[] } | undefined) =>
     !!line && line.cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
   return new Set(
@@ -215,8 +216,7 @@ function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
         : cells.filter(
             (cell) =>
               isBar(look, cell) ||
-              (!others.length && isRemark(cell)) ||
-              cell.words.slice(0, 1).some((word) => titles.has(word)),
+              cell.words.slice(0, 1).some((word) => titles.has(word) || remarks.has(word)),
           )
     }),
   )
@@ -1199,36 +1199,41 @@ function modelOf(look: Look, own: readonly Item[]): Model | undefined {
   const filled = rows.flatMap(({ values }) => values.filter(({ empty }) => !empty))
   if (isDrawing(columns, rows.length, filled)) return
   const first = Math.min(...values.map(({ cell }) => cell.y))
+  const isRemarked = remarksOf(look)
   return {
     list: all.every(({ table }) => table.list),
     drawn: 2 * filled.filter(({ cell }) => isBoxed(grid, [cell])).length >= filled.length,
     area,
     title,
-    left: leftOut(all, rows, columns),
+    left: leftOut(all, rows, columns, title),
     remarks: look.lines.flatMap(({ cells }) => {
-      const [only, ...others] = cells
+      const [only] = cells
       const isIn =
         !!only && only.y > area.y && bottomOf(only) < bottomOf(area) && only.x < rightOf(area)
       if (!isIn || rightOf(cells.at(-1) ?? only) <= area.x) return []
       if (isColumnCount(look, only)) return [cellOf(cells.flatMap(({ words }) => words))]
-      return !others.length && only.y > first && isRemark(only) ? [only] : []
+      return only.y > first && only.words.some((word) => isRemarked.has(word)) ? [only] : []
     }),
     columns: columns.map(({ heading }) => heading),
     rows,
   }
 }
 
-/** The cells that stand in no row and in no heading, although they say something. */
-function leftOut(all: readonly Item[], rows: readonly Row[], columns: readonly Column[]) {
-  const used = new Set<Placed>()
+/** The cells that stand in no row, no heading and not in the title, although they say something. */
+function leftOut(
+  all: readonly Item[],
+  rows: readonly Row[],
+  columns: readonly Column[],
+  title: Cell | undefined,
+) {
+  const used = new Set<Placed>(title?.words)
   const use = (cells: readonly (Cell | undefined)[]) => {
     for (const cell of cells) for (const word of cell?.words ?? []) used.add(word)
   }
   for (const { heading } of columns) use(heading)
   for (const { names, group, values } of rows) {
     use([...names, group])
-    for (const { cell, table } of values)
-      use([cell, table.title, table.context, ...table.label, ...table.headings, ...table.corner])
+    for (const { cell, table } of values) use([cell, ...table.headings])
   }
   return all.flatMap(({ cell }) =>
     saysNothing(cell.text) || cell.words.some((word) => used.has(word)) ? [] : [cell],
