@@ -1,0 +1,33 @@
+capabilities/geo-manifest.json
+  s_d4ca00bc3d30aa::t_85043b52ae38f0 935
+docs/geo-architecture.md
+  s_d4ca00bc3d30aa::t_376f303d792f39 86
+docs/netcdf-cf.md
+  s_d4ca00bc3d30aa::t_4f63d7224a35ee 8-9,91-92,117-131
+docs/scientific-datasets.md
+  s_d4ca00bc3d30aa::t_24e65e48e005b0 196-197
+src/geo/readers/netcdf.ts
+  s_d4ca00bc3d30aa::t_8f617988892a3a 14,22,28,30-31,47,450-454,469-489,497-516,518-523,527-546,668-783,805,851-854,889,892-895,937,943-944,946,967,969,974,984,1001,1003-1007,1092-1098,1119-1124,1160
+src/netcdf/classic.ts
+  s_d4ca00bc3d30aa::t_838e91f23c26e3 501-503,802-817,823-824,829,831-837,847-848
+tests/geo-architecture.test.ts
+  s_d4ca00bc3d30aa::t_2d93282e3d8175 102-103
+tests/geo-netcdf-reader.test.ts
+  s_d4ca00bc3d30aa::t_dd607a2014336f 391,415,426-539,781-800
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb2632f9cbedc74d23059b574989ea46c05f62d1",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
