@@ -1,0 +1,25 @@
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_c083ef6ff8a68a 175
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_85015a169be2ba 203-204,209,217,220,226-227
+src/cite/running.ts
+  s_d4ca00bc3d30aa::t_8cbe2331eeedad 293-294,296,302-306
+tests/collect-over-pages.test.ts
+  s_d4ca00bc3d30aa::t_978bb85f50e344 209-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "35730dc40f63f56b630c2ebce270c86c2b431c25",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
