@@ -99,8 +99,14 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
     for (const args of guideCommands(markdown)) {
       const command = join(consumerDirectory, 'node_modules/.bin/purejsimage')
       const printed = execFileSync(command, args, { cwd: directory, encoding: 'utf8' })
-      // `tables` prints lines for a reader, unless it writes a file.
-      if (args[0] === 'tables' && !args.includes('--output')) assert.match(printed, /^Page \d/u)
+      // `tables` and `text` print lines for a reader. With --output they can print one line.
+      const saved = args.includes('--output')
+      let lines: RegExp | undefined
+      if (args.includes('--names')) lines = /^All \d/u
+      else if (args[0] === 'tables' && !saved) lines = /^Page \d/u
+      else if (args[0] === 'text' && !args.includes('--json'))
+        lines = saved ? /^\d+ pages written\. 0 errors\./u : /^=== /u
+      if (lines) assert.match(printed, lines, args.join(' '))
       else assert.equal(typeof JSON.parse(printed), 'object', args.join(' '))
       examples++
     }
