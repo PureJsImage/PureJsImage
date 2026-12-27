@@ -343,7 +343,7 @@ A job is JSON. It has a name for each value that a person wants, and the questio
 | --- | --- |
 | `row`, `heading`, `find`, `near`, `page`, `region`, `point`, `measure`, `object`, `column`, and the choice of a picture | The question, with the words of `cite` |
 | `ask` | Several questions in place of one, for reports of several laboratories. The first one with a `yes` counts |
-| `each` | The heading over the names of the rows, such as `"Fan"`: one line for each row below `heading`. `"row"`: the same for a table whose names have no heading. `"object"`: one line for each object in the table of the program in `measure`. A question in `ask` can have its own |
+| `each` | The heading over the names of the rows, such as `"Fan"`: one line for each row below `heading`. `"row"`: the same for a table whose names have no heading. `"object"`: one line for each object in the table of the program in `measure`. `"place"` gives a line for each match or invalid place of a peak ratio. A question in `ask` can have its own |
 | `unit` | The unit of the value in the table. SI prefixes are converted exactly. `"1"` is a number without a unit |
 | `min`, `max` | A number in this unit, or the name of another value. They need `unit` |
 
@@ -404,8 +404,14 @@ The goal was at most 1 wrong of 100. The five tasks reach it, and real filings d
 - The limit for memory is met by a small margin. Files that need more than others start from what earlier files left behind, because
   the runtime does not give all memory back. Running the files in a second process would end that. It would also help with a file that ends
   the whole process. None of the 1,000 did, but every new start would stop at the same file.
-- **Request 2** at the top works for places that are known. The job gives the ratio of two peaks with its limit, and the ratio can be
-  calculated again. No step of a program lists the places where the ratio is above a number, and the table has no spectra.
+- **Request 2** works with [one command](../measurement-raman.md#find-places-above-a-limit). Add `above` or `below` to a
+  peak ratio in `run --request`, `cite` or a job with `"each":"place"`. The first 16 matches and 16 invalid places
+  have citations. Use `offset` and `take` for more. The CSV and the plots cover the matches on that page.
+  The two Raman tasks gave all three wood matches, all seven stage matches and all three gaps. NumPy agreed on
+  the calculations at all 27,020 places in those maps and the full wood file, reading WDF bytes directly.
+  On the 150 by 150 map, a cold Node.js process took 55 ms to read the file once in 1 MiB pieces, 612 ms to
+  hash it and calculate the ratios in tiles, or 929 ms with the CSV and nine plots. Peak RSS was 153, 142 and
+  180 MiB respectively. These are medians of five runs each, without saving the files.
 - **Request 3** works with `purejsimage compare OLD NEW`. It has no report page and no `--check`, as the folder of a job has.
 - A limit in a sentence gives `look`, and a note says when the value is outside. A limit in a footnote gives `no`. 13 values over a
   limit in the nine tasks have such limits, so `within` is empty for them.

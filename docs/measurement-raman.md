@@ -4,6 +4,32 @@
 
 Move across the [wood sample](#sample-credit) to inspect a spectrum. Drag the four labels to measure different bands. The initial ratio at pixel (16, 21) is **1.371996**. For a full instrument file, [try the ceria map](#compare-a-ceria-map). Local WDF files stay in this tab.
 
+## Find places above a limit
+
+Which places of this Raman map have a peak ratio above 1.5? Show the spectra, the positions and the calculation.
+
+```sh
+npx purejsimage run --reader wdf --input wood.wdf --output result --request '{
+  "schemaVersion":1,"operation":"peak-ratio","datasetId":"image",
+  "spectralAxis":"shift","unit":"cm⁻¹","roi":{"x":0,"y":0,"width":75,"height":56},
+  "peakA":{"from":1084,"to":1102},"backgroundA":{"from":988,"to":1016},
+  "peakB":{"from":1368,"to":1387},"backgroundB":{"from":1470,"to":1499},
+  "above":1.5
+}'
+```
+
+Use the [wood map](/measurements/v1/wood.wdf), a new output folder and a version after 0.31.0. The command finds **1,105 of 4,200** places. Change `above` to 2.6 for just three places, at (74, 46), (71, 47) and (71, 48). Both `above` and `below` exclude equality. Set both to ask for the ratios between two numbers.
+
+- `rows` gives the zero-based column and row, the stage position when available, and the calculation. For each peak, subtract the mean background times the number of peak channels from the sum. Divide `netA` by `netB`. The zero-based indices in `channels` refer to the file order.
+- `invalid` lists places with a missing or saturated sample in a window, a negative corrected A or a nonpositive corrected B. Each has a reason. They never count toward `answer.other`. Set `saturation` to the first count that clips on your detector. Otherwise the check uses the storage limits.
+- `result/spectra.csv` has one column per match after the channel centers. Each match has a plot with the four windows marked. Each match and each invalid place has a JSON citation. To check one against the original, run `npx purejsimage cite result/place-74-46.json wood.wdf` after the 2.6 run.
+
+The totals cover the whole rectangle. The command returns up to 16 places from each list. Set `take` from 1 to 32 and use `nextOffset` as `offset` for the next run in a new folder. Each run reads the region again in tiles. A separate pass hashes the file for citations. Set `"spectra":false` for numbers and citations alone, including on maps with more than 65,536 channels.
+
+In Node.js or a browser, pass the same request as `measure` to `cite(file, { measure })` from `purejsimage/cite`. Read `places.rows`, `places.invalid`, `places.csv` and `places.pictures` on the answer. The citations follow the matches first, then the invalid places. Use `openCitation(citation, { file })` to recalculate one. In a [folder job](evidence.md), set `"each":"place"` beside `measure` and use unit `"1"`.
+
+For another map, run `npx purejsimage inspect FILE` and replace the example windows and limit. Use the units of the file. ENVI wavelengths can be in nm and EDS energies in keV. BCF map positions are offsets from the first pixel.
+
 ## Measure a peak by position
 
 Run `npx purejsimage inspect wood.wdf` and find `peak-ratio` in `can`. The file supplies channel centers, but only you can choose which peaks matter. Replace both peaks and both backgrounds in the example command, check the rectangle in `roi` and remove `--example`. This command needs a version after 0.31.0.
