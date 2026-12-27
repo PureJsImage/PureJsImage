@@ -52,6 +52,8 @@ function modelOf(look: Look, pairs: readonly Pair[]): Model {
     drawn: false,
     area: around(pairs.flat()),
     title: undefined,
+    left: [],
+    remarks: [],
     columns: [[]],
     rows,
   }

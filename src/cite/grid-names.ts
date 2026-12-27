@@ -1,5 +1,7 @@
 import { type Cell, hasNumber, isCode, numberOf } from './cells.ts'
+import { isReading } from './column-kinds.ts'
 import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
+import { isDrawn } from './ink.ts'
 import { remembered } from './once.ts'
 
 /** Names and values are short. A cell with more words describes something. */
@@ -197,6 +199,8 @@ export function labelsOf(
     const cell = grid.cell(box)
     if (!cell || !/[\p{L}\d]/u.test(cell.text)) continue
     if (!/\p{L}/u.test(cell.text) && isBeside(box)) break
+    // Readings make repeated names unique too, and stay values.
+    if (i > words && cell.value && isReading(textOver(grid, heads, box) ?? '')) break
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows. A plain
     // number does that only for rows that follow each other. Others are rows of several groups.
@@ -213,6 +217,78 @@ export function labelsOf(
     last = box
   }
   return names
+}
+
+const groupNames = remembered<Box, boolean>()
+
+/** A cell without the lines around it. */
+const insideOf = ({ left, right, top, bottom }: Box) => ({
+  x: left + 4,
+  y: top + 4,
+  width: Math.max(0, right - left - 8),
+  height: Math.max(0, bottom - top - 8),
+})
+
+/**
+ * The names of the groups of a row whose first cells are empty, when each column gives a name once, at
+ * the first row of its group. `isOpen` says that a cell has no name above it either.
+ */
+export function namesAbove(
+  grid: Grid,
+  own: Box,
+  before: readonly Box[],
+  heads: readonly Box[],
+): { readonly names: readonly Box[]; readonly isOpen: boolean } {
+  const cells = before.toReversed()
+  const empty = cells.slice(
+    0,
+    Math.max(
+      0,
+      cells.findIndex((box) => grid.cell(box)),
+    ),
+  )
+  const inner = cells[empty.length]
+  const top = Math.max(0, ...heads.map(({ bottom }) => bottom - grid.near))
+  const from = empty.length ? (sectionAround(grid, own, heads)[0]?.top ?? 0) : 0
+  const names: Box[] = []
+  let isOpen = false
+  /** Where the lowest name on the left stands. */
+  let start = 0
+  for (const box of empty) {
+    const column = rowsOf(grid, box, heads).filter((one) => one.top >= top)
+    // A sign or a picture is no empty cell.
+    if (isDrawn(grid.look, insideOf(box))) break
+    if (!column[0] || !groupNames(column[0], '', () => areGroups(grid, column))) continue
+    const name = column.slice(0, column.indexOf(box)).findLast((one) => grid.cell(one))
+    // The first row of the group has its own name beside it.
+    const beside = name && inner && grid.at((inner.left + inner.right) / 2, middleOf(name))
+    const first = beside && grid.cell(beside)
+    if (name && (!first || first.text === textIn(grid, name))) break
+    if (!name || middleOf(name) < from) isOpen = true
+    // A group that begins on the left has no name here.
+    else if (name.bottom > start) {
+      names.push(name)
+      start = name.top
+    }
+  }
+  return { names, isOpen }
+}
+
+/**
+ * Whether the cells of a column have the names of groups. A name that comes again in the next row shows
+ * that an empty cell has none.
+ */
+function areGroups(grid: Grid, column: readonly Box[]) {
+  const texts = column.map((box) => textIn(grid, box))
+  const named = column.flatMap((box) => grid.cell(box) ?? [])
+  return (
+    named.length > 0 &&
+    texts.every((text, i) => !text || text !== texts[i - 1]) &&
+    named.every(
+      ({ value, text, words }) =>
+        !value && /\p{L}/u.test(text) && !/[.:;]$/u.test(text) && words.length <= mostWords,
+    )
+  )
 }
 
 /** Those of some rows that have the same text in a column. */

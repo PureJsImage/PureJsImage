@@ -2,6 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { isBar } from './bars.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { type Cell, cellOf, hasNumber, holds, type Line, sameLine } from './cells.ts'
+import { isRemark } from './group-end.ts'
 import { namesIn } from './labels.ts'
 import { remembered } from './once.ts'
 import type { Table } from './rows.ts'
@@ -190,7 +191,7 @@ export function sectionOf(
   let wrapped: ReadonlySet<Cell['words'][number]> | undefined
   for (let i = at - 1; i >= body; i--) {
     const [only, ...others] = lines[i]?.cells ?? []
-    if (!only || others.length || only.value) continue
+    if (!only || others.length || only.value || isRemark(only)) continue
     wrapped ??= wraps(
       table,
       body,

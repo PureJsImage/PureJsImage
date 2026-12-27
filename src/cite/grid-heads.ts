@@ -1,4 +1,5 @@
 import { hasNumber, isYear } from './cells.ts'
+import { isColumnCount } from './column-kinds.ts'
 import { type Box, type Grid, rowOf, widthOf as width } from './drawn.ts'
 import { sectionIn } from './grid-names.ts'
 import { saysNothing } from './names-notes.ts'
@@ -31,7 +32,12 @@ export function headsOf(
   isFull: (box: Box) => boolean,
 ): Heads {
   const none = { boxes: [], missing: false, guess: false }
-  const column = above.flatMap((box) => partsOf(grid, box, own) ?? (isFull(box) ? [] : [box]))
+  const { body } = grid.look
+  const isRow = ({ top, bottom }: Box) =>
+    !!body && top + bottom > 2 * body.from && top + bottom < 2 * body.to
+  const column = above
+    .filter((box) => !isRow(box) && !isColumnCount(grid.look, grid.cell(box)))
+    .flatMap((box) => partsOf(grid, box, own) ?? (isFull(box) ? [] : [box]))
   // Beside a wide heading the cell over a column can be empty.
   while (column.length > 1 && !grid.cell(column.at(-1) ?? own)) column.pop()
   const top = column.at(-1)
@@ -151,15 +157,18 @@ export function headsOf(
     all.some((other) => other !== text && withoutNumber(other) === withoutNumber(text))
   const lowest = rowOf(grid, last).map(textOf)
   const isNamed = (box: Box) => {
-    const [name, ...others] = [box, ...grid.walk(box, 'down', (box.left + box.right) / 2)].map(
-      textOf,
-    )
+    const lower = grid.walk(box, 'down', (box.left + box.right) / 2)
+    const [name, ...others] = [
+      box,
+      ...lower.filter((one) => !isColumnCount(grid.look, grid.cell(one))),
+    ].map(textOf)
     // A dash or "not measured" can stand in a column of numbers.
     const texts = others.filter((text) => text && !saysNothing(text))
     return (
       !!name &&
       (!holdsNumber(name) || isCountedName(name, lowest)) &&
-      texts.length > 1 &&
+      // The rows of an earlier page have shown already that these are headings.
+      texts.length > (body ? 0 : 1) &&
       texts.filter((text) => /\d/u.test(text)).length > 0.8 * texts.length
     )
   }

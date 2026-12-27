@@ -1,23 +1,76 @@
 import type { Area } from '../engine/types.ts'
-import { bottomOf, middleX, middleY, shared, spanOf } from './boxes.ts'
+import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
 import type { Grid } from './drawn.ts'
 import type { Asked, Read } from './fits.ts'
 import { fitOf } from './names.ts'
-import type { TableParts } from './table.ts'
+import { cellsBetween } from './places.ts'
+import type { Look, TableParts } from './table.ts'
+import { boxOf } from './zone.ts'
 
 /** The same for all lines of one cell. */
 export const namesOf = ({ label, headings }: TableParts) => `${keyOf(label)}|${keyOf(headings)}`
 export const keyOf = (cells: readonly Cell[]) =>
   cells.map(({ text, x, y }) => `${text} ${Math.round(x)} ${Math.round(y)}`).join('|')
 /**
+ * Whether another column has words at the height of both lines, so that they are two rows. The name of
+ * the row can have several lines itself.
+ */
+export function areRows(look: Look, upper: Cell, lower: Cell, { label, area }: TableParts) {
+  const names = new Set(label.flatMap(({ words }) => words))
+  const last = upper.words.filter((word) => bottomOf(word) > bottomOf(upper) - 0.5 * word.height)
+  const own = { from: Math.min(upper.x, lower.x), to: Math.max(rightOf(upper), rightOf(lower)) }
+  const beside = (line: Area) =>
+    cellsBetween(look.lines, line.y, bottomOf(line)).filter(
+      (cell) =>
+        sameLine(cell, line) &&
+        shared(spanOf(cell), own) <= 0 &&
+        (!area || (middleX(cell) > area.x && middleX(cell) < rightOf(area))) &&
+        !cell.words.some((word) => names.has(word)),
+    )
+  const others = beside(lower)
+  return beside(cellOf(last)).some((cell) =>
+    others.some((other) => shared(spanOf(cell), spanOf(other)) > 0),
+  )
+}
+
+/**
+ * Whether two lines are one cell: they stand between the same two drawn lines, only one name stands
+ * there, and no other column has words at both heights.
+ */
+export function isOneCell(look: Look, upper: Cell, lower: Cell, table: TableParts) {
+  const name = table.label.at(-1)
+  if (!name) return false
+  const [above, below] = [boxOf(look.rules, upper), boxOf(look.rules, lower)]
+  const { top } = above
+  // The last row of a page can have no line below it. Then the lines must stand close together.
+  const isOpen = !above.bottom && lower.y - bottomOf(upper) < 0.6 * lower.height
+  const end = above.bottom?.at ?? bottomOf(lower)
+  if (!top || top.at !== below.top?.at || (!isOpen && !above.bottom)) return false
+  if (above.bottom?.at !== below.bottom?.at) return false
+  const isName = (cell: Cell) => cell.words.every((word) => name.words.includes(word))
+  return (
+    middleY(name) > top.at &&
+    middleY(name) < end &&
+    cellsBetween(look.lines, top.at, end).every(
+      (cell) =>
+        shared(spanOf(cell), spanOf(name)) <= 0 ||
+        middleY(cell) < top.at ||
+        middleY(cell) > end ||
+        isName(cell),
+    ) &&
+    !areRows(look, upper, lower, table)
+  )
+}
+
+/**
  * Lines right below each other with the same names are one cell, unless a line is drawn between them.
- * `isOther` can know more about two of them.
+ * `isOther` can know more about two of them. A cell between drawn lines can have more space in it.
  */
 export function joined<T extends Pick<Read, 'cell' | 'table' | 'empty'>>(
   reads: readonly T[],
   grid: Grid,
-  isOther: (upper: Cell, lower: Cell) => boolean = () => false,
+  isOther: (upper: Cell, lower: Cell, table: TableParts) => boolean = () => false,
 ): readonly T[] {
   const { letters, rules } = grid.look
   const isParted = (upper: Cell, lower: Cell) => {
@@ -37,11 +90,11 @@ export function joined<T extends Pick<Read, 'cell' | 'table' | 'empty'>>(
         !empty &&
         isOne &&
         shared(spanOf(cell), spanOf(read.cell)) > 0 &&
-        read.cell.y - bottomOf(cell) < letters &&
         read.cell.y > cell.y &&
         namesOf(table) === namesOf(read.table) &&
         !isParted(cell, read.cell) &&
-        !isOther(cell, read.cell)
+        ((read.cell.y - bottomOf(cell) < letters && !isOther(cell, read.cell, table)) ||
+          isOneCell(grid.look, cell, read.cell, table))
       )
     })
     const above = result[at]

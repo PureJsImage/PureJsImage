@@ -3,9 +3,18 @@ import { middleX, middleY, rightOf } from './boxes.ts'
 import { type Cell, isLoose, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
-import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
+import { goesOnBelow, halfOf, labelsOf, namesAbove, pairsOf, sectionIn } from './grid-names.ts'
+import { isRemark } from './group-end.ts'
 import { remembered } from './once.ts'
-import { crossedLine, firstRow, noHeading, numberBelow, wideHeading } from './support.ts'
+import {
+  crossedLine,
+  emptyName,
+  firstRow,
+  noGroup,
+  noHeading,
+  numberBelow,
+  wideHeading,
+} from './support.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
 
@@ -69,11 +78,13 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const pair = isHalf ? undefined : pairsOf(grid, all, before.length, heads.boxes)
   const mine = before.slice(0, before.length - half.from)
   // Days of a month and lists of codes go on from row to row, so the first number names nothing.
+  const isList = !pair && goesOnBelow(grid, own, heads.boxes)
+  const groups = pair || isList ? undefined : namesAbove(grid, own, mine, heads.boxes)
   const labels = pair
     ? [pair]
-    : goesOnBelow(grid, own, heads.boxes)
+    : isList
       ? []
-      : labelsOf(grid, own, mine, heads.boxes)
+      : [...(groups?.names ?? []), ...labelsOf(grid, own, mine, heads.boxes)]
   const label = labels.flatMap((box) => grid.cell(box) ?? []).filter(isShort)
   const [name] = label
   const names = before.find((box) => name && grid.cell(box) === name)
@@ -156,6 +167,9 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
       ...(heads.guess ? [firstRow] : []),
       ...(isWide ? [wideHeading] : []),
       ...(isRowBelow ? [numberBelow] : []),
+      // An empty cell with lines around it can also say that there is no name.
+      ...(!single && groups?.names.length ? [emptyName] : []),
+      ...(groups?.isOpen ? [noGroup] : []),
       ...(heads.boxes.some((box) => isCrossed(grid, box)) ? [crossedLine] : []),
     ],
     list: false,
@@ -231,12 +245,13 @@ function sectionOf(
     const cell = grid.cell(box)
     if (partsOf(grid, box, own)) continue
     if (isFull(box)) {
-      if (cell && box !== above.at(-1)) return cell
+      if (cell && box !== above.at(-1) && !isRemark(cell)) return cell
       continue
     }
     const name = first && sectionIn(grid, box)
-    if (name && name.left < first.right && name.bottom <= own.top + grid.near)
-      return grid.cell(name)
+    const text = name && grid.cell(name)
+    if (text && name.left < first.right && name.bottom <= own.top + grid.near && !isRemark(text))
+      return text
   }
   return
 }

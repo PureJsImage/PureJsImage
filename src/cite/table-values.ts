@@ -1,5 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf } from './boxes.ts'
+import type { Joined } from './carried.ts'
 import { type Cell, nameIn } from './cells.ts'
 import { crossing, strikeNote } from './crossed.ts'
 import type { DecimalMark } from './decimal-mark.ts'
@@ -39,6 +40,8 @@ export const textsIn = (names: Names) => names.map(nameIn)
 /** One direction of the words of a page, with what is needed to read a cell of it. */
 export interface Side {
   readonly look: Look
+  /** The page alone, when headings of an earlier page stand in `look`. */
+  readonly page?: Look
   readonly scale: number
   readonly turn: Turn
   readonly grid: Grid
@@ -47,6 +50,8 @@ export interface Side {
   readonly words: readonly Placed[]
   readonly colors: Colors | undefined
   readonly rules: Rules | undefined
+  /** Set when the look has headings and names of an earlier page. */
+  readonly joined?: Joined
 }
 
 /** What the words of a cell say. A cell that stands in several rows is read once. */
@@ -135,14 +140,35 @@ export class CellReader {
     return crossing(colors, inside, turn, rules) ?? visibilityNote(colors, inside, text.words)
   }
 
-  /** The same for a name. It can stand over or beside many values. */
+  /** The same for a name. It can stand over or beside many values, and on an earlier page. */
   nameNotes(role: 'row name' | 'heading' | 'title', cells: Names): readonly string[] {
     return cells.flatMap((cell) => {
-      const key = `${cell.x} ${cell.y} ${cell.text}`
-      if (!this.#names.has(key)) this.#names.set(key, this.#hides(this.regionOf(cell)))
-      const note = this.#names.get(key)
+      const note = this.isOwn(cell) ? this.#hidesName(cell) : this.#earlierNote(cell)
       return note ? [`Check the ${role}. ${note}`] : []
     })
+  }
+
+  #hidesName(cell: Cell) {
+    const key = `${cell.x} ${cell.y} ${cell.text}`
+    if (!this.#names.has(key)) this.#names.set(key, this.#hides(this.regionOf(cell)))
+    return this.#names.get(key)
+  }
+
+  #earlierNote({ words }: Cell) {
+    const { joined } = this.#side
+    return words.map((word) => joined?.notes.get(word)).find(Boolean)
+  }
+
+  /** What is not certain about some names of this page, for the next page where they are used too. */
+  warningsOf(page: number, cells: Names): ReadonlyMap<Placed, string> {
+    return new Map(
+      cells.filter(this.isOwn).flatMap((cell) => {
+        const part = { role: 'heading' as const, ...this.regionOf(cell) }
+        const notes = [this.#hidesName(cell) ?? [], notesOfDoubt(this.#side.text, [part])].flat()
+        const note = `On page ${page}: ${notes.join(' ')}`
+        return notes.length ? cell.words.map((word) => [word, note] as const) : []
+      }),
+    )
   }
 
   /** `mark` is the decimal mark of the table. */
@@ -177,9 +203,16 @@ export class CellReader {
     }
   }
 
+  /** Whether a cell stands on this page. */
+  isOwn = (cell: Cell) => {
+    const { joined } = this.#side
+    return !joined || !cell.words.some((word) => joined.foreign.has(word))
+  }
+
   /** A part of the upright page on the grid of the page. */
   regionOf(area: Area): Area {
-    return regionOn(this.#side, area)
+    const shift = this.#side.joined?.shift ?? 0
+    return regionOn(this.#side, shift ? { ...area, y: area.y - shift } : area)
   }
 
   #empty(cell: Cell, drawn: boolean): Written {
@@ -201,11 +234,11 @@ export class CellReader {
     const key = `${cell.x} ${cell.y} ${cell.text} ${headings.join('|')} ${title?.text}`
     const known = this.#known.get(key)
     if (known) return known
-    const { look, scale, turn, grid, text, words, colors } = this.#side
+    const { look, scale, turn, grid, text, words, colors, joined, page = look } = this.#side
     const indexes = cell.words
-      .flatMap((word) => this.#indexes.get(placeOf(word, 1)) ?? [])
+      .flatMap((word) => this.#indexes.get(placeOf(joined?.origins.get(word) ?? word, 1)) ?? [])
       .sort((a, b) => a - b)
-    const match = cellNumber(words, this.#matchOf([...new Set(indexes)]), look, scale, isUnit)
+    const match = cellNumber(words, this.#matchOf([...new Set(indexes)]), page, scale, isUnit)
     const own = (match?.words ?? indexes).flatMap((i) => words[i] ?? [])
     const around = unionOf(own)
     const region = around ? outward(turnedBack(around, grid, turn), grid) : this.regionOf(cell)
@@ -224,8 +257,12 @@ export class CellReader {
     const all = match?.text ?? cell.text
     const parts = [
       { role: 'place' as const, ...region },
-      ...table.label.map((name) => ({ role: 'label' as const, ...this.regionOf(name) })),
-      ...table.headings.map((name) => ({ role: 'heading' as const, ...this.regionOf(name) })),
+      ...table.label
+        .filter(this.isOwn)
+        .map((name) => ({ role: 'label' as const, ...this.regionOf(name) })),
+      ...table.headings
+        .filter(this.isOwn)
+        .map((name) => ({ role: 'heading' as const, ...this.regionOf(name) })),
     ]
     const made: Written = {
       text: all.slice(0, mostText),

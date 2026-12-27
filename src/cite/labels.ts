@@ -1,5 +1,5 @@
 import type { Area } from '../engine/types.ts'
-import { bottomOf, holdsX, middleX, middleY, ranked, type Span } from './boxes.ts'
+import { bottomOf, holdsX, median, middleX, middleY, ranked, type Span } from './boxes.ts'
 import { type Cell, cellOf } from './cells.ts'
 import { remembered } from './once.ts'
 import type { Table } from './rows.ts'
@@ -82,12 +82,26 @@ function namesOf(table: Table, column: number, body: number): readonly Name[] {
   const boxed = new Map<string, Found[]>()
   for (const found of cells) {
     const { top, bottom } = boxOf(rules, { ...found.cell, x: middleX(found.cell) - 1, width: 2 })
-    if (!top || !bottom) {
+    // At the end of a page no line can stand below the last name of a column with lines.
+    const isLast =
+      !!top && !bottom && boxed.size > 1 && [...boxed.keys()].at(-1)?.endsWith(` ${top.at}`)
+    if (!top || (!bottom && !isLast)) {
       open.push(found)
       continue
     }
-    const key = `${top.at} ${bottom.at}`
+    const key = `${top.at} ${bottom?.at ?? end + 1}`
     boxed.set(key, [...(boxed.get(key) ?? []), found])
+  }
+  const steps = rows.slice(1).map((row, i) => middleY(row) - middleY(rows[i] ?? row))
+  const step = Math.max(0.85 * (median(steps) ?? Infinity), 1.5 * letters)
+  const isAlone = ({ row, isFilled }: Found) => row < 0 && !isFilled
+  /** A name a whole row above or below the row is that of a group. The lines of one name are closer. */
+  const nameIn = (inside: readonly Found[]) => {
+    const isFar = (a: Found | undefined, b: Found | undefined) =>
+      !!a && !!b && middleY(b.cell) - middleY(a.cell) > step
+    const from = inside.findLastIndex((one, i) => isAlone(one) && isFar(one, inside[i + 1])) + 1
+    const to = inside.findIndex((one, i) => i > from && isAlone(one) && isFar(inside[i - 1], one))
+    return inside.slice(from, to < 0 ? inside.length : to)
   }
   for (const [key, inside] of boxed) {
     const [top = 0, bottom = 0] = key.split(' ').map(Number)
@@ -99,7 +113,10 @@ function namesOf(table: Table, column: number, body: number): readonly Name[] {
       (chained(inside, table, rows, isGroup).length > 1 ||
         cells.some((found) => own.includes(found.row) && !inside.includes(found)))
     if (list || !own.length) open.push(...inside)
-    else names.push({ cell: cellOf(inside.flatMap(({ cell }) => cell.words)), rows: own })
+    else {
+      const lines = own.length > 1 ? inside : nameIn(inside)
+      names.push({ cell: cellOf(lines.flatMap(({ cell }) => cell.words)), rows: own })
+    }
   }
   open.sort((a, b) => a.cell.y - b.cell.y)
   const rest: Cell[] = []
@@ -251,7 +268,19 @@ function grouped(
     }),
   ]
   const down = firsts.map((from, i) => ({ from, to: firsts[i + 1] ?? left.length }))
-  if (fromTop && !exact) return take(down)
+  // White space sets the groups apart: it is wider between them than inside of each one.
+  const starts = new Set(firsts)
+  const gaps = items.slice(1).map(({ from }, i) => from - (items[i]?.to ?? from))
+  const [outer, inner] = [true, false].map((is) => gaps.filter((_, i) => starts.has(i + 1) === is))
+  const isApart =
+    fromTop && !!outer?.length && !!inner?.length && Math.max(...inner) < 0.6 * Math.min(...outer)
+  // The middle of two or four rows lies between them. A name in line with a row is no such middle.
+  const isMiddle = middle?.runs.every(({ from, to }, i) => {
+    const [cell, top, end] = [all[i], items[from], items[to - 1]]
+    return !cell || !top || !end || Math.abs(2 * middleY(cell) - top.from - end.to) < 0.5 * pitch
+  })
+  // By chance a middle can be right for a few names that stand at the first rows of their groups.
+  if (fromTop && (!exact || !isMiddle || isApart || all.length > 3)) return take(down)
   if (!middle) return names
   // Both ways can fit. Groups of one size are the likely ones.
   const differs = fromTop && down.some(({ from }, i) => from !== middle.runs[i]?.from)

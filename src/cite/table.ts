@@ -23,11 +23,13 @@ import {
   type Line,
   sameLine,
 } from './cells.ts'
+import { isColumnCount, isQuantity } from './column-kinds.ts'
 import { sides } from './columns.ts'
 import type { Placed } from './direction.ts'
-import { Grid } from './drawn.ts'
+import { rowOf as cellsBeside, Grid } from './drawn.ts'
 import { entryOf } from './entries.ts'
 import { gridAt } from './grid.ts'
+import { withGroupEnd } from './group-end.ts'
 import { headingsOver } from './headings.ts'
 import { listAt } from './list.ts'
 import { remembered } from './once.ts'
@@ -58,6 +60,8 @@ export interface Look extends Paper {
   readonly letters: number
   /** The space between two words of running text, in heights of a word. */
   readonly space: number
+  /** Rows below headings of an earlier page. None of these lines is a heading. */
+  readonly body?: Span
 }
 
 /** A name of another row or column, with the name that this place has in the same column or line. */
@@ -85,6 +89,10 @@ export interface TableParts {
   readonly title: Cell | undefined
   /** The heading of the group of rows. */
   readonly context: Cell | undefined
+  /** Set for a row below the last group that belongs to none, such as the total of all rows. */
+  readonly outside?: true
+  /** Set for a quantity in the first column: the names of its row stand behind it. */
+  readonly behind?: true
   /** The headings over the names of the rows. */
   readonly corner: readonly Cell[]
   /** The names of the other rows and the headings of the other columns. These are many. */
@@ -101,9 +109,11 @@ export interface TableParts {
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
+  const cell = cellAt(look.lines, place)
+  if (isColumnCount(look, cell)) return
   const parts = partsAt(look, place)
   if (!parts) return
-  const table = { ...parts, label: withoutUnit(parts) }
+  const table = withGroupEnd(look, besideFirst(look, cell, { ...parts, label: withoutUnit(parts) }))
   const own = cellAt(look.lines, place)
   const [name] = table.label
   // "4 = 0100" has the name of its value in the same cell.
@@ -117,6 +127,23 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   return isAlike || isEntry
     ? { ...table, label: [], doubts: [], list: isEntry || table.list }
     : table
+}
+
+/**
+ * "Load (kg) | Fan | Current (A)": a quantity in the first column is a value too. The names behind it
+ * name its row.
+ */
+function besideFirst(look: Look, own: Cell | undefined, table: TableParts): TableParts {
+  const heading = table.headings.at(-1)
+  if (!own?.value || table.label.length || table.list || !heading) return table
+  if (!isQuantity(heading.text)) return table
+  const last = cellsBetween(look.lines, own.y, bottomOf(own)).findLast(
+    (cell) => cell.x > rightOf(own) && cell.value && sameLine(cell, own),
+  )
+  const names = last && partsAt(look, last)?.label
+  if (!names?.some((name) => holds(name, own))) return table
+  const label = names.filter((name) => !holds(name, own))
+  return label.length ? { ...table, label, behind: true } : table
 }
 
 /** "mW" below "Unit" says how the row is measured, and is no second name of it. */
@@ -170,10 +197,34 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
   const isBetter = ({ doubts, headings }: TableParts) =>
     !gaps || (doubts.length <= gaps.doubts.length && headings.length >= gaps.headings.length)
   if (rows && isBetter(rows)) return rows
-  // The first line can stand below the headings. The rows are sure when both ways name them alike.
-  const nameOf = ({ label }: TableParts) => label.map(({ text }) => text).join(' ')
-  if (table && rows && !rows.headings.length && nameOf(rows) && nameOf(rows) === nameOf(table))
-    return withDoubts(table, 'rows')
+  // The first line can stand below the headings, or below a wide one over all of them. The rows are
+  // sure when both ways name them alike.
+  const nameOf = (cells: readonly Cell[]) => cells.map(({ text }) => text).join(' ')
+  const wide = table && rows ? table.headings.length - rows.headings.length : -1
+  const isPart =
+    !!table &&
+    !!rows &&
+    nameOf(rows.headings) === nameOf(table.headings.slice(wide)) &&
+    // A wide heading that is read in parts does not stand alone in its line.
+    (!rows.headings.length ||
+      table.headings
+        .slice(0, wide)
+        .every((cell) =>
+          cellsBetween(look.lines, cell.y, bottomOf(cell)).every(
+            (one) => one === cell || !sameLine(one, cell),
+          ),
+        ))
+  if (table && rows && isPart && rows.label.length) {
+    const group = rows.context ?? table.context
+    const names = [nameOf(rows.label), nameOf([...(group ? [group] : []), ...rows.label])]
+    if (names.includes(nameOf(table.label))) {
+      // The name of the first group stands right below the headings, and is none of them.
+      const headings = table.headings.filter(
+        (cell, i) => !i || !isGroupLine(look, place, cell, table.headings),
+      )
+      return withDoubts({ ...table, headings, label: rows.label, context: group }, 'rows')
+    }
+  }
   // A list of contents has no headings, and a part of an index has only its letter.
   const isLetter = table?.headings.every(({ text }) => /^(?:\p{L}|\d+)$/u.test(text)) ?? true
   const entry = isLetter ? entryOf(look, place) : undefined
@@ -186,6 +237,20 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
 function bandsAt(look: Look, place: Area): TableParts | undefined {
   const drawn = banded(look, place)
   return drawn && gridAt(drawn, place, true)
+}
+
+/** Whether a cell below some headings is alone in its row. */
+function isGroupLine(look: Look, place: Area, cell: Cell, headings: readonly Cell[]) {
+  const drawn = banded(look, place)
+  const grid = drawn && Grid.of(drawn)
+  const box = grid?.at(middleX(cell), middleY(cell))
+  return (
+    !!grid &&
+    !!box &&
+    grid.cell(box)?.text === cell.text &&
+    cellsBeside(grid, box).filter((one) => grid.cell(one)).length === 1 &&
+    headings.some((other) => other !== cell && bottomOf(other) <= box.top + grid.near)
+  )
 }
 
 /** A single entry of a contents page. */

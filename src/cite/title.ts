@@ -50,13 +50,14 @@ export function titleOf(
   const rows = all.filter(
     ({ cells }) => cells.filter((cell) => overlaps(cell, zone) && !isCaption(cell.text)).length > 1,
   )
-  /** Whether rows stand next to a side of a caption. */
+  /** Whether rows stand next to a side of a caption. A sentence or a space can be between them. */
   const beside = (cell: Cell, above: boolean) =>
     rows.some((row) => {
       const gap = above ? cell.y - bottomOf(row) : row.y - bottomOf(cell)
-      return gap > -0.3 * letters && gap < 2.5 * letters
+      return gap > -0.3 * letters && gap < 5 * letters
     })
-  // Captions of two tables can stand at the same distance. Their page has one habit.
+  // Captions of two tables can stand at the same distance. Their page has one habit: the first one
+  // has no rows above it, or the last one has none below it.
   let habit = 0
   for (const cell of captions) {
     if (!overlaps(cell, zone) || isFigure(cell.text) || !isCaption(cell.text)) continue
@@ -73,7 +74,8 @@ export function titleOf(
     const gap = (above ? first.y - bottomOf(cell) : cell.y - bottomOf(last)) / letters
     if (gap >= 5 || (isFigure(cell.text) && gap >= 2)) continue
     // The rows on its other side are the ones of another table.
-    const taken = !isPlain && beside(cell, above) && (above ? habit <= 0 : habit > 0)
+    // Without a habit, a caption between two tables names the next one.
+    const taken = !isPlain && beside(cell, above) && (above ? habit < 0 : habit >= 0)
     const against = !isPlain && (above ? habit < 0 : habit > 0)
     heads.push({
       cell,
