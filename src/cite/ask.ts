@@ -14,6 +14,7 @@ import { mostRead, PageNames } from './name-search.ts'
 import { isBesideRow } from './name-ties.ts'
 import {
   Continuations,
+  type Continued,
   continuedCells,
   inContinuation,
   type Named,
@@ -29,6 +30,7 @@ import { indexFor, namesOnly } from './page-search.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { printed } from './printed.ts'
+import type { Turn } from './turn.ts'
 import type { Citation, CiteAnswer, CitedRegion, CiteOptions } from './types.ts'
 import { gaps, listed, pagesOf } from './value.ts'
 
@@ -401,11 +403,11 @@ export async function namedAt(
   names: Names,
   area: Area,
   known?: NamedPage,
-  from?: number,
+  from?: number | Continued,
 ) {
   const asked = askedOf(names)
   const one = known ?? (await NamedPage.open(paper, page))
-  const more = from && (await new Continuations(paper).through(from, page))
+  const more = typeof from === 'number' ? await new Continuations(paper).through(from, page) : from
   if (from && !more) return
   const { both, other } = more
     ? { both: continuedCells(more, asked), other: [] }
@@ -446,7 +448,7 @@ export async function citeParts(
   file: Citation['file'],
   page: number,
   all: readonly CitedRegion[],
-  turn: Citation['turn'],
+  turn: Turn | undefined,
   notesOfPlace: readonly string[],
   { alone, ...names }: Pick<Names, 'row' | 'heading'> & { readonly alone: boolean },
   platform: FormatPlatform,

@@ -110,6 +110,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `openCitation` checks names on earlier pages. `cite --find` points to the earlier table. `evidence` counts a row split across pages once.
 - `cite`, `tables` and `evidence` follow row names and headings across PDF pages. A repeated row can give more than one answer.
 - Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
 - ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.

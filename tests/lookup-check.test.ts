@@ -1,5 +1,6 @@
 import { beforeAll, expect, it } from 'vitest'
 import { checkCitation, cite, openCitation } from '../src/cite/node.ts'
+import { collect, type Job } from '../src/collect/index.ts'
 import { drawn, sheets } from './helpers/cite.ts'
 
 const x = [50, 160, 260, 360]
@@ -67,4 +68,43 @@ it('keeps the check for a single page from 0.31.0', async () => {
   const { citations } = await cite(file, { row: 'A1', heading: 'Power', page: 1 })
   const saved = JSON.stringify({ ...citations[0], madeBy: 'purejsimage 0.31.0' })
   expect((await openCitation(saved, { file })).same).toBe('yes')
+})
+
+it('says where the table began when looking for the value', async () => {
+  const answer = await cite(file, { find: '20' })
+  expect(answer.reason).toContain('table goes on from page 1')
+  expect(answer.reason).toContain('heading "Power" on page 1')
+})
+
+it('keeps the reading below a page break once for each row and each value', async () => {
+  const first = drawn(x, 160, [
+    ['Port', 'Power', 'Limit'],
+    ['A1', '10', '11'],
+    ['A2', '12', '13'],
+    ['A3', '', '15'],
+  ])
+  const next = drawn(x, 740, [
+    ['', '20', ''],
+    ['B2', '22', '23'],
+    ['B3', '24', '25'],
+  ])
+  const input = sheets([first, next])
+  const job: Job = {
+    values: {
+      rows: { each: 'row', heading: 'Power' },
+      readings: { each: 'value', heading: 'Power', unit: '1', max: { heading: 'Limit' } },
+    },
+  }
+  const [result] = await Array.fromAsync(collect([{ name: 'ports.pdf', input }], job))
+  if (!result) throw new Error('No report for ports.pdf.')
+  for (const name of ['rows', 'readings']) {
+    const lines = result.lines.filter((line) => line.name === name)
+    expect(lines.map((line) => line.value)).toEqual([10, 12, 20, 22, 24])
+    expect(lines[2]).toMatchObject({ item: 'A3', page: 2, state: 'look' })
+    expect(lines[2]?.notes.join(' ')).toContain('not sure')
+    expect(lines[2]?.picture?.shows).not.toContain('heading')
+  }
+  const split = result.lines.find((line) => line.name === 'readings' && line.item === 'A3')
+  expect(split?.citations.map((c) => c.picture.page)).toEqual([2, 1])
+  expect(split?.max).toBe(15)
 })

@@ -220,7 +220,7 @@ export class Continuations {
 }
 
 /** The first table with the names that go on from an earlier page. */
-interface Continued {
+export interface Continued {
   readonly page: number
   readonly scale: number
   readonly before: Carried

@@ -394,7 +394,8 @@ async function linesOf(
     const { placeLines } = await import('./places.ts')
     return fitting(...placeLines(await askFile(file, question, whole, known), unit))
   }
-  if (each === 'value') return valuesOf(opened, { options: asked, question }, { unit, min, max })
+  if (each === 'value' || each === 'row')
+    return valuesOf(opened, { options: asked, question }, { unit, min, max })
   if (each === undefined) {
     const answer = await askFile(file, question, whole, known)
     // The other places of a clear answer fit less well.
@@ -430,7 +431,7 @@ async function linesOf(
     known.paper,
     known.identity,
     question.named?.heading ?? [],
-    each === 'row' ? undefined : each,
+    each,
     { near, page },
     file.platform,
     whole,
