@@ -153,8 +153,9 @@ as other PDF pictures. It interpolates between the 16 solid ink combinations
 measured with `pdfimages`. Viewers can choose different colors.
 
 The reader applies the image's Decode array before the tint function. A color
-key uses the original samples. JPEG 2000 uses the precision in the codestream
-and ignores Decode except on stencils. For JPEG 2000 inks and indices, use
+key uses the original samples. JPEG 2000 uses the precision in the codestream.
+The PDF standard ignores Decode for JPEG 2000, but other PDF programs use it and
+files rely on it, so the reader uses it too. For JPEG 2000 inks and indices, use
 unsigned components of the same depth, up to 16 components. The packed samples,
 RGB result and a tile must fit in memory. Embedded palettes and channel maps
 need a PDF program.

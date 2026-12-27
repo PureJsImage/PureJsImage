@@ -159,6 +159,10 @@ async function* freshRgb(
   }
   const data = withoutLineEnd(await file.data(s, true))
   const label = space.label ?? space.kind
+  // ISO 32000-1 table 89 ignores Decode for JPX. Poppler, Ghostscript and Firefox all use it, and
+  // files rely on it: without it, their photos are negatives.
+  const decodeOf = (channels: number) =>
+    d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
   // Keep the original indices and inks, including the low byte of a 16-bit tint.
   if (space.channels === 4 || space.tint || space.palette) {
     const image = await (await import('./jpx.ts')).componentJpx(
@@ -178,22 +182,20 @@ async function* freshRgb(
       height,
       image.bits,
       space,
-      undefined,
+      decodeOf(space.channels),
       colorKey?.ranges,
       colorKey?.alpha,
     )
     return
   }
   const images = compressed(file, data, fig, scale, region, stripHeight)
-  // ISO 32000-1 table 89 ignores Decode for JPX except for stencils.
-  const hasDecode = d.has('Decode') && fig.stencil
   const profile = space.profile?.rgb
   for await (const image of images) {
     if (space.kind === 'embedded')
       space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
     if (image.count !== space.channels)
       unsupported(`${label} with ${image.count} compressed components`)
-    const decode = hasDecode ? file.nums(d.get('Decode'), space.channels * 2) : undefined
+    const decode = decodeOf(space.channels)
     if (colorKey) {
       if (colorKey.ranges.length !== image.count * 2 || stripHeight || scale !== 1) bad()
       yield rgb(
