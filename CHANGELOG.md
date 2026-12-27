@@ -17,7 +17,7 @@ All notable changes to PureJsImage are documented in this file.
 - Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
 - `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
   edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
-  values and words that changed. In code it is `findChanges` from
+  values and words that changed. Products of a catalog are paired by their code or name. In code it is `findChanges` from
   `purejsimage/changes`. [The guide](docs/compare.md) explains the words.
 - `cite`, `compare` and `text` read scanned pages with a program or service that you choose. Pass a function in `words`, or use
   `--words tesseract` in a shell. Every answer names the reader, and a value that it is not sure about is `unclear`.

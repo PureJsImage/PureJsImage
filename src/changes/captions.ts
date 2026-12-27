@@ -72,15 +72,17 @@ export function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
   return new Set([...found.values()].filter((lines) => lines.length >= enough).flat())
 }
 
-/** A line with more cells than two for each figure above or below it belongs to a table. */
-export function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[]) {
+/**
+ * A line with more cells than two for each figure above or below it belongs to a table. A figure can
+ * have `most` lines, and the last one is far away from it.
+ */
+export function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[], most = 0) {
   return lines.flatMap((line) => {
     const cells = phrases([line])
     if (cells.length < 3) return cells
-    const near = figures.filter(({ box: [, y, , h] }) => {
-      const [, top, , high] = line.box
-      return top + high > y - reach && top < y + h + reach
-    })
+    const [, top, , high] = line.box
+    const far = Math.max(reach, 1.5 * most * high)
+    const near = figures.filter(({ box: [, y, , h] }) => top + high > y - far && top < y + h + far)
     return cells.length > 2 * near.length ? [] : cells
   })
 }

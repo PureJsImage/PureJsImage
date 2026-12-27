@@ -72,31 +72,50 @@ function joinedRows(olds: readonly Row[], news: readonly Row[]): Rows[] {
   })
 }
 
+/** The most lines that a writer makes of one. */
+const mostParts = 4
+
+/** Lines in a row that together say the same in both files, broken at other places. */
+function equalRuns(olds: readonly Row[], news: readonly Row[]) {
+  const found: Rows[] = []
+  const free = new Set([...olds, ...news])
+  const runs = (rows: readonly Row[], from: number) =>
+    Array.from({ length: mostParts }, (_, i) => rows.slice(from, from + i + 1)).filter(
+      (run, i) => run.length === i + 1 && run.every((row) => free.has(row)),
+    )
+  for (let i = 0; i < olds.length; i++)
+    for (let j = 0; j < news.length; j++)
+      for (const one of runs(olds, i)) {
+        const [old, key] = [one.flat(), keyOf(one.flat())]
+        const other = runs(news, j).find((run) => keyOf(run.flat()) === key)
+        if (!other || !one.every((row) => free.has(row)) || !sameText(old, other.flat())) continue
+        for (const row of [...one, ...other]) free.delete(row)
+        found.push({ old, new: other.flat() })
+      }
+  return {
+    found,
+    olds: olds.filter((row) => free.has(row)),
+    news: news.filter((row) => free.has(row)),
+  }
+}
+
 const shapeOf = (row: Row) => keyOf(row).replace(/\d+/gu, '0')
 
 /** Compares the lines of one product. Their order says nothing. */
 export function compareRows(olds: readonly Row[], news: readonly Row[]): ComparedRows {
   const links: [Token, Token][] = []
-  const right = new Set(news)
-  const left: Row[] = []
-  for (const row of olds) {
-    const same = [...right].find((other) => keyOf(other) === keyOf(row) && sameText(row, other))
-    if (!same) {
-      left.push(row)
-      continue
-    }
-    right.delete(same)
-    links.push(...linked(row, same))
-  }
+  const equal = equalRuns(olds, news)
+  for (const rows of equal.found) links.push(...linked(rows.old, rows.new))
+  const [left, right] = [equal.olds, equal.news]
   const changed: Rows[] = []
   const [gone, added]: [Row[], Row[]] = [[], []]
-  for (const rows of left.length && right.size ? joinedRows(left, [...right]) : []) {
+  for (const rows of left.length && right.length ? joinedRows(left, right) : []) {
     if (!rows.new.length) gone.push(rows.old)
     else if (!rows.old.length) added.push(rows.new)
     else if (sameText(rows.old, rows.new)) links.push(...linked(rows.old, rows.new))
     else changed.push(rows)
   }
-  if (!left.length || !right.size) return { links, changed, gone: left, added: [...right] }
+  if (!left.length || !right.length) return { links, changed, gone: left, added: right }
   // "51.20" and "43.74" share no word. A line of the same form comes first, then the next one.
   const isLike = [
     (old: Row, next: Row) => shapeOf(old) === shapeOf(next),

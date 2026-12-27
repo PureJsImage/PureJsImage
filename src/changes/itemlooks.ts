@@ -50,9 +50,9 @@ function placesStay({ old, partners }: Products) {
 }
 
 /**
- * Pairs the products that no line names. First those that look alike and have the most words in
- * common, then those with equal words or on the same place. The latter can be two products, so they
- * go into `doubt`.
+ * Pairs the products that no line names. First those with equal words or an equal price, then those
+ * that look alike, and last those on the same place. Pairs whose pictures differ can be two products,
+ * so they go into `doubt`.
  */
 export async function pairByLooks(
   products: Products,
@@ -95,8 +95,9 @@ export async function pairByLooks(
         join(one, two, looksLike.has(`${olds.indexOf(one)} ${news.indexOf(two)}`))
     }
   }
-  // The price and the other words are the same, but the picture may be another one.
+  // The price is the same, but the picture may be another one. Two products can trade pictures.
   joinEqual(text)
+  joinEqual(priceOf)
   alike.sort((a, b) => b.score - a.score)
   for (const { one, two, score } of alike) {
     if (!free([one]).length || !free([two]).length) continue
@@ -110,7 +111,6 @@ export async function pairByLooks(
     )
     if (!rivals.length) join(one, two, true)
   }
-  joinEqual(priceOf)
   if (placesStay(products))
     for (const two of free(news)) {
       const one = free(olds).find((item) => onePlace(item, two))

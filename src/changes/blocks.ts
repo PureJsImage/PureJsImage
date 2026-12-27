@@ -125,7 +125,7 @@ export function blocksOf(figures: readonly Figure[], pages: ReadonlyMap<number, 
   const text = withoutRunning(pages)
   const onPages = [...Map.groupBy(figures, ({ page }) => page)].map(([page, own]) => ({
     own,
-    lines: cellsOutsideTables(text.get(page) ?? [], own),
+    lines: cellsOutsideTables(text.get(page) ?? [], own, mostLines),
   }))
   const blocks = new Map<Figure, Phrase[]>()
   const taken = new Set<Phrase>()

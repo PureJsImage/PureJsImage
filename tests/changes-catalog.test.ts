@@ -153,6 +153,44 @@ describe('catalogs whose products moved', () => {
     expect(pictures(report)).toEqual([])
   })
 
+  it('reads lines that a writer broke, and three products in a row', async () => {
+    const page = (codes: readonly [string, string, string], days: string, broken: boolean) => {
+      const lines = codes.flatMap((code, i): [number, number, string][] => {
+        const left = 20 + 195 * i
+        const texts = [`Code ${code}`, 'Oak wood', 'Two parts', 'With screws', 'USD 12.50']
+        const note = `* Ships in ${i === 1 ? days : 3} days.`
+        const cut = note.length - 5
+        texts.push(...(broken ? [note.slice(0, cut).trim(), note.slice(cut)] : [note]))
+        return texts.map((text, n) => [left, 254 + 14 * n, text])
+      })
+      return lines
+    }
+    const seeds = [1, 2, 3]
+    const file = async (days: string, broken: boolean, turn: number) => {
+      const codes = ['P-5171', 'P-5178', 'P-5185', 'P-5192', 'P-5199', 'P-5206']
+      const groups = [codes.slice(0, 3), codes.slice(3)] as [string, string, string][]
+      const pictures = await Promise.all(
+        seeds.map(async (seed, i) => [20 + 195 * i, 240, await photo(seed, 85)] as const),
+      )
+      const pages = groups.map((own, i) => ({
+        pictures,
+        lines: page(own as [string, string, string], i ? '3' : days, broken),
+      }))
+      return paper(turn ? pages.toReversed() : pages)
+    }
+    const report = await compare(await file('7', false, 0), await file('9', true, 1))
+    expect(words(report)).toEqual([
+      {
+        kind: 'value',
+        near: 'Code P-5178',
+        old: '* Ships in 7 days.',
+        new: '* Ships in 9 days.',
+        part: { old: '7', new: '9' },
+      },
+    ])
+    expect(report.items).toEqual({ moved: 5, words: 1 })
+  })
+
   it('does not guess when no line names a product', async () => {
     const plain = [a, b, c, { price: '80.10', photo: 6 }]
     const news = [c, a, b, { price: '15.75', photo: 9 }]

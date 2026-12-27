@@ -5,6 +5,7 @@ import type { Vote } from './origin.ts'
 import type { Product, Products } from './products.ts'
 import type { WordChange } from './types.ts'
 import { couldBe, type Matched, unknownLetter } from './wording.ts'
+import { brokenLines } from './wraps.ts'
 
 type Row = readonly Token[]
 interface Entry {
@@ -20,8 +21,20 @@ const nearby = 24
 const isMoved = (one: Product, two: Product) =>
   one.figure.box.some((v, i) => Math.abs(v - (two.figure.box[i] ?? 0)) > nearby)
 
-const rowsOf = ({ lines, page }: Product): Row[] =>
-  lines.map((line) => line.words.map((word, at) => ({ ...word, page, line, at })))
+/** The words of each line. A line that the writer broke into two is one again. */
+function rowsIn(items: readonly Product[]) {
+  const goesOn = brokenLines(items)
+  return ({ lines, page }: Product): Row[] => {
+    const rows: Token[][] = []
+    for (const [i, line] of lines.entries()) {
+      const before = lines[i - 1]
+      const row = line.words.map((word, at) => ({ ...word, page, line, at }))
+      if (before && goesOn(before, line)) rows.at(-1)?.push(...row)
+      else rows.push(row)
+    }
+    return rows
+  }
+}
 
 const text = (row: Row) => row.map((token) => token.text).join('')
 const isUnread = (row: Row) => row.some((token) => token.text.includes(unknownLetter))
@@ -38,21 +51,22 @@ export class ItemWords {
   readonly owners = new Map<WordChange, Product>()
 
   constructor({ old, new: news, partners }: Products) {
+    const [oldRows, newRows] = [rowsIn(old), rowsIn(news)]
     for (const product of old) {
       const partner = partners.get(product)
-      const rows = rowsOf(product)
+      const rows = oldRows(product)
       this.#tokens.old.push(...rows.flat())
       if (!partner) {
         this.#whole(product, rows, 'gone')
         continue
       }
-      const others = rowsOf(partner)
+      const others = newRows(partner)
       this.#tokens.new.push(...others.flat())
       this.#pair(partner, rows, others, isMoved(product, partner) || product.page !== partner.page)
     }
     for (const product of news) {
       if (partners.has(product)) continue
-      const rows = rowsOf(product)
+      const rows = newRows(product)
       this.#tokens.new.push(...rows.flat())
       this.#whole(product, rows, 'new')
     }

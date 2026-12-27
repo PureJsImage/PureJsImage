@@ -1,4 +1,5 @@
 import type { Phrase, Word } from './lines.ts'
+import { fullLines } from './wraps.ts'
 
 /** The lines of a product, from top to bottom. */
 export interface Named {
@@ -17,6 +18,9 @@ const digitsIn = (text: string) => text.replace(/\D/gu, '').length
 /** `LX5145B`, `P-5171`, `5721-504` and `2722`, but no price, date or `40`. */
 const isCode = (text: string) =>
   !amount.test(text) && digitsIn(text) >= (/\p{L}/u.test(text) ? 3 : 4)
+
+/** `2016` can be a year or a code. */
+const isYear = (text: string) => /^(?:19|20)\d\d$/u.test(text.replace(/[^\p{L}\d]/gu, ''))
 
 export const isValue = ({ text }: Word) => currency.test(text) || amount.test(text)
 
@@ -51,7 +55,13 @@ function shapeOf(words: readonly Word[], common: ReadonlySet<string>) {
   const parts: string[] = []
   for (const { text } of words) {
     const own = plain(text)
-    const part = isCode(text) ? '#' : common.has(own) || !/\p{L}/u.test(own) ? own : 'a'
+    const part = isYear(text)
+      ? '%'
+      : isCode(text)
+        ? '#'
+        : common.has(own) || !/\p{L}/u.test(own)
+          ? own
+          : 'a'
     if (part !== 'a' || parts.at(-1) !== 'a') parts.push(part)
   }
   return parts.join(' ')
@@ -71,23 +81,34 @@ function candidatesOf<T extends Named>(items: readonly T[], common: ReadonlySet<
     count.set(keyOf(words), (count.get(keyOf(words)) ?? 0) + 1)
   const often = Math.max(2, 0.04 * items.length)
   const isRare = ({ words }: Phrase) => (count.get(keyOf(words)) ?? 0) <= often
-  const wide = Math.max(0, ...items.flatMap(({ lines }) => lines.map(({ box }) => box[2])))
-  /** The next word did not fit on a line, so the writer broke it there. */
-  const goesOn = ({ box: [, , w, h] }: Phrase, next: Phrase | undefined) =>
-    !next || w + 0.3 * h + (next.words[0]?.box[2] ?? 0) > 0.85 * wide
-  return items.flatMap((item): Candidate<T>[] =>
+  const isFull = fullLines(items)
+  const all = items.flatMap((item): Candidate<T>[] =>
     item.lines.flatMap((_, at) =>
       [1, 2, 3].flatMap((count) => {
         const parts = item.lines.slice(at, at + count)
         const words = parts.flatMap((part) => part.words)
         if (parts.length < count || !parts.some(isRare)) return []
         if (count > 1 && words.some(isValue)) return []
-        if (!parts.every((part, i) => goesOn(part, parts[i + 1]))) return []
-        const shape = shapeOf(words, common)
-        return canName(shape, words) ? [{ item, words, parts, key: keyOf(words), shape }] : []
+        if (!parts.every((part, i) => isFull(part, parts[i + 1]))) return []
+        return [{ item, words, parts, key: keyOf(words), shape: shapeOf(words, common) }]
       }),
     ),
   )
+  // Among codes such as 5171, 2016 is a code. Beside other years only, it is a year.
+  const shapes = new Set(all.map(({ shape }) => shape))
+  const known = (shape: string) => {
+    const code = shape.replaceAll('%', '#')
+    return shapes.has(code) ? code : shape
+  }
+  return all.flatMap((one) => {
+    const shape = known(one.shape)
+    if (!canName(shape, one.words)) return []
+    // `Made in 2016` goes with `In stock` below it, but the two are no name.
+    const [first] = one.parts
+    const start = first && one.parts.length > 1 ? known(shapeOf(first.words, common)) : ''
+    if (first && /[0%]/u.test(start) && !canName(start, first.words)) return []
+    return [{ ...one, shape }]
+  })
 }
 
 const once = <T>(all: readonly Candidate<T>[]) =>
@@ -112,6 +133,32 @@ function agreement(one: Candidate<Named>, two: Candidate<Named>) {
     shared++
   }
   return shared / Math.max(a.length, b.length)
+}
+
+/**
+ * A product that only one file has can have a name in two lines. The names that both files have say
+ * if the writer breaks them.
+ */
+function joinParts<T extends Named>(
+  names: Map<T, Candidate<T>>,
+  all: ReadonlyMap<string, Candidate<T>>,
+  partners: ReadonlyMap<T, T>,
+) {
+  const longer = new Map<T, Candidate<T>>()
+  for (const one of all.values()) {
+    const name = names.get(one.item)
+    const last = longer.get(one.item) ?? name
+    if (!name || !last || one.shape !== name.shape || one.parts[0] !== name.parts[0]) continue
+    if (one.parts.length > last.parts.length) longer.set(one.item, one)
+  }
+  let [broken, whole] = [0, 0]
+  for (const [item, { parts }] of names) {
+    if (!partners.has(item)) continue
+    if (parts.length > 1) broken++
+    if (longer.has(item)) whole++
+  }
+  if (broken <= whole) return
+  for (const [item, one] of longer) if (!partners.has(item)) names.set(item, one)
 }
 
 export interface Pairing<T> {
@@ -142,13 +189,18 @@ export function pairNames<T extends Named>(olds: readonly T[], news: readonly T[
         ]),
       )
     const [olds, news] = [count(before), count(after)]
-    const sums = new Map<string, number>()
+    // Broken lines give several candidates of one kind for a product. The best one counts.
+    const shares = new Map<string, Map<T, number>>()
     for (const [key, one] of from) {
       const two = to.get(key)
       if (!two) continue
       const own = 0.2 + 0.8 * agreement(one, two)
-      sums.set(kind(one), (sums.get(kind(one)) ?? 0) + own)
+      const known = shares.get(kind(one)) ?? new Map<T, number>()
+      shares.set(kind(one), known.set(one.item, Math.max(own, known.get(one.item) ?? 0)))
     }
+    const sums = new Map(
+      [...shares].map(([key, all]) => [key, [...all.values()].reduce((sum, v) => sum + v, 0)]),
+    )
     return (one: Candidate<T>) =>
       // A kind that only one or two products have says little.
       (sums.get(kind(one)) ?? 0) /
@@ -173,6 +225,11 @@ export function pairNames<T extends Named>(olds: readonly T[], news: readonly T[
     if (one?.item !== item || !two || newNames.get(two.item)?.key !== key) continue
     partners.set(item, two.item).set(two.item, item)
   }
+  for (const [names, all] of [
+    [oldNames, from],
+    [newNames, to],
+  ] as const)
+    joinParts(names, all, partners)
   return {
     partners,
     names: new Map([...oldNames, ...newNames].map(([item, { parts }]) => [item, parts])),
