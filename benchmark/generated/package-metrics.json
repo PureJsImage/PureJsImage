@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.31.0",
-    "unpackedPackageBytes": 24265048,
+    "unpackedPackageBytes": 24264332,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1781,13 +1781,13 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 9959,
+      "gzipBytes": 9836,
       "id": "command",
       "implementation": "package-core",
-      "minifiedJsBytes": 26002,
+      "minifiedJsBytes": 25644,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 8633
+      "brotliBytes": 8514
     },
     {
       "category": "purejsimage-entry",
