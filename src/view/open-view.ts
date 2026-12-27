@@ -5,7 +5,7 @@ import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
-import type { Range, Step } from '../blocks/step.ts'
+import { notesOf, type Range, type Step } from '../blocks/step.ts'
 import { checkedBackground } from '../canvas-color.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
@@ -402,7 +402,7 @@ export class Viewer {
         ...(flipY ? { flipY } : {}),
         ...(photo && orientation > 1 ? { geometry: photoGeometry(photo.metadata) } : {}),
       }
-      const notes = [...step.notes]
+      const notes = notesOf(step.notes)
       let whole: ReadView | undefined
       const settings: ViewSettings = {
         tileSize,

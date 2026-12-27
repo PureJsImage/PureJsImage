@@ -5,6 +5,7 @@ import type { Markers } from '../shared/window.ts'
 import {
   type Context,
   componentList,
+  digitsNote,
   filteredOutput,
   isWide,
   type NumberSamples,
@@ -74,7 +75,10 @@ export function gray(input: Step, context: Context): Step {
       bytes ? grayBytes(tile, output) : graySamples(tile, output, missing, whole),
   )
   const component = { id: 'gray', name: 'Gray', kind: 'intensity', missing: [] } as const
-  return oneComponent(input, made, component, ranges?.[0])
+  return {
+    ...oneComponent(input, made, component, ranges?.[0]),
+    notes: [...input.notes, ...digitsNote(image, context)],
+  }
 }
 
 export const connect = (input: Step, _values: object, context: Context) => gray(input, context)

@@ -30,7 +30,7 @@ import {
   type Sources,
   withSources,
 } from './sources.ts'
-import { type Context, foundOnceRead, isExact, type Step, Unmet } from './step.ts'
+import { type Context, foundOnceRead, isExact, notesOf, type Step, Unmet } from './step.ts'
 import type { Table } from './table.ts'
 
 export type Want =
@@ -252,9 +252,16 @@ export function answerOf(
   }
   const unmet = numbers.find((made) => made instanceof Unmet)
   if (unmet) throw unmet.failure(reportOf({ ...told, more: [] }))
+  const notes = notesOf(step.notes)
+  const precision = step.notes.some((note) => typeof note === 'function' && note() !== undefined)
+  const warning = 'rowCount' in value ? value.precisionNotes() : []
+  const reduced =
+    (step.stored === 'int64' || step.stored === 'uint64') &&
+    changes.some(({ code }) => code === 'PRECISION_REDUCED')
   const report = reportOf({
     ...told,
     more: [
+      ...warning,
       ...('output' in value ? [writtenLine(value)] : []),
       ...changes.map(({ message }) => message),
       ...(untold ? [untoldLine] : []),
@@ -265,8 +272,8 @@ export function answerOf(
   return {
     value,
     steps: used,
-    exact: isExact(step) && !found.length,
-    notes: step.notes,
+    exact: isExact(step) && !found.length && !precision && !warning.length && !reduced,
+    notes: [...notes, ...warning],
     report,
     changes,
     found,

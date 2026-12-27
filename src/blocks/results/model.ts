@@ -6,7 +6,15 @@ import type { CropOptions } from '../../pipeline.ts'
 import type { Change } from '../../programs/types.ts'
 import { readWindow, scratch } from '../shared/window.ts'
 import { count, percent, short } from '../shared/words.ts'
-import { type Context, colors, ownValue, type Step, sourceArea, wholeArea } from '../step.ts'
+import {
+  type Context,
+  colors,
+  isWide,
+  ownValue,
+  type Step,
+  sourceArea,
+  wholeArea,
+} from '../step.ts'
 import type { ModelOptions } from './model-options.ts'
 
 /** The numbers of one image, in the order that a model takes. */
@@ -118,6 +126,8 @@ export function modelOf(
       let least = Number.POSITIVE_INFINITY
       let most = Number.NEGATIVE_INFINITY
       let missing = 0
+      let rounded = false
+      const wide = isWide(image.type)
       let clipped = 0
       let blended = 0
 
@@ -160,6 +170,11 @@ export function modelOf(
             if (value > high) high = value
             if (clips && (value < -0.5 || value >= 255.5)) clipped++
             output[to] = value
+            if (wide && !rounded) {
+              const raw = tile.data[row * tile.stride + x * channels + channel]
+              rounded =
+                output[to] !== value || (typeof raw === 'bigint' && BigInt(Number(raw)) !== raw)
+            }
           }
         }
         least = low
@@ -173,6 +188,14 @@ export function modelOf(
         const range = found ? `, from ${short(least)} to ${short(most)}` : ''
         const formula = `(sample x ${short(scale)} - mean) / std`
         return [
+          ...(rounded
+            ? [
+                change(
+                  'PRECISION_REDUCED',
+                  `Some 64-bit values were rounded for ${type}. Use pixels() without a type for the original samples.`,
+                ),
+              ]
+            : []),
           ...(blended
             ? [
                 change(

@@ -239,7 +239,7 @@ function cutoff(origin: number | bigint, delta: number, below: boolean) {
   if (typeof origin === 'bigint') {
     const exact = origin + BigInt(below ? Math.ceil(delta) : Math.floor(delta))
     const rounded = Number(exact)
-    return BigInt(rounded) === exact ? rounded : exact
+    return Number.isSafeInteger(rounded) ? rounded : exact
   }
   // Recover the rounding error of the sum, including when the offset is larger than the signal.
   const added = value - origin
