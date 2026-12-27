@@ -1,4 +1,5 @@
 import type { EngineValue, SampleType, Tile } from '../../engine/types.ts'
+import { remainder } from '../../sample-sum.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
@@ -8,6 +9,7 @@ import { Table } from '../table.ts'
 
 /** The samples of another image inside each object. */
 class Brightness {
+  /** First integer for wide samples, or the rounding correction for other samples. */
   readonly origins: Float64Array | BigInt64Array | BigUint64Array
   readonly sums: Float64Array
   readonly counts: Float64Array
@@ -64,8 +66,14 @@ function collect(
         const value = wide
           ? (data[row * stride + (at - row * width) * channels + channel] ?? 0n)
           : sample
-        if (!count) origins[i] = origin = value
-        sum += difference(value, origin)
+        if (wide) {
+          if (!count) origins[i] = origin = value
+          sum += difference(value, origin)
+        } else {
+          const next = sum + sample
+          origin = Number(origin) + remainder(sum, sample, next)
+          sum = next
+        }
         count++
         if (sample < least) least = sample
         if (sample > most) most = sample
@@ -75,6 +83,7 @@ function collect(
         }
         if (sample === top) atTop++
       }
+      if (!wide) origins[i] = origin
       sums[i] = sum
       counts[i] = count
       minima[i] = least
@@ -93,7 +102,7 @@ export function measure(
   shapes: EngineValue<Table>,
   other: Step,
 ) {
-  const { image, channel, missing, component } = measured(other, {}, context)
+  const { image, channel, missing, component, range } = measured(other, {}, context)
   const reading: Reading = { channel, missing }
   const brightness = ownValue(context, {
     key: `${key}:brightness`,
@@ -135,7 +144,11 @@ export function measure(
         ...columns,
         column(
           'mean',
-          sums.map((sum, i) => meanOf(origins[i] ?? 0, sum, counts[i] ?? 0)),
+          sums.map((sum, i) => {
+            const origin = origins[i] ?? 0
+            const count = counts[i] ?? 0
+            return typeof origin === 'bigint' ? meanOf(origin, sum, count) : (sum + origin) / count
+          }),
         ),
         column('min', minima),
         column('max', maxima),
@@ -151,6 +164,8 @@ export function measure(
         top,
         atTop,
         counts.reduce((sum, value) => sum + value, 0),
+        image.type,
+        range?.[1],
       ),
     )
   })
