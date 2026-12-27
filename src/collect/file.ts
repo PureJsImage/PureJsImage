@@ -310,7 +310,7 @@ const isInRow = (bound: CheckedValue['min']): bound is Beside => typeof bound ==
 async function limitIn(
   opened: Opened,
   places: readonly (Citation | undefined)[],
-  units: readonly (Citation | undefined)[],
+  units: readonly (Citation | undefined)[] | undefined,
   unit: string | undefined,
 ): Promise<Draft | undefined> {
   const [first, ...others] = places
@@ -320,7 +320,12 @@ async function limitIn(
   const strike = strikeNote(limit.notes)
   return lineOf(
     opened,
-    { found: strike ? 'unclear' : 'yes', reason: strike ?? '', citations: [limit], units },
+    {
+      found: strike ? 'unclear' : 'yes',
+      reason: strike ?? '',
+      citations: [limit],
+      ...(units ? { units } : {}),
+    },
     unit,
   )
 }
@@ -437,9 +442,20 @@ async function linesOf(
     { near, page },
     file.platform,
     whole,
+    [min, max].map((bound) => (isInRow(bound) ? bound.heading : undefined)),
   )
-  for (const { citation, ...row } of rows)
-    lines.push(await lineOf(opened, { ...row, citations: citation ? [citation] : [] }, unit))
+  for (const { citation, beside = [], ...row } of rows) {
+    const line = await lineOf(opened, { ...row, citations: citation ? [citation] : [] }, unit)
+    const limits: { min?: Draft; max?: Draft } = {}
+    const citations = [...line.citations]
+    for (const [i, side] of (['min', 'max'] as const).entries()) {
+      const limit = await limitIn(opened, [beside[i]], undefined, unit)
+      if (!limit) continue
+      limits[side] = limit
+      citations.push(...limit.citations.slice(0, 1))
+    }
+    lines.push({ ...line, limits, citations })
+  }
   if (rest || !lines.length)
     lines.push({
       state: lines.length ? 'unclear' : await absent(opened),

@@ -170,10 +170,10 @@ async function checkedValue(name: string, value: unknown, names: readonly string
     )
   if (
     [min, max].some((one) => typeof one === 'object') &&
-    asks.some(({ each }) => each !== 'value')
+    asks.some(({ each, question }) => !each || !question.named)
   )
     throw invalidInput(
-      'A limit such as { "heading": "Limit" } is in the row of each value. Set "each" to "value".',
+      'A limit such as { "heading": "Limit" } is in the row of each value. Set "each" to "value" or the heading over the row names.',
     )
   if (
     unit !== undefined &&

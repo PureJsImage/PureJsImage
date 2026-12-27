@@ -54,7 +54,9 @@ it('uses the printed heading once when the page repeats it', async () => {
 it('counts a split row once on the page with the value', async () => {
   const start = drawn(x, 110, [head, ['P1', '10', '11'], ['P2', '12', '13'], ['P3', '', '15']])
   const input = file(start, drawn(x, 140, [['', '16', ''], ...rows]))
-  const lines = await ask(input)
+  const lines = await ask(input, { unit: 'W', max: { heading: 'Limit' } })
+  expect(lines[2]).toMatchObject({ max: 15, within: 'no' })
+  expect(lines[2]?.citations[1]?.picture.page).toBe(1)
   expect(lines.map((line) => line.value)).toEqual([10, 12, 16, 20, 23, 24])
   expect(lines[2]).toMatchObject({ page: 2, item: 'P3' })
   expect(lines[2]?.citations[0]?.regions).toContainEqual(
@@ -130,7 +132,22 @@ it('asks for a check when only the columns match', async () => {
     ['B2', '103', '104'],
     ['B3', '105', '106'],
   ])
-  const lines = await ask(file(first, end))
-  expect(lines.slice(3).map((line) => line.state)).toEqual(['look', 'look', 'look'])
+  const lines = await ask(file(first, end), { page: 2 })
+  expect(lines.map((line) => line.state)).toEqual(['look', 'look', 'look'])
   expect(lines.at(-1)?.notes.join(' ')).toContain('same table')
+})
+
+it('uses the unit and the limit heading from the first page', async () => {
+  const input = file(first, next)
+  const lines = await ask(input, { unit: 'mW', max: { heading: 'Limit' }, page: 2 })
+  expect(lines.map(({ value, max, within }) => [value, max, within])).toEqual([
+    [20000, 21000, 'yes'],
+    [23000, 22000, 'no'],
+    [24000, 25000, 'yes'],
+  ])
+  const limit = lines[1]?.citations[1]
+  expect(limit?.regions).toContainEqual(
+    expect.objectContaining({ role: 'heading', page: 1, text: 'Limit (W)' }),
+  )
+  expect((await openCitation(JSON.stringify(limit), { file: input })).same).toBe('yes')
 })

@@ -9,12 +9,18 @@ import { strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
 import { clear } from './find.ts'
 import { type Asked, closestOf } from './fits.ts'
-import { type Continued, inContinuation, type Named } from './named-page.ts'
+import {
+  type Continued,
+  inContinuation,
+  type Named,
+  type NamedPage,
+  type NamedPlace,
+} from './named-page.ts'
 import { notesOfDrawing } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
-import { rowPages, underName } from './row-pages.ts'
+import { column, rowPages, underName } from './row-pages.ts'
 import { upright } from './turn.ts'
 import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
 
@@ -26,6 +32,7 @@ export interface CitedRow extends Pick<CiteAnswer, 'found' | 'reason' | 'picture
   /** The name of the row. Left out when none is certain. */
   readonly item?: string
   readonly citation?: Citation
+  readonly beside?: readonly (Citation | undefined)[]
   readonly check?: string
 }
 
@@ -38,6 +45,7 @@ export interface RowsBelow {
 }
 
 interface Row extends Ranked {
+  readonly beside: readonly (NamedPlace | undefined)[]
   readonly check?: string
   readonly item: string | undefined
   /** The name with all others that the row has beside it, such as "Weight > No load". */
@@ -201,15 +209,50 @@ function withGroups(rows: readonly Row[], alone: readonly Named[]) {
   }
 }
 
+/** Look up a limit only in the same table and on the same line. Two matches give no limit. */
+async function beside(one: NamedPage, value: Named, cells: readonly Named[]) {
+  const [cell, ...others] = cells.filter(
+    (other) =>
+      other.turn === value.turn &&
+      !!other.continued === !!value.continued &&
+      sameLine(other.cell, value.cell) &&
+      besideHeads(value, other) &&
+      other.cell.x !== value.cell.x &&
+      other.table.label.length &&
+      textOf(other.table.label) === textOf(value.table.label) &&
+      other.table.label.every((label, i) => label.x === value.table.label[i]?.x),
+  )
+  if (cell?.heading?.level !== 3 || others.length || cell.empty || cell.shared) return
+  const heading = cell.table.headings.map((head) => head.text)
+  const row = cell.table.label.map((name) => name.text)
+  return one.place(cell, { heading, row }, true)
+}
+
 /** The first and last rows must agree with the two ends of the break. */
-function joinRow({ page, before, more }: Continued, rows: Row[], alone: Named[]) {
+function joinRow(
+  { page, before, more }: Continued,
+  rows: Row[],
+  alone: Named[],
+  last: Row['beside'],
+) {
   const { rest, cut } = more.goesOn
   if (!rest?.isSame && !cut) return false
   const first = rows.find((row) => row.place.page === page && row.place.named.continued)
   const previous = rows.findLast((row) => row.place.page === before.page)
   if (!first) return false
   const tail = alone.at(-1)
-  if (tail?.page === before.page && tail.cell.text === first.item) alone.pop()
+  if (
+    tail?.page === before.page &&
+    tail.cell.text === first.item &&
+    tail.cell.text === before.names.at(-1)?.text
+  ) {
+    alone.pop()
+    rows[rows.indexOf(first)] = {
+      ...first,
+      beside: first.beside.map((place, i) => place ?? last[i]),
+    }
+    return false
+  }
   if (!previous) return false
   const a = previous.place.named
   const b = first.place.named
@@ -220,16 +263,18 @@ function joinRow({ page, before, more }: Continued, rows: Row[], alone: Named[])
     (!a.empty && !b.empty)
   )
     return false
-  const keep = a.empty ? first : previous
-  rows.splice(rows.indexOf(a.empty ? previous : first), 1)
-  if (cut) {
-    const end = b.table.label.at(-1)?.text ?? ''
-    const item = cut.replace(/[-\u2010\u00ad]$/u, '') + end
-    rows[rows.indexOf(keep)] = {
-      ...keep,
-      item,
-      check: 'Check the row name. It is split across two pages.',
-    }
+  const [keep, other] = a.empty ? [first, previous] : [previous, first]
+  rows.splice(rows.indexOf(other), 1)
+  const end = b.table.label.at(-1)?.text ?? ''
+  rows[rows.indexOf(keep)] = {
+    ...keep,
+    beside: keep.beside.map((place, i) => place ?? other.beside[i]),
+    ...(cut
+      ? {
+          item: cut.replace(/[-\u2010\u00ad]$/u, '') + end,
+          check: 'Check the row name. It is split across two pages.',
+        }
+      : {}),
   }
   return true
 }
@@ -246,6 +291,7 @@ export async function citeRows(
   { near, page }: { readonly near: string | undefined; readonly page: number | undefined },
   platform: FormatPlatform,
   options: CiteOptions,
+  limits: readonly (readonly string[] | undefined)[] = [],
 ): Promise<RowsBelow> {
   const { signal } = options
   const asked: Asked = { row: [], heading }
@@ -258,6 +304,7 @@ export async function citeRows(
   let isNamed = name === undefined
   const grids = new Map<number, Grid>()
   let total = 0
+  let last: Row['beside'] = []
   for await (const { number, one, values, more, check } of rowPages(
     paper,
     asked,
@@ -294,6 +341,9 @@ export async function citeRows(
         ? cell.table.label.filter(({ x }) => x >= rightOf(own.cell)).map((one) => ({ one, cell }))
         : [],
     )
+    const sides: (readonly Named[])[] = []
+    for (const heading of limits)
+      sides.push(heading ? (await column(one, { row: [], heading }, more)).both : [])
     const groupWords = new Set(values.flatMap((value) => value.table.context?.words ?? []))
     for (const { cell, own, isBeside } of read) {
       if (
@@ -325,8 +375,11 @@ export async function citeRows(
           ? ['This name stands beside several rows, and nothing says which of them this is.']
           : []),
       ]
+      const bounds: (NamedPlace | undefined)[] = []
+      for (const side of sides) bounds.push(await beside(one, cell, side))
       all.push({
         place,
+        beside: bounds,
         ...(cell.continued && check ? { check } : {}),
         // A footer under the last row can look like its outer name.
         ...(cell.table.label.some(
@@ -346,7 +399,15 @@ export async function citeRows(
     }
     const used = new Set(read.flatMap(({ own }) => own ?? []))
     const heads = new Set([...used].map(headOf))
+    if (more && joinRow(more, all, alone, last)) total--
     alone.push(...names.filter((one) => !used.has(one) && heads.has(headOf(one))))
+    const tail = alone.at(-1)
+    // A limit can be on the line of the name, with the reading on the next page.
+    last = []
+    if (tail?.page === number && number < paper.count && sides.length) {
+      const start = { ...tail, table: { ...tail.table, label: [...tail.table.label, tail.cell] } }
+      last = await Promise.all(sides.map((side) => beside(one, start, side)))
+    }
     // A second name without a value beside it is a row with an empty cell.
     const over = new Set(
       second.flatMap(({ one, cell }) =>
@@ -368,7 +429,6 @@ export async function citeRows(
           inner.push({ named: line, names: [...outer, cell.text] })
         }
       }
-    if (more && joinRow(more, all, alone)) total--
   }
   if (!all.length)
     return {
@@ -431,6 +491,27 @@ export async function citeRows(
         sameLine(other.place.named.cell, named.cell) &&
         besideHeads(other.place.named, named),
     )
+    const bounds: (Citation | undefined)[] = []
+    for (const side of row.beside) {
+      if (!side) {
+        bounds.push(undefined)
+        continue
+      }
+      const { label, headings } = side.named.table
+      bounds.push(
+        await citationOf(
+          paper,
+          file,
+          side,
+          {
+            row: label.map((cell) => cell.text),
+            heading: headings.map((cell) => cell.text),
+            alone: true,
+          },
+          platform,
+        ),
+      )
+    }
     const strike = strikeNote(cited.notes)
     const doubts = [
       ...(strike ? [strike] : []),
@@ -453,6 +534,7 @@ export async function citeRows(
         found: doubts.length ? 'unclear' : answer.found,
         reason: [answer.reason, ...doubts].join(' '),
         citation,
+        beside: bounds,
         picture,
       },
     })
