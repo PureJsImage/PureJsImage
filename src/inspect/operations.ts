@@ -67,7 +67,8 @@ function documentPages(
         },
     {
       name: 'cite',
-      about: 'Save proof of a place. For a value, use --find "VALUE" in place of --region.',
+      about:
+        'Save proof of a place. For a value, use --find "VALUE", or --row "NAME" --heading "NAME", in place of --region.',
       options: { page, region: { x: 0, y: 0, width, height } },
     },
   ]

@@ -1,0 +1,449 @@
+import { throwIfAborted } from '../abort.ts'
+import type { Area } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
+import { mostNames } from './check.ts'
+import { choiceOf, quoted, whereOf } from './choose.ts'
+import { words } from './cite.ts'
+import type { Placed } from './direction.ts'
+import { clear, Near, scoresOf, termsOf, wantedTerms } from './find.ts'
+import { type Asked, closestOf, levelOf } from './fits.ts'
+import { type Match, plain } from './match.ts'
+import { isBesideRow } from './name-ties.ts'
+import { type Named, NamedPage, type NamedPlace, type OnPage } from './named-page.ts'
+import { saysNothing } from './names-notes.ts'
+import { hasNotes, notesOfDrawing, notesOfWords, notSeen } from './notes.ts'
+import { citePage, outward, pageTokens, withNotes } from './page.ts'
+import type { Grid, Paper } from './paper.ts'
+import { drawCited } from './picture.ts'
+import { printed } from './printed.ts'
+import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
+import { gaps, listed, pagesOf } from './value.ts'
+
+const mostCitations = 8
+/** Places that a reason describes. All of them are in the citations. */
+const mostNamed = 4
+/** Pages with all words of the names. Their tables are looked at. */
+const mostPages = 40
+/** Pages with some of the names, when no page has a cell for all of them. */
+const mostHalf = 6
+/** Cells whose surroundings are compared with the words of `near`. */
+const mostCompared = 40
+
+const nameOf = (names: readonly string[]) => quoted(names.join(' > '))
+
+type Name = 'find' | 'region' | 'row' | 'heading'
+type Names = { readonly [K in Name]?: CiteOptions[K] | undefined }
+
+/** One name, or a list of them from the outer one to the inner one. */
+function namesIn(value: unknown, name: string): readonly string[] {
+  if (value === undefined) return []
+  const list: readonly unknown[] = Array.isArray(value) ? value : [value]
+  if (!list.length || list.length > mostNames)
+    throw invalidInput(`Set "${name}" to one name, or to a list of 1 to ${mostNames} names.`)
+  return list.flatMap((one) => words(one, name) ?? [])
+}
+
+/** Wrong options fail before the file is read. */
+export function askedOf({ find, region, row, heading }: Names): Asked {
+  if (find !== undefined)
+    throw invalidInput(
+      'Set "find" for a value that you know, or "row" and "heading" for one that you do not know.',
+    )
+  if (region)
+    throw invalidInput('Set "row" or "region", not both. "near" and "page" narrow a search.')
+  return { row: namesIn(row, 'row'), heading: namesIn(heading, 'heading') }
+}
+
+/**
+ * How well the words of a page fit some names, before its tables are looked at: 3 for a name in one
+ * piece, 2 for all its words, 1 when short forms or parts of longer words are needed, 0 for less.
+ */
+function wordsOn(words: readonly Placed[]) {
+  const all = words.map(({ text }) => text).join(' ')
+  const terms = [...new Set(termsOf(all))]
+  const letters = plain(all).replace(/\s/gu, '')
+  // "max." can stand for "maximum", and a file can store a word in parts.
+  const isLike = (term: string) =>
+    letters.includes(term) ||
+    (!/\d/u.test(term) &&
+      terms.some((word) =>
+        term.length < word.length ? word[0] === term[0] : word.length > 2 && term.startsWith(word),
+      ))
+  return (names: readonly string[]) => {
+    const short = names.map((name) => name.replace(/[([][^()[\]]*[)\]]/gu, ' '))
+    const wanted = short.flatMap(wantedTerms)
+    if (!wanted.every(isLike)) return 0
+    if (!wanted.every((term) => terms.includes(term))) return 1
+    return short.every((name) => letters.includes(plain(name).replace(/\s/gu, ''))) ? 3 : 2
+  }
+}
+
+interface Searched {
+  readonly places: readonly Named[]
+  readonly pages: ReadonlyMap<number, NamedPage>
+  readonly halves: readonly { readonly page: number; readonly found: OnPage }[]
+  readonly searched: readonly number[]
+  readonly pagesWithoutWords: readonly number[]
+  readonly pagesWithUnknown: readonly number[]
+  readonly pagesNotRead: readonly number[]
+  readonly whyNotRead: string | undefined
+  /** Pages that have the words and were not looked at. */
+  readonly left: number
+}
+
+async function search(
+  paper: Paper,
+  asked: Asked,
+  page: number | undefined,
+  /** Cells that are read again for the answer. */
+  most: number,
+  signal: AbortSignal | undefined,
+): Promise<Searched> {
+  const searched =
+    page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
+  const pagesWithoutWords: number[] = []
+  const pagesWithUnknown: number[] = []
+  const pagesNotRead: number[] = []
+  let whyNotRead: string | undefined
+  const whole: { readonly number: number; readonly fit: number }[] = []
+  const half: number[] = []
+  for (const number of searched) {
+    throwIfAborted(signal)
+    const { words, unread } = await paper.text(number)
+    if (unread !== undefined) {
+      pagesNotRead.push(number)
+      whyNotRead ??= unread
+      continue
+    }
+    if (!words.length) pagesWithoutWords.push(number)
+    if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
+    const has = wordsOn(words.map((word) => ({ ...word, turn: 0 })))
+    const [row, heading] = [has(asked.row), has(asked.heading)]
+    if (words.length && row && heading) whole.push({ number, fit: Math.min(row, heading) })
+    else if (words.length && ((asked.row.length && row) || (asked.heading.length && heading)))
+      half.push(number)
+    if (whole.at(-1)?.number !== number) paper.forget(number)
+  }
+  const pages = new Map<number, NamedPage>()
+  const results: { readonly page: number; readonly found: OnPage }[] = []
+  const look = async (number: number) => {
+    throwIfAborted(signal)
+    const one = await NamedPage.open(paper, number)
+    const found = await one.find(asked)
+    results.push({ page: number, found })
+    results.sort((a, b) => a.page - b.page)
+    pages.set(number, one)
+    places = closestOf(results.flatMap(({ found }) => found.both))
+    // Only the pages of a possible answer stay in memory.
+    const shown = places.length ? places : results.flatMap(({ found }) => found.other)
+    const kept = new Set(shown.slice(0, most).map(({ page }) => page))
+    for (const page of pages.keys())
+      if (!kept.has(page)) {
+        pages.delete(page)
+        paper.forget(page)
+      }
+  }
+  let places: readonly Named[] = []
+  const isFull = () => !!places[0] && levelOf(places[0]) === 6
+  // A cell with both full names is not on a page that has only parts of them.
+  const best = whole.toSorted((a, b) => b.fit - a.fit).filter(({ fit }) => fit > 1)
+  const poor = whole.filter(({ fit }) => fit === 1)
+  let left = Math.max(0, best.length - mostPages)
+  for (const { number } of best.slice(0, mostPages)) await look(number)
+  if (!isFull()) {
+    const more = Math.max(0, mostPages - best.length)
+    for (const { number } of poor.slice(0, more)) await look(number)
+    left += Math.max(0, poor.length - more)
+  }
+  if (!places.length && !results.some(({ found }) => found.other.length))
+    for (const number of half.slice(0, mostHalf)) await look(number)
+  return {
+    places,
+    pages,
+    halves: results,
+    searched,
+    pagesWithoutWords,
+    pagesWithUnknown,
+    pagesNotRead,
+    whyNotRead,
+    left,
+  }
+}
+
+const unique = (texts: readonly string[]) => [...new Set(texts)]
+/** Names of the file, without a last "and", which can stand before the name of an option. */
+const some = (texts: readonly string[], most = 8) =>
+  [
+    ...texts.slice(0, most).map(quoted),
+    ...(texts.length > most ? [`${texts.length - most} more`] : []),
+  ].join(', ')
+
+/** Say which half of the question the file has. */
+function missing(asked: Asked, found: Searched): string {
+  const { row, heading } = asked
+  const { halves } = found
+  const [rows, headings] = [
+    halves.flatMap((one) => one.found.rows),
+    halves.flatMap((one) => one.found.headings),
+  ]
+  const where = (cells: readonly Named[]) =>
+    pagesOf(unique(cells.map(({ page }) => `${page}`)).map(Number))
+  if (row.length && heading.length) {
+    if (rows.length && headings.length) {
+      const [a, b] = [where(rows), where(headings)]
+      return `The row ${nameOf(row)} is on ${a}, and the heading ${nameOf(heading)} is on ${b}. ${a === b ? 'No cell has both names' : 'They are not in one table'}.`
+    }
+    if (rows.length) {
+      const names = unique(
+        rows.map(({ table }) => table.headings.map(({ text }) => text).join(' > ')),
+      )
+      const known = names.filter((name) => name)
+      return `The row ${nameOf(row)} is on ${where(rows)}. No heading there says ${nameOf(heading)}.${known.length ? ` The headings of this row are ${some(known)}.` : ' No headings were found there.'}`
+    }
+    if (headings.length) {
+      const names = unique(
+        headings.map(({ table }) => table.label.map(({ text }) => text).join(' ')),
+      )
+      const known = names.filter((name) => name)
+      return `The heading ${nameOf(heading)} is on ${where(headings)}. No row there says ${nameOf(row)}.${known.length ? ` The rows are ${some(known)}.` : ''}`
+    }
+  }
+  const named = halves.filter((one) => one.found.hasName).map(({ page }) => page)
+  const one = row.length && heading.length ? 'names' : 'name'
+  const all = [
+    ...(row.length ? [`the row ${nameOf(row)}`] : []),
+    ...(heading.length ? [`the heading ${nameOf(heading)}`] : []),
+  ].join(' and ')
+  return named.length
+    ? `No value was found for ${all}. The ${one} ${one === 'name' ? 'stands' : 'stand'} on ${pagesOf(named)}, and no cell there belongs to ${one === 'name' ? 'it' : 'them'}.`
+    : `No table was found with ${all}.`
+}
+
+/** Where another cell with these names can stand. */
+function open({ left, halves }: Searched): readonly string[] {
+  const pages = halves.filter(({ found }) => found.more).map(({ page }) => page)
+  const said =
+    left === 1
+      ? '1 more page has these words and was'
+      : `${left} more pages have these words and were`
+  return [
+    ...(left ? [`${said} not looked at. Set "page".`] : []),
+    ...(pages.length
+      ? [`Very many cells on ${pagesOf(pages)} have these words, and not all of them were read.`]
+      : []),
+  ]
+}
+
+function notFound(asked: Asked, found: Searched): CiteAnswer {
+  const { pagesWithoutWords, pagesNotRead } = found
+  const rest = open(found)
+  return {
+    found: pagesNotRead.length || rest.length ? 'unclear' : 'no',
+    reason: [missing(asked, found), ...rest, ...gaps(found)].join(' '),
+    overviewTokens: 0,
+    citations: [],
+    pagesWithoutWords,
+    pagesNotRead,
+  }
+}
+
+interface Ranked {
+  readonly place: NamedPlace
+  readonly score: number
+}
+
+/** Order the places by the words of `near`, as in a search for a value. */
+function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
+  if (near === undefined) return places.map((place) => ({ place, score: 0 }))
+  const compare = new Near(near)
+  const none: Match = { words: [], text: '', likeness: 'same' }
+  const scores = scoresOf(
+    places.map(({ page, match = none, words, context }) =>
+      compare.fits({ page, match, words }, context),
+    ),
+  )
+  return places
+    .map((place, i) => ({ place, score: scores[i] ?? 0 }))
+    .sort((a, b) => b.score - a.score)
+}
+
+/** What the place says, and where. */
+const said = (place: NamedPlace, where = whereOf(place)) =>
+  `${place.named.empty ? 'an empty cell' : quoted(place.named.cell.text)} ${where}`
+
+function judge(
+  { row, heading }: Asked,
+  near: string | undefined,
+  places: readonly Ranked[],
+  count: number,
+  grids: ReadonlyMap<number, Grid>,
+): Pick<CiteAnswer, 'found' | 'reason'> {
+  const [best, second] = places
+  if (!best) return { found: 'no', reason: '' }
+  const { place } = best
+  const { named } = place
+  if (second && (near === undefined || best.score - second.score < clear)) {
+    const equal = places
+      .filter(({ score }) => near === undefined || best.score - score < clear)
+      .map(({ place }) => place)
+    const total = near === undefined ? count : equal.length
+    const { texts, byWords } = choiceOf(equal, mostNamed, grids)
+    const cells = texts.flatMap((text, i) => (equal[i] ? said(equal[i], text) : []))
+    const pages = [...new Set(equal.map(({ page }) => page))]
+    const options = [
+      ...(heading.length ? [] : ['set "heading"']),
+      ...(row.length ? [] : ['set "row"']),
+      ...(byWords ? ['set "near" to words that only the right one has'] : []),
+      ...(pages.length > 1 ? ['set "page"'] : []),
+    ].join(', or ')
+    return {
+      found: 'unclear',
+      reason: [
+        `${total} cells fit${pages.length > 1 ? '' : ` on ${pagesOf(pages)}`}: ${listed(cells, total - cells.length)}.`,
+        ...(options ? [`${options[0]?.toUpperCase()}${options.slice(1)}.`] : []),
+        ...(byWords
+          ? []
+          : ['The words around some of them are the same, so look at the citations.']),
+      ].join(' '),
+    }
+  }
+  const where = whereOf({ page: place.page, context: place.context })
+  // Words above a column are mostly its wide heading. Words beside a row can be a part of anything.
+  const isWeak =
+    named.row?.level === 1 && (!named.row.own || (named.row.around.length > 0 && !named.beside))
+  const value = named.empty
+    ? `The cell ${where} ${place.drawn ? 'has no words' : 'is empty'}.`
+    : saysNothing(named.cell.text)
+      ? `The cell ${where} says ${quoted(named.cell.text)}, which can mean that it has no value.`
+      : `${quoted(named.cell.text)} stands ${where}.`
+  if (place.drawn)
+    return {
+      found: 'unclear',
+      reason: `${value} Something is drawn there, so look at the picture.`,
+    }
+  if (place.struck)
+    return {
+      found: 'unclear',
+      reason: `${value} A line runs through it, so it can be crossed out.`,
+    }
+  if (named.row?.level === 2 && isBesideRow(named, row))
+    return {
+      found: 'unclear',
+      reason: `${value} The name ${nameOf(row)} stands in another line than this value, so it can be the name of another row.`,
+    }
+  return isWeak
+    ? {
+        found: 'unclear',
+        reason: `${value} Not all words of the question are in the name of this row.`,
+      }
+    : { found: 'yes', reason: value }
+}
+
+const sharedBy = (a: Area, b: Area) =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
+
+/** The cell of a page that answers the question of a citation, at the place that it names. */
+export async function namedAt(paper: Paper, page: number, names: Names, area: Area) {
+  const asked = askedOf(names)
+  const one = await NamedPage.open(paper, page)
+  const { both, other } = await one.find(asked)
+  let best: { readonly place: NamedPlace; readonly shared: number } | undefined
+  for (const cell of [...both, ...other]) {
+    const place = await one.place(cell, asked)
+    const shared = Math.max(
+      ...place.context.parts.map((part) => (part.role === 'place' ? sharedBy(part, area) : 0)),
+    )
+    if (shared > (best?.shared ?? 0)) best = { place, shared }
+  }
+  return best?.place
+}
+
+/** Find a value in a PDF by the names of its row and its column. */
+export async function citeNamed(
+  paper: Paper,
+  file: Citation['file'],
+  asked: Asked,
+  { near, page }: { readonly near: string | undefined; readonly page: number | undefined },
+  platform: FormatPlatform,
+  options: CiteOptions,
+): Promise<CiteAnswer> {
+  const { signal, row, heading } = options
+  const most = near === undefined ? mostCitations : mostCompared
+  const found = await search(paper, asked, page, most, signal)
+  const crossed = found.places.length ? [] : found.halves.flatMap((one) => one.found.other)
+  const cells = found.places.length ? found.places : crossed
+  const shown = cells[0]?.page ?? page ?? 1
+  if (!cells.length)
+    return {
+      ...notFound(asked, found),
+      overviewTokens: pageTokens(await paper.grid(shown), options),
+    }
+  const made: NamedPlace[] = []
+  for (const cell of cells.slice(0, most)) {
+    throwIfAborted(signal)
+    const place = await found.pages.get(cell.page)?.place(cell, asked)
+    if (place) made.push(place)
+  }
+  const places = ranked(made, near)
+  const citations: Citation[] = []
+  for (const { place } of places.slice(0, mostCitations)) {
+    const grid = await paper.grid(place.page)
+    const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
+    const notes = [
+      ...place.notes,
+      ...(!citations.length
+        ? await notesOfWords(paper, place.page, parts)
+        : (await hasNotes(paper, place.page))
+          ? [notSeen]
+          : []),
+    ]
+    const {
+      madeBy,
+      notes: own,
+      ...cited
+    } = await citePage(
+      paper,
+      { file, page: place.page, parts, row, heading, turn: place.context.turn, notes },
+      platform,
+    )
+    const { words } = await paper.text(place.page)
+    const read = place.match && printed(place.match.text, place.match, words, cited.regions)
+    citations.push({
+      ...cited,
+      ...(read && 'value' in read ? { value: read.value } : {}),
+      notes: read && 'why' in read ? [...own, read.why] : own,
+      madeBy,
+    })
+  }
+  const [first, ...others] = citations
+  const [best] = places
+  if (!first || !best) return { ...notFound(asked, found), overviewTokens: 0 }
+  const grids = new Map<number, Grid>()
+  for (const { place } of places) grids.set(place.page, await paper.grid(place.page))
+  const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
+  const more = await notesOfDrawing(paper, best.place.page, first.regions, warnings)
+  const answer = crossed.length
+    ? {
+        found: 'unclear' as const,
+        reason: `Where the row ${nameOf(asked.row)} and the heading ${nameOf(asked.heading)} meet stands ${said(best.place)}. These are other names, so look at the page.`,
+      }
+    : judge(asked, near, places, cells.length, grids)
+  const compared = near === undefined ? cells.length : mostCompared
+  const rest = [
+    ...open(found),
+    ...(cells.length > compared
+      ? [`Only ${compared} of ${cells.length} cells were compared with "near". Set "page".`]
+      : []),
+  ]
+  return {
+    found: rest.length ? 'unclear' : answer.found,
+    reason: [answer.reason, ...rest].join(' '),
+    picture,
+    overviewTokens: pageTokens(await paper.grid(best.place.page), options),
+    citations: [withNotes(first, more), ...others],
+    pagesWithoutWords: found.pagesWithoutWords,
+    pagesNotRead: found.pagesNotRead,
+  }
+}

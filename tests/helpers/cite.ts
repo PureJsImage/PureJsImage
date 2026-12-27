@@ -19,6 +19,39 @@ export const sheet = (words: readonly Written[], more = '', attrs = '', size = '
     size,
   )
 
+export const line = (x: number, y: number, right: number, top: number) =>
+  `${x} ${y} m ${right} ${top} l S`
+/**
+ * Cells with lines around them. An empty text gives an empty cell. `open` has the row and the column
+ * of each cell that goes on in the next row.
+ */
+export function drawn(
+  x: readonly number[],
+  top: number,
+  cells: readonly (readonly string[])[],
+  open: readonly (readonly [row: number, column: number])[] = [],
+) {
+  const bottom = top - 20 * cells.length
+  const sides = x.slice(0, -1).map((left, column) => [left, x[column + 1] ?? left] as const)
+  return {
+    words: cells.flatMap((row, i) =>
+      row.flatMap((text, j): Written[] =>
+        text ? [[text, (x[j] ?? 0) + 6, top - 14 - 20 * i]] : [],
+      ),
+    ),
+    lines: [
+      ...[...cells, []].flatMap((_, i) =>
+        sides.flatMap(([left, right], j) =>
+          open.some(([row, column]) => row === i - 1 && column === j)
+            ? []
+            : [line(left, top - 20 * i, right, top - 20 * i)],
+        ),
+      ),
+      ...x.map((at) => line(at, bottom, at, top)),
+    ].join(' '),
+  }
+}
+
 /** A page whose background is a gray picture of 24 million pixels, with one small line of text. */
 export function sheetOnPicture(text: string) {
   const size = { width: 4200, height: 5800 }

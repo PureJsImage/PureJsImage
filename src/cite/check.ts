@@ -9,6 +9,9 @@ export const mostRegions = 64
 /** Letters of the words of one part. */
 export const mostText = 2000
 const mostNotes = 64
+/** The same as for the options of `cite`. */
+export const mostNames = 8
+export const mostQuestion = 400
 const mostName = 1024
 /** Larger than any picture that opens. */
 const mostSide = 2 ** 31
@@ -56,6 +59,13 @@ function regionOf(value: unknown, size: Citation['size']): CitedRegion {
     ...(words === undefined ? {} : { text: words }),
     ...(pixels ? { pixels } : {}),
   }
+}
+
+/** One name, or the names from the outer one to the inner one. */
+function namesOf(value: unknown, name: string) {
+  if (!Array.isArray(value)) return text(value, name, mostQuestion)
+  if (!value.length) throw wrong(`"${name}" must have a name`)
+  return list(value, name, mostNames).map((one) => text(one, name, mostQuestion))
 }
 
 function rangeOf(value: unknown): readonly [number, number] {
@@ -120,6 +130,10 @@ function citationOf(input: unknown): Citation {
     throw wrong('"turn" must be 90, 180 or 270')
   const name = optional(file.name, (value) => text(value, 'file.name', mostName))
   const find = optional(given.find, (value) => text(value, 'find', mostText))
+  const row = optional(given.row, (value) => namesOf(value, 'row'))
+  const heading = optional(given.heading, (value) => namesOf(value, 'heading'))
+  if (find !== undefined && (row !== undefined || heading !== undefined))
+    throw wrong('it has "find", so it cannot have "row" or "heading"')
   const range = optional(given.range, rangeOf)
   const value = optional(given.value, readValue)
   const picture = selection(given.picture)
@@ -142,6 +156,8 @@ function citationOf(input: unknown): Citation {
     regions,
     ...(value ? { value } : {}),
     ...(find === undefined ? {} : { find }),
+    ...(row === undefined ? {} : { row }),
+    ...(heading === undefined ? {} : { heading }),
     ...(turn ? { turn } : {}),
     ...(range ? { range } : {}),
     notes: list(given.notes, 'notes', mostNotes).map((note) => text(note, 'notes', mostText)),

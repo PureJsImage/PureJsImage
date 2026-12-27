@@ -64,6 +64,30 @@ describe('purejsimage cite', () => {
     expect((await readFile(at(`${name}.png`))).subarray(1, 4).toString()).toBe('PNG')
   })
 
+  it('takes the names of a value in place of the value', async () => {
+    const output = ['--output', at('all.png')]
+    const args = [at('fans.pdf'), '--row', 'High', '--heading', 'power', '--output', at('high.png')]
+    expect(await citeCommand(args, signal)).toMatchObject({
+      found: 'yes',
+      reason: '"23.4" stands on page 1 in the row "High" under "Power (W)".',
+      places: [{ text: '23.4', row: 'High', headings: ['Power (W)'], value: { value: 23.4 } }],
+    })
+    const citation = at('high.json')
+    expect(await citeCommand([citation, at('fans.pdf')], signal)).toMatchObject({ same: 'yes' })
+    // The same names stand beside another value.
+    expect(await citeCommand([citation, at('later.pdf')], signal)).toMatchObject({ same: 'no' })
+    const several = await citeCommand([at('fans.pdf'), '--heading', 'power', ...output], signal)
+    expect(several).toMatchObject({
+      found: 'unclear',
+      reason: expect.stringMatching(
+        /^3 cells fit on page 1: .* Set --row, or set --near to words/u,
+      ),
+    })
+    await expect(citeCommand([...args, '--find', '23.4'], signal)).rejects.toThrow(
+      'Set --find for a value that you know, or --row and --heading',
+    )
+  })
+
   it('keeps all places of an unclear answer and checks each one', async () => {
     const output = at('both.jpg')
     const args = [at('fans.pdf'), '--find', '23.4', '--output', output]

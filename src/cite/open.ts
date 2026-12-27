@@ -91,19 +91,23 @@ interface Again {
 /** Read the row and the headings of the place again, because anyone can change a citation. */
 async function readAgain(
   paper: Paper,
-  { find, regions, size, turn }: Citation,
+  { find, row, heading, regions, size, turn }: Citation,
   page: number,
 ): Promise<Again | undefined> {
   const [first] = regions
   if (!first) return
-  if (find === undefined)
+  const isNamed = row !== undefined || heading !== undefined
+  if (find === undefined && !isNamed)
     return regions.length === 1 && !turn
       ? undefined
       : {
           doubt:
             'The citation does not say what was looked for, so its row and headings cannot be checked.',
         }
-  const place = await placeAt(paper, page, find, first)
+  const named = isNamed
+    ? await (await import('./ask.ts')).namedAt(paper, page, { row, heading }, first)
+    : undefined
+  const place = find === undefined ? named : await placeAt(paper, page, find, first)
   if (!place) return { holds: false }
   const { context, match } = place
   const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, size) }))
@@ -115,10 +119,13 @@ async function readAgain(
     }) &&
     context.turn === (turn ?? 0)
   return {
-    match,
+    ...(match ? { match } : {}),
     own: parts,
     turn: context.turn,
-    notes: [...notesOfMatch(find, match), ...context.notes],
+    notes: named?.notes ?? [
+      ...(find === undefined || !match ? [] : notesOfMatch(find, match)),
+      ...context.notes,
+    ],
     parts: fit,
     ...(fit
       ? {}
@@ -138,7 +145,8 @@ async function reopenPage(
   const { paper, identity } = await openPaper(file, options)
   try {
     const same = identity.sha256 === citation.file.sha256
-    const { size, find } = citation
+    const { size, find, row, heading } = citation
+    const asked = find ?? row ?? heading
     const overviewTokens = pageTokens(size, options)
     if (page > paper.count)
       return missing(
@@ -153,7 +161,7 @@ async function reopenPage(
     // Without the words of the page, the file and its pixels say nothing about the claimed ones, or
     // about which parts belong to a place.
     const [place, ...more] = citation.regions
-    const claims = find !== undefined || place?.text !== undefined || more.length || citation.turn
+    const claims = asked !== undefined || place?.text !== undefined || more.length || citation.turn
     const unchecked =
       hasWords || !claims
         ? undefined
@@ -174,6 +182,8 @@ async function reopenPage(
           height,
         })),
         find,
+        row,
+        heading,
         ...(turn ? { turn } : {}),
         notes: [
           ...((same && again?.notes) || []),
@@ -190,7 +200,8 @@ async function reopenPage(
       options.signal,
     )
     const { match, own = [] } = again ?? {}
-    const number = match && find !== undefined ? printed(find, match, words, own) : undefined
+    const number =
+      match && asked !== undefined ? printed(find ?? match.text, match, words, own) : undefined
     const notes = [
       ...now.notes,
       // Older citations do not say why they have no number.
@@ -241,7 +252,8 @@ async function reopenPicture(
 ): Promise<ReopenedCitation> {
   const identity = await identify(file, options.signal)
   const same = identity.sha256 === citation.file.sha256
-  const { regions, size, picture, range, find, turn, value } = citation
+  const { regions, size, picture, range, turn, value } = citation
+  const asked = citation.find ?? citation.row ?? citation.heading
   const [place] = regions
   if (!place) throw invalidInput('This citation has no parts.')
   const { lookAt, overview } = await import('./image.ts')
@@ -278,7 +290,7 @@ async function reopenPicture(
     }
   const { doubts, remarks } = aboutFile(citation.file, identity)
   // Words and several parts belong to pages of a PDF. Nothing here can confirm them.
-  const claims = regions.length > 1 || place.text !== undefined || find !== undefined || turn
+  const claims = regions.length > 1 || place.text !== undefined || asked !== undefined || turn
   const moved = same && range && !(now.range?.[0] === range[0] && now.range[1] === range[1])
   const compared = compare(
     { ...citation, regions: [place] },

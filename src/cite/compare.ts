@@ -48,7 +48,8 @@ export function compare(
   citation: Citation,
   { file, texts, pixels, holds, parts, unchecked, doubts: others, remarks }: Seen,
 ): Pick<ReopenedCitation, 'same' | 'reason' | 'checks'> {
-  const { regions, madeBy, find } = citation
+  const { regions, madeBy, find, row, heading } = citation
+  const asked = find ?? [row ?? [], heading ?? []].flat().join(' > ')
   const missing = unchecked === undefined ? [] : [unchecked]
   const wrong = regions.findIndex(
     (part, i) => part.text !== undefined && texts[i] !== undefined && part.text !== texts[i],
@@ -80,7 +81,7 @@ export function compare(
   if (holds === false)
     return answer(
       'no',
-      `${which}. The citation is for ${said(find)}, and the place says ${said(texts[0])}.`,
+      `${which}. ${find === undefined ? 'The place does not have the names' : 'The citation is for'} ${said(asked)}, and ${find === undefined ? 'it' : 'the place'} says ${said(texts[0])}.`,
     )
   const [place] = alike
   const changed = regions[alike.indexOf('other')]
@@ -107,7 +108,7 @@ export function compare(
   const doubts = [
     // Another number in small letters gives nearly the same pixels. The words of a found value rule
     // that out. A part that a person chose can also hold a picture, which has no words.
-    ...(alike.some((one, i) => one === 'close' && !(find !== undefined && hasWords[i]))
+    ...(alike.some((one, i) => one === 'close' && !(asked && hasWords[i]))
       ? [
           'The pixels are only nearly the same. Other small letters or numbers can look like this, so look at the picture.',
         ]

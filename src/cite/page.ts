@@ -66,6 +66,8 @@ export async function citePage(
     page,
     parts,
     find,
+    row,
+    heading,
     turn,
     notes,
   }: {
@@ -73,6 +75,8 @@ export async function citePage(
     readonly page: number
     readonly parts: readonly Part[]
     readonly find?: string | undefined
+    readonly row?: Citation['row'] | undefined
+    readonly heading?: Citation['heading'] | undefined
     readonly turn?: Turn | undefined
     readonly notes: readonly string[]
   },
@@ -98,6 +102,8 @@ export async function citePage(
     size: { width: size.width, height: size.height },
     regions,
     ...(find === undefined ? {} : { find }),
+    ...(row === undefined ? {} : { row }),
+    ...(heading === undefined ? {} : { heading }),
     ...(turn ? { turn } : {}),
     notes: [
       ...notes,

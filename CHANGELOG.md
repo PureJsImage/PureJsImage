@@ -14,6 +14,10 @@ All notable changes to PureJsImage are documented in this file.
 - A citation can hold a number, its unit and the way to calculate it. `cite` takes `point` for a stored sample, and `measure` for
   the mean, minimum or maximum of a part, a peak ratio, an NDVI or a number of an object table. `openCitation` calculates the
   number again from the file and names each field that differs. Words of a PDF give their number when it is certain.
+- `cite` finds a value of a PDF by the names of its row and its column: `--row 'Fan A' --heading 'Output power'`, or `row` and
+  `heading` in code. The names can be shorter, without the unit or in another order, and `notes` says what the file calls
+  them. When there is no such cell, `reason` says which of the two names the file has. An empty cell, a dash, a crossed-out
+  value and a cell over several rows are named as such. [The guide](docs/cite.md#ask-by-names) has the rules.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
@@ -25,6 +29,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
+  a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
 - `copies` also takes several files, such as two editions of a catalog. Commands that write with `--output` accept `--out`.
 - The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.

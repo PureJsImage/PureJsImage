@@ -66,6 +66,7 @@ const usage = {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
     commands: [
       'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite FILE|URL --row NAME --heading NAME [--near TEXT] [--page N], with the other options of --find',
       'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
       'cite FILE|URL --point X,Y | --measure mean|minimum|maximum [--region X,Y,W,H] [--dataset N] [--at AXIS=N] [--component N]',
       'cite FILE|URL --measure REQUEST.json [--point X,Y] | --measure PROGRAM.json [--object LABEL --column NAME]',
@@ -73,12 +74,13 @@ const usage = {
     ],
     examples: [
       "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
+      "purejsimage cite report.pdf --row 'Fan A' --heading 'Output power'",
       'purejsimage cite photo.jpg --region 100,200,300,150',
       'purejsimage cite map.wdf --at shift=27 --point 37,28',
       'purejsimage cite report-cite-23.4.json report.pdf',
     ],
     result:
-      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. --point and --measure cite a number with its unit: a stored sample, a statistic, a peak ratio or NDVI, or a number from the table of a program. With a citation, calculate the number again and print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
+      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. --row and --heading ask for a value that you do not know, by the names of its row and its column. Give one of them when the table lacks the other, and repeat one for a group and its row or for a wide heading and the one below. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. --point and --measure cite a number with its unit: a stored sample, a statistic, a peak ratio or NDVI, or a number from the table of a program. With a citation, calculate the number again and print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',

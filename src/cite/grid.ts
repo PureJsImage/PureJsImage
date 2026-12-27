@@ -22,7 +22,7 @@ const holds = (cell: Cell, place: Area) =>
  * says that no cell holds several rows.
  */
 export function gridAt(look: Look, place: Area, single = false): TableParts | undefined {
-  const grid = new Grid(look)
+  const grid = Grid.of(look)
   const [x, y] = [middleX(place), middleY(place)]
   const own = grid.at(x, y)
   const text = own && grid.cell(own)

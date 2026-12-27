@@ -230,7 +230,7 @@ function isTable({ label, headings }: Parts, { lines, at, zone, look }: Table, p
 
 /** The outer sides of a table with drawn cells, which can hold several rows each. */
 function frameOf(look: Look, place: Area): Span | undefined {
-  const grid = new Grid(look)
+  const grid = Grid.of(look)
   const own = grid.at(middleX(place), middleY(place))
   if (!own) return
   const y = middleY(place)

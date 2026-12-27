@@ -211,6 +211,18 @@ the other way round: what stands in the row "Fan A" under "Output power"?
 
 Done when: on the documents that were set aside, at most 1 of 100 answers is wrong without a note.
 
+First version (2026-12-26), counted on 1,223 questions about pages that were new to it, each page template once. The
+questions use the exact names, shorter names, names that the page does not have, and cells that were made empty:
+
+| Pages | Right, exact names | Right, with a note | Unclear, with the value | Wrong without a note, all four kinds |
+| --- | ---: | ---: | ---: | ---: |
+| Private | 36% | 18% | 28% | 0.85% |
+| Public reports | 36% | 16% | 28% | 0.40% |
+
+A separate test with 180 tables from web pages found a mistake that these pages did not show: when two rows have the
+same name and one of the two cells is empty, or when a wide heading is missed, the answer was a plain `yes` for the
+other cell in 70 of 1,284 questions. This part stays open until that is `unclear`.
+
 ### 2.4 Rows and headings of real tables
 
 This is the hardest part, and it serves 2.3 and the present `cite`.
@@ -419,7 +431,7 @@ Still open: the name `evidence` for the command.
 
 ## Progress
 
-A part is ticked when its "Done when" is met. Parts 2.1, 2.4, 2.7 and 4 have a first version on the branch.
+A part is ticked when its "Done when" is met. Parts 2.1, 2.3, 2.4, 2.7 and 4 have a first version on the branch.
 
 - [ ] 0: clean up
 - [x] 1: the file says what you can do with it

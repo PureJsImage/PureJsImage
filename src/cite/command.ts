@@ -28,6 +28,8 @@ const shared = {
 } as const
 const choosing = {
   find: string,
+  row: { type: 'string', multiple: true },
+  heading: { type: 'string', multiple: true },
   near: string,
   region: string,
   point: string,
@@ -70,7 +72,7 @@ const slug = (text: string) =>
 function stemOf(file: string, values: Values) {
   const stem = file.replace(/\.[a-z0-9]{1,8}$/iu, '').replace(/[^\p{L}\p{N}._-]+/gu, '-')
   const { page, dataset, at = [], channel, frame, component, find, near, region } = values
-  const { point, measure, object, column } = values
+  const { point, measure, object, column, row = [], heading = [] } = values
   const [recipe = ''] = /[^\\/]*$/u.exec(measure?.replace(/\.json$/iu, '') ?? '') ?? []
   return [
     stem.slice(0, 100) || 'image',
@@ -81,7 +83,7 @@ function stemOf(file: string, values: Values) {
     ...(channel ? [`c${slug(channel)}`] : []),
     ...(frame ? [`f${frame}`] : []),
     ...(component ? [`v${component}`] : []),
-    ...(find ? [slug(find)] : []),
+    ...[...(find ? [find] : []), ...row, ...heading].map(slug),
     ...(near ? [slug(near)] : []),
     ...(region ? [region.replaceAll(',', '-')] : []),
     ...(point ? [point.replaceAll(',', '-')] : []),
@@ -113,7 +115,7 @@ async function pictureOptions<File>(
 const asFlags = (message: string) =>
   message
     .replace(
-      /\b([Ss]et|and|to|or|out) "(find|near|page|region|dataset|limits|point|measure|object|column)"(?= to |[ ,.])/gu,
+      /\b([Ss]et|and|to|or|out) "(find|row|heading|near|page|region|dataset|limits|point|measure|object|column)"(?= to |[ ,.])/gu,
       '$1 --$2',
     )
     .replaceAll('with "near" or "page"', 'with --near or --page')
@@ -182,7 +184,7 @@ export async function citeWithFlags<File>(
     const message = Object.entries(flags).reduce(
       (text, [name, flag]) => text.replaceAll(`"${name}"`, `--${flag}`),
       error.message.replace(
-        /"(find|near|for|channel|component|frame|stored|point|measure|object|column)"/gu,
+        /"(find|row|heading|near|for|channel|component|frame|stored|point|measure|object|column)"/gu,
         '--$1',
       ),
     )
@@ -193,7 +195,7 @@ export async function citeWithFlags<File>(
 /** `purejsimage cite FILE --find TEXT`, or `cite CITATION.json FILE` to look again. */
 async function run<File>(host: CommandHost<File>, args: readonly string[], signal: AbortSignal) {
   const { positionals, tokens, values } = argumentsOf(args)
-  const given = onceEach(tokens)
+  const given = onceEach(tokens, ['at', 'row', 'heading'])
   const [first, second, ...more] = positionals
   if (!first || more.length)
     throw invalidInput(
@@ -210,13 +212,14 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
       ? check(host, second, first, values, signal)
       : check(host, first, second, values, signal)
   }
-  const { find, near, region, point, measure, object, column, component, stored } = values
-  const asked = [find, region, point, measure].some((value) => value !== undefined)
+  const { find, row, heading, near, region, point, measure, object, column } = values
+  const { component, stored } = values
+  const asked = [find, row, heading, region, point, measure].some((value) => value !== undefined)
   if (/\.json$/iu.test(first) && !asked)
     throw invalidInput(`Name the document too: purejsimage cite ${quoted(first)} FILE.`)
   if (!asked)
     throw invalidInput(
-      'Give --find TEXT to look for words in a PDF, --region X,Y,WIDTH,HEIGHT for a part, or --point X,Y or --measure for a number.',
+      'Give --find TEXT to look for words in a PDF, --row NAME and --heading NAME for a value that you do not know, --region X,Y,WIDTH,HEIGHT for a part, or --point X,Y or --measure for a number.',
     )
   const name = host.nameOf(first)
   const {
@@ -230,6 +233,8 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
     ...choice,
     ...(await pictureOptions(host, values, name)),
     ...(find === undefined ? {} : { find }),
+    ...(row === undefined ? {} : { row }),
+    ...(heading === undefined ? {} : { heading }),
     ...(near === undefined ? {} : { near }),
     ...(region === undefined ? {} : { region: regionArgument(region) }),
     ...(component === undefined ? {} : { component: indexArgument(component, '--component') }),

@@ -110,6 +110,9 @@ export interface Citation {
   readonly value?: CitedValue
   /** What was looked for, when words were given. */
   readonly find?: string
+  /** The names that were asked for, when a value was looked for by its row and its column. */
+  readonly row?: string | readonly string[]
+  readonly heading?: string | readonly string[]
   /** Degrees clockwise that make sideways words upright. */
   readonly turn?: 90 | 180 | 270
   /** The measured values that became black and white. */
@@ -154,6 +157,13 @@ export interface CiteOptions extends PictureOptions, PictureChoice {
   readonly region?: Readonly<CropOptions>
   /** A value or a few words to look for in the stored words of a PDF. */
   readonly find?: string
+  /**
+   * The row of a value, when you do not know the value: one name, or the names from the group to the
+   * row itself. Set `heading` too, unless the table has none.
+   */
+  readonly row?: string | readonly string[]
+  /** The heading over the value: one name, or the names from the wide heading down. */
+  readonly heading?: string | readonly string[]
   /** Words that stand near the right place: in its row, in the headings above it or in the title. */
   readonly near?: string
   /** One pixel of measured data. The citation gets the number that the file stores for it. */
