@@ -2,6 +2,7 @@ import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, isValue, nameIn, sameLine } from './cells.ts'
 import { crossings } from './crossings.ts'
 import { type Box, Grid } from './drawn.ts'
+import { termsOf } from './find.ts'
 import {
   type Asked,
   type Beside,
@@ -15,12 +16,12 @@ import {
 } from './fits.ts'
 import { highCell } from './high-cells.ts'
 import { isBesideHeading, joined, keyOf, namesOf, nearest } from './name-ties.ts'
-import { fitOf } from './names.ts'
+import { fitOf, mayName } from './names.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { isCaption } from './title.ts'
 
 /** Cells whose names are read at once. Each one costs more on a page with many cells. */
-const mostRead = (cells: number) => Math.max(60, Math.min(600, Math.round(500_000 / cells)))
+export const mostRead = (cells: number) => Math.max(60, Math.min(600, Math.round(500_000 / cells)))
 
 /** More cells than that are too many for an answer, so nothing more is looked up about them. */
 const mostWhole = 8
@@ -41,7 +42,9 @@ export interface Cells {
 
 /** Cells with a word of some names. Those with the most words come first, in one group. */
 function anchorsOf(cells: readonly Cell[], asked: readonly string[]): readonly (readonly Cell[])[] {
+  const possible = mayName(asked)
   const groups = Map.groupBy(cells, (cell) => {
+    if (possible && !possible(termsOf(cell.text), true)) return 0
     const { full, own } = fitIn(asked, cell)
     return full ? Infinity : own
   })
@@ -88,7 +91,7 @@ export class Tables {
     return this.#known.get(cell)
   }
 
-  readonly #near = new Map<TableParts, Beside>()
+  readonly #near = new WeakMap<TableParts, Beside>()
   #beside(cell: Cell, table: TableParts): Beside {
     const known = this.#near.get(table)
     if (known) return known

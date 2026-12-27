@@ -231,3 +231,29 @@ export function fitOf(
     level: isAlike || isSame ? 3 : full ? 2 : !isFit || isOther ? 0 : isWeak ? 1 : 2,
   }
 }
+
+/**
+ * For names made of letters, a digit joined to a word cannot help. Either the
+ * whole name fits (even in pieces) or each required term occurs on the page.
+ * A dense page can warn about too many cells with even one matching term.
+ */
+export function mayName(row: readonly string[]) {
+  const name = row.join(' ')
+  if (!/^[a-zA-Z ./]+$/u.test(name)) return
+  const wanted = termsIn(name)
+  if (!wanted.length) return
+  const main = wanted.filter(({ text }) => !small.has(text))
+  const required = main.length ? main : wanted
+  const full = plain(name).replace(/[^a-z]/gu, '')
+  return (terms: readonly string[], partial: boolean) => {
+    // A cell can start or end with a fragment of the name. Words can be out of order.
+    if (terms.some((word) => full.startsWith(word)) && terms.some((word) => full.endsWith(word)))
+      return true
+    // Allow a point after every word. The cell decides if it is a short form.
+    const has = (term: Term) =>
+      terms.some(
+        (text) => term.text[0] === text[0] && likeness(term, { text, pointed: true }) !== 'none',
+      )
+    return partial ? wanted.some(has) : required.every(has)
+  }
+}
