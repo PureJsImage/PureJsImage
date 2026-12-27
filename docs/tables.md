@@ -98,7 +98,7 @@ Names follow the rules of [`cite`](cite.md#ask-by-names), so both give the same.
 `Model: NX-200`, and no headings.
 
 `tables` prints text. Add `--csv` or `--json`, or `--output`. In CSV, a cell is a plain number when it has the unit in
-`unit of numbers`.
+`unit of numbers`. It keeps the printed zeros, such as `7.70`.
 
 ## What can go wrong
 

@@ -126,6 +126,15 @@ interface CsvLine {
 const before = ['file', 'page', 'table', 'title', 'group', 'row'] as const
 const after = ['unit of numbers', 'sure', 'notes'] as const
 
+/** The number with the zeros that the file prints, because 7.70 says more than 7.7. */
+function asPrinted(number: number, text: string) {
+  const printed = /\d(?:[\d.,\s]*\d)?/u.exec(text)?.[0] ?? ''
+  const decimals = /[.,](\d{1,20})$/u.exec(printed)?.[1] ?? ''
+  const same = number.toFixed(decimals.length)
+  const digits = (of: string) => of.replace(/\D/gu, '')
+  return Number(same) === number && digits(same) === digits(printed) ? same : number
+}
+
 /** The unit that most numbers of a row have. */
 function unitIn(values: readonly TableValue[]) {
   const counts = new Map<string, number>()
@@ -169,8 +178,9 @@ export class CsvTable {
       )
         name = `${heading} (${i})`
       this.#headings.add(name)
-      const isNumber = value.number !== undefined && plain.includes(value)
-      cells.set(name, isNumber ? value.number : oneLine(value.text))
+      const { number, text } = value
+      const isNumber = number !== undefined && plain.includes(value)
+      cells.set(name, isNumber ? asPrinted(number, text) : oneLine(text))
     }
     if (this.#headings.size > mostHeadings)
       throw invalidInput(
