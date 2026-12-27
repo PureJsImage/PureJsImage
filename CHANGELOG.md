@@ -33,6 +33,13 @@ All notable changes to PureJsImage are documented in this file.
   started again. `--check` checks each picture and citation against the table and opens the citations again.
   In code it is `collectFolder` from `purejsimage/collect`, and `collect`
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
+- `purejsimage tables PDF` prints every table of a PDF. Each value has the names of its row and its column, also under merged cells,
+  and a note when a name or the number is not sure. A folder gives one CSV line for each row, and `--pictures` a small picture of
+  it. In code it is `readTables` from `purejsimage/cite`. [The guide](docs/tables.md) has three scripts.
+- A job of `evidence` can take every value of a row or a column with `each: "value"`, and compare it with a limit in the same row:
+  `"max": { "heading": "Limit" }`.
+- `cite` reads `3,188` as a number when the other numbers of the table or the page show which mark is the decimal one. It finds more
+  headings, such as `Unit 1` and `Unit 2` in a plain first row, and no longer takes a number of a row for a year.
 - The website has a guide for [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports/),
   with eight sample reports to try, and one for [values in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf/).
 - [Check a citation](https://purejsimage.com/cite/) also answers which value stands in a row under a heading. When it is not sure, it

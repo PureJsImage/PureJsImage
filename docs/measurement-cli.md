@@ -27,6 +27,7 @@ The last two need a version after 0.31.0.
 | Command | What it does |
 | --- | --- |
 | `text PDF` | Prints the stored words of one page. |
+| `tables PDF` | Prints [every table](https://github.com/PureJsImage/PureJsImage/blob/main/docs/tables.md) with the names of each row and column. A folder gives CSV. Needs a version after 0.31.0. |
 | `cite PDF --find TEXT` | Finds a value and saves its picture and a [citation](/cite/). |
 | `cite PDF --row NAME --heading NAME` | Gives the value that stands there. Needs a version after 0.31.0. |
 | `cite FILE --point X,Y` | Cites a stored sample of measured data. `--measure mean` cites a mean, and `minimum` and `maximum` work too. Needs a version after 0.31.0. |
