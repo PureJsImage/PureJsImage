@@ -1,5 +1,6 @@
 import { limitExceeded } from '../errors.ts'
 import type { Placed } from './direction.ts'
+import { touching } from './number-words.ts'
 
 /** Words of a page that say what was looked for. */
 export interface Match {
@@ -15,6 +16,7 @@ export interface Match {
   readonly likeness: 'same' | 'form' | 'meaning'
   /** Small raised digits right behind the last word. */
   readonly raised?: string
+  readonly mark?: string
   /** A sign that stands before the number with a gap. It can also mean an empty cell. */
   readonly apart?: string
 }
@@ -89,7 +91,7 @@ const money = /[\p{Sc}\s]+$/u
 /** `×10³`, `E+03` and other ways to go on with a power of ten. */
 const power = /^(?:[x×*·⋅]10(?!\d)|e[-+]?\d|\^)/u
 /** How a number goes on in the next word: ` – 45` or ` 1/2`. */
-const longerNumber = /^(?:[-~\u301c]|\.{2,3})\d|^\d\/\d{1,2}(?![\d/])/u
+const longerNumber = /^(?:[-~\u301c]|\.{2,3})\d|^±\d|^\d+\/\d{1,2}(?![\d/])/u
 /** A number with a unit, and how a unit goes on: `5 m` in `5 m/s`. */
 const measure = /\d ?\p{L}{1,4}$/u
 const longerUnit = /^[/·⋅]\p{L}/u
@@ -190,13 +192,24 @@ export class Search {
         // A sign stands close to its number. Without a space in the question, a word that is split
         // has a narrow gap, or a line of a script without spaces ends there.
         if (isDigit(query[q]) && signs.test(text) && (below || gap > 0.6)) continue
-        if (!broken && !hyphen && (below ? !ideographs.test(text) : gap > 0.6)) continue
+        if (!broken && !hyphen && (below ? !ideographs.test(text) : gap > (inNumber ? 0.65 : 0.6)))
+          continue
         // Digits of two words are one number only in groups of three, and close to each other. Two
         // cells with 12 and 345 are not 12 345.
         const one = areGroups(query, q) && (!broken || /(?<!\d)\d{1,3}$/u.test(query.slice(0, q)))
-        if (inNumber && (one ? below || gap > 0.35 : !broken)) continue
+        const a = words[index],
+          b = words[word]
+        if (inNumber && !(a && b && touching(a, b)) && (one ? below || gap > 0.65 : !broken))
+          continue
         if (hyphen && !below) continue
-        const rest = from(word, q)
+        const exponent =
+          query[q] === '^' &&
+          /[x×·⋅*]10$/u.test(query.slice(0, q)) &&
+          a &&
+          b &&
+          b.height < 0.85 * a.height &&
+          b.y < a.y
+        const rest = from(word, exponent ? q + 1 : q)
         if (rest) return { rest: [word, ...rest.rest], end: rest.end }
       }
       return
@@ -214,11 +227,6 @@ export class Search {
         if (!step) continue
         if (!this.#starts(text, start)) {
           longer.add(words[index]?.text ?? '')
-          continue
-        }
-        const before = grouped(words, spelled, index, start, query)
-        if (before) {
-          longer.add(before)
           continue
         }
         matches.push(this.#match(words, spelled, index, start, step))
@@ -266,21 +274,6 @@ export class Search {
       if (isDigit(after)) good = false
       else if ((isSeparator(after) || isMark(after)) && isDigit(text[end + 1])) good = false
       else if (after === 'e' && /^e[-+]?\d/u.test(text.slice(end))) good = false
-      else if (after === undefined) {
-        // A group of three digits right behind it belongs to the same number.
-        const [a, b] = [words[index], words[index + 1]]
-        if (
-          a &&
-          b &&
-          a.line === b.line &&
-          isGroup(spelled[index + 1] ?? '', 0) &&
-          gapOf(a, b) < 0.35 &&
-          /(?<!\d)\d{1,3}$/u.test(text)
-        ) {
-          longer.add(`${a.text} ${b.text}`)
-          return false
-        }
-      }
     } else if (isLetter(last)) good = !isLetter(after) && !isDigit(after)
     if (!good) longer.add(words[index]?.text ?? '')
     return good
@@ -303,7 +296,7 @@ export class Search {
     /** The next word of the line in some direction, when it is close. */
     const beside = (from: number, step: 1 | -1) => {
       const [a, b] = [words[from], words[from + step]]
-      return a && b && a.line === b.line && gapOf(a, b) < 0.6 ? from + step : undefined
+      return a && b && a.line === b.line && gapOf(a, b) < 0.65 ? from + step : undefined
     }
     // `-$66` and `- 66` are negative too.
     let sign = first.slice(0, start)
@@ -470,20 +463,6 @@ function raisedBehind(words: readonly Placed[], at: number) {
 /** The gap between two words of a line, where 1 is the height of a word. */
 const gapOf = (a: Placed, b: Placed) =>
   Math.max(b.x - a.x - a.width, a.x - b.x - b.width) / Math.max(1e-6, a.height, b.height)
-
-/** The number that a group of three digits is the end of. */
-function grouped(
-  words: readonly Placed[],
-  spelled: readonly string[],
-  index: number,
-  start: number,
-  query: string,
-) {
-  if (start || !areGroups(query, 0)) return
-  const [a, b] = [words[index - 1], words[index]]
-  if (!a || !b || a.line !== b.line || gapOf(a, b) >= 0.35) return
-  return /(?:^|\D)\d{1,3}$/u.test(spelled[index - 1] ?? '') ? `${a.text} ${b.text}` : undefined
-}
 
 interface Follower {
   readonly word: number

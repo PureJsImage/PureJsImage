@@ -7,6 +7,7 @@ import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
 import { pageSize, readPages } from '../readers/pdf/pages.ts'
+import { checkDrawing } from './number-marks.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
 import type { CitedPixels, PictureOptions } from './types.ts'
 
@@ -370,6 +371,7 @@ export class Paper {
     const { width } = await this.grid(page)
     const signal = this.#signal
     const whole = await this.#wholes.get(page)
+    if (whole && parts[0]) checkDrawing(whole, (await this.text(page)).words, parts[0])
     if (whole?.scale === 1)
       return parts.map((part) =>
         seenIn(

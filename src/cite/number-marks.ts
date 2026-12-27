@@ -1,0 +1,290 @@
+import type { Area } from '../engine/types.ts'
+import type { Placed } from './direction.ts'
+import { Grid } from './drawn.ts'
+import type { Place, Places } from './find.ts'
+import type { Match } from './match.ts'
+import { besideNumber, continuation, touching } from './number-words.ts'
+import type { Paper, WholePage, Word } from './paper.ts'
+import type { Plane } from './rules.ts'
+import type { Look } from './table.ts'
+
+/** Check a short number on the drawing already used for table lines. */
+function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[], stride = 1) {
+  const { text } = word
+  if (!/^[-+−$]?\d[\d.,]*%?$/u.test(text) || text.length > 20 || word.confidence !== undefined)
+    return
+  const x = Math.round(word.x * scale)
+  const y = Math.round(word.y * scale)
+  const w = Math.round(word.width * scale)
+  const h = Math.round(word.height * scale)
+  if (
+    h < 9 ||
+    h > 256 ||
+    w < 5 ||
+    w > 1024 ||
+    x < 0 ||
+    x + w > plane.width ||
+    y < 0 ||
+    y + h > plane.height
+  )
+    return
+  const { data, width } = plane
+  // The color that most samples have is the background. A cell can be dark, and a number red.
+  const bin = (at: number) =>
+    ((data[at] ?? 0) >> 4) | (((data[at + 1] ?? 0) >> 4) << 4) | (((data[at + 2] ?? 0) >> 4) << 8)
+  const counts = new Uint32Array(4096)
+  let ground = 0
+  for (let j = 0; j < h; j++) {
+    let at = stride * ((y + j) * width + x)
+    for (let i = 0; i < w; i++, at += stride) {
+      const color = stride === 1 ? (data[at] ?? 0) >> 4 : bin(at)
+      const count = (counts[color] ?? 0) + 1
+      counts[color] = count
+      if (count > (counts[ground] ?? 0)) ground = color
+    }
+  }
+  const contrast = (at: number) => {
+    let most = 0
+    for (let c = 0; c < stride; c++)
+      most = Math.max(most, Math.abs((data[at + c] ?? 0) - ((ground >> (4 * c)) & 15) * 17))
+    return most
+  }
+  let strongest = 0
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      strongest = Math.max(strongest, contrast(stride * ((y + j) * width + x + i)))
+  // Type without contrast is for the check of hidden words.
+  if (strongest < 48) return
+  const ink = (i: number, j: number, least = 0.37) =>
+    x + i >= 0 && x + i < width && contrast(stride * ((y + j) * width + x + i)) > least * strongest
+  let inked = 0
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (ink(i, j)) inked++
+
+  // A line through every column, or two diagonals that meet inside the digits.
+  const through = (middle: number, rise: number) => {
+    for (let i = 0; i < w; i++) {
+      const j = Math.round(middle + rise * ((i + 0.5) / w - 0.5))
+      if (!ink(i, j) && !(rise && (ink(i, j - 1) || ink(i, j + 1)))) return false
+    }
+    return true
+  }
+  if (w >= h) {
+    for (let j = Math.floor(0.24 * h); j < 0.68 * h; j++)
+      if (through(j, 0)) return 'has a line through it'
+    if (inked < 0.65 * w * h)
+      for (let j = 0.3 * h; j <= 0.61 * h; j += 0.04 * h)
+        for (let rise = 0.5 * h; rise <= 1.16 * h; rise += 0.06 * h)
+          if (through(j, rise) && through(j, -rise)) return 'has a cross through it'
+  }
+
+  // A white patch can erase just the sign or one digit. Leave room for the
+  // narrower sign in a proportional font, and for a minus that is thin and pale.
+  const digit = w / text.length
+  const signed = /^[-+−]/u.test(text)
+  if (digit >= 5) {
+    let blank = 0
+    for (let i = 0; i < w; i++) {
+      let j = 0
+      while (j < h && !ink(i, j, 0.1)) j++
+      blank = j === h ? blank + 1 : 0
+      if (blank > digit * (blank === i + 1 && signed ? 0.55 : 0.95))
+        return 'can have a covered sign or digit'
+    }
+  }
+  // A short bar with another number centered just below it can be a fraction.
+  for (let j = Math.round(0.76 * h); j <= 1.1 * h; j++) {
+    if (!through(j, 0) || ink(-Math.ceil(h / 2), j) || ink(w + Math.ceil(h / 2), j)) continue
+    if (
+      words.some(
+        (other) =>
+          /^\d+$/u.test(other.text) &&
+          other.y > word.y + 0.8 * word.height &&
+          other.y < word.y + 1.6 * word.height &&
+          Math.abs(other.x + other.width / 2 - word.x - word.width / 2) < 0.35 * word.height,
+      )
+    )
+      return 'can be above a fraction bar'
+    break
+  }
+  // A minus drawn separately ends just before the first digit. A vertical
+  // border or the end of another word can also leave ink here.
+  if (/^\d/u.test(text) && x > h * 0.4) {
+    for (let j = Math.floor(h * 0.22); j < h * 0.65; j++) {
+      let i = -1
+      while (i >= -h * 0.4 && !ink(i, j)) i--
+      if (i < -h * 0.4) continue
+      const end = i
+      while (i >= -h && ink(i, j)) i--
+      if (end - i < h * 0.3 || i < -h) continue
+      const mid = (end + i) >> 1
+      if (ink(mid, j - Math.ceil(0.2 * h)) || ink(mid, j + Math.ceil(0.2 * h))) continue
+      if (
+        !words.some(
+          (other) =>
+            other !== word &&
+            other.line === word.line &&
+            other.x * scale <= x + mid &&
+            (other.x + other.width) * scale > x + mid,
+        )
+      )
+        return 'has a stroke before it that can be a minus sign'
+    }
+  }
+}
+
+/** Keep the warning with its word, so opening the same place checks the drawing too.
+ * Drawing a second page can evict the first. Keep no pixels here. */
+export const marks = new WeakMap<Word, string>()
+export function checkDrawing(drawing: WholePage, words: readonly Word[], place: Area) {
+  let count = 0
+  for (const word of words) {
+    if (
+      word.x < place.x - 1 ||
+      word.y < place.y - 1 ||
+      word.x + word.width > place.x + place.width + 1 ||
+      word.y + word.height > place.y + place.height + 1
+    )
+      continue
+    if (++count > 8) break
+    const mark = markOn(drawing.rgb, word, drawing.scale, words, 3)
+    if (mark) marks.set(word, mark)
+  }
+}
+
+/** A vertical rule between two groups of digits makes them two cells. */
+function divided({ rgb, scale }: WholePage, a: Word, b: Word) {
+  const y = Math.round((a.y + a.height * 0.5) * scale)
+  const radius = Math.min(200, Math.round(a.height * 0.6 * scale))
+  const left = Math.round((a.x + a.width) * scale)
+  const end = Math.min(Math.ceil(b.x * scale), left + 200)
+  for (let x = left; x < end; x++) {
+    let j = -radius
+    while (j <= radius && (rgb.data[3 * ((y + j) * rgb.width + x)] ?? 255) < 220) j++
+    if (j > radius) return true
+  }
+  return false
+}
+
+/** Check only the places selected for citation, using the cached drawing. */
+export async function checkGroups(paper: Paper, found: Places): Promise<Places> {
+  const places: Place[] = []
+  const longer = new Set(found.longer)
+  for (const place of found.places) {
+    const { match, page } = place
+    if (!/\d/u.test(match.text) || place.context.turn) {
+      places.push(place)
+      continue
+    }
+    const { words } = await paper.text(page)
+    const from = match.words[0] ?? -1,
+      to = match.words.at(-1) ?? -1
+    const first = words[from],
+      last = words[to],
+      before = words[from - 1],
+      after = words[to + 1]
+    if (!first || !last) {
+      places.push(place)
+      continue
+    }
+    const drawing = await paper.whole(page)
+    if (
+      drawing &&
+      match.words.some((index, k) => {
+        const a = words[match.words[k - 1] ?? -1],
+          b = words[index]
+        return (
+          a &&
+          b &&
+          a.line === b.line &&
+          /\d$/u.test(a.text) &&
+          /^\d/u.test(b.text) &&
+          divided(drawing, a, b)
+        )
+      })
+    )
+      continue
+    const grouped = (a: Word, b: Word) =>
+      a.line === b.line &&
+      (touching(a, b) ||
+        (b.x - a.x - a.width <= 0.65 * a.height &&
+          a.text !== '0' &&
+          /(?:^|[^\d.,])\d{1,3}$/u.test(a.text) &&
+          /^\d{3}(?!\d)/u.test(b.text))) &&
+      (!drawing || !divided(drawing, a, b))
+    if (before && grouped(before, first)) {
+      longer.add(`${before.text} ${first.text}`)
+      continue
+    }
+    if (after && grouped(last, after)) {
+      longer.add(`${last.text} ${after.text}`)
+      continue
+    }
+    places.push(place)
+  }
+  return {
+    ...found,
+    places,
+    longer: [...longer].slice(0, 5),
+    count: found.count - (found.places.length - places.length),
+  }
+}
+
+/** Include the rest of a number before making the box of a named cell. */
+export function cellNumber(
+  words: readonly Placed[],
+  match: Match | undefined,
+  look: Look,
+  scale: number,
+  isUnit: (text: string) => boolean,
+) {
+  if (!match || !/\d/u.test(match.text)) return match
+  const indexes = [...match.words]
+  const first = words[indexes[0] ?? -1]
+  if (!first || indexes.length > 8) return match
+  const middle = (first.y + first.height / 2) * scale
+  const center = (first.x + first.width / 2) * scale
+  let edge = Infinity
+  for (const rule of look.rules.down) {
+    if (rule.at > center && rule.from <= middle && rule.to >= middle) edge = Math.min(edge, rule.at)
+  }
+  const from = indexes.at(-1) ?? -1
+  let until = continuation(words, match) ?? from
+  while (until < from + 5) {
+    const last = words[until],
+      next = words[until + 1]
+    if (
+      !last ||
+      !next ||
+      !besideNumber(last, next) ||
+      last.text === '0' ||
+      !/(?:^|[^\d.,])\d{1,3}$/u.test(last.text) ||
+      !/^\d{3}(?!\d)/u.test(next.text)
+    )
+      break
+    until++
+  }
+  for (let i = from + 1; i <= until; i++) {
+    const word = words[i]
+    if (!word || word.x * scale >= edge) break
+    indexes.push(i)
+  }
+  if (indexes.length === 1 && /^[-+−]?[\d.,]+$/u.test(first.text)) {
+    const box = Grid.of(look).at(center, middle)
+    if (box) {
+      const unit = words.findIndex(
+        (w) =>
+          w.turn === first.turn &&
+          w.y > first.y + 0.65 * first.height &&
+          w.y < first.y + 1.6 * first.height &&
+          Math.abs(w.x - first.x) < 0.4 * first.height &&
+          (w.y + w.height / 2) * scale < box.bottom &&
+          isUnit(w.text),
+      )
+      if (unit >= 0) indexes.push(unit)
+    }
+  }
+  const mark = first.turn ? markOn(look.plane, first, scale, words) : undefined
+  if (!mark && indexes.length === match.words.length) return match
+  const text = indexes.map((i) => words[i]?.text).join(' ')
+  return { ...match, text, words: indexes, ...(mark ? { mark } : {}) }
+}
