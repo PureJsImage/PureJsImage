@@ -25,7 +25,12 @@ const listed = (words: readonly Word[]) => {
     : texts.join(', ')
 }
 
-const unsure = (by: string, words: readonly Word[]) => `${by} is not sure about ${listed(words)}.`
+const unsure = (by: string, words: readonly Word[]) => {
+  const warnings = words.flatMap((word) => word.shapeWarning ?? [])
+  const other = words.filter((word) => !word.shapeWarning)
+  if (other.length) warnings.push(`${by} is not sure about ${listed(other)}.`)
+  return warnings.join(' ')
+}
 
 /**
  * Why a cell that was found by its names is not certain. A wrong digit makes another name of a row,

@@ -52,3 +52,10 @@ export interface WordOptions {
  * 128 without it. With 0.9 there are 2, but 4 of 100 numbers on the page become unclear.
  */
 export const sure = 0.8
+
+/** A warning from the picture belongs to this occurrence, even when a value repeats. */
+export interface CheckedWord extends ReadWord {
+  readonly shapeWarning?: string
+}
+
+export const shapeWarnings = new WeakMap<import('./words.ts').Word, string>()

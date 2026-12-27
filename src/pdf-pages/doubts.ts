@@ -2,7 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import type { Colors, Word } from '../cite/paper.ts'
 import type { PdfPages } from './index.ts'
 import type { Gray } from './marks.ts'
-import { sure } from './page-reader.ts'
+import { shapeWarnings, sure } from './page-reader.ts'
 import { checkPaint, clippedWords, firstGlyph, invisibleWords, paintOrder } from './paint-order.ts'
 import type { TextOfPage } from './text.ts'
 
@@ -185,7 +185,12 @@ export async function doubtsOf(
       if (typeof score === 'number' && score < sure) {
         const last = doubts.at(-1)
         if (last?.line !== line || last.word !== word)
-          doubts.push({ line, word, kind: 'unsure', reason: 'Low confidence. Check the picture.' })
+          doubts.push({
+            line,
+            word,
+            kind: 'unsure',
+            reason: shapeWarnings.get(entry) ?? 'Low confidence. Check the picture.',
+          })
       }
     }
   for (const kind of ['hidden', 'crossed', 'unsure'] as const) {

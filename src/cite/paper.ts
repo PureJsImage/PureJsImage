@@ -4,6 +4,7 @@ import { ImageError, invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { pageWidth } from '../pdf-pages/detail.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
+import { shapeWarnings } from '../pdf-pages/page-reader.ts'
 import { clippedWords } from '../pdf-pages/paint-order.ts'
 import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
@@ -24,6 +25,7 @@ export interface Word extends CropOptions {
   readonly clipped?: boolean
   /** How sure the reader of a picture is. Stored words have none. */
   readonly confidence?: number
+  readonly shapeWarning?: string
 }
 
 export interface PageText {
@@ -231,6 +233,7 @@ export class Paper {
     for (const [line, row] of lines.entries())
       for (const [i, entry] of row.entries()) {
         const [text, x, y, w, h] = entry
+        const warning = readBy && shapeWarnings.get(entry)
         const sure = confidence?.[line]?.[i]
         words.push({
           text,
@@ -240,6 +243,7 @@ export class Paper {
           height: h * scale,
           line,
           ...(clippedWords.has(entry) && { clipped: true }),
+          ...(warning && { shapeWarning: warning }),
           ...(typeof sure === 'number' ? { confidence: sure } : {}),
         })
       }

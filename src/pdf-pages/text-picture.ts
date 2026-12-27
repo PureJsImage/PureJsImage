@@ -40,7 +40,7 @@ export async function picturePages(source: ImageSource, options: OpenOptions) {
         throw limitExceeded('Use a smaller picture for word recognition, up to 24 million pixels.')
       const gray = await image.autoOrient().flatten({ background: '#ffffff' }).grayscale().toRaw()
       if (gray.format !== 'gray8') throw invalidInput('Convert the picture to an 8-bit PNG first.')
-      const { answer } = await preparePicture(gray, page, 300, words, signal)
+      const { answer } = await preparePicture(gray, page, 300, words, signal, first)
       const size = { width: gray.width, height: gray.height, rotation: 0 }
       return {
         gray,
