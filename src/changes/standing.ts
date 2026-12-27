@@ -102,6 +102,8 @@ export function standing(
     pair.strongest(box, side, 'word') < leastUnlike
   for (const pair of pairs.values()) {
     const changed = pair.spots.length > 0
+    // On a page that one file stores on its side, no line has its old height.
+    const away = (token: Token) => changed && !pair.turn && left.has(token)
     // The other file has such a title above the text, where it does not count as text.
     for (const token of pair.turn ? sideways : [])
       if (token.page === (alone.old.has(token) ? pair.old : pair.new)) found.add(token)
@@ -117,7 +119,7 @@ export function standing(
       for (const { token, box } of own) {
         if (!alone[side].has(token) || !looksSame(pair, token.box, side)) continue
         // When rows or lines move, an equal value can stand on the place of a lost one.
-        if (changed && (sure.has(token) || left.has(token))) continue
+        if ((changed && sure.has(token)) || away(token)) continue
         const here = others.filter((word) => covers(word.box, box))
         // In a list of equal rows, the next row can stand where a lost one was.
         const moved =
@@ -166,7 +168,7 @@ export function standing(
     const ofOld = new Set(olds)
     const taken = (word: Placed, group: readonly Placed[]) => {
       if (!changed) return false
-      if (left.has(word.token)) return true
+      if (away(word.token)) return true
       const side = ofOld.has(word) ? 'old' : 'new'
       const partner = !calm[side](word.token) && partners.get(word.token)
       return !!partner && !group.some((word) => word.token === partner)
