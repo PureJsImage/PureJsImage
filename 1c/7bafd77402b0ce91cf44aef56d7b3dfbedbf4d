@@ -1,0 +1,108 @@
+docs/architecture/evidence.md
+  s_741a58ba7bec69::t_a74174b2a99285 230-236,496-499
+src/cite/bands.ts
+  s_741a58ba7bec69::t_a74174b2a99285 128-160,163-181
+src/cite/table-model.ts
+  s_741a58ba7bec69::t_a74174b2a99285 14-15,18,24-33,75-78,202,216-219,279-281,283-284,287,308-357,467-493,520-522,558-561,871-875,921-932,937,950-993,995,1010-1024,1029-1031,1043-1044,1072-1076,1118-1120,1132,1138,1144-1150,1157-1161,1164,1201,1207-1215,1221-1236
+  s_741a58ba7bec69::t_e4f96fa5c4e111 1237
+src/cite/support.ts
+  s_741a58ba7bec69::t_a74174b2a99285 5,10,16,31-32,61,130,133-139,182,206-213,215-222,225,236
+src/cite/table-types.ts
+  s_741a58ba7bec69::t_a74174b2a99285 59-60
+src/cite/cells.ts
+  s_741a58ba7bec69::t_a74174b2a99285 238-244
+docs/scans.md
+  s_741a58ba7bec69::t_a74174b2a99285 299-301
+src/cite/group-end.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-142
+docs/tables.md
+  s_741a58ba7bec69::t_a74174b2a99285 17-18,85,98,104,118,121-123,126-130
+src/cite/table-sides.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-177
+src/cite/table-values.ts
+  s_741a58ba7bec69::t_a74174b2a99285 143,145-146,151-172
+  s_741a58ba7bec69::t_f9df007ba74aca 173
+src/cite/table.ts
+  s_741a58ba7bec69::t_a74174b2a99285 26,32,92-95,112-113,116,132-146
+  s_741a58ba7bec69::t_e7da3f85180d8d 147-148
+src/cite/tables.ts
+  s_741a58ba7bec69::t_c8fb2811a5c6ad 220
+  s_741a58ba7bec69::t_a74174b2a99285 9-10,30,35,37,216,218-219,233-242,372,380-381,388-389,391-393,396,398,401-402,418-421,427-429,433-435,485,488,490,494-498,505-518,523-527,531-537,571,573,576-577,661-690,702,735,752,756-757
+  s_741a58ba7bec69::t_b23ec7cb699c33 462
+src/cli/table-text.ts
+  s_741a58ba7bec69::t_a74174b2a99285 2,5,7,9-10,13-20,22,25,34-36,38-41,53-72,75,78,80,110-111,113-118,120,122,133-139
+src/cli/tesseract.ts
+  s_741a58ba7bec69::t_a74174b2a99285 7,131-133,137,141-146,148,156-162
+  s_741a58ba7bec69::t_8092561bff3b38 163
+tests/table-row-of-names.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-103
+tests/tesseract.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 5,24-57,74-85,162-218
+  s_741a58ba7bec69::t_198a743477eb14 219
+tests/tools.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 200
+tests/helpers/cite.ts
+  s_741a58ba7bec69::t_a74174b2a99285 21,25
+src/cite/table-pages.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1,4,11,25-28,41,51,54-65,81-119,135,140,142,180-188,195,200-203,225-228
+src/pdf-pages/checked-words.ts
+  s_741a58ba7bec69::t_a74174b2a99285 2-5,38,57,118,125
+tests/tables-command.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 68-69,75,88,96-100
+  s_741a58ba7bec69::t_22d0f5ed14bb0c 101-102
+src/cite/grid.ts
+  s_741a58ba7bec69::t_a74174b2a99285 7,248,252-254
+src/cite/carried.ts
+  s_741a58ba7bec69::t_a74174b2a99285 12,75-78,150,309-310,340-347,373-374,378-380,395-412,415-433,442-443,480,482-483,485-486,495,510,541,545,558,567
+src/cite/pair-lines.ts
+  s_741a58ba7bec69::t_a74174b2a99285 55-56
+tests/tables-over-pages.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-232
+src/cite/rules.ts
+  s_741a58ba7bec69::t_a74174b2a99285 46-51,56-60,71-72,76-96,221-226,228
+src/cli/tables.ts
+  s_741a58ba7bec69::t_a74174b2a99285 17-19,319,346-349,355-357,363-365,368-373,377,380
+CHANGELOG.md
+  s_741a58ba7bec69::t_a74174b2a99285 10,46
+tests/blocks-color-notes.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 94,128
+src/cite/column-kinds.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-78
+tests/table-readings.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-287
+src/cite/grid-names.ts
+  s_741a58ba7bec69::t_a74174b2a99285 2,202-203
+src/cite/running.ts
+  s_741a58ba7bec69::t_a74174b2a99285 50-57,112,118-121,132-136,150-151,156-177,185-201,203-214,223-230,234-238,291-307
+  s_741a58ba7bec69::t_aaf36aca725222 308
+src/cite/grid-heads.ts
+  s_741a58ba7bec69::t_a74174b2a99285 2,39,160-164,170-171
+src/cli/notes-once.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-27
+tests/table-breaks.test.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-175
+src/cite/title.ts
+  s_741a58ba7bec69::t_a74174b2a99285 53,57,59-60,77-78
+src/cite/table-names.ts
+  s_741a58ba7bec69::t_a74174b2a99285 5,194
+src/cli/second-look.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-112
+src/cli/table-csv.ts
+  s_741a58ba7bec69::t_a74174b2a99285 1-284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c7bafd77402b0ce91cf44aef56d7b3dfbedbf4d",
+  "prompts": {},
+  "sessions": {
+    "s_741a58ba7bec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8a1-557c-7cb0-9895-4b3ef8d57be1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
