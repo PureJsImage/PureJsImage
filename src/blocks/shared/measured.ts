@@ -74,8 +74,4 @@ export const digitsNote = ({ type }: EngineImage, { step, block }: Context) =>
     ? [
         `Step ${step} (${block}) calculates in float64. Whole numbers above 9,007,199,254,740,992 lose their last digits.`,
       ]
-    : type.startsWith('float') && ['objects', 'project', 'resize', 'blur'].includes(block)
-      ? [
-          `Step ${step} (${block}) calculates in float64. If large positive and negative samples cancel, the result can lose digits. Check it against the source samples.`,
-        ]
-      : []
+    : []
