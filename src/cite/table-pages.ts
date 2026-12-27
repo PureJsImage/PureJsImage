@@ -1,6 +1,7 @@
 import { bottomOf, middleY, rightOf } from './boxes.ts'
 import {
   type Carried,
+  columnAt,
   fitOf,
   type Joined,
   joinedWith,
@@ -33,7 +34,7 @@ export interface More extends FoundTable {
 }
 
 /** Whether no cell of a table has a heading that is certain. */
-const lacksHeadings = ({ rows }: Model) =>
+export const lacksHeadings = ({ rows }: Model) =>
   rows.every(({ values }) =>
     values.every(({ table }) => !table.headings.length || table.doubts.includes(firstRow)),
   )
@@ -43,11 +44,11 @@ const cellsOf = ({ names, values }: Row) => [
   ...values.flatMap(({ cell, empty }) => (empty ? [] : [cell])),
 ]
 
-const headingsOf = ({ columns }: Model) =>
+export const headingsOf = ({ columns }: Model) =>
   columns.map((names) => names.map(({ text }) => text).join(' ')).filter(Boolean)
 
 /** Whether nearly all headings are the same. A page can have a word more or less among them. */
-function areAlike(a: readonly string[], b: readonly string[]) {
+export function areAlike(a: readonly string[], b: readonly string[]) {
   const same = a.filter((text) => b.includes(text)).length
   return same > 0 && same >= 0.7 * Math.min(a.length, b.length)
 }
@@ -63,6 +64,19 @@ const boxOf = (cells: readonly Cell[]) => {
     width: Math.max(...cells.map(rightOf)) - x,
     height: Math.max(...cells.map(bottomOf)) - y,
   }
+}
+
+/** Whether the last row of the page before is printed again with the values that it lacks there. */
+function isSameRow({ names, columns, filled }: Carried, row: Row, isMarked: boolean) {
+  const texts = (cells: readonly Cell[]) => cells.map(({ text }) => text).join('\n')
+  const more = row.values.filter(({ empty, isName }) => !empty && !isName)
+  return (
+    names.length > 0 &&
+    more.length > 0 &&
+    (isMarked || !filled.length) &&
+    texts(names) === texts(row.names) &&
+    !more.some(({ cell }) => filled.includes(columnAt(columns, cell)))
+  )
 }
 
 /**
@@ -136,6 +150,9 @@ export function goOn(
     values: row.values.map(here),
     ...(group && (named < 0 || i < named) ? { group } : {}),
   }))
+  const rest =
+    joined.rest ??
+    (rows[0] && isSameRow(before, rows[0], side.from) ? { isSame: true, texts: [] } : undefined)
   const ownWords = ({ model }: FoundTable) =>
     wordsIn(model).map((word) => joined.origins.get(word) ?? word)
   const replaced = new Set(all.filter((one) => ownWords(one).some((word) => words.has(word))))
@@ -157,8 +174,8 @@ export function goOn(
     goesOn: {
       page: before.page,
       headingsOn: isAlone ? before.head?.page : undefined,
-      isSure: fit.isSure,
-      ...(joined.rest ? { rest: joined.rest } : {}),
+      isSure: fit.isSure && !(isAlone && before.isCut),
+      ...(rest ? { rest } : {}),
     },
     replaced,
   }

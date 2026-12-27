@@ -47,6 +47,14 @@ export interface Running {
   readonly to: ReadonlySet<Turn>
 }
 
+/** A page of which all lines are looked at. */
+export const notRunning: Running = {
+  words: new Set(),
+  texts: [],
+  from: new Set(),
+  to: new Set(),
+}
+
 const digits = /\d+/gu
 const textOf = ({ pieces }: EdgeLine) => pieces.map(({ text }) => text).join(' ')
 
@@ -101,15 +109,16 @@ const isAt = (a: EdgeLine, b: EdgeLine) =>
   Math.abs(a.y - b.y) <= Math.max(3, 0.3 * a.height) &&
   Math.abs(a.height - b.height) <= 0.3 * a.height
 
-/** A page number can be longer than the one before, and starts or ends at the same place. */
-const isBelow = (a: Piece, b: Piece, height: number) =>
-  a.key === b.key &&
+const isAligned = (a: Piece, b: Piece, height: number) =>
   Math.min(
     Math.abs(a.x - b.x),
     Math.abs(a.right - b.right),
     Math.abs(a.x + a.right - b.x - b.right) / 2,
   ) <
-    0.4 * height
+  0.4 * height
+
+/** A page number can be longer than the one before, and starts or ends at the same place. */
+const isBelow = (a: Piece, b: Piece, height: number) => a.key === b.key && isAligned(a, b, height)
 
 const isSame = (a: EdgeLine, b: EdgeLine) =>
   isAt(a, b) &&
@@ -147,18 +156,36 @@ function isInColumns({ y, pieces, height }: EdgeLine, near: readonly EdgeLine[])
   const isFar = Math.abs((near[0]?.y ?? y) - y) > 2.5 * height
   if (isFar && pieces.length < columns) return false
   const cells = near.flatMap((line) => (line.pieces.length > 1 ? line.pieces : []))
-  const over = pieces.filter((piece) =>
-    cells.some(
-      (cell) =>
-        Math.min(
-          Math.abs(cell.x - piece.x),
-          Math.abs(cell.right - piece.right),
-          Math.abs(cell.x + cell.right - piece.x - piece.right) / 2,
-        ) <
-        0.4 * height,
-    ),
+  const over = pieces.filter((piece) => cells.some((cell) => isAligned(cell, piece, height)))
+  if (over.length > 1 && 2 * over.length >= pieces.length) return true
+  // Headings in the middle of columns that start at the left: each one stands over its own column.
+  // The first lines can lack a column, and a later one can go over several.
+  return (
+    !isFar &&
+    near.some((_, i) => {
+      const spans = spansOf(near.slice(0, i + 1))
+      const own = pieces.map((piece) =>
+        spans.filter(({ x, right }) => x < piece.right && piece.x < right),
+      )
+      return (
+        own.every(({ length }) => length < 2) &&
+        new Set(own.flat()).size === own.flat().length &&
+        own.flat().length >= Math.max(2, 0.8 * pieces.length, 0.8 * spans.length)
+      )
+    })
   )
-  return over.length > 1 && 2 * over.length >= pieces.length
+}
+
+/** The columns of some lines, without the lines of one piece. */
+function spansOf(lines: readonly EdgeLine[]) {
+  const spans: { x: number; right: number }[] = []
+  const cells = lines.flatMap(({ pieces }) => (pieces.length > 1 ? pieces : []))
+  for (const { x, right } of cells.toSorted((a, b) => a.x - b.x)) {
+    const last = spans.at(-1)
+    if (last && x < last.right) last.right = Math.max(last.right, right)
+    else spans.push({ x, right })
+  }
+  return spans
 }
 
 /** The lines of one edge that are no part of the page itself. */
@@ -221,6 +248,24 @@ export class RunningLines {
     })()
     this.#edges.set(page, made)
     return made
+  }
+
+  /**
+   * Whether a table can go on from the page before: a line near the top of this page has two cells
+   * in the columns of a line near the bottom of that one. It is quick, and says yes too often.
+   */
+  async mayGoOn(page: number): Promise<boolean> {
+    if (page < 2) return false
+    const [before, own] = [await this.#edgesOf(page - 1), await this.#edgesOf(page)]
+    return [...own].some(([turn, { top }]) => {
+      const bottom = before.get(turn)?.bottom ?? []
+      return top.some((line) =>
+        bottom.some(({ pieces }) => {
+          const over = line.pieces.filter((a) => pieces.some((b) => isAligned(a, b, line.height)))
+          return over.length > 1 || (over.length > 0 && over.length === line.pieces.length)
+        }),
+      )
+    })
   }
 
   async on(page: number): Promise<Running> {

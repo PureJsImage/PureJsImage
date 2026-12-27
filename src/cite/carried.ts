@@ -72,6 +72,8 @@ export interface Carried {
   /** It has no space for more rows, or the page says that it goes on. */
   readonly isEnd: boolean
   readonly size: number
+  /** The table began on an earlier page that was not looked at. */
+  readonly isCut?: boolean
 }
 
 /** Two places closer than that are the same edge of a column. */
@@ -143,7 +145,7 @@ function columnsOf({ rows }: Model, letters: number): readonly Column[] {
     .sort((a, b) => a.from - b.from)
 }
 
-const columnAt = (columns: readonly Column[], cell: Cell) =>
+export const columnAt = (columns: readonly Column[], cell: Cell) =>
   columns.findIndex(({ from, to }) => middleX(cell) >= from - 2 && middleX(cell) < to + 2)
 
 /** From the end of the first column to the start of the last one. A stripe has edges outside. */

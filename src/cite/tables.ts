@@ -6,12 +6,11 @@ import type { PdfPages } from '../pdf-pages/index.ts'
 import { openedBytes } from '../pdf-pages/opened.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import { askedOf, wordsOn } from './ask.ts'
-import { middleX } from './boxes.ts'
-import { type Carried, carriedFrom, type Joined, type PageSide, type Rest } from './carried.ts'
+import { bottomOf, middleX, shared, spanOf } from './boxes.ts'
+import type { Carried, Rest } from './carried.ts'
 import type { Cell } from './cells.ts'
 import { quoted } from './choose.ts'
 import { openPaper } from './cite.ts'
-import { Surroundings } from './context.ts'
 import {
   type DecimalMark,
   type Marks,
@@ -20,7 +19,6 @@ import {
   pageMarks,
   together,
 } from './decimal-mark.ts'
-import { placed } from './direction.ts'
 import { type Asked, compared, isFit } from './fits.ts'
 import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf } from './name-search.ts'
@@ -29,12 +27,12 @@ import { notesOfWords } from './notes.ts'
 import { Paper, unionOf, type Word } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
-import { type Running, RunningLines } from './running.ts'
+import { notRunning, type Running, RunningLines } from './running.ts'
 import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
-import { type FoundTable, tablesIn } from './table-kinds.ts'
 import type { Model, Row, Value } from './table-model.ts'
 import { type GoesOn, goOn, withOpenTop } from './table-pages.ts'
+import { carriedInto, carriedOf, lowestOf, partsOf, sidesOf } from './table-sides.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
 import { CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
@@ -182,8 +180,6 @@ export async function tablesOf(
   const [without, notRead, unknown, pictured, dense, noTable]: number[][] = [[], [], [], [], [], []]
   let [whyNotRead, readBy]: (string | undefined)[] = []
   const running = new RunningLines(paper)
-  /** The lines that were left out, each once whatever its numbers are. */
-  const again = new Map<string, string>()
   let carried: Carried | undefined
   /** The last row of the page before. */
   let ends: TableRow | undefined
@@ -208,6 +204,7 @@ export async function tablesOf(
       paper.forget(number)
       continue
     }
+    const known = carried?.page === number - 1 ? carried : undefined
     if (asked) {
       // A table can only have the names when the page has their words.
       const has = wordsOn(text.words.map((word) => ({ ...word, turn: 0 })))
@@ -217,8 +214,10 @@ export async function tablesOf(
       }
     }
     const lines = await running.on(number)
-    for (const line of lines.texts) again.set(line.replace(/\d+/gu, '#'), line)
-    const before = carried?.page === number - 1 ? carried : undefined
+    if (!known) ends = undefined
+    const before =
+      known ??
+      (page === undefined && !asked ? undefined : await carriedInto(paper, running, number))
     const read = await readPage(paper, number, lines, before, asked, left, wanted)
     carried = read.carried
     if (ends && read.goesOn) {
@@ -358,11 +357,7 @@ async function readPage(
   most: number,
   wanted: Wanted | undefined,
 ) {
-  const grid = await paper.grid(page)
-  const text = await paper.text(page)
-  const words = placed(text.words, grid)
-  const hidden = new Set(words.filter((_, i) => running.words.has(i)))
-  const around = new Surroundings(paper, page, grid, words, hidden)
+  const { grid, text, words, turns, sideOf } = await sidesOf(paper, page, running)
   const tables: Fitted[] = []
   let [cells, any, stopped] = [0, false, false]
   let carried: Carried | undefined
@@ -372,63 +367,29 @@ async function readPage(
   let goesOn: ReadonlySet<number> | undefined
   /** Words of the direction that has most of them. */
   let mostOwn = 0
-  const turns = Map.groupBy(words, ({ turn }) => turn)
   for (const [turn, own] of turns) {
     const [first] = own
     // A table has at least two names and a value.
     if (!first || own.length < 3) continue
-    const { look, scale } = await around.look(turn, first)
+    const read = await sideOf(turn, first)
+    const { scale, place, all } = read
+    const { look } = place
     const colors = await paper.colors(page)
     const rules = paper.rules.get(`${page} 0`)
     const side = { scale, turn, grid, text, words, colors, rules }
-    const footers = [...hidden]
-      .filter((word) => word.turn === turn && 2 * word.y * scale > look.height)
-      .map(({ y }) => y * scale)
-    const place: PageSide = {
-      page,
-      turn,
-      look,
-      bottom: Math.min(0.95 * look.height, ...footers),
-      from: running.from.has(turn),
-      to: running.to.has(turn),
-    }
-    const all = tablesIn(look)
     const more = before && goOn(before, place, all)
+    const parts = partsOf(read, more)
     const plain = new CellReader({ ...side, look })
-    const parts: Part[] = all
-      .filter((one) => !more?.replaced.has(one))
-      .map((one) => ({ ...one, look, reader: plain }))
-    if (more) {
-      const joinedReader = new CellReader({
-        ...side,
-        look: more.look,
-        joined: more.joined,
-        page: look,
-      })
-      const { look: both, joined } = more
-      parts.unshift(
-        { ...more, reader: joinedReader },
-        ...more.others.map((one) => ({ ...one, look: both, joined, reader: joinedReader })),
-      )
-    }
-    const lowest = parts.reduce<Part | undefined>(
-      (low, one) => (low && endOf(low) >= endOf(one) ? low : one),
-      undefined,
-    )
+    const both =
+      more && new CellReader({ ...side, look: more.look, joined: more.joined, page: look })
+    const lowest = lowestOf(parts)
     if (lowest && own.length >= mostOwn) {
       mostOwn = own.length
-      const bottom = place.bottom + (lowest.joined?.shift ?? 0)
-      carried =
-        lowest.kind === 'table'
-          ? carriedFrom(
-              { ...place, look: lowest.look, bottom },
-              lowest.model,
-              lowest.goesOn?.headingsOn === undefined ? undefined : before,
-            )
-          : undefined
+      carried = carriedOf(read, parts, before)
     }
     for (const [i, part] of parts.entries()) {
-      const { kind, look, reader } = part
+      const { kind, look } = part
+      const reader = (part.joined && both) ?? plain
       const model = page > 1 && !i ? withOpenTop(part.model, look) : part.model
       any = true
       const kept: Fitting = asked
@@ -444,17 +405,20 @@ async function readPage(
       const region = reader.regionOf(model.area)
       const found = await notesOfWords(paper, page, [{ role: 'place', ...region }])
       const doubts = [
-        ...(part.goesOn && !part.goesOn.isSure ? [perhaps(part.goesOn)] : []),
+        // Headings of this page stay certain when only the page before is not.
+        ...(part.goesOn && !part.goesOn.isSure && part.goesOn.headingsOn !== undefined
+          ? [perhaps(part.goesOn)]
+          : []),
         ...found.filter((note) => note !== unknownLetters && !isAboutFont(note)),
         ...reader.nameNotes('title', model.title ? [model.title] : []),
       ]
       const mark = markFor(marksOf(model), pageMarks(text.words))
       const made = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts, mark)
-      const table = part.goesOn ? withPages(made, part.goesOn, model.rows, kept.rows) : made
+      const table = part.goesOn ? withPages(made, part.goesOn, model.rows, kept.from) : made
       tables.push({ levels: kept.levels, table })
       const { rest } = part.goesOn ?? {}
       if (rest?.isSame) goesOn = textColumns(rest, model.rows[0])
-      if (part === lowest && kept.rows.at(-1) === model.rows.at(-1)) ends = table.rows.at(-1)
+      if (part === lowest && kept.from.at(-1) === model.rows.at(-1)) ends = table.rows.at(-1)
       if (!wanted) continue
       const numeric = new Set(
         model.rows.flatMap(({ values }) =>
@@ -484,15 +448,6 @@ async function readPage(
   return { tables, cells, any, stopped, dense, carried, ends, goesOn }
 }
 
-/** A table of a page with the page that it was read from. */
-interface Part extends FoundTable {
-  readonly look: Look
-  readonly reader: CellReader
-  readonly joined?: Joined
-  readonly goesOn?: GoesOn
-}
-
-const endOf = ({ model: { area }, joined }: Part) => area.y + area.height - (joined?.shift ?? 0)
 const perhaps = ({ page }: GoesOn) =>
   `It is not certain that this table goes on from page ${page}. Its headings or the name of its first rows are taken from there.`
 
@@ -567,15 +522,13 @@ export function tableMarks(paper: Paper, page: number): Promise<readonly MarkedT
   const known = pages.get(page)
   if (known) return known
   const made = (async () => {
-    const grid = await paper.grid(page)
-    const words = placed((await paper.text(page)).words, grid)
-    const around = new Surroundings(paper, page, grid, words)
+    const { grid, turns, sideOf } = await sidesOf(paper, page, notRunning)
     const found: MarkedTable[] = []
-    for (const [turn, own] of Map.groupBy(words, (word) => word.turn)) {
+    for (const [turn, own] of turns) {
       const [first] = own
       if (!first || own.length < 3) continue
-      const { look, scale } = await around.look(turn, first)
-      for (const { model } of tablesIn(look))
+      const { scale, all } = await sideOf(turn, first)
+      for (const { model } of all)
         found.push({ region: regionOn({ grid, scale, turn }, model.area), marks: marksOf(model) })
     }
     return found
@@ -659,6 +612,36 @@ function fitting(look: Look, rows: readonly Row[], asked: Asked): Fitting {
   return { rows: kept, levels, from }
 }
 
+/** The headings over the names of the rows, when most rows have one name for each of them. */
+function nameHeadings({ rows }: Model): readonly string[] | undefined {
+  const tops = [
+    ...new Set(
+      rows.flatMap(({ values }) =>
+        values.flatMap(({ table }) => [...table.corner, ...table.headings]),
+      ),
+    ),
+  ]
+  const known = new Map<string, number>()
+  for (const { names, values } of rows) {
+    if (!names.length) continue
+    const heads = names.map((name) => {
+      const own = values.find(({ cell }) => cell.x === name.x && cell.y === name.y)
+      if (own?.table.headings.length) return textsIn(own.table.headings).join(' ')
+      const over = tops.filter(
+        (cell) => shared(spanOf(cell), spanOf(name)) > 0 && bottomOf(cell) <= name.y,
+      )
+      const lowest = Math.max(...over.map(({ y }) => y))
+      return over.find(({ y }) => y === lowest)?.text ?? ''
+    })
+    const key = heads.join('\n')
+    known.set(key, (known.get(key) ?? 0) + 1)
+  }
+  const [most] = [...known].sort(([, a], [, b]) => b - a)
+  if (!most || 2 * most[1] < rows.length) return
+  const heads = most[0].split('\n')
+  return heads.every(Boolean) && new Set(heads).size === heads.length ? heads : undefined
+}
+
 function tableOf(
   page: number,
   { width, height }: { readonly width: number; readonly height: number },
@@ -703,6 +686,7 @@ function tableOf(
       }),
     }
   })
+  const heads = nameHeadings(model)
   const names = [
     ...Map.groupBy(
       rows.filter(({ row }) => row.length),
@@ -719,6 +703,7 @@ function tableOf(
     ...(title ? { title: title.text } : {}),
     kind,
     columns: columns.map(textsIn),
+    ...(heads ? { nameHeadings: heads } : {}),
     rows,
     notes: [
       ...doubts,

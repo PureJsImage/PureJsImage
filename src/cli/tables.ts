@@ -14,7 +14,9 @@ import { commandArguments, onceEach } from './arguments.ts'
 import { checkAgain, checkName, saveSheets } from './check.ts'
 import { escaped } from './escaped.ts'
 import { nodeHost } from './node-host.ts'
-import { CsvTable, tableText } from './table-text.ts'
+import { NotesOnce } from './notes-once.ts'
+import { CsvTable } from './table-csv.ts'
+import { doubtsIn, oneLine, tableText } from './table-text.ts'
 
 const string = { type: 'string' } as const
 const flags = {
@@ -314,7 +316,7 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
   else if (notSure) process.stderr.write(`${escaped(JSON.stringify(checkAgain('tables', args)))}\n`)
   const text = {
     text: () => textOf(reads, names, isMany),
-    csv: () => csvOf(reads, names, pictures !== undefined),
+    csv: () => csvOf(reads, names, isMany, pictures !== undefined),
     json: () => jsonOf(reads, names, notes),
   }[form]()
   if (output === undefined) {
@@ -341,29 +343,41 @@ export async function tablesCommand(args: readonly string[], signal: AbortSignal
 }
 
 function textOf(reads: readonly Read[], names: ReadonlyMap<TableRow, string>, isMany: boolean) {
+  const once = new NotesOnce()
+  for (const { answer } of reads)
+    for (const table of answer?.tables ?? [])
+      once.add([...doubtsIn(table).map(({ note }) => note), ...table.notes.map(oneLine)])
   const blocks = reads.flatMap(({ file, answer, failed }) => [
     ...(isMany ? [`== ${file}`] : []),
     ...(failed === undefined ? [] : [failed]),
     ...(answer
       ? [
-          ...answer.tables.map((table, i) => tableText(table, i + 1, (row) => names.get(row))),
+          ...answer.tables.map((table, i) =>
+            tableText(table, i + 1, (row) => names.get(row), once),
+          ),
           ...answer.notes.map(asFlags),
         ]
       : []),
   ])
   // A letter of a file must not reach the terminal as a command.
-  return blocks.join('\n\n').replace(/[\p{Cc}&&[^\n]]/gv, '\ufffd')
+  return [...blocks, ...(once.lines().length ? [once.lines().join('\n')] : [])]
+    .join('\n\n')
+    .replace(/[\p{Cc}&&[^\n]]/gv, '\ufffd')
 }
 
-function csvOf(reads: readonly Read[], names: ReadonlyMap<TableRow, string>, hasPictures: boolean) {
+function csvOf(
+  reads: readonly Read[],
+  names: ReadonlyMap<TableRow, string>,
+  isMany: boolean,
+  hasPictures: boolean,
+) {
   const csv = new CsvTable()
   for (const { file, answer, failed } of reads) {
     if (failed !== undefined) csv.note(file, failed)
-    for (const [i, table] of (answer?.tables ?? []).entries())
-      for (const row of table.rows) csv.add(file, table, i + 1, row, names.get(row))
+    csv.add(file, answer?.tables ?? [], (row) => names.get(row))
     if (answer) for (const note of answer.notes) csv.note(file, asFlags(note))
   }
-  return csv.text(hasPictures).replace(/\r\n$/u, '')
+  return csv.text(isMany, hasPictures).replace(/\r\n$/u, '')
 }
 
 const jsonOf = (
