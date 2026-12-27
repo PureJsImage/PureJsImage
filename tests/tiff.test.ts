@@ -1713,6 +1713,11 @@ describe('TIFF codec', () => {
     const decoded = await decodeDirect(input, composed)
     expect(decoded.format).toBe('rgba8')
     expect(Array.from(decoded.data)).toEqual(Array.from(source.data))
+    // Blocks compose the codec themselves and read the stored samples.
+    const pixels = await (await openImage(input)).pixels()
+    expect(Buffer.from(pixels.data.buffer)).toEqual(source.data)
+    const lower = (await openImage(input)).region({ x: 1, y: 1, width: 2, height: 1 })
+    expect(Buffer.from((await lower.pixels()).data.buffer)).toEqual(source.data.subarray(16))
 
     // An embedded decoder may return a view ending at the final pixel.
     const padded = new Uint8Array(16 + 12)

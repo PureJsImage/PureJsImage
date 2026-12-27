@@ -22,11 +22,14 @@ All notable changes to PureJsImage are documented in this file.
   each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
 - A [comparison with Astropy on real TESS files](benchmark/astronomy/TESS-ASTEROID.md) that follow an asteroid. The FITS table reader
   gives the same numbers in 18,373 rows, and sky coordinates give the same pixels within 0.000002 pixels.
-
 - A damaged or cut-off JPEG can be opened with `tolerantDecoding: 'partial'`, or `--tolerant-decoding partial`. You get the rows
   that can be read, and the rest is gray. `image.damage` and the reports of `convert`, `openImage` and `view` say how many rows are
   whole. Without the option such a file is still an error, which now gives this number and names the option.
   [The guide](docs/image-pipeline.md#show-what-is-left-of-a-damaged-jpeg) explains the three settings.
+- TIFF files with WebP tiles open in `openImage`, `inspect` and `convert`. GDAL writes such files. For `openTiffDocument` and
+  `createTiffReader`, pass `embeddedCodecs: [webpCodec]`.
+- HDF5 and NetCDF-4 files list boolean and enum arrays, with the names of the values in the metadata. Before, they were left out
+  without a word.
 
 ### Changed
 
@@ -74,6 +77,13 @@ All notable changes to PureJsImage are documented in this file.
   mention the others. Missing points are NaN instead of 9999, which can also be a real value.
 - NetCDF-3 files list and read every numeric variable, as HDF5 and NetCDF-4 files do. Before, output of weather models such as WRF,
   profiles, time series and covariances were refused or left out without a word. The files of SciPy with one record variable open too.
+- An HDF5 file opens when it links to other files or holds an array that we cannot read, such as references. Before, one of them
+  refused the whole file. The report names each array that is not listed and says why. Files from HDF5 1.2 with a shared data type,
+  and files with the newest format of enums, open too.
+- GIF files whose first frame is larger than the stated size open at the size of the frame, and later frames are cut at the edge.
+  BMP files open that have runs behind the end of a row, more than 256 colors or no number of colors. A BMP file whose pixels start
+  inside its color table is no longer called cut off. AVIF files open whose opacity has no size, as libheif wrote them before 1.12.
+- JPEG XL files without opacity can blend their frames. Splines are up to 2 of 255 levels closer to libjxl.
 - `inspect` names each dataset of HDF5, NetCDF, MATLAB, NPZ, Zarr, N5, ASDF, FITS and GRIB files, such as `T2` or `Temperature, 850 hPa`.
   A geographic file that also holds arrays without a grid lists them after its maps.
 - Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.

@@ -121,6 +121,8 @@ export interface ScientificOpenContext extends AbortOptions {
   /** Decoded chunk bytes to retain for participating HDF5 readers. EIGER
    * shares this limit across all selected companions. Disabled by default. */
   readonly hdf5ChunkCacheBytes?: number
+  /** @internal Codecs for pictures inside the file, such as the WebP tiles of a TIFF. */
+  readonly embeddedCodecs?: readonly import('../codec.ts').ImageCodec[]
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext
 }
@@ -609,6 +611,7 @@ const normalizeContext = (
     ...(context.hdf5ChunkCacheBytes === undefined
       ? {}
       : { hdf5ChunkCacheBytes: context.hdf5ChunkCacheBytes }),
+    ...(context.embeddedCodecs ? { embeddedCodecs: context.embeddedCodecs } : {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
     ...(context.evidence === undefined ? {} : { evidence: context.evidence }),
   })

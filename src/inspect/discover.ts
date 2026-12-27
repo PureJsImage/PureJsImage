@@ -18,7 +18,7 @@ import type {
 import { photoCandidates, signatureMatches } from '../scientific/reader-signatures.ts'
 import type { ImageSource } from '../source.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
-import { arrayExtension, entryOf, imageCodec, openers } from './image-codec.ts'
+import { arrayExtension, embeddedCodecs, entryOf, imageCodec, openers } from './image-codec.ts'
 import { bestReader, image, openFile, openGeo, openSamples } from './open-with.ts'
 import type { Pictures } from './pictures.ts'
 import type { suggest } from './suggest.ts'
@@ -208,11 +208,12 @@ async function checkCutOff(source: ImageSource, header: Uint8Array, options: Abo
 }
 
 export async function discover(
-  context: ScientificOpenContext,
+  given: ScientificOpenContext,
   header: Uint8Array,
   companionNames: string[],
   state: Discovery,
 ): Promise<Opened> {
+  const context = isTiff(header) ? { ...given, embeddedCodecs } : given
   state.suggest = async (...input) => (await import('./suggest.ts')).suggest(...input)
   const { name } = context.primary
   const { readerId } = context
