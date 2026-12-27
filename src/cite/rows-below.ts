@@ -10,9 +10,10 @@ import {
   type Searched,
   search,
 } from './ask.ts'
-import { bottomOf } from './boxes.ts'
-import { sameLine } from './cells.ts'
+import { bottomOf, middleX, rightOf } from './boxes.ts'
+import { type Cell, linesOf, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
+import { placed } from './direction.ts'
 import { clear } from './find.ts'
 import type { Asked } from './fits.ts'
 import { type Named, NamedPage } from './named-page.ts'
@@ -79,6 +80,59 @@ function chosen(rows: readonly Row[], near: string | undefined) {
   const most = Math.max(...scores)
   const best = [...tables.values()].filter((_, i) => most - (scores[i] ?? 0) < clear)
   return { rows: best.flat(), unclear: best.length > 1 }
+}
+
+/** Lines at the top of a page that can stand above a table which goes on there. */
+const mostAbove = 4
+
+/**
+ * Rows on the next page in the same columns, without headings above them. Their values are not read,
+ * because no heading says what they are. The reader of the table must know that they exist.
+ */
+async function goesOn(paper: Paper, rows: readonly Row[], grids: ReadonlyMap<number, Grid>) {
+  const last = Math.max(...rows.map(({ place }) => place.page))
+  const width = grids.get(last)?.width
+  const columns = rows.flatMap(({ place: { page, named } }) => {
+    const [name] = named.table.label
+    return page === last && !named.turn && name
+      ? [{ name, cell: named.cell, scale: named.scale }]
+      : []
+  })
+  const isUnder = (one: Cell, above: Cell, scale: number) =>
+    [
+      one.x - above.x / scale,
+      rightOf(one) - rightOf(above) / scale,
+      middleX(one) - middleX(above) / scale,
+    ].some((gap) => Math.abs(gap) < one.height / 2)
+  const pages: string[] = []
+  for (let page = last + 1; columns.length && page <= paper.count; page++) {
+    const grid = await paper.grid(page)
+    if (grid.width !== width) break
+    const words = placed((await paper.text(page)).words, grid).filter(({ turn }) => !turn)
+    paper.forget(page)
+    const names: string[] = []
+    for (const [index, { cells }] of linesOf(words, []).entries()) {
+      const pair = columns.flatMap(({ name, cell, scale }) => {
+        const own = cells.find((one) => isUnder(one, name, scale))
+        const value = own && cells.find((one) => one.x > own.x && isUnder(one, cell, scale))
+        return value ? [{ own, value }] : []
+      })[0]
+      if (!pair && names.length + index < mostAbove) continue
+      // Another heading, or the end of the table.
+      if (!pair?.value.value) break
+      names.push(pair.own.text)
+    }
+    const [first, end = first] = [names[0], names.at(-1)]
+    if (first === undefined || end === undefined) break
+    pages.push(
+      `${names.length} ${names.length > 1 ? 'rows' : 'row'} on page ${page} from ${quoted(first)} to ${quoted(end)}`,
+    )
+  }
+  return pages.length
+    ? [
+        `The table can go on without its headings: ${pages.join(', and ')}. These values are not here. Look at the page.`,
+      ]
+    : []
 }
 
 /**
@@ -219,6 +273,7 @@ export async function citeRows(
     })
   }
   const left = [
+    ...(await goesOn(paper, kept.rows, grids)),
     ...open(found),
     ...(found.places.length > mostRows
       ? [`Only the first ${mostRows} of ${found.places.length} rows were read. Set "page".`]

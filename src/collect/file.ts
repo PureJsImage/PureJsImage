@@ -155,14 +155,8 @@ async function lineOf(
   const [first] = citations
   const named = item === undefined ? {} : { item }
   if (found === 'no' || !first) {
-    // A file of scans says nothing about what is in it.
-    const isScan = opened.known.paper !== undefined && !(await hasWords(opened))
-    return {
-      ...named,
-      state: found === 'no' && !isScan ? 'no' : 'unclear',
-      notes: [reason],
-      citations: [],
-    }
+    const state = found === 'no' ? await absent(opened) : 'unclear'
+    return { ...named, state, notes: [reason], citations: [] }
   }
   const { page } = first.picture
   const [text, row, heading] = [
@@ -203,10 +197,12 @@ async function lineOf(
   }
 }
 
-async function hasWords({ known: { paper } }: Opened) {
-  for (let page = 1; paper && page <= paper.count; page++)
-    if ((await paper.text(page)).words.length) return true
-  return false
+/** A file of scans says nothing about what is in it. */
+async function absent({ known: { paper } }: Opened) {
+  if (!paper) return 'no'
+  for (let page = 1; page <= paper.count; page++)
+    if ((await paper.text(page)).words.length) return 'no'
+  return 'unclear'
 }
 
 /** One question. With `each` it has a line for every row or object. */
@@ -260,7 +256,11 @@ async function linesOf(
   for (const { citation, ...row } of rows)
     lines.push(await lineOf(opened, { ...row, citations: citation ? [citation] : [] }, unit))
   if (rest || !lines.length)
-    lines.push({ state: lines.length ? 'unclear' : 'no', notes: [rest], citations: [] })
+    lines.push({
+      state: lines.length ? 'unclear' : await absent(opened),
+      notes: [rest],
+      citations: [],
+    })
   return lines
 }
 

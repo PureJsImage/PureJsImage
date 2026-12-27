@@ -4,7 +4,7 @@ import { checkedJob } from '../src/collect/job.ts'
 import type { Job, JobValue } from '../src/collect/types.ts'
 import { moved, stepsBetween } from '../src/collect/units.ts'
 import { browserInput } from '../src/view/browser-input.ts'
-import { drawn, line, sheet, type Written } from './helpers/cite.ts'
+import { drawn, line, sheet, sheets, type Written } from './helpers/cite.ts'
 
 const page = (rows: readonly (readonly string[])[], more: readonly Written[] = [], mark = '') => {
   const table = drawn([72, 172, 272, 372, 472], 700, rows)
@@ -238,6 +238,34 @@ describe('each row', () => {
       'No name was found under "Pump" in the line of this value.',
     )
     expect(lines.at(-1)).toMatchObject({ name: 'none', state: 'no' })
+  })
+
+  it('says that rows without headings on the next page are not in the answer', async () => {
+    const x = [72, 172, 272, 372]
+    const first = drawn(x, 700, [
+      ['Pump', 'Power (W)', 'Flow (l/min)'],
+      ['P-1', '71.4', '41'],
+      ['P-2', '93.8', '37'],
+    ])
+    const rest = drawn(x, 740, [
+      ['P-3', '96.2', '55'],
+      ['P-4', '-', '39'],
+    ])
+    const other = drawn(x, 740, [
+      ['Pump', 'Noise (dB)', 'Class'],
+      ['P-1', '41.0', 'A'],
+    ])
+    const values = { power: { each: 'Pump', heading: 'Power', unit: 'W' } }
+    const { lines } = await ask(sheets([first, rest, other]), values)
+    expect(lines.map(({ item, state }) => [item, state])).toEqual([
+      ['P-1', 'yes'],
+      ['P-2', 'yes'],
+      [undefined, 'unclear'],
+    ])
+    expect(lines[2]?.notes[0]).toContain('2 rows on page 2 from "P-3" to "P-4".')
+    expect((await ask(sheets([first, other]), values)).lines).toHaveLength(2)
+    // A page without stored words says nothing about what is on it.
+    expect(short(await ask(sheet([]), values), 'state')).toEqual([['unclear']])
   })
 
   it('takes the table that "near" describes', async () => {
