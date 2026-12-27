@@ -1,0 +1,27 @@
+browser-tests/docs.pw.ts
+  s_d4ca00bc3d30aa::t_a64618f945ac0b 176-179
+src/inspect/inspect.ts
+  s_d4ca00bc3d30aa::t_b8196c71d41ceb 46,283-284
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_3fe452d7d36f05 190,1739,1745,1769,1775,1784,1790,1799,1805,1829,1835
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_9850c5dcd52e8e 251
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_29dffa0f0c22f9 190,1739,1745,1769,1775,1784,1790,1799,1805,1829,1835
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18a2742c1c5727695c94ddc53cb41a9adb32daa6",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
