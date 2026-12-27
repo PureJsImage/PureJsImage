@@ -58,6 +58,8 @@ export interface Look extends Paper {
   readonly letters: number
   /** The space between two words of running text, in heights of a word. */
   readonly space: number
+  /** Rows below headings of an earlier page. None of these lines is a heading. */
+  readonly body?: Span
 }
 
 /** A name of another row or column, with the name that this place has in the same column or line. */

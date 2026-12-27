@@ -36,6 +36,10 @@ export interface TableRow {
   readonly group?: string
   /** From the left. A cell that is empty stays in the list. */
   readonly values: readonly TableValue[]
+  /** The page on which this row begins, when these are the values below the page break. */
+  readonly startsOn?: number
+  /** The page with more values of this row. Its row there has the same names. */
+  readonly goesOnTo?: number
 }
 
 export interface PageTable {
@@ -44,6 +48,10 @@ export interface PageTable {
   readonly size: { readonly width: number; readonly height: number }
   readonly region: Readonly<CropOptions>
   readonly title?: string
+  /** The page with the part before, when the table goes on from there. */
+  readonly goesOnFrom?: number
+  /** The page that prints the headings, when this one does not. */
+  readonly headingsOn?: number
   /** A `list` has a name and a value in each line, such as "Model: NX-200", and no headings. */
   readonly kind: 'table' | 'list'
   /** The headings of the columns from the left. A column without a heading has no names. */

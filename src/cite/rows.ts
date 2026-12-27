@@ -177,7 +177,10 @@ export class Table {
   kind(line: Line): Kind {
     const known = this.#kinds.get(line)
     if (known) return known
-    const made = this.#kind(line)
+    const read = this.#kind(line)
+    const { body } = this.look
+    const isRow = !!body && line.y > body.from && line.y < body.to
+    const made = isRow && read === 'heading' ? 'body' : read
     this.#kinds.set(line, made)
     return made
   }

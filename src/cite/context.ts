@@ -65,19 +65,68 @@ const boxOf = (areas: readonly Area[]): Area => {
   return { x, y, width: right - x, height: bottom - y }
 }
 
+/** An upright page from its words and its drawing, in the same pixels. */
+export function lookFrom({
+  words,
+  rules,
+  plane,
+  ...page
+}: Pick<Look, 'width' | 'height' | 'sideways' | 'plane' | 'rules'> & {
+  readonly words: readonly Placed[]
+}): Look {
+  const heights = words.map(({ height }) => height).sort((a, b) => a - b)
+  const letters = heights[heights.length >> 1] ?? 12
+  const { lines, bars } = withBars(withCloseCells(linesOf(words, rules.down), letters), {
+    rules,
+    plane,
+    letters,
+  })
+  const numbered = captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines }))
+  const named = new Set(numbered.flatMap((cell) => cell.words))
+  const others = headLines(lines, { rules, plane, letters }).filter(
+    (cell) => !cell.words.some((word) => named.has(word)),
+  )
+  const captions = [...numbered, ...others]
+  const inCaption = new Set(captions.flatMap((cell) => cell.words))
+  // A cell of a table can start with "Table 2" too. Then other cells stand beside it.
+  const titles = lines
+    .filter(({ cells }) => cells.every((cell) => cell.words.every((word) => inCaption.has(word))))
+    .flatMap(({ cells }) => cells.flatMap(({ words: [word] }) => word ?? []))
+  return {
+    ...page,
+    plane,
+    rules,
+    lines,
+    captions,
+    bars,
+    titles: new Set(titles),
+    letters,
+    space: spaceOf(lines),
+  }
+}
+
 /** The drawing of a page and its lines, for all places on it. */
 export class Surroundings {
   readonly #paper: Paper
   readonly #page: number
   readonly #grid: Grid
   readonly #words: readonly Placed[]
+  readonly #hidden: ReadonlySet<Placed> | undefined
   readonly #looks = new Map<Turn, { look: Look; scale: number }>()
 
-  constructor(paper: Paper, page: number, grid: Grid, words: readonly Placed[]) {
+  /** The words in `hidden` are on the page, and no line of a table has them. */
+  constructor(
+    paper: Paper,
+    page: number,
+    grid: Grid,
+    words: readonly Placed[],
+    hidden?: ReadonlySet<Placed>,
+  ) {
     this.#paper = paper
     this.#page = page
     this.#grid = grid
     this.#words = words
+    this.#hidden = hidden
   }
 
   /** The upright page around a place. Its words are larger than on the page by `scale`. */
@@ -86,13 +135,13 @@ export class Surroundings {
     if (known) return known
     const plane = await this.#paper.whole(this.#page)
     const scale = plane?.scale ?? 1
-    let words = this.#words
-      .filter((word) => word.turn === turn)
-      .map((word): Placed => ({ ...word, ...scaled(word, scale) }))
-    if (words.length > mostWords) {
-      const y = place.y * scale
-      words = words.sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y)).slice(0, mostWords)
-    }
+    let own = this.#words.filter((word) => word.turn === turn)
+    if (own.length > mostWords)
+      own = own
+        .sort((a, b) => Math.abs(a.y - place.y) - Math.abs(b.y - place.y))
+        .slice(0, mostWords)
+    const words = own.map((word): Placed => ({ ...word, ...scaled(word, scale) }))
+    const hidden = new Set(own.flatMap((word, i) => (this.#hidden?.has(word) ? [i] : [])))
     const size = uprightSize(this.#grid, turn)
     const gray = plane
       ? grayOf(turn ? turnPixels(colorsOf(plane.rgb), turn) : plane.rgb)
@@ -102,44 +151,16 @@ export class Surroundings {
     const rules = kept ?? rulesOf(gray, words, scale < 1 ? scannedStep : drawnStep)
     // On a very dense page the words are others for each place.
     if (words.length < mostWords) this.#paper.rules.set(key, rules)
-    const heights = words.map(({ height }) => height).sort((a, b) => a - b)
-    const letters = heights[heights.length >> 1] ?? 12
-    const { lines, bars } = withBars(withCloseCells(linesOf(words, rules.down), letters), {
-      rules,
-      plane: gray,
-      letters,
-    })
-    const page = { width: size.width * scale, height: size.height * scale }
     // Headings of narrow columns can be turned. Drawn cells show where they belong.
     const sideways = this.#words
-      .filter((word) => word.turn !== turn)
+      .filter((word) => word.turn !== turn && !this.#hidden?.has(word))
       .map((word): Placed => {
         const area = upright(turnedBack(word, this.#grid, word.turn), this.#grid, turn)
         return { ...word, ...scaled(area, scale) }
       })
-    const numbered = captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines }))
-    const named = new Set(numbered.flatMap((cell) => cell.words))
-    const others = headLines(lines, { rules, plane: gray, letters }).filter(
-      (cell) => !cell.words.some((word) => named.has(word)),
-    )
-    const captions = [...numbered, ...others]
-    const inCaption = new Set(captions.flatMap((cell) => cell.words))
-    // A cell of a table can start with "Table 2" too. Then other cells stand beside it.
-    const titles = lines
-      .filter(({ cells }) => cells.every((cell) => cell.words.every((word) => inCaption.has(word))))
-      .flatMap(({ cells }) => cells.flatMap(({ words: [word] }) => word ?? []))
-    const look: Look = {
-      ...page,
-      sideways,
-      plane: gray,
-      rules,
-      lines,
-      captions,
-      bars,
-      titles: new Set(titles),
-      letters,
-      space: spaceOf(lines),
-    }
+    const shown = words.filter((_, i) => !hidden.has(i))
+    const page = { width: size.width * scale, height: size.height * scale }
+    const look = lookFrom({ ...page, words: shown, sideways, plane: gray, rules })
     const made = { look, scale }
     // A page with more words than that is looked at again for each place.
     if (words.length < mostWords) this.#looks.set(turn, made)

@@ -31,7 +31,12 @@ export function headsOf(
   isFull: (box: Box) => boolean,
 ): Heads {
   const none = { boxes: [], missing: false, guess: false }
-  const column = above.flatMap((box) => partsOf(grid, box, own) ?? (isFull(box) ? [] : [box]))
+  const { body } = grid.look
+  const isRow = ({ top, bottom }: Box) =>
+    !!body && top + bottom > 2 * body.from && top + bottom < 2 * body.to
+  const column = above
+    .filter((box) => !isRow(box))
+    .flatMap((box) => partsOf(grid, box, own) ?? (isFull(box) ? [] : [box]))
   // Beside a wide heading the cell over a column can be empty.
   while (column.length > 1 && !grid.cell(column.at(-1) ?? own)) column.pop()
   const top = column.at(-1)

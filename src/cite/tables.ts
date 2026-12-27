@@ -6,6 +6,8 @@ import type { PdfPages } from '../pdf-pages/index.ts'
 import { openedBytes } from '../pdf-pages/opened.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import { askedOf, wordsOn } from './ask.ts'
+import { middleX } from './boxes.ts'
+import { type Carried, carriedFrom, type Joined, type PageSide, type Rest } from './carried.ts'
 import type { Cell } from './cells.ts'
 import { quoted } from './choose.ts'
 import { openPaper } from './cite.ts'
@@ -24,13 +26,15 @@ import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
-import { pairLines } from './pair-lines.ts'
 import { Paper, unionOf, type Word } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { cellsOf } from './places.ts'
+import { type Running, RunningLines } from './running.ts'
 import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
-import { type Model, modelsOf, type Row, type Value } from './table-model.ts'
+import { type FoundTable, tablesIn } from './table-kinds.ts'
+import type { Model, Row, Value } from './table-model.ts'
+import { type GoesOn, goOn, withOpenTop } from './table-pages.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
 import { CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
@@ -44,9 +48,6 @@ const mostWords = 6000
 export const usualCells = 20_000
 /** Names of rows that a note shows. */
 const mostNamed = 5
-/** Pairs of a name and a value that make a list. One of them is a line of a text. */
-const leastPairs = 2
-
 const fields = [
   'page',
   'row',
@@ -180,6 +181,12 @@ export async function tablesOf(
   const found: Fitted[] = []
   const [without, notRead, unknown, pictured, dense, noTable]: number[][] = [[], [], [], [], [], []]
   let [whyNotRead, readBy]: (string | undefined)[] = []
+  const running = new RunningLines(paper)
+  /** The lines that were left out, each once whatever its numbers are. */
+  const again = new Map<string, string>()
+  let carried: Carried | undefined
+  /** The last row of the page before. */
+  let ends: TableRow | undefined
   let left = maxCells
   let stopped: number | undefined
   let last: { readonly page: number; readonly columns: number } | undefined
@@ -209,7 +216,22 @@ export async function tablesOf(
         continue
       }
     }
-    const read = await readPage(paper, number, asked, left, wanted)
+    const lines = await running.on(number)
+    for (const line of lines.texts) again.set(line.replace(/\d+/gu, '#'), line)
+    const before = carried?.page === number - 1 ? carried : undefined
+    const read = await readPage(paper, number, lines, before, asked, left, wanted)
+    carried = read.carried
+    if (ends && read.goesOn) {
+      const { size: texts } = read.goesOn
+      const more: TableRow = { ...ends, goesOnTo: number }
+      replaceRow(
+        found,
+        ends,
+        texts ? withNote(more, `Its text can go on on page ${number}.`, read.goesOn) : more,
+        wanted,
+      )
+    }
+    ends = read.ends
     if (read.dense) dense?.push(number)
     if (!read.any) noTable?.push(number)
     for (const [i, one] of read.tables.entries()) {
@@ -259,6 +281,16 @@ export async function tablesOf(
       }),
     ],
   }
+}
+
+/** Put another row in the place of the last one of a page. */
+function replaceRow(found: Fitted[], old: TableRow, row: TableRow, wanted: Wanted | undefined) {
+  const at = found.findLastIndex(({ table }) => table.rows.at(-1) === old)
+  const one = found[at]
+  if (!one) return
+  found[at] = { ...one, table: { ...one.table, rows: [...one.table.rows.slice(0, -1), row] } }
+  const parts = wanted?.rows.get(old)
+  if (parts) wanted?.rows.set(row, parts)
 }
 
 const noneFound = 'No table was found in the stored words.'
@@ -320,6 +352,8 @@ function closest(found: readonly Fitted[], asked: Asked) {
 async function readPage(
   paper: Paper,
   page: number,
+  running: Running,
+  before: Carried | undefined,
   asked: Asked | undefined,
   most: number,
   wanted: Wanted | undefined,
@@ -327,9 +361,17 @@ async function readPage(
   const grid = await paper.grid(page)
   const text = await paper.text(page)
   const words = placed(text.words, grid)
-  const around = new Surroundings(paper, page, grid, words)
+  const hidden = new Set(words.filter((_, i) => running.words.has(i)))
+  const around = new Surroundings(paper, page, grid, words, hidden)
   const tables: Fitted[] = []
   let [cells, any, stopped] = [0, false, false]
+  let carried: Carried | undefined
+  /** The last row of the last table. */
+  let ends: TableRow | undefined
+  /** Set when the first row belongs to the last one of the page before: the columns of its texts. */
+  let goesOn: ReadonlySet<number> | undefined
+  /** Words of the direction that has most of them. */
+  let mostOwn = 0
   const turns = Map.groupBy(words, ({ turn }) => turn)
   for (const [turn, own] of turns) {
     const [first] = own
@@ -338,8 +380,56 @@ async function readPage(
     const { look, scale } = await around.look(turn, first)
     const colors = await paper.colors(page)
     const rules = paper.rules.get(`${page} 0`)
-    const reader = new CellReader({ look, scale, turn, grid, text, words, colors, rules })
-    for (const { model, kind } of tablesIn(look)) {
+    const side = { scale, turn, grid, text, words, colors, rules }
+    const footers = [...hidden]
+      .filter((word) => word.turn === turn && 2 * word.y * scale > look.height)
+      .map(({ y }) => y * scale)
+    const place: PageSide = {
+      page,
+      turn,
+      look,
+      bottom: Math.min(0.95 * look.height, ...footers),
+      from: running.from.has(turn),
+      to: running.to.has(turn),
+    }
+    const all = tablesIn(look)
+    const more = before && goOn(before, place, all)
+    const plain = new CellReader({ ...side, look })
+    const parts: Part[] = all
+      .filter((one) => !more?.replaced.has(one))
+      .map((one) => ({ ...one, look, reader: plain }))
+    if (more) {
+      const joinedReader = new CellReader({
+        ...side,
+        look: more.look,
+        joined: more.joined,
+        page: look,
+      })
+      const { look: both, joined } = more
+      parts.unshift(
+        { ...more, reader: joinedReader },
+        ...more.others.map((one) => ({ ...one, look: both, joined, reader: joinedReader })),
+      )
+    }
+    const lowest = parts.reduce<Part | undefined>(
+      (low, one) => (low && endOf(low) >= endOf(one) ? low : one),
+      undefined,
+    )
+    if (lowest && own.length >= mostOwn) {
+      mostOwn = own.length
+      const bottom = place.bottom + (lowest.joined?.shift ?? 0)
+      carried =
+        lowest.kind === 'table'
+          ? carriedFrom(
+              { ...place, look: lowest.look, bottom },
+              lowest.model,
+              lowest.goesOn?.headingsOn === undefined ? undefined : before,
+            )
+          : undefined
+    }
+    for (const [i, part] of parts.entries()) {
+      const { kind, look, reader } = part
+      const model = page > 1 && !i ? withOpenTop(part.model, look) : part.model
       any = true
       const kept: Fitting = asked
         ? fitting(look, model.rows, asked)
@@ -354,12 +444,17 @@ async function readPage(
       const region = reader.regionOf(model.area)
       const found = await notesOfWords(paper, page, [{ role: 'place', ...region }])
       const doubts = [
+        ...(part.goesOn && !part.goesOn.isSure ? [perhaps(part.goesOn)] : []),
         ...found.filter((note) => note !== unknownLetters && !isAboutFont(note)),
         ...reader.nameNotes('title', model.title ? [model.title] : []),
       ]
       const mark = markFor(marksOf(model), pageMarks(text.words))
-      const table = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts, mark)
+      const made = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts, mark)
+      const table = part.goesOn ? withPages(made, part.goesOn, model.rows, kept.rows) : made
       tables.push({ levels: kept.levels, table })
+      const { rest } = part.goesOn ?? {}
+      if (rest?.isSame) goesOn = textColumns(rest, model.rows[0])
+      if (part === lowest && kept.rows.at(-1) === model.rows.at(-1)) ends = table.rows.at(-1)
       if (!wanted) continue
       const numeric = new Set(
         model.rows.flatMap(({ values }) =>
@@ -386,19 +481,68 @@ async function readPage(
     if (stopped) break
   }
   const dense = [...turns.values()].some(({ length }) => length > mostWords)
-  return { tables, cells, any, stopped, dense }
+  return { tables, cells, any, stopped, dense, carried, ends, goesOn }
 }
 
-const tablesIn = (look: Look) => {
-  const kinds = (models: readonly Model[]) =>
-    models.flatMap((model) => {
-      const kind = kindOf(model)
-      return kind ? [{ model, kind }] : []
-    })
-  const found = kinds(modelsOf(look))
-  const taken = new Set(found.flatMap(({ model }) => wordsIn(model)))
-  return [...found, ...kinds(pairLines(look, taken))]
+/** A table of a page with the page that it was read from. */
+interface Part extends FoundTable {
+  readonly look: Look
+  readonly reader: CellReader
+  readonly joined?: Joined
+  readonly goesOn?: GoesOn
 }
+
+const endOf = ({ model: { area }, joined }: Part) => area.y + area.height - (joined?.shift ?? 0)
+const perhaps = ({ page }: GoesOn) =>
+  `It is not certain that this table goes on from page ${page}. Its headings or the name of its first rows are taken from there.`
+
+const unsure = (value: TableValue, note: string): TableValue => ({
+  ...value,
+  sure: false,
+  notes: [...value.notes, note],
+})
+
+/** The values of a row in some columns, or all of them, with a note. */
+const withNote = (row: TableRow, note: string, columns?: ReadonlySet<number>): TableRow => ({
+  ...row,
+  values: row.values.map((value) =>
+    !columns || columns.has(value.column) ? unsure(value, note) : value,
+  ),
+})
+
+/** A table with the pages of its headings and of its first row. */
+function withPages(
+  table: PageTable,
+  { page, headingsOn, rest }: GoesOn,
+  all: readonly Row[],
+  kept: readonly Row[],
+): PageTable {
+  const { rows, ...others } = table
+  const texts = textColumns(rest, all[0])
+  const first = (row: TableRow): TableRow => {
+    if (!rest) return row
+    if (!rest.isSame)
+      return withNote(row, `This row has no name. The last name of page ${page} is taken for it.`)
+    const more = { ...row, startsOn: page }
+    return texts.size ? withNote(more, `Its text can begin on page ${page}.`, texts) : more
+  }
+  return {
+    ...others,
+    goesOnFrom: page,
+    ...(headingsOn === undefined ? {} : { headingsOn }),
+    rows: rows.map((row, i) => (kept[i] && kept[i] === all[0] ? first(row) : row)),
+  }
+}
+
+/** The columns in which a row can go on with a text of the page before. */
+const textColumns = (rest: Rest | undefined, row: Row | undefined): ReadonlySet<number> =>
+  new Set(
+    row?.values.flatMap(({ cell, column }) =>
+      rest?.isSame && rest.texts.some((text) => middleX(text) === middleX(cell))
+        ? [column + 1]
+        : [],
+    ),
+  )
 
 /** What the values of a table say about their decimal mark. */
 const marksOf = ({ rows }: Model) =>
@@ -440,14 +584,6 @@ export function tableMarks(paper: Paper, page: number): Promise<readonly MarkedT
   return made
 }
 
-/** All words of a table with its names. */
-const wordsIn = ({ title, columns, rows }: Model) =>
-  [
-    ...(title ? [title] : []),
-    ...columns.flat(),
-    ...rows.flatMap(({ names, values }) => [...names, ...values.map(({ cell }) => cell)]),
-  ].flatMap(({ words }) => words)
-
 /** What a picture of a row shows. */
 function regionsOf(
   { names, group, values }: Row,
@@ -460,67 +596,16 @@ function regionsOf(
   const part = (role: CitedRole, cell: Cell): CitedRegion => ({ role, ...reader.regionOf(cell) })
   return [
     ...(place ? [{ role: 'place' as const, ...place }] : []),
-    ...names.map((cell) => part('label', cell)),
-    ...[...headings].map((cell) => part('heading', cell)),
-    ...(title ? [part('title', title)] : []),
-    ...(group ? [part('context', group)] : []),
+    // Headings of an earlier page are not in this picture.
+    ...names.filter(reader.isOwn).map((cell) => part('label', cell)),
+    ...[...headings].filter(reader.isOwn).map((cell) => part('heading', cell)),
+    ...(title && reader.isOwn(title) ? [part('title', title)] : []),
+    ...(group && reader.isOwn(group) ? [part('context', group)] : []),
   ]
 }
 
 /** Another font changes the picture. The words are those of the file. */
 const isAboutFont = (note: string) => note.startsWith('The file omits the font')
-
-/** "Contents" over a list, or dots from the names to numbers that grow from row to row. */
-function isContents({ title, columns, rows }: Model) {
-  if (
-    [title, ...columns.flat()].some((cell) => cell && /^(?:table of )?contents$/iu.test(cell.text))
-  )
-    return true
-  const dotted = rows.filter(
-    ({ names, values }) =>
-      names.some(({ text }) => /\.{5}/u.test(text)) || values.some(({ cell }) => cell.led),
-  ).length
-  const pages = rows.flatMap(({ values }) => values.flatMap(({ cell: { text } }) => text || []))
-  return (
-    dotted > 0 &&
-    pages.every((text, i) => /^\d{1,4}$/u.test(text) && !(+text < +(pages[i - 1] ?? 0)))
-  )
-}
-
-/**
- * What a model is. Two columns of running text, the words of a drawing and the foot of a page stand
- * in rows too. So a table without lines has headings or numbers, and a list has colons or numbers.
- */
-function kindOf(model: Model): PageTable['kind'] | undefined {
-  const values = model.rows.flatMap((row) => row.values)
-  const filled = values.filter(({ empty, isName }) => !empty && !isName)
-  const isMost = (test: (value: Value) => boolean) =>
-    filled.length > 0 && 2 * filled.filter(test).length >= filled.length
-  // Nobody can use a table whose letters are not known. A note says that the page has such ones.
-  if (isMost(({ cell: { text } }) => 2 * (text.split('\ufffd').length - 1) > text.length)) return
-  const isNumber = ({ cell }: Value) => cell.value
-  const hasHeading = ({ table }: Value) => table.headings.length > 0
-  const isPair = ({ table: { label } }: Value) => /[:：=]$/u.test(label.at(-1)?.text ?? '')
-  if (model.list)
-    return filled.filter(({ table }) => table.label.length).length >= leastPairs
-      ? 'list'
-      : undefined
-  if (isContents(model) || values.length < 2) return
-  // The numbers along the axis of a chart stand in one row, and nothing names them.
-  const isWord = ({ text }: Cell) => /\p{L}/u.test(text)
-  if (
-    model.rows.length < 2 &&
-    ![...model.columns.flat(), ...model.rows.flatMap(({ names }) => names)].some(isWord)
-  )
-    return
-  if (model.columns.length === 1 && !model.drawn && !filled.some(hasHeading))
-    return filled.length >= leastPairs && (isMost(isPair) || isMost(isNumber)) ? 'list' : undefined
-  // One cell without a heading, such as "MADE IN | CHINA" on a label.
-  if (filled.length < 2 && !filled.some(hasHeading)) return
-  return filled.length && (model.drawn || isMost(hasHeading) || isMost(isNumber))
-    ? 'table'
-    : undefined
-}
 
 interface Fitting {
   readonly rows: readonly Row[]
