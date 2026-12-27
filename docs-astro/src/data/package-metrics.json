@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.31.0",
-    "unpackedPackageBytes": 24584579,
+    "unpackedPackageBytes": 25698085,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1511,13 +1511,13 @@
         "packageExports": ["purejsimage"],
         "sourceEntries": ["./src/index.ts"]
       },
-      "gzipBytes": 25667,
+      "gzipBytes": 25671,
       "id": "core",
       "implementation": "package-core",
-      "minifiedJsBytes": 71145,
+      "minifiedJsBytes": 71153,
       "name": "Core API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 23100
+      "brotliBytes": 23127
     },
     {
       "category": "purejsimage-entry",
@@ -1601,13 +1601,13 @@
         "packageExports": ["purejsimage/text"],
         "sourceEntries": ["./src/text/index.ts"]
       },
-      "gzipBytes": 18467,
+      "gzipBytes": 18464,
       "id": "text",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 43422,
+      "minifiedJsBytes": 43418,
       "name": "TrueType text rendering",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 16372
+      "brotliBytes": 16380
     },
     {
       "category": "purejsimage-entry",
@@ -1646,13 +1646,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 96571,
+      "gzipBytes": 98070,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 284016,
+      "minifiedJsBytes": 287686,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 82040
+      "brotliBytes": 83336
     },
     {
       "category": "purejsimage-entry",
@@ -1691,13 +1691,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 329962,
+      "gzipBytes": 330197,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1026597,
+      "minifiedJsBytes": 1026602,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 267702
+      "brotliBytes": 267667
     },
     {
       "category": "purejsimage-entry",
@@ -1736,13 +1736,13 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 3772,
+      "gzipBytes": 3779,
       "id": "convert",
       "implementation": "package-core",
-      "minifiedJsBytes": 8487,
+      "minifiedJsBytes": 8522,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3361
+      "brotliBytes": 3382
     },
     {
       "category": "purejsimage-entry",
@@ -1751,13 +1751,13 @@
         "packageExports": ["purejsimage/changes"],
         "sourceEntries": ["./src/changes/index.ts"]
       },
-      "gzipBytes": 2794,
+      "gzipBytes": 1767,
       "id": "changes",
       "implementation": "package-core",
-      "minifiedJsBytes": 6810,
+      "minifiedJsBytes": 4463,
       "name": "Changes between two versions, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 2382
+      "brotliBytes": 1481
     },
     {
       "category": "purejsimage-entry",
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/cite"],
         "sourceEntries": ["./src/cite/index.ts"]
       },
-      "gzipBytes": 3084,
+      "gzipBytes": 2310,
       "id": "cite",
       "implementation": "package-core",
-      "minifiedJsBytes": 8480,
+      "minifiedJsBytes": 7055,
       "name": "Citations of pictures and pages, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 2574
+      "brotliBytes": 1903
     },
     {
       "category": "purejsimage-entry",
@@ -1781,13 +1781,13 @@
         "packageExports": ["purejsimage/collect"],
         "sourceEntries": ["./src/collect/index.ts"]
       },
-      "gzipBytes": 8922,
+      "gzipBytes": 10123,
       "id": "collect",
       "implementation": "package-core",
-      "minifiedJsBytes": 21444,
+      "minifiedJsBytes": 25239,
       "name": "The same values of many files, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 7758
+      "brotliBytes": 8833
     },
     {
       "category": "purejsimage-entry",
@@ -1796,13 +1796,13 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 11007,
+      "gzipBytes": 11721,
       "id": "command",
       "implementation": "package-core",
-      "minifiedJsBytes": 28943,
+      "minifiedJsBytes": 30937,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 9584
+      "brotliBytes": 10189
     },
     {
       "category": "purejsimage-entry",
@@ -1811,13 +1811,13 @@
         "packageExports": ["purejsimage/pdf-pages"],
         "sourceEntries": ["./src/pdf-pages/index.ts"]
       },
-      "gzipBytes": 192883,
+      "gzipBytes": 857258,
       "id": "pdf-pages",
       "implementation": "package-core",
-      "minifiedJsBytes": 483225,
+      "minifiedJsBytes": 2287775,
       "name": "PDF pages and text",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 162022
+      "brotliBytes": 691710
     },
     {
       "category": "purejsimage-entry",
@@ -1826,13 +1826,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1528,
+      "gzipBytes": 1529,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 3345,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1343
+      "brotliBytes": 1348
     },
     {
       "category": "purejsimage-entry",
@@ -1841,13 +1841,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 155826,
+      "gzipBytes": 154769,
       "id": "analysis-measurements",
       "implementation": "package-core",
-      "minifiedJsBytes": 502592,
+      "minifiedJsBytes": 494456,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 129285
+      "brotliBytes": 128731
     },
     {
       "category": "purejsimage-entry",
@@ -1856,13 +1856,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 95019,
+      "gzipBytes": 95310,
       "id": "analysis-registered",
       "implementation": "package-core",
-      "minifiedJsBytes": 300533,
+      "minifiedJsBytes": 301127,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 80350
+      "brotliBytes": 80530
     },
     {
       "category": "purejsimage-entry",
@@ -2051,13 +2051,13 @@
         "packageExports": ["purejsimage/scientific/readers/envi"],
         "sourceEntries": ["./src/scientific/readers/envi.ts"]
       },
-      "gzipBytes": 24922,
+      "gzipBytes": 25043,
       "id": "scientific-reader-envi",
       "implementation": "package-core",
-      "minifiedJsBytes": 77166,
+      "minifiedJsBytes": 77057,
       "name": "Scientific reader: ENVI",
       "recordedBaselineMinifiedBytes": 56958,
-      "brotliBytes": 22184
+      "brotliBytes": 22269
     },
     {
       "category": "purejsimage-entry",
@@ -2111,13 +2111,13 @@
         "packageExports": ["purejsimage/scientific/readers/astro-zarr"],
         "sourceEntries": ["./src/scientific/readers/astro-zarr.ts"]
       },
-      "gzipBytes": 32092,
+      "gzipBytes": 32226,
       "id": "scientific-reader-astro-zarr",
       "implementation": "package-core",
-      "minifiedJsBytes": 99623,
+      "minifiedJsBytes": 99627,
       "name": "Scientific reader: Astronomy Zarr",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 28216
+      "brotliBytes": 28299
     },
     {
       "category": "purejsimage-entry",
@@ -2261,13 +2261,13 @@
         "packageExports": ["purejsimage/scientific/readers/ome-zarr"],
         "sourceEntries": ["./src/scientific/readers/ome-zarr.ts"]
       },
-      "gzipBytes": 45595,
+      "gzipBytes": 45930,
       "id": "scientific-reader-ome-zarr",
       "implementation": "package-core",
-      "minifiedJsBytes": 146369,
+      "minifiedJsBytes": 147076,
       "name": "Scientific reader: OME-Zarr",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 39700
+      "brotliBytes": 39945
     },
     {
       "category": "purejsimage-entry",
@@ -2456,13 +2456,13 @@
         "packageExports": ["purejsimage/scientific/readers/hdf5"],
         "sourceEntries": ["./src/scientific/readers/hdf5.ts"]
       },
-      "gzipBytes": 55962,
+      "gzipBytes": 56002,
       "id": "scientific-reader-hdf5",
       "implementation": "package-core",
-      "minifiedJsBytes": 189119,
+      "minifiedJsBytes": 189237,
       "name": "Scientific reader: HDF5",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 47146
+      "brotliBytes": 47141
     },
     {
       "category": "purejsimage-entry",
@@ -2486,13 +2486,13 @@
         "packageExports": ["purejsimage/scientific/readers/ims"],
         "sourceEntries": ["./src/scientific/readers/ims.ts"]
       },
-      "gzipBytes": 56614,
+      "gzipBytes": 56638,
       "id": "scientific-reader-ims",
       "implementation": "package-core",
-      "minifiedJsBytes": 189837,
+      "minifiedJsBytes": 189955,
       "name": "Scientific reader: Imaris IMS",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 47629
+      "brotliBytes": 47642
     },
     {
       "category": "purejsimage-entry",
@@ -2546,13 +2546,13 @@
         "packageExports": ["purejsimage/scientific/readers/netcdf4"],
         "sourceEntries": ["./src/scientific/readers/netcdf4.ts"]
       },
-      "gzipBytes": 61677,
+      "gzipBytes": 61743,
       "id": "scientific-reader-netcdf4",
       "implementation": "package-core",
-      "minifiedJsBytes": 203981,
+      "minifiedJsBytes": 204273,
       "name": "Scientific reader: NetCDF-4",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 52207
+      "brotliBytes": 52268
     },
     {
       "category": "purejsimage-entry",
@@ -2561,13 +2561,13 @@
         "packageExports": ["purejsimage/scientific/readers/nexus"],
         "sourceEntries": ["./src/scientific/readers/nexus.ts"]
       },
-      "gzipBytes": 55722,
+      "gzipBytes": 55743,
       "id": "scientific-reader-nexus",
       "implementation": "package-core",
-      "minifiedJsBytes": 188006,
+      "minifiedJsBytes": 188124,
       "name": "Scientific reader: NeXus NXdata",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 46939
+      "brotliBytes": 46963
     },
     {
       "category": "purejsimage-entry",
@@ -2597,7 +2597,7 @@
       "minifiedJsBytes": 185292,
       "name": "Scientific reader: BigDataViewer HDF5",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 46222
+      "brotliBytes": 46258
     },
     {
       "category": "purejsimage-entry",
@@ -2666,13 +2666,13 @@
         "packageExports": ["purejsimage/scientific/readers/zspy"],
         "sourceEntries": ["./src/scientific/readers/zspy.ts"]
       },
-      "gzipBytes": 33712,
+      "gzipBytes": 33854,
       "id": "scientific-reader-zspy",
       "implementation": "package-core",
-      "minifiedJsBytes": 103662,
+      "minifiedJsBytes": 103776,
       "name": "Scientific reader: HyperSpy ZSpy",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 29598
+      "brotliBytes": 29651
     },
     {
       "category": "purejsimage-entry",
@@ -2681,13 +2681,13 @@
         "packageExports": ["purejsimage/scientific/readers/imzml"],
         "sourceEntries": ["./src/scientific/readers/imzml.ts"]
       },
-      "gzipBytes": 26068,
+      "gzipBytes": 26346,
       "id": "scientific-reader-imzml",
       "implementation": "package-core",
-      "minifiedJsBytes": 79380,
+      "minifiedJsBytes": 80049,
       "name": "Scientific reader: imzML + IBD",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 23082
+      "brotliBytes": 23364
     },
     {
       "category": "purejsimage-entry",
@@ -2846,13 +2846,13 @@
         "packageExports": ["purejsimage/scientific/readers/h5oina"],
         "sourceEntries": ["./src/scientific/readers/h5oina.ts"]
       },
-      "gzipBytes": 53600,
+      "gzipBytes": 53598,
       "id": "scientific-reader-h5oina",
       "implementation": "package-core",
       "minifiedJsBytes": 183333,
       "name": "Scientific reader: Oxford H5OINA",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 45558
+      "brotliBytes": 45563
     },
     {
       "category": "purejsimage-entry",
@@ -3296,13 +3296,13 @@
         "packageExports": ["purejsimage/scientific/readers/zarr"],
         "sourceEntries": ["./src/scientific/readers/zarr.ts"]
       },
-      "gzipBytes": 38137,
+      "gzipBytes": 38433,
       "id": "scientific-reader-zarr",
       "implementation": "package-core",
-      "minifiedJsBytes": 113581,
+      "minifiedJsBytes": 114288,
       "name": "Scientific reader: Zarr",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 33480
+      "brotliBytes": 33778
     },
     {
       "category": "purejsimage-entry",
@@ -3461,13 +3461,13 @@
         "packageExports": ["purejsimage/scientific/readers/wdf"],
         "sourceEntries": ["./src/scientific/readers/wdf.ts"]
       },
-      "gzipBytes": 16969,
+      "gzipBytes": 17322,
       "id": "scientific-reader-wdf",
       "implementation": "package-core",
-      "minifiedJsBytes": 50988,
+      "minifiedJsBytes": 51656,
       "name": "Scientific reader: Renishaw WiRE WDF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 15208
+      "brotliBytes": 15473
     },
     {
       "category": "purejsimage-entry",
@@ -4046,13 +4046,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 778696,
+      "gzipBytes": 779868,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 2369741,
+      "minifiedJsBytes": 2371864,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 611763
+      "brotliBytes": 612562
     },
     {
       "category": "purejsimage-entry",

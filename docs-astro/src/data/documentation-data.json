@@ -218,14 +218,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 267702,
-      "gzipBytes": 329962,
-      "minifiedBytes": 1026597
+      "brotliBytes": 267667,
+      "gzipBytes": 330197,
+      "minifiedBytes": 1026602
     },
     "allReaders": {
-      "brotliBytes": 611763,
-      "gzipBytes": 778696,
-      "minifiedBytes": 2369741
+      "brotliBytes": 612562,
+      "gzipBytes": 779868,
+      "minifiedBytes": 2371864
     },
     "allStableCodecs": {
       "brotliBytes": 556458,
@@ -238,9 +238,9 @@
       "minifiedBytes": 970200
     },
     "core": {
-      "brotliBytes": 23100,
-      "gzipBytes": 25667,
-      "minifiedBytes": 71145
+      "brotliBytes": 23127,
+      "gzipBytes": 25671,
+      "minifiedBytes": 71153
     },
     "geoPlatform": {
       "brotliBytes": 40185,
@@ -248,14 +248,14 @@
       "minifiedBytes": 161110
     },
     "installedPackage": {
-      "bytes": 24584579,
+      "bytes": 25698085,
       "productionPackageCount": 1
     },
     "packageVersion": "0.31.0",
     "scientificPlatform": {
-      "brotliBytes": 82040,
-      "gzipBytes": 96571,
-      "minifiedBytes": 284016
+      "brotliBytes": 83336,
+      "gzipBytes": 98070,
+      "minifiedBytes": 287686
     }
   },
   "ordinary": {
@@ -754,7 +754,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
+      "supportBoundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and wavelengths in nm or µm. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
     },
     {
       "benchmarkCoverage": {

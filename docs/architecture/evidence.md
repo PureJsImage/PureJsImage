@@ -225,6 +225,26 @@ A second look the same day, after the merge of `text` for whole folders, one att
   with a score of 0.87. Our own command had the same number without a mark. `inspect` names the command now. A check of digits by their shape is in work.
 - In `corrected` the agent drew 11 pages with 11 commands to look at the marked values. One picture with all marked places is in work.
 
+Three attempts at each of the eight tasks, later the same day, with the tables over many pages in the branch. Right answers, median time and
+median tokens:
+
+| Task | Common tools | With this branch |
+| --- | --- | --- |
+| `standby` | 3 of 3, 63 s, 170,000 | 3 of 3, 74 s, 298,000 |
+| `four-labs` | 3 of 3, 30 s, 79,000 | 3 of 3, 48 s, 141,000 |
+| `long-list` | 3 of 3, 105 s, 453,000 | 2 of 3, 55 s, 286,000 |
+| `new-edition` | 3 of 3, 66 s, 194,000 | 3 of 3, 82 s, 271,000 |
+| `corrected` | 3 of 3, 47 s, 145,000 | 3 of 3, 44 s, 227,000 |
+| `big-map` | 3 of 3, 45 s, 104,000 | 3 of 3, 48 s, 166,000 |
+| `mixed-folder` | 3 of 3, 37 s, 111,000 | 3 of 3, 55 s, 206,000 |
+| `scans` | 2 of 3, 51 s, 138,000 | 3 of 3, 89 s, 469,000 |
+| All | **23 of 24**, 1,347 s, 4,369,000 | **23 of 24**, 1,526 s, 6,743,000 |
+
+- Both groups give the same number of right answers. With the branch the agent needs 13% more time and 54% more tokens. Before, one attempt took 58% more time.
+- The branch is ahead where a table goes on over many pages: half the time in `long-list`. In its miss there the agent wrote its own reader for the
+  output of `text` and took the columns of the first page for all pages. `tables` reads that list right.
+- In the miss of the common tools the box for one value took in the row below it.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 **A search for wrong answers** (2026-12-27): an agent with the task to break the library found 21 answers that were wrong or incomplete
@@ -677,6 +697,8 @@ The scope of this release is closed since 2026-12-27. These wait:
 - Read the scale bar of microscope pictures.
 - Lines through numbers in a scan: gray, dashed, dotted and hand-drawn lines are mostly missed. In a file with words and drawings they are found.
 - A tick that a form draws without a box leaves no trace in `text`.
+- `text` over many pages: say when the headings of a table differ from the page before. An agent that parses the output itself took those of page 1 for all.
+- A footnote mark beside a heading, such as "NOTE 2" at the end of its cell, can take the heading away.
 - `compare`: a turned table with repeated headings can list a heading that did not change. Catalogs without codes are often `unclear`. JPEG 2000 pictures with a palette are skipped.
 
 ## Progress
