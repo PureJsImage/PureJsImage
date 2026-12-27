@@ -227,6 +227,13 @@ A second look the same day, after the merge of `text` for whole folders, one att
 
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
+**A search for wrong answers** (2026-12-27): an agent with the task to break the library found 21 answers that were wrong or incomplete
+without a note. Fixed and merged so far: four about spectral maps, a digit that was read wrong in a caption strip, and four about names in a folder.
+Still open: strikes that were not seen, forms and check boxes, a scan with one stored line, and tables that go on over pages. Each case is a test.
+
+Results that 0.31.0 saved must stay true. The repair of the spectral maps changed the last digits of some ratios, and `verify` then called
+old folders wrong. The calculation has a version now, and old folders are checked with the earlier one.
+
 ### 2.2 Citations with numbers
 
 A citation of a part of a Raman map stores the hash of the gray picture and the range that became black and white. It
@@ -486,6 +493,10 @@ Built (2026-12-26): `words` in `openPdfPages`, `cite`, `openCitation`, `findChan
 - A program reads the lines of a table as `|`. That joined cells in 51 of the 60 scans, until these were left out.
 - Row and headings of a value that was searched with `find` are wrong with only the general note in 4 of 100 scans. That is above
   the goal of 1.
+- A digit whose shape fits another digit of the same page or file better gets a mark. On 400 made tables, wrong numbers without a mark fell from
+  137 to 39, with 1 more mark on a right number of 17,861. On 300 real pages they fell from 212 to 126, with 4 more of 11,930.
+- Tesseract reads the few numbers of a caption strip a second time at another size, and a difference gives a mark. On 300 made strips, wrong
+  numbers without a mark fell from 2 to 0. No real microscope pictures were in this test.
 - `cite` grows by 1.2 kB on its first load, also for an app that passes no function.
 - Not done: the example for a vision model has never met the real service.
 
