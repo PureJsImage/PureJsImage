@@ -235,17 +235,7 @@ console.log(input.shape.join(' x ')) // 1 x 3 x 224 x 224
 | `background` | The color behind transparent pixels. White by default. Alpha is left out. |
 
 `data` is the typed array and `shape` its size. `changes` says when values were cut off or missing.
-Without `type`, `pixels()` gives measured data and gray pictures as they are stored.
-
-Color pictures become sRGB when the decoder can convert them. The report names what changed:
-
-- the color profile, gamma, primaries or HDR curve that was converted to sRGB
-- CMYK, CIELAB or another kind of color that became red, green and blue
-- the limited range of video, 16 to 235, that was stretched to 0 to 255
-- 9 to 15 bits for each sample that were stretched to 16
-- a file with more bits than its samples have now. HDR AVIF and every HEIC file give 8 bits.
-
-For gray with 9 to 15 bits the report names the largest number, such as 1023 for 10 bits.
+Without `type`, samples stay as stored. Color becomes sRGB; see `report`.
 
 ## Write your own block
 

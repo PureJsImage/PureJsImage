@@ -64,6 +64,19 @@ Conversion is row-streaming. It never infers a float range from one block.
 Explicitly premultiplied RGBA input is rejected because conversion does not
 currently include an unpremultiply policy.
 
+## What a decoder did to the colors
+
+`openImage(file).pixels()` gives gray pictures and measured data as they are stored. Color pictures
+become sRGB when the decoder can convert them. The report names what changed:
+
+- the color profile, gamma, primaries or HDR curve that was converted to sRGB
+- CMYK, CIELAB or another kind of color that became red, green and blue
+- the limited range of video, 16 to 235, that was stretched to 0 to 255
+- 9 to 15 bits for each sample that were stretched to 16
+- a file with more bits than its samples have now. HDR AVIF and every HEIC file give 8 bits.
+
+For gray with 9 to 15 bits the report names the largest number, such as 1023 for 10 bits.
+
 ## Default and linear-light resize
 
 Default resize keeps the historical encoded-sample behavior and existing
