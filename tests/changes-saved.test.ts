@@ -362,6 +362,26 @@ describe('a report that another program saved', () => {
     expect([changes.words, other(changes)]).toEqual([[], []])
   })
 
+  it('finds only the changed value of a table that is stored on its side', async () => {
+    // The headings share words and stand on different heights, so some of them find no partner.
+    const table = (value: string) =>
+      [
+        ['Feet', 'of pipe', value],
+        ['Rate', 'of flow', '21'],
+        ['Feet', 'of head', '22'],
+      ].flatMap(([first = '', second = '', number = ''], i) => {
+        const [x, y] = [60 + 80 * i, 40 + 6 * (i % 2)]
+        return [show(x, y, first), show(x, y + 12, second), show(x, 110, number)]
+      })
+    const page = (shapes: string) => paper([{ lines: [], shapes }], tall)
+    const turned = page(`0 1 -1 0 ${tall} 0 cm ${table('41').join(' ')}`).toString('latin1')
+    const next = Buffer.from(turned.replace(`[0 0 612 ${tall}]`, `[0 0 ${tall} 612]`), 'latin1')
+    const { words } = await documents(page(table('65').join(' ')), next)
+    expect(words.map((word) => [word.kind, word.old?.text, word.new?.text])).toEqual([
+      ['value', '65', '41'],
+    ])
+  })
+
   it('tells words that are gone from the same place of all pages once', async () => {
     const page = (text: string, more: readonly (readonly [number, number, string])[] = []) => ({
       lines: [[72, 60, text] as const, ...more],
