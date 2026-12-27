@@ -212,6 +212,19 @@ describe('a report that another program saved', () => {
     expect(other(edited)).toMatchObject([{ verdict: 'edited' }])
   })
 
+  it('tells a mark beside a picture that touches its edge', async () => {
+    const picture = await scene(41).jpeg().toBuffer()
+    const page = (mark = '') =>
+      paper([{ lines: [[72, 20, 'The dam']], pictures: [[300, 190, picture]], shapes: mark }], tall)
+    // The picture starts at 300. It covers two or three points of the marks.
+    for (const mark of ['0 0 0.6 rg 275 80 27 30 re f', '320 142 40 7 re f']) {
+      const changes = await documents(page(), page(mark))
+      expect(changes.figures.find(({ name }) => name.startsWith('drawing'))).toMatchObject({
+        verdict: 'edited',
+      })
+    }
+  })
+
   it('says which page has words that nobody can read', async () => {
     const lines = [[72, 60, 'Pump at 40 W, 230 V, sold in Oslo'] as const]
     // No program knows these names of letters.

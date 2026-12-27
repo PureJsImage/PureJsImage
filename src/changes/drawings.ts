@@ -19,6 +19,30 @@ const more = 'Other lines, or the background of words, look different here too. 
 const sameWords =
   'The words are the same, but they or their background look different. Look at both pages.'
 
+/** The largest part of a place that no figure covers. Figures have their own comparison. */
+function beside(place: Box, figures: readonly Box[]): Box | undefined {
+  let rest = place
+  for (const figure of figures) {
+    if (!meets(figure, rest, 1)) continue
+    const [x, y, w, h] = rest
+    // Programs draw the border of a picture up to two pixels further out.
+    const [left, top] = [figure[0] - 2, figure[1] - 2]
+    const [right, bottom] = [left + figure[2] + 4, top + figure[3] + 4]
+    const parts: Box[] = [
+      [x, y, left - x, h],
+      [right, y, x + w - right, h],
+      [x, y, w, top - y],
+      [x, bottom, w, y + h - bottom],
+    ]
+    const largest = parts
+      .filter(([, , wide, high]) => wide >= 4 && high >= 4)
+      .sort((a, b) => b[2] * b[3] - a[2] * a[3])[0]
+    if (!largest) return undefined
+    rest = largest
+  }
+  return rest
+}
+
 /** Programs round the size of a page, so that its last pixels can be paper. */
 export const onEdge = ([x, y, w, h]: Box, [wide, high]: readonly [number, number]) =>
   x + w < 4 || y + h < 4 || x > wide - 4 || y > high - 4
@@ -141,18 +165,16 @@ export async function drawings(
       (lines.get(page) ?? []).flatMap(({ words }) => words)
     const news = wordsOn(two, page)
     const olds = wordsOn(one, pair.old).map((word) => ({ ...word, box: pair.toNew(word.box) }))
-    // The figures have their own comparison.
     const known = [
       ...missing.map(({ box }) => box),
       ...two.paper.figures.filter((f) => f.page === page).map(({ box }) => box),
       ...one.paper.figures.filter((f) => f.page === pair.old).map(({ box }) => pair.toNew(box)),
     ]
-    const free = pair.spots.filter(
-      ({ box, strength, bare }) =>
-        (bare >= leastUnlike || strength >= leastOther) &&
-        !onEdge(box, grid) &&
-        !known.some((place) => meets(place, box, 1)),
-    )
+    const free = pair.spots.flatMap((spot) => {
+      if (spot.bare < leastUnlike && spot.strength < leastOther) return []
+      const box = beside(spot.box, known)
+      return box && !onEdge(box, grid) ? [{ ...spot, box }] : []
+    })
     const { explained, moveOf } = changedWords(texts, one, two, pair)
     const onWords = (box: Box) => [...news, ...olds].some((word) => meets(word.box, box, 1))
     const drawn = free.filter(({ box }) => !onWords(box))
