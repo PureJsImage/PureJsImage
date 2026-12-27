@@ -1,0 +1,35 @@
+docs/scans.md
+  s_296ed8010feb53::t_a25d1f1003ea9e 213-214,270
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_49c8f4bcc8744a 447
+src/cite/picture-words.ts
+  s_d4ca00bc3d30aa::t_c94a7f941bac10 30-48,55,57-60,69,72-82
+src/pdf-pages/picture-words.ts
+  s_d4ca00bc3d30aa::t_1e6a5c82ceb416 24-25,145-147,151
+tests/picture-words.test.ts
+  s_d4ca00bc3d30aa::t_2572f9e0d7253c 277-318
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7cb20e311f945387554df4241c7ec133efa609a8",
+  "prompts": {},
+  "sessions": {
+    "s_296ed8010feb53": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5a0-a855-7423-ab19-d04b925c10b9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
