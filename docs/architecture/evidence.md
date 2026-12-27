@@ -218,11 +218,21 @@ questions use the exact names, shorter names, names that the page does not have,
 | Private | 36% | 18% | 28% | 0.85% |
 | Public reports | 36% | 16% | 28% | 0.40% |
 
-A separate test with 180 tables from web pages found a mistake that these pages did not show: when two rows have the
-same name and one of the two cells is empty, or when a wide heading is missed, the answer was a plain `yes` for the
-other cell in 70 of 1,284 questions. In 60 made test reports, 3 of 30 questions for a limit that goes over several rows gave
-the number beside it. The other 690 questions about these reports had no wrong answer without a note. This part stays open until
-both are fixed.
+Tests with made tables found two mistakes that these pages did not show. When two rows had the same name and one of the two
+cells was empty, the answer was a plain `yes` for the other cell. And a limit that goes over several rows gave the number beside it.
+
+Second round (2026-12-27), on the same pages, and on made tables that the authors of the change had not seen:
+
+| Questions | Before | After |
+| --- | --- | --- |
+| Private pages: right / right with a note / wrong without a note | 36% / 18% / 0.85% | 32% / 21% / 0.49% |
+| Public reports: right / right with a note / wrong without a note | 36% / 16% / 0.40% | 36% / 14% / 0.41% |
+| 90 tables of web pages, 2,114 questions: wrong without a note | 43 | 8 |
+| The same tables, exact names, 474 questions: right | 399 | 463 |
+| 60 made test reports, 720 questions: wrong without a note | 8 | 0 |
+
+The 8 that are left ask for a name that the table has twice, and name only one of the two places. The last count, on pages that are still closed, decides
+whether this part is done.
 
 ### 2.4 Rows and headings of real tables
 
