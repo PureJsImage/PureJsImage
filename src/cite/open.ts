@@ -162,10 +162,14 @@ async function reopenPage(
     // about which parts belong to a place.
     const [place, ...more] = citation.regions
     const claims = asked !== undefined || place?.text !== undefined || more.length || citation.turn
+    const pictured = hasWords ? undefined : await import('./picture-words.ts')
+    const reader = pictured?.readerOf(citation)
     const unchecked =
       hasWords || !claims
         ? undefined
-        : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
+        : pictured && reader
+          ? pictured.notReadAgain(reader)
+          : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
     const again = hasWords ? await readAgain(paper, citation, page) : undefined
     const turn = again?.turn ?? citation.turn
     // The citation of these parts in this file.
@@ -228,7 +232,7 @@ async function reopenPage(
       ],
       remarks: [...remarks, ...others, ...compareNotes(citation.notes, notes)],
     })
-    const printing = printedAgain(citation.value, number)
+    const printing = reader ? undefined : printedAgain(citation.value, number)
     return {
       // Other words at the place say already that it has another number.
       ...(printing && compared.same === 'no'

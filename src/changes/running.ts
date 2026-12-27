@@ -66,7 +66,12 @@ export function running(pages: readonly PageLines[]) {
       heads.set(`${key.split(' ')[0]} ${text}`, {
         key,
         pages: lines.length,
-        place: { page, box: line.box, text: textOf(line.words) },
+        place: {
+          page,
+          box: line.box,
+          text: textOf(line.words),
+          ...(line.words.some((word) => word.unsure) ? { unsure: true } : {}),
+        },
       })
       for (const { line } of lines) outside.add(line)
     }

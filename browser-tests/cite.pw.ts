@@ -4,6 +4,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { cite as citeInNode, openCitation as openInNode } from '../src/cite/node.ts'
 import { sheet } from '../tests/helpers/cite.ts'
+import { readerOf, scanOf } from '../tests/helpers/scan.ts'
 
 declare const citations: typeof import('../src/cite/index.ts')
 
@@ -127,4 +128,55 @@ test('calculates the numbers of Node.js in a browser, and calculates them again'
       ],
     })
   }
+})
+
+test('cites a scan whose words a function of the page reads from the PNG', async ({ page }) => {
+  await page.addScriptTag({ content: await bundled() })
+  const typed = sheet(
+    rows.flatMap((row, i) => row.map((text, j) => [text, columns[j] ?? 0, 700 - 20 * i] as const)),
+  )
+  const scan = await scanOf(typed)
+  const pages: Parameters<ReturnType<typeof readerOf>>[0][] = []
+  const node = await citeInNode(scan, {
+    find: '23.4',
+    name: 'scan.pdf',
+    words: (seen) => {
+      pages.push(seen)
+      return readerOf(typed)(seen)
+    },
+  })
+  const [seen] = pages
+  if (!seen) throw new Error('Nobody was asked for the words')
+  const answer = await readerOf(typed)(seen)
+  const browser = await page.evaluate(
+    async ({ bytes, answer, outside }) => {
+      const pictures: unknown[] = []
+      const words = async (seen: import('../src/cite/index.ts').PageToRead) => {
+        const picture = await createImageBitmap(new Blob([Uint8Array.from(seen.bytes)]))
+        pictures.push([picture.width, picture.height, seen.width, seen.height, seen.page])
+        return answer
+      }
+      const pdf = new File([Uint8Array.from(bytes)], 'scan.pdf')
+      const { found, reason, citations: made } = await citations.cite(pdf, { find: '23.4', words })
+      const again = await citations.openCitation(JSON.stringify(made[0]), { file: pdf, words })
+      const without = await citations.openCitation(JSON.stringify(made[0]), { file: pdf })
+      const mistake = await citations
+        .cite(pdf, {
+          find: '23.4',
+          words: () => ({ by: 'reader', words: [{ ...outside, x: -90 }] }),
+        })
+        .catch((error: unknown) => (error instanceof Error ? error.message : ''))
+      return { found, reason, made, pictures, same: [again.same, without.same], mistake }
+    },
+    { bytes: [...scan], answer, outside: { text: 'far', x: 0, y: 0, width: 9, height: 9 } },
+  )
+  expect(browser.pictures.slice(0, 1)).toEqual([
+    [seen.width, seen.height, seen.width, seen.height, 1],
+  ])
+  expect(browser.found).toBe('yes')
+  expect(browser.reason).toBe(node.reason)
+  expect(browser.made).toEqual(JSON.parse(JSON.stringify(node.citations)))
+  expect(browser.made[0]?.notes.join()).toContain('reader 1.0 read these words')
+  expect(browser.same).toEqual(['yes', 'unclear'])
+  expect(browser.mistake).toContain('far')
 })

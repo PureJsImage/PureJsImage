@@ -15,6 +15,7 @@ function placeOf(tokens: readonly Token[]): TextPlace | undefined {
     page: first.page,
     box: around(here.map(({ box }) => box)),
     text: shorten(textOf(tokens)),
+    ...(tokens.some((token) => token.unsure) ? { unsure: true } : {}),
   }
 }
 

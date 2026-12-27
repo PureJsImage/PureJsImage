@@ -3,12 +3,14 @@ import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
+import { sure } from '../pdf-pages/page-reader.ts'
 import type { ImageSource } from '../source.ts'
 import { pageGrid } from '../view/page-grid.ts'
 import { around, type Line, type Word } from './lines.ts'
 import type { Box } from './places.ts'
 import { type Planes, Shrinker } from './planes.ts'
 import type { Picture } from './read.ts'
+import type { ChangeOptions } from './types.ts'
 
 /** A picture on a page. */
 export interface Figure {
@@ -26,6 +28,8 @@ export interface PageFacts {
   readonly grid: readonly [number, number]
   /** False for a scan and for a page without stored words. */
   readonly words: boolean
+  /** No words are stored that can be used, so a function of the application can read them from the picture. */
+  readonly empty: boolean
   /** The page has lines or shapes that are not a stored picture. */
   readonly drawings: boolean
 }
@@ -34,6 +38,8 @@ export interface Paper {
   readonly pages: readonly PageFacts[]
   readonly figures: readonly Figure[]
   lines(page: number): Promise<readonly Line[]>
+  /** Who read the words of a page from its picture. `lines` fills it. */
+  readonly readers: ReadonlyMap<number, string>
   /** A part of a page as a reader sees it. */
   part(page: number, box: Box, detail: number): Picture
   close(): void
@@ -85,10 +91,11 @@ async function facts(source: ImageSource, platform: FormatPlatform, abort: Abort
 export async function openPaper(
   source: ImageSource,
   platform: FormatPlatform,
-  abort: AbortOptions,
+  { words: read, hiddenWords, ...abort }: Pick<ChangeOptions, 'signal' | 'words' | 'hiddenWords'>,
 ): Promise<Paper> {
   const { pages, figures } = await facts(source, platform, abort)
-  const paper = await openPdfPages(source, abort)
+  const paper = await openPdfPages(source, { ...abort, words: read, hiddenWords })
+  const readers = new Map<number, string>()
   const grids = paper.pages.map((page) => pageGrid(page))
   const gridOf = (page: number) => {
     const grid = grids[page - 1]
@@ -98,21 +105,33 @@ export async function openPaper(
   return {
     pages: pages.map(({ page, text, scan, drawings }) => {
       const { width, height } = gridOf(page)
-      return { page, grid: [width, height], words: text && !scan, drawings }
+      return {
+        page,
+        grid: [width, height],
+        words: text && !scan,
+        empty: !text || (scan && hiddenWords === 'replace'),
+        drawings,
+      }
     }),
     figures,
     async lines(page) {
-      const { lines } = await paper.text(page, { width: gridOf(page).width, ...abort })
-      return lines.map((line) => {
+      const { lines, confidence, readBy } = await paper.text(page, {
+        width: gridOf(page).width,
+        ...abort,
+      })
+      if (readBy) readers.set(page, readBy)
+      return lines.map((line, row) => {
         const words = line.map(
-          ([text, ...box]): Word => ({
+          ([text, ...box], i): Word => ({
             text: text.normalize('NFKC'),
             box: [box[0], box[1], box[2], box[3]],
+            ...((confidence?.[row]?.[i] ?? 1) < sure ? { unsure: true } : {}),
           }),
         )
         return { words, box: around(words.map((word) => word.box)) }
       })
     },
+    readers,
     part: (page, box, detail) => partOf(paper, page, gridOf(page).width, box, detail, abort),
     close: () => paper.close(),
   }

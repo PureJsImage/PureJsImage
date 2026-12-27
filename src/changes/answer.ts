@@ -116,7 +116,12 @@ const pick = ({ brighter, cut: kept, mirrored, turned }: FigureChange) => ({
 })
 
 function wordEntry(change: WordChange, letters: number) {
-  const side = ({ page, box, text }: TextPlace) => ({ page, box, text: cut(text, letters) })
+  const side = ({ page, box, text, unsure }: TextPlace) => ({
+    page,
+    box,
+    text: cut(text, letters),
+    ...(unsure && { unsure }),
+  })
   const { kind, old, new: next, near, times, lines } = change
   return {
     kind,

@@ -25,7 +25,12 @@ export function commandNamed(name = ''): CommandName {
 
 /** The person who runs the shell sets these, so the help does not list them. */
 const forHere = (line: string) =>
-  line.replace('FILE|URL', 'FILE').replace(/ \[--(?:fonts|limits) [^\]]*\]/gu, '')
+  line
+    .replace('FILE|URL', 'FILE')
+    .replace(/ \[--(?:fonts|limits|words|hidden-words) [^\]]*\]/gu, '')
+
+/** Whoever runs the shell also chooses what reads scans. */
+const readsScans = (text: string) => /--(?:hidden-)?words/u.test(text)
 
 /** `purejsimage --help`. An agent reads every line of it, so it is short and no JSON. */
 export const commandList = () =>
@@ -44,7 +49,10 @@ export function commandHelp(command: CommandName) {
   const shown = command === 'inspect' ? examples.slice(0, 1) : examples
   return [
     ...ways.map((way) => `purejsimage ${forHere(way)}`),
-    result,
-    ...shown.map((text) => `Example: ${text}`),
+    result
+      .split(/(?<=\.) /u)
+      .filter((sentence) => !readsScans(sentence))
+      .join(' '),
+    ...shown.filter((text) => !readsScans(text)).map((text) => `Example: ${text}`),
   ].join('\n')
 }

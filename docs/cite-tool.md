@@ -34,8 +34,10 @@ value, its row and its headings in the picture yourself, and read the notes.
 - The slider sets how many tokens the picture may use. The bars compare it with the whole page.
 - Copy or save the JSON, save the picture, or copy a link.
 
-A scan has no stored words unless someone added a text layer. A search finds nothing there. A PDF that
-needs a password does not open here.
+A scan has no stored words unless someone added a text layer. A search finds nothing there. In code and in a
+shell, a program can
+[read the scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md). The citation opens here, but the page does not read its words
+again. A PDF that needs a password does not open here.
 
 ## Run it in Node.js
 

@@ -2,6 +2,7 @@ import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { escaped } from '../cli/escaped.ts'
 import { checkNewPicture, writeFiles } from '../cli/files.ts'
+import { nodeHost } from '../cli/node-host.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { nodeFormats } from '../inspect/node-formats.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -15,6 +16,9 @@ interface Flags {
   readonly sheet?: string | undefined
   readonly pictures?: string | undefined
   readonly all?: boolean | undefined
+  /** The values of `--words` and `--hidden-words`. */
+  readonly words?: string | undefined
+  readonly hiddenWords?: string | undefined
 }
 
 /** A folder for new files. An existing one must be empty, so that nothing old is taken for new. */
@@ -35,15 +39,19 @@ const hintFor = (report: ChangeReport, sheet: boolean) => {
 export async function versionsCommand(
   old: string,
   next: string,
-  { sheet, pictures, all = false }: Flags,
+  { sheet, pictures, all = false, words, hiddenWords }: Flags,
   signal: AbortSignal,
 ) {
   if (sheet !== undefined) await checkNewPicture('--sheet', sheet)
   if (pictures !== undefined) await checkFolder(pictures)
+  const reading = await nodeHost.words(words, hiddenWords)
+  if (reading.words && (await fileInfo(old))?.isDirectory())
+    throw invalidInput('Use --words with two PDF files. It reads the words of their scans.')
   // The report stays alone on stdout. Only a terminal gets a line every second.
   const pause = process.stderr.isTTY ? 1_000 : 10_000
   let told = performance.now()
   const report = await findChanges(old, next, {
+    ...reading,
     signal,
     sheet: sheet !== undefined,
     pictures: pictures !== undefined,
@@ -54,7 +62,10 @@ export async function versionsCommand(
       console.error(`compare: ${completed} of ${total} pictures. ${JSON.stringify(file)}`)
     },
   })
-  const notes = [...report.notes, ...hintFor(report, sheet !== undefined)]
+  const said = report.notes.map((note) =>
+    note.replace('Set "words" to compare', 'Use --words tesseract to compare'),
+  )
+  const notes = [...said, ...hintFor(report, sheet !== undefined)]
   if (report.kind === 'documents' && report.words.length)
     notes.push(
       'A box is x, y, width, height on its page. Prove a change with purejsimage cite FILE --page N --region X,Y,W,H for each file.',

@@ -60,8 +60,8 @@ the command on the files of another shell.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
   another row or column of the same table makes the answer `unclear`, also when the title has that word.
 - `citations` has up to 8 places, and `reason` their count. The first one is in the picture.
-- `pagesWithoutWords` lists pages that are only a picture. Text recognition is not included. Draw such
-  a page with [`view`](view.md) and cite a part of it with `region`.
+- `pagesWithoutWords` lists scans. A program such as Tesseract can
+  [read them](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md). Or use `region`.
 - `pagesNotRead` lists pages whose words could not be read, for example because of a limit. Then
   the answer is `unclear` and not `no`.
 

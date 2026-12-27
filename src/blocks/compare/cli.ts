@@ -27,6 +27,8 @@ const options = {
   tolerance: string,
   sheet: string,
   pictures: string,
+  words: string,
+  'hidden-words': string,
   all: { type: 'boolean' },
 } as const
 
@@ -77,18 +79,24 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
   const [before, after, ...more] = positionals
   if (!before || !after || more.length)
     throw invalidInput('Use purejsimage compare BEFORE AFTER [--output NEW.png] [--sheet NEW.png].')
-  const { output, sheet, align, tolerance, pictures: folder, all, ...flags } = values
+  const { output, sheet, align, tolerance, pictures: folder, all, ...rest } = values
+  const { words, 'hidden-words': hiddenWords, ...flags } = rest
   if (await versions(before, after, flags.page !== undefined || flags.dataset !== undefined)) {
     const other = tokens.find(
-      (token) => token.kind === 'option' && !['sheet', 'pictures', 'all'].includes(token.name),
+      (token) =>
+        token.kind === 'option' &&
+        !['sheet', 'pictures', 'all', 'words', 'hidden-words'].includes(token.name),
     )
     if (other?.kind === 'option')
       throw invalidInput(
-        `Leave out --${other.name}. Two folders or PDF files take --sheet NEW.png, --pictures FOLDER and --all. For one page of each PDF add --page N.`,
+        `Leave out --${other.name}. Two folders or PDF files take --sheet NEW.png, --pictures FOLDER and --all, and PDF files --words tesseract. For one page of each PDF add --page N.`,
       )
     const { versionsCommand } = await import('../../changes/cli.ts')
-    return versionsCommand(before, after, { sheet, pictures: folder, all }, signal)
+    const reading = { words, hiddenWords }
+    return versionsCommand(before, after, { sheet, pictures: folder, all, ...reading }, signal)
   }
+  if (words !== undefined || hiddenWords !== undefined)
+    throw invalidInput('Use --words with two whole PDF files. It reads the words of their scans.')
   if (folder !== undefined || all)
     throw invalidInput('Use --pictures and --all with two folders or two PDF files.')
   if (align !== undefined && align !== 'auto') throw invalidInput('Use --align auto.')

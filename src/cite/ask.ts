@@ -88,6 +88,9 @@ interface Searched {
   readonly pagesWithUnknown: readonly number[]
   readonly pagesNotRead: readonly number[]
   readonly whyNotRead: string | undefined
+  /** Pages whose words a function read from the picture, and who did it. */
+  readonly pagesFromPicture: readonly number[]
+  readonly readBy: string | undefined
   /** Pages that have the words and were not looked at. */
   readonly left: number
 }
@@ -105,18 +108,23 @@ async function search(
   const pagesWithoutWords: number[] = []
   const pagesWithUnknown: number[] = []
   const pagesNotRead: number[] = []
+  const pagesFromPicture: number[] = []
   let whyNotRead: string | undefined
+  let reader: string | undefined
   const whole: { readonly number: number; readonly fit: number }[] = []
   const half: number[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    const { words, unread } = await paper.text(number)
+    const { words, unread, readBy, blank } = await paper.text(number)
     if (unread !== undefined) {
       pagesNotRead.push(number)
       whyNotRead ??= unread
       continue
     }
-    if (!words.length) pagesWithoutWords.push(number)
+    if (readBy) {
+      pagesFromPicture.push(number)
+      reader = readBy
+    } else if (!words.length && !blank) pagesWithoutWords.push(number)
     if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
     const has = wordsOn(words.map((word) => ({ ...word, turn: 0 })))
     const [row, heading] = [has(asked.row), has(asked.heading)]
@@ -167,6 +175,8 @@ async function search(
     pagesWithUnknown,
     pagesNotRead,
     whyNotRead,
+    pagesFromPicture,
+    readBy: reader,
     left,
   }
 }
@@ -236,10 +246,11 @@ function open({ left, halves }: Searched): readonly string[] {
 }
 
 function notFound(asked: Asked, found: Searched): CiteAnswer {
-  const { pagesWithoutWords, pagesNotRead } = found
+  const { pagesWithoutWords, pagesNotRead, readBy } = found
   const rest = open(found)
   return {
-    found: pagesNotRead.length || rest.length ? 'unclear' : 'no',
+    // A program that reads pictures can miss a name or read another one.
+    found: pagesNotRead.length || rest.length || readBy ? 'unclear' : 'no',
     reason: [missing(asked, found), ...rest, ...gaps(found)].join(' '),
     overviewTokens: 0,
     citations: [],
@@ -430,8 +441,13 @@ export async function citeNamed(
         reason: `Where the row ${nameOf(asked.row)} and the heading ${nameOf(asked.heading)} meet stands ${said(best.place)}. These are other names, so look at the page.`,
       }
     : judge(asked, near, places, cells.length, grids)
+  const text = await paper.text(best.place.page)
+  const doubt =
+    text.readBy &&
+    (await import('./picture-words.ts')).doubtOfWords(text, best.place.match?.words ?? [])
   const compared = near === undefined ? cells.length : mostCompared
   const rest = [
+    ...(doubt ? [doubt] : []),
     ...open(found),
     ...(cells.length > compared
       ? [`Only ${compared} of ${cells.length} cells were compared with "near". Set "page".`]
