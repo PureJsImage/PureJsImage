@@ -68,7 +68,18 @@ function bandsIn(look: Look, across: readonly Rule[]): Banded | undefined {
       from > table.from - look.letters &&
       to < table.to + look.letters,
   )
-  if (joins) return
+  // Names or values that hold for several rows have no lines between these. The rows go on below them,
+  // and only some lines run over the whole table.
+  const last = across.at(-1) ?? first
+  const isPart = look.rules.across.some(
+    ({ at, from, to }) =>
+      at > first.at - look.letters &&
+      at < last.at + look.letters &&
+      from < table.to &&
+      to > table.from &&
+      (from < table.from - 3 * look.letters || to > table.to + 3 * look.letters),
+  )
+  if (joins || isPart) return
   const bands = across.slice(1).map((rule, i): Band => {
     const top = across[i]?.at ?? rule.at
     const cells = look.lines.flatMap((line) =>
@@ -162,8 +173,10 @@ function holdsRows({ cells }: Band, borders: readonly number[]) {
   const columns = [...borders, Infinity].map((to, i) =>
     cells.filter((cell) => middleX(cell) < to && middleX(cell) > (borders[i - 1] ?? 0)),
   )
-  // Some columns of a row can be empty, but numbers below each other in two columns are rows.
-  const stacked = columns.filter((column) => column.filter(({ value }) => value).length > 2)
+  // Some columns of a row can be empty, but numbers below each other in two columns are rows. An error
+  // in brackets can stand below its number.
+  const isNumber = ({ value, text }: Cell) => value && !/^[([±]/u.test(text)
+  const stacked = columns.filter((column) => column.filter(isNumber).length > 1)
   if (stacked.length > 1) return true
   const [names = [], ...others] = columns
   const [one, ...more] = others.filter((column) => column.length)

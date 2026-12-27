@@ -187,7 +187,9 @@ export function labelsOf(
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows.
     const isKey = same.length > 1 && fewer.length < same.length && cell.words.length <= mostWords
-    if (i > words && !isTall(last) && !isWords(cell) && !isKey && !isCode(cell)) break
+    // The name of a group needs the next cell, unless the names say already which row it is.
+    const isOpen = isTall(last) && same.length > 1
+    if (i > words && !isOpen && !isWords(cell) && !isKey && !isCode(cell)) break
     names.push(box)
     same = fewer
     last = box
