@@ -1,7 +1,8 @@
+import { formRows, gutter } from './form-rows.ts'
 import { isUnit } from './units.ts'
 import type { Letter } from './words.ts'
 
-const value = /[\d✓✔✗∼…]/u
+const value = /[\d✓✔✗∼…☐☑☒]/u
 
 // A narrow table can share a baseline with ordinary prose in the next column.
 // Without a label of its own, the numbers belong to the text beside them.
@@ -14,9 +15,6 @@ function besideText(numbers: Letter[], text: Letter[]) {
     numbers.filter((w) => value.test(w.text)).length >= 3
   )
 }
-
-// Words closer than this belong to one cell, as in the heading "File size (kB)".
-const gutter = 0.84
 
 function cells(row: Letter[]) {
   let count = row.length ? 1 : 0
@@ -168,6 +166,7 @@ export function columns(rows: Letter[][], depth = 0, batch = false): Letter[][] 
   // Decide which columns exist before pairing individual rows. Removing their votes
   // can join unrelated paragraphs on the other side of the page.
   if (batch) fields(rows, table)
+  const form = batch ? formRows(rows) : undefined
   const x = left + unit * cut
   const out: Letter[][] = []
   let a: Letter[][] = [],
@@ -190,6 +189,7 @@ export function columns(rows: Letter[][], depth = 0, batch = false): Letter[][] 
       r = row.slice(l.length)
     const gap = (r[0]?.start ?? Infinity) - (l.at(-1)?.end ?? -Infinity)
     if (
+      form?.has(row) ||
       (isolated && (!l.length || !r.length)) ||
       (l.length &&
         r.length &&

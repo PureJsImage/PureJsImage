@@ -1,15 +1,19 @@
 import { throwIfAborted } from '../abort.ts'
+import type { DrawnPage } from '../picture.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, type Lexer, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { insides } from './fonts/index.ts'
-import { batchText, checkPaint } from './paint-order.ts'
+import type { DrawOptions } from './index.ts'
+import { batchText, checkPaint, drawnPages } from './paint-order.ts'
 import { passPaths } from './pass.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
+import { PictureCover, pictureNote } from './picture-cover.ts'
 import { type Leaf, program } from './program.ts'
+import { Squares } from './squares.ts'
 import { resource, type State } from './state.ts'
 import { Rules } from './text-rules.ts'
 import { isUnit } from './units.ts'
@@ -25,6 +29,8 @@ interface View {
   settings: PageFontOptions
 }
 export type TextReader = ReturnType<typeof reader>
+
+const boxNote = 'A check box on this page was not read. Look at the picture.'
 
 /** Commands that no word depends on. A path can still become a clip. */
 const silent = new Map<string, 'path' | 'paint' | 'color'>([
@@ -51,8 +57,10 @@ function changedValue(tag: string, drawn: string) {
   return value(tag) || value(drawn)
 }
 
-function reader({ file, region, room, settings }: View) {
+function reader({ file, leaf, region, room, settings }: View) {
   const letters: Letter[] = []
+  const cover = new PictureCover(region)
+  const squares = new Squares(Math.hypot(leaf.matrix[0], leaf.matrix[1]))
   let painted = false
   let rules =
     batchText in settings && !('limits' in settings && settings.limits) ? new Rules() : undefined
@@ -132,6 +140,7 @@ function reader({ file, region, room, settings }: View) {
       // Keep just the bounds until a path ends. Most paths never become clips.
       if (kind === 'path') {
         path.add(op, args, s.matrix)
+        squares.add(op, args, s.matrix)
         return true
       }
       if (op === 'W' || op === 'W*') {
@@ -140,6 +149,7 @@ function reader({ file, region, room, settings }: View) {
         return true
       }
       if (kind === 'paint') {
+        squares.end(s.matrix, op !== 'n')
         if (pending) {
           path.finish(s.matrix, room)
           clip(s, path)
@@ -160,6 +170,7 @@ function reader({ file, region, room, settings }: View) {
       const stop = passPaths(lex, matrix, room, dense)
       if (lex.p > from) {
         if (rules && !rules.passed(lex.b.subarray(from, lex.p), matrix)) rules = undefined
+        squares.passed(lex.b, from, lex.p, matrix)
         path.clear()
       }
       return stop
@@ -336,6 +347,10 @@ function reader({ file, region, room, settings }: View) {
       },
       pass,
       glyph,
+      picture(s: State) {
+        cover.add(s.matrix, s.clip)
+        squares.picture(s.matrix)
+      },
       close() {
         if (depth !== -1) finishActual()
       },
@@ -359,6 +374,8 @@ function reader({ file, region, room, settings }: View) {
     needsDrawing: (rows: Word[][], warned: boolean) =>
       painted && (!rules || warned || notes.size > 0 || rules.touches(rows)),
     letters,
+    cover,
+    squares,
     open,
     fonts,
     notes,
@@ -383,9 +400,14 @@ export interface TextOfPage {
   readonly confidence?: (number | null)[][]
   /** The page has no stored words and its picture is empty, so nobody was asked to read it. */
   readonly blank?: boolean
+  /** A picture covers most of the page and has words that nobody read. `lines` has the stored ones. */
+  readonly unreadPicture?: boolean
 }
 
-export async function readText(view: View): Promise<TextOfPage> {
+export async function readText(
+  view: View,
+  draw: (options: DrawOptions) => Promise<DrawnPage>,
+): Promise<TextOfPage> {
   const { file, root, leaf, region, room, settings } = view
   const text = reader(view)
   const result = await program(file, root, leaf, region, room, settings, text)
@@ -399,6 +421,20 @@ export async function readText(view: View): Promise<TextOfPage> {
     throwIfAborted(settings.signal)
     letters = letters.filter((letter) => letter.text)
   }
+  const { found, isDrawing } = text.squares
+  let looked: Awaited<ReturnType<typeof import('./boxes.ts').addBoxes>> | undefined
+  if (found.length && !isDrawing && letters.length) {
+    const { addBoxes } = await import('./boxes.ts')
+    const scale = Math.hypot(leaf.matrix[0], leaf.matrix[1])
+    looked = await addBoxes(
+      letters,
+      found,
+      { size: leaf.size, region, scale },
+      draw,
+      settings.signal,
+    )
+    if (looked.unsure) text.warn(boxNote)
+  }
   const rows = lines(
     letters,
     region,
@@ -409,6 +445,9 @@ export async function readText(view: View): Promise<TextOfPage> {
   )
   if (text.needsDrawing(rows, result.notes.length > 0) || leaf.node.has('Annots'))
     checkPaint.add(rows)
+  const isWhole = region.width >= leaf.size[0] - 1 && region.height >= leaf.size[1] - 1
+  // Invisible words come from a scan, and they have a note of their own.
+  const isPicture = isWhole && !letters.some((a) => a.invisible) && text.cover.hasMost(rows)
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
@@ -425,5 +464,7 @@ export async function readText(view: View): Promise<TextOfPage> {
         ].join(' '),
       ],
     }
+  if (isPicture) notes.push(pictureNote)
+  if (looked?.drawing) drawnPages.set(rows, looked.drawing)
   return { width: region.width, height: region.height, lines: rows, notes }
 }

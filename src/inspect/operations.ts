@@ -44,6 +44,8 @@ export type Operation = { readonly about: string } & (
 
 function documentPages(
   { pages }: import('../readers/pdf.ts').PdfReport,
+  /** How much of a page its pictures cover, in pixels of its grid. */
+  covered: (page: number) => number,
   datasetPage?: number,
 ): Operation[] {
   const first =
@@ -61,10 +63,19 @@ function documentPages(
   const scanSide = (points: number) => Math.max(1, Math.min(256, Math.floor(points * first.scale)))
   const width = grid ? grid.width : scanSide(first.width)
   const height = grid ? Math.ceil(grid.height / 2) : scanSide(first.height)
+  const size = words && pageGrid(words)
+  // The text reader draws such a page to see whether the picture has more words.
+  const isPicture = size && 2 * covered(words.page) > size.width * size.height
   const read: Operation[] =
     words && (words.text || words.hiddenText)
       ? [
-          { name: 'text', about: 'Read stored words.', options: { page: words.page } },
+          {
+            name: 'text',
+            about: isPicture
+              ? 'Read stored words. A picture covers most of this page, and a note says when it has more words.'
+              : 'Read stored words.',
+            options: { page: words.page },
+          },
           {
             name: 'tables',
             about: 'Read tables, each value with its row and heading.',
@@ -100,9 +111,16 @@ export async function operations(
   const { datasets, datasetCount, pdf, layers, next } = report
   const list: Operation[] = []
   if (pdf) {
+    const pictures = opened.kind === 'native' ? (opened.pdf?.pictures ?? []) : []
     list.push(
       ...documentPages(
         pdf,
+        (page) =>
+          pictures.reduce(
+            (sum, one) =>
+              one.page === page && one.region ? sum + one.region.width * one.region.height : sum,
+            0,
+          ),
         options.page ?? (options.dataset === undefined ? undefined : datasets[0]?.pdf?.page),
       ),
     )

@@ -160,7 +160,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       const view = viewport(number, options)
       const { readText } = await import('./text.ts')
       try {
-        return await readText(view)
+        return await readText(view, (more) => paper.draw(number, { ...options, ...more }))
       } catch (e) {
         return recover(e, view.signal, view.room, view.file.budget)
       }

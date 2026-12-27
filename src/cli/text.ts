@@ -3,6 +3,7 @@ import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { escaped } from '../escaped.ts'
 import { maximumDepth, maximumFiles } from '../inspect/collection.ts'
 import { quoted } from '../inspect/pdf-hint.ts'
+import { emptyPlaces } from '../pdf-pages/paint-order.ts'
 import {
   type Batch,
   readMany,
@@ -77,24 +78,32 @@ export async function textOptions<File>(
 }
 
 const safe = (s: string) => s.replace(/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu, '�')
+/** A page can print the characters of our marks. A backslash before them tells that. */
+const ownMark = /^\\*(?:~~|\[(?:hidden|\?|no|)$|\[x\])/u
 function plain({ file, page, lines, doubts }: TextPage, title: boolean) {
   let i = 0
+  const marked = (value: string, line: number, word: number) => {
+    const mark = doubts[i]
+    if (mark?.line !== line || mark.word !== word) return value
+    i++
+    return mark.kind === 'crossed'
+      ? `~~${value}~~`
+      : mark.kind === 'hidden'
+        ? `[hidden ${value}]`
+        : `[? ${value}]`
+  }
   const text = lines
-    .map((line, l) =>
-      line
-        .map(([word], w) => {
-          const mark = doubts[i]
-          const value = safe(word)
-          if (mark?.line !== l || mark.word !== w) return value
-          i++
-          return mark.kind === 'crossed'
-            ? `~~${value}~~`
-            : mark.kind === 'hidden'
-              ? `[hidden ${value}]`
-              : `[? ${value}]`
-        })
-        .join(' '),
-    )
+    .map((line, l) => {
+      const words = line.map(([word], w) => {
+        const isOurs = ownMark.test(word) || (!w && /^\\*===$/u.test(word))
+        const read = safe(word)
+          .replace(/[☐☑☒]/gu, (sign) => ` ${sign === '☐' ? '[ ]' : '[x]'} `)
+          .trim()
+        return marked(isOurs ? `\\${read}` : read, l, w)
+      })
+      for (const at of emptyPlaces.get(line)?.toReversed() ?? []) words.splice(at, 0, '[no text]')
+      return words.join(' ')
+    })
     .join('\n')
   return title ? `=== ${safe(file)} p. ${page}${text ? `\n${text}` : ''}` : text
 }
@@ -143,14 +152,15 @@ class Notes {
     this.write(`${safe(file)} p. ${pages}  ${note}${next}`)
     this.gap = undefined
   }
-  add({ file, page, doubts, lines, notes, readBy, blank }: TextPage, scan: boolean) {
+  add({ file, page, doubts, lines, notes, readBy, blank, unreadPicture }: TextPage, scan: boolean) {
     for (const doubt of doubts) {
       if (doubt.kind === 'unsure') {
         this.words++
         this.uncertain.add(file, 0)
       } else this.marked.add(file, 10)
     }
-    if (!lines.length) {
+    const isGap = !lines.length || unreadPicture
+    if (isGap) {
       const note = blank
         ? 'The page looks blank. Check the picture.'
         : (notes[0] ?? 'No words read. Check the picture.')
@@ -164,7 +174,7 @@ class Notes {
     }
     for (const message of notes) {
       if (
-        (!lines.length && message === notes[0]) ||
+        (isGap && message === notes[0]) ||
         /^(Possibly hidden or covered|Possibly crossed out|Uncertain reading) \(/u.test(message)
       )
         continue
@@ -267,11 +277,13 @@ export async function printText(
       0,
       result.notes.length,
       ...result.notes.map((n) =>
-        n.replace(/^No text in this area\.[^.]*\./u, `No stored words. ${scanHint}`),
+        n
+          .replace(/^No text in this area\.[^.]*\./u, `No stored words. ${scanHint}`)
+          .replace(/, which a function in "words" can read\.$/u, `. ${scanHint}`),
       ),
     )
     if (!json || output) notes.add(result, scan)
-    if (json && scan && !result.lines.length)
+    if (json && scan && (!result.lines.length || result.unreadPicture))
       result.notes.push(`Run ${command(file, String(page), ' --words tesseract')}`)
     const text = json
       ? escaped(JSON.stringify(result))

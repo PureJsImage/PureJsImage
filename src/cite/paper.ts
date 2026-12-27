@@ -6,6 +6,9 @@ import { pageWidth } from '../pdf-pages/detail.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
 import { shapeWarnings } from '../pdf-pages/page-reader.ts'
 import { clippedWords } from '../pdf-pages/paint-order.ts'
+import { pictureNote } from '../pdf-pages/picture-cover.ts'
+import type { TextOfPage } from '../pdf-pages/text.ts'
+import { lookAtPicture } from '../pdf-pages/unread.ts'
 import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
@@ -131,6 +134,8 @@ export class Paper {
   readonly #shown: PdfPages
   readonly #signal: AbortSignal | undefined
   readonly #text = new Map<number, Promise<PageText>>()
+  /** Pages that are mostly a picture, until somebody asks what it has. */
+  readonly #pictures = new Map<number, TextOfPage | Promise<boolean>>()
   readonly #grids = new Map<number, Promise<Grid>>()
   readonly #wholes = new Map<number, Promise<WholePage | undefined>>()
   readonly #packed = new Set<number>()
@@ -225,7 +230,11 @@ export class Paper {
         Math.floor(Math.sqrt((mostTextPixels * points.width) / points.height)),
       ),
     )
-    const { lines, notes, readBy, confidence, blank } = await this.#plain.text(page, { width })
+    const text = await this.#plain.text(page, { width })
+    const { lines, readBy, confidence, blank } = text
+    const notes = text.notes.filter((note) => note !== pictureNote)
+    if (notes.length < text.notes.length && !this.#pictures.has(page))
+      this.#pictures.set(page, text)
     const hidden = !lines.length || readBy || notes.some((note) => note.includes('Invisible text'))
     if (!this.#grids.has(page)) this.#grids.set(page, this.#findGrid(page, !!hidden))
     const scale = (await this.grid(page)).width / width
@@ -248,6 +257,24 @@ export class Paper {
         })
       }
     return { words, notes, ...(readBy ? { readBy } : {}), ...(blank ? { blank } : {}) }
+  }
+
+  /**
+   * The pages whose pictures have words that nobody read, such as a scan with the stamp of a court.
+   * Without them nobody can say that something is not in the file. Ask after `text`.
+   */
+  async unreadPictures(pages: readonly number[]): Promise<readonly number[]> {
+    const found: number[] = []
+    for (const page of pages) {
+      let known = this.#pictures.get(page)
+      if (!known) continue
+      if (!(known instanceof Promise)) {
+        known = lookAtPicture(this.#plain, page, known, this.#signal).then((look) => !!look?.unread)
+        this.#pictures.set(page, known)
+      }
+      if (await known) found.push(page)
+    }
+    return found
   }
 
   /** The words can say that a page is no scan, which saves a look at all of its figures. */

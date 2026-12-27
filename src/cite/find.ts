@@ -40,6 +40,8 @@ export interface Places {
   readonly pagesWithUnknown: readonly number[]
   /** Pages whose words could not be read, for example because of a limit. */
   readonly pagesNotRead: readonly number[]
+  /** Pages with a picture that has more words than the file stores. This is empty when a place was found. */
+  readonly pagesWithPicture: readonly number[]
   readonly whyNotRead: string | undefined
   /** Pages whose words a function read from the picture, and who did it. */
   readonly pagesFromPicture: readonly number[]
@@ -299,6 +301,7 @@ export async function findPlaces(
   const pagesWithUnknown: number[] = []
   const pagesNotRead: number[] = []
   const pagesFromPicture: number[] = []
+  let pagesWithPicture: readonly number[] = []
   let whyNotRead: string | undefined
   let reader: string | undefined
   const longer = new Set<string>()
@@ -324,6 +327,7 @@ export async function findPlaces(
     // The words of a page stay in memory only while a place on it can be chosen.
     if (!found.matches.length) paper.forget(number)
   }
+  if (!hits.length) pagesWithPicture = await paper.unreadPictures(searched)
   const around = new Map<number, Surroundings>()
   const compare = new Near(near)
   const read = async (hit: Hit) => {
@@ -389,6 +393,7 @@ export async function findPlaces(
     ...(replacedOn && { replacedOn }),
     pagesWithUnknown,
     pagesNotRead,
+    pagesWithPicture,
     whyNotRead,
     pagesFromPicture,
     readBy: reader,

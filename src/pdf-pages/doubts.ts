@@ -3,8 +3,16 @@ import type { Colors, Word } from '../cite/paper.ts'
 import type { PdfPages } from './index.ts'
 import type { Gray } from './marks.ts'
 import { shapeWarnings, sure } from './page-reader.ts'
-import { checkPaint, clippedWords, firstGlyph, invisibleWords, paintOrder } from './paint-order.ts'
+import {
+  checkPaint,
+  clippedWords,
+  drawnPages,
+  firstGlyph,
+  invisibleWords,
+  paintOrder,
+} from './paint-order.ts'
 import type { TextOfPage } from './text.ts'
+import type { Look } from './unread.ts'
 
 export interface Doubt {
   /** Indices in lines, from zero. */
@@ -15,11 +23,18 @@ export interface Doubt {
 }
 
 // Look at the bounds before asking for pixels. Most rules run between words.
-async function drawing(pdf: PdfPages, page: number, result: TextOfPage, signal?: AbortSignal) {
+async function drawing(
+  pdf: PdfPages,
+  page: number,
+  result: TextOfPage,
+  signal?: AbortSignal,
+  look?: Look,
+) {
   const { width, height, lines } = result
   if (width * height > 6e6 || lines.reduce((count, row) => count + row.length, 0) > 3000)
     throw Error()
-  const drawn = await pdf.draw(page, { width })
+  const known = drawnPages.get(lines) ?? (look?.drawn?.width === width ? look : undefined)
+  const drawn = known?.drawn ?? (await pdf.draw(page, { width }))
   const strikes = drawn.notes
     .filter((n) => n.kind.startsWith('StrikeOut drawn from corners') && n.count === 1)
     .map((n) => n.box)
@@ -77,7 +92,7 @@ async function drawing(pdf: PdfPages, page: number, result: TextOfPage, signal?:
   }
   return {
     stroke,
-    rgb: await readRgb(drawn, area, signal),
+    rgb: known?.rgb ?? (await readRgb(drawn, area, signal)),
     scale: 1,
     strikes,
     obstacles: obstacles(drawn.dataset, area),
@@ -110,6 +125,7 @@ export async function doubtsOf(
   signal?: AbortSignal,
   gray?: Gray,
   scan = false,
+  look?: Look,
 ) {
   const { lines, notes, confidence } = result
   const doubts: Doubt[] = []
@@ -123,7 +139,7 @@ export async function doubtsOf(
     lines.some((row) => row.some((w) => !invisibleWords.has(w)))
   ) {
     try {
-      const drawn = await drawing(pages, page, result, signal)
+      const drawn = await drawing(pages, page, result, signal, look)
       colors = drawn
       stroke = drawn?.stroke
     } catch {
