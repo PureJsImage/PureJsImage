@@ -374,3 +374,40 @@ it('checks an ENVI ignore value outside the windows at a single place', async ()
   })
   expect(strict.places?.invalid[0]?.sample).toEqual({ channel: 2, position: 502, value: 65534 })
 })
+
+it('keeps exact ties out of strict searches and writes both tables row by row', async () => {
+  const { bytes, dataOffset } = wdfMap(2, 2, 8, 'y')
+  const view = new DataView(bytes.buffer)
+  for (let i = 0; i < 4; i++) {
+    const spectrum = [3, 1, 2, 2, 6, 5, 5, 4]
+    for (const [k, v] of spectrum.entries()) view.setFloat32(dataOffset + 4 * (8 * i + k), v, true)
+  }
+  const request = {
+    ...measure,
+    roi: { x: 0, y: 0, width: 2, height: 2 },
+    above: 0,
+    take: 4,
+    peakA: point(500),
+    backgroundA: { from: 501, to: 503 },
+    peakB: point(504),
+    backgroundB: { from: 505, to: 507 },
+    order: 'file' as const,
+    spectra: false,
+  }
+  const { places } = await cite(bytes, { measure: request })
+  expect(places?.rows.map((p) => [p.x, p.y])).toEqual([
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1],
+  ])
+  for (const csv of [places?.matchesCsv, places?.table]) {
+    expect(
+      csv
+        ?.split('\r\n')
+        .slice(1, -1)
+        .map((line) => line.slice(0, 3)),
+    ).toEqual(['0,0', '1,0', '0,1', '1,1'])
+  }
+  expect((await cite(bytes, { measure: { ...request, below: 1 } })).places?.answer.other).toBe(4)
+})

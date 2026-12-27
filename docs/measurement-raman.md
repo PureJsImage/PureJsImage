@@ -27,7 +27,7 @@ The three highest are listed here. Coordinates start at zero.
 | 71 | 47 | 2.658456 | `result/place-71-47.csv` |
 | 71 | 48 | 2.607747 | `result/place-71-48.csv` |
 
-- `matches.csv` lists `x,y,ratio` for every match. `places.csv` also includes stage positions when available, corrected peaks and every unusable place. Both tables follow the map scan.
+- `matches.csv` lists `x,y,ratio` for every match. `places.csv` also includes stage positions when available, corrected peaks and every unusable place. Both tables go from left to right, one row at a time, even when the instrument scanned down columns.
 - `rows` gives the selected matches in the requested order. Each has a plot, a JSON citation and a `spectrum` path. The file has columns `shift,counts` with all stored values in channel order. `spectra.csv` puts the selected spectra side by side and leaves gaps for missing or nonfinite values.
 - `invalid` gives a reason and a citation for each selected unusable place. For a bad sample, `sample` and `places.csv` give the first offending channel (from zero), its position in the axis unit and its value. Nonfinite values appear as `NaN`, `Infinity` or `-Infinity`.
 

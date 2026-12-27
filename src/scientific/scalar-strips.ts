@@ -22,19 +22,29 @@ export interface ScalarStrip extends Region {
   readonly rowStrideElements: number
 }
 
+// FastTwoSum recovers the exact rounding remainder when the larger term goes first.
+// Sum absolute remainders so cancellation cannot hide lost low bits.
+export function additionError(a: number, b: number, sum: number) {
+  return Math.abs(Math.abs(a) >= Math.abs(b) ? a - sum + b : b - sum + a)
+}
+
 /** Keep the arithmetic shared by both plane reducers in one synchronous loop. */
 export function accumulateScalarStrip(
   strip: ScalarStrip,
   missing: ScalarNoData,
   sums: Float64Array,
   offset: number,
+  errors?: Float64Array,
 ) {
   const { width, height, rowStrideElements, data } = strip
   for (let row = 0; row < height; row++) {
     let index = row * rowStrideElements
     for (let x = 0; x < width; x++, offset++) {
       const value = data[index++] ?? Number.NaN
-      sums[offset] = usableScalar(value, missing) ? (sums[offset] ?? 0) + value : Number.NaN
+      const sum = sums[offset] ?? 0
+      const next = sum + value
+      if (errors) errors[offset] = (errors[offset] ?? 0) + additionError(sum, value, next)
+      sums[offset] = usableScalar(value, missing) ? next : Number.NaN
     }
   }
 }

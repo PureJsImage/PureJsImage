@@ -14,7 +14,12 @@ import {
   nativeView,
 } from './numeric-tile.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
-import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import {
+  accumulateScalarStrip,
+  additionError,
+  readScalarStrips,
+  type ScalarStrip,
+} from './scalar-strips.ts'
 import { packedSpectra, spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
 import {
@@ -142,6 +147,11 @@ function packedInterval(
   return { source, first, span }
 }
 
+function errorPlanes({ sampleType, outputs }: Resolved) {
+  if (!sampleType.startsWith('float') || !outputs.some((o) => o.kind === 'correction')) return 0
+  return outputs.filter((o) => o.kind === 'window').length
+}
+
 function storage(dataset: ScientificDataset, resolved: Resolved) {
   const { selection, spectralAxis, selectedIndices, limits, outputs, retainSamples } = resolved
   const sampleType = sampleTypeOf(resolved.sampleType)
@@ -171,7 +181,8 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
   // Integrals follow calibrated coordinate order, which can differ from storage order.
   const stage = retainSamples || intervals || (!native && !packed && integral)
   const sampleBytes = stage ? size * selectedIndices.length : 0
-  const bytesPerPixel = 9 * outputs.length + sampleBytes
+  const errorCount = errorPlanes(resolved)
+  const bytesPerPixel = 9 * outputs.length + sampleBytes + 8 * errorCount
   const planes =
     native || packed
       ? undefined
@@ -239,6 +250,7 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
     missing,
     kernelBytes,
     bytesPerPixel,
+    errorCount,
     sampleType,
     sampleBytes,
     group,
@@ -249,7 +261,6 @@ interface Kernel {
   readonly initial: number
   readonly offsets: Int32Array
   readonly deltas?: Float64Array
-  readonly divisor: number
 }
 
 // Storage indices for the union and non-integral windows are sorted and unique.
@@ -294,7 +305,6 @@ function kernels(plan: Resolved & Pick<SpectralWindowPlan, 'access'>) {
       initial: output.reduction === 'integral' && indices.length === 1 ? -0 : 0,
       offsets,
       ...(deltas ? { deltas } : {}),
-      divisor: output.reduction === 'mean' ? indices.length : 1,
     })
   }
   return raw
@@ -305,8 +315,11 @@ function reduceWindow(
   start: number,
   kernel: Kernel,
   missing: ScalarNoData,
+  errors: Float64Array | undefined,
+  target: number,
 ): number {
-  const { offsets, deltas, divisor } = kernel
+  const { offsets, deltas } = kernel
+  let error = 0
   let sum = kernel.initial
   let previous = 0
   for (let i = 0; i < offsets.length; i++) {
@@ -315,15 +328,21 @@ function reduceWindow(
     if (deltas) {
       if (i > 0) sum += (previous + value) * 0.5 * (deltas[i] ?? 0)
       previous = value
-    } else sum += value
+    } else {
+      const next = sum + value
+      if (errors) error += additionError(sum, value, next)
+      sum = next
+    }
   }
-  return sum / divisor
+  if (errors) errors[target] = error
+  return sum
 }
 
 function reduceRun(
   kernels: readonly Kernel[],
   missing: ScalarNoData,
   output: Float64Array,
+  errors: Float64Array | undefined,
   pixels: number,
   source: Samples,
   count: number,
@@ -336,34 +355,90 @@ function reduceRun(
   for (const kernel of kernels) {
     let dst = plane + target
     for (let i = 0; i < count; i++, dst += stride) {
-      output[dst] = reduceWindow(source, i * bands - first, kernel, missing)
+      output[dst] = reduceWindow(source, i * bands - first, kernel, missing, errors, dst)
     }
     plane += pixels
   }
 }
 
-function finish(plan: Resolved, data: Float64Array, valid: Uint8Array, pixels: number) {
-  const offset = (name: string) => plan.outputs.findIndex((item) => item.name === name) * pixels
-  let start = 0
+// A channel count has at most 16 significant bits (65536 is a power of two).
+// Split the sum so each half times the count is exact, even for large uint32 sums.
+function productTail(sum: number, count: number, product: number) {
+  const split = sum * 131073
+  const high = split - (split - sum)
+  return high * count - product + (sum - high) * count
+}
+
+function corrected(a: number, b: number, m: number, n: number, error: number) {
+  if (m === 1 && n === 1) return Math.abs(a - b) <= error ? 0 : a - b
+  const peak = a * n
+  const base = b * m
+  let difference = peak - base
+  if (
+    !Number.isSafeInteger(a) ||
+    !Number.isSafeInteger(b) ||
+    !Number.isSafeInteger(peak) ||
+    !Number.isSafeInteger(base)
+  ) {
+    difference += productTail(a, n, peak) - productTail(b, m, base)
+  }
+  return Math.abs(difference) <= error ? 0 : difference
+}
+
+function finish(
+  plan: Resolved,
+  data: Float64Array,
+  valid: Uint8Array,
+  pixels: number,
+  errors?: Float64Array,
+) {
+  const index = (name: string) => plan.outputs.findIndex((item) => item.name === name)
+  // Keep means and corrected peaks as fractions until all ratios have been taken.
+  const divisors: number[] = []
   for (const product of plan.outputs) {
-    if (product.kind === 'correction') {
-      const a = offset(product.peak)
-      const b = offset(product.background)
-      for (let p = 0; p < pixels; p++)
-        data[start + p] = (data[a + p] ?? 0) - product.peakChannels * (data[b + p] ?? 0)
-    } else if (product.kind === 'ratio') {
-      const a = offset(product.numerator)
-      const b = offset(product.denominator)
+    const start = divisors.length * pixels
+    let divisor = 1
+    if (product.kind === 'window') {
+      if (product.reduction === 'mean') divisor = product.indices.length
+    } else if (product.kind === 'correction') {
+      const a = index(product.peak) * pixels
+      const background = index(product.background)
+      const b = background * pixels
+      const n = divisors[background] ?? 1
+      const m = product.peakChannels === n ? 1 : product.peakChannels
+      if (product.peakChannels !== n) divisor = n
+      // At most 65536 additions and one scale per bound. Even rounding down
+      // at each step loses less than half the bound (65537 * 2^-53 < 0.5).
       for (let p = 0; p < pixels; p++) {
-        const denominator = data[b + p] ?? 0
-        data[start + p] = denominator === 0 ? Number.NaN : (data[a + p] ?? 0) / denominator
+        const error = errors ? 2 * ((errors[a + p] ?? 0) * divisor + (errors[b + p] ?? 0) * m) : 0
+        data[start + p] = corrected(data[a + p] ?? 0, data[b + p] ?? 0, m, divisor, error)
+      }
+    } else {
+      const a = index(product.numerator)
+      const b = index(product.denominator)
+      const m = divisors[a] ?? 1
+      const n = divisors[b] ?? 1
+      for (let p = 0; p < pixels; p++) {
+        const numerator = data[a * pixels + p] ?? 0
+        const denominator = data[b * pixels + p] ?? 0
+        data[start + p] =
+          denominator === 0
+            ? Number.NaN
+            : m === n
+              ? numerator / denominator
+              : (numerator * n) / (denominator * m)
       }
     }
-    for (let p = start; p < start + pixels; p++) {
-      if (Number.isFinite(data[p])) valid[p] = 1
-      else data[p] = Number.NaN
+    divisors.push(divisor)
+  }
+  for (const [i, divisor] of divisors.entries()) {
+    for (let p = i * pixels; p < (i + 1) * pixels; p++) {
+      const value = (data[p] ?? 0) / divisor
+      if (Number.isFinite(value)) {
+        valid[p] = 1
+        if (divisor !== 1) data[p] = value
+      } else data[p] = Number.NaN
     }
-    start += pixels
   }
 }
 
@@ -382,8 +457,10 @@ export function reduceSelectedSpectra(
   const raw = kernels({ ...plan, access: 'selected-intervals' })
   const values = new Float64Array(pixels * plan.outputs.length)
   const mask = new Uint8Array(values.length)
-  reduceRun(raw, missing, values, pixels, samples, pixels, bands, 0, 0, 1)
-  finish(plan, values, mask, pixels)
+  const count = errorPlanes(plan)
+  const errors = count ? new Float64Array(count * pixels) : undefined
+  reduceRun(raw, missing, values, errors, pixels, samples, pixels, bands, 0, 0, 1)
+  finish(plan, values, mask, pixels, errors)
   throwIfAborted(signal)
   return { values, mask }
 }
@@ -412,6 +489,7 @@ async function readPlanes(
   storagePlan: ReturnType<typeof storage>,
   kernels: readonly Kernel[],
   data: Float64Array,
+  errors: Float64Array | undefined,
   samples?: Samples,
   evidence?: EvidenceContext,
 ) {
@@ -440,7 +518,7 @@ async function readPlanes(
       let dst = start
       for (const kernel of kernels) {
         if (positionOf(kernel.offsets, i) >= 0) {
-          accumulateScalarStrip(tile, missing, data, dst)
+          accumulateScalarStrip(tile, missing, data, dst, errors)
         }
         dst += pixels
       }
@@ -459,15 +537,6 @@ async function readPlanes(
       for await (const tile of readScalarStrips(dataset, request, evidence)) accept(tile, i)
     }
   }
-  if (!samples) {
-    let start = 0
-    for (const kernel of kernels) {
-      if (kernel.divisor > 1) {
-        for (let p = start; p < start + pixels; p++) data[p] = (data[p] ?? 0) / kernel.divisor
-      }
-      start += pixels
-    }
-  }
 }
 
 async function measure(
@@ -476,6 +545,7 @@ async function measure(
   storagePlan: ReturnType<typeof storage>,
   raw: readonly Kernel[],
   data: Float64Array,
+  errors: Float64Array | undefined,
   bins?: Uint32Array,
   samples?: Samples,
   evidence?: EvidenceContext,
@@ -492,7 +562,7 @@ async function measure(
       throwIfAborted(region.signal)
       for (let x = region.x; x < region.x + region.width; x++, pixel++) {
         source.readCounts(x, y, first, bins)
-        reduceRun(raw, missing, data, pixels, bins, 1, bins.length, first, pixel, 1)
+        reduceRun(raw, missing, data, errors, pixels, bins, 1, bins.length, first, pixel, 1)
         if (samples)
           for (let i = 0; i < selectedIndices.length; i++)
             samples[dest++] = bins[(selectedIndices[i] ?? 0) - first] ?? 0
@@ -507,6 +577,7 @@ async function measure(
         raw,
         missing,
         data,
+        errors,
         pixels,
         run.data,
         run.count,
@@ -527,9 +598,9 @@ async function measure(
     return
   }
   if (native && samples) await readIntervals(native, plan, region, samples, evidence)
-  else await readPlanes(dataset, region, storagePlan, raw, data, samples, evidence)
+  else await readPlanes(dataset, region, storagePlan, raw, data, errors, samples, evidence)
   if (samples)
-    reduceRun(raw, missing, data, pixels, samples, pixels, selectedIndices.length, 0, 0, 1)
+    reduceRun(raw, missing, data, errors, pixels, samples, pixels, selectedIndices.length, 0, 0, 1)
 }
 
 /** Pure planning. The dataset stays bound to this execution and is never serialized. */
@@ -594,6 +665,7 @@ export function prepareResolvedSpectralWindows(
             }
             try {
               const data = new Float64Array(pixels * outputs.length)
+              const errors = s.errorCount ? new Float64Array(pixels * s.errorCount) : undefined
               const valid = new Uint8Array(data.length)
               const samples = s.sampleBytes
                 ? nativeView(new Uint8Array(pixels * s.sampleBytes), s.sampleType)
@@ -602,10 +674,10 @@ export function prepareResolvedSpectralWindows(
                 throw invalidInput('Expected real spectral samples')
               const block = { ...region, x, y, width, height, ...(signal ? { signal } : {}) }
               await withSpectralSession(s.native ?? s.planar, () =>
-                measure(source, block, s, raw, data, bins, samples, evidence),
+                measure(source, block, s, raw, data, errors, bins, samples, evidence),
               )
               throwIfAborted(signal)
-              finish(plan, data, valid, pixels)
+              finish(plan, data, valid, pixels, errors)
               held = true
               yield {
                 x,

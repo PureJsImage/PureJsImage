@@ -96,6 +96,36 @@ async function collect(prepared: PreparedSpectralWindows) {
 }
 
 describe('named spectral windows', () => {
+  it('keeps the background fraction through division and bounds cancellation in either sum', async () => {
+    const { source, set } = makeMap('x')
+    const map = await open(source)
+    // 3 - 5/3 and 6 - 14/3 both give 4/3. The next pixel has two exact zeros.
+    for (const [x, samples] of [
+      [3, 1, 2, 2, 6, 5, 5, 4],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0.25, 2 ** 70, 1, -(2 ** 70)],
+      [1, 0, 0, 0, 2 ** 30, 2 ** 30, 2 ** 30, 2 ** 30 - 128],
+    ].entries()) {
+      for (const [i, v] of samples.entries()) set(x, 0, i, v)
+    }
+    const spec = {
+      ...request,
+      windows: [
+        { name: 'peakA', from: 31.5, to: 31.5, reduction: 'sum' },
+        { name: 'baseA', from: 26.5, to: 30, reduction: 'mean' },
+        { name: 'peakB', from: 21, to: 21, reduction: 'sum' },
+        { name: 'baseB', from: 9, to: 20, reduction: 'mean' },
+      ],
+    } as const
+    for (const dataset of [map, fallback(map)]) {
+      const got = await collect(prepareSpectralWindows(dataset, spec))
+      expect(got[0]?.slice(4)).toEqual([4 / 3, 4 / 3, 1])
+      expect(got[1]?.slice(4)).toEqual([0, 0, Number.NaN])
+      expect(got[2]?.slice(4)).toEqual([1, 0, Number.NaN])
+      expect(got[3]?.slice(4)).toEqual([1, 128 / 3, 3 / 128])
+    }
+  })
+
   it.each(['x', 'y'] as const)(
     'plans once, then reuses overlapping samples on a descending %s-fast map',
     async (fast) => {
@@ -325,7 +355,13 @@ describe('named spectral windows', () => {
       const prepared = prepareSpectralWindows(dataset, spec)
       expect(prepared.plan.maximumWorkingBytes).toBeLessThanOrEqual(300)
       expect(prepared.plan.maximumReadBytes).toBeLessThanOrEqual(8)
-      expect(prepared.plan.tileWidth).toBe(2)
+      expect(prepared.plan.tileWidth).toBe(1)
+      const wider = prepareSpectralWindows(dataset, {
+        ...spec,
+        limits: { maxReadBytes: 8, maxWorkingBytes: 364 },
+      })
+      expect(wider.plan.tileWidth).toBe(2)
+      expect(await collect(wider)).toEqual(expected)
       expect(prepared.plan.tileHeight).toBe(1)
       reads.length = 0
       expect(await collect(prepared)).toEqual(expected)
