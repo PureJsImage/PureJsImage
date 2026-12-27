@@ -1,0 +1,25 @@
+src/changes/cellmoves.ts
+  s_d4ca00bc3d30aa::t_380f3a8f67eed9 26-31,71,141-143
+src/changes/standing.ts
+  s_d4ca00bc3d30aa::t_b7114b03440871 57-58,72,91,103,115-116,120,151-157,159
+src/changes/trade.ts
+  s_d4ca00bc3d30aa::t_7539d46e7acfef 13-14,19-20,34-35,38,45-50,52,71,110-113
+src/changes/wording.ts
+  s_d4ca00bc3d30aa::t_2d04c2c67943c2 80-81,176-177,192,198,269,291,317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e7b132f685ea029227b72bf46cb25796f171dfd",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
