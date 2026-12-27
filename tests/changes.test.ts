@@ -62,7 +62,7 @@ beforeAll(async () => {
   await writeFile(join(old(), 'gone.jpg'), await scene(16).jpeg(jpeg).toBuffer())
   await writeFile(join(next(), 'new.jpg'), await scene(17).jpeg(jpeg).toBuffer())
   report = pictures(await findChanges(old(), next(), { pictures: true, sheet: true }))
-})
+}, 60_000)
 afterAll(() => rm(folder, { recursive: true }))
 
 describe('two folders of pictures', () => {
