@@ -5,9 +5,9 @@ import { checkKeys } from '../input-keys.ts'
 import { maximumFiles } from '../inspect/selected.ts'
 import { termsOf } from './find.ts'
 import { type Host, openFile, readAll } from './host.ts'
-import { Groups, pagesFor, rankNames, summary } from './name-groups.ts'
+import { Groups, joinedWords, pagesFor, rankNames, summary } from './name-groups.ts'
 import { Paper } from './paper.ts'
-import type { TablesAnswer, TablesOptions } from './table-types.ts'
+import type { TablesOptions } from './table-types.ts'
 import { noPdf, tablesOf, usualCells } from './tables.ts'
 
 export interface TableNameOptions
@@ -33,17 +33,13 @@ function spread(count: number, limit: number) {
   )
 }
 
-async function read(
-  source: Source,
-  options: TableNameOptions,
-  include: ReturnType<typeof pagesFor> | undefined,
-  isSample: boolean,
-) {
+async function read(source: Source, options: TableNameOptions, groups: Groups, isSample: boolean) {
   const file = await openFile(source.open(), options)
   if (!file.pdf) throw invalidInput(noPdf)
   const paper = await Paper.open(await readAll(file, options), options)
   try {
-    return await tablesOf(
+    const include = options.names?.length ? pagesFor(groups.searches) : undefined
+    const answer = await tablesOf(
       paper,
       { page: undefined, asked: undefined, maxCells: options.maxCells ?? usualCells },
       options.signal,
@@ -51,6 +47,14 @@ async function read(
       include,
       isSample ? spread(paper.count, 20).map((i) => i + 1) : undefined,
     )
+    const tables = []
+    for (const table of answer.tables) {
+      const words = include ? (await paper.text(table.page)).words : []
+      const joins = joinedWords(words, table, groups.searches)
+      tables.push({ ...table, joins })
+      paper.forget(table.page)
+    }
+    return { ...answer, tables }
   } finally {
     paper.close()
   }
@@ -101,9 +105,11 @@ function draftOf(results: Result[]): Job | undefined {
         .replace(/^[ _-]+/u, '')
         .trimEnd() || 'value'
     const asks: Ask[] = []
-    for (const group of groups)
+    for (const group of groups) {
+      if (group.nameOnly) continue
       for (const { row, heading } of [group, ...(group.alternatives ?? [])])
         asks.push({ ...(row ? { row } : {}), ...(heading ? { heading } : {}) })
+    }
     for (let i = 0; i < asks.length; i += 20) {
       const part = i ? ` part ${i / 20 + 1}` : ''
       let name = ''
@@ -140,7 +146,6 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
   const names = checked(options)
   if (!files.length || files.length > maximumFiles) throw invalidInput('Give 1 to 8192 PDF files.')
   const groups = new Groups(names)
-  const include = names.length ? pagesFor(groups.searches) : undefined
   const results: Result[] = groups.searches.map(({ phrase }) => ({
     phrase,
     files: 0,
@@ -161,9 +166,9 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
     const source = files[i]
     if (!source) continue
     throwIfAborted(options.signal)
-    let answer: TablesAnswer
+    let answer: Awaited<ReturnType<typeof read>>
     try {
-      answer = await read(source, options, include, isSample)
+      answer = await read(source, options, groups, isSample)
     } catch (error) {
       throwIfAborted(options.signal)
       failed.push({
@@ -182,12 +187,12 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
       firstNote ??= { file: source.name, note: answer.notes[0]?.slice(0, 140) ?? '' }
     }
     const id = i + 1
-    for (const { page, rows } of answer.tables)
+    for (const { page, rows, joins } of answer.tables)
       for (const { values } of rows)
         for (const cell of values) {
-          if (cell.isName) continue
-          groups.add(id, source.name, page, cell, 'row')
-          groups.add(id, source.name, page, cell, 'heading')
+          if (!cell.isName) groups.add(id, source.name, page, cell, 'row', joins)
+          if (!cell.isName || cell.number !== undefined)
+            groups.add(id, source.name, page, cell, 'heading', joins)
         }
     for (const [j, result] of results.entries()) {
       if (groups.matched[j] === id) result.files++
