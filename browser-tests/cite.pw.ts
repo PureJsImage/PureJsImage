@@ -237,21 +237,30 @@ test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) 
   const pdf = powerReport()
   const node = await tablesInNode(pdf)
   expect(node.tables[0]?.rows).toHaveLength(4)
-  const browser = await page.evaluate(
+  const [all, filtered, names] = await page.evaluate(
     async (bytes) => {
       const file = new File([Uint8Array.from(bytes)], 'power.pdf')
       return [
         await citations.readTables(file),
         await citations.readTables(file, { row: 'Standby power', heading: 'Limit' }),
-      ]
+        await citations.findTableNames([file], { names: ['limit'] }),
+      ] as const
     },
     [...pdf],
   )
-  expect(browser[0]).toEqual(JSON.parse(JSON.stringify(node)))
-  const limits = browser[1]?.tables[0]?.rows.flatMap(({ values }) => values)
+  expect(all).toEqual(JSON.parse(JSON.stringify(node)))
+  const limits = filtered.tables[0]?.rows.flatMap(({ values }) => values)
   expect(limits?.map(({ number, unit, sure }) => [number, unit, sure])).toEqual([
     [500, 'mW', true],
     [500, 'mW', true],
     [500, 'mW', true],
   ])
+  expect(names.results[0]?.groups[0]).toMatchObject({
+    files: 1,
+    by: 'heading',
+    heading: 'Limit (mW)',
+    example: { file: 'power.pdf', page: 1 },
+  })
+  expect(names.pagesPerFile).toBe(20)
+  expect(names.draft?.values.limit?.ask).toHaveLength(1)
 })

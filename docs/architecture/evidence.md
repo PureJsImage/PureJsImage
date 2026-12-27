@@ -417,8 +417,7 @@ The goal was at most 1 wrong of 100. The five tasks reach it, and real filings d
 - A limit in a sentence gives `look`, and a note says when the value is outside. A limit in a footnote gives `no`. 13 values over a
   limit in the nine tasks have such limits, so `within` is empty for them.
 - Rows of a table that goes on without its headings are counted, and not read.
-- Most answers about real filings are `no`. Their tables use names that a job does not know. A helper that proposes names from some of
-  the files would save the most work.
+- Most answers about real filings are `no`. With [`tables --names`](../evidence.md#find-the-names-first), a job for 200 filings went from 4 to 7 `yes`. All three new values matched the page.
 
 ### 2.6 Words of scanned pages
 
