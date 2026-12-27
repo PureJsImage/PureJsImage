@@ -1,0 +1,77 @@
+src/analysis/canonical-json.ts
+  s_d4ca00bc3d30aa::t_9d7f003d27f90a 2,77-78
+src/analysis/raster-contracts.ts
+  s_d4ca00bc3d30aa::t_b290f3fc15e7bd 2,73-74
+src/analysis/result.ts
+  s_d4ca00bc3d30aa::t_c737e30a22a55e 2,212-213
+src/analysis/tile-runtime.ts
+  s_d4ca00bc3d30aa::t_0db90de0d37446 2,162-163,245
+src/blocks/blur/kernel.ts
+  s_d4ca00bc3d30aa::t_241f1f16e73e7f 4,235
+src/blocks/compare/kernel.ts
+  s_d4ca00bc3d30aa::t_9101621b956e8d 26,120
+src/blocks/match/kernel.ts
+  s_d4ca00bc3d30aa::t_88bea3f2191f9a 9-16,200
+src/blocks/matchColor/kernel.ts
+  s_d4ca00bc3d30aa::t_7e3e04b7a90187 19,109
+src/blocks/overlay/kernel.ts
+  s_d4ca00bc3d30aa::t_e466c53e5b333a 22,80
+src/blocks/results/canvas.ts
+  s_d4ca00bc3d30aa::t_ecf0a9cdf8ee60 3-4,89,96
+src/blocks/sharpen/kernel.ts
+  s_d4ca00bc3d30aa::t_2b5defcff28893 3,6,20
+src/blocks/step.ts
+  s_d4ca00bc3d30aa::t_c88648e8c33b76 303-309
+src/convert.ts
+  s_d4ca00bc3d30aa::t_eef645cac1dbf2 6,101,106
+src/convert/convert.ts
+  s_d4ca00bc3d30aa::t_83e7a6c9444f63 28-35,224-225
+src/convert/data.ts
+  s_d4ca00bc3d30aa::t_2adbfee0e14ee1 48,527,530
+src/convert/recipe.ts
+  s_d4ca00bc3d30aa::t_f6a892d5e41d25 13-14,405-411
+src/evidence.ts
+  s_d4ca00bc3d30aa::t_e36fb0f6d66205 2,392-393
+src/json-value.ts
+  s_d4ca00bc3d30aa::t_7bd70b79a068da 2,59-60
+src/limits.ts
+  s_d4ca00bc3d30aa::t_7006f2a9fe0f48 32
+src/pipeline.ts
+  s_d4ca00bc3d30aa::t_070a9705344f1f 8,588
+src/pixel.ts
+  s_d4ca00bc3d30aa::t_37515a7a3ecc12 155-174
+src/precision-plan.ts
+  s_d4ca00bc3d30aa::t_92dd6ba78149c9 17,23,231
+src/resize.ts
+  s_d4ca00bc3d30aa::t_9c6c8b545d8bdf 12-19,92,808
+src/rotate.ts
+  s_d4ca00bc3d30aa::t_2abc1c34f4c85e 3,11,23
+src/scientific/dataset-adapters.ts
+  s_d4ca00bc3d30aa::t_265db85006a74b 3,58,60,218
+src/scientific/dataset.ts
+  s_d4ca00bc3d30aa::t_e209c0f4e46045 435,485,490,559-562
+src/sheet/draw.ts
+  s_d4ca00bc3d30aa::t_8c9440f960a24c 113
+src/sources/http-range.ts
+  s_d4ca00bc3d30aa::t_2a21d64d5614ce 5,548-560,606,618-620
+src/writers/tiles.ts
+  s_d4ca00bc3d30aa::t_fedc1ccd34f03a 1
+src/xmp-xml.ts
+  s_d4ca00bc3d30aa::t_0e83327f638294 2,55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9fd5fc401002f376e1bee9713fb654968964bff7",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
