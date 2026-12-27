@@ -1,7 +1,9 @@
 import { arrays, is64Bit } from '../engine/tile.ts'
 import type { SampleType, Tile } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
 import type { ScientificConversion, ScientificValidRange } from '../scientific/dataset.ts'
 import { type SampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
+import { unpackInteger } from './shared/packed.ts'
 import { short } from './shared/words.ts'
 import type { Component } from './step.ts'
 
@@ -75,6 +77,7 @@ function describe(
   data: Float64Array,
   components: readonly Component[],
   missing: readonly SampleNoData[],
+  precision: { rounded: boolean },
 ): Tile {
   const { length } = numbers
   const step = components.length
@@ -82,6 +85,30 @@ function describe(
     const { scale = 1, offset = 0 } = conversion ?? {}
     const rule = missing[channel]
     if (!rule) continue
+    if (is64Bit(numbers)) {
+      const unpack = unpackInteger(scale, offset, precision)
+      for (let i = channel; i < length; i += step) {
+        const sample = numbers[i] ?? 0n
+        if (!usableSample(sample, rule)) {
+          data[i] = NaN
+          continue
+        }
+        const value = unpack(sample)
+        const n = Number(value)
+        if (!Number.isFinite(n))
+          throw invalidInput(
+            'The unpacked value exceeds float64. Set stored to true to read the integers.',
+          )
+        if (
+          typeof value === 'bigint' &&
+          !Number.isSafeInteger(n) &&
+          (BigInt(n) !== value || String(n) !== String(value))
+        )
+          precision.rounded = true
+        data[i] = n
+      }
+      continue
+    }
     for (let i = channel; i < length; i += step) {
       const number = numbers[i] ?? 0
       data[i] = usableSample(number, rule) ? Number(number) * scale + offset : Number.NaN
@@ -120,7 +147,12 @@ export function valuesOf(
   /** `every` has the rules of all planes, which get the same type. */
   { ranged, every }: { readonly ranged: boolean; readonly every: readonly ScientificConversion[] },
 ) {
+  const precision = { rounded: false }
   return {
+    precisionNote: () =>
+      precision.rounded
+        ? 'Unpacking calculates in float64. Some values lost digits. Set stored to true for the original integers.'
+        : undefined,
     type: 'float64',
     components: components.map(({ conversion, unit = conversion?.unit, ...item }) => ({
       ...item,
@@ -137,7 +169,7 @@ export function valuesOf(
     },
     cover: undefined,
     convert: (tile: Tile) =>
-      describe(tile, new Float64Array(tile.data.length), components, missing),
+      describe(tile, new Float64Array(tile.data.length), components, missing, precision),
   } as const
 }
 
