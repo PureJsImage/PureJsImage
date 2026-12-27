@@ -1,0 +1,19 @@
+tests/collect.test.ts
+  s_7834efc42279ef::t_c76b84892fb1e7 532,595,630
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d296d541d1917e382e18adacfb1053dca60341ed",
+  "prompts": {},
+  "sessions": {
+    "s_7834efc42279ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b683-c157-7072-ba0b-89da37824b16",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
