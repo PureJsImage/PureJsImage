@@ -20,6 +20,8 @@ export interface Match {
   readonly mark?: string
   /** A sign that stands before the number with a gap. It can also mean an empty cell. */
   readonly apart?: string
+  /** An empty check box stands before it, so it is not chosen. */
+  readonly notChosen?: true
 }
 
 export interface Found {
@@ -359,6 +361,7 @@ export class Search {
       likeness: raw.includes(this.#given.normalize('NFC')) ? 'same' : 'form',
       ...(raised === undefined ? {} : { raised }),
       ...(apart === undefined ? {} : { apart }),
+      ...(isNotChosen(words, index) ? { notChosen: true } : {}),
     }
   }
 
@@ -380,6 +383,19 @@ export class Search {
     if (/^(?:19|20)\d\d$/u.test(this.#query)) return false
     return /^\p{Sc}/u.test(before) || alone(words, from, to)
   }
+}
+
+/** Whether the words belong to an empty check box. They can stand later in its label. */
+function isNotChosen(words: readonly Placed[], index: number) {
+  for (let at = index; at > index - 12; at--) {
+    const [own, before] = [words[at], words[at - 1]]
+    if (!own || /^[☑☒]/u.test(own.text)) return false
+    if (/^[☐□]/u.test(own.text)) return true
+    if (before?.line !== own.line) return false
+    // A box can stand farther away than a word.
+    if (!/^[☐□]$/u.test(before.text) && gapOf(before, own) > 1) return false
+  }
+  return false
 }
 
 /** A sign that stands nearer to the number behind it than to the word before it. */

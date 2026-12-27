@@ -3,6 +3,7 @@ import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { escaped } from '../escaped.ts'
 import { maximumDepth, maximumFiles } from '../inspect/collection.ts'
 import { quoted } from '../inspect/pdf-hint.ts'
+import { emptyPlaces } from '../pdf-pages/paint-order.ts'
 import {
   type Batch,
   readMany,
@@ -73,24 +74,32 @@ export async function textOptions<File>(
 }
 
 const safe = (s: string) => s.replace(/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu, '�')
+/** A page can print the characters of our marks. A backslash before them tells that. */
+const ownMark = /^\\*(?:~~|\[(?:hidden|\?|no|)$|\[x\])/u
 function plain({ file, page, lines, doubts }: TextPage, title: boolean) {
   let i = 0
+  const marked = (value: string, line: number, word: number) => {
+    const mark = doubts[i]
+    if (mark?.line !== line || mark.word !== word) return value
+    i++
+    return mark.kind === 'crossed'
+      ? `~~${value}~~`
+      : mark.kind === 'hidden'
+        ? `[hidden ${value}]`
+        : `[? ${value}]`
+  }
   const text = lines
-    .map((line, l) =>
-      line
-        .map(([word], w) => {
-          const mark = doubts[i]
-          const value = safe(word)
-          if (mark?.line !== l || mark.word !== w) return value
-          i++
-          return mark.kind === 'crossed'
-            ? `~~${value}~~`
-            : mark.kind === 'hidden'
-              ? `[hidden ${value}]`
-              : `[? ${value}]`
-        })
-        .join(' '),
-    )
+    .map((line, l) => {
+      const words = line.map(([word], w) => {
+        const isOurs = ownMark.test(word) || (!w && /^\\*===$/u.test(word))
+        const read = safe(word)
+          .replace(/[☐☑☒]/gu, (sign) => ` ${sign === '☐' ? '[ ]' : '[x]'} `)
+          .trim()
+        return marked(isOurs ? `\\${read}` : read, l, w)
+      })
+      for (const at of emptyPlaces.get(line)?.toReversed() ?? []) words.splice(at, 0, '[no text]')
+      return words.join(' ')
+    })
     .join('\n')
   return title ? `=== ${safe(file)} p. ${page}${text ? `\n${text}` : ''}` : text
 }

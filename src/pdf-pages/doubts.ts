@@ -3,7 +3,14 @@ import type { Colors, Word } from '../cite/paper.ts'
 import type { PdfPages } from './index.ts'
 import type { Gray } from './marks.ts'
 import { sure } from './page-reader.ts'
-import { checkPaint, clippedWords, firstGlyph, invisibleWords, paintOrder } from './paint-order.ts'
+import {
+  checkPaint,
+  clippedWords,
+  drawnPages,
+  firstGlyph,
+  invisibleWords,
+  paintOrder,
+} from './paint-order.ts'
 import type { TextOfPage } from './text.ts'
 import type { Look } from './unread.ts'
 
@@ -26,7 +33,7 @@ async function drawing(
   const { width, height, lines } = result
   if (width * height > 6e6 || lines.reduce((count, row) => count + row.length, 0) > 3000)
     throw Error()
-  const known = look?.drawn?.width === width ? look : undefined
+  const known = drawnPages.get(lines) ?? (look?.drawn?.width === width ? look : undefined)
   const drawn = known?.drawn ?? (await pdf.draw(page, { width }))
   const strikes = drawn.notes
     .filter((n) => n.kind.startsWith('StrikeOut drawn from corners') && n.count === 1)
