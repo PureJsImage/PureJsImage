@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_0d8c15757bb832 17-20,32-33
+docs/cite.md
+  s_d4ca00bc3d30aa::t_36f16fbcae27f1 12,15,56-57,62,65-84,88-89,97,99,127-128
+npm/AGENTS.md
+  s_d4ca00bc3d30aa::t_9c1879b63cff32 5,41,45
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_69636a7a8dad13 69,77,83
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_512f73653fa970 70-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1033185e5b4d6637be144a66934bb7b23b3955ba",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
