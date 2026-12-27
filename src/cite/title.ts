@@ -59,7 +59,7 @@ export function titleOf(
   // Captions of two tables can stand at the same distance. Their page has one habit.
   let habit = 0
   for (const cell of captions) {
-    if (!overlaps(cell, zone) || isFigure(cell.text)) continue
+    if (!overlaps(cell, zone) || isFigure(cell.text) || !isCaption(cell.text)) continue
     habit += Number(beside(cell, false)) - Number(beside(cell, true))
   }
   const heads: { cell: Cell; cost: number }[] = []
@@ -67,11 +67,14 @@ export function titleOf(
     if (!overlaps(cell, zone)) continue
     const above = bottomOf(cell) <= first.y + 0.5 * letters
     if (!above && cell.y < bottomOf(last) - 0.5 * letters) continue
+    // A title without a number was found by the headings below it.
+    const isPlain = !isCaption(cell.text)
+    if (isPlain && !above) continue
     const gap = (above ? first.y - bottomOf(cell) : cell.y - bottomOf(last)) / letters
     if (gap >= 5 || (isFigure(cell.text) && gap >= 2)) continue
     // The rows on its other side are the ones of another table.
-    const taken = beside(cell, above) && (above ? habit <= 0 : habit > 0)
-    const against = above ? habit < 0 : habit > 0
+    const taken = !isPlain && beside(cell, above) && (above ? habit <= 0 : habit > 0)
+    const against = !isPlain && (above ? habit < 0 : habit > 0)
     heads.push({
       cell,
       cost: gap + (taken ? 20 : 0) + (against ? 10 : 0) + (isFigure(cell.text) ? 5 : 0),
