@@ -23,7 +23,7 @@ import {
 import { placed } from './direction.ts'
 import { type Asked, compared, isFit } from './fits.ts'
 import { type Host, openFile } from './host.ts'
-import { aloneIn, besideOf } from './name-search.ts'
+import { aloneIn, besideOf, earlierStart } from './name-search.ts'
 import { serious } from './named-page.ts'
 import { notesOfWords } from './notes.ts'
 import { Paper, unionOf, type Word } from './paper.ts'
@@ -34,7 +34,7 @@ import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
 import { type FoundTable, tablesIn } from './table-kinds.ts'
 import type { Model, Row, Value } from './table-model.ts'
-import { type GoesOn, goOn, withOpenTop } from './table-pages.ts'
+import { type GoesOn, goOn, type More, withOpenTop } from './table-pages.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
 import { CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
@@ -209,6 +209,14 @@ export async function tablesOf(
       continue
     }
     // A name can stand on an earlier page. Filter rows only after joining the tables.
+    if (asked && page !== undefined && page > 1) {
+      const start = await earlierStart(paper, page, asked, signal)
+      for (let i = start ?? page; i < page; i++) {
+        throwIfAborted(signal)
+        carried = (await readPage(paper, i, await running.on(i), carried)).carried
+        paper.forget(i)
+      }
+    }
     const lines = await running.on(number)
     for (const line of lines.texts) again.set(line.replace(/\d+/gu, '#'), line)
     const before = carried?.page === number - 1 ? carried : undefined
@@ -342,15 +350,17 @@ function closest(found: readonly Fitted[], asked: Asked) {
   }
 }
 
-async function readPage(
+export async function readPage(
   paper: Paper,
   page: number,
   running: Running,
   before: Carried | undefined,
-  asked: Asked | undefined,
-  most: number,
-  wanted: Wanted | undefined,
+  asked?: Asked,
+  /** Omit to follow the table without reading its values. */
+  most?: number,
+  wanted?: Wanted,
 ) {
+  let continuation: { more: More; scale: number } | undefined
   const grid = await paper.grid(page)
   const text = await paper.text(page)
   const words = placed(text.words, grid)
@@ -420,6 +430,8 @@ async function readPage(
             )
           : undefined
     }
+    if (more) continuation = { more, scale }
+    if (most === undefined) continue
     for (const [i, part] of parts.entries()) {
       const { kind, look, reader } = part
       const model = page > 1 && !i ? withOpenTop(part.model, look) : part.model
@@ -474,7 +486,7 @@ async function readPage(
     if (stopped) break
   }
   const dense = [...turns.values()].some(({ length }) => length > mostWords)
-  return { tables, cells, any, stopped, dense, carried, ends, goesOn }
+  return { tables, cells, any, stopped, dense, carried, ends, goesOn, continuation }
 }
 
 /** A table of a page with the page that it was read from. */

@@ -10,9 +10,17 @@ import { decimalMarkAt } from './decimal-mark.ts'
 import { clear, Near, scoresOf } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
 import type { Match } from './match.ts'
-import { mostRead } from './name-search.ts'
+import { mostRead, PageNames } from './name-search.ts'
 import { isBesideRow } from './name-ties.ts'
-import { type Named, NamedPage, type NamedPlace, type OnPage } from './named-page.ts'
+import {
+  Continuations,
+  continuedCells,
+  inContinuation,
+  type Named,
+  NamedPage,
+  type NamedPlace,
+  type OnPage,
+} from './named-page.ts'
 import { mayName } from './names.ts'
 import { saysNothing } from './names-notes.ts'
 import { hasNotes, notesOfDrawing, notesOfWords, notSeen } from './notes.ts'
@@ -21,7 +29,7 @@ import { indexFor, namesOnly } from './page-search.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { printed } from './printed.ts'
-import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
+import type { Citation, CiteAnswer, CitedRegion, CiteOptions } from './types.ts'
 import { gaps, listed, pagesOf } from './value.ts'
 
 const mostCitations = 8
@@ -79,8 +87,7 @@ export async function search(
   paper: Paper,
   asked: Asked,
   page: number | undefined,
-  /** Cells that are read again for the answer. */
-  most: number,
+  _most: number,
   signal: AbortSignal | undefined,
 ): Promise<Searched> {
   const searched =
@@ -93,6 +100,7 @@ export async function search(
   let reader: string | undefined
   const whole: { readonly number: number; readonly fit: number }[] = []
   const half: number[] = []
+  const names = new PageNames(asked)
   for (const number of searched) {
     throwIfAborted(signal)
     const text = await paper.text(number)
@@ -107,8 +115,7 @@ export async function search(
       reader = readBy
     } else if (!words.length && !blank) pagesWithoutWords.push(number)
     if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
-    const { fit: has } = indexFor(text)
-    const [row, heading] = [has(asked.row), has(asked.heading)]
+    const { row, heading } = names.add(number, text)
     if (words.length && row && heading) whole.push({ number, fit: Math.min(row, heading) })
     else if (words.length && ((asked.row.length && row) || (asked.heading.length && heading)))
       half.push(number)
@@ -134,11 +141,11 @@ export async function search(
     results.sort((a, b) => a.page - b.page)
     pages.set(number, one)
     places = closestOf(results.flatMap(({ found }) => found.both))
-    // Only the pages of a possible answer stay in memory.
     const shown = places.length ? places : results.flatMap(({ found }) => found.other)
-    const kept = new Set(shown.slice(0, most).map(({ page }) => page))
+    // Keep at most the first answer page and the page being read.
+    const kept = shown[0]?.page
     for (const page of pages.keys())
-      if (!kept.has(page)) {
+      if (page !== kept) {
         pages.delete(page)
         paper.forget(page)
       }
@@ -155,8 +162,50 @@ export async function search(
     for (const { number } of poor.slice(0, more)) await look(number)
     left += Math.max(0, poor.length - more)
   }
+  const { starts, targets, first, last } = await names.split(
+    paper,
+    page,
+    new Set(places.filter((one) => levelOf(one) === 6).map((one) => one.page)),
+    places.filter((one) => one.empty).map((one) => one.page),
+    signal,
+  )
+  const chain = new Continuations(paper)
+  let read = 0
+  for (let number = first; number <= last; number++) {
+    if (number === last && chain.carried?.page !== number - 1) break
+    throwIfAborted(signal)
+    const before = chain.carried
+    if (!starts.has(number) && before?.page !== number - 1) continue
+    if (read++ >= mostPages) {
+      left += [...targets].filter((target) => target >= number).length
+      break
+    }
+    const more = await chain.read(number)
+    if (more && targets.has(number)) {
+      const both = continuedCells(more, asked)
+      const old = results.find((one) => one.page === number)
+      if (both.length || old) {
+        const keep = (one: Named) => !inContinuation(more, one)
+        const found: OnPage = {
+          rows: [],
+          headings: [],
+          hasName: !!both.length,
+          more: false,
+          ...old?.found,
+          both: closestOf([...(old?.found.both.filter(keep) ?? []), ...both]),
+          other: old?.found.other.filter(keep) ?? [],
+        }
+        if (old) results.splice(results.indexOf(old), 1)
+        results.push({ page: number, found })
+      }
+    }
+    if (!pages.has(number)) paper.forget(number)
+  }
+  results.sort((a, b) => a.page - b.page)
+  places = closestOf(results.flatMap((one) => one.found.both))
   if (!places.length && !results.some(({ found }) => found.other.length))
-    for (const number of half.slice(0, mostHalf)) await look(number)
+    for (const number of half.slice(0, mostHalf))
+      if (!results.some((one) => one.page === number)) await look(number)
   return {
     places,
     pages,
@@ -365,7 +414,28 @@ export async function namedAt(
     )
     if (shared > (best?.shared ?? 0)) best = { place, shared }
   }
+  if (page > 1 && (!best || !both.length)) {
+    const result = await search(paper, asked, page, 1, undefined)
+    for (const cell of result.places) {
+      if (!cell.continued) continue
+      const place = await one.place(cell, asked)
+      if (place.context.parts.some((part) => part.role === 'place' && sharedBy(part, area) > 0))
+        return place
+    }
+  }
   return best?.place
+}
+
+export const sourcePage = (part: Area & { readonly page?: number }) => part.page
+
+function originsOf({ regions }: Citation) {
+  const names = { heading: 'heading', label: 'row name', context: 'group', title: 'title' }
+  return regions.flatMap((part) => {
+    const page = sourcePage(part)
+    return page && part.role !== 'place' && part.role !== 'row'
+      ? [`The ${names[part.role]} stands on page ${page}.`]
+      : []
+  })
 }
 
 /** The citation of a cell. Only a cell that is looked at `alone` has the warnings for its parts. */
@@ -378,7 +448,10 @@ export async function citationOf(
 ): Promise<Citation> {
   const { page } = place
   const grid = await paper.grid(page)
-  const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
+  const parts = place.context.parts
+    .filter((part) => sourcePage(part) === undefined)
+    .map((part) => ({ role: part.role, ...outward(part, grid) }))
+  const earlier = place.context.parts.filter((part) => sourcePage(part) !== undefined)
   const notes = [
     ...place.notes,
     ...(alone
@@ -396,10 +469,37 @@ export async function citationOf(
     { file, page, parts, ...names, turn: place.context.turn, notes },
     platform,
   )
+  const other = new Map<Area, CitedRegion & { page: number }>()
+  const allNotes = [...own]
+  for (const [number, parts] of Map.groupBy(earlier, sourcePage)) {
+    if (number === undefined) continue
+    const previous = await citePage(
+      paper,
+      {
+        file,
+        page: number,
+        parts,
+        ...names,
+        turn: place.context.turn,
+        notes: await notesOfWords(paper, number, parts),
+      },
+      platform,
+    )
+    for (const [i, part] of parts.entries()) {
+      const region = previous.regions[i]
+      if (region) other.set(part, { ...region, page: number })
+    }
+    allNotes.push(...previous.notes.filter((note) => !allNotes.includes(note)))
+  }
+  // Keep the order of the names. The outer name of a row can stand on the page before.
+  let at = 0
+  const regions = place.context.parts.flatMap(
+    (part) => other.get(part) ?? cited.regions[at++] ?? [],
+  )
   const { words } = await paper.text(page)
   const { match } = place
   const read =
-    !strikeNote(own) &&
+    !strikeNote(allNotes) &&
     match &&
     printed(
       match.text,
@@ -411,7 +511,8 @@ export async function citationOf(
   return {
     ...cited,
     ...(read && 'value' in read ? { value: read.value } : {}),
-    notes: read && 'why' in read ? [...own, read.why] : own,
+    regions,
+    notes: read && 'why' in read ? [...allNotes, read.why] : allNotes,
     madeBy,
   }
 }
@@ -430,8 +531,15 @@ async function showCell(
     const { picture, more } = job.last
     return { picture: { ...picture, bytes: picture.bytes.slice() }, more }
   }
-  const { picture, warnings } = await drawCited(paper, first, platform, options, options.signal)
-  const more = await notesOfDrawing(paper, page, first.regions, warnings)
+  const regions = first.regions.filter((part) => sourcePage(part) === undefined)
+  const { picture, warnings } = await drawCited(
+    paper,
+    { ...first, regions },
+    platform,
+    options,
+    options.signal,
+  )
+  const more = await notesOfDrawing(paper, page, regions, warnings)
   if (job && key && picture.bytes.length <= 1 << 20) job.last = { key, picture, more }
   return { picture, more }
 }
@@ -459,8 +567,8 @@ export async function citeNamed(
   const made: NamedPlace[] = []
   for (const cell of cells.slice(0, most)) {
     throwIfAborted(signal)
-    const place = await found.pages.get(cell.page)?.place(cell, asked)
-    if (place) made.push(place)
+    const one = found.pages.get(cell.page) ?? (await NamedPage.open(paper, cell.page))
+    made.push(await one.place(cell, asked))
   }
   const places = ranked(made, near)
   const citations: Citation[] = []
@@ -487,6 +595,7 @@ export async function citeNamed(
   const compared = near === undefined ? cells.length : mostCompared
   const strike = strikeNote(first.notes)
   const rest = [
+    ...(best.place.named.continued?.notes ?? []),
     ...(strike ? [strike] : []),
     ...(doubt ? [doubt] : []),
     ...open(found),
@@ -496,7 +605,7 @@ export async function citeNamed(
   ]
   return {
     found: rest.length ? 'unclear' : answer.found,
-    reason: [answer.reason, ...rest].join(' '),
+    reason: [answer.reason, ...new Set(citations.flatMap(originsOf)), ...rest].join(' '),
     picture,
     overviewTokens: pageTokens(await paper.grid(best.place.page), options),
     citations: [withNotes(first, more), ...others],

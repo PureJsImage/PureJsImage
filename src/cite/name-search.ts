@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../abort.ts'
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, isValue, nameIn, sameLine, withoutColon } from './cells.ts'
 import { crossings } from './crossings.ts'
@@ -17,6 +18,9 @@ import {
 import { highCell } from './high-cells.ts'
 import { isBesideHeading, joined, keyOf, namesOf, nearest } from './name-ties.ts'
 import { fitOf, mayName } from './names.ts'
+import { indexFor } from './page-search.ts'
+import type { PageText, Paper } from './paper.ts'
+import { isContinued } from './running.ts'
 import { noOthers } from './support.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
 import { isCaption } from './title.ts'
@@ -356,4 +360,98 @@ export class Tables {
       more,
     }
   }
+}
+
+/** What the first pass over the words tells us about a possible page break. */
+export class PageNames {
+  readonly #asked: Asked
+  readonly #fits = new Map<number, { row: number; heading: number; inner: number; outer: number }>()
+  readonly #continued = new Set<number>()
+
+  constructor(asked: Asked) {
+    this.#asked = asked
+  }
+
+  add(number: number, text: PageText) {
+    const { fit: has } = indexFor(text)
+    const { row, heading } = this.#asked
+    const name = has(row)
+    const fit = {
+      row: name,
+      heading: has(heading),
+      inner: row.length > 1 ? has(row.slice(-1)) : name,
+      outer: row.length > 1 ? has(row.slice(0, -1)) : name,
+    }
+    if (text.words.length) {
+      this.#fits.set(number, fit)
+      if (text.words.slice(0, 12).some((word) => isContinued(word.text)))
+        this.#continued.add(number)
+    }
+    return fit
+  }
+
+  /** Where to start reading and which pages can have an answer under those headings. */
+  async split(
+    paper: Paper,
+    page: number | undefined,
+    full: ReadonlySet<number>,
+    empty: readonly number[],
+    signal: AbortSignal | undefined,
+  ) {
+    const asked = this.#asked
+    const targets = new Set<number>()
+    const starts = new Set<number>()
+    const least = full.size ? 2 : 1
+    for (const [number, { row, heading, inner, outer }] of this.#fits) {
+      // A page with only a short form cannot tie an exact match.
+      if (asked.heading.length ? heading >= least : outer >= least) starts.add(number)
+      if (
+        !asked.row.length ||
+        (inner >= least && (!full.has(number) || this.#continued.has(number)))
+      )
+        targets.add(number)
+      // A row can go over the break, with the remaining values below it.
+      if (
+        page === undefined &&
+        row >= least &&
+        asked.row.length &&
+        number < paper.count &&
+        (!full.has(number) || this.#continued.has(number + 1) || empty.includes(number))
+      )
+        targets.add(number + 1)
+    }
+    if (page !== undefined && page > 1 && (!full.size || targets.has(page))) {
+      targets.add(page)
+      starts.clear()
+      const from = await earlierStart(paper, page, asked, signal)
+      if (from !== undefined) starts.add(from)
+    }
+    let first = Infinity
+    let last = 0
+    for (const start of starts) first = Math.min(first, start)
+    for (const target of targets) last = Math.max(last, target)
+    return { starts, targets, first, last }
+  }
+}
+
+/** A question about one page can need the headings or the group of a page before it. */
+export async function earlierStart(
+  paper: Paper,
+  page: number,
+  { row, heading }: Asked,
+  signal: AbortSignal | undefined,
+) {
+  let start: number | undefined
+  for (let previous = page - 1; previous > 0; previous--) {
+    throwIfAborted(signal)
+    const text = await paper.text(previous)
+    paper.forget(previous)
+    if (!text.words.length) break
+    const { fit: has } = indexFor(text)
+    if (!heading.length || has(heading)) {
+      start = previous
+      if (row.length <= 1 || has(row.slice(0, -1))) break
+    }
+  }
+  return start
 }
