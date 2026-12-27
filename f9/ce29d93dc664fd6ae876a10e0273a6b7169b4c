@@ -1,0 +1,69 @@
+src/cite/printed.ts
+  s_29478b9e1fdf01::t_77eccdffe201da 136-138
+  s_29478b9e1fdf01::t_b044f8576c258e 89-92,147-152
+  s_29478b9e1fdf01::t_5ce72d40466527 158
+  s_29478b9e1fdf01::t_c283bd2afb7778 1,6,10-11,95-103,106-119,121,124-125,129,134-135,142-143,145,153-154,175,179-181
+  s_29478b9e1fdf01::t_d6c580054d33e8 93-94,104-105,120
+  s_29478b9e1fdf01::t_50c0327decb2c6 139-141,146
+src/cite/units.ts
+  s_29478b9e1fdf01::t_1f4b385b4e85ab 98-101
+  s_29478b9e1fdf01::t_47642447e40710 45-47,71,105-110
+  s_29478b9e1fdf01::t_34362d21c80b44 76-79
+  s_29478b9e1fdf01::t_bf62c4e2b12105 80-88
+  s_29478b9e1fdf01::t_c283bd2afb7778 1-3,60-64,70,72-73,94,96,111-112,115-117,120
+  s_29478b9e1fdf01::t_a7d34b5be05533 4-44,49-59,65-69,74-75,89-93,95,97,102,113-114,118-119,121-122
+  s_29478b9e1fdf01::t_5ce72d40466527 48
+  s_29478b9e1fdf01::t_529bd3799b0b22 103-104
+src/cite/ask.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 433
+src/collect/units.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 1
+src/cite/number-context.ts
+  s_29478b9e1fdf01::t_77eccdffe201da 20
+  s_29478b9e1fdf01::t_d6c580054d33e8 65-68
+  s_29478b9e1fdf01::t_a7d34b5be05533 1-2,10-11,13-17,27,69,76,78
+  s_29478b9e1fdf01::t_c283bd2afb7778 3-5,8,28-43,52,58-64,72-74
+  s_29478b9e1fdf01::t_47642447e40710 7,12,26,44-51,53-57,71,75,77
+  s_29478b9e1fdf01::t_83d7c8cf81ad13 6,9,18-19,21-25,70
+tests/collect-limits.test.ts
+  s_29478b9e1fdf01::t_77eccdffe201da 1-45,47-117
+  s_29478b9e1fdf01::t_b044f8576c258e 46
+src/cite/context.ts
+  s_29478b9e1fdf01::t_47642447e40710 183-184,216-224
+  s_29478b9e1fdf01::t_c283bd2afb7778 45,225
+  s_29478b9e1fdf01::t_ef679117be8402 4,8,153,158,181-182
+src/collect/file.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 12,68-74,89,96,114,173-180
+  s_29478b9e1fdf01::t_d6c580054d33e8 153
+  s_29478b9e1fdf01::t_08c766f6189788 10
+src/cite/open.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 16,97,138,215,223
+src/cite/table-values.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 10,201,216,220
+  s_29478b9e1fdf01::t_b044f8576c258e 18
+src/cite/table.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 32,110
+src/cite/value.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 251
+src/cite/each-value.ts
+  s_29478b9e1fdf01::t_c283bd2afb7778 14,80
+  s_29478b9e1fdf01::t_5ce72d40466527 59
+CHANGELOG.md
+  s_29478b9e1fdf01::t_4e3f2311999bf4 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9ce29d93dc664fd6ae876a10e0273a6b7169b4c",
+  "prompts": {},
+  "sessions": {
+    "s_29478b9e1fdf01": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b744-6f40-7c71-bb83-804cd89d7f37",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
