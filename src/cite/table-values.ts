@@ -21,6 +21,7 @@ import type { Look } from './table.ts'
 import type { Names, Value } from './table-model.ts'
 import type { TableValue } from './table-types.ts'
 import { type Turn, turnedBack } from './turn.ts'
+import { visibilityNote } from './visibility.ts'
 
 export const unknownLetters =
   'The file does not say what some letters here are. They are \ufffd in the words.'
@@ -76,6 +77,7 @@ export class CellReader {
   /** The words by their height on the upright page. */
   readonly #bands = new Map<number, number[]>()
   readonly #known = new Map<string, Written>()
+  readonly #names = new Map<string, string | undefined>()
 
   constructor(side: Side) {
     this.#side = side
@@ -125,6 +127,23 @@ export class CellReader {
     return { ...found, words: found.words.flatMap((i) => near[i] ?? []) }
   }
 
+  /** A line through some words, or something that hides a part of them. */
+  #hides(region: Area) {
+    const { text, turn, colors, rules } = this.#side
+    const inside = wordsIn(text.words, region)
+    return crossing(colors, inside, turn, rules) ?? visibilityNote(colors, inside, text.words)
+  }
+
+  /** The same for a name. It can stand over or beside many values. */
+  nameNotes(role: 'row name' | 'heading' | 'title', cells: Names): readonly string[] {
+    return cells.flatMap((cell) => {
+      const key = `${cell.x} ${cell.y} ${cell.text}`
+      if (!this.#names.has(key)) this.#names.set(key, this.#hides(this.regionOf(cell)))
+      const note = this.#names.get(key)
+      return note ? [`Check the ${role}. ${note}`] : []
+    })
+  }
+
   /** `mark` is the decimal mark of the table. */
   read(
     value: Value,
@@ -137,6 +156,8 @@ export class CellReader {
       ...noteOf(table),
       ...(shared ? [forGroup] : []),
       ...(between ? [forBoth] : []),
+      ...this.nameNotes('row name', table.label),
+      ...this.nameNotes('heading', table.headings),
       ...written.doubts,
     ]
     return {
@@ -179,7 +200,7 @@ export class CellReader {
     const key = `${cell.x} ${cell.y} ${cell.text} ${headings.join('|')}`
     const known = this.#known.get(key)
     if (known) return known
-    const { look, scale, turn, grid, text, words, colors, rules } = this.#side
+    const { look, scale, turn, grid, text, words, colors } = this.#side
     const indexes = cell.words
       .flatMap((word) => this.#indexes.get(placeOf(word, 1)) ?? [])
       .sort((a, b) => a - b)
@@ -188,8 +209,7 @@ export class CellReader {
     const around = unionOf(own)
     const region = around ? outward(turnedBack(around, grid, turn), grid) : this.regionOf(cell)
     if (colors) checkDrawing(colors, text.words, region)
-    const inside = wordsIn(text.words, region)
-    const strike = crossing(colors, inside, turn, rules)
+    const strike = this.#hides(region)
     const number =
       match && !strike
         ? numberIn(

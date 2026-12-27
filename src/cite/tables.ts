@@ -343,9 +343,11 @@ async function readPage(
       }
       cells += count
       const region = reader.regionOf(model.area)
-      const doubts = (await notesOfWords(paper, page, [{ role: 'place', ...region }])).filter(
-        (note) => note !== unknownLetters && !isAboutFont(note),
-      )
+      const found = await notesOfWords(paper, page, [{ role: 'place', ...region }])
+      const doubts = [
+        ...found.filter((note) => note !== unknownLetters && !isAboutFont(note)),
+        ...reader.nameNotes('title', model.title ? [model.title] : []),
+      ]
       const mark = markFor(marksOf(model), pageMarks(text.words))
       const table = tableOf(page, grid, region, model, kind, kept.rows, reader, doubts, mark)
       tables.push({ levels: kept.levels, table })

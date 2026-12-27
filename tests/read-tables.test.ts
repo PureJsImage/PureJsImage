@@ -368,6 +368,35 @@ describe('a table whose rows have a background in turn', () => {
   })
 })
 
+it('says what `cite` says about words that are covered or have the color of the page', async () => {
+  const { words, lines } = drawn([40, 180, 320, 460], 700, [
+    ['Name', 'Flow', 'Noise'],
+    ['Pump A', '31.5', '40.1'],
+    ['Pump B', '60.8', '42.7'],
+  ])
+  const text = (all: typeof words) =>
+    all.map(([one, x, y]) => `BT /F 10 Tf 1 0 0 1 ${x} ${y} Tm (${one}) Tj ET`).join(' ')
+  const isLate = ([one]: (typeof words)[number]) => one === '31.5' || one === 'Noise'
+  // White boxes over "31.5" and "Noise".
+  const file = sheet(
+    words.filter((one) => !isLate(one)),
+    `${lines} ${text(words.filter(isLate))} 1 g 185 664 24 11 re f 325 684 30 11 re f 0 g`,
+  )
+  const values = valuesOf(only(await readTables(file)))
+  const doubtful: string[] = []
+  for (const { row, heading, sure, notes } of values) {
+    const { found } = await cite(file, { row, heading })
+    expect([row, heading, sure]).toEqual([row, heading, found === 'yes'])
+    if (!sure)
+      doubtful.push(`${row.join()} ${heading.join()}: ${notes[0]?.split(' ', 3).join(' ')}`)
+  }
+  expect(doubtful).toEqual([
+    'Pump A Flow: Look at "31.5".',
+    'Pump A Noise: Check the heading.',
+    'Pump B Noise: Check the heading.',
+  ])
+})
+
 describe('the decimal mark', () => {
   const report = (...numbers: readonly string[]) => {
     const rows = numbers.map((text, i) => [`Pump ${'ABCDE'[i]}`, 'Water', text])
