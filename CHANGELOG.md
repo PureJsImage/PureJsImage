@@ -43,6 +43,7 @@ All notable changes to PureJsImage are documented in this file.
 - `purejsimage tables PDF` prints every table of a PDF. Each value has the names of its row and its column, also under merged cells,
   and a note when a name or the number is not sure. A folder gives one CSV line for each row, and `--pictures` a small picture of
   it. In code it is `readTables` from `purejsimage/cite`. [The guide](docs/tables.md) has three scripts.
+  A table over many pages keeps its headings and its group, and says from which page they are.
 - A job of `evidence` can take every value of a row or a column with `each: "value"`, and compare it with a limit in the same row:
   `"max": { "heading": "Limit" }`.
 - `cite` reads `3,188` as a number when the other numbers of the table or the page show which mark is the decimal one. It finds more
