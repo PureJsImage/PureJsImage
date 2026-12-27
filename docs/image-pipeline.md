@@ -1099,7 +1099,7 @@ happens then.
 | Value | Result |
 | --- | --- |
 | `false` | Any damage is an error. |
-| `true`, the default | Restart markers in the wrong order and a progressive file that ends between two scans are repaired. Other damage is an error. |
+| `true`, the default | Restart markers in the wrong order are repaired, and a progressive file in which a scan ends too early is shown with less detail. Other damage is an error. |
 | `'partial'` | You get the rows that can be read. The rest is gray. A damaged color profile is left out. |
 
 The error text says how many rows can be read. After decoding, `image.damage` has the number of whole rows
