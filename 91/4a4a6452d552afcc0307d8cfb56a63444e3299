@@ -1,0 +1,129 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_b860b512b0f63b 26-30,83-87
+capabilities/manifest.json
+  s_d4ca00bc3d30aa::t_e29e519c93bb09 2507-2510
+docs-astro/src/data/docs/io.ts
+  s_d4ca00bc3d30aa::t_d6c011ff6b4766 94,97
+docs-astro/src/data/docs/start.ts
+  s_d4ca00bc3d30aa::t_bbf1bd57537e46 337,790-796
+docs-astro/src/pages/api.astro
+  s_d4ca00bc3d30aa::t_5295ca0eea5c58 194,218-219
+docs/architecture/image-programs.md
+  s_d4ca00bc3d30aa::t_36da50902462c5 541
+docs/convert.md
+  s_d4ca00bc3d30aa::t_43da0ddfcc7dad 40,110,135,164,187-188,193,217,235,239
+docs/image-pipeline.md
+  s_d4ca00bc3d30aa::t_69b38359c94853 1094-1118
+docs/index.md
+  s_d4ca00bc3d30aa::t_7768ed74751297 80,86
+docs/inspect.md
+  s_d4ca00bc3d30aa::t_bc146dac493bbd 93,106,122,133,154,159,165
+docs/view.md
+  s_d4ca00bc3d30aa::t_0d17e8764f99dd 63-64,119,123-124
+scripts/render-docs-index.ts
+  s_d4ca00bc3d30aa::t_2594e4bd908d48 50,146
+src/accelerators/wasm/jpeg.ts
+  s_d4ca00bc3d30aa::t_3e3acb7a6727fb 25,66,113,125-126,260,789-792,844-850,864,1033,1074,1557-1562
+src/blocks/cli/program.ts
+  s_d4ca00bc3d30aa::t_4f6237cf8fef23 24
+src/blocks/options.ts
+  s_d4ca00bc3d30aa::t_16b1785f89db57 13
+src/blocks/other.ts
+  s_d4ca00bc3d30aa::t_a3a0531614b44f 4,25,59,107,123
+src/blocks/photo-source.ts
+  s_d4ca00bc3d30aa::t_6d15c2d747a2a6 1,144,153,257-261
+src/blocks/photo.ts
+  s_d4ca00bc3d30aa::t_72435527da3ec4 66
+src/blocks/smaller-photo.ts
+  s_d4ca00bc3d30aa::t_576f3f6fb13291 1,19-20,28,33,46,73
+src/browser.ts
+  s_d4ca00bc3d30aa::t_9dde6778792888 39
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_cd6e129d5ca54d 11,46
+src/codec.ts
+  s_d4ca00bc3d30aa::t_31bf02e83af15c 134-141,165-166,243-244
+src/codecs/jpeg-baseline.ts
+  s_d4ca00bc3d30aa::t_e16cb82935a348 7,420-421,470-514,547,656-662,665-666,670-673,697-698,707,710,713,724,748-752,766,784,843-848,850-852,871,1385-1387,1389-1396,2250,2274,2281,2303,2305,2317,2323-2325,2356,2371-2384,2457-2471,2490,2493-2498,2555-2556,2654,2669,2715,2787,2828,2842,2953,3072,3259-3270,3291,3355,3397,3431,3442,3447,3459,3469,3473-3485,3487-3488,3490,3492-3522,3524-3531,3533-3549,3551-3612,3614,3617-3621,3624-3626,3629-3686
+src/codecs/jpeg-damage.ts
+  s_d4ca00bc3d30aa::t_a8663f38a08c2a 1-49
+src/codecs/jpeg-decode.ts
+  s_d4ca00bc3d30aa::t_e2b964e21b0a87 1,15,30-32,116-117,122-123,131,143-145,150-153,166,173,176-186,193-195,210,216,218,274-275,281-283,293,314,318-319,324-330
+src/codecs/jpeg-source.ts
+  s_d4ca00bc3d30aa::t_3d27ad2044e66e 77,80-82,85,94-102,105-113,142,153,162,356,361
+src/codecs/jpeg.ts
+  s_d4ca00bc3d30aa::t_be04d5f5c0c144 38-40
+src/composite.ts
+  s_d4ca00bc3d30aa::t_705862331f81cd 119,140
+src/convert/choice.ts
+  s_d4ca00bc3d30aa::t_f50aeb33b07488 16,299
+src/convert/command.ts
+  s_d4ca00bc3d30aa::t_bbfc20facee785 15,35,87-88
+src/convert/convert.ts
+  s_d4ca00bc3d30aa::t_3fd1bd8eaa3595 87
+src/convert/data.ts
+  s_d4ca00bc3d30aa::t_bd3abfe70a46f3 191
+src/convert/encode.ts
+  s_d4ca00bc3d30aa::t_9865a25a49d87b 275
+src/convert/photo.ts
+  s_d4ca00bc3d30aa::t_751f6ccb2e07a1 185,265,275,282,478
+src/convert/recipe.ts
+  s_d4ca00bc3d30aa::t_f59413adffc5ee 4,41-42,203,351
+src/convert/rows.ts
+  s_d4ca00bc3d30aa::t_1aadc8b7b75ae3 13-14
+src/execution-plan-contract.ts
+  s_d4ca00bc3d30aa::t_eb9ac92a7eb901 34
+src/executor.ts
+  s_d4ca00bc3d30aa::t_7d6482c3dab4f3 7,94-95,1036,1085
+src/image-core.ts
+  s_d4ca00bc3d30aa::t_f74067fcb2a854 9,14,161-165,218-219,246-247,307,332,370,383-387
+src/index.ts
+  s_d4ca00bc3d30aa::t_9c7ae4ed74644b 17
+src/inspect/action-cli.ts
+  s_d4ca00bc3d30aa::t_c181b655939f14 31,45
+src/inspect/flags.ts
+  s_d4ca00bc3d30aa::t_48080d33afc0bd 77,140-146,161-163
+src/inspect/options.ts
+  s_d4ca00bc3d30aa::t_58bf21f1fc5914 21
+src/inspect/selection.ts
+  s_d4ca00bc3d30aa::t_7c67f7257239fa 38-39,117-125,129
+src/picture.ts
+  s_d4ca00bc3d30aa::t_db720f80f248d1 93-97
+src/variants.ts
+  s_d4ca00bc3d30aa::t_c3d634b7d0c3be 736
+src/view/command.ts
+  s_d4ca00bc3d30aa::t_9244f7d2e307e6 27
+tests/blocks.test.ts
+  s_d4ca00bc3d30aa::t_a8790a38f14d6d 1061
+tests/docs-reference.test.ts
+  s_d4ca00bc3d30aa::t_e5beabcc35de2e 50,156
+tests/jpeg-damage.test.ts
+  s_d4ca00bc3d30aa::t_dbd3358cd40874 1-230
+tests/jpeg-hardening.test.ts
+  s_d4ca00bc3d30aa::t_a76a2835d18d79 227,261
+tests/jpeg.test.ts
+  s_d4ca00bc3d30aa::t_15c70efe043355 1381,1387
+tests/package-guides.test.ts
+  s_d4ca00bc3d30aa::t_1da273861c9ed3 139
+tests/wasm-jpeg.test.ts
+  s_d4ca00bc3d30aa::t_28bcf905683811 333,437,489,492,516-518,523
+wasm/jpeg-decoder/src/lib.rs
+  s_d4ca00bc3d30aa::t_3c32bda4a12daf 12-14,140-143,195-196,632-634,1492-1588,1597,1603-1605,1607-1608,2449,2598-2599,2722-2727,2768-2776
+wasm/jpeg-decoder/src/progressive.rs
+  s_d4ca00bc3d30aa::t_09698eef5fb09d 113-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "914a4a6452d552afcc0307d8cfb56a63444e3299",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
