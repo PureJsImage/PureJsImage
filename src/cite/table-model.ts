@@ -201,6 +201,23 @@ function noCells(look: Look, grid: Grid): ReadonlySet<Cell> {
   )
 }
 
+/**
+ * Finds a heading that has the words of several others. A number below a table, such as the one of the
+ * page, can take the whole line of its headings for one.
+ */
+function lineOfHeadings(headings: readonly Cell[]) {
+  const shortest = new Map<Placed, Cell>()
+  for (const heading of headings)
+    for (const word of heading.words) {
+      const known = shortest.get(word)
+      if (!known || heading.words.length < known.words.length) shortest.set(word, heading)
+    }
+  return ({ words }: Cell) => {
+    const parts = words.flatMap((word) => shortest.get(word) ?? [])
+    return new Set(parts.filter((part) => part.words.length < words.length)).size > 1
+  }
+}
+
 /** All cells of an upright page that belong to a table. The lines of one cell are joined. */
 function itemsOf(look: Look): readonly Item[] {
   const grid = Grid.of(look)
@@ -217,14 +234,18 @@ function itemsOf(look: Look): readonly Item[] {
     const headings = table.headings.filter((heading) => !isBullets(heading))
     return [{ cell, table: { ...table, headings }, empty: false as const }]
   })
+  const isLine = lineOfHeadings(reads.flatMap(({ table }) => table.headings))
+  const inside = reads.filter(({ table }) => table.label.length || !table.headings.some(isLine))
   // The names of two rows are two cells, although they can stand as close as the lines of one.
   const labels = new Map(
-    reads.flatMap(({ table }) =>
+    inside.flatMap(({ table }) =>
       table.label.flatMap((name) => name.words.map((word) => [word, keyOf([name])] as const)),
     ),
   )
   const labelOf = ({ words: [word] }: Cell) => (word && labels.get(word)) ?? ''
-  return [...Map.groupBy(reads, ({ cell, table }) => `${namesOf(table)}|${labelOf(cell)}`).values()]
+  return [
+    ...Map.groupBy(inside, ({ cell, table }) => `${namesOf(table)}|${labelOf(cell)}`).values(),
+  ]
     .flatMap((same) => joined(same, grid, areTwo))
     .map((one) => {
       const box = grid.at(middleX(one.cell), middleY(one.cell))

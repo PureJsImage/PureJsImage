@@ -118,6 +118,7 @@ We used the 60 reports to correct mistakes, and the 360 tables only for this cou
 - **The next page:** a table that goes on there is a table of its own. When it has no headings there, a note says so.
 - **No table:** `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.
+- **Groups:** when some rows have the name of a group and others have none, all of them have a note.
 - A line through a value gives a note. A thin or short one can be missed.
 - `maxCells` stops after 20,000 cells, and a note says so.
 

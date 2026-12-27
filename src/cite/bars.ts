@@ -215,22 +215,32 @@ export function headLines(
   /** The first words of all headings so far. */
   const firsts = new Set<string>()
   return lines.flatMap((line, at) => {
-    const [only, ...others] = line.cells
+    const [first, second, ...more] = line.cells
     if (
-      only &&
-      others.length > 1 &&
+      first &&
+      more.length &&
       line.cells.every(isWords) &&
       lines.slice(at + 1, at + 4).some(isRow)
     )
-      firsts.add(only.text)
-    if (!only || others.length || only.value || only.words.length > 14) return []
+      firsts.add(first.text)
+    // The number of a section can stand far before its name.
+    const isSection =
+      !!second && !more.length && !second.value && /^\d+(?:\.\d+)+\.?$/u.test(first?.text ?? '')
+    const only = isSection ? cellOf(line.cells.flatMap(({ words }) => words)) : first
+    const others = isSection ? more : line.cells.slice(1)
+    if (!only || others.length || (only.value && !isSection) || only.words.length > 14) return []
     if (!/\p{L}{2}/u.test(only.text) || /[.;,:]$/u.test(only.text)) return []
     const [over, under] = [near(lines, at, -1, letters), near(lines, at, 1, letters)]
     const [heads, ...rows] = under
     const row = rows.find(isRow)
-    if (!isRow(over[0]) || !heads || !row || heads.cells.length < 2) return []
+    const isBelowRow = isRow(over[0])
+    if ((over[0] && !isBelowRow) || !heads || !row || heads.cells.length < 2) return []
     if (!heads.cells.every(isWords)) return []
-    if (heads.cells.length > 2 && firsts.has(heads.cells[0]?.text ?? '')) return [only]
+    const stands =
+      inkOf(line) > 1.2 * inkOf(row) || only.height > 1.15 * (row.cells[0]?.height ?? 0)
+    const isRepeated = heads.cells.length > 2 && firsts.has(heads.cells[0]?.text ?? '')
+    if (isRepeated && (isBelowRow || stands)) return [only]
+    if (!isBelowRow) return []
     const area: Area = { x: 0, width: 0, y: only.y, height: only.height }
     // The headings are in thick letters, on a background or above a line of their own.
     const isMarked =
@@ -248,8 +258,6 @@ export function headLines(
     const isInTable = rules.down.some(
       (rule) => rule.from < area.y - letters && rule.to > bottomOf(area) + letters,
     )
-    const stands =
-      inkOf(line) > 1.2 * inkOf(row) || only.height > 1.15 * (row.cells[0]?.height ?? 0)
     return isMarked && stands && !isInTable ? [only] : []
   })
 }

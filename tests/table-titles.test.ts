@@ -75,6 +75,40 @@ describe('a title', () => {
     ])
     expect(await cited(file, '16.3')).toMatchObject({ row: ['Lake'], heading: ['Depth'] })
   })
+
+  it('can have the number of a section before it', async () => {
+    const x = [40, 150, 230, 310, 390]
+    const heads = ['Item', 'Least', 'Most', 'Unit']
+    const first = drawn(x, 720, [
+      heads,
+      ['Input', '6.1', '12.4', 'V'],
+      ['Output', '4.5', '5.5', 'V'],
+    ])
+    const second = drawn(x, 580, [
+      heads,
+      ['Speed', '3.5', '4.8', 'm'],
+      ['Range', '1.2', '9.9', 'm'],
+    ])
+    const file = sheet(
+      [
+        ...first.words,
+        ...second.words,
+        ['5.2', 80, 590, 13],
+        ['Values of the second part', 120, 590, 13],
+      ],
+      `${first.lines} ${second.lines}`,
+    )
+    const tables = await read(file)
+    expect(tables.map(({ title }) => title)).toEqual([undefined, '5.2 Values of the second part'])
+    expect(tables[1]?.values).toEqual([
+      'Speed | Least | 3.5',
+      'Speed | Most | 4.8',
+      'Speed | Unit | m',
+      'Range | Least | 1.2',
+      'Range | Most | 9.9',
+      'Range | Unit | m',
+    ])
+  })
 })
 
 describe('a cell over all columns', () => {

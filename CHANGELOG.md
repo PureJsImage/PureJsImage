@@ -73,6 +73,9 @@ All notable changes to PureJsImage are documented in this file.
   a digit looks covered or the number is outside the range of JavaScript numbers.
 - `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
   a row of the left one.
+- `cite` ends a table at a title such as `Table 2`, so a table that stands close below another one keeps its own headings. A name
+  that goes over all columns stays in one piece. It names the table at its top, or the rows below it.
+- `cite` notices a line through a word that ends exactly with its letters.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
 - `copies` also takes several files, such as two editions of a catalog. Commands that write with `--output` accept `--out`.
 - The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.
