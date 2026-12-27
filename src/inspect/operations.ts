@@ -16,7 +16,13 @@ export type Operation = { readonly about: string } & (
       readonly options: Choice & { readonly x: number; readonly y: number }
     }
   | { readonly name: 'cite'; readonly measure: MeasurementRequest & { readonly above: number } }
-  | { readonly name: 'text'; readonly options: { readonly page: number } }
+  | {
+      readonly name: 'text'
+      readonly options: { readonly page: number }
+      /** The page is a picture. A word reader has to read it. */
+      readonly scan?: true
+    }
+  | { readonly name: 'tables'; readonly options: { readonly page: number } }
   | {
       readonly name: 'cite'
       readonly options: {
@@ -55,19 +61,27 @@ function documentPages(
   const scanSide = (points: number) => Math.max(1, Math.min(256, Math.floor(points * first.scale)))
   const width = grid ? grid.width : scanSide(first.width)
   const height = grid ? Math.ceil(grid.height / 2) : scanSide(first.height)
+  const read: Operation[] =
+    words && (words.text || words.hiddenText)
+      ? [
+          { name: 'text', about: 'Read stored words.', options: { page: words.page } },
+          {
+            name: 'tables',
+            about: 'Read tables, each value with its row and heading.',
+            options: { page: words.page },
+          },
+        ]
+      : [
+          {
+            name: 'text',
+            about: 'Read the words of a scan. The command needs Tesseract. In code pass "words".',
+            options: { page },
+            scan: true,
+          },
+        ]
   return [
     { name: 'view', about: 'Draw the whole page.', options: { page } },
-    words && (words.text || words.hiddenText)
-      ? {
-          name: 'text',
-          about: 'Read stored words and their positions.',
-          options: { page: words.page },
-        }
-      : {
-          name: 'text',
-          about: 'Read stored words.',
-          reason: 'No stored words were found. Use OCR on the page picture.',
-        },
+    ...read,
     {
       name: 'cite',
       about:
