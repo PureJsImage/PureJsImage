@@ -1,0 +1,23 @@
+src/cite/close-cells.ts
+  s_d4ca00bc3d30aa::t_f47c278f61c857 8-11,71
+src/cite/table-model.ts
+  s_d4ca00bc3d30aa::t_eb9594854afb06 294-302,832
+tests/table-titles.test.ts
+  s_d4ca00bc3d30aa::t_fa5ef44acc4efc 298-339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ece7afef9750338df4dace599ea6bbafd75bc563",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
