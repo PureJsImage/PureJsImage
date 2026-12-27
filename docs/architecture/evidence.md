@@ -341,7 +341,8 @@ Built: `purejsimage evidence FOLDER --job JOB.json --output RESULT` and `--check
 
 | What | Result |
 | --- | --- |
-| Memory, 1,000 public filings, 4 questions | PEAK |
+| Memory, 1,000 public filings, 4 questions | At most 460 MB, and the limit was 512 MB. The first 500 files reached 458 MB. Runs before the last changes reached 578 and 535 MB |
+| Time of the same run | 28 minutes on a computer with other work. The slowest file took 118 seconds |
 | A run that is killed | 65 kills at random moments in 9 runs. Every file of the result was the same as without a stop |
 | One file opened once | 82 s in place of 176 s for 5 questions about 60 filings, with the same 300 answers |
 | Wrong with `yes`, the 5 tasks of the test set that this part had to answer | 0 of 106 |
@@ -351,6 +352,9 @@ Built: `purejsimage evidence FOLDER --job JOB.json --output RESULT` and `--check
 
 The goal was at most 1 wrong of 100. The five tasks reach it, and real filings do not. What is open:
 
+- The limit for memory is met by a small margin. Files that need more than others start from what earlier files left behind, because
+  the runtime does not give all memory back. Running the files in a second process would end that. It would also help with a file that ends
+  the whole process. None of the 1,000 did, but every new start would stop at the same file.
 - **Request 2** at the top works for places that are known. The job gives the ratio of two peaks with its limit, and the ratio can be
   calculated again. No step of a program lists the places where the ratio is above a number, and the table has no spectra.
 - **Request 3** works with `purejsimage compare OLD NEW`. It has no report page and no `--check`, as the folder of a job has.
