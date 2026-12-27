@@ -129,3 +129,39 @@ export function marksFit(gray: Gray, word: ReadWord) {
     return said[i] === ',' ? tail || h > 1.3 * w : !(tail && h > 1.6 * w)
   })
 }
+
+/**
+ * Whether something stands right before a number that the reader did not give, such as the point of
+ * `.39`, a minus sign or its first digit. `before` is the word that was read before it.
+ */
+export function startsLate(gray: Gray, word: ReadWord, before: ReadWord | undefined) {
+  if (!/^\d/u.test(word.text)) return false
+  const { height } = word
+  const x = Math.max(0, Math.floor(word.x - 1.2 * height))
+  const y = Math.max(0, Math.floor(word.y - 0.25 * height))
+  const right = word.x + Math.min(word.width, 2 * height)
+  const area = { x, y, width: right - x, height: word.y + 1.25 * height - y }
+  const bottomEdge = Math.min(gray.height, Math.ceil(y + area.height)) - y
+  const edge = word.x - x
+  const pieces = piecesOf(gray, area)
+  const own = pieces.filter(({ left, right }) => (left + right) / 2 > edge)
+  const most = Math.max(0, ...own.map(({ top, bottom }) => bottom - top))
+  const digit = own.find(({ top, bottom }) => bottom - top > 0.7 * most)
+  if (!digit || most < 8) return false
+  const missed = pieces.filter(
+    ({ left, right, top, bottom }) =>
+      // The box of a word can hold a point that its text does not have.
+      left < digit.left &&
+      right <= digit.left + 0.1 * most &&
+      Math.max(right - left, bottom - top) >= Math.max(2, 0.1 * most) &&
+      Math.min(right - left, bottom - top) >= Math.max(1, 0.05 * most) &&
+      // Lines of the table and the rows above and below reach the edge.
+      top > 0 &&
+      bottom < bottomEdge &&
+      top > digit.top - 0.15 * most &&
+      bottom < digit.bottom + 0.15 * most &&
+      !(before && x + right <= before.x + before.width + 1 && x + left >= before.x - 1),
+  )
+  // Dots that lead to a page number are no points.
+  return missed.length === 1 && missed.every((one) => digit.left - one.right < 0.45 * most)
+}

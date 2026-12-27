@@ -5,7 +5,7 @@ import type { DrawnPage } from '../picture.ts'
 import { checkWords, readerError } from './checked-words.ts'
 import { grayPng } from './gray-png.ts'
 import type { DrawOptions, OpenOptions } from './index.ts'
-import { type Gray, hasInk, marksFit } from './marks.ts'
+import { type Gray, hasInk, marksFit, startsLate } from './marks.ts'
 import type { PageToRead, ReadWord, ReadWords } from './page-reader.ts'
 import type { TextOfPage } from './text.ts'
 import { turnGray, turnOf } from './turned-words.ts'
@@ -19,7 +19,7 @@ const mostPixels = 24e6
 const smaller = 0.49
 /** A function that never answers must not stop a program forever. A model can need minutes. */
 const mostSeconds = 600
-/** The most that a word counts when the picture shows other points in it. */
+/** The most that a word counts when the picture shows other points in it, or something before it. */
 const doubtful = 0.5
 
 type TextOptions = Omit<DrawOptions, 'background'>
@@ -151,11 +151,13 @@ async function readPage(
   const straight = turnGray(gray, turn)
   return {
     by: answer.by,
-    words: seen.map((word) => {
-      const flat = { ...word, ...upright(word, gray, turn) }
-      if (marksFit(straight, flat)) return flat
-      return { ...flat, confidence: Math.min(doubtful, word.confidence ?? doubtful) }
-    }),
+    words: seen
+      .map((word) => ({ ...word, ...upright(word, gray, turn) }))
+      .map((word, i, all) =>
+        marksFit(straight, word) && !startsLate(straight, word, all[i - 1])
+          ? word
+          : { ...word, confidence: Math.min(doubtful, word.confidence ?? doubtful) },
+      ),
     turn,
     width,
     height,

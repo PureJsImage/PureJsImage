@@ -47,8 +47,8 @@ export interface WordOptions {
 }
 
 /**
- * Below this confidence a word is in doubt. Tesseract 5.5 read tables that were drawn as scans with 200
- * and 300 dots per inch. Of 6,357 numbers that were not on the page, 2 were found above this limit,
- * and 68 without it. With 0.9 there are 0, but 5 of 100 numbers on the page become unclear.
+ * Below this confidence a word is in doubt. Tesseract 5.5 read 58 pages that were drawn as scans with 200
+ * and 300 dots per inch. Of 12,258 numbers that were not on the page, 4 were found with this limit and
+ * 128 without it. With 0.9 there are 2, but 4 of 100 numbers on the page become unclear.
  */
 export const sure = 0.8

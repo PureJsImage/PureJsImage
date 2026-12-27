@@ -255,6 +255,25 @@ describe('an answer from words of a picture', () => {
     expect((await found(plain)).found).toBe('yes')
   })
 
+  it.each([
+    ['-23.4', '23.4', 0.17],
+    ['.394', '394', 0.17],
+    ['.394', '394', 0],
+    ['123.4', '23.4', 0.24],
+  ])('is unclear when %s was read as %s', async (printed, read, part) => {
+    const file = fans(printed)
+    const words = readerOf(file, (word) =>
+      word.text === printed
+        ? { ...word, text: read, x: word.x + part * word.width, width: (1 - part) * word.width }
+        : word,
+    )
+    const { found, reason } = await cite(await scanOf(file), { find: read, words })
+    expect([found, reason]).toEqual([
+      'unclear',
+      expect.stringContaining(`not sure about "${read}"`),
+    ])
+  })
+
   it('does not take a part of a number that is written with a space', async () => {
     const file = fans('48 816')
     const one = await scanOf(file)
