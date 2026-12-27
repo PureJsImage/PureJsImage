@@ -182,7 +182,8 @@ it.each(everyFormat)('$id', async (item) => {
     )
     if (scaled) {
       const described = await openImage(primary.source, choice).pixels()
-      const narrow = /^(?:u?int(?:8|16)|float(?:16|32))$/u.test(sampleType)
+      // The scaled float32 heights in Leveller need room for the full range of the input.
+      const narrow = /^(?:u?int(?:8|16)|float16)$/u.test(sampleType)
       expect(described.sampleType).toBe(narrow ? 'float32' : 'float64')
       const expected = values.map((value, i) => {
         const { scale = 1, offset = 0 } = components[i % channels]?.conversion ?? {}
