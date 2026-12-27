@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_63038ad49fffeb::t_85a4f10315a225 81
+src/cli/help.ts
+  s_63038ad49fffeb::t_b0ae3af3b8b976 88
+tests/command.test.ts
+  s_63038ad49fffeb::t_4b9dac48848612 297-305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62566f505d31e56364a9b114644e8b3fae778ee5",
+  "prompts": {},
+  "sessions": {
+    "s_63038ad49fffeb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b645-ce24-7a03-ad1d-ea70451de1f8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
