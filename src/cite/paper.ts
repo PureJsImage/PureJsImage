@@ -50,7 +50,7 @@ export interface WholePage {
 /** A page is drawn in at most this width. A scan is made smaller for it. */
 const mostWhole = 1400
 /** A page with more words than that is drawn in parts. */
-const mostAtOnce = 12_000
+const mostAtOnce = 3_000
 /** Whole pages that stay in memory as they are, with up to 8 MB each. */
 const keptPages = 4
 /** For more questions about the same file, pages stay packed. That is about 80 pages of text. */
