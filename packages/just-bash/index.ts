@@ -68,7 +68,12 @@ async function execute(
         if (lease) leases.push(lease)
         return bytes
       }),
-    write: (path, data) => asked(path, (full) => fs.writeFile(full, data)),
+    write: (path, data, options?: { readonly exclusive: boolean }) =>
+      asked(path, async (full) => {
+        if (options?.exclusive && fs.createExclusive)
+          await fs.createExclusive(full, { mode: 0o600 })
+        await fs.writeFile(full, data)
+      }),
   }
   try {
     const { stdout, stderr, exitCode } = await runCommand(args, files, {

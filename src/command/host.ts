@@ -84,7 +84,8 @@ export function filesHost(
   const safe: CommandFiles = {
     stat: (path) => named(files.stat(path), `"${path}" cannot be opened`, signal),
     list: (path) => named(files.list(path), `"${path}" cannot be listed`, signal),
-    write: (path, data) => named(files.write(path, data), `"${path}" cannot be written`, signal),
+    write: (path, data, options) =>
+      named(files.write(path, data, options), `"${path}" cannot be written`, signal),
     async read(path) {
       const info = await safe.stat(path)
       if (info) checkSize(path, info.bytes)
@@ -239,11 +240,11 @@ export function filesHost(
       const known = await safe.read(path)
       return known.every((byte, at) => byte === data[at]) ? 'same' : 'other'
     },
-    async write(path, data) {
+    async write(path, data, replace) {
       checkOutput(data.length)
       signal.throwIfAborted()
       if (path === pipe) piped = data
-      else await safe.write(path, data)
+      else await safe.write(path, data, { exclusive: !replace })
     },
   }
   return { host, piped: () => piped, toPipe: () => toPipe }

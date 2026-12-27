@@ -100,6 +100,14 @@ export and the command line of the core run the same code in `src/view/command.t
 `src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
 A new command needs a line in `src/command/help.ts`.
 
+For a new file, `runCommand` passes `{ exclusive: true }` to `CommandFiles.write` as the third argument.
+Create and write the file in one operation if possible. In Node, use `writeFile(path, data, { flag: 'wx' })`.
+An older host that ignores the option can replace a file created after its last check.
+With `createExclusive`, just-bash reserves the name first. Writing the bytes takes a second call.
+A failed write can leave an empty file. Use a private folder if another writer could remove or replace the
+entry between calls. A file system without `createExclusive`, or core 0.31.0, has only the earlier check.
+Pi and the AI SDK only read files.
+
 `purejsimage/command` needs core 0.31.0 or newer. If a package needs a core that npm does not have yet, add an entry such as
 `packages/just-bash/node_modules/purejsimage` with `"resolved": ""` and `"link": true` to `package-lock.json`. It links the package to the
 core of this repository, and the check runs only the local core and says so. When npm has the version, remove the entry and run

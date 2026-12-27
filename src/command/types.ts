@@ -18,8 +18,8 @@ export interface CommandFiles {
   read(path: string): Promise<Uint8Array>
   /** The names in a folder. */
   list(path: string): Promise<readonly string[]>
-  /** Write a whole file. The command has checked that a file with this name may be replaced. */
-  write(path: string, data: Uint8Array): Promise<void>
+  /** Write a whole file. With exclusive, fail if the name is taken when you create the file. */
+  write(path: string, data: Uint8Array, options?: { readonly exclusive: boolean }): Promise<void>
 }
 
 export interface CommandLimits extends InspectionLimits {
