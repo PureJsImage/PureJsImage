@@ -149,10 +149,12 @@ a pixel. Check the map at a larger scale if a note mentions dense paths.
 
 A large spot color JPEG can be read at a reduced size. The renderer reads the rows of
 a compressed gray mask separately. This avoids keeping a second full size picture.
-For pictures above 24 million pixels, draw at most a quarter of the source width
-and height. The upper limit is 160 million pixels. These limits apply to supported
-8-bit images that can be reduced during decoding, such as a color page scanned at 600 dpi
-as JPEG. JPEG 2000 pictures of this size are left out, with a note.
+For pictures above 24 million pixels, draw at most half of the source width and height. A page
+scanned at 600 dpi in gray or RGB then gives a drawing with 300 dpi. This works for JPEG and Flate
+with 8 bits and without a mask, when the drawing has at most 10 million pixels. For other supported
+8-bit images, such as CMYK, draw at most a quarter. The upper limit is 160 million pixels. JPEG 2000
+pictures of this size are left out, with a note. A scan with one bit per pixel can have 36 million
+pixels as JBIG2.
 
 Each draw can use 600 million drawing steps. A step is a small piece of work, such as one pixel of
 a transparent layer. The limit stops a hostile file and lets dense maps through. Such a file usually

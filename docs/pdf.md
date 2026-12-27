@@ -277,10 +277,10 @@ purejsimage convert book.pdf scan.png --page 45
 
 The decoder holds a packed page and the symbols it needs. A row of 1,583
 pixels takes 198 bytes. The finished PDF page also needs space for the RGB
-layers. A decode allows up to 24 million pixels per bitmap, 16,384 segments,
-65,536 references and 65,536 symbols and patterns with up to 32 million
-pixels in total. It also limits the work and the bytes allocated across
-segments. If a scan exceeds these limits, export it at a lower resolution.
+layers. A decode allows up to 24 million pixels per bitmap, or 36 million for a
+page that is one plain region. It allows 16,384 segments, 65,536 references and
+65,536 symbols and patterns with up to 32 million pixels in total. It also
+limits the work and the bytes allocated across segments. If a scan exceeds these limits, export it at a lower resolution.
 Color extensions and extended generic templates need another decoder.
 
 The decoder also gives the right picture for 115 of the 117 comparable files in the
