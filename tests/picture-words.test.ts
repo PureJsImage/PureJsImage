@@ -290,10 +290,11 @@ describe('an answer from words of a picture', () => {
   })
 
   it('sees a lost digit at the start of a row', async () => {
-    const file = sheet([
+    const rows = [
       ['3200', 60, 100],
       ['1300', 60, 60],
-    ])
+    ] as const
+    const file = sheet(rows, '', '', '200 130')
     const words = readerOf(file, (word) =>
       word.text === '1300'
         ? { ...word, text: '300', x: word.x + 0.25 * word.width, width: 0.75 * word.width }
