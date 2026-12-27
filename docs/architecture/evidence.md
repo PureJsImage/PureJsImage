@@ -389,7 +389,19 @@ shows which formats have fewer than three sources.
 Built: [`benchmark/readers`](../../benchmark/readers/README.md) and a workflow for every night. The first run opened 7,396 files.
 3,031 gave the same values, 212 differ for a known reason, and none differs without one. 711 were refused by us, 545 of them from tests
 with damaged files. The others have no second reader or were refused by both. It found eight kinds of wrong values in JPEG, JPEG XL, HEIF,
-WebP and TIFF, all fixed. Open: the known reasons that name us as the wrong side, and damaged photos that browsers still show.
+WebP and TIFF, all fixed.
+
+A second round went through the known reasons that named us as the wrong side. Scans of six microscope formats stood upside down, or
+their backward scans were mirrored. A list of datasets now has all of them, and photos that are cut or damaged can be opened with a warning.
+Then 5,973 files were read with the code before and after this round, to see that nothing else had changed.
+
+What we learned about finding mistakes:
+
+- Tests that the author of the code writes find few of the mistakes that the author did not think of. Three times, someone else
+  got the finished code and the task to prove it wrong. This gave 9, then 13 defects, among them a citation of a gray picture in place of a
+  damaged photo, and a value that was never written and still counted as measured.
+- Each finding is a small file and one command. All of them are run again on each new version.
+- Old and new version over all files of the corpus takes ten minutes, and shows changes that nobody planned.
 
 ## 5. The large experiment
 
