@@ -1,65 +1,44 @@
-# Read a folder with `npx purejsimage text reports`
+# Draw PDF pages and read their words
 
 ## Quick Answer
 
-Read the words once and save them. The folder command needs a version after 0.31.0.
-
 ```sh
 npx purejsimage text reports --output words.txt
-npx purejsimage text report.pdf label.jpg --words tesseract --output words.jsonl
-npx purejsimage text report.pdf --pages 2-9
+npx purejsimage view report.pdf --page 2
+npx purejsimage text report.pdf --page 2 --json
+npx purejsimage view report.pdf --page 2 --zoom 90,160,770,350
 ```
 
-- A folder includes subfolders. A list follows the order you give. Each page starts with its file and page number.
-  For one PDF you get up to 20 pages and a command for the rest. Use `--pages all` for the whole file or
-  `--pages 3,5` for two pages.
-  Folders and lists read all pages by default. `--page N` keeps the single page form without a heading.
-- The summary on stderr names each page where no words were read. Use `--json` for all notes by page. A file that fails has an error and the others continue.
-  Check for exit code 2. `--output` needs a new file. It prints a count and the notes.
-- Install [Tesseract](scans.md) for photos, TIFF pages and PDF scans. The command prepares one picture at a time
-  and runs up to four copies of Tesseract, one per available CPU. Output keeps the order of the inputs.
-  A separated caption can get a second try. Pictures use up to 24 million pixels. For animations it reads the first frame.
-- Check `~~crossed~~`, `[hidden words]` and `[? uncertain]` in the picture before using a value.
-  A value printed over a patch can share its box with an older value underneath. A missing mark does not prove
-  a value is current. Invisible words stored with a scanned page get `[? word]`. The picture can show the word
-  even when the PDF hides its text layer.
-- `--json` and `.jsonl` give one JSON line per page with `file`, `page`, `pageCount`, `lines`, `notes` and `doubts`.
-  In a doubt, `line` and `word` count from zero into `lines[line][word]`. Read `kind` and `reason`.
-  A failed file or page has `error` instead of `lines`.
+1. The first command reads all PDF files and pictures of a folder. It needs a version after 0.31.0.
+2. Look at the picture named in the second reply, and read its notes.
+3. The third reply has `lines`. Each line is a list of `[word, x, y, width, height]`. `pageCount` is the
+   number of pages.
+4. Zoom with a box from there. The boxes belong to the `width` and `height` in the same reply.
 
-### Read a folder in Node.js or a list of files in a browser
+Drawing pages is a separate import, `purejsimage/pdf-pages`, since version 0.30.0. For stored figures and scans
+use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`. [`inspect`](inspect.md) lists them.
+
+## Read a folder
+
+- `text` takes a folder, or files in your order. Each page starts with its file and page number.
+- One PDF gives its first 20 pages and the command for the rest. `--pages all`, `2-9` or `3,5` chooses. A folder
+  gives all pages.
+- Look at the picture before you use a word in `~~crossed out~~`, `[hidden words]` or `[? unsure]`. A value without
+  a mark can still be an old one.
+- `--json` prints one line per page with `lines`, `notes` and `doubts`. A doubt names its `line` and `word`, counted
+  from zero. A file that fails has an `error`, and the exit code is 2.
+- `--words tesseract` reads photos and scans too, when Tesseract is installed.
 
 ```js
 import { readText } from 'purejsimage/pdf-pages'
 
 for await (const page of readText('reports')) {
   if ('error' in page) console.warn(page.file, page.error)
-  else console.log(page.file, page.page, page.lines, page.notes, page.doubts)
+  else console.log(page.file, page.page, page.lines, page.doubts)
 }
 ```
 
-In a browser, pass the files from a file picker in place of the path. In either runtime you can pass a list of
-`{ name, input }` with bytes for each file. For a path to one PDF or an array with one PDF, the function reads up to 20 pages.
-Pass `{ pages: 'all' }` for the whole file. Folders and longer lists include all pages by default.
-Pass `{ pages: '2-9' }`
-to choose a range and a [function in `words`](scans.md) to read pictures. The function never starts a program.
-
-### Check one PDF page
-
-```sh
-npx purejsimage view report.pdf --page 2
-npx purejsimage text report.pdf --page 2 --json
-npx purejsimage view report.pdf --page 2 --zoom 90,160,770,350
-```
-
-1. Look at the picture named in the first reply, and read its notes.
-2. The second reply has `lines`. Each line is a list of `[word, x, y, width, height]`. `pageCount` is the
-   number of pages. Word order follows the text. Boxes stay on the page as it opens.
-3. Zoom with a box from there. The boxes belong to the `width` and `height` in the same reply.
-
-This needs version 0.30.0 or newer. Drawing pages is a separate import, `purejsimage/pdf-pages`. For
-stored figures and scans use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`.
-[`inspect`](inspect.md) lists them.
+In a browser pass the files of a file picker, or a list of `{ name, input }` with bytes. `{ pages: 'all' }` works as above.
 
 ## In code
 
@@ -107,7 +86,7 @@ fonts that were replaced, letters without a known character and parts that were 
 - **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
   `hiddenText: true` for such a page. If `lines` is empty, check the notes. A photo can still have a caption. To
   read the picture, pass a function in `words`, or use `--words tesseract`.
-  [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows both. This needs a version after 0.31.0.
+  [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows both.
 - **Formulas:** a raised or lowered letter can join the word beside it. Look at the drawing.
 - **Forms:** values of fields count as words. A note says when a value and its saved picture differ.
 - **Search:** the text keeps hyphens at line ends. A phrase can run over two lines. For Chinese, Japanese

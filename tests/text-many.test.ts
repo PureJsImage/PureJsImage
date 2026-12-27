@@ -351,30 +351,28 @@ it('keeps invisible words for review when the page paints ink in the same place'
   expect(page.doubts).toMatchObject([{ kind: 'unsure', reason: expect.stringContaining('scan') }])
 })
 it('tells a highlight behind a word from a line through it', async () => {
-  const input = pageFile(
-    '1 .8 .7 rg 8 69 22 3 re f 0 g BT /F 10 Tf 10 68 Td (36.2) Tj ET ' +
-      'BT /F 10 Tf 10 40 Td (48.1) Tj ET .8 0 0 RG .6 w 8 41 m 36 45 l S',
-    font,
-  )
-  const [page] = await collect(readText([{ name: 'marker.pdf', input }]))
-  const marks = page?.doubts.map(({ line, kind }) => [page.lines[line]?.[0]?.[0], kind])
-  expect(marks).toContainEqual(['48.1', 'crossed'])
-  expect(marks).not.toContainEqual(['36.2', 'crossed'])
+  const highlight = await printed('1 .8 .7 rg 8 69 60 3 re f 0 g BT /F 10 Tf 10 68 Td (36.2) Tj ET')
+  expect(highlight.doubts.map(({ kind }) => kind)).toEqual(['unsure'])
+  const slanted = await printed('BT /F 10 Tf 10 40 Td (48.1) Tj ET .8 0 0 RG .6 w 8 41 m 36 45 l S')
+  expect(slanted.doubts.map(({ kind }) => kind)).toEqual(['crossed'])
 })
 
 it('keeps prose beside a list of counted items apart', async () => {
+  const small = (s: string, x: number, y: number) => `BT /F 3 Tf ${x} ${y} Td (${s}) Tj ET`
   const prose = [
-    'Wer diese Hinweise',
-    'Brandgefahr und Schaden-',
-    'summen meidet, muss Benut-',
-    'zer schulen und lesen.',
+    'Read these notes',
+    'about fire and dam-',
+    'age, or injury can hap-',
+    'pen to you and others.',
+    'Then keep this book',
+    'and read it again',
   ]
   const items = ['1 x Drone', '1 x Remote', '1 x Cable', '1 x Battery']
-  const rows = prose.map(
-    (words, i) => show(words, 10, 90 - 7 * i) + show(items[i] ?? '', 120, 90 - 7 * i),
+  const page = await printed(
+    [
+      ...prose.map((s, i) => small(s, 5, 90 - 4 * i)),
+      ...items.map((s, i) => small(s, 60, 90 - 4 * i)),
+    ].join(' '),
   )
-  const input = pageFile(rows.join(' '), font)
-  const [page] = await collect(readText([{ name: 'manual.pdf', input }]))
-  const lines = page?.lines.map((row) => row.map(([word]) => word).join(' '))
-  expect(lines?.slice(0, 4)).toEqual(prose)
+  expect(page.lines.map((row) => row.map(([word]) => word).join(' '))).toEqual([...prose, ...items])
 })

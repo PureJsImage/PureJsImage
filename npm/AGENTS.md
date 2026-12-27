@@ -1,9 +1,9 @@
-# `npx purejsimage text FOLDER` reads reports
+# purejsimage
 
 Node.js 22+ and browsers. No dependencies.
 
 Run `npx purejsimage inspect FILE`. Check `status`, then `can` for commands.
-Formats include:
+It reads over 180 formats:
 JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
 GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
@@ -43,7 +43,7 @@ After `npx purejsimage` use `view FILE`, `text FOLDER`, `tables PDF`, `cite PDF 
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
-- Read a file once. `runMany` takes a folder.
+- Results asked together read a file once. `runMany` takes a folder.
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF
   and NPY keep measured values.
