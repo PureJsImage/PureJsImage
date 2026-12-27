@@ -182,6 +182,22 @@ describe('one file', () => {
     ])
   })
 
+  it('says when a list goes on in the next line', async () => {
+    const list = page([
+      ['Quantity', 'Result', 'Site', 'Class'],
+      ['Models', 'PX-7, PX-8,', 'North', 'A'],
+      ['Serial number', '17', 'North', 'A'],
+    ])
+    const answers = await ask(list, {
+      models: { row: 'Models', heading: 'Result' },
+      serial: { row: 'Serial number', heading: 'Result' },
+    })
+    expect(short(answers, 'state', 'value', 'notes')).toEqual([
+      ['PX-7, PX-8,', 'look', [expect.stringMatching(/can go on in the next line/u)]],
+      [17, 'yes', []],
+    ])
+  })
+
   it('stops when the caller does', async () => {
     const stopped = ask(report, { a: { row: 'Model' } }, { signal: AbortSignal.abort('enough') })
     await expect(stopped).rejects.toBe('enough')

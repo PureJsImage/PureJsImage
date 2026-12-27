@@ -81,6 +81,10 @@ function startOf(text: string) {
   return
 }
 
+/** A list or a sentence that the next line goes on with. */
+const isCut = (text: string) =>
+  /(?:[,;，、；&/(]|\s(?:and|or|of|the|with|for))$/iu.test(text.trim())
+
 interface Read {
   readonly value?: number | string
   readonly unit?: string
@@ -100,7 +104,13 @@ async function numberOf(
   const text = regions[0]?.text
   if (wanted === undefined) {
     const { value = text, unit } = read ?? {}
-    return { ...(value === undefined ? {} : { value }), ...(unit ? { unit } : {}) }
+    return {
+      ...(value === undefined ? {} : { value }),
+      ...(unit ? { unit } : {}),
+      ...(typeof value === 'string' && isCut(value)
+        ? { note: 'The text ends in the middle, so it can go on in the next line.' }
+        : {}),
+    }
   }
   if (!read) {
     const start = startOf(text ?? '')
