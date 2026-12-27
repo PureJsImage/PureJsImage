@@ -89,7 +89,7 @@ function regrouped(
  * as shapes.
  */
 export function standing(
-  { tokens, partners, free, sure, heads }: Matched,
+  { tokens, partners, free, sure, calm, heads }: Matched,
   pairs: ReadonlyMap<number, PagePair>,
 ): Set<Token | WordChange> {
   const found = new Set<Token | WordChange>()
@@ -119,6 +119,7 @@ export function standing(
         // In a list of equal rows, the next row can stand where a lost one was.
         const moved =
           changed &&
+          !calm[side](token) &&
           here.some((word) => {
             const partner = partners.get(word.token)
             if (!partner || word.token.text !== token.text) return false
@@ -129,6 +130,8 @@ export function standing(
             )
           })
         const text = here.map((word) => word.token.text).join('')
+        // "2" and "2" of a formula are one word "22" in another program.
+        const parts = here.length > 1 && /^\d+$/u.test(token.text) && digits(text) === token.text
         // A small raised digit is part of a larger word.
         const small =
           Math.min(token.box[3], token.box[2] * 2) < readable ||
@@ -144,7 +147,12 @@ export function standing(
             plain(word.token.text) !== plain(token.text) &&
             !looksSame(pair, word.token.box, other),
         )
-        if (moved || longer || (small && here.length && plain(text) !== plain(token.text))) continue
+        if (
+          moved ||
+          longer ||
+          (small && !parts && here.length && plain(text) !== plain(token.text))
+        )
+          continue
         found.add(token)
       }
     }
@@ -152,8 +160,10 @@ export function standing(
       (alone.old.has(token) || alone.new.has(token)) &&
       !found.has(token) &&
       !(changed && sure.has(token))
-    const taken = ({ token }: Placed, group: readonly Placed[]) => {
-      const partner = changed && partners.get(token)
+    const ofOld = new Set(olds)
+    const taken = (word: Placed, group: readonly Placed[]) => {
+      const side = ofOld.has(word) ? 'old' : 'new'
+      const partner = changed && !calm[side](word.token) && partners.get(word.token)
       return !!partner && !group.some((word) => word.token === partner)
     }
     const weak = (box: Box) => pair.otherLetters || pair.strongest(box, 'new', 'word') < clear

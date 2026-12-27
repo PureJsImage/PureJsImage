@@ -175,6 +175,8 @@ export interface Matched {
   readonly free: Both<readonly Token[]>
   /** Changed words of tables, by the name of the row and the heading. */
   readonly sure: ReadonlySet<Token>
+  /** True where the words around a word stand on their old places. */
+  readonly calm: Both<(token: Token) => boolean>
   /** Changes of the lines that come back on the pages. */
   readonly heads: readonly WordChange[]
   /** The old page for each new one. No page is there twice. */
@@ -189,13 +191,14 @@ export interface Matched {
  */
 export function matchWords(old: readonly PageLines[], next: readonly PageLines[]): Matched {
   if (inOrder(old, next)) return joinedTexts(old, next)
-  const { tokens, partners, free, sure, heads, pages, changes } = joinedTexts(next, old)
+  const { tokens, partners, free, sure, calm, heads, pages, changes } = joinedTexts(next, old)
   const seen = new Map(heads.map((head) => [mirrored(head), head]))
   return {
     tokens: { old: tokens.new, new: tokens.old },
     partners,
     free: { old: free.new, new: free.old },
     sure,
+    calm: { old: calm.new, new: calm.old },
     heads: [...seen.keys()],
     pages: new Map([...pages].map(([page, own]) => [own.page, { ...own, page }])),
     changes(standing) {
@@ -266,7 +269,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     old: new Map([...pages].map(([page, { page: from }]) => [from, page])),
     new: new Map([...pages].map(([page, { page: from }]) => [page, from])),
   })
-  const { parts, sure, moved: single } = traded(found, partners, a, b, pageOf, mateOf)
+  const { parts, sure, calm, moved: single } = traded(found, partners, a, b, pageOf, mateOf)
   const headGroups = [
     ...runningChanges(before.heads, after.heads).map((change) => [change]),
     ...rowChanges(
@@ -292,6 +295,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
       new: [...parts, ...single].flatMap((part) => part.new),
     },
     sure,
+    calm,
     heads,
     changes(standing) {
       const unread = { old: new Set<number>(), new: new Set<number>() }

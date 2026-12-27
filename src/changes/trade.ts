@@ -103,6 +103,10 @@ export function traded(
   readonly parts: Part[]
   readonly sure: ReadonlySet<Token>
   readonly moved: readonly Move[]
+  readonly calm: {
+    readonly old: (token: Token) => boolean
+    readonly new: (token: Token) => boolean
+  }
 } {
   const inParts = {
     old: new Set(parts.flatMap((part) => part.old)),
@@ -161,7 +165,8 @@ export function traded(
       const there = mate ?? place[own](token, pageOf[own](token))
       if (!there || sure.has(there)) continue
       const loser = partners.get(there)
-      if (loser && !mate && (stands(loser, there) || !rows[own].calm(loser))) continue
+      const stays = loser && pageOf[own](loser) === pageOf[other](there) && stands(loser, there)
+      if (loser && !mate && (stays || !rows[own].calm(loser))) continue
       if (loser && mateOf(there, other).token === loser) continue
       partners.set(token, there).set(there, token)
       free[own].delete(token)
@@ -232,5 +237,6 @@ export function traded(
       .sort((one, two) => orderOf(one) - orderOf(two)),
     sure,
     moved: single,
+    calm: { old: rows.old.calm, new: rows.new.calm },
   }
 }
