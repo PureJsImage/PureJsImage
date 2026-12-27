@@ -1,0 +1,39 @@
+benchmark/changes/catalogs.ts
+  s_d4ca00bc3d30aa::t_04b5c518997c2f 43-44,140,150-152,239,247,276
+benchmark/changes/make.ts
+  s_d4ca00bc3d30aa::t_4dc08599d8a30b 1,17,56
+src/changes/answer.ts
+  s_d4ca00bc3d30aa::t_5f8027185a167a 130,135
+src/changes/blocks.ts
+  s_d4ca00bc3d30aa::t_405b91ab159a71 47-48,53-57,66-69
+src/changes/documents.ts
+  s_d4ca00bc3d30aa::t_b4658d26bf3893 219-220,222-223,312,346-351,365-366,368
+src/changes/drawings.ts
+  s_d4ca00bc3d30aa::t_2203c5647c1b76 23-27,29,32,34-35,186-189
+src/changes/items.ts
+  s_d4ca00bc3d30aa::t_0c595f167bce15 66-69,73
+src/changes/matcher.ts
+  s_d4ca00bc3d30aa::t_b844bdb4b0a61f 320-322
+src/changes/planes.ts
+  s_d4ca00bc3d30aa::t_94ea37a3a65d3f 180-208,216-219,223-225
+src/changes/products.ts
+  s_d4ca00bc3d30aa::t_ac3b1f0d81db44 51-55,57-61,63,88
+tests/changes-catalog.test.ts
+  s_d4ca00bc3d30aa::t_05a4578176442a 1-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c42f3c67f042bce14d7da80435093b1d4896cbd2",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
