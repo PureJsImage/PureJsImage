@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_516ccdb53652fa 64-67
+docs/block-reference.md
+  s_d4ca00bc3d30aa::t_da743fffc4a73e 238-248
+src/blocks/color-notes.ts
+  s_d4ca00bc3d30aa::t_20770b1d935a7f 1-65
+src/blocks/gray-photo.ts
+  s_d4ca00bc3d30aa::t_34ac3e810fc280 13,90-92,112,114-117
+src/blocks/photo-source.ts
+  s_d4ca00bc3d30aa::t_ecc34a7a33b2c0 242-255
+src/codec.ts
+  s_d4ca00bc3d30aa::t_8650c3b959c9b7 153-156
+src/codecs/avif-decode.ts
+  s_d4ca00bc3d30aa::t_85aa796a832bc1 90,3039,3048-3066
+src/codecs/heif.ts
+  s_d4ca00bc3d30aa::t_054cd00479b5a0 49,2679,2681,2722,2739-2749
+src/codecs/icc.ts
+  s_d4ca00bc3d30aa::t_e2b48d0fd30f68 141,148-163,1302,1305,1308-1311,1313,1317-1320,1322-1335,1348-1349,1352,1355-1360,1379-1381,1391,1393,1751-1752,1758-1759,1761-1762,1767,1769,1779-1789,1791,1803,1807,1814,1863,1867,1872
+src/codecs/nclx-changes.ts
+  s_d4ca00bc3d30aa::t_2f7325032535a3 1-36
+src/tools-parts.ts
+  s_d4ca00bc3d30aa::t_abee552d9e4022 3,104
+src/tools/convert-parts.ts
+  s_d4ca00bc3d30aa::t_429a5495c4a864 2,64
+src/tools/view-parts.ts
+  s_d4ca00bc3d30aa::t_6d495bcb8b2464 2,36
+tests/blocks-color-notes.test.ts
+  s_d4ca00bc3d30aa::t_d5d3328ef240d0 1-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f57a14774f0e921b1068f87ecc3cd33bd3745216",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
