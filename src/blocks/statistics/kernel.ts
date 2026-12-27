@@ -65,54 +65,60 @@ export function summarize(reading: Reading): Scan<Summary> {
           ? data
           : readWindow(tile, tile, reading, 0, 0, buffer, integer ? base : 0).samples
       count += samples.length
-      // Use one origin and keep both sums across tile boundaries.
+      // Keep the shifted sum for variance. Subtracting the origin can erase a small sample from the mean.
       let total = sum
-      let raw = 0
-      let smallest = Infinity
       let squared = squares
       let low = minimum
       let high = maximum
       let hits = atMaximum
       let n = present
-      for (let i = 0; i < samples.length; i++) {
-        const value = Number(samples[i])
-        if (!Number.isFinite(value)) continue
-        n++
-        const delta = value - shift
-        total += delta
-        raw += value
-        if (value && Math.abs(value) < smallest) smallest = Math.abs(value)
-        squared += delta * delta
-        if (value < low) low = value
-        if (value >= high) {
-          hits = value === high ? hits + 1 : 1
-          high = value
-        }
-      }
-      if (n === present) return
-      // Keep the shifted sum for variance. Subtracting a large origin can erase a small
-      // sample before it reaches the mean, even if the sum of the differences is exact.
+      // A float32 has 24 significant bits. With 4096 samples, a range of 16 binary
+      // orders of magnitude still fits within 53 bits.
+      const singlePrecision = data instanceof Float32Array
       if (
+        singlePrecision ||
         data instanceof Float64Array ||
-        data instanceof Float32Array ||
         data instanceof Int32Array ||
         data instanceof Uint32Array
-      ) {
+      )
         unshifted ??= new SampleSum()
-        // A float32 has 24 significant bits. If the whole tile fits in 53, add it once.
-        const bound = Math.max(-low, high) * samples.length
+      const length = samples.length
+      const group = singlePrecision ? 4096 : length
+      for (let start = 0; start < length; start += group) {
+        const end = Math.min(length, start + group)
+        let raw = 0
+        let smallest = Infinity
+        for (let i = start; i < end; i++) {
+          const value = Number(samples[i])
+          if (!Number.isFinite(value)) continue
+          n++
+          const delta = value - shift
+          total += delta
+          raw += value
+          if (value && Math.abs(value) < smallest) smallest = Math.abs(value)
+          squared += delta * delta
+          if (value < low) low = value
+          if (value >= high) {
+            hits = value === high ? hits + 1 : 1
+            high = value
+          }
+        }
+
+        if (!unshifted) continue
+        const bound = Math.max(-low, high) * (end - start)
         if (
-          data instanceof Float32Array
+          singlePrecision
             ? bound <= smallest * 2 ** 28
             : !(data instanceof Float64Array) && bound <= Number.MAX_SAFE_INTEGER
         )
           unshifted.add(raw)
         else
-          for (let i = 0; i < samples.length; i++) {
+          for (let i = start; i < end; i++) {
             const value = samples[i] ?? 0
             if (Number.isFinite(value)) unshifted.add(value)
           }
       }
+      if (n === present) return
       minimum = low
       maximum = high
       atMaximum = hits

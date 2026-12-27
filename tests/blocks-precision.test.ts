@@ -224,3 +224,10 @@ it('retains a small mean across tiles and several scales of cancellation', async
   const data = Float64Array.of(1e40, 1e20, 1, -1e40, -1e20)
   for (const size of [1, 2, 5]) expect((await tiled(data, size)).mean).toBe(0.2)
 })
+
+it('keeps small terms across groups of float32 samples', async () => {
+  const data = new Float32Array(128 * 64)
+  data.set([1e20, 1, -1e20, 3], 4094)
+  const result = await table({ data: npyFile(128, data), steps: [{ statistics: {} }] })
+  expect(result.rows[0]?.mean).toBe(4 / data.length)
+})
