@@ -623,6 +623,16 @@ the first users, so one of the two can go on while part 2 is built.
 
 Still open: the name `evidence` for the command.
 
+## For the next cycle
+
+The scope of this release is closed since 2026-12-27. These wait:
+
+- `tables FOLDER --names PHRASE`: when the phrase names a column, draft a question for every row of it (`each`). Today the draft asks one row, and two rows with one name
+  give `unclear`. On the sample reports the hand-written job with `each` answers 12 of 12.
+- `compare`: a report page and `--check`, as folder jobs have them.
+- `tables` in the browser shell and on the website.
+- Read the scale bar of microscope pictures.
+
 ## Progress
 
 A part is ticked when its "Done when" is met. Parts 2.1, 2.3, 2.4, 2.7 and 4 have a first version on the branch.

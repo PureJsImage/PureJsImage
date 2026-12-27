@@ -32,12 +32,13 @@ A scan has no words. It gets one line that is `unclear`.
 ## Find the names first
 
 ```sh
-npx purejsimage tables reports --names "output power" --names "limit" --output power.json
-npx purejsimage evidence reports --job power.json --output result
+npx purejsimage tables labs --names 'standby power' --output standby.json
+npx purejsimage evidence labs --job standby.json --output standby
 ```
 
 The first command reads the tables of all files that have the words, and prints the names with their units, numbers and an example.
-Check the questions first. A limit can be for temperature or power. Ranges include other columns and doubtful cells.
+Check the questions first. The name of a column gives a question for one of its rows. Use [`each`](#write-a-job) for all rows.
+Ranges include other columns and doubtful cells.
 A `?` marks a doubt. Choose a new job file. The command refuses to replace one.
 
 All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names. It
