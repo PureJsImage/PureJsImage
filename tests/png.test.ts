@@ -635,6 +635,13 @@ describe('PNG pixel pipeline', () => {
       pngChunk('gAMA', Buffer.from([0, 0, 0xb1, 0x8f])),
       pngChunk('cHRM', chromaticities),
     ])
+    const stored = await (await Image.open(p3Input, { colorOutput: 'preserve' })).toRaw()
+    expect([...stored.data]).toEqual([180, 100, 40, 123])
+    expect(stored.colorSemantics).toMatchObject({
+      primaries: 'unspecified',
+      chromaticities: { whitePoint: { x: 0.3127, y: 0.329 } },
+      provenance: 'container-signaled',
+    })
     const p3Decoded = PNG.sync.read(await (await Image.open(p3Input)).png().toBuffer())
     expect(Array.from(p3Decoded.data.subarray(0, 3))).not.toEqual([180, 100, 40])
     expect(p3Decoded.data[3]).toBe(123)
@@ -693,8 +700,7 @@ describe('PNG pixel pipeline', () => {
       expect(await read(48_000)).toEqual({ samples: [0, 10, 67, 134, 204, 255], transfer: 'srgb' })
       for (const gamma of [43_300, 45_455, 47_000])
         expect(await read(gamma)).toEqual({ samples: levels, transfer: 'srgb' })
-      if (depth === 16)
-        expect(await read(100_000, 'preserve')).toEqual({ samples: levels, transfer: 'gamma' })
+      expect(await read(100_000, 'preserve')).toEqual({ samples: levels, transfer: 'gamma' })
     },
   )
 
