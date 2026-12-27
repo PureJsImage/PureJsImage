@@ -1,0 +1,39 @@
+docs-astro/src/pages/guides/one-table-from-many-reports.astro
+  s_d4ca00bc3d30aa::t_88ee8f042eb6c4 150,154
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_4d49f56b49813c 307-319,392-412,590-592,737-738,743,749-751
+docs/cite.md
+  s_d4ca00bc3d30aa::t_8a46211b502983 91-99
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_4e33aa3977a324 146,148
+src/cite/group-end.ts
+  s_d4ca00bc3d30aa::t_14a11c684f095a 143,159-161,163
+src/cite/title.ts
+  s_d4ca00bc3d30aa::t_3be4b4363deb00 10-12,86-94,97
+tests/table-readings.test.ts
+  s_d4ca00bc3d30aa::t_a0519a0027e352 627-693
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_4e5ffbeda02501 190,1769,1775,1784,1790,1799,1805
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_c23238cd57ab7c 251
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_46197cf8c1992a 190,1769,1775,1784,1790,1799,1805
+docs/tables.md
+  s_d4ca00bc3d30aa::t_09fb7730f02b22 112-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ea78d85a9acb2f6db811bce9e92cc9533afc210",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
