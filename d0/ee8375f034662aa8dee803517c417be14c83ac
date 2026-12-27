@@ -1,0 +1,23 @@
+src/analysis/measurements/session.ts
+  s_ec681ad54a0593::t_b0ebe419ca4818 11,134-141
+src/scientific/readers/envi.ts
+  s_ec681ad54a0593::t_b0ebe419ca4818 14-19,45-58,95,97-98,120,128,134,138,156
+src/analysis/measurements/envi.ts
+  s_ec681ad54a0593::t_b0ebe419ca4818 4,11,35-39,46-47,60-66,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d0ee8375f034662aa8dee803517c417be14c83ac",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
