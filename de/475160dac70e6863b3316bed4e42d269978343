@@ -1,0 +1,33 @@
+src/changes/documents.ts
+  s_d4ca00bc3d30aa::t_6309c5a039c9b8 219
+src/changes/drawings.ts
+  s_d4ca00bc3d30aa::t_b2c5068f7543fe 4,7
+src/changes/inplace.ts
+  s_d4ca00bc3d30aa::t_dbbd04e3e03dee 6,16-18,56,68,80
+src/changes/matcher.ts
+  s_d4ca00bc3d30aa::t_ede082be137830 111-115
+src/changes/moves.ts
+  s_d4ca00bc3d30aa::t_a8c110fef9dae7 1-177
+src/changes/pages.ts
+  s_d4ca00bc3d30aa::t_87b2bc1c76f5ef 4-5,97-114,196,214-217,255-260,285,320-321,341,384-385,406
+src/changes/sight.ts
+  s_d4ca00bc3d30aa::t_5ce15bb1d4caee 415
+tests/changes-saved.test.ts
+  s_d4ca00bc3d30aa::t_38bbd0636f46bf 1,6,101-117,157-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de475160dac70e6863b3316bed4e42d269978343",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
