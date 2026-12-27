@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { AnalysisGraph, AnalysisResult, Roi } from '../src/analysis/index.ts'
 import {
   analysisHistogramOperationId,
   analysisLineProfileOperationId,
@@ -10,10 +11,9 @@ import {
   scientificDatasetCharacteristics,
   scientificDatasetValueTypeId,
 } from '../src/analysis/index.ts'
-import type { AnalysisGraph, AnalysisResult, Roi } from '../src/analysis/index.ts'
-import { createTileRuntime } from '../src/analysis/runtime.ts'
-import { summarizeResult, validateAnalysisResult } from '../src/analysis/results.ts'
 import type { ResultCollection } from '../src/analysis/results.ts'
+import { summarizeResult, validateAnalysisResult } from '../src/analysis/results.ts'
+import { createTileRuntime } from '../src/analysis/runtime.ts'
 import type { OperationJsonObject } from '../src/operations/index.ts'
 import type {
   DirectNumericTileDataset,
@@ -30,7 +30,7 @@ interface Tracking {
   releases: number
 }
 
-const dataset = (tracking: Tracking): DirectNumericTileDataset => {
+const dataset = (tracking: Tracking, samples?: readonly number[]): DirectNumericTileDataset => {
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: [
@@ -85,7 +85,7 @@ const dataset = (tracking: Tracking): DirectNumericTileDataset => {
         for (let x = 0; x < request.width; x += 1) {
           const value = (request.y + y) * 10 + request.x + x + z * 1_000
           const offset = (y * request.width + x) * 2
-          data[offset] = value
+          data[offset] = samples?.[(request.y + y) * 2 + request.x + x] ?? value
           data[offset + 1] = value + 100
         }
       }
@@ -687,4 +687,38 @@ describe('built-in ROI-aware result operations', () => {
     )
     expect(tracking.reads).toBe(0)
   })
+})
+
+it('keeps small terms in a bilinear profile across tiles', async () => {
+  const tracking = { reads: 0, releases: 0 }
+  const line: Roi = {
+    ...physicalLine,
+    geometry: { kind: 'line-segment', start: { x: 11, y: 21.5 }, end: { x: 15, y: 21.5 } },
+  }
+  const runtime = createTileRuntime()
+  const executed = await execute(
+    dataset(tracking, [1e16, 1, -1e16, 3]),
+    operationGraph(
+      analysisLineProfileOperationId,
+      'profile',
+      {
+        displayAxes: ['x', 'y'],
+        fixedIndices: [{ axisId: 'z', index: 0 }],
+        component: 0,
+        components: [0],
+        interpolation: 'bilinear',
+        spacing: 2,
+        spacingSpace: 'physical',
+        maxSamples: 16,
+        outside: 'error',
+      },
+      line,
+    ),
+    runtime,
+    line,
+  )
+  if (executed.result.kind !== 'profile') throw Error('Expected a profile')
+  expect(executed.result.series[0]?.values[0]).toBe(1)
+  await executed.release()
+  runtime.clear()
 })

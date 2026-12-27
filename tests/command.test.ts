@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -364,4 +364,119 @@ it('stops when it is cancelled, and touches no file after that', async () => {
   const late = await runCommand(['view', photo], watched, { signal })
   expect(late.exitCode).toBe(130)
   expect(after).toBe(0)
+})
+
+it('protects the program before reading it or making the picture', async () => {
+  const { all, run } = shell()
+  const plan = join(folder, 'plan.json')
+  const program = new TextEncoder().encode('{"version":1,"steps":[{"statistics":{}}]}')
+  all.set(plan, program)
+  await writeFile(plan, program)
+  for (const invoke of [run, commandLine]) {
+    const args = [
+      'cite',
+      join(folder, 'photo.png'),
+      '--component',
+      '1',
+      '--measure',
+      plan,
+      '--column',
+      'mean',
+      '--output',
+      `${folder}/./plan.png`,
+      '--overwrite',
+    ]
+    const answer = await invoke(args)
+    expect(answer.stderr).toMatch(/plan.json.*--output/)
+    expect(answer.exitCode).toBe(1)
+    expect(all.has(args[9] ?? '')).toBe(false)
+    expect(await readFile(plan, 'utf8')).toBe(new TextDecoder().decode(program))
+    expect(all.get(plan)).toBe(program)
+  }
+})
+
+it('protects the target of an input link and the source of a saved citation', async () => {
+  const path = join(folder, 'original.png')
+  const alias = join(folder, 'alias.png')
+  await writeFile(path, 'invalid')
+  await symlink(path, alias)
+  for (const args of [
+    ['view', alias],
+    ['cite', 'absent.json', alias],
+    ['cite', alias, '--point', '0,0'],
+  ]) {
+    const answer = await commandLine([...args, '--output', path, '--overwrite'])
+    expect(answer.stderr).toMatch(/original.png.*--output/)
+  }
+})
+
+it('checks the JSON destination before writing a citation picture', async () => {
+  const { all, run } = shell()
+  const json = join(folder, 'taken.json')
+  const output = join(folder, 'taken.png')
+  all.set(json, new Uint8Array(2))
+  await writeFile(json, '{}')
+  for (const invoke of [run, commandLine]) {
+    const answer = await invoke([
+      'cite',
+      join(folder, 'photo.png'),
+      '--point',
+      '1,2',
+      '--component',
+      '1',
+      '--output',
+      output,
+    ])
+    expect(answer.stderr).toContain('taken.json')
+    expect(all.has(output)).toBe(false)
+    expect(await readdir(folder)).not.toContain('taken.png')
+  }
+})
+
+it('keeps the data file that a header opens as a companion', async () => {
+  const header = join(folder, 'band.png.hdr')
+  const data = join(folder, 'band.png')
+  const description = new TextEncoder().encode(
+    'ENVI\nsamples = 2\nlines = 2\nbands = 1\nfile type = ENVI Standard\nheader offset = 0\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
+  )
+  const samples = Uint8Array.of(1, 2, 3, 4)
+  const { run } = shell([
+    [header, description],
+    [data, samples],
+  ])
+  await writeFile(header, description)
+  await writeFile(data, samples)
+  for (const invoke of [run, commandLine]) {
+    const answer = await invoke(['view', header, '--output', data, '--overwrite'])
+    expect(answer.stderr).toMatch(/band.png.*--output/)
+    expect(await readFile(data)).toEqual(Buffer.from(samples))
+  }
+})
+
+it('uses the file identity that the shell gives for a second name', async () => {
+  const { files } = shell()
+  const answer = await runCommand(['view', 'PHOTO.PNG', '--output', 'photo.png', '--overwrite'], {
+    ...files,
+    stat: async () => ({ id: 'one', bytes: 0, folder: false }),
+  })
+  expect(answer.stderr).toMatch(/photo.png.*--output/)
+})
+
+it('checks replacement through a linked directory before creating the other file', async () => {
+  const alias = join(folder, 'linked')
+  await symlink(folder, alias)
+  await writeFile(join(folder, 'linked.json'), '{}')
+  const answer = await commandLine([
+    'cite',
+    join(folder, 'photo.png'),
+    '--point',
+    '1,2',
+    '--component',
+    '1',
+    '--output',
+    join(alias, 'linked.png'),
+    '--overwrite',
+  ])
+  expect(answer.exitCode).toBe(1)
+  expect(await readdir(folder)).not.toContain('linked.png')
 })

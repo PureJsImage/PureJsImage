@@ -4,6 +4,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { cite as citeInNode, openCitation as openInNode } from '../src/cite/node.ts'
 import { sheet } from '../tests/helpers/cite.ts'
+import { npyFile } from '../tests/helpers/engine-job.ts'
 import { readerOf, scanOf } from '../tests/helpers/scan.ts'
 
 declare const citations: typeof import('../src/cite/index.ts')
@@ -179,4 +180,32 @@ test('cites a scan whose words a function of the page reads from the PNG', async
   expect(browser.made[0]?.notes.join()).toContain('reader 1.0 read these words')
   expect(browser.same).toEqual(['yes', 'unclear'])
   expect(browser.mistake).toContain('far')
+})
+
+test('keeps small terms and 64-bit extrema when reopening a number', async ({ page }) => {
+  await page.addScriptTag({ content: await bundled() })
+  const results = await page.evaluate(
+    async (inputs) => {
+      const values = []
+      for (const { bytes, measure } of inputs) {
+        const file = new File([Uint8Array.from(bytes)], 'values.npy')
+        const [saved] = (await citations.cite(file, { measure, maxTokens: 64 })).citations
+        if (!saved) throw Error('No citation')
+        const checked = await citations.openCitation(JSON.stringify(saved), { file, maxTokens: 64 })
+        values.push([saved.value?.value, checked.value?.value, checked.same])
+      }
+      return values
+    },
+    [
+      { bytes: [...npyFile(2, Float64Array.of(1e16, 1, -1e16, 3))], measure: 'mean' as const },
+      {
+        bytes: [...npyFile(2, BigUint64Array.of(2n ** 53n + 1n, 2n ** 53n + 3n))],
+        measure: 'maximum' as const,
+      },
+    ],
+  )
+  expect(results).toEqual([
+    [1, 1, 'yes'],
+    ['9007199254740995', '9007199254740995', 'yes'],
+  ])
 })

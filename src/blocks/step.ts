@@ -99,7 +99,10 @@ export interface Counted {
 /** What one step gives to the next one: an image, and what is known about it. */
 export interface Step {
   /** Read a chosen component before dividing the colors by opacity. */
-  readonly image: EngineImage & { readonly associated?: EngineImage }
+  readonly image: EngineImage & {
+    readonly associated?: EngineImage
+    readonly precise?: EngineImage
+  }
   readonly components: readonly Component[]
   readonly layout: Layout
   /** Known black and white of each component. Omitted for measured samples. */
@@ -430,6 +433,7 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
     ahead: _ahead,
     scratch: _scratch,
     associated,
+    precise,
     place,
     ...shape
   } = image
@@ -453,6 +457,9 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
           return { ...tile, x: part.x, y: part.y }
         },
       }),
+      ...(precise
+        ? { precise: cut(context, { ...step, image: precise }, `${key} float64`, area).image }
+        : {}),
       ...(associated
         ? { associated: cut(context, { ...step, image: associated }, `${key} stored`, area).image }
         : {}),

@@ -1,5 +1,6 @@
 import { replaced } from '../cli/arguments.ts'
 import type { CommandHost } from '../cli/host.ts'
+import { inputConflict } from '../cli/picture.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { storeRoots } from '../inspect/collection.ts'
 import { isHttpInput } from '../inspect/flags.ts'
@@ -9,6 +10,18 @@ import { Uint8ArraySink } from '../sink.ts'
 import { browserInput } from '../view/browser-input.ts'
 import { companionsIn } from './companions.ts'
 import type { CommandFiles, CommandOptions } from './types.ts'
+
+/** Resolve . and .. for a shell that gives no file identities. */
+function normalized(path: string) {
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    if (!part || part === '.') continue
+    if (part !== '..') parts.push(part)
+    else if (parts.length && parts.at(-1) !== '..') parts.pop()
+    else if (!path.startsWith('/')) parts.push(part)
+  }
+  return (path.startsWith('/') ? '/' : '') + parts.join('/')
+}
 
 /** A file of the shell, in memory. */
 interface Opened extends Required<Pick<InspectionOptions, 'name'>> {
@@ -85,6 +98,17 @@ export function filesHost(
   const nameOf = (path: string) => (path === pipe ? 'stdin' : path.slice(path.lastIndexOf('/') + 1))
   const about = ({ name, companions }: Opened) => ({ name, ...(companions && { companions }) })
 
+  const paths = new Map<string, string>()
+  const ids = new Map<string, string>()
+  let conflict: string | undefined
+  const protect = async (path: string) => {
+    conflict ??= paths.get(normalized(path))
+    if (ids.size) {
+      const id = (await safe.stat(path))?.id
+      if (id !== undefined) conflict ??= ids.get(id)
+    }
+    if (conflict) throw inputConflict(conflict)
+  }
   const host: CommandHost<Opened> = {
     program: 'purejsimage',
     nameOf,
@@ -111,10 +135,17 @@ export function filesHost(
         main = base + root
       }
       const name = nameOf(main)
+      if (paths.size) await protect(main)
       return {
         name,
         bytes: await safe.read(main),
-        companions: companionsIn(main.slice(0, main.length - name.length), name, safe),
+        companions: companionsIn(main.slice(0, main.length - name.length), name, {
+          ...safe,
+          async read(path) {
+            if (paths.size) await protect(path)
+            return safe.read(path)
+          },
+        }),
       }
     },
     async limits(path) {
@@ -185,7 +216,18 @@ export function filesHost(
       await host.write(output, memory.toUint8Array(), false, signal)
       return facts
     },
+    async protect(outputs, inputs) {
+      for (const path of outputs) {
+        paths.set(normalized(path), path)
+        const id = (await safe.stat(path))?.id
+        if (id !== undefined) ids.set(id, path)
+      }
+      for (const path of inputs) if (path && path !== pipe) await protect(path)
+      return host
+    },
     async present(path, data) {
+      if (conflict) throw inputConflict(conflict)
+      if (data) checkOutput(data.length)
       if (path === pipe) {
         toPipe = true
         return 'nothing'

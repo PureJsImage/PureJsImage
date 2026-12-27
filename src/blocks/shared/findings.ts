@@ -1,4 +1,4 @@
-import type { Area, EngineImage, EngineValue, Tile } from '../../engine/types.ts'
+import type { Area, EngineImage, EngineValue, SampleType, Tile } from '../../engine/types.ts'
 import { rec709Luma } from '../../luma.ts'
 import {
   type Advice,
@@ -266,12 +266,22 @@ const largestSample: Readonly<Record<string, number>> = {
  * Advice about samples that a mean or a maximum was made from. `held` of `all` samples have the
  * largest value `top`. Cameras with 10, 12 or 14 bits write files with 16.
  */
-export const clippedAdvice = (top: number, held: number, all: number): Advice[] =>
-  top >= 255 && Number.isInteger(top) && Number.isInteger(Math.log2(top + 1)) && held > 0.01 * all
+export const clippedAdvice = (
+  top: number,
+  held: number,
+  all: number,
+  type: SampleType,
+  white?: number,
+): Advice[] =>
+  held > 0.01 * all &&
+  top >= 255 &&
+  Number.isInteger(Math.log2(top + 1)) &&
+  (top === (white ?? largestSample[type]) ||
+    (type === 'uint16' && white === undefined && (top === 1023 || top === 4095 || top === 16383)))
     ? [
         {
           kind: 'clipped',
-          text: `${upper(percent(held / all))} of the measured samples are ${count(top)}, the largest value that the file or the camera can hold. They were brighter, so a mean is too low and the order of objects can be wrong.`,
+          text: `${upper(percent(held / all))} of the measured samples are ${count(top)}, the largest value in a ${Math.log2(top + 1)}-bit range. Check for clipping. It can lower the mean and change the order of objects.`,
         },
       ]
     : []

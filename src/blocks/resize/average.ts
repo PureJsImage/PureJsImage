@@ -1,4 +1,5 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
+import { remainder } from '../../sample-sum.ts'
 import { presentColor } from '../shared/markers.ts'
 import { difference, type Markers, meanOf, readWindow, scratch } from '../shared/window.ts'
 import type { Component } from '../step.ts'
@@ -99,7 +100,7 @@ export interface Averager {
 
 const never: Markers = []
 
-/** A sum, a count and the first present sample per output cell, even across input tiles. */
+/** A sum, a count and a correction or integer origin per output cell, even across input tiles. */
 export function average64(
   components: readonly Component[],
   across: Int32Array,
@@ -158,8 +159,16 @@ export function average64(
             if (!weight) continue
             const i = cell + c * cells.width * cells.height
             const n = sums[count + i] ?? 0
-            if (!n) refs[i] = value
-            sums[i] = (sums[i] ?? 0) + weight * difference(value, refs[i] ?? 0)
+            const sum = sums[i] ?? 0
+            if (typeof value === 'number') {
+              const term = weight * value
+              const next = sum + term
+              refs[i] = Number(refs[i]) + remainder(sum, term, next)
+              sums[i] = next
+            } else {
+              if (!n) refs[i] = value
+              sums[i] = sum + weight * difference(value, refs[i] ?? 0)
+            }
             sums[count + i] = n + weight
           }
         }
@@ -176,7 +185,8 @@ export function average64(
             const sum = sums[i] ?? 0
             if (typeof base === 'bigint' && color) {
               output[at] = n ? base + BigInt(Math.round(sum / n)) : 0n
-            } else if (n) output[at] = meanOf(base, sum, n)
+            } else if (n)
+              output[at] = typeof base === 'number' ? (sum + base) / n : meanOf(base, sum, n)
             else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
             else output[at] = color ? Number(components[c]?.missing[0] ?? 0) : Number.NaN
             if (markers && c === 2 && n)

@@ -43,11 +43,10 @@ async function calculate(
     return { found, choice, notes, ...(region ? { region } : {}) }
   }
   if (!region) throw invalidInput('This calculation needs a region.')
-  const found =
-    recipe.by === 'sample'
-      ? await sampleAt(file, choice, region, options)
-      : await statisticOf(file, choice, recipe.kind, region, options)
-  return { found, choice, region, notes: [] }
+  if (recipe.by === 'sample')
+    return { found: await sampleAt(file, choice, region, options), choice, region, notes: [] }
+  const { notes, ...found } = await statisticOf(file, choice, recipe.kind, region, options)
+  return { found, choice, region, notes }
 }
 
 /** One pixel says nothing to a reader, so the picture shows what is around it. */

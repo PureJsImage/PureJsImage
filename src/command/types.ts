@@ -6,7 +6,15 @@ import type { ReadWords } from '../pdf-pages/page-reader.ts'
 /** The files that a shell gives to a command. Paths come as they were typed. */
 export interface CommandFiles {
   /** Nothing when there is no file. Follow links as the shell does. */
-  stat(path: string): Promise<{ readonly bytes: number; readonly folder: boolean } | undefined>
+  stat(path: string): Promise<
+    | {
+        readonly bytes: number
+        readonly folder: boolean
+        /** Same for all names of one file, if known. */
+        readonly id?: string
+      }
+    | undefined
+  >
   read(path: string): Promise<Uint8Array>
   /** The names in a folder. */
   list(path: string): Promise<readonly string[]>

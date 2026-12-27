@@ -131,7 +131,7 @@ export async function convertWith<File>(
     const requested = readRecipe(values, formatsOf(output)?.[0])
     if (requested.format) checkName(output, requested.format)
     if ((await host.present(output)) !== 'nothing')
-      throw invalidInput('The output file exists already. Choose a new name.')
+      throw invalidInput(`The output file exists already. Choose a new name for "${output}".`)
     // The recipe names the dataset.
     const selection = sourceOptions(values, signal, await host.limits(values.limits, signal))
     const { dataset: _dataset, page: _page, ...settings } = selection

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { commandArguments } from '../../cli/arguments.ts'
 import {
   commandHelp,
@@ -9,6 +10,7 @@ import {
 } from '../../cli/help.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
+import { fileInfo } from '../../inspect/node-input.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -139,6 +141,11 @@ export async function command(args: string[], signal: AbortSignal) {
   for (const token of tokens) {
     if (token.kind !== 'option') continue
     if (!allowed.delete(token.name)) throw invalidInput(`Unexpected or duplicate --${token.name}`)
+  }
+  if (action === 'run' && values.output) {
+    const info = await fileInfo(resolve(values.output))
+    if (info && !info.isDirectory())
+      throw invalidInput(`"${values.output}" exists already. Choose a new --output folder.`)
   }
   const files =
     action === 'verify'

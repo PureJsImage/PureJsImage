@@ -1,22 +1,23 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { remainder, SampleSum } from '../sample-sum.ts'
 import type { NumericArray, NumericSampleType, NumericTile } from '../scientific/numeric-tile.ts'
 import { numericTileSampleOffset } from '../scientific/numeric-tile.ts'
 import {
   admitRasterAllocation,
   assertTileCoversRegion,
+  type NumericRasterGrid,
   normalizeNumericRasterGrid,
   normalizeRasterNoData,
   normalizeRasterTileRegion,
   numericRasterPlanSchemaVersion,
-  rasterNoDataNumber,
-  rasterSampleIsNoData,
-  resolveRasterOperationLimits,
-  type NumericRasterGrid,
   type RasterNoData,
   type RasterOperationLimits,
   type RasterResampling,
   type RasterTileRegion,
+  rasterNoDataNumber,
+  rasterSampleIsNoData,
+  resolveRasterOperationLimits,
 } from './raster-contracts.ts'
 
 export const rasterStatisticsAlgorithm = Object.freeze({
@@ -152,6 +153,7 @@ export const computeRasterRegionStatistics = (
   let invalidCount = 0
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY
+  const sum = new SampleSum()
   let mean = 0
   let sumSquaredDeviation = 0
   let underflow = 0
@@ -167,6 +169,7 @@ export const computeRasterRegionStatistics = (
       count += 1
       minimum = Math.min(minimum, value)
       maximum = Math.max(maximum, value)
+      sum.add(value)
       const delta = value - mean
       mean += delta / count
       sumSquaredDeviation += delta * (value - mean)
@@ -186,7 +189,7 @@ export const computeRasterRegionStatistics = (
     invalidCount,
     minimum: count === 0 ? null : minimum,
     maximum: count === 0 ? null : maximum,
-    mean: count === 0 ? null : mean,
+    mean: count === 0 ? null : sum.mean(count),
     variance: count === 0 ? null : sumSquaredDeviation / count,
     ...(histogram === undefined || counts === undefined
       ? {}
@@ -309,6 +312,7 @@ const sampledValue = (
     [left + 1, top + 1, fractionX * fractionY],
   ] as const
   let valueSum = 0
+  let correction = 0
   let weightSum = 0
   for (const [column, row, weight] of contributors) {
     if (weight === 0) continue
@@ -322,10 +326,13 @@ const sampledValue = (
     }
     const value = tileNumberAt(tile, column - tile.x, row - tile.y, component)
     if (!Number.isFinite(value) || rasterSampleIsNoData(value, noData)) continue
-    valueSum += value * weight
+    const term = value * weight
+    const next = valueSum + term
+    correction += remainder(valueSum, term, next)
+    valueSum = next
     weightSum += weight
   }
-  return weightSum >= minimumValidWeight ? valueSum / weightSum : Number.NaN
+  return weightSum >= minimumValidWeight ? (valueSum + correction) / weightSum : Number.NaN
 }
 
 const assertResampleSourceCoverage = (

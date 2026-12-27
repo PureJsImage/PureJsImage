@@ -1,5 +1,4 @@
 import { createEntry } from '../blocks/entry.ts'
-import { short } from '../blocks/shared/words.ts'
 import type { TableRow } from '../blocks/table.ts'
 import { invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
@@ -68,7 +67,7 @@ async function measured(
     throw invalidInput(
       `Each pixel here has ${components.length} numbers. Set "component" to choose one: ${components.map(({ id }, i) => `${i} (${id})`).join(', ')}.`,
     )
-  return { component, data, small, row: table.row(0) }
+  return { component, data, small, row: table.row(0), report: table.report }
 }
 
 const none = (region: CropOptions, what: string) => ({
@@ -111,6 +110,9 @@ export async function sampleAt(
   }
 }
 
+const precisionNotes = (report: string) =>
+  report.split('\n').filter((line) => line.includes('calculates in float64'))
+
 const statistics = { mean: 'mean', minimum: 'min', maximum: 'max' } as const
 
 /** One number for all samples of a part, as `run` gives it with the block `statistics`. */
@@ -120,11 +122,33 @@ export async function statisticOf(
   kind: CitedStatistic['kind'],
   region: CropOptions,
   options: Reading,
-): Promise<Found<CitedStatistic>> {
-  const { component, data, small, row } = await measured(file, choice, region, options)
-  const { finiteCount: valid = 0, invalidCount: missing = 0, [statistics[kind]]: value } = row
-  if (!valid || value === undefined || !Number.isFinite(value)) return none(region, kind)
+): Promise<Found<CitedStatistic> & { readonly notes: readonly string[] }> {
+  const { component, data, small, row, report } = await measured(file, choice, region, options)
+  const { finiteCount: valid = 0, invalidCount: missing = 0, [statistics[kind]]: raw } = row
+  if (!valid || raw === undefined) return { ...none(region, kind), notes: [] }
   const { unit } = component
+  let value: number | string = raw
+  if (!Number.isFinite(value))
+    throw invalidInput('The result exceeds float64. Rescale the samples before measuring.')
+  let notes = precisionNotes(report)
+  if (
+    small &&
+    kind !== 'mean' &&
+    (data instanceof BigInt64Array || data instanceof BigUint64Array)
+  ) {
+    // The hash needs these samples anyway. Keep the original integer even across a range
+    // too wide for the differences in the statistics table.
+    let best: bigint | undefined
+    for (let i = 0; i < data.length; i++) {
+      const n = data[i]
+      if (n === undefined || component.missing?.includes(n)) continue
+      if (best === undefined || (kind === 'minimum' ? n < best : n > best)) best = n
+    }
+    if (best !== undefined) {
+      value = Number.isSafeInteger(Number(best)) ? Number(best) : String(best)
+      notes = []
+    }
+  }
   let sha256: string | undefined
   if (small) {
     const hash = file.platform.sha256?.() ?? new IncrementalSha256()
@@ -132,6 +156,7 @@ export async function statisticOf(
     sha256 = hash.digest()
   }
   return {
+    notes,
     value: {
       kind,
       value,
@@ -160,6 +185,7 @@ export async function tableNumber(
   const { rowCount: rows, columns, report, exact } = table
   // The report has the line that a reader must look at, such as objects that the edge cuts.
   const notes = [
+    ...precisionNotes(report),
     ...(exact ? [] : ['The table was measured on a smaller copy, so its numbers are estimates.']),
     ...report.split('\n').flatMap((line) => (line.startsWith('CHECK ') ? [line.slice(6)] : [])),
   ]
@@ -220,7 +246,7 @@ function savedProgram({ version, open = {}, steps }: Program) {
 
 /** "35.2488 counts", for a sentence. The citation has all digits. */
 export function said({ value, unit }: { readonly value: number | string; readonly unit?: string }) {
-  const number = typeof value === 'number' && !Number.isInteger(value) ? short(value) : `${value}`
+  const number = String(value)
   // A ratio has no unit that a sentence needs.
   return unit === undefined || unit === '1' || unit === 'ratio' ? number : `${number} ${unit}`
 }

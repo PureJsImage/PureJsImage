@@ -201,3 +201,33 @@ it.each([1e-180, 1e155])('keeps the same deviation across tile sizes at %s', asy
   expect(await measured(1)).toBe(spread)
   expect(await measured(64)).toBe(spread)
 })
+
+it('keeps small samples in object means, projections and box averages', async () => {
+  const values = Float64Array.of(1e16, 1, -1e16, 3)
+  const data = npyFile(2, values)
+  const measured = await table({
+    data,
+    steps: [{ threshold: { above: -2e16 } }, { objects: { measure: 'source' } }],
+  })
+  expect(measured.rows[0]?.mean).toBe(1)
+  const smaller = await pixels({ data, steps: [{ resize: { width: 1 } }] })
+  expect(smaller.data[0]).toBe(1)
+  const planes = await pixels({
+    data: npyFile([4, 1, 1], values),
+    open: { axes: ['axis2', 'axis1'], at: { axis0: 'all' } },
+    steps: [{ project: { method: 'mean' } }],
+  })
+  expect(planes.data[0]).toBe(1)
+})
+
+it('retains a small mean across tiles and several scales of cancellation', async () => {
+  const data = Float64Array.of(1e40, 1e20, 1, -1e40, -1e20)
+  for (const size of [1, 2, 5]) expect((await tiled(data, size)).mean).toBe(0.2)
+})
+
+it('keeps small terms across groups of float32 samples', async () => {
+  const data = new Float32Array(128 * 64)
+  data.set([1e20, 1, -1e20, 3], 4094)
+  const result = await table({ data: npyFile(128, data), steps: [{ statistics: {} }] })
+  expect(result.rows[0]?.mean).toBe(4 / data.length)
+})
