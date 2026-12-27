@@ -108,6 +108,15 @@ describe('purejsimage cite', () => {
     })
   })
 
+  it('shows the readable rows of a cut photo on request', async () => {
+    const photo = await readFile('tests/fixtures/pdf/ycck-none.jpg')
+    await writeFile(at('cut.jpg'), photo.subarray(0, photo.length / 2))
+    const args = [at('cut.jpg'), '--region', '0,0,40,40', '--output', at('cut.png'), '--overwrite']
+    await expect(citeCommand(args, signal)).rejects.toThrow()
+    const seen = await citeCommand([...args, '--tolerant-decoding', 'partial'], signal)
+    expect(seen).toMatchObject({ check: expect.stringMatching(/ --tolerant-decoding partial$/u) })
+  })
+
   it('gives a damaged citation of a list its own answer', async () => {
     await citeCommand([at('fans.pdf'), '--find', '17.9', '--output', at('low.png')], signal)
     const good: unknown = JSON.parse(await readFile(at('low.json'), 'utf8'))

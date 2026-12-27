@@ -72,10 +72,10 @@ const usage = {
     commands: [
       'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--words tesseract] [--hidden-words replace] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
       'cite FILE|URL --row NAME --heading NAME [--near TEXT] [--page N], with the other options of --find',
-      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
+      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--tolerant-decoding partial] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
       'cite FILE|URL --point X,Y | --measure mean|minimum|maximum [--region X,Y,W,H] [--dataset N] [--at AXIS=N] [--component N]',
       'cite FILE|URL --measure REQUEST.json [--point X,Y] | --measure PROGRAM.json [--object LABEL --column NAME]',
-      'cite CITATION.json FILE|URL [--words tesseract] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite CITATION.json FILE|URL [--words tesseract] [--tolerant-decoding partial] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
     ],
     examples: [
       "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
