@@ -13,86 +13,12 @@ import type {
   NumbersParameter,
   Parameter,
 } from './block.ts'
-import { blur } from './blur/block.ts'
-import { calculate } from './calculate/block.ts'
-import { compare } from './compare/block.ts'
-import { component } from './component/block.ts'
+import { blocks } from './catalog.ts'
 import { accepts, checkKeys, expected, kindNames, StepError } from './definitions.ts'
-import { despeckle } from './despeckle/block.ts'
-import { evenLight } from './evenLight/block.ts'
-import { expect } from './expect/block.ts'
-import { fillHoles } from './fillHoles/block.ts'
-import { flip } from './flip/block.ts'
-import { gray } from './gray/block.ts'
-import { keep } from './keep/block.ts'
-import { mask } from './mask/block.ts'
-import { match } from './match/block.ts'
-import { matchColor } from './matchColor/block.ts'
-import { median } from './median/block.ts'
-import { merge } from './merge/block.ts'
-import { montage } from './montage/block.ts'
-import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
-import { objects } from './objects/block.ts'
 import { checkOther, isObject, type Other, type OtherProgram } from './other.ts'
-import { outline } from './outline/block.ts'
-import { overlay } from './overlay/block.ts'
-import { pageFacts } from './pageFacts/block.ts'
-import { project } from './project/block.ts'
-import { rectify } from './rectify/block.ts'
-import { region } from './region/block.ts'
-import { removeBorders } from './removeBorders/block.ts'
-import { resize } from './resize/block.ts'
-import { rotate } from './rotate/block.ts'
-import { scaleBar } from './scaleBar/block.ts'
-import { sharpen } from './sharpen/block.ts'
-import { split } from './split/block.ts'
-import { statistics } from './statistics/block.ts'
-import { straighten } from './straighten/block.ts'
-import { subtractBackground } from './subtractBackground/block.ts'
-import { text } from './text/block.ts'
-import { threshold } from './threshold/block.ts'
 
-/** The built-in blocks. One folder each. Types, checks, docs and tool definitions come from here. */
-export const builtIn = {
-  region,
-  component,
-  resize,
-  flip,
-  rotate,
-  gray,
-  blur,
-  median,
-  sharpen,
-  matchColor,
-  subtractBackground,
-  calculate,
-  match,
-  project,
-  mask,
-  threshold,
-  morphology,
-  fillHoles,
-  split,
-  objects,
-  keep,
-  statistics,
-  outline,
-  merge,
-  overlay,
-  montage,
-  text,
-  scaleBar,
-  compare,
-  despeckle,
-  removeBorders,
-  evenLight,
-  pageFacts,
-  straighten,
-  rectify,
-  expect,
-} as const satisfies Record<string, BlockDefinition>
-export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(Object.entries(builtIn))
+export { blocks, builtIn } from './catalog.ts'
 
 /** A checked step with its defaults filled in. */
 export interface ProgramStep {
