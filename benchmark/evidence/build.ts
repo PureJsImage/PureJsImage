@@ -16,17 +16,22 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { type Browser, chromium } from 'playwright'
 import sharp from 'sharp'
+import { longList, newEdition } from './make/books.ts'
 import * as catalogs from './make/catalogs.ts'
 import { run } from './make/document.ts'
+import { corrected, fourLabs, standby } from './make/folders.ts'
+import { bigMap } from './make/map.ts'
+import { mixedFolder, scans } from './make/paper.ts'
 import type { Maker } from './make/reports.ts'
 import * as reports from './make/reports.ts'
-import { prompt, type Task, type TaskId, tasks } from './tasks.ts'
+import { longerIds, prompt, type Task, type TaskId, tasks } from './tasks.ts'
 import type { Truth } from './truth.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const cache = process.env.EVIDENCE_CACHE ?? join(root, '.cache/evidence-tasks')
 const python = process.env.EVIDENCE_PYTHON ?? 'python3'
-const hashFile = join(import.meta.dirname, 'hashes.json')
+const hashFile = (id: TaskId) =>
+  join(import.meta.dirname, longerIds.includes(id) ? 'longer-hashes.json' : 'hashes.json')
 
 const measured =
   (id: TaskId): Maker =>
@@ -36,6 +41,14 @@ const measured =
     return truth
   }
 const makers: Readonly<Record<TaskId, Maker>> = {
+  standby,
+  'four-labs': fourLabs,
+  'long-list': longList,
+  'new-edition': newEdition,
+  corrected,
+  'big-map': bigMap,
+  'mixed-folder': mixedFolder,
+  scans,
   fans: reports.fans,
   amplifiers: reports.amplifiers,
   chargers: reports.chargers,
@@ -152,7 +165,7 @@ function checkUnits(id: TaskId, truth: Truth) {
       throw new Error(`The text of ${id} does not ask for ${name} with the unit ${unit}`)
 }
 function checkHashes(id: TaskId, files: string) {
-  const wanted: Hashes = JSON.parse(readFileSync(hashFile, 'utf8'))
+  const wanted: Hashes = JSON.parse(readFileSync(hashFile(id), 'utf8'))
   if (JSON.stringify(hashesOf(files)) === JSON.stringify(wanted.files[id])) return
   const now = versions()
   const other = Object.keys(now).filter((name) => now[name] !== wanted.versions[name])
@@ -164,7 +177,9 @@ function checkHashes(id: TaskId, files: string) {
 export async function writeHashes(ids: readonly TaskId[]) {
   const files: Record<string, Readonly<Record<string, string>>> = {}
   for (const id of ids) files[id] = hashesOf((await build(id, true)).files)
-  writeFileSync(hashFile, `${JSON.stringify({ versions: versions(), files }, null, 2)}\n`)
+  const first = ids[0]
+  if (!first) throw new Error('No tasks to hash')
+  writeFileSync(hashFile(first), `${JSON.stringify({ versions: versions(), files }, null, 2)}\n`)
 }
 
 /** Gives out one task: its files and TASK.md. The truth stays in the cache. */

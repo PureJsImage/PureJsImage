@@ -19,6 +19,12 @@ export interface DataPlace {
   readonly map: string
 }
 export interface TrueValue {
+  readonly source?: {
+    readonly file: string
+    readonly page?: number
+    readonly at?: readonly [number, number]
+  }
+  readonly decimal?: boolean
   readonly item: string
   readonly name: string
   /** Left out when only the place is asked for. */
@@ -45,6 +51,7 @@ export interface Grid {
   readonly values: readonly (number | null)[]
 }
 export interface Truth {
+  readonly ratios?: Grid
   /** The items that answer the question, in any order. */
   readonly answer: readonly string[]
   readonly values: readonly TrueValue[]
