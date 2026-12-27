@@ -92,6 +92,25 @@ it('reads packed columns across bands with mixed PNG filters and TIFF difference
     }
 })
 
+it('reads predictor rows that go on for several rows of the picture and end with it', async () => {
+  // Ghostscript names no bits for a picture of one bit, so that a filter row has eight picture rows.
+  const [width, height] = [16, 803]
+  const raw = Uint8Array.from({ length: 2 * height }, (_, i) => (i * 37) & 255)
+  const stored: number[] = []
+  for (let at = 0; at < raw.length; at += width) {
+    const part = raw.subarray(at, at + width)
+    stored.push(1, ...part.map((v, i) => v - (part[i - 1] ?? 0)))
+  }
+  const dict = `${zip}/BitsPerComponent 1/DecodeParms<</Predictor 15/Columns ${width}>>`
+  const file = (data: number[]) => image(width, height, deflateSync(Buffer.from(data)), dict)
+  const expected = Buffer.alloc(3 * width * height)
+  for (let i = 0; i < width * height; i++)
+    expected.fill((raw[i >> 3] ?? 0) & (128 >> (i & 7)) ? 255 : 0, 3 * i, 3 * i + 3)
+  expect((await read(await figure(file(stored)))).equals(expected)).toBe(true)
+  // One byte less than the picture needs is still damage.
+  await expect(read(await figure(file(stored.slice(0, -1))))).rejects.toBeInstanceOf(ImageError)
+})
+
 it('continues a full row read and restarts on a backward seek', async () => {
   const { file, expected } = grid(8, 15)
   const d = await (await openPdf(file)).select({ page: 1 })

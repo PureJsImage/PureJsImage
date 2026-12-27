@@ -1,7 +1,8 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import { columns } from './columns.ts'
-import { clippedWords, firstGlyph, invisibleWords } from './paint-order.ts'
+import { missingIn } from './form-rows.ts'
+import { clippedWords, emptyPlaces, firstGlyph, invisibleWords } from './paint-order.ts'
 import { alignRows } from './slope.ts'
 
 interface Box {
@@ -551,6 +552,8 @@ export function lines(
       }
       result.push(line)
       origins?.push(own)
+      const missing = missingIn.get(row)
+      if (missing && line.length === row.length) emptyPlaces.set(line, missing)
     }
   }
   if (cut.length) {

@@ -37,7 +37,7 @@ import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } fro
 import { type CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
 import type { CitedPicture, CitedRegion, CitedRole, PictureOptions } from './types.ts'
-import { gaps, pagesOf } from './value.ts'
+import { gaps, pagesOf, unreadOf } from './value.ts'
 
 export const noPdf = 'This file is no PDF. Tables are read from the stored words of PDF pages.'
 
@@ -258,12 +258,13 @@ export async function tablesOf(
     }
   }
   const { tables, notes } = asked ? closest(found, asked) : { tables: found, notes: [] }
+  const pagesWithPicture = include ? [] : await paper.unreadPictures(pages)
   const isScan = !tables.length && !noTable?.length && !!without?.length
   return {
     tables: tables.map(({ table }) => table),
     pagesWithoutTables: noTable ?? [],
     pagesWithoutWords: without ?? [],
-    pagesNotRead: notRead ?? [],
+    pagesNotRead: unreadOf({ pagesNotRead: notRead ?? [], pagesWithPicture }),
     notes: [
       // A page without words says so itself.
       ...(include || tables.length || isScan || notRead?.length
@@ -284,6 +285,7 @@ export async function tablesOf(
         pagesWithoutWords: without ?? [],
         pagesWithUnknown: unknown ?? [],
         pagesNotRead: notRead ?? [],
+        pagesWithPicture,
         whyNotRead,
         pagesFromPicture: pictured ?? [],
         readBy,

@@ -3,8 +3,16 @@ import type { Colors, Word } from '../cite/paper.ts'
 import type { PdfPages } from './index.ts'
 import type { Gray } from './marks.ts'
 import { shapeWarnings, sure } from './page-reader.ts'
-import { checkPaint, clippedWords, firstGlyph, invisibleWords, paintOrder } from './paint-order.ts'
+import {
+  checkPaint,
+  clippedWords,
+  drawnPages,
+  firstGlyph,
+  invisibleWords,
+  paintOrder,
+} from './paint-order.ts'
 import type { TextOfPage } from './text.ts'
+import type { Look } from './unread.ts'
 
 export interface Doubt {
   /** Indices in lines, from zero. */
@@ -15,21 +23,26 @@ export interface Doubt {
 }
 
 // Look at the bounds before asking for pixels. Most rules run between words.
-async function drawing(pdf: PdfPages, page: number, result: TextOfPage, signal?: AbortSignal) {
+async function drawing(
+  pdf: PdfPages,
+  page: number,
+  result: TextOfPage,
+  words: readonly Word[],
+  signal?: AbortSignal,
+  look?: Look,
+) {
   const { width, height, lines } = result
   if (width * height > 6e6 || lines.reduce((count, row) => count + row.length, 0) > 3000)
     throw Error()
-  const drawn = await pdf.draw(page, { width })
-  const strikes = drawn.notes
-    .filter((n) => n.kind.startsWith('StrikeOut drawn from corners') && n.count === 1)
-    .map((n) => n.box)
+  const known = drawnPages.get(lines) ?? (look?.drawn?.width === width ? look : undefined)
+  const drawn = known?.drawn ?? (await pdf.draw(page, { width }))
   let left = 200000
-  let needed = strikes.length > 0
+  let needed = false
   const marks = paintOrder.get(drawn.dataset) ?? []
   for (const mark of marks) {
     if (needed) break
     if (mark.letter !== undefined) {
-      needed = mark.opacity < 1 || mark.color === 0xffffff || !!mark.soft
+      needed = mark.opacity < 1 || (mark.color & 0xf0f0f0) === 0xf0f0f0 || !!mark.soft
       continue
     }
     const box = mark.shape
@@ -52,34 +65,13 @@ async function drawing(pdf: PdfPages, page: number, result: TextOfPage, signal?:
   if (!needed) return
   const { readRgb } = await import('../cite/pixels.ts')
   const { obstacles } = await import('../cite/visibility.ts')
+  const { drawnLines } = await import('../cite/drawn-lines.ts')
   const area = { x: 0, y: 0, width, height }
-  // Letters in the preview can run together. Keep a warning, but reserve
-  // strike marks for a line or an annotation through the word.
-  let budget = 200000
-  function stroke({ x, y, width, height }: Word, first = 0) {
-    if (strikes.length) return true
-    for (const mark of marks) {
-      if (--budget < 0) break
-      if (mark.letter !== undefined || mark.picture || !mark.opacity) continue
-      const { left, right, top, bottom } = mark.shape
-      if (
-        left <= x + width * 0.25 &&
-        right >= x + width * 0.75 &&
-        top <= y + height * 0.68 &&
-        bottom >= y + height * 0.32 &&
-        bottom - top <= height &&
-        // A thick band painted before the word is a highlight behind it.
-        (bottom - top <= height * 0.3 || (mark.glyphNumber ?? 0) > first)
-      )
-        return true
-    }
-    return false
-  }
+  const rgb = known?.rgb ?? (await readRgb(drawn, area, signal))
   return {
-    stroke,
-    rgb: await readRgb(drawn, area, signal),
+    rgb,
     scale: 1,
-    strikes,
+    lines: [drawnLines(marks, words, { rgb, scale: 1 })],
     obstacles: obstacles(drawn.dataset, area),
     notes: [],
   }
@@ -99,7 +91,7 @@ function preview(gray: Gray, grid: number): Colors {
         data[to + 2] =
           gray.data[row + Math.floor(((x + 0.5) * gray.width) / width)] ?? 255
   }
-  return { rgb: { width, height, data }, strikes: [], scale: width / grid, notes: [] }
+  return { rgb: { width, height, data }, scale: width / grid, notes: [] }
 }
 
 /** Use the same drawing and tests as citations. A failed drawing leaves the text and a warning. */
@@ -110,12 +102,14 @@ export async function doubtsOf(
   signal?: AbortSignal,
   gray?: Gray,
   scan = false,
+  look?: Look,
 ) {
   const { lines, notes, confidence } = result
   const doubts: Doubt[] = []
   let colors: Colors | undefined
-  let stroke: ((word: Word, first?: number) => boolean) | undefined
-  const words: Word[] = []
+  const words = lines.flatMap((row, line) =>
+    row.map(([text, x, y, width, height]): Word => ({ text, x, y, width, height, line })),
+  )
   if (
     pages &&
     lines.length &&
@@ -123,9 +117,7 @@ export async function doubtsOf(
     lines.some((row) => row.some((w) => !invisibleWords.has(w)))
   ) {
     try {
-      const drawn = await drawing(pages, page, result, signal)
-      colors = drawn
-      stroke = drawn?.stroke
+      colors = await drawing(pages, page, result, words, signal, look)
     } catch {
       throwIfAborted(signal)
       notes.push('Could not check for covered or crossed words. Check the page picture.')
@@ -134,12 +126,8 @@ export async function doubtsOf(
     if (lines.reduce((n, l) => n + l.length, 0) <= 3000) colors = preview(gray, result.width)
     else notes.push('Too many words to check for crossed values. Check the picture.')
   }
-  if (colors)
-    for (const [line, row] of lines.entries())
-      for (const [text, x, y, width, height] of row) words.push({ text, x, y, width, height, line })
-  const crossing = colors && (await import('../cite/crossed.ts')).crossing
+  const { crossing, drawnThrough } = colors ? await import('../cite/crossed.ts') : {}
   const visibility = colors && (await import('../cite/visibility.ts'))
-  const check = colors && (await import('../cite/number-marks.ts')).checkDrawing
   let unchecked = false
   let at = 0
   for (const [line, row] of lines.entries())
@@ -165,22 +153,20 @@ export async function doubtsOf(
         const issue = gray
           ? undefined
           : visibility?.wordVisibility(colors, one, words, firstGlyph.get(entry))
-        if (issue?.kind === 'page') {
-          if (!unchecked)
-            notes.push('Too many overlapping shapes to check visibility. Check the page picture.')
+        if (issue?.kind === 'page' && !unchecked) {
+          notes.push('Too many overlapping shapes to check visibility. Check the page picture.')
           unchecked = true
-        } else if (issue) doubts.push({ line, word, kind: issue.kind, reason: issue.reason })
-        else {
-          if (!gray) check?.(colors, [one], one)
-          const strike = crossing?.(colors, [one])
-          if (strike)
-            doubts.push({
-              line,
-              word,
-              kind: stroke && !stroke(one, firstGlyph.get(entry)) ? 'unsure' : 'crossed',
-              reason: strike,
-            })
         }
+        const strike = issue?.kind === 'hidden' ? undefined : crossing?.(colors, [one])
+        if (strike)
+          doubts.push({
+            line,
+            word,
+            kind: colors.lines && !drawnThrough?.(colors, one) ? 'unsure' : 'crossed',
+            reason: strike,
+          })
+        else if (issue && issue.kind !== 'page')
+          doubts.push({ line, word, kind: issue.kind, reason: issue.reason })
       }
       if (typeof score === 'number' && score < sure) {
         const last = doubts.at(-1)

@@ -352,7 +352,7 @@ it('keeps invisible words for review when the page paints ink in the same place'
 })
 it('tells a highlight behind a word from a line through it', async () => {
   const highlight = await printed('1 .8 .7 rg 8 69 60 3 re f 0 g BT /F 10 Tf 10 68 Td (36.2) Tj ET')
-  expect(highlight.doubts.map(({ kind }) => kind)).toEqual(['unsure'])
+  expect(highlight.doubts).toEqual([])
   const slanted = await printed('BT /F 10 Tf 10 40 Td (48.1) Tj ET .8 0 0 RG .6 w 8 41 m 36 45 l S')
   expect(slanted.doubts.map(({ kind }) => kind)).toEqual(['crossed'])
 })

@@ -8,6 +8,9 @@ const sides = [32, 30, 28, 26, 24, 22]
 /** Range of brightness from which a picture has something to find. */
 const least = 3
 
+/** Two copies of a photo resemble each other much more than this, also when one lost its rim. */
+const leastWhole = 0.6
+
 interface Tiny {
   readonly width: number
   readonly height: number
@@ -51,6 +54,43 @@ export function thumbOf({ width, height, data: pixels }: Gray): Thumb {
   const gain = Math.min(8, Math.max(1, 64 / range)) / points ** 2
   const data = Uint8Array.from(sums, (sum) => (sum - low) * gain + 0.5)
   return { ratio: width / height, range, gray: { width: w, height: h, data } }
+}
+
+/**
+ * The share of a picture, from 0 to 1, that shows something else than its place in another one. The
+ * place can be wrong by a pixel of these small views.
+ */
+export function apart({ gray: part }: Thumb, { gray: whole }: Thumb, matrix: Matrix) {
+  const { width, height, data } = part
+  const { a, b, c, d, tx, ty } = matrix
+  const block = 4
+  let [count, other] = [0, 0]
+  const seen = (x: number, y: number) => {
+    const [u, v] = [(x + 0.5) / width, (y + 0.5) / height]
+    const across = Math.floor((a * u + b * v + tx) * whole.width)
+    const down = Math.floor((c * u + d * v + ty) * whole.height)
+    return [across, down] as const
+  }
+  for (let top = 0; top + block <= height; top += block)
+    for (let left = 0; left + block <= width; left += block, count++) {
+      let least = Infinity
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          let sum = 0
+          for (let y = top; y < top + block; y++)
+            for (let x = left; x < left + block; x++) {
+              const [u, v] = seen(x, y)
+              const across = Math.min(whole.width - 1, Math.max(0, u + dx))
+              const down = Math.min(whole.height - 1, Math.max(0, v + dy))
+              sum += Math.abs(
+                (data[y * width + x] ?? 0) - (whole.data[down * whole.width + across] ?? 0),
+              )
+            }
+          least = Math.min(least, sum)
+        }
+      if (least > 20 * block * block) other++
+    }
+  return count ? other / count : 0
 }
 
 /** The view at a long side, turned to one of 8 positions, softened, with a mean of 0. */
@@ -114,6 +154,14 @@ function original(position: number, x: number, y: number, width: number, height:
   return [u, v] as const
 }
 
+/** The view of a whole picture. A catalog compares it with every photo of the other one. */
+const wholes = new WeakMap<Thumb, Tiny>()
+function wholeOf(thumb: Thumb) {
+  const whole = wholes.get(thumb) ?? tiny(thumb, side, 0)
+  wholes.set(thumb, whole)
+  return whole
+}
+
 /** Correlation of the part with the same area of the whole, from -1 to 1. */
 function agreement(part: Tiny, whole: Tiny, left: number, top: number) {
   let [s, ss, both, own] = [0, 0, 0, 0]
@@ -151,10 +199,18 @@ export class Part {
     this.#views = thumb.range < least ? [] : sides.map((long) => tiny(thumb, long, position))
   }
 
+  /** False when both pictures have one shape and look different as a whole. This is quick to tell. */
+  canBe(thumb: Thumb) {
+    const [part] = this.#views
+    const whole = wholeOf(thumb)
+    if (!part || part.width !== whole.width || part.height !== whole.height) return true
+    return agreement(part, whole, 0, 0) > leastWhole
+  }
+
   /** The place in the whole picture that looks most like this part. */
   in(thumb: Thumb): Resemblance {
     let best = { score: 0, left: 0, top: 0, width: 1, height: 1 }
-    const whole = tiny(thumb, side, 0)
+    const whole = wholeOf(thumb)
     if (thumb.range >= least)
       for (const part of this.#views)
         for (let top = 0; top <= whole.height - part.height; top++)

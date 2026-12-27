@@ -398,20 +398,28 @@ describe('an answer from words of a picture', () => {
   })
 
   it('compares two versions, and marks what the reader is not sure about', async () => {
-    const small = (value: string) => sheet([[value, 8, 10]], '', '', '40 30')
-    const file = await scanOf(small('23.4'))
-    // White words on the same picture, so that the pictures are the same.
-    const old = await scanOf(small('23.4'), '0 Tr 1 g /F 8 Tf 1 0 0 1 8 20 Tm (23.4) Tj')
+    const small = (value: string) => sheet([[value, 8, 20]], '', '', '200 40')
     const words = readerOf(small('28.4'), (word) => ({ ...word, confidence: 0.6 }))
     // The old file has stored words, so only the new one is read. Both pages are pictures too.
-    const report = await findChanges(old, file, { words })
+    const file = await scanOf(small('28.4'))
+    const report = await findChanges(small('23.4'), file, { words })
     if (report.kind !== 'documents') throw new Error('Expected documents')
     expect(report.words).toMatchObject([
       { kind: 'value', old: { text: '23.4' }, new: { text: '28.4', unsure: true } },
     ])
     expect(report.words[0]?.old?.unsure).toBeUndefined()
+    // Apart from the words, which the list above tells, the pages look the same.
     expect(report.figures).toMatchObject([{ name: 'page 1', verdict: 'same' }])
+    // Nobody compared the words without the reader.
+    const alone = await findChanges(small('23.4'), file)
+    if (alone.kind !== 'documents') throw new Error('Expected documents')
+    expect([alone.words, alone.figures]).toMatchObject([[], [{ verdict: 'unclear' }]])
     expect(report.notes[0]).toContain('reader 1.0 read the words of page 1 of the new file')
+    // White words on the same picture. There, another number is a mistake of the reader.
+    const old = await scanOf(small('23.4'), '0 Tr 1 g /F 8 Tf 1 0 0 1 90 20 Tm (23.4) Tj')
+    const equal = await findChanges(old, await scanOf(small('23.4')), { words })
+    if (equal.kind !== 'documents') throw new Error('Expected documents')
+    expect([equal.words, equal.figures.map(({ verdict }) => verdict)]).toEqual([[], ['same']])
     await expect(
       findChanges(old, file, { words: () => Promise.reject(new Error('no program')) }),
     ).rejects.toMatchObject({ code: 'WORDS_FAILED' })

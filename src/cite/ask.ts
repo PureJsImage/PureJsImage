@@ -23,7 +23,7 @@ import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { printed } from './printed.ts'
 import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
-import { gaps, listed, pagesOf } from './value.ts'
+import { gaps, listed, pagesOf, unreadOf } from './value.ts'
 
 const mostCitations = 8
 /** Places that a reason describes. All of them are in the citations. */
@@ -92,6 +92,8 @@ export interface Searched {
   readonly pagesWithoutWords: readonly number[]
   readonly pagesWithUnknown: readonly number[]
   readonly pagesNotRead: readonly number[]
+  /** Pages with a picture that has more words. This is empty when a cell was found. */
+  readonly pagesWithPicture: readonly number[]
   readonly whyNotRead: string | undefined
   /** Pages whose words a function read from the picture, and who did it. */
   readonly pagesFromPicture: readonly number[]
@@ -190,6 +192,7 @@ export async function search(
     pagesWithoutWords,
     pagesWithUnknown,
     pagesNotRead,
+    pagesWithPicture: places.length ? [] : await paper.unreadPictures(searched),
     whyNotRead,
     pagesFromPicture,
     readBy: reader,
@@ -262,7 +265,8 @@ export function open({ left, halves }: Searched): readonly string[] {
 }
 
 function notFound(asked: Asked, found: Searched): CiteAnswer {
-  const { pagesWithoutWords, pagesNotRead, readBy } = found
+  const { pagesWithoutWords, readBy } = found
+  const pagesNotRead = unreadOf(found)
   const rest = open(found)
   return {
     // A program that reads pictures can miss a name or read another one.

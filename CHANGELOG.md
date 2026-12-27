@@ -10,6 +10,8 @@ All notable changes to PureJsImage are documented in this file.
 - [Tesseract](docs/scans.md) checks numbers on pictures and short scans at another size. When the readings differ, `text` and `cite` keep the original reading and warn about it.
 - [Numbers read from scans](docs/scans.md) get a warning when a digit looks more like another digit in the file. The reading stays as it was.
 - [Read text from folders and page ranges](docs/pdf-pages.md) with `text` or `readText`. Read up to 20 pages of one PDF or use `--pages all`. The summary names pages without words. Save every note with `--json`. Use `--words tesseract` for pictures and scans. It also reads the caption strip of microscope pictures.
+- `text` says which check boxes of a PDF are chosen, and keeps each name of a form beside its value. `cite` and `evidence` add a note when the box before a word is empty.
+- A scan with a few stored words, such as a stamp, no longer counts as read. The reply says that its picture has more words, and `--words tesseract` reads them.
 - [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
 - [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`.
 - PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
@@ -21,7 +23,7 @@ All notable changes to PureJsImage are documented in this file.
 - Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
 - `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
   edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
-  values and words that changed. In code it is `findChanges` from
+  values and words that changed. Products of a catalog are paired by their code or name. In code it is `findChanges` from
   `purejsimage/changes`. [The guide](docs/compare.md) explains the words.
 - `cite`, `compare` and `text` read scanned pages with a program or service that you choose. Pass a function in `words`, or use
   `--words tesseract` in a shell. Every answer names the reader, and a value that it is not sure about is `unclear`.
@@ -110,11 +112,16 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF pages draw shadows from InDesign as dark as other programs do. The mask of a picture now takes the place of the
+  soft mask that is set around it. Both were applied before.
+- PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
+  U+FFFF. A dash in `8–10` was left out without a note.
 - Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
 - ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.
 - `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.
 - Statistics and object measurements keep small samples beside large 64-bit integers. JSON, CSV and citations keep the full digits of integer results. Use `table.printedRow(0)` for the same text in code.
 - HDF5, NetCDF-4 and Zarr check 64-bit fill values before applying a scale and offset.
+- `text`, `tables`, `cite` and `evidence` find more lines through numbers in a PDF: over one digit, dashed, dotted, light gray or drawn by hand. They also warn about near-white numbers, and no longer mark a clean 44 or a highlighted number.
 - Folder jobs check the whole cell, units and footnote marks before comparing a limit. A resumed job checks companion files too.
 - PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
   Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
@@ -191,6 +198,10 @@ All notable changes to PureJsImage are documented in this file.
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
   photo was beside it on the other side, and strips of a scan could have light lines between them. `compare` reported changes
   between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.
+- PDF pages that Ghostscript saved show all their pictures. Pictures with one bit for each pixel and JPEG 2000 pictures could be
+  missing, with a note on the page.
+- A JPEG 2000 picture in a PDF uses the `Decode` array of the file, as Poppler, Ghostscript and Firefox do. Before, photos that
+  need it were drawn as negatives.
 - A JPEG in a PDF that lost its end marker is drawn. Before, its place stayed white.
 - `inspect` names the right width for a page that is not US Letter in the call that draws it, such as 924 for A4.
 - `openCitation` answers `no` when the same file has no such page, plane or part. Before, it threw an error for pictures.

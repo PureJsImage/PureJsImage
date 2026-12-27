@@ -228,8 +228,9 @@ A second look the same day, after the merge of `text` for whole folders, one att
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 **A search for wrong answers** (2026-12-27): an agent with the task to break the library found 21 answers that were wrong or incomplete
-without a note. Fixed and merged so far: four about spectral maps, a digit that was read wrong in a caption strip, and four about names in a folder.
-Still open: strikes that were not seen, forms and check boxes, a scan with one stored line, and tables that go on over pages. Each case is a test.
+without a note. All 21 are repaired: five about spectral maps and caption strips, four about names in a folder, five about lines through numbers and
+near-white numbers, four about forms, check boxes, stamped scans and marks that a page prints itself, and three about headings and totals in tables.
+Each case is a test.
 
 Results that 0.31.0 saved must stay true. The repair of the spectral maps changed the last digits of some ratios, and `verify` then called
 old folders wrong. The calculation has a version now, and old folders are checked with the earlier one.
@@ -336,6 +337,22 @@ private pages and 62 pages of 50 public reports, 230 table values.
 - `benchmark/cite` lost exact answers, 70 to 55 of 88 on its open tables. The first round was tuned on them. On unseen pages exact answers
   rose.
 - Next: fewer notes on right answers, without new silent mistakes. A table without lines needs another sign that its names are right.
+
+**Tables over many pages** (2026-12-27). A table that goes on keeps its headings, its group and the first name of its row. The answer says from
+which page they are. 400 made documents from three programs, with 2 to 6 pages, 32 designs and every value known, gave this:
+
+| 22,432 readings with `tables` | Before | After |
+| --- | --- | --- |
+| Right | 11,498 | 12,376 |
+| Right, with a note | 6,022 | 6,376 |
+| Wrong, with a note | 4,237 | 3,544 |
+| Wrong, without a note | 629 | 136 |
+| Missing, without a note | 46 | 0 |
+
+- All 136 come from one design. There the next page has a new table with the same columns and without a title or a heading. A person cannot tell it from the
+  same table.
+- We compared 1,153 cells of real pages that had no doubt before. 1,086 are the same. Most of the others had a wrong heading and have the right one now,
+  such as a battery code over a column of weights.
 
 Done when: both goals hold on the documents that were set aside, counted once at the end.
 
@@ -516,8 +533,19 @@ folders and 202 unchanged photos. No change was called `same`, and no unchanged 
 for the test, with real photos. Pairs of public documents are still missing.
 
 A second test, made with other photos and another program, has 169 pairs in one folder. All 73 edits were found at the right place, no
-unchanged picture was called edited, and 7 answers were `unclear`. Real reports are harder. Of 53 public reports that `pdftocairo` saved
-again without a change, only 11 gave no entry, and 5 stopped at a limit. A second round works on this.
+unchanged picture was called edited, and 7 answers were `unclear`.
+
+Real reports are harder. We saved 122 public reports again without a change, once with `pdftocairo` and once with Ghostscript.
+At the start, only 11 of the first 53 copies gave no entry. After the second round, 87 of the 118 `pdftocairo` copies that open
+and 91 of the 122 Ghostscript copies give none. Another 17 and 20 give only `unclear` pictures. The other 14 and 11 have at least
+one wrong or doubtful entry. The goal of 95 of 100 is not reached. The causes that are left are formulas and scans whose words
+change with the program, dashes that Ghostscript cuts in another way, and pictures that `pdftocairo` moves or stores with less
+detail. 47 of the 122 reports were counted once, before the last changes.
+
+Catalogs are compared product by product, because their products move between pages. In the last 52 generated pairs with a code or
+a name for each product, all 355 changed lines were found and no other line was listed. Two photos of removed products were
+missed, and that is repaired. Products without a name are paired by their words, price and photo. When these do not fit, the answer
+is `unclear`. In the public task `new-edition`, all 33 changes were found and no others.
 
 ## 3. Be there when the agent starts
 

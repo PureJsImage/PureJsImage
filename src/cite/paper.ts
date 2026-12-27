@@ -1,15 +1,18 @@
 import { throwIfAborted } from '../abort.ts'
-import type { Area } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { pageWidth } from '../pdf-pages/detail.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
 import { shapeWarnings } from '../pdf-pages/page-reader.ts'
-import { clippedWords } from '../pdf-pages/paint-order.ts'
+import { clippedWords, paintOrder } from '../pdf-pages/paint-order.ts'
+import { pictureNote } from '../pdf-pages/picture-cover.ts'
+import type { TextOfPage } from '../pdf-pages/text.ts'
+import { lookAtPicture } from '../pdf-pages/unread.ts'
 import type { DrawnPage } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
 import { pageSize, readPages } from '../readers/pdf/pages.ts'
+import { type DrawnLines, drawnLines } from './drawn-lines.ts'
 import { checkDrawing } from './number-marks.ts'
 import { colorsOf, type Packed, packed } from './packed.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
@@ -60,10 +63,8 @@ export interface Grid {
 export interface WholePage {
   readonly rgb: Rgb | Packed
   readonly obstacles?: readonly Obstacle[]
-  /** Long and thin shapes. One can be a line through a word. */
-  readonly thin?: readonly Area[]
-  /** Single StrikeOut annotations. The reader combines repeated ones into one large box. */
-  readonly strikes: readonly CropOptions[]
+  /** The lines through words, from the list of drawings of each part of the page. */
+  readonly lines?: readonly DrawnLines[]
   /** Pixels of this drawing for each pixel of the grid. */
   readonly scale: number
   /** What the drawing warns about. */
@@ -131,6 +132,8 @@ export class Paper {
   readonly #shown: PdfPages
   readonly #signal: AbortSignal | undefined
   readonly #text = new Map<number, Promise<PageText>>()
+  /** Pages that are mostly a picture, until somebody asks what it has. */
+  readonly #pictures = new Map<number, TextOfPage | Promise<boolean>>()
   readonly #grids = new Map<number, Promise<Grid>>()
   readonly #wholes = new Map<number, Promise<WholePage | undefined>>()
   readonly #packed = new Set<number>()
@@ -225,7 +228,11 @@ export class Paper {
         Math.floor(Math.sqrt((mostTextPixels * points.width) / points.height)),
       ),
     )
-    const { lines, notes, readBy, confidence, blank } = await this.#plain.text(page, { width })
+    const text = await this.#plain.text(page, { width })
+    const { lines, readBy, confidence, blank } = text
+    const notes = text.notes.filter((note) => note !== pictureNote)
+    if (notes.length < text.notes.length && !this.#pictures.has(page))
+      this.#pictures.set(page, text)
     const hidden = !lines.length || readBy || notes.some((note) => note.includes('Invisible text'))
     if (!this.#grids.has(page)) this.#grids.set(page, this.#findGrid(page, !!hidden))
     const scale = (await this.grid(page)).width / width
@@ -248,6 +255,24 @@ export class Paper {
         })
       }
     return { words, notes, ...(readBy ? { readBy } : {}), ...(blank ? { blank } : {}) }
+  }
+
+  /**
+   * The pages whose pictures have words that nobody read, such as a scan with the stamp of a court.
+   * Without them nobody can say that something is not in the file. Ask after `text`.
+   */
+  async unreadPictures(pages: readonly number[]): Promise<readonly number[]> {
+    const found: number[] = []
+    for (const page of pages) {
+      let known = this.#pictures.get(page)
+      if (!known) continue
+      if (!(known instanceof Promise)) {
+        known = lookAtPicture(this.#plain, page, known, this.#signal).then((look) => !!look?.unread)
+        this.#pictures.set(page, known)
+      }
+      if (await known) found.push(page)
+    }
+    return found
   }
 
   /** The words can say that a page is no scan, which saves a look at all of its figures. */
@@ -338,7 +363,12 @@ export class Paper {
     const rgb = this.#packedLeft && whole ? packed(colorsOf(whole.rgb)) : undefined
     if (!whole || !rgb) return whole
     const bytes =
-      rgb.runs.length + 96 * ((whole.obstacles?.length ?? 0) + (whole.thin?.length ?? 0))
+      rgb.runs.length +
+      96 *
+        (whole.lines ?? []).reduce(
+          (sum, { through, unknown }) => sum + through.size + (unknown?.size ?? 0),
+          whole.obstacles?.length ?? 0,
+        )
     if (bytes > this.#packedLeft) return whole
     this.#packedLeft -= bytes
     this.#packed.add(page)
@@ -372,8 +402,7 @@ export class Paper {
     return {
       rgb: { data, width, height },
       obstacles: parts.flatMap((part) => part.obstacles),
-      thin: parts.flatMap((part) => part.thin),
-      strikes: parts.flatMap(({ strike }) => strike ?? []),
+      lines: parts.map((part) => part.lines),
       notes: parts.flatMap(({ notes }) => notes),
       scale: width / full,
     }
@@ -394,8 +423,7 @@ export class Paper {
         data: Uint8Array
         notes: readonly string[]
         obstacles: Obstacle[]
-        thin: Area[]
-        strike: CropOptions | undefined
+        lines: DrawnLines
       }[]
     | undefined
   > {
@@ -403,13 +431,12 @@ export class Paper {
     if (!region.height) return []
     try {
       const drawn = await this.draw(page, width, region, true)
-      const { data } = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
-      const strike = drawn.notes.find(
-        ({ kind, count }) => count === 1 && kind.startsWith('StrikeOut drawn from corners'),
-      )?.box
-      const thin: Area[] = []
-      const hidden = obstacles(drawn.dataset, region, thin)
-      return [{ data, notes: textsOf(drawn), strike, obstacles: hidden, thin }]
+      const rgb = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
+      const scale = width / (await this.grid(page)).width
+      const { words } = await this.text(page)
+      const lines = drawnLines(paintOrder.get(drawn.dataset) ?? [], words, { rgb, scale }, from)
+      const hidden = obstacles(drawn.dataset, region)
+      return [{ data: rgb.data, notes: textsOf(drawn), obstacles: hidden, lines }]
     } catch (error) {
       throwIfAborted(this.#signal)
       if (!isGone(error)) throw error

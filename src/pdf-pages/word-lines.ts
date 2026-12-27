@@ -1,7 +1,7 @@
 import { type Turn, turnedBack } from '../cite/turn.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { type CheckedWord, shapeWarnings } from './page-reader.ts'
-import { type Letter, lines } from './words.ts'
+import { type Letter, lines, type Word } from './words.ts'
 
 /**
  * Where the ink of a letter starts and ends, in parts of the size of its font above the baseline.
@@ -89,9 +89,38 @@ function tiltOf(words: readonly Sized[]) {
   return angles.length < 8 ? 0 : Math.atan(middle(angles) ?? 0)
 }
 
+const cells = 512
+/** Tells whether stored words cover most of a box on the page. */
+function coverOf(stored: readonly (readonly Word[])[], page: Pick<Area, 'width' | 'height'>) {
+  const taken = new Uint8Array(cells * cells)
+  const [across, down] = [cells / page.width, cells / page.height]
+  for (const line of stored)
+    for (const [, x, y, width, height] of line) {
+      const left = Math.max(0, Math.floor(x * across))
+      const right = Math.min(cells, Math.ceil((x + width) * across))
+      const bottom = Math.min(cells, Math.ceil((y + height) * down))
+      for (let row = Math.max(0, Math.floor(y * down)); row < bottom && left < right; row++)
+        taken.fill(1, row * cells + left, row * cells + right)
+    }
+  return ({ x, y, width, height }: Area) => {
+    let hits = 0
+    for (let j = 1; j <= 3; j++)
+      for (let i = 1; i <= 5; i++) {
+        const row = Math.floor((y + (height * j) / 4) * down)
+        hits += taken[row * cells + Math.floor((x + (width * i) / 6) * across)] ?? 0
+      }
+    return hits > 7
+  }
+}
+
+/** Words that go up or down along an edge have high boxes. */
+const isLevel = (line: readonly Word[]) =>
+  !line.some(([text, , , width, height]) => text.length > 2 && height > width)
+
 /**
  * Put words from a picture into lines, in the same way as the stored words of a page. `turn` made the
- * words upright, and `page` is the size of the page before that.
+ * words upright, and `page` is the size of the page before that. `stored` holds words of the file on
+ * the same page. They stay, and what the reader gave at their places is left out.
  */
 export function wordLines(
   words: readonly CheckedWord[],
@@ -102,6 +131,7 @@ export function wordLines(
   rotated: boolean,
   warn: (message: string) => void,
   batch = false,
+  stored: readonly Word[][] = [],
 ) {
   const all = words.flatMap(split).map(sized)
   const size = middle(all.flatMap((word) => word.size ?? [])) ?? middle(all.map((w) => w.height))
@@ -117,6 +147,20 @@ export function wordLines(
           ? [-sin, cos]
           : [cos, sin]
   const letters: Letter[] = []
+  const fromFile = new Set<Letter>()
+  const own = stored.map((line) =>
+    line.map(([text, x, y, w, h]): Word => [text, x + region.x, y + region.y, w, h]),
+  )
+  const isStored = own.length ? coverOf(own, page) : undefined
+  const isBeside = (line: readonly Word[]) => !turn && isLevel(line)
+  for (const line of own.filter(isBeside))
+    for (const [text, x, y, w, h] of line) {
+      const box = { left: x, right: x + w, top: y, bottom: y + h }
+      const place = { dx: 1, dy: 0, start: x, end: x + w, base: y + 0.8 * h, size: h }
+      const letter = { ...box, ...place, text, raised: false, space: 0 }
+      letters.push(letter, { ...letter, text: ' ' })
+      fromFile.add(letter)
+    }
   for (const word of all) {
     const { text, x, y, width, height, bottom, tall, confidence, size: own = size ?? height } = word
     // A dash has a flat box. Its middle says where the line is.
@@ -143,7 +187,7 @@ export function wordLines(
       top: Math.max(region.y, seen.y),
       bottom: Math.min(region.y + region.height, seen.y + seen.height),
     }
-    if (box.right <= box.left || box.bottom <= box.top) continue
+    if (box.right <= box.left || box.bottom <= box.top || isStored?.(seen)) continue
     const start = u * dx + v * dy - across / 2
     const place = {
       dx,
@@ -161,15 +205,20 @@ export function wordLines(
     letters.push({ ...box, ...place, text }, { ...box, ...place, text: ' ' })
   }
   const origins: Letter[][] = []
-  const rows = lines(letters, region, rotated, warn, origins, batch)
+  const read = lines(letters, region, rotated, warn, origins, batch)
+  const rest = stored.filter((_, i) => !isBeside(own[i] ?? []))
+  for (const [i, line] of origins.entries())
+    for (const [j, { shapeWarning }] of line.entries()) {
+      const entry = read[i]?.[j]
+      if (entry && shapeWarning) shapeWarnings.set(entry, shapeWarning)
+    }
   return {
-    lines: rows,
-    confidence: origins.map((line, i) =>
-      line.map((word, j) => {
-        const entry = rows[i]?.[j]
-        if (entry && word.shapeWarning) shapeWarnings.set(entry, word.shapeWarning)
-        return word.confidence ?? null
-      }),
-    ),
+    lines: [...read, ...rest],
+    /** Whether the reader gave one of them. */
+    isRead: origins.some((line) => line.some((word) => !fromFile.has(word))),
+    confidence: [
+      ...origins.map((line) => line.map((word) => word.confidence ?? null)),
+      ...rest.map((line) => line.map(() => null)),
+    ],
   }
 }

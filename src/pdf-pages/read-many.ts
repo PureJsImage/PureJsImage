@@ -12,7 +12,9 @@ import { type OpenOptions, openPdfPages, type PdfPages } from './index.ts'
 import type { Gray } from './marks.ts'
 import { openedBytes } from './opened.ts'
 import { batchText } from './paint-order.ts'
+import { pictureNote, unreadNote } from './picture-cover.ts'
 import type { TextOfPage } from './text.ts'
+import { lookAtPicture } from './unread.ts'
 
 export interface TextOptions extends OpenOptions {
   /** Pages from 1. Pass 'all' to go past page 20 of a single PDF. */
@@ -110,6 +112,24 @@ async function pdfDocument(input: ImageInput, options: TextOptions, batch: Batch
           result = { ...result, blank: true }
         }
       }
+      const look = await lookAtPicture(pdf, page, result, options.signal)
+      if (look?.unread && words) {
+        const { prepareScan, textOf } = await import('./picture-words.ts')
+        const scan = await prepareScan(pdf, page, words, options.signal)
+        if (scan) {
+          const found = result
+          return {
+            gray: scan.gray,
+            answer: scan.answer.then((read) => textOf(read, points, { width }, found, true, true)),
+          }
+        }
+      }
+      if (look) {
+        const notes = result.notes.filter((note) => note !== pictureNote)
+        result = look.unread
+          ? { ...result, notes: [unreadNote, ...notes], unreadPicture: true }
+          : { ...result, notes }
+      }
       const doubts = await doubtsOf(
         result,
         page,
@@ -117,6 +137,7 @@ async function pdfDocument(input: ImageInput, options: TextOptions, batch: Batch
         options.signal,
         undefined,
         !!scans?.[page - 1],
+        look,
       )
       if (result.lines.length) batch.hint?.(pdf, page, result)
       return { answer: Promise.resolve(result), doubts }

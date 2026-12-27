@@ -86,6 +86,7 @@ export async function program(
 ) {
   let marks: Mark[] = []
   let glyphNumber = 0
+  let ofLetter = false
   const pageRegion = region
   type Entry = Note & { sources?: readonly string[] }
   const notes = new Map<string, Entry>()
@@ -250,12 +251,15 @@ export async function program(
       ...(s.ais && { ais: true }),
       ...(group && { group }),
       ...(picture ? { picture } : {}),
+      ...(ofLetter && { ofLetter }),
     })
   }
   async function image(obj: Stream, s: State, resources: Dict, letter: boolean) {
     const m = s.matrix
     if (!inverse(m)) return
     const stencil = file.get(obj.dict.get('ImageMask')) === true
+    // The soft mask of a picture takes the place of the current one. Shadows often store it twice.
+    if (s.soft && stream(file.get(obj.dict.get('SMask')))) s = { ...s, soft: undefined }
     // What is thinner than one step of opacity does not get a whole pixel.
     const thin = Math.min(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])) < 1 / 255
     const opaque = s.ca === 1 && !s.soft && !s.blend
@@ -502,9 +506,20 @@ export async function program(
       if (!v.length) return
       if (!s.font) {
         if (!shown || (!text && s.mode === 3)) return
-        const error = unsupportedOperation(
-          'Cannot read text without a PDF font. Save a copy with embedded fonts.',
-        )
+        // In a file that was cut off, the font is one of the parts that are gone.
+        const isDamaged = file.rebuilt || file.repaired
+        if (isDamaged && !text) {
+          warn('Text skipped. The PDF is damaged or incomplete.')
+          return
+        }
+        const error = isDamaged
+          ? new ImageError(
+              'INVALID_INPUT',
+              'The PDF is damaged or incomplete. The font of this text is not in the file. Get another copy of the file.',
+            )
+          : unsupportedOperation(
+              'Cannot read text without a PDF font. Save a copy with embedded fonts.',
+            )
         if (!text) throw error
         // The other words of the page can still be right.
         failed ??= error
@@ -549,7 +564,13 @@ export async function program(
             // A glyph of a Type 3 font paints with its own small program. Text modes do not apply.
             const matrix = multiply(m, procedure.matrix)
             const own = procedure.resources ?? resources
-            await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
+            const outer = ofLetter
+            ofLetter = true
+            try {
+              await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
+            } finally {
+              ofLetter = outer
+            }
           } else if (outline?.length) {
             const at = x || y ? translate(m, -x, -y) : m
             // A repeated warning about a letter of a pattern cell has no place of its own.
@@ -931,7 +952,8 @@ export async function program(
                 label = kind ?? label
                 if (kind === 'Form') await form(obj, s, resources, depth)
                 else if (kind === 'Image') {
-                  if (!text) await image(obj, s, resources, !!procedure)
+                  if (text) text.picture(s)
+                  else await image(obj, s, resources, !!procedure)
                 } else warn('Unknown external object skipped')
               },
               () => warn(`${label} skipped. Check the original PDF.`),

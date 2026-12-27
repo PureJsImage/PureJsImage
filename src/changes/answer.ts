@@ -77,15 +77,19 @@ const boxes = (changes: readonly Change[] = [], most: number) => ({
   ...(changes.length > most ? { more: changes.length - most } : {}),
 })
 
+const unsureCopy =
+  'It can be a copy of the old picture in `like`. That is not certain, so look at both.'
+
 function pictureEntry(picture: PictureChange, most: number) {
-  const { verdict, old, new: next, was, reason, changes } = picture
+  const { verdict, old, new: next, was, like, reason, changes } = picture
   const about = described(picture)
   return {
     verdict,
     ...(old === next ? { name: next } : { ...(old && { old }), ...(next && { new: next }) }),
     ...(was && { was }),
+    ...(like && { like }),
     ...(about && { about }),
-    ...(reason && { reason }),
+    ...(reason ? { reason } : like ? { reason: unsureCopy } : {}),
     ...boxes(changes, most),
   }
 }
@@ -93,7 +97,7 @@ function pictureEntry(picture: PictureChange, most: number) {
 const placed = ({ page, box }: FigurePlace) => ({ page, box })
 
 function figureEntry(figure: FigureChange, most: number) {
-  const { verdict, name, old, new: next, was, reason, changes } = figure
+  const { verdict, name, old, new: next, was, like, reason, changes } = figure
   // The size on the page and the format inside of the file say little here.
   const about = described({ verdict, ...pick(figure) })
   return {
@@ -102,8 +106,9 @@ function figureEntry(figure: FigureChange, most: number) {
     ...(old && { old: placed(old) }),
     ...(next && { new: placed(next) }),
     ...(was && { was: { name: was.name, ...placed(was) } }),
+    ...(like && { like: { name: like.name, ...placed(like) } }),
     ...(about && { about }),
-    ...(reason && { reason }),
+    ...(reason ? { reason } : like ? { reason: unsureCopy } : {}),
     ...boxes(changes, most),
   }
 }
@@ -122,12 +127,14 @@ function wordEntry(change: WordChange, letters: number) {
     text: cut(text, letters),
     ...(unsure && { unsure }),
   })
-  const { kind, old, new: next, near, times, lines } = change
+  const { kind, old, new: next, part, near, was, times, lines } = change
   return {
     kind,
     ...(old && { old: side(old) }),
     ...(next && { new: side(next) }),
+    ...(part && (part.old !== old?.text || part.new !== next?.text) && { part }),
     ...(near && { near }),
+    ...(was && { was }),
     ...(times && { times }),
     ...(lines && { lines }),
   }
@@ -198,7 +205,9 @@ function pictureLists({ pictures }: FolderChanges, room: number) {
 function documentLists({ figures, words }: DocumentChanges, room: number) {
   const items = ranked(figures)
   const forms = [100, 3, 1].map((most) => (item: FigureChange) => figureEntry(item, most))
-  const texts = [400, 120, 60].map((letters) => (item: WordChange) => wordEntry(item, letters))
+  const texts = [room === everything ? everything : 400, 120, 60].map(
+    (letters) => (item: WordChange) => wordEntry(item, letters),
+  )
   const length = (lines: readonly string[]) => lines.join(',\n').length
   // The words take what the pictures leave, and at least half.
   const least = Math.min(room / 2, length(fitted(words, texts, room)))

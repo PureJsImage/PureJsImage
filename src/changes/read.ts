@@ -18,19 +18,22 @@ export interface Picture extends View {
   readonly frames: number
 }
 
-/** The usual row with transparent pixels, on white paper. */
-function paintBytes(row: Uint8Array, out: Uint8Array) {
+/** The usual row with transparent pixels, on white or black paper. True when some are transparent. */
+function paintBytes(row: Uint8Array, out: Uint8Array, ground: number) {
+  let least = 255
   for (let p = 0, i = 0; i < out.length; p += 4, i += 3) {
     const cover = row[p + 3] ?? 0
-    const paper = 255 * (255 - cover) + 127
+    if (cover < least) least = cover
+    const paper = ground * (255 - cover) + 127
     out[i] = ((row[p] ?? 0) * cover + paper) / 255
     out[i + 1] = ((row[p + 1] ?? 0) * cover + paper) / 255
     out[i + 2] = ((row[p + 2] ?? 0) * cover + paper) / 255
   }
+  return least < 255
 }
 
-/** Puts a row of any pixel format on white paper, as red, green and blue from 0 to 255. */
-function paint(row: Uint8Array, channels: number, bytes: number, out: Uint8Array) {
+/** The same for any pixel format, as red, green and blue from 0 to 255. */
+function paint(row: Uint8Array, channels: number, bytes: number, out: Uint8Array, ground: number) {
   const view = new DataView(row.buffer, row.byteOffset, row.length)
   const sample =
     bytes === 1
@@ -41,13 +44,16 @@ function paint(row: Uint8Array, channels: number, bytes: number, out: Uint8Array
   const step = channels * bytes
   const colors = channels > 2 ? bytes : 0
   const alpha = channels === 4 ? 3 * bytes : channels === 2 ? bytes : 0
+  let least = 1
   for (let p = 0, i = 0; i < out.length; p += step, i += 3) {
     const cover = alpha ? Math.min(1, sample(p + alpha) / 255) : 1
+    if (cover < least) least = cover
     for (let k = 0; k < 3; k++) {
-      const v = 255 + (sample(p + k * colors) - 255) * cover
+      const v = ground + (sample(p + k * colors) - ground) * cover
       out[i + k] = v < 0 ? 0 : v > 255 ? 255 : v + 0.5
     }
   }
+  return least < 1
 }
 
 function plainRow(row: Uint8Array, channels: number, out: Uint8Array) {
@@ -76,8 +82,9 @@ export async function pictureOf(
     size = request
   }
   const { width, height } = size
+  let clear = false
 
-  async function read(wide: number, high: number): Promise<Planes> {
+  async function read(wide: number, high: number, ground = 255): Promise<Planes> {
     // A JPEG is quicker at a part of its size.
     const by = reduces ? [8, 4, 2].find((n) => wide * n <= width && high * n <= height) : undefined
     const edge = Math.max(width, height)
@@ -97,8 +104,9 @@ export async function pictureOf(
           for (let y = 0; y < block.height; y++) {
             const row = block.data.subarray(y * block.stride, y * block.stride + length)
             if (plain) plainRow(row, channels, rgb)
-            else if (bytesPerSample === 1 && channels === 4) paintBytes(row, rgb)
-            else paint(row, channels, bytesPerSample, rgb)
+            else if (bytesPerSample === 1 && channels === 4)
+              clear = paintBytes(row, rgb, ground) || clear
+            else clear = paint(row, channels, bytesPerSample, rgb, ground) || clear
             shrinker.add(block.y + y, rgb)
           }
         } finally {
@@ -114,5 +122,6 @@ export async function pictureOf(
   const drawn = session.inspection.reader?.id === 'purejsimage/pdf-pages'
   const measured = opened.kind !== 'image' && !drawn
   const format = session.inspection.format ?? 'unknown'
-  return { width, height, format, frames, drawn, ...(measured ? { measured } : {}), read }
+  const isClear = () => clear
+  return { width, height, format, frames, drawn, ...(measured ? { measured } : {}), read, isClear }
 }

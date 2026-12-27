@@ -26,7 +26,10 @@ const isAboutSearch = (note: string) =>
   [notAround, inOthers, outsideNames].some((start) => note.startsWith(start))
 export const notRead = (reason: string) => `The words of this page could not be read. ${reason}`
 
-export const notesOfMatch = (find: string, { likeness, text, raised, apart }: Match) => [
+export const notesOfMatch = (find: string, { likeness, text, raised, apart, notChosen }: Match) => [
+  ...(notChosen
+    ? [`The check box before ${quoted(notChosen)} is empty. Look at the picture.`]
+    : []),
   ...(likeness === 'same'
     ? []
     : [`Not an exact match for ${quoted(find)}: the file says ${quoted(text)}.`]),

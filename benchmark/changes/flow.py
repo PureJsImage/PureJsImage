@@ -182,6 +182,22 @@ def scan(doc, out):
     paper.save()
 
 
+def catalog(doc, out):
+    """Pages with photos and lines of text at given places, in points from the left and the top."""
+    from reportlab.pdfgen import canvas
+
+    wide, high = doc["size"]
+    paper = canvas.Canvas(out, pagesize=(wide, high), invariant=1)
+    for page in doc["pages"]:
+        for x, y, w, h, file in page["photos"]:
+            paper.drawImage(file, x, high - y - h, w, h)
+        for x, y, size, text in page["texts"]:
+            paper.setFont(doc["face"], size)
+            paper.drawString(x, high - y, text)
+        paper.showPage()
+    paper.save()
+
+
 with open(sys.argv[1], encoding="utf-8") as stream:
     job = json.load(stream)
-{"reportlab": reportlab, "cairo": cairo, "scan": scan}[job["by"]](job["doc"], job["out"])
+{"reportlab": reportlab, "cairo": cairo, "scan": scan, "catalog": catalog}[job["by"]](job["doc"], job["out"])

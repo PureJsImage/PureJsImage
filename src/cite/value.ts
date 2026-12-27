@@ -38,6 +38,13 @@ export function pagesOf(pages: readonly number[]) {
   return `page${pages.length > 1 ? 's' : ''} ${shown.length ? `${shown.join(', ')} and ${last}` : last}`
 }
 
+/** Pages whose words were not read, or not all of them. */
+export const unreadOf = ({
+  pagesNotRead,
+  pagesWithPicture,
+}: Pick<Places, 'pagesNotRead' | 'pagesWithPicture'>) =>
+  [...pagesNotRead, ...pagesWithPicture].sort((a, b) => a - b)
+
 /** Pages whose words cannot answer. */
 export function gaps(
   places: Pick<
@@ -45,14 +52,16 @@ export function gaps(
     | 'pagesWithoutWords'
     | 'pagesWithUnknown'
     | 'pagesNotRead'
+    | 'pagesWithPicture'
     | 'whyNotRead'
     | 'pagesFromPicture'
     | 'readBy'
   >,
 ) {
   const { pagesWithoutWords, pagesWithUnknown, pagesNotRead, whyNotRead } = places
-  const { pagesFromPicture, readBy } = places
+  const { pagesFromPicture, readBy, pagesWithPicture } = places
   const without = pagesWithoutWords.length
+  const pictured = pagesWithPicture.length
   const unknown = pagesWithUnknown.length
   return [
     ...(whyNotRead === undefined
@@ -66,6 +75,11 @@ export function gaps(
     ...(without
       ? [
           `${upper(pagesOf(pagesWithoutWords))} ${without > 1 ? 'have' : 'has'} no stored words. Look at the picture, or set "words" to read it.`,
+        ]
+      : []),
+    ...(pictured
+      ? [
+          `The picture on ${pagesOf(pagesWithPicture)} has words that are not stored. Look at the picture, or set "words" to read it.`,
         ]
       : []),
     ...(unknown
@@ -87,7 +101,7 @@ function notFound(find: string, places: Places): CiteAnswer {
       : `the ${read} pages with ${readBy ? '' : 'stored '}words`
   return {
     // A program that reads pictures misses about one number of six.
-    found: pagesNotRead.length || readBy || places.replacedOn ? 'unclear' : 'no',
+    found: unreadOf(places).length || readBy || places.replacedOn ? 'unclear' : 'no',
     reason: [
       read
         ? `${quoted(find)} is not in the words of ${where}.`
@@ -105,7 +119,7 @@ function notFound(find: string, places: Places): CiteAnswer {
     overviewTokens: 0,
     citations: [],
     pagesWithoutWords,
-    pagesNotRead,
+    pagesNotRead: unreadOf(places),
   }
 }
 

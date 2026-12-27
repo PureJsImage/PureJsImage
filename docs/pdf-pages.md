@@ -20,16 +20,18 @@ use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`. [`inspect
 
 ## Read a folder
 
-- `text` takes a folder, or files in your order. Each page starts with its file and page number.
+- `text` takes a folder or files. Each page starts with its file and page number.
 - One PDF gives its first 20 pages and the command for the rest. `--pages all`, `2-9` or `3,5` chooses. A folder
   gives all pages.
 - Look at the picture before you use a word in `~~crossed out~~`, `[hidden words]` or `[? unsure]`. A value without
-  a mark can still be an old one.
+  a mark can still be an old one. Such signs of the page itself get a backslash.
 - `--check check.png` frames the marked words on up to eight [sheets](evidence.md#check-the-pictures).
-  With no marks it writes no picture. For one file use `checkSheets(file, readText([file]))` from `purejsimage/cite`.
+  In code use `checkSheets(file, readText([file]))` from `purejsimage/cite`.
+- `[x]` is a chosen check box and `[ ]` an empty one, `☒` and `☐` in `lines`. `[no text]` in a form is a
+  place without words, such as for a signature.
 - `--json` prints one line per page with `lines`, `notes` and `doubts`. A doubt names its `line` and `word`, counted
   from zero. A file that fails has an `error`, and the exit code is 2.
-- `--words tesseract` reads photos and scans too, when Tesseract is installed.
+- `--words tesseract` reads photos and scans with Tesseract.
 
 ```js
 import { readText } from 'purejsimage/pdf-pages'
@@ -40,7 +42,7 @@ for await (const page of readText('reports')) {
 }
 ```
 
-In a browser pass the files of a file picker, or a list of `{ name, input }` with bytes. `{ pages: 'all' }` works as above.
+In a browser pass the files of a file picker, or a list of `{ name, input }` with bytes. `{ pages: 'all' }` works too.
 
 ## In code
 
@@ -86,8 +88,8 @@ fonts that were replaced, letters without a known character and parts that were 
   row and column, also for merged cells. An empty cell has no word here. Compare the sign and the decimal point with the
   drawing.
 - **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
-  `hiddenText: true` for such a page. If `lines` is empty, check the notes. A photo can still have a caption. To
-  read the picture, pass a function in `words`, or use `--words tesseract`.
+  `hiddenText: true` for such a page. A note says when the picture has more words than
+  the stored ones, such as a scan with a stamp. To read it, pass a function in `words`, or use `--words tesseract`.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows both.
 - **Formulas:** a raised or lowered letter can join the word beside it. Look at the drawing.
 - **Forms:** values of fields count as words. A note says when a value and its saved picture differ.

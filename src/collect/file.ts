@@ -232,7 +232,9 @@ async function lineOf(
   const named = item === undefined ? {} : { item }
   if (found === 'no' || !first) {
     const state = found === 'no' ? await absent(opened) : 'unclear'
-    return { ...named, state, notes: [reason], citations: [] }
+    // A job cannot take a reader for scans.
+    const note = reason.replaceAll(', or set "words" to read it.', '.')
+    return { ...named, state, notes: [note], citations: [] }
   }
   const { page } = first.picture
   const [text, row, heading] = [
@@ -289,7 +291,10 @@ async function wordsOf({ known: { paper } }: Opened) {
 /** Without all of its words, a file does not say what is missing in it. */
 async function absent(opened: Opened) {
   const { some, unread } = await wordsOf(opened)
-  return some && !unread ? 'no' : 'unclear'
+  if (!some || unread) return 'unclear'
+  const { paper } = opened.known
+  const pages = Array.from({ length: paper?.count ?? 0 }, (_, i) => i + 1)
+  return (await paper?.unreadPictures(pages))?.length ? 'unclear' : 'no'
 }
 
 interface Tried {

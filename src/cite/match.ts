@@ -20,6 +20,8 @@ export interface Match {
   readonly mark?: string
   /** A sign that stands before the number with a gap. It can also mean an empty cell. */
   readonly apart?: string
+  /** The words behind an empty check box. They are not chosen. */
+  readonly notChosen?: string
 }
 
 export interface Found {
@@ -54,6 +56,9 @@ export const plain = (text: string) =>
     .replace(dashes, '-')
     .replace(/[\u2018\u2019\u02bc]/gu, "'")
     .replace(/[\u201c\u201d]/gu, '"')
+    // `text` prints check boxes in this way.
+    .replace(/[☑☒]/gu, '[x]')
+    .replace(/☐/gu, '[]')
     .toLowerCase()
 
 const isDigit = (letter: string | undefined) =>
@@ -132,7 +137,17 @@ export class Search {
     const query = this.#query
     if (!query) return { matches: [], longer: [] }
     const spelled = words.map(({ text }) => plain(text))
-    const next = followers(words)
+    const follow = followers(words)
+    const boxes = new Set(words.flatMap(({ text }, i) => (/^[☐☑☒]$/u.test(text) ? [i] : [])))
+    /** The words after this one. A check box between two words is passed over, unless it is asked for. */
+    const next = (index: number, isBox: boolean) =>
+      isBox || !boxes.size
+        ? follow(index)
+        : follow(index).flatMap((one) =>
+            boxes.has(one.word)
+              ? follow(one.word).map((after) => ({ ...after, below: after.below || one.below }))
+              : [one],
+          )
     const known = new Map<number, Step | undefined>()
     const longer = new Set<string>()
     let steps = 0
@@ -188,7 +203,7 @@ export class Search {
       const hyphen = i === text.length - 1 && text[i] === '-' && isLetter(text[i - 1])
       if (i < text.length && !hyphen) return
       const inNumber = isDigit(text[i - 1]) && isDigit(query[q])
-      for (const { word, below, gap } of next(index)) {
+      for (const { word, below, gap } of next(index, query[q] === '[')) {
         const broken = this.#breaks.has(q)
         // A sign stands close to its number. Without a space in the question, a word that is split
         // has a narrow gap, or a line of a script without spaces ends there.
@@ -353,12 +368,23 @@ export class Search {
     const raised = digits && end === last.length ? raisedBehind(words, at) : undefined
     const apart = number && !start ? signApart(words, spelled, index) : undefined
     const raw = text.normalize('NFC')
+    const notChosen = isNotChosen(words, index)
+      ? index
+      : rest.find((i) => words[i - 1]?.text === '☐' && !all.includes(i - 1))
     return {
       words: all,
       text,
       likeness: raw.includes(this.#given.normalize('NFC')) ? 'same' : 'form',
       ...(raised === undefined ? {} : { raised }),
       ...(apart === undefined ? {} : { apart }),
+      ...(notChosen === undefined
+        ? {}
+        : {
+            notChosen: all
+              .slice(all.indexOf(notChosen))
+              .map((i) => words[i]?.text ?? '')
+              .join(' '),
+          }),
     }
   }
 
@@ -380,6 +406,20 @@ export class Search {
     if (/^(?:19|20)\d\d$/u.test(this.#query)) return false
     return /^\p{Sc}/u.test(before) || alone(words, from, to)
   }
+}
+
+/** Whether the words belong to an empty check box. They can stand later in its label. */
+function isNotChosen(words: readonly Placed[], index: number) {
+  for (let at = index; at > index - 12; at--) {
+    const [own, before] = [words[at], words[at - 1]]
+    if (!own || /^[☑☒]/u.test(own.text)) return false
+    // Nobody needs the note who asks for the empty box itself.
+    if (/^[☐□]/u.test(own.text)) return at < index || own.text.length > 1
+    if (before?.line !== own.line) return false
+    // A box can stand farther away than a word.
+    if (!/^[☐□]$/u.test(before.text) && gapOf(before, own) > 1) return false
+  }
+  return false
 }
 
 /** A sign that stands nearer to the number behind it than to the word before it. */

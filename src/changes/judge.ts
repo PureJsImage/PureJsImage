@@ -1,6 +1,7 @@
 import { inverse, type Matrix, point } from '../locate/fit.ts'
 import { type Lined, lineUp, stranger, type View } from './pair.ts'
 import type { Box, Place } from './places.ts'
+import type { Planes } from './planes.ts'
 
 /** A part of the picture that changed, in pixels of each picture. */
 export interface Change {
@@ -45,8 +46,14 @@ const doubtful = 2
 /** The same for colors, which another white balance changes, and for a page, whose letters can move. */
 const doubtfulColor = 2.8
 
+export const doubtfulPlace =
+  'A small place looks different. It can be a change or a trace of compression.'
+
 /** Levels of 255 between equal pixels: less is not worth a word, and more is a change. */
 const [faint, visible] = [10, 18]
+
+/** Another white balance moves the colors less. */
+const otherColors = 20
 
 const round = (v: number, by = 100) => Math.round(v * by) / by
 
@@ -75,9 +82,48 @@ function shareInside(m: Matrix, from: View, to: View) {
 const isCertain = ({ peak, unlike, cells }: Place) =>
   peak >= certain || (peak >= certainUnlike && unlike >= 0.6 && cells >= 6)
 
+/** Pictures that look the same on white paper can have other transparent parts. */
+async function onBlack(old: View, next: View, judged: Judgement): Promise<Judgement> {
+  const clear = [old, next].filter((view) => view.isClear?.()).length
+  if (judged.verdict !== 'same' || !clear) return judged
+  const dark = (view: View): View => ({ ...view, read: (w, h) => view.read(w, h, 0) })
+  const [one, two] = [dark(old), dark(next)]
+  const again = judge(one, two, await lineUp(one, two))
+  if (again.verdict === 'same') return judged
+  if (clear > 1 && again.verdict === 'edited') return again
+  return {
+    ...judged,
+    verdict: 'unclear',
+    reason: 'Both pictures look the same on white paper, but other parts of them are transparent.',
+  }
+}
+
+/** Compression keeps a picture of one color within a few levels. */
+const oneColor = 8
+const [paler, recolored] = [4, 8]
+
+/** How far the colors of two pictures with one color each are apart, or nothing for others. */
+function apart(one: Planes, two: Planes) {
+  const range = (values: Uint8Array) => {
+    let [low, high] = [255, 0]
+    for (const v of values) {
+      if (v < low) low = v
+      if (v > high) high = v
+    }
+    return [low, high] as const
+  }
+  let most = 0
+  for (const plane of ['data', 'blue', 'red'] as const) {
+    const [[a, b], [c, d]] = [range(one[plane]), range(two[plane])]
+    if (b - a > oneColor || d - c > oneColor) return
+    most = Math.max(most, Math.abs(a + b - c - d) / 2)
+  }
+  return most
+}
+
 /** Says what happened to a picture between two versions. */
 export async function comparePictures(old: View, next: View): Promise<Judgement> {
-  const judged = judge(old, next, await lineUp(old, next))
+  const judged = await onBlack(old, next, judge(old, next, await lineUp(old, next)))
   if (judged.verdict !== 'same' || !(old.measured || next.measured)) return judged
   return {
     ...judged,
@@ -178,6 +224,16 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       })),
     }
   }
+  const levels = apart(grid, source) ?? 0
+  if (levels >= paler)
+    return {
+      ...known,
+      verdict: levels >= recolored ? 'edited' : 'unclear',
+      reason:
+        levels >= recolored
+          ? 'The picture has one color, and that is another one now.'
+          : 'The picture has one color, and it changed a little.',
+    }
   const slanted = Math.abs(slant) > 0.08
   // In a pair with much noise a real change stands out less.
   const clear = ({ peak, unlike, color }: Place) => {
@@ -232,18 +288,21 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
       verdict: 'edited',
       reason: 'The new picture shows much more than the old one.',
     }
+  if (on.tinted > otherColors)
+    return { ...known, verdict: 'edited', reason: 'The colors of the whole picture changed.' }
   if (Math.abs(brighter) > 48)
     return {
       ...known,
       verdict: 'edited',
       reason: `The whole picture is much ${brighter > 0 ? 'brighter' : 'darker'}.`,
     }
+  // A changed letter of 4 by 6 pixels differs as much as a trace of compression, so neither is sure.
   const weak = listed(5, doubtful)
   if (weak.length)
     return {
       ...known,
       verdict: 'unclear',
-      reason: 'A small place looks different. It can be a change or a trace of compression.',
+      reason: doubtfulPlace,
       changes: weak,
     }
   if (noisy)

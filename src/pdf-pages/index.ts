@@ -17,6 +17,7 @@ import { paintOrder } from './paint-order.ts'
 import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
+import { opened } from './stored.ts'
 
 export type { DrawnPage } from '../picture.ts'
 
@@ -153,13 +154,13 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       file = undefined
       root = undefined
       leaves.length = 0
-      openedBytes.delete(opened)
+      openedBytes.delete(answer)
     },
     async text(number: number, options: Omit<DrawOptions, 'background'> = {}) {
       const view = viewport(number, options)
       const { readText } = await import('./text.ts')
       try {
-        return await readText(view)
+        return await readText(view, (more) => paper.draw(number, { ...options, ...more }))
       } catch (e) {
         return recover(e, view.signal, view.room, view.file.budget)
       }
@@ -186,12 +187,13 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       }
     },
   }
-  const opened =
+  const answer =
     options.words || options.hiddenWords
       ? (await import('./picture-words.ts')).withWords(paper, options)
       : paper
-  if (file) openedBytes.set(opened, file.bytes)
-  return opened
+  opened.set(answer, () => file && root && { file, root, leaves })
+  if (file) openedBytes.set(answer, file.bytes)
+  return answer
 }
 
 export type { Doubt } from './doubts.ts'

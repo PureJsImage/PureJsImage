@@ -10,7 +10,7 @@ type Side = (typeof sides)[number]
 const reach = 70
 const mostLines = 4
 
-const overlap = (a: number, b: number, c: number, d: number) =>
+export const overlap = (a: number, b: number, c: number, d: number) =>
   Math.min(a + b, c + d) - Math.max(a, c)
 
 /** Distance of a phrase on one side of a figure, or nothing when it stands elsewhere. */
@@ -60,7 +60,7 @@ export function otherCaption(one: string, two: string) {
 }
 
 /** Lines at the top or bottom that stand on most pages in the same place name no figure. */
-function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
+export function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
   const found = new Map<string, Line[]>()
   for (const [page, lines] of pages)
     for (const line of lines) {
@@ -72,15 +72,17 @@ function repeatedLines(pages: ReadonlyMap<number, readonly Line[]>) {
   return new Set([...found.values()].filter((lines) => lines.length >= enough).flat())
 }
 
-/** A line with more cells than two for each figure above or below it belongs to a table. */
-function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[]) {
+/**
+ * A line with more cells than two for each figure above or below it belongs to a table. A figure can
+ * have `most` lines, and the last one is far away from it.
+ */
+export function cellsOutsideTables(lines: readonly Line[], figures: readonly Figure[], most = 0) {
   return lines.flatMap((line) => {
     const cells = phrases([line])
     if (cells.length < 3) return cells
-    const near = figures.filter(({ box: [, y, , h] }) => {
-      const [, top, , high] = line.box
-      return top + high > y - reach && top < y + h + reach
-    })
+    const [, top, , high] = line.box
+    const far = Math.max(reach, 1.5 * most * high)
+    const near = figures.filter(({ box: [, y, , h] }) => top + high > y - far && top < y + h + far)
     return cells.length > 2 * near.length ? [] : cells
   })
 }
@@ -166,13 +168,13 @@ export function joinHeads(lines: readonly Line[]): readonly Line[] {
   const text = new Set<Line>()
   for (const line of lines) {
     const cells = phrases([line])
-    const row = cells.length > 2 && cells.some(({ words }) => isNumber(words))
-    if (row) {
+    const values = cells.some(({ words }) => isNumber(words))
+    if (values && cells.length > 2) {
       let from = out.length
       while (from > 0 && text.has(out[from - 1] ?? line) && isLow(out.slice(from - 1))) from--
       const joined = joinedHead(phrases(out.slice(from)))
       if (joined) out.splice(from, out.length, joined)
-    } else if (!line.caption) text.add(line)
+    } else if (!values && !line.caption) text.add(line)
     out.push(line)
   }
   return out
