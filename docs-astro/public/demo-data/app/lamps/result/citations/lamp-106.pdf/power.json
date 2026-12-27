@@ -1,0 +1,73 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "lamp-106.pdf",
+    "bytes": 13478,
+    "sha256": "5aab7628cfa5cbbc8a476fdfe14f4781335ce557d64c786897d0d5f5952c653c"
+  },
+  "picture": {
+    "page": 1
+  },
+  "size": {
+    "width": 924,
+    "height": 1309
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 476,
+      "y": 452,
+      "width": 47,
+      "height": 28,
+      "text": "11.5",
+      "pixels": {
+        "sha256": "3879ab907776b8487b3f2c712334b7c4f1f0409fc0aa3bbbeca9e7f7afd62904",
+        "fingerprint": "dbd0acf5802b9556"
+      }
+    },
+    {
+      "role": "label",
+      "x": 114,
+      "y": 452,
+      "width": 177,
+      "height": 28,
+      "text": "Power at full load",
+      "pixels": {
+        "sha256": "f62a88d09b1393cb9dc283c8f064cfe9841e193119375beacb94d3070df383a2",
+        "fingerprint": "c4a0fb5ebe778180"
+      }
+    },
+    {
+      "role": "row",
+      "x": 114,
+      "y": 452,
+      "width": 409,
+      "height": 28,
+      "text": "Power at full load 11.5",
+      "pixels": {
+        "sha256": "36485b8bff27848ada1e03ab26b4c0a4f374990affcbe14f42865b169d351ac8",
+        "fingerprint": "91e2ee1baa15e840"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 476,
+      "y": 396,
+      "width": 161,
+      "height": 28,
+      "text": "Measured value",
+      "pixels": {
+        "sha256": "4b2a3e5a33681365d492c8e39955913ba38ad29fdfc244c07eb3771a876a4b9e",
+        "fingerprint": "9281fd7b857e8184"
+      }
+    }
+  ],
+  "row": "Power at full load",
+  "heading": "Measured value",
+  "value": {
+    "kind": "words",
+    "value": 11.5
+  },
+  "notes": [],
+  "madeBy": "purejsimage 0.31.0"
+}

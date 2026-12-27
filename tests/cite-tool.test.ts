@@ -22,12 +22,15 @@ import {
 } from '../docs-astro/src/scripts/cite/link.ts'
 import {
   factsOf,
+  namedTitle,
   pictureName,
   roleName,
   savingOf,
   short,
+  shownValue,
   whereOf,
 } from '../docs-astro/src/scripts/cite/words.ts'
+import { citeAnswers, type Search } from '../docs-astro/src/scripts/cite/work.ts'
 import { openCitation as openInBrowser } from '../src/cite/index.ts'
 import { cite, openCitation } from '../src/cite/node.ts'
 
@@ -127,6 +130,33 @@ it('names a place, its parts and the result in plain words', async () => {
   ])
   const none = { same: 'unclear', checks: { file: false } } as const
   expect(factsOf(none)[1]).toEqual({ good: undefined, text: 'No words compared' })
+})
+
+it('answers a question by names with the value, and says when it is not sure', async () => {
+  const { citeMake } = citeAnswers
+  const file = new File([await readFile(`${folder}/fans-1.pdf`)], 'fans-1.pdf')
+  const budget = { for: 'claude', maxTokens: 400 }
+  const { signal } = new AbortController()
+  const ask = async (question: Search) => {
+    const { found, doubts, citations } = await citeMake({ file, question, budget }, signal)
+    const [first] = citations
+    const values = citations.map(shownValue)
+    return { title: namedTitle(found, values[0] ?? '', doubts.length), values, doubts, first }
+  }
+
+  const power = await ask({ row: 'High', heading: 'Power (W)', near: 'Fan A' })
+  expect(power).toMatchObject({ title: 'Found: 23.4 W', doubts: [] })
+  expect(power.first && roleName('place', power.first)).toBe('The value')
+  expect(await ask({ row: 'High', heading: 'Power (W)' })).toMatchObject({
+    title: 'Not sure',
+    values: ['23.4 W', '31.7 W'],
+  })
+  expect(await ask({ row: 'Fan A, 25 cm', heading: 'Power (W)' })).toMatchObject({
+    title: 'The cell is empty',
+    doubts: [expect.stringMatching(/^This cell is empty/u)],
+  })
+  expect(await ask({ row: 'Turbo', heading: 'Power (W)' })).toMatchObject({ title: 'Not found' })
+  expect(namedTitle('yes', '48 °C', 1)).toBe('Found, with a note: 48 °C')
 })
 
 // The title of this table is "Air flow, noise and power of both fans.", so it has a word of each column.

@@ -1,0 +1,37 @@
+---
+import type { lampLines } from '../data/lamp-guides.ts'
+import TableWrap from './TableWrap.astro'
+
+interface Props {
+  readonly lines: typeof lampLines
+  /** The names of columns in table.csv. */
+  readonly columns: readonly string[]
+}
+const { lines, columns } = Astro.props
+const tone = (name: string, text = '') =>
+  text && (name === 'state' || name === 'within') ? `is-${text}` : ''
+---
+<div class="lamp-table">
+  <TableWrap>
+    <table>
+      <thead><tr>{columns.map((name) => <th scope="col" class={name}>{name}</th>)}</tr></thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr>{columns.map((name) => <td class:list={[name, tone(name, line[name])]}>{line[name]}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+  </TableWrap>
+</div>
+
+<style>
+  th, td { padding: .5rem .7rem; font-size: .86rem; white-space: nowrap }
+  th { text-transform: none; letter-spacing: 0 }
+  td { color: var(--text) }
+  .notes { min-width: 14rem; white-space: normal }
+  .value, .max { text-align: right; font-variant-numeric: tabular-nums }
+  .state, .within { font-weight: 600 }
+  td.is-yes { color: var(--mint) }
+  td:is(.is-look, .is-unclear) { color: var(--orange) }
+  td:is(.is-no, .is-failed) { color: var(--danger) }
+</style>

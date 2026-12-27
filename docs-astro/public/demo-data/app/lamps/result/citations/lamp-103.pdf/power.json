@@ -1,0 +1,74 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "lamp-103.pdf",
+    "bytes": 13089,
+    "sha256": "4d1569a731fd2ad4894e980bfaf368d1a0d04308a60f525201a63e84631e9a2b"
+  },
+  "picture": {
+    "page": 1
+  },
+  "size": {
+    "width": 924,
+    "height": 1309
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 476,
+      "y": 526,
+      "width": 103,
+      "height": 29,
+      "text": "9400 mW",
+      "pixels": {
+        "sha256": "9dbcf03d85b801df0e49080edb97f2731d3d7b812cd7d59a9ff559b6a4397228",
+        "fingerprint": "db92a46dcf601a13"
+      }
+    },
+    {
+      "role": "label",
+      "x": 127,
+      "y": 526,
+      "width": 85,
+      "height": 29,
+      "text": "Full load",
+      "pixels": {
+        "sha256": "cfd3583e8e47f0c784ea344580170237d7d12ff8c69871850014be242635575b",
+        "fingerprint": "dc81a34ece7cb183"
+      }
+    },
+    {
+      "role": "row",
+      "x": 127,
+      "y": 526,
+      "width": 452,
+      "height": 29,
+      "text": "Full load 9400 mW",
+      "pixels": {
+        "sha256": "7244dd6328e0ba0b6fb64a3cda64a5e59e4131c6997d274fe23d0ba95df7dda3",
+        "fingerprint": "c2e8ac07fd1752e8"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 476,
+      "y": 414,
+      "width": 82,
+      "height": 29,
+      "text": "Reading",
+      "pixels": {
+        "sha256": "f5d3625c6dbfdfef3d9db7b189d4f34d5ee2a5f9dc79bc4db50eb1dd08a754ff",
+        "fingerprint": "8789d07bda748385"
+      }
+    }
+  ],
+  "row": "Full load",
+  "heading": "Reading",
+  "value": {
+    "kind": "words",
+    "value": 9400,
+    "unit": "mW"
+  },
+  "notes": [],
+  "madeBy": "purejsimage 0.31.0"
+}

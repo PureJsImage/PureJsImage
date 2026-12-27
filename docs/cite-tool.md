@@ -2,16 +2,20 @@
 
 ## Quick Answer
 
-A citation is a small JSON text that says where an answer was read: the file, the page and the boxes
-around the value, its row and its headings. Open the document and its citation on
-[Check a citation](https://purejsimage.com/cite/). The page shows the place and tells you whether it
-still says the same. You can also find a value there and cite it. The document stays on your computer.
+To check a number in a PDF, open the file on [Check a citation](https://purejsimage.com/cite/) and type
+the number, or the names of its row and heading. The page shows where it stands.
+
+You can also open a citation, a small JSON text that says where an answer was read: the file, the page
+and the boxes around the value, its row and its headings. The page then tells you whether that place
+still says the same. The files stay on your computer.
+
 In code, use `cite` and `openCitation` from `purejsimage/cite`. This needs version 0.31.0 or newer.
 
 ## Check an answer
 
-Choose the document and paste the citation, or drop both files on the page. The three samples show a
-citation that fits, one that does not, and a number that stands in two rows.
+Choose the document and paste the citation, or drop both files on the page. The four samples show a
+citation that fits, one that does not, a number that stands in two rows, and a question by row and
+heading.
 
 | Answer | What was found |
 | --- | --- |
@@ -29,6 +33,11 @@ value, its row and its headings in the picture yourself, and read the notes.
 
 - Type the value in **Find**. Type words of its row, heading or title in **Near** when the value stands
   in several places. The page lists the places, and you choose one.
+- When you do not know the value, choose **By row and heading**. Type the names as the table has them,
+  such as `High` and `Power (W)`. The page answers with the value, such as "Found: 23.4 W". One name is
+  enough when the table has no other.
+- "Not sure" means that several cells fit. Choose one, or type words of the table title or the group in
+  **Near**. "Found, with a note" means that something needs a look, such as a row with a longer name.
 - **Cite a part** lets you drag over a part of the page. This also works for scans, photos and charts.
   **Cite a part with numbers** does the same from the keyboard.
 - The slider sets how many tokens the picture may use. The bars compare it with the whole page.
@@ -74,6 +83,8 @@ fans-2.pdf no This is another file. The place says "24.1" there, and the citatio
 
 The number 23.4 stands in two rows of the report. Without `near`, `found` is `unclear` and `citations`
 holds both places. Show them to the person who asked. Do not pick one.
+
+With a version after 0.31.0, `cite` also takes the names: `{ row: 'High', heading: 'Power (W)', near: 'Fan A' }`.
 
 In a terminal:
 

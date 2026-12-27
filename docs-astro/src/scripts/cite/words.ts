@@ -27,12 +27,26 @@ const names: Record<CitedRole, string> = {
   title: 'Title',
   context: 'Group',
 }
-export const roleName = (role: CitedRole, { find }: Citation) =>
-  role === 'place' && find !== undefined ? 'The value' : names[role]
+export const roleName = (role: CitedRole, { find, row, heading }: Citation) =>
+  role === 'place' && (find ?? row ?? heading) !== undefined ? 'The value' : names[role]
 
 export const short = (text: string, most = 60) =>
   text.length > most ? `${text.slice(0, most - 1)}…` : text
 const quoted = (text: string) => `“${short(text)}”`
+
+/** The words at the place, with the unit when only its heading or its name has it. */
+export function shownValue({ regions: [place], value }: Citation) {
+  const text = short(place?.text ?? '', 40)
+  const unit = value && 'unit' in value ? value.unit : undefined
+  return text && unit && !text.includes(unit) ? `${text} ${unit}` : text
+}
+
+/** What the page answers when it was asked by names. */
+export function namedTitle(found: Tone, value: string, doubts: number) {
+  if (found !== 'yes') return findTitles[found]
+  if (!value) return 'The cell is empty'
+  return doubts ? `Found, with a note: ${value}` : `Found: ${value}`
+}
 
 /** Such as "page 2" or "dataset 1, z 4". */
 export function pictureName(picture: PictureChoice) {
