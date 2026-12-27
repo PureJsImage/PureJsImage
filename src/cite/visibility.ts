@@ -13,13 +13,18 @@ export interface Obstacle {
   readonly size: number
   readonly why: string
 }
+/** Thin shapes of a page that are kept, such as the lines of tables and the ones through words. */
+const mostThin = 4096
 const dot = 'A drawn mark between digits can be a decimal point.'
 const covered = 'A letter may be covered by a later picture or shape.'
 const clear = 'A letter is transparent.'
 const crowded = 'There are too many overlapping shapes to check the words.'
 
-/** Read the drawing backwards. Keep the positions of covered letters, never their images. */
-export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
+/**
+ * Read the drawing backwards. Keep the positions of covered letters, never their images. `thin` takes
+ * the shapes that are long and thin.
+ */
+export function obstacles(dataset: DrawnPage['dataset'], area: Area, thin: Area[] = []) {
   const found: Obstacle[] = []
   // A page can be printed twice, each time with its background first.
   const visible = new Map<number, string>()
@@ -63,6 +68,9 @@ export function obstacles(dataset: DrawnPage['dataset'], area: Area) {
         if (m.opacity) visit(m.group.marks, box)
         continue
       }
+      const [short, long] = w < h ? [w, h] : [h, w]
+      if (m.letter === undefined && short <= 8 && long >= 2.5 * short && thin.length < mostThin)
+        thin.push({ x: x0, y: top, width: w, height: h })
       const x = (x0 + right) / 2,
         y = (top + bottom) / 2
       if (m.letter !== undefined) {

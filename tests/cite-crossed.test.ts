@@ -43,6 +43,28 @@ it.each([
   await crossed(page(`${text()} ${code}`))
 })
 
+// Browsers and word processors draw a line that ends with the letters. Helvetica digits are 0.556 wide.
+it.each([
+  ['1234', 100.4, 12, '100.4 63.1 26.7 .7 re f'],
+  ['4', 100, 10, '100 62.9 5.56 .7 re f'],
+  ['7', 100, 10, `.6 w ${line(100, 63.2, 105.56, 63.2)}`],
+] as const)('warns about a line exactly as long as %s', async (word, x, pt, code) => {
+  await crossed(page(`${text(word, x, 60, pt)} ${code}`), { find: word })
+})
+
+it.each([
+  ['the bar of a 4', '4', ''],
+  ['a line below', '4', '100 58.9 5.56 .7 re f'],
+  ['a border above', '1234', '60 69.5 200 .7 re f'],
+  [
+    'strips of a background',
+    '1234',
+    Array.from({ length: 24 }, (_, i) => `.${80 - i} g 90 ${54 + i} 60 1 re f`).join(' '),
+  ],
+])('does not take %s for a line through it', async (_, word, code) => {
+  expect((await cite(page(`${code} 0 g ${text(word)}`), { find: word })).found).toBe('yes')
+})
+
 it.each([
   'StrikeOut/QuadPoints[98 68 125 68 98 58 125 58]',
   'Ink/InkList[[98 61 108 65 125 62]]',
