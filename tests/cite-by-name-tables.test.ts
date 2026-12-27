@@ -30,6 +30,25 @@ describe('names that come again in a table', () => {
     expect([known.found, ...texts(known)]).toEqual(['yes', '42'])
   })
 
+  it('says that a row or a column with this name has no value at all', async () => {
+    for (const cells of [
+      [
+        ['Pump', 'Depth', 'Depth'],
+        ['Old pump', '42', ''],
+      ],
+      [
+        ['Pump', 'Depth'],
+        ['Old pump', '42'],
+        ['Old pump', ''],
+      ],
+    ]) {
+      const table = sheet(rows([72, 200, 300], 700, cells), line(66, 694, 360, 694))
+      const answer = await cite(table, { row: 'Old pump', heading: 'Depth' })
+      expect([answer.found, ...texts(answer)]).toEqual(['unclear', '42', ''])
+      expect(answer.reason).toContain('and an empty cell in the row "Old pump" under "Depth"')
+    }
+  })
+
   it('takes two columns with this name for equal, also when only one has a wide heading', async () => {
     const words = [
       ...rows([72, 200, 300, 400], 700, [
