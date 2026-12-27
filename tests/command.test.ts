@@ -294,6 +294,15 @@ it('checks the citation written by the first help example', async () => {
   const pdf = await readFile('docs-astro/public/demo-data/app/pdf/sample.pdf')
   const { run } = shell([['report.pdf', pdf]])
   const help = String((await run(['cite', '--help'])).stdout)
+  expect(help).toContain('A search exits 0 even for no or unclear')
+  for (const [value, found] of [
+    ['99.99999', 'no'],
+    ['0.63', 'unclear'],
+  ] as const) {
+    const answer = await run(['cite', 'report.pdf', '--find', value])
+    expect(answer.exitCode, answer.stderr).toBe(0)
+    expect(JSON.parse(String(answer.stdout))).toMatchObject({ found })
+  }
   const examples = help.split('\n').filter((line) => line.startsWith('Example: purejsimage cite '))
   const invoke = (line = '') => run(line.split(' ').slice(2))
   const first = await invoke(examples[0])

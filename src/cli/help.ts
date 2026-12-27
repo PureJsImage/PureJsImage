@@ -85,7 +85,7 @@ const usage = {
       'purejsimage cite report-cite-0.38-t400.json report.pdf',
     ],
     result:
-      'Print found: yes, unclear or no, a reason, and each place with its page, row and headings. Write a small picture of it and a JSON file that finds it again. Look at the picture: the value can be wrong for your question. --row and --heading ask for a value that you do not know. Repeat one for a group and its row, or for two headings. With unclear, the reason names words for --near. A scan has no stored words: use view and --region. Or --words tesseract reads it, and can misread a number. With a citation, print same: yes, unclear or no. Exit code 2 means unclear, and 1 means no or an error. Errors print nothing on stdout. With no, only --output writes a picture.',
+      'A search exits 0 even for no or unclear. Read found, reason and the places with their page, row and headings. Check the picture before using a value. Save the JSON citation to check it again. Use --row and --heading for an unknown value. Repeat one for a group and its row, or for two headings. For unclear, try --near. For scans use view and --region. Or use --words tesseract and check the digits. With CITATION.json, read same. Exit 0 means yes, 2 unclear and 1 no or an error. Errors leave stdout empty. For same no, only --output writes a picture.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
