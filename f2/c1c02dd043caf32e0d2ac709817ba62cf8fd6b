@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_538668ec0ed0b6 37-38
+browser-tests/site/cite.spec.ts
+  s_d4ca00bc3d30aa::t_5c44c3a1088bc6 197-255
+docs-astro/src/pages/cite.astro
+  s_d4ca00bc3d30aa::t_aeb077eecaac4f 30-33,50-51,62,77,113-117,119-128,245
+docs-astro/src/scripts/cite/main.ts
+  s_d4ca00bc3d30aa::t_277623c93248ad 17,22,26,78-79,329-336,357-359,461-467,476,571-575,593-594,698,794-811,834,840-842,870-872,888-890,893-896,901-908,915
+docs-astro/src/scripts/cite/words.ts
+  s_d4ca00bc3d30aa::t_2175803a6907cc 30-31,37-50
+docs-astro/src/scripts/cite/work.ts
+  s_d4ca00bc3d30aa::t_4167bb32464b81 21-25,27,40-43,95-100,109
+docs-astro/src/styles/cite-tool.css
+  s_d4ca00bc3d30aa::t_84fe5cb80aea8e 50-66
+docs/cite-tool.md
+  s_d4ca00bc3d30aa::t_cd6e96ec533c99 5-11,16-18,36-40,87-88
+tests/cite-tool.test.ts
+  s_d4ca00bc3d30aa::t_8260bac81c4de5 25,30,33,135-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2c1c02dd043caf32e0d2ac709817ba62cf8fd6b",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
