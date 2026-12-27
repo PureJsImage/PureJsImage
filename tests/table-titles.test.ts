@@ -100,13 +100,14 @@ describe('a title', () => {
     )
     const tables = await read(file)
     expect(tables.map(({ title }) => title)).toEqual([undefined, '5.2 Values of the second part'])
+    // Nothing but the title parts the headings from a column of words.
     expect(tables[1]?.values).toEqual([
       'Speed | Least | 3.5',
       'Speed | Most | 4.8',
-      'Speed | Unit | m',
+      'Speed | Unit | m ?',
       'Range | Least | 1.2',
       'Range | Most | 9.9',
-      'Range | Unit | m',
+      'Range | Unit | m ?',
     ])
   })
 })
