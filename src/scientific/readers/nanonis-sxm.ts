@@ -319,7 +319,7 @@ const sxmDataset = (
 
 export const nanonisSxmReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/nanonis-sxm',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Nanonis SXM',
   extensions: Object.freeze(['sxm']),
   mediaTypes: Object.freeze(['application/x-nanonis-sxm']),

@@ -64,6 +64,22 @@ test('shows a File to a model and leads back to its pixels', async ({ page }) =>
     .png()
     .toBuffer()
   const photo = await sharp(upright).rotate(270).withMetadata({ orientation: 6 }).jpeg().toBuffer()
+  const warning = await page.evaluate(
+    async ({ path, data }) => {
+      const { openView }: typeof import('purejsimage') = await import(path)
+      const view = await openView(Uint8Array.from(data), {
+        tolerantDecoding: 'partial',
+        maxEdge: 128,
+      })
+      try {
+        return (await view.zoom({ x: 0, y: 0, width: 30, height: 30 })).shows
+      } finally {
+        await view.close()
+      }
+    },
+    { path: '/open-view/browser.js', data: Array.from(photo.subarray(0, photo.length * 0.6)) },
+  )
+  expect(warning).toContain('damaged')
   const found = await page.evaluate(
     async ({ path, data }) => {
       const { openView }: typeof import('purejsimage') = await import(path)

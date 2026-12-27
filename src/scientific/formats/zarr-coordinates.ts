@@ -10,8 +10,9 @@ import type {
   ScientificSpatialReference,
 } from '../dataset.ts'
 import { readRasterSample } from '../samples.ts'
+import { scalarNoData, usableScalar } from '../scalar-no-data.ts'
 import { isRecord } from './zarr-group.ts'
-import { finite, missingValue, packing, zarrValues } from './zarr-values.ts'
+import { finite, missingValues, packing, zarrValues } from './zarr-values.ts'
 
 type Attributes = Readonly<Record<string, unknown>>
 
@@ -46,6 +47,7 @@ export interface ZarrArrayPlace {
   readonly axes: readonly ScientificAxisDescriptor[]
   readonly component: ScientificComponentDescriptor
   readonly noDataValue?: number
+  readonly otherNoDataValues?: readonly number[]
   readonly spatialReference?: ScientificSpatialReference
 }
 
@@ -94,9 +96,15 @@ export const createZarrPlaces = (
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
     const width = rasterSampleBytes(array.dataType)
     const values: number[] = []
-    for (let i = 0; i < data.byteLength; i += width)
-      values.push(readRasterSample(data, view, i, array.dataType) * scale + offset)
-    if (values.includes(missingValue(array, store.format) ?? NaN)) return undefined
+    const missing = scalarNoData({
+      sampleType: array.dataType,
+      ...missingValues(array, store.format),
+    })
+    for (let i = 0; i < data.byteLength; i += width) {
+      const value = readRasterSample(data, view, i, array.dataType)
+      if (!usableScalar(value, missing)) return undefined
+      values.push(value * scale + offset)
+    }
     const coordinates = coordinatesOf(values, array.dataType === 'float32')
     if (!coordinates) return undefined
     const { units, standard_name, axis } = array.attributes
@@ -152,12 +160,12 @@ export const createZarrPlaces = (
       kind: 'scalar',
       ...zarrValues(image),
     }
-    const missing = missingValue(image, store.format)
+    const missing = missingValues(image, store.format)
     const spatialReference = await placeOf(folder, mapping, group, transform, axes)
     return {
       axes,
       component,
-      ...(missing === undefined ? {} : { noDataValue: missing }),
+      ...missing,
       ...(spatialReference ? { spatialReference } : {}),
     }
   }

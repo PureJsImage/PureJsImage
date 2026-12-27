@@ -480,3 +480,25 @@ it('checks replacement through a linked directory before creating the other file
   expect(answer.exitCode).toBe(1)
   expect(await readdir(folder)).not.toContain('linked.png')
 })
+
+it('asks the shell to refuse files that arrive between stat and write', async () => {
+  const input = join(folder, 'photo.png')
+  for (const args of [
+    ['view', input, '--output', 'out.png'],
+    ['convert', input, 'out.png'],
+    ['cite', input, '--region', '0,0,10,10', '--output', 'out.png'],
+  ]) {
+    const { all, files, run } = shell()
+    const path = args[0] === 'cite' ? 'out.json' : 'out.png'
+    const late = Uint8Array.of(42)
+    files.write = async (name, data, options) => {
+      if (name === path) all.set(name, late)
+      if (options?.exclusive && all.has(name)) throw Error('EEXIST: already exists')
+      all.set(name, data)
+    }
+    const result = await run(args)
+    expect(result.stderr).toContain('already exists')
+    expect(all.get(path)).toBe(late)
+    if (args[0] === 'view') expect((await run([...args, '--overwrite'])).exitCode).toBe(0)
+  }
+})

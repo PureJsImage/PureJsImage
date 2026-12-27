@@ -1,6 +1,8 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { defaultFill } from '../../netcdf/samples.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
+import type { RasterSampleType } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   type ScientificAxisDescriptor,
@@ -15,7 +17,8 @@ import type {
   ScientificReaderDescriptor,
   ScientificResource,
 } from '../reader.ts'
-import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
+import { arrayDocument, leftOutNote, resourceHasHint } from '../readers/shared.ts'
+import { readRasterSample } from '../samples.ts'
 import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { hdf5StringAttributeValue } from './hdf5-attributes.ts'
@@ -28,6 +31,25 @@ import {
   packedHdf5Samples,
   storedNumber,
 } from './hdf5-raster.ts'
+
+// The library notes in the HDF5 creation properties that it filled the array before the first write.
+function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSampleType) {
+  const { fillValue, datatype } = metadata
+  const marker = defaultFill[sampleType]
+  if (
+    marker === undefined ||
+    !fillValue.value ||
+    fillValue.status !== 'defined' ||
+    fillValue.writeTime === 'never' ||
+    (datatype.kind !== 'integer' && datatype.kind !== 'float') ||
+    hdf5SampleType(datatype) !== sampleType
+  )
+    return
+  const bytes = fillValue.value.slice()
+  if (datatype.byteOrder === 'little-endian') bytes.reverse()
+  const value = readRasterSample(bytes, new DataView(bytes.buffer), 0, sampleType)
+  return value === marker ? marker : undefined
+}
 
 type Container = 'hdf5' | 'ims' | 'nexus' | 'netcdf4'
 
@@ -206,8 +228,16 @@ export const hdf5NumericArrays = async (
         metadata.names = Object.fromEntries(
           stored.members.map(({ name, value }) => [`${value}`, name]),
         )
+      let fill: number | undefined
       if (kind === 'netcdf4') {
-        const attrs = await attributeMap(file, path, ['NAME', 'units', 'long_name'], options)
+        const attrs = await attributeMap(
+          file,
+          path,
+          ['NAME', 'units', 'long_name', '_FillValue', '_Unsigned'],
+          options,
+        )
+        if (!attrs.has('_FillValue') && text(attrs, '_Unsigned')?.toLowerCase() !== 'true')
+          fill = unwrittenMarker(object, hdf5SampleType(datatype))
         const name = attrs.get('NAME')
         if (
           name &&
@@ -222,7 +252,7 @@ export const hdf5NumericArrays = async (
         }
       }
       let meaning = {}
-      let missing = {}
+      let missing = storedMissing(fill)
       if (
         describe &&
         (kind === 'hdf5' || kind === 'netcdf4') &&
@@ -246,7 +276,12 @@ export const hdf5NumericArrays = async (
           )
           const type = hdf5SampleType(datatype)
           const packing = packingFor(attrs, type, type)
-          missing = storedMissing(packing?.marker, packing?.mask, packing?.lower, packing?.upper)
+          missing = storedMissing(
+            fill ?? packing?.marker,
+            packing?.mask,
+            packing?.lower,
+            packing?.upper,
+          )
           meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
         } catch (error) {
           // Generic HDF5 arrays can use these names for unrelated attributes.
@@ -268,7 +303,7 @@ export const hdf5NumericArrays = async (
           missing,
         ),
       )
-    }
+    } else if (dataspace.rank && dataspace.elementCount) leftOut?.push(`${path} (${datatype.kind})`)
   }
   while (stack.length > 0) {
     throwIfAborted(options.signal)
@@ -326,15 +361,6 @@ export const createHdf5ContainerReader = (
       return openHdf5Document(context, descriptor, enumerate)
     },
   })
-}
-
-/** Say which arrays of the file are not listed. */
-export const leftOutNote = (leftOut: readonly string[]) => {
-  const more = leftOut.length - 5
-  const named = leftOut.slice(0, 5).map((item) => item.slice(0, 200))
-  return leftOut.length
-    ? `Not listed: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
-    : ''
 }
 
 export const openHdf5Document = async (

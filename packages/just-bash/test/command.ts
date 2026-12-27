@@ -184,3 +184,16 @@ test('damaged files end with one line and never throw', async () => {
       }
     }
 })
+
+test('reserves a new name before writing on file systems that support it', async () => {
+  class Late extends InMemoryFs {
+    override async createExclusive(...args: Parameters<InMemoryFs['createExclusive']>) {
+      await this.writeFile(args[0], 'arrived')
+      return super.createExclusive(...args)
+    }
+  }
+  const bash = new Bash({ cwd: '/work', fs: new Late(files), customCommands: [purejsimage()] })
+  const result = await bash.exec('purejsimage convert small.webp saved.png')
+  assert.equal(result.exitCode, 1)
+  assert.equal(await bash.fs.readFile('/work/saved.png'), 'arrived')
+})

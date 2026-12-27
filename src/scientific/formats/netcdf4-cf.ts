@@ -123,6 +123,8 @@ export const netcdf4CoordinateAxis = async (
     for (let offset = 0; offset < block.data.byteLength; offset += width)
       stored.push(readRasterSample(block.data, view, offset, type))
   }
+  if (raw.descriptor.noDataValue !== undefined && stored.includes(raw.descriptor.noDataValue))
+    throw invalidInput(`Missing NetCDF-4 coordinate in ${path}`)
   const values = packing ? stored.map((value) => decode(value, packing)) : stored
   const origin = values[0]
   if (values.length !== axis.length || origin === undefined || !values.every(Number.isFinite))
@@ -203,6 +205,8 @@ export const netcdf4VariableLayouts = async (
     const type = declaredSampleType(stored, await usable(() => text(attrs, '_Unsigned')))
     const dataset = type === stored ? array : array.withSampleType(type)
     const packing = await usable(() => packingFor(attrs, type, stored))
+    const fill = dataset.descriptor.noDataValue
+    if (packing && fill !== undefined) packing.mask.add(fill)
     let ids = await usable(() =>
       numbers(attrs, '_Netcdf4Coordinates', dataset.descriptor.axes.length)?.map(dimension),
     )

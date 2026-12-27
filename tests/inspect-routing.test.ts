@@ -159,7 +159,7 @@ describe('picture and data inspection', () => {
     const session = await openInspection(input)
     try {
       expect(session.inspection).toMatchObject({
-        reader: { id: 'purejsimage/codecs/tiff' },
+        reader: { id: 'purejsimage/codecs/tiff', version: '2' },
         image: { width: 2, height: 1 },
         datasets: [{ operations: ['preview', 'point', 'extract'] }],
       })
@@ -268,7 +268,7 @@ describe('picture and data inspection', () => {
       const raw = async (bytes: Uint8Array) => (await (await library.open(bytes)).toRaw()).data
       expect(await raw(result.bytes)).toEqual(await raw(input))
       expect(await inspect(input)).toMatchObject({
-        reader: { id: 'purejsimage/codecs/tiff' },
+        reader: { id: 'purejsimage/codecs/tiff', version: '2' },
         datasets: [{ operations: ['preview', 'extract'] }],
       })
       expect([...(await extract(input)).npy.slice(-samples.length)]).toEqual(samples)

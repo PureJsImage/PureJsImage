@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createWasmJpegAccelerator } from '../src/accelerator-entries/wasm-jpeg-node.ts'
+import { cite, openCitation } from '../src/cite/node.ts'
 import type { DecoderOptions, ImageCodec } from '../src/codec.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import {
@@ -7,8 +8,10 @@ import {
   createImageLibrary,
   MemorySource,
   openImage,
+  openView,
   Uint8ArraySink,
 } from '../src/index.ts'
+import { preview } from '../src/inspect/node.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 
 const width = 48
@@ -67,7 +70,7 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
     expect(rows).toBeLessThan(48)
     expect(rows % 8).toBe(0)
     expect(damage?.message).toBe(
-      `The JPEG file is damaged. The first ${rows} of 64 rows could be read. The rest is gray or can be wrong.`,
+      `The JPEG file is damaged. The first ${rows} of 64 rows could be read. The rest may be gray. Even the rows read may be wrong.`,
     )
     const end = rows * width * 3
     expect(Array.from(data).slice(0, end)).toEqual(Array.from(good).slice(0, end))
@@ -89,7 +92,8 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
     expect(data).toEqual(good)
     expect(damage).toEqual({
       rows: 64,
-      message: 'The JPEG file is damaged. All 64 rows could be read.',
+      message:
+        'The JPEG file is damaged. All 64 rows could be read. Even the rows read may be wrong.',
     })
   })
 
@@ -132,7 +136,8 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
     const { damage } = await read(codec, bytes.subarray(0, last + 40), 'partial')
     expect(damage).toEqual({
       rows: 64,
-      message: 'The JPEG file is damaged. All 64 rows could be read, with less detail.',
+      message:
+        'The JPEG file is damaged. All 64 rows could be read, with less detail. Even the rows read may be wrong.',
     })
     const early = await read(codec, bytes.subarray(0, (scans[0] ?? 0) + 60), 'partial')
     expect(early.damage?.rows).toBeLessThan(64)
@@ -152,7 +157,7 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
     const { data, damage } = await read(codec, bytes, 'partial')
     expect(data).toEqual(good)
     expect(damage?.message).toBe(
-      'The JPEG file is damaged. All 64 rows could be read. The color profile was left out.',
+      'The JPEG file is damaged. All 64 rows could be read. Even the rows read may be wrong. The color profile was left out.',
     )
     // The report must not say that this profile was used.
     const { report } = await openImage(bytes, { tolerantDecoding: 'partial' }).pixels()
@@ -231,4 +236,65 @@ it('reads a scan with zeros in the fields that only progressive files use', asyn
   for (const [, codec] of decoders) expect((await read(codec, camera, false)).data).toEqual(good)
   const decoder = await jpegCodec.createDecoder?.(new MemorySource(camera), defaultImageLimits)
   expect(decoder?.damage).toBeUndefined()
+})
+
+it('excludes the last row mixed with unread chroma in both decoders', async () => {
+  const file = await encode({ chromaSubsampling: '420', restartInterval: 3 })
+  const original = await read(jpegCodec, file, true)
+  const cut = file.slice(0, (positions(file, 0xd1)[0] ?? 0) + 2)
+  cut[cut.length - 1] = 0xd9
+  for (const [, codec] of decoders) {
+    const { data, damage } = await read(codec, cut, true)
+    expect(damage?.rows).toBe(31)
+    expect(Array.from(data).slice(0, 31 * width * 3)).toEqual(
+      Array.from(original.data).slice(0, 31 * width * 3),
+    )
+  }
+})
+
+it('warns on enlarged filler, also when checking a citation again', async () => {
+  const file = await encode({ restartInterval: 6 })
+  file[(positions(file, 0xd2)[0] ?? 0) + 1] = 0xd9
+  const region = { x: 1, y: 50, width: 10, height: 10 }
+  const options = { maxEdge: 128 }
+  const answer = await cite(file, { region, ...options })
+  expect(answer.found).toBe('unclear')
+  expect(answer.reason).toContain('24 of 64')
+  const point = await cite(file, { point: { x: 1, y: 50 }, component: 0, ...options })
+  expect(point.found).toBe('unclear')
+  expect(point.citations[0]?.value).toBeUndefined()
+  expect(answer.picture?.shows).toContain('damaged')
+  const [citation] = answer.citations
+  if (!citation) throw Error('No citation')
+  expect(citation.notes.join()).toContain('damaged')
+  const again = await openCitation(citation, { file, ...options })
+  expect(again.same).toBe('unclear')
+  expect(again.reason).toContain('damaged')
+  const view = await openView(file, options)
+  try {
+    expect(view.notes.join()).toContain('damaged')
+    expect(view.hidden).toContain('damaged')
+    expect((await view.zoom(region)).shows).toContain('damaged')
+  } finally {
+    await view.close()
+  }
+})
+
+it('accepts partial decoding for a view of a cut file', async () => {
+  const file = whole.subarray(0, whole.length / 2)
+  const options = { tolerantDecoding: 'partial', maxEdge: 128 } as const
+  const v = await openView(file, options)
+  try {
+    expect(v.overview.shows).toContain('damaged')
+  } finally {
+    await v.close()
+  }
+  expect(
+    (await cite(file, { ...options, region: { x: 0, y: 50, width: 4, height: 4 } })).found,
+  ).toBe('unclear')
+})
+
+it('marks partial previews as damaged', async () => {
+  const result = await preview(whole.subarray(0, whole.length / 2), { tolerantDecoding: 'partial' })
+  expect(result.notes?.join()).toContain('damaged')
 })

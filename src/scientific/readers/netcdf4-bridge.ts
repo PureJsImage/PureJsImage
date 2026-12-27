@@ -7,17 +7,15 @@ import {
   gridMappingAttributes,
   storedUnit,
 } from '../../netcdf/cf.ts'
-import { defaultFill } from '../../netcdf/samples.ts'
-import type { RasterSampleType } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   type ScientificAxisDescriptor,
   type ScientificSpatialReference,
 } from '../dataset.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
-import { type Hdf5DatasetObject, type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
-import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
-import { attributeMap, leftOutNote } from '../formats/hdf5-reader.ts'
+import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
+import { Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
+import { attributeMap } from '../formats/hdf5-reader.ts'
 import {
   netcdf4AttributeNumbers,
   netcdf4CoordinateAxis,
@@ -25,8 +23,8 @@ import {
 } from '../formats/netcdf4-cf.ts'
 import { legacyNetcdf4Arrays } from '../formats/netcdf4-legacy.ts'
 import type { ScientificOpenContext } from '../reader.ts'
-import { readRasterSample } from '../samples.ts'
 import { storedMissing } from '../scalar-no-data.ts'
+import { leftOutNote } from './shared.ts'
 
 export { probeHdf5Container } from '../formats/hdf5-reader.ts'
 
@@ -243,7 +241,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
           stringValue(mappingAttrs, 'proj4text'))
       const object = await file.get(path, options)
       if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
-      const noData = packing?.marker
+      const noData = packing?.marker ?? raw.descriptor.noDataValue
       const descriptor = normalizeScientificDatasetDescriptor({
         schemaVersion: 1,
         axes: (links?.map((link) => link.axis) ?? axes).map((a) => ({ ...a, id: a.name })),
@@ -294,25 +292,6 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
     file.close()
     throw error
   }
-}
-
-// The library notes in the HDF5 creation properties that it filled the array before the first write.
-function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSampleType) {
-  const { fillValue, datatype } = metadata
-  const marker = defaultFill[sampleType]
-  if (
-    marker === undefined ||
-    !fillValue.value ||
-    fillValue.status !== 'defined' ||
-    fillValue.writeTime === 'never' ||
-    (datatype.kind !== 'integer' && datatype.kind !== 'float') ||
-    hdf5SampleType(datatype) !== sampleType
-  )
-    return
-  const bytes = fillValue.value.slice()
-  if (datatype.byteOrder === 'little-endian') bytes.reverse()
-  const value = readRasterSample(bytes, new DataView(bytes.buffer), 0, sampleType)
-  return value === marker ? marker : undefined
 }
 
 /** Where a stored variable lies, when it names a CF grid mapping. */
@@ -398,7 +377,7 @@ export async function storedNetcdf4Variables(
     }
     const object = await file.get(id, options)
     if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
-    const marker = packing?.marker ?? unwrittenMarker(object, raw.descriptor.sampleType)
+    const marker = packing?.marker ?? raw.descriptor.noDataValue
     const spatialReference = await usable(placeOf(file, id, axes, options))
     const descriptor = normalizeScientificDatasetDescriptor({
       ...raw.descriptor,

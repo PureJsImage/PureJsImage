@@ -70,6 +70,7 @@ export async function* smallerRows(
   } finally {
     done.resolve()
     await running.catch(() => {})
-    found.damage = image.damage
+    if (image.damage && (!found.damage || image.damage.rows < found.damage.rows))
+      found.damage = image.damage
   }
 }

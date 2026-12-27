@@ -2,7 +2,7 @@ import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { heightField } from './surface-array.ts'
 
-export const miReaderDescriptor = instrument('mi', 'Molecular Imaging MI', ['mi'])
+export const miReaderDescriptor = instrument('mi', 'Molecular Imaging MI', ['mi'], '1.1.0')
 export const miReader = arrayReader(
   miReaderDescriptor,
   (b) => /^fileType +Image/u.test(new TextDecoder().decode(b)),

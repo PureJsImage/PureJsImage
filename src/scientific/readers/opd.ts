@@ -2,7 +2,7 @@ import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
-export const opdReaderDescriptor = instrument('opd', 'Wyko OPD', ['opd'], '1.1.0')
+export const opdReaderDescriptor = instrument('opd', 'Wyko OPD', ['opd'], '1.2.0')
 export const opdReader = arrayReader(
   opdReaderDescriptor,
   (b) => new TextDecoder().decode(b.subarray(2, 12)) === 'Directory\0',

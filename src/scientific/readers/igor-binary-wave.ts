@@ -415,7 +415,7 @@ class IbwDataset implements ScientificDataset {
 
 export const igorBinaryWaveReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/igor-binary-wave',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'Igor Binary Wave v5',
   extensions: Object.freeze(['ibw']),
   mediaTypes: Object.freeze(['application/x-igor-binary-wave']),

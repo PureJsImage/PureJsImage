@@ -62,7 +62,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nanonis-sxm",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Nanonis SXM",
     "packageExport": "purejsimage/scientific/readers/nanonis-sxm",
     "extensions": [
@@ -80,7 +80,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/igor-binary-wave",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "Igor Binary Wave v5",
     "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
     "extensions": [
@@ -303,7 +303,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/jpeg",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "JPEG",
     "packageExport": "purejsimage/scientific/readers/jpeg",
     "extensions": [
@@ -323,7 +323,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/webp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "WebP",
     "packageExport": "purejsimage/scientific/readers/webp",
     "extensions": [
@@ -384,7 +384,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/tiff",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "format": "TIFF",
     "packageExport": "purejsimage/scientific/readers/tiff",
     "extensions": [
@@ -406,7 +406,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ome-tiff",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "format": "OME-TIFF",
     "packageExport": "purejsimage/scientific/readers/ome-tiff",
     "extensions": [
@@ -427,7 +427,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ome-zarr",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "format": "OME-Zarr",
     "packageExport": "purejsimage/scientific/readers/ome-zarr",
     "extensions": [
@@ -560,7 +560,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/velox-emd",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "FEI/Thermo Velox EMD",
     "packageExport": "purejsimage/scientific/readers/velox-emd",
     "extensions": [
@@ -701,7 +701,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/hdf5",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "HDF5",
     "packageExport": "purejsimage/scientific/readers/hdf5",
     "extensions": [
@@ -745,7 +745,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ims",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "Imaris IMS",
     "packageExport": "purejsimage/scientific/readers/ims",
     "extensions": [
@@ -823,7 +823,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/netcdf4",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "NetCDF-4",
     "packageExport": "purejsimage/scientific/readers/netcdf4",
     "extensions": [
@@ -845,7 +845,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nexus",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NeXus NXdata",
     "packageExport": "purejsimage/scientific/readers/nexus",
     "extensions": [
@@ -886,7 +886,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/bdv",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "BigDataViewer HDF5",
     "packageExport": "purejsimage/scientific/readers/bdv",
     "extensions": [
@@ -908,7 +908,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/mat",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "MATLAB v7.3",
     "packageExport": "purejsimage/scientific/readers/mat",
     "extensions": [
@@ -928,7 +928,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/delmic",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Delmic Odemis HDF5",
     "packageExport": "purejsimage/scientific/readers/delmic",
     "extensions": [
@@ -949,7 +949,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/tofwerk",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Tofwerk fibTOF",
     "packageExport": "purejsimage/scientific/readers/tofwerk",
     "extensions": [
@@ -970,7 +970,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/hspy",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "HyperSpy HSpy",
     "packageExport": "purejsimage/scientific/readers/hspy",
     "extensions": [
@@ -1030,7 +1030,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nanonis-3ds",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Nanonis 3DS",
     "packageExport": "purejsimage/scientific/readers/nanonis-3ds",
     "extensions": [
@@ -1105,7 +1105,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/eiger",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "EIGER NXmx",
     "packageExport": "purejsimage/scientific/readers/eiger",
     "extensions": [
@@ -1223,7 +1223,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/h5oina",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Oxford H5OINA",
     "packageExport": "purejsimage/scientific/readers/h5oina",
     "extensions": [
@@ -1321,7 +1321,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/odim-h5",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "ODIM_H5 radar",
     "packageExport": "purejsimage/scientific/readers/odim-h5",
     "extensions": [
@@ -1397,7 +1397,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/minc2",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "MINC2",
     "packageExport": "purejsimage/scientific/readers/minc2",
     "extensions": [
@@ -1544,7 +1544,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nanoscope",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "Bruker NanoScope raw images",
     "packageExport": "purejsimage/scientific/readers/nanoscope",
     "extensions": [
@@ -1760,7 +1760,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nid",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "Nanosurf NID",
     "packageExport": "purejsimage/scientific/readers/nid",
     "extensions": [
@@ -1778,7 +1778,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/jpk",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "JPK image TIFF",
     "packageExport": "purejsimage/scientific/readers/jpk",
     "extensions": [
@@ -1796,7 +1796,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/zarr",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Zarr",
     "packageExport": "purejsimage/scientific/readers/zarr",
     "extensions": [
@@ -2479,7 +2479,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/frt",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "FRT MicroProf",
     "packageExport": "purejsimage/scientific/readers/frt",
     "extensions": [
@@ -2497,7 +2497,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/mdt",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NT-MDT scanned height",
     "packageExport": "purejsimage/scientific/readers/mdt",
     "extensions": [
@@ -2515,7 +2515,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/mi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Molecular Imaging MI",
     "packageExport": "purejsimage/scientific/readers/mi",
     "extensions": [
@@ -2533,7 +2533,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/opd",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "Wyko OPD",
     "packageExport": "purejsimage/scientific/readers/opd",
     "extensions": [
@@ -2645,7 +2645,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/arina",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Dectris ARINA",
     "packageExport": "purejsimage/scientific/readers/arina",
     "extensions": [
@@ -2665,7 +2665,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/grib1",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "GRIB edition 1",
     "packageExport": "purejsimage/scientific/readers/grib1",
     "extensions": [
@@ -2686,7 +2686,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/datx",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "Zygo DATX",
     "packageExport": "purejsimage/scientific/readers/datx",
     "extensions": [

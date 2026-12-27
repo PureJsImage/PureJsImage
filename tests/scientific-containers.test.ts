@@ -352,6 +352,7 @@ describe('HyperSpy experiments', () => {
 describe('MATLAB v7.3 and BigDataViewer', () => {
   it('preserves MATLAB rows, columns and higher dimensions and skips text', async () => {
     const doc = await matReader.open(context('matrix.mat'))
+    expect(doc.note).toContain('/text (char)')
     expect(doc.datasets.map((d) => d.id)).toEqual(['A', 'B'])
     const data = await doc.openDataset('B')
     expect(data.descriptor.axes.map((a) => [a.id, a.length])).toEqual([

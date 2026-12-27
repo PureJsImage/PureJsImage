@@ -15,7 +15,7 @@ import { arrayDocument } from './shared.ts'
 
 export const arinaReaderDescriptor = Object.freeze({
   id: 'purejsimage/arina',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Dectris ARINA',
   extensions: Object.freeze(['h5', 'hdf5']),
   mediaTypes: Object.freeze(['application/x-hdf5']),

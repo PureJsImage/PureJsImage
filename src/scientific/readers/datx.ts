@@ -1,5 +1,5 @@
-import { unsupportedOperation } from '../../errors.ts'
 import type { AbortOptions } from '../../abort.ts'
+import { unsupportedOperation } from '../../errors.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
@@ -13,7 +13,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const datxReaderDescriptor = Object.freeze({
   ...instrument('datx', 'Zygo DATX', ['datx']),
-  version: '1.1.0',
+  version: '1.2.0',
 })
 // DATX stores its attributes as lists with one entry.
 const textOf = (label: Hdf5Attribute | undefined) =>

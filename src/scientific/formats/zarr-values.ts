@@ -1,5 +1,6 @@
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import type { ZarrArrayMetadata } from '../../zarr/core.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 
 export const finite = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
@@ -15,13 +16,21 @@ const marker = (value: unknown) => {
  * The missing value of an xarray array. In Zarr v2 the fill value of the array is that marker.
  * In Zarr v3 it is an attribute, because an unwritten chunk can hold valid samples.
  */
-export const missingValue = (
+export function missingValues(
   { attributes, fill, dimensionNames }: ZarrArrayMetadata,
   format?: 2 | 3,
-) =>
-  marker(attributes._FillValue) ??
-  marker(attributes.missing_value) ??
-  (format === 2 && dimensionNames && fill.kind === 'defined' ? finite(fill.numeric) : undefined)
+) {
+  const other = attributes.missing_value
+  const codes = (Array.isArray(other) ? other : [other]).map(marker).filter((v) => v !== undefined)
+  if (
+    format === 2 &&
+    dimensionNames &&
+    fill.kind === 'defined' &&
+    finite(fill.numeric) !== undefined
+  )
+    codes.push(Number(fill.numeric))
+  return storedMissing(marker(attributes._FillValue), codes)
+}
 
 export const packing = ({
   scale_factor: scale,

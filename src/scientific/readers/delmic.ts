@@ -20,7 +20,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const delmicReaderDescriptor = Object.freeze({
   id: 'purejsimage/delmic',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Delmic Odemis HDF5',
   extensions: Object.freeze(['h5', 'hdf5']),
   mediaTypes: Object.freeze(['application/x-hdf5']),

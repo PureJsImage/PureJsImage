@@ -16,7 +16,8 @@ export const text = (attrs: Attributes, key: string) => {
 export const numbers = (attrs: Attributes, key: string, expected?: number) => {
   const attr = attrs.get(key)
   if (!attr) return undefined
-  const { datatype, dataspace, data } = attr
+  const { dataspace, data } = attr
+  const datatype = attr.datatype.kind === 'enum' ? attr.datatype.base : attr.datatype
   const count = dataspace.elementCount
   if (
     dataspace.rank > 1 ||

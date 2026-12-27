@@ -135,7 +135,7 @@ export interface GeoTiffReader extends GeoRasterReader {
 
 export const geoTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/geotiff',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'GeoTIFF',
   extensions: Object.freeze(['tif', 'tiff', 'geotiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/geotiff', 'image/x-geotiff']),
