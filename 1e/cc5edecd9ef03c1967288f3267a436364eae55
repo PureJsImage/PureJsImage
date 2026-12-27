@@ -1,0 +1,21 @@
+src/writers/geotiff.ts
+  s_999e13bc0df47b::t_f1a6bbc8edc2e7 8,18-32
+tests/writers.test.ts
+  s_999e13bc0df47b::t_521f858d9fb805 327-334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ecc5edecd9ef03c1967288f3267a436364eae55",
+  "prompts": {},
+  "sessions": {
+    "s_999e13bc0df47b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-7547-7b22-ae36-fdcb34e3104a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
