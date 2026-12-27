@@ -510,6 +510,12 @@ function limitFor(line: Draft, lines: readonly Draft[], value: CheckedValue, oth
   return matches.length === 1 ? matches[0] : undefined
 }
 
+/** Only calculated values can carry rounding from the arithmetic. */
+function calculated(line: Draft) {
+  const value = line.citations[0]?.value
+  return value && value.kind !== 'words' && (value.kind !== 'sample' || value.stored !== undefined)
+}
+
 /** Compare a value with its limits. An uncertain number gives no answer, only a hint for the reader. */
 function compared(
   value: CheckedValue,
@@ -530,6 +536,7 @@ function compared(
   ] as const) {
     if (bound === undefined) continue
     let limit: number | string
+    let computed = calculated(line)
     if (typeof bound === 'number') limit = bound
     else {
       const isOwn = isInRow(bound)
@@ -562,6 +569,7 @@ function compared(
         if (!found || found.state === 'yes') isOpen = true
         continue
       }
+      computed ||= calculated(found)
       limit = moved(found.value, steps)
       if (outOfRange(limit)) {
         notes.push(rangeNote)
@@ -575,7 +583,16 @@ function compared(
       }
     }
     bounds[side] = limit
-    const order = compareNumbers(line.value, limit)
+    const reading = line.value
+    if (
+      computed &&
+      typeof reading === 'number' &&
+      typeof limit === 'number' &&
+      !(Number.isInteger(reading) && Number.isInteger(limit)) &&
+      Math.abs(reading - limit) <= 2 * Number.EPSILON * Math.max(Math.abs(reading), Math.abs(limit))
+    )
+      continue
+    const order = compareNumbers(reading, limit)
     if (order === undefined) {
       if (line.state === 'yes')
         notes.push('Check the digits of the reading and limit before comparing.')
