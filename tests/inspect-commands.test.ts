@@ -80,6 +80,10 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
       file = source
       await writeFile(file, sheet([['The sample', 300, 600]]))
     }
+    if (family === 'Raman') {
+      file = 'sample.wdf'
+      await writeFile(file, await readFile(resolve(root, 'tests/fixtures', source)))
+    }
     if (family === 'JPEG') {
       file = 'image.jpg'
       await writeFile(file, await readFile(resolve(root, 'tests/fixtures', source)))
@@ -89,6 +93,12 @@ it.each(cases)('runs every suggested %s command', async (family, source, names) 
     if (!Array.isArray(can)) throw new Error('Missing can')
     expect(can.map((e) => recordValue(e, 'operation').name)).toEqual(names.split(' '))
     expect(can.length).toBeLessThanOrEqual(6)
+    if (family === 'Raman') {
+      expect(JSON.stringify(report).length).toBeLessThan(3700)
+      expect(can[1]).toMatchObject({
+        about: expect.stringMatching(/highest.*take.*spectrum.*saturation.*CSV/u),
+      })
+    }
     if (family === 'layers')
       expect(can[0]).toMatchObject({
         about: 'Show layer 0.',

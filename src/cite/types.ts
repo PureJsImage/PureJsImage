@@ -192,7 +192,7 @@ export interface CiteOptions extends PictureOptions, PictureChoice {
    *
    * - `mean`, `minimum` or `maximum`: of the samples of `region`, or of the whole picture.
    * - A request for `run --request`: the mean of a peak ratio or NDVI over its `roi`, or its value
-   *   at `point`. Add `above` or `below` to a peak ratio for a list with spectra.
+   *   at `point`. Add `above`, `below` or `order` to a peak ratio for a list with spectra.
    * - A program, or a chain of `openImage` without a second file: a number from its table. Choose it
    *   with `object` and `column`. Without them, the number of rows is cited.
    */

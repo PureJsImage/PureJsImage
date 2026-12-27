@@ -6,7 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
-- [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Check the calculation, position and spectrum of each match. Places without a usable ratio have a separate list with reasons.
+- [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
 - [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`.
 - PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
 - `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.

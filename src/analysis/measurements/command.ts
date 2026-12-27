@@ -14,7 +14,7 @@ import { inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts
 import { fileInfo } from '../../inspect/node-input.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
-import { measurementJson } from './request.ts'
+import { measurementJson, measurementKeys } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
 
 const string = { type: 'string' } as const
@@ -211,12 +211,39 @@ export async function command(args: string[], signal: AbortSignal) {
       : text.trimStart().startsWith('{')
         ? parseMeasurementJson(new TextEncoder().encode(text))
         : await readJobJson(text, { signal })
-  if (
-    direct &&
-    typeof asked === 'object' &&
-    asked !== null &&
-    ('above' in asked || 'below' in asked)
-  ) {
+  const places =
+    direct && values.reader !== 'sentinel2' ? await import('../../cite/cite.ts') : undefined
+  if (places) {
+    if (
+      !asked ||
+      typeof asked !== 'object' ||
+      !('schemaVersion' in asked) ||
+      asked.schemaVersion !== 1 ||
+      !('operation' in asked) ||
+      asked.operation !== 'peak-ratio'
+    )
+      throw invalidInput(
+        'Set "schemaVersion":1 and "operation":"peak-ratio". Start with inspect FILE.',
+      )
+    measurementKeys(
+      asked,
+      [
+        'schemaVersion',
+        'operation',
+        'datasetId',
+        'roi',
+        'spectralAxis',
+        'unit',
+        'peakA',
+        'backgroundA',
+        'peakB',
+        'backgroundB',
+        ...places.placeFields,
+      ],
+      'peak-ratio request',
+    )
+  }
+  if (places?.asksPlaces(asked)) {
     const { placeQuestion } = await import('./places.ts')
     const { readerOf, citeRatios } = await import('../../cite/ratio.ts')
     const { ratioOutput } = await import('../../cite/ratio-output.ts')
@@ -243,7 +270,7 @@ export async function command(args: string[], signal: AbortSignal) {
   }
   if (direct && values.output !== undefined)
     throw invalidInput(
-      'Use --request alone for a mean. Add above or below for spectra with --output.',
+      'Use --request alone for a mean. Add above, below or order (highest, lowest or file) for spectra with --output.',
     )
   const session: MeasurementSession = await openMeasurementFile(values.reader, path, {
     limits,

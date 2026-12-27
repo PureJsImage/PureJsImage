@@ -23,6 +23,8 @@ export interface RatioPlaces extends Omit<Scan, 'traces' | 'centers' | 'missingS
   readonly warnings: readonly string[]
   /** The spectra of `rows`, with a column for each. */
   readonly csv?: string
+  /** One two-column table per match, in the order of rows. */
+  readonly spectraCsv?: readonly string[]
   /** Same order as rows. */
   readonly pictures: readonly CitedPicture[]
 }
@@ -72,15 +74,16 @@ async function evidence(
     if (initial.inspection.sourceBytes > budget.maxIdentityBytes)
       throw limitExceeded('The map exceeds maxIdentityBytes. Raise the limit to cite it.')
     const axis = initial.dataset.descriptor.axes.find((a) => a.id === request.spectralAxis)
-    if (
-      spectra &&
+    const fits =
       axis &&
-      kind !== 'bcf' &&
-      axis.length * roi.width * roi.height * (kind === 'wdf' ? 4 : 2) > budget.maxExecutionBytes
-    )
+      (kind === 'bcf' ||
+        axis.length * roi.width * roi.height * (kind === 'wdf' ? 4 : 2) <= budget.maxExecutionBytes)
+    if (!fits && (spectra || question.reject === 'spectrum'))
       throw limitExceeded(
-        'Full spectra exceed maxExecutionBytes. Choose a smaller roi, raise the limit or set spectra to false.',
+        'Full spectra exceed maxExecutionBytes. Choose a smaller roi or raise the limit.',
       )
+    const full =
+      spectra || question.reject === 'spectrum' || (!isAgain && !!fits && axis.length <= 65536)
     const identity = known?.identity ?? (await identify(file, signal))
     const data = resources.filter((r) => r.id === 'data')
     const files = (await identifyResources(data, budget, abort)).identities.flatMap(
@@ -96,6 +99,7 @@ async function evidence(
         budget.maxWorkingBytes,
         abort,
         !isAgain,
+        full,
       ),
     )
     initial.meter.snapshot()
@@ -110,7 +114,9 @@ async function evidence(
       backgroundB: exact(request.backgroundB, centers),
     }
     const dataset = initial.inspection.datasets.findIndex((d) => d.id === request.datasetId)
-    function citation(place: RatioPlace): Citation {
+    function citation(place: RatioPlace, legacy = false): Citation {
+      // Earlier citations contain only the reason, without a channel or a rejection rule.
+      const { sample: _sample, ...earlier } = place
       const { x, y, ratio, reason } = place
       const roi = { x, y, width: 1, height: 1 }
       const point = { ...windows, roi }
@@ -140,7 +146,8 @@ async function evidence(
             ? {}
             : { saturation: question.bounds.saturation }),
           ...companions,
-          calculation: place,
+          ...(legacy ? {} : { reject: question.reject }),
+          calculation: legacy ? earlier : place,
           channels: scan.channels,
         },
         notes: reason ? [reason] : [],
@@ -174,12 +181,18 @@ async function spectra(
   if (!traces.length) return { pictures }
   const { plotter } = await import('./spectrum.ts')
   const draw = plotter(centers, request, file.platform, options)
+  const spectraCsv: string[] = []
   for (const [i, counts] of traces.entries()) {
     throwIfAborted(options.signal)
     const place = rows[i]
     if (!place) throw invalidInput('Missing place of spectrum.')
-    for (let k = 0; k < counts.length; k++)
-      if (missingSamples.includes(counts[k] ?? Number.NaN)) counts[k] = Number.NaN
+    const lines = [`${request.spectralAxis},${request.unit === 'nm' ? 'sample' : 'counts'}`]
+    for (let k = 0; k < counts.length; k++) {
+      const value = counts[k] ?? Number.NaN
+      lines.push(`${centers[k]},${value}`)
+      if (missingSamples.includes(value)) counts[k] = Number.NaN
+    }
+    spectraCsv.push(`${lines.join('\r\n')}\r\n`)
     pictures.push(await draw(place, counts))
   }
   const lines = [
@@ -192,7 +205,7 @@ async function spectra(
     for (const counts of traces) line += `,${Number.isFinite(counts[k]) ? counts[k] : ''}`
     lines.push(line)
   }
-  return { pictures, csv: `${lines.join('\r\n')}\r\n` }
+  return { pictures, spectraCsv, csv: `${lines.join('\r\n')}\r\n` }
 }
 
 export async function citeRatios(
@@ -210,7 +223,7 @@ export async function citeRatios(
     found: answer.matches ? 'yes' : answer.invalid ? 'unclear' : 'no',
     reason,
     places: { ...report, warnings, ...plots },
-    citations: [...rows, ...invalid].map(citation),
+    citations: [...rows, ...invalid].map((place) => citation(place)),
     overviewTokens: 0,
     pagesWithoutWords: [],
     pagesNotRead: [],
@@ -237,11 +250,12 @@ export async function reopenRatio(
     const request = then.spectrum?.request
     if (!request || typeof request !== 'object' || !('roi' in request))
       throw invalidInput('Missing point request.')
-    const { saturation } = then.spectrum ?? {}
+    const { saturation, reject } = then.spectrum ?? {}
     // Every valid ratio is nonnegative. Check just this point, independent of the search limit.
     const asked = {
       ...request,
       above: -1,
+      reject,
       spectra: then.spectrum?.spectra,
       ...(saturation === undefined ? {} : { saturation }),
     }
@@ -257,7 +271,7 @@ export async function reopenRatio(
     )
     const place = scan.rows[0] ?? scan.invalid[0]
     if (!place) throw invalidInput('No ratio at this place.')
-    const now = citation(place)
+    const now = citation(place, reject === undefined)
 
     const same =
       !unknown.length &&
