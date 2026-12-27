@@ -1,0 +1,48 @@
+src/cite/names.ts
+  s_226d90a74b09bc::t_bce69916e8661f 248,257
+  s_226d90a74b09bc::t_fefa086032c036 236-238,245-246,249-256
+  s_226d90a74b09bc::t_03f247f0841cbd 234-235,239-244,258-259
+  s_226d90a74b09bc::t_8a0ee987362c6c 247
+src/collect/file.ts
+  s_226d90a74b09bc::t_633f9afb24c219 524
+  s_226d90a74b09bc::t_bce69916e8661f 7,523
+src/cite/page-search.ts
+  s_226d90a74b09bc::t_03f247f0841cbd 1-4,6-12,14-27,29-34,38-42
+  s_226d90a74b09bc::t_633f9afb24c219 5,45-47
+  s_226d90a74b09bc::t_bce69916e8661f 28,35-37,43-44
+  s_226d90a74b09bc::t_8a0ee987362c6c 13
+  s_226d90a74b09bc::t_3f4b24ff07594e 48-50
+CHANGELOG.md
+  s_226d90a74b09bc::t_bca00709ceabb4 55-56
+src/cite/name-search.ts
+  s_226d90a74b09bc::t_fefa086032c036 24
+  s_226d90a74b09bc::t_bce69916e8661f 5,19,45,47,94
+src/cite/ask.ts
+  s_226d90a74b09bc::t_bce69916e8661f 118
+  s_226d90a74b09bc::t_03f247f0841cbd 9,11,15,19,97-98,109,121,129
+  s_226d90a74b09bc::t_fefa086032c036 12,122-128
+  s_226d90a74b09bc::t_bca00709ceabb4 410,413
+  s_226d90a74b09bc::t_633f9afb24c219 403-409,411-412,414-422,460
+tests/collect-names.test.ts
+  s_226d90a74b09bc::t_633f9afb24c219 25,32,34-35
+  s_226d90a74b09bc::t_f9c33eb7514d28 1-5,9-24,26-31,33,36-46
+  s_226d90a74b09bc::t_230cb217518492 6-8
+src/cite/named-page.ts
+  s_226d90a74b09bc::t_03f247f0841cbd 12,67-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0de251b41642d930cf4f1a396c59d122dd849c66",
+  "prompts": {},
+  "sessions": {
+    "s_226d90a74b09bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b6c2-2761-72a3-91d0-b3c73b91de14",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
