@@ -1,0 +1,22 @@
+src/analysis/raster-band-math.ts
+  s_733fa708a09790::t_a0757cd32112bd 8,15-18,349-350,353,356-383,385-392,395,412
+  s_733fa708a09790::t_d807a494937b6a 384
+src/blocks/calculate/kernel.ts
+  s_733fa708a09790::t_a0757cd32112bd 2,160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8db854a14756c41e0160286958b4f2db13a1c1bc",
+  "prompts": {},
+  "sessions": {
+    "s_733fa708a09790": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-766d-7323-a643-2050b0053bd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
