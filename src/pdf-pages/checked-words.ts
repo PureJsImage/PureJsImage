@@ -1,5 +1,8 @@
 import { ImageError } from '../errors.ts'
-import type { PageToRead, ReadWord } from './page-reader.ts'
+import type { CheckedWord, PageToRead } from './page-reader.ts'
+
+/** Only the local reader can attach a warning. Ignore extra fields from outside. */
+export const readerWarnings = new WeakMap<object, string>()
 
 /** More than the densest newspaper page has. */
 const mostWords = 100_000
@@ -32,7 +35,7 @@ export const readerError = (page: number, message: string, cause?: unknown) =>
 export function checkWords(
   answer: unknown,
   { page, width, height }: Picture,
-): { readonly by: string; readonly words: readonly ReadWord[] } {
+): { readonly by: string; readonly words: readonly CheckedWord[] } {
   const wrong = (message: string) => readerError(page, message)
   const shape = 'Return { by: "tesseract 5.5.0", words: [{ text, x, y, width, height }] }.'
   if (!isObject(answer)) throw wrong(`returned ${kindOf(answer)} for PAGE. ${shape}`)
@@ -51,7 +54,7 @@ export function checkWords(
   const count = list.length
   if (!(count <= mostWords))
     throw wrong(`returned ${count} words for PAGE. Return at most ${mostWords}.`)
-  const checked: ReadWord[] = []
+  const checked: CheckedWord[] = []
   let letters = 0
   let cover = 0
   for (let i = 0; i < count; i++) {
@@ -112,12 +115,14 @@ export function checkWords(
       throw wrong(
         `gave boxes for PAGE that cover the picture more than ${mostCover} times. Give each word the box of its own letters.`,
       )
+    const shapeWarning = readerWarnings.get(word)
     checked.push({
       text,
       x: left,
       y: top,
       ...inside,
       ...(typeof confidence === 'number' ? { confidence } : {}),
+      ...(shapeWarning && { shapeWarning, confidence: Math.min(0.5, confidence ?? 1) }),
     })
   }
   const most = checked.reduce((far, { x, width }) => Math.max(far, x + width), 0)
