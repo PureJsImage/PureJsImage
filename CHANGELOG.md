@@ -86,6 +86,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
+  Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
+  against the outlines and reads more accented letters and small plus and minus signs.
 - When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
   A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon.
 - The command line explains how to fix repeated flags and trailing commas in JSON files.

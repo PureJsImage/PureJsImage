@@ -208,6 +208,7 @@ function reader({ file, region, room }: View) {
         dy,
         start: actual?.start ?? start,
         end: start + width,
+        firstEnd: !actual && text.length === 1 ? start + width : undefined,
         base,
         size,
         raised: s.rise !== 0,

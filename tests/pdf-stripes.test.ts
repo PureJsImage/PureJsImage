@@ -43,3 +43,21 @@ it('keeps words apart that only touch, and letters that stand twice in the text'
     ['book', '2200', 'ooze'],
   ])
 })
+
+it('reads the repeated letter of two strips without a clip once', async () => {
+  const at = (x: number, text: string) => `BT /F 10 Tf ${x} 60 Td (${text}) Tj ET`
+  const between = at(160, 'end')
+  const full = await read(`${at(10, 'book')} ${at(70, '9912')} ${between}`)
+  const split = await read(
+    [at(10, 'boo'), at(70, '99'), between, at(22, 'ok'), at(76.03, '912')].join(' '),
+  )
+  expect(split).toEqual(full)
+  // One shared letter alone cannot join two words with a different overlap.
+  const apart = await read([at(10, 'ball'), between, at(30, 'lamp')].join(' '))
+  expect(apart.flat().map(([word]) => word)).toEqual(['ball', 'lamp', 'end'])
+})
+
+it('keeps a whole word once when a second impression is offset by a point', async () => {
+  const words = await read('BT /F 10 Tf 10 60 Td (Label) Tj 1 0 Td (Label) Tj ET')
+  expect(words.flat().map(([text]) => text)).toEqual(['Label'])
+})
