@@ -1,0 +1,29 @@
+docs/integrations.md
+  s_999e13bc0df47b::t_93240450460336 103-110
+packages/just-bash/index.ts
+  s_999e13bc0df47b::t_71479b7ba4dc37 71-76
+packages/just-bash/test/command.ts
+  s_999e13bc0df47b::t_b285599fbf006f 187-199
+src/command/host.ts
+  s_999e13bc0df47b::t_094cf521bb7c59 87-88,243,247
+src/command/types.ts
+  s_999e13bc0df47b::t_de090743c38b65 21-22
+tests/command.test.ts
+  s_999e13bc0df47b::t_929a2dcc0fe51b 483-504
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9cfb272ade4d3e71ab535991837bc72bf5be304a",
+  "prompts": {},
+  "sessions": {
+    "s_999e13bc0df47b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-7547-7b22-ae36-fdcb34e3104a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
