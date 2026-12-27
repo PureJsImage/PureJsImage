@@ -1,0 +1,27 @@
+browser-tests/find-copies-tool.pw.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 9,268-280
+  s_7fd8271fd00e35::t_76b88765ccea3b 281
+docs-astro/src/scripts/pictures/search.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 187
+docs-astro/src/scripts/pictures/previews.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 77,137,156
+  s_7fd8271fd00e35::t_0bb84f873c0c07 57
+docs-astro/src/styles/picture-tool.css
+  s_7fd8271fd00e35::t_2489db910c2646 338-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3ec6b1ab2cf936cc4c0b951ecb611b50e0c6e52",
+  "prompts": {},
+  "sessions": {
+    "s_7fd8271fd00e35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b65c-e091-78a3-b04f-d64bc29da6a4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
