@@ -1,0 +1,25 @@
+src/analysis/measurements/directory.ts
+  s_63038ad49fffeb::t_24c81e40c0df5e 73-78,83
+  s_63038ad49fffeb::t_8443439c51d716 89-90
+tests/measurement-cli.test.ts
+  s_63038ad49fffeb::t_8443439c51d716 345-350
+tests/measurement-directory.test.ts
+  s_63038ad49fffeb::t_8443439c51d716 5,23-31
+  s_63038ad49fffeb::t_c39ff46c2a8ece 32-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "324bb5341c843b1a13662609b8128529d5ffc48a",
+  "prompts": {},
+  "sessions": {
+    "s_63038ad49fffeb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b645-ce24-7a03-ad1d-ea70451de1f8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
