@@ -91,7 +91,7 @@ describe('the report names what a decoder did to the colors', () => {
   })
 
   it('names HDR colors, other primaries and fewer bits of AVIF', async () => {
-    expect((await read(await avif('colors_hdr_rec2020.avif'))).notes).toEqual([
+    expect((await read(await avif('identity-pq-10bpc-yuv444-16x12.avif'))).notes).toEqual([
       'The colors were converted to sRGB from Rec. 2020 with PQ (HDR).',
       'The file has 10 bits for each sample. These samples have 8.',
     ])
@@ -125,7 +125,7 @@ describe('the report names what a decoder did to the colors', () => {
       data: [65535, 0x8008, 0],
       notes: ['The file has 12 bits for each sample. They were stretched to 16 bits.'],
     })
-    const gray = await read(await avif('fox.profile0.10bpc.yuv420.monochrome.avif'))
+    const gray = await read(await readFile(new URL('fixtures/values/10.avif', import.meta.url)))
     expect(gray.notes).toContain(
       'The file has 10 bits for each sample. The largest number is 1023.',
     )

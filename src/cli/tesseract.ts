@@ -4,6 +4,7 @@ import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { ImageError, invalidInput } from '../errors.ts'
+import type { Gray } from '../pdf-pages/marks.ts'
 import type { PageToRead, ReadWord, ReadWords } from '../pdf-pages/page-reader.ts'
 
 const name = 'tesseract'
@@ -127,24 +128,38 @@ export async function wordReader(choice: string): Promise<ReadWords> {
     if (gray) {
       const { captions, cut } = await import('./caption.ts')
       const { grayPng } = await import('../pdf-pages/gray-png.ts')
+      const read = async (part: Gray) =>
+        wordsOfTable(await run(path, args('6'), await grayPng(part), signal))
+      const doubled: ReadWord[] = []
       for (const strip of captions(gray)) {
         const { from, to } = strip
         const part = cut(gray, strip)
-        const extra = wordsOfTable(await run(path, args('6'), await grayPng(part), signal))
+        const extra = await read(part)
         const good = extra.filter((w) => w.text.trim() && (w.confidence ?? 0) >= 0.85)
         // A pattern gives many poor words.
-        if (good.length < 2 || good.length < 0.6 * extra.length) continue
         const before = words.filter((w) => w.y + w.height / 2 >= from && w.y + w.height / 2 < to)
-        if (certain(before) >= certain(extra)) continue
-        words = words.filter((w) => !before.includes(w))
+        const keep =
+          good.length >= 2 && good.length >= 0.6 * extra.length && certain(before) < certain(extra)
+        // A doubled strip can still check a number even when the whole line scored lower.
+        if (keep) words = words.filter((w) => !before.includes(w))
+        else if (part.scale === 1 || extra.length > 100) continue
+        const target = keep ? words : doubled
         for (const { x, y, width, height, ...word } of extra)
-          words.push({
+          target.push({
             ...word,
             x: x / part.scale,
             y: from + y / part.scale,
             width: width / part.scale,
             height: height / part.scale,
           })
+      }
+      // Skip dense pages. The captions in our sample had at most seven words with digits.
+      if (words.length <= 100) {
+        const numbers = words.filter((w) => /\d/u.test(w.text))
+        if (numbers.length && numbers.length <= 12) {
+          const { checkReadings } = await import('./second-look.ts')
+          await checkReadings(gray, numbers, doubled, read)
+        }
       }
     }
     return { by, words }
