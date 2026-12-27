@@ -1,0 +1,75 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_beb81a3a686fdc 10,116,118
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_93eafe4bd33762 230-236,496-499
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_6b3ffae374f2cd 40-42
+docs/scans.md
+  s_d4ca00bc3d30aa::t_d77ebc6625e1dc 299-301
+src/analysis/measurements/graph.ts
+  s_d4ca00bc3d30aa::t_ad9d47995bb15e 11,49,51-57
+src/analysis/measurements/replay.ts
+  s_d4ca00bc3d30aa::t_a2edfea00a92e2 17-22,109-113,215-219,309-312,346-348
+src/analysis/measurements/session.ts
+  s_d4ca00bc3d30aa::t_cb0a46d7f9f1e5 14,55-56,99-104,114,290-291,324
+src/analysis/measurements/spectral.ts
+  s_d4ca00bc3d30aa::t_59f3303f694d0b 197,209,219
+src/analysis/measurements/verify.ts
+  s_d4ca00bc3d30aa::t_aedd5a13955be3 165
+src/analysis/registered/bundle.ts
+  s_d4ca00bc3d30aa::t_0ecbf4907949d2 14,205-211,305-309
+src/analysis/registered/counts.ts
+  s_d4ca00bc3d30aa::t_dd76b430ce993f 52-56,61,121-122,145
+src/analysis/registered/plan.ts
+  s_d4ca00bc3d30aa::t_132a5567faf614 104,170-176
+src/analysis/registered/session.ts
+  s_d4ca00bc3d30aa::t_8c27acf53a5103 13,49-50,268,271-272,305
+src/cite/folder-names.ts
+  s_d4ca00bc3d30aa::t_16eb235f45fc30 8-10,36,41-55,60,63-80,131-132,135,192,194,213-214
+src/cite/name-groups.ts
+  s_d4ca00bc3d30aa::t_c76f40cdbeb3ca 2-3,5,7,9,42,58-132,134,136-166,170-177,226,240,255-300,310-312,314-315,318,320-327,345,359,387-389,411-412,421-442,468
+src/cli/second-look.ts
+  s_d4ca00bc3d30aa::t_ca907a9aff7a43 1-112
+src/cli/tables.ts
+  s_d4ca00bc3d30aa::t_abcae14fdd4c3d 148-164,168-170,183
+src/cli/tesseract.ts
+  s_d4ca00bc3d30aa::t_294d50fa40fd3b 7,131-133,137,141-146,148,156-163
+src/pdf-pages/checked-words.ts
+  s_d4ca00bc3d30aa::t_61d3f86fab420a 2-5,38,57,118,125
+src/scientific/spectral-window-plan.ts
+  s_d4ca00bc3d30aa::t_51092882edbaf5 94-97,101,192,274
+src/scientific/spectral-windows.ts
+  s_d4ca00bc3d30aa::t_26105ae1b1cf60 306,402-430,432
+tests/blocks-color-notes.test.ts
+  s_d4ca00bc3d30aa::t_bf4156c8cbd8c0 94,128
+tests/fixtures/measurement-v1/README.md
+  s_d4ca00bc3d30aa::t_37cdf56b8345df 91-98
+tests/folder-names.test.ts
+  s_d4ca00bc3d30aa::t_93eafbd5b33a95 295-462
+tests/measurement-golden.test.ts
+  s_d4ca00bc3d30aa::t_bb66838e2b7df4 92-104
+tests/registered-measurements.test.ts
+  s_d4ca00bc3d30aa::t_acd2348123cd0a 489-497
+tests/scientific-bcf-map.test.ts
+  s_d4ca00bc3d30aa::t_d3dbad1c7eb2ff 484
+tests/tesseract.test.ts
+  s_d4ca00bc3d30aa::t_818cfd7ff6524e 5,24-57,74-85,162-219
+tests/tools.test.ts
+  s_d4ca00bc3d30aa::t_d029f5728086e4 200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0991c6e080b3947c9908b6804e6d6ca0284ba7d",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
