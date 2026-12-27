@@ -21,6 +21,8 @@ const smaller = 0.49
 const mostSeconds = 600
 /** The most that a word counts when the picture shows other points in it, or something before it. */
 const doubtful = 0.5
+/** Lines of a table, which programs read as letters. Stored words never have them. */
+const tableLine = /^[|\u00a6]+$/u
 
 type TextOptions = Omit<DrawOptions, 'background'>
 type Drawn = Pick<DrawnPage, 'dataset' | 'notes'>
@@ -140,12 +142,13 @@ async function readPage(
   const bytes = await grayPng(gray)
   const picture = { bytes, width, height, page, dpi: (width * 72) / points.width }
   const answer = await ask(words, picture, signal)
-  const seen = answer.words.filter((word) => hasInk(gray, word))
-  const lost = answer.words.length - seen.length
+  const given = answer.words.filter(({ text }) => !tableLine.test(text))
+  const seen = given.filter((word) => hasInk(gray, word))
+  const lost = given.length - seen.length
   if (lost > 4 && lost > seen.length)
     throw readerError(
       page,
-      `gave ${lost} of ${answer.words.length} words for PAGE at places where the picture is empty. Give the boxes in pixels of the picture, ${width} x ${height}.`,
+      `gave ${lost} of ${given.length} words for PAGE at places where the picture is empty. Give the boxes in pixels of the picture, ${width} x ${height}.`,
     )
   const turn = turnOf(seen)
   const straight = turnGray(gray, turn)

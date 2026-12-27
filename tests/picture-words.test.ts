@@ -274,6 +274,48 @@ describe('an answer from words of a picture', () => {
     ])
   })
 
+  it('is found by the names of its row and column, and in doubt when a number is', async () => {
+    const asked = async (words: ReadWords, row = 'High') =>
+      cite(scan, { row, heading: 'Power', words })
+    const sure = await asked(reader)
+    expect(sure.found).toBe('yes')
+    expect(sure.reason).toContain('"23.4"')
+    const with4 = (text: string, as = text) =>
+      readerOf(typed, (word) =>
+        word.text === text ? { ...word, text: as, confidence: 0.4 } : word,
+      )
+    const note = (text: string) => `reader 1.0 is not sure about "${text}".`
+    const value = await asked(with4('23.4'))
+    expect(value.found).toBe('unclear')
+    expect(value.reason).toContain(`${note('23.4')} Look at the picture.`)
+    // A letter that was read wrong hardly makes another name. A digit does.
+    const letters = await asked(with4('High'))
+    expect(letters.found).toBe('yes')
+    expect(letters.citations[0]?.notes).toContain(note('High'))
+    const digits = await asked(with4('High', 'S-101'), 'S-101')
+    expect(digits.found).toBe('unclear')
+    expect(digits.reason).toContain(`${note('S-101')} Look at the picture.`)
+    // The reader did not see the value.
+    const missed = async (page: PageToRead) => {
+      const { by, words } = await reader(page)
+      return { by, words: words.filter(({ text }) => text !== '23.4') }
+    }
+    const without = await asked(missed)
+    expect(without.found).toBe('unclear')
+    expect(without.reason).toContain('reader 1.0 can miss a word')
+    const other = await cite(scan, { row: 'Middle', heading: 'Power', words: reader })
+    expect(other.found).toBe('unclear')
+  })
+
+  it('has no lines of a table, which a reader can take for letters', async () => {
+    const words = async (page: PageToRead) => {
+      const { by, words: all } = await reader(page)
+      const lines = all.map((word) => ({ ...word, text: '|', x: word.x + word.width, width: 2 }))
+      return { by, words: all.flatMap((word, i) => [word, lines[i] ?? word]) }
+    }
+    expect((await textOf(scan, words)).lines).toEqual((await textOf(scan, reader)).lines)
+  })
+
   it('stops looking beside words when narrow and high boxes make that slow', async () => {
     const { confidence = [] } = await textOf(scan, async (page) => {
       const { by, words } = await reader(page)

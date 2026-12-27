@@ -444,7 +444,7 @@ export async function citeNamed(
   const text = await paper.text(best.place.page)
   const doubt =
     text.readBy &&
-    (await import('./picture-words.ts')).doubtOfWords(text, best.place.match?.words ?? [])
+    (await import('./picture-words.ts')).doubtOfCell(text, first.regions, best.place.named.empty)
   const compared = near === undefined ? cells.length : mostCompared
   const rest = [
     ...(doubt ? [doubt] : []),

@@ -210,6 +210,8 @@ if (import.meta.main && file && find && key) {
   when the picture shows a decimal point, a sign or a first digit that the word lacks.
 - A single digit is `unclear` until you set `near`, because it often stands in more places than the reader sees.
 - `found` is never `no` for a page that was read from its picture. The reader can miss a word.
+- `row` and `heading` ask for a value by its names, as on other pages. The answer is also `unclear` when the reader is
+  not sure of a name with a digit, such as `S-101`, and when the cell looks empty.
 - `openCitation` without `words` compares the file and the pixels. It answers `unclear`, because it cannot tell
   whether somebody changed the words. With the same function it answers `yes`.
 - `compare` lists changed words and also changed parts of the picture. A change with `unsure: true` can be a
@@ -265,5 +267,6 @@ In code, add `hiddenWords: 'replace'`. Pages with visible words keep them.
 - A page can stand sideways or upside down. Tell your program to look for that. Tesseract does it with
   `--psm 1`, which `--words tesseract` uses. In its usual mode it reads upside-down digits as other numbers.
 - A color scan with 600 dpi is given to the function with 147 dpi, because the whole picture would need too much memory.
+- A word that is only `|` is left out. Programs read the lines of a table as this letter.
 - A page can have up to 100,000 words. Its picture takes about 80 MB of memory more while it is made and read.
 - A photo or another picture has no words here. `words` works for PDF pages.
