@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_ad39c867f74a9b 10
+docs/scans.md
+  s_d4ca00bc3d30aa::t_c5b052608220fb 213-215,243-261
+docs/tables.md
+  s_d4ca00bc3d30aa::t_957ae26d80f0c1 19
+src/cite/paper.ts
+  s_d4ca00bc3d30aa::t_96a4b7443cba00 7,28,236,246
+src/cite/picture-words.ts
+  s_d4ca00bc3d30aa::t_08ba35a7ff67d3 28-33
+src/pdf-pages/digits.ts
+  s_d4ca00bc3d30aa::t_5147f1f471709c 1-205
+src/pdf-pages/doubts.ts
+  s_d4ca00bc3d30aa::t_195e969a6d4d81 5,188-193
+src/pdf-pages/marks.ts
+  s_d4ca00bc3d30aa::t_2da3ae28c4cb49 32,41,46,66-67,93,97,100,103-105,116-119,131-149,176
+src/pdf-pages/page-reader.ts
+  s_d4ca00bc3d30aa::t_fa18b70c44812e 55-61
+src/pdf-pages/picture-words.ts
+  s_d4ca00bc3d30aa::t_1a067e5e1d9a2e 6,9-10,41,152-160,171-172,182,190,204,207
+src/pdf-pages/text-picture.ts
+  s_d4ca00bc3d30aa::t_cb251edb2ffe25 55
+src/pdf-pages/word-lines.ts
+  s_d4ca00bc3d30aa::t_0ccba93a98a15e 3,35,39,54,61,97,158,164,166-173
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_83859039b970f1 35
+tests/digit-shapes.test.ts
+  s_d4ca00bc3d30aa::t_cf0e9079139a96 1-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f5a60102ac827ef58203a989d3780b02d00a9045",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
