@@ -20,7 +20,7 @@ import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const eigerReaderDescriptor = Object.freeze({
   id: 'purejsimage/eiger',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'EIGER NXmx',
   extensions: Object.freeze(['h5', 'hdf5', 'nxs']),
   mediaTypes: Object.freeze(['application/x-hdf5', 'application/x-nexus']),

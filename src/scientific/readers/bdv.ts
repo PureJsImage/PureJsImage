@@ -12,7 +12,7 @@ import { scientificResourceHints } from './shared.ts'
 
 export const bdvReaderDescriptor = Object.freeze({
   id: 'purejsimage/bdv',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'BigDataViewer HDF5',
   extensions: Object.freeze(['bdv', 'h5', 'xml']),
   mediaTypes: Object.freeze(['application/x-bdv']),

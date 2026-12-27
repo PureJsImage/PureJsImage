@@ -9,7 +9,7 @@ import { arrayDocument } from './shared.ts'
 
 export const nanoscopeReaderDescriptor = Object.freeze({
   id: 'purejsimage/nanoscope',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'Bruker NanoScope raw images',
   extensions: Object.freeze(['spm']),
   mediaTypes: Object.freeze(['application/x-bruker-nanoscope']),

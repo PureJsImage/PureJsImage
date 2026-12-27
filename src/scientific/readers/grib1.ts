@@ -8,7 +8,7 @@ import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits, viewOf } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
-const described = instrument('grib1', 'GRIB edition 1', ['grb', 'grib', 'grb1', 'grib1'])
+const described = instrument('grib1', 'GRIB edition 1', ['grb', 'grib', 'grb1', 'grib1'], '1.1.0')
 export const grib1ReaderDescriptor = Object.freeze({
   ...described,
   capabilities: Object.freeze({ resources: 'single', datasets: 'multiple' }),

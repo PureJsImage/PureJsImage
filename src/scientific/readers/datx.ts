@@ -13,7 +13,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const datxReaderDescriptor = Object.freeze({
   ...instrument('datx', 'Zygo DATX', ['datx']),
-  version: '1.1.0',
+  version: '1.2.0',
 })
 // DATX stores its attributes as lists with one entry.
 const textOf = (label: Hdf5Attribute | undefined) =>

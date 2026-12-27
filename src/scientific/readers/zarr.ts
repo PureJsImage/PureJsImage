@@ -28,7 +28,7 @@ import { arrayDocument } from './shared.ts'
 
 export const zarrReaderDescriptor = Object.freeze({
   id: 'purejsimage/zarr',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Zarr',
   extensions: Object.freeze(['zarr']),
   mediaTypes: Object.freeze(['application/x-zarr']),

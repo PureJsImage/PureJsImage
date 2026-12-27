@@ -9,7 +9,7 @@ import { arrayDocument } from './shared.ts'
 
 export const nidReaderDescriptor = Object.freeze({
   id: 'purejsimage/nid',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'Nanosurf NID',
   extensions: Object.freeze(['nid']),
   mediaTypes: Object.freeze(['application/x-nanosurf-nid']),

@@ -279,7 +279,7 @@ describe('portable file inspection', () => {
     const raw = await readFile('tests/fixtures/jpegxl/remediation/gray-alpha-12-8.jxl')
     expect(await inspect(raw)).toMatchObject({
       format: 'JPEG XL codestream',
-      reader: { id: 'purejsimage/codecs/jpegxl' },
+      reader: { id: 'purejsimage/codecs/jpegxl', version: '2' },
       image: { width: 5, height: 3, bitDepth: 12, hasAlpha: true, orientation: 1 },
       datasets: [{ channels: 2, operations: ['preview'] }],
     })

@@ -18,7 +18,7 @@ import { arrayDocument } from './shared.ts'
 
 export const nanonis3dsReaderDescriptor = Object.freeze({
   id: 'purejsimage/nanonis-3ds',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Nanonis 3DS',
   extensions: Object.freeze(['3ds']),
   mediaTypes: Object.freeze(['application/x-nanonis-3ds']),

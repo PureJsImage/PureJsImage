@@ -9,7 +9,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const minc2ReaderDescriptor = Object.freeze({
   id: 'purejsimage/minc2',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'MINC2',
   extensions: Object.freeze(['mnc', 'mnc2']),
   mediaTypes: Object.freeze(['application/x-minc']),

@@ -9,7 +9,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const matReaderDescriptor = Object.freeze({
   id: 'purejsimage/mat',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'MATLAB v7.3',
   extensions: Object.freeze(['mat']),
   mediaTypes: Object.freeze(['application/x-matlab-data']),
