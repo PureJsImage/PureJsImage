@@ -52,7 +52,7 @@ export interface OmeZarrStackPlan {
     readonly axes: readonly ScientificAxisDescriptor[]
     readonly component: ScientificComponentDescriptor
     readonly noDataValue?: number | 'NaN' | '-0'
-    readonly otherNoDataValues?: readonly number[]
+    readonly otherNoDataValues?: readonly (number | string)[]
     readonly validRange?: readonly [minimum: number, maximum: number]
     readonly noDataRange?: readonly [low: number, high: number]
   }

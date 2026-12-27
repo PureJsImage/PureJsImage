@@ -362,3 +362,13 @@ it('links equal-sized root coordinates by address and reads the second time step
     await doc.close?.()
   }
 })
+
+it('keeps the exact implicit marker on a 64-bit geographic grid', async () => {
+  const doc = await reader.open(context('wide-grid.nc'))
+  try {
+    const grid = await doc.openDataset('grid')
+    expect(grid.descriptor.bands[0]?.noData).toBe('-9223372036854775806')
+  } finally {
+    await doc.close?.()
+  }
+})

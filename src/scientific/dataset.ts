@@ -227,8 +227,8 @@ export interface ScientificDatasetDescriptor {
   readonly noDataValue?: number
   /** A stored sample inside this range, including either end, is missing. */
   readonly noDataRange?: readonly [low: number, high: number]
-  /** Further stored values that mark a missing sample, besides `noDataValue`. */
-  readonly otherNoDataValues?: readonly number[]
+  /** Further missing samples. Decimal strings keep 64-bit integer markers exact. */
+  readonly otherNoDataValues?: readonly (number | string)[]
   /** A stored sample below the minimum or above the maximum is missing. */
   readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: ScientificSpatialReference
@@ -1246,9 +1246,17 @@ const parseDescriptor = (
       : arrayValue(input.otherNoDataValues, `${label} otherNoDataValues`)
   if (others && others.length > 256)
     throw invalidInput(`${label} otherNoDataValues exceed 256 values`)
-  const otherNoDataValues = others?.map((marker) =>
-    finiteNumber(marker, `${label} otherNoDataValues`),
-  )
+  const otherNoDataValues = others?.map((marker) => {
+    if (typeof marker === 'string' && /^-?\d{1,20}$/u.test(marker)) {
+      const value = BigInt(marker)
+      if (
+        (sampleType === 'int64' && BigInt.asIntN(64, value) === value) ||
+        (sampleType === 'uint64' && BigInt.asUintN(64, value) === value)
+      )
+        return String(value)
+    }
+    return finiteNumber(marker, `${label} otherNoDataValues`)
+  })
   const spatialReference =
     input.spatialReference === undefined
       ? undefined

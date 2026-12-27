@@ -182,6 +182,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
       if (
         axes.length < 2 ||
         raw.descriptor.components.length !== 1 ||
+        (raw.descriptor.otherNoDataValues?.length ?? 0) > 1 ||
         (packing && packing.mask.size > 1)
       )
         continue
@@ -249,6 +250,9 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
           { id: 'value', kind: 'scalar', ...storedUnit(unit, packing?.scale, packing?.offset) },
         ],
         sampleType: raw.descriptor.sampleType,
+        ...(raw.descriptor.otherNoDataValues && {
+          otherNoDataValues: raw.descriptor.otherNoDataValues,
+        }),
         ...storedMissing(noData, packing?.mask, packing?.lower, packing?.upper),
         metadata: raw.descriptor.metadata,
         capabilities: {
@@ -271,7 +275,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
         mappingPath,
         dataset,
         unit,
-        noData,
+        noData: noData ?? raw.descriptor.otherNoDataValues?.[0],
         scale: packing?.scale,
         offset: packing?.offset,
         lower: packing?.lower,

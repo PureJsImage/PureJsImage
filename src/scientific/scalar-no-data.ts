@@ -64,6 +64,7 @@ export const scalarNoData = (
       ? {
           others: new Set(
             otherNoDataValues.flatMap((value) => {
+              if (typeof value === 'string') return [BigInt(value)]
               const own = marker(value)
               return Number.isSafeInteger(own) ? [own, BigInt(own)] : [own]
             }),

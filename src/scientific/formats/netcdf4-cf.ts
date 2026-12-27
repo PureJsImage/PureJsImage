@@ -12,7 +12,7 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import { sameStorage } from '../plane-storage.ts'
-import { readRasterSample } from '../samples.ts'
+import { readRasterBigIntSample, readRasterSample } from '../samples.ts'
 import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { type Attributes, numbers, packingFor, scalar, text } from './hdf5-cf.ts'
 import type { Hdf5File } from './hdf5-file.ts'
@@ -118,10 +118,17 @@ export const netcdf4CoordinateAxis = async (
   const stored: number[] = []
   const type = raw.descriptor.sampleType
   const width = rasterSampleBytes(type)
+  const markers = new Set(raw.descriptor.otherNoDataValues?.map((value) => BigInt(value)))
   for await (const block of raw.readSeries({ axisId: axis.id, fixedIndices: [], ...options })) {
     const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    for (let offset = 0; offset < block.data.byteLength; offset += width)
+    for (let offset = 0; offset < block.data.byteLength; offset += width) {
+      if (
+        (type === 'int64' || type === 'uint64') &&
+        markers.has(readRasterBigIntSample(view, offset, type))
+      )
+        throw invalidInput(`Missing NetCDF-4 coordinate in ${path}`)
       stored.push(readRasterSample(block.data, view, offset, type))
+    }
   }
   if (raw.descriptor.noDataValue !== undefined && stored.includes(raw.descriptor.noDataValue))
     throw invalidInput(`Missing NetCDF-4 coordinate in ${path}`)
