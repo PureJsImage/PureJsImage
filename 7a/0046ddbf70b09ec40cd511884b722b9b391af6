@@ -1,0 +1,35 @@
+src/scientific/formats/hdf5-reader.ts
+  s_999e13bc0df47b::t_1b12cb6b274f74 210,232,234-241,256,280-285,307-309
+  s_999e13bc0df47b::t_bef3d3e9827cfe 3,5,21,35-53,310-313,376
+src/scientific/formats/hdf5-cf.ts
+  s_999e13bc0df47b::t_1b12cb6b274f74 19
+  s_999e13bc0df47b::t_595c6001e178d3 20
+src/geo/readers/netcdf.ts
+  s_999e13bc0df47b::t_1b12cb6b274f74 226-227,233-254,623-624,640-645,716-719,762,785-790,793,796,912-917,975
+  s_999e13bc0df47b::t_027651f3d0da23 46,222-225
+src/netcdf/samples.ts
+  s_999e13bc0df47b::t_1b12cb6b274f74 26,29
+  s_999e13bc0df47b::t_0b4cfec3e9349b 30
+src/scientific/formats/netcdf4-cf.ts
+  s_999e13bc0df47b::t_25d9992f56347d 126-127,208-209
+src/scientific/readers/netcdf4-bridge.ts
+  s_999e13bc0df47b::t_a2709e21d6d369 16-17,243,379
+tests/netcdf-conventions.test.ts
+  s_999e13bc0df47b::t_81b16ee825d8af 3,243-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a0046ddbf70b09ec40cd511884b722b9b391af6",
+  "prompts": {},
+  "sessions": {
+    "s_999e13bc0df47b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-7547-7b22-ae36-fdcb34e3104a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
