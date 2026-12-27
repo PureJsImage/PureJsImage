@@ -7,6 +7,7 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - [Check marked words and values](docs/evidence.md#check-the-pictures) with `--check NEW.png` in `text`, `tables` and `evidence`, or use `checkSheets` in Node.js and browsers.
+- [Tesseract](docs/scans.md) checks numbers on pictures and short scans at another size. When the readings differ, `text` and `cite` keep the original reading and warn about it.
 - [Numbers read from scans](docs/scans.md) get a warning when a digit looks more like another digit in the file. The reading stays as it was.
 - [Read text from folders and page ranges](docs/pdf-pages.md) with `text` or `readText`. Read up to 20 pages of one PDF or use `--pages all`. The summary names pages without words. Save every note with `--json`. Use `--words tesseract` for pictures and scans. It also reads the caption strip of microscope pictures.
 - [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
@@ -42,6 +43,7 @@ All notable changes to PureJsImage are documented in this file.
 - `purejsimage tables PDF` prints every table of a PDF. Each value has the names of its row and its column, also under merged cells,
   and a note when a name or the number is not sure. A folder gives one CSV line for each row, and `--pictures` a small picture of
   it. In code it is `readTables` from `purejsimage/cite`. [The guide](docs/tables.md) has three scripts.
+  A table over many pages keeps its headings and its group, and says from which page they are.
 - A job of `evidence` can take every value of a row or a column with `each: "value"`, and compare it with a limit in the same row:
   `"max": { "heading": "Limit" }`.
 - `cite` reads `3,188` as a number when the other numbers of the table or the page show which mark is the decimal one. It finds more

@@ -296,4 +296,6 @@ In code, add `hiddenWords: 'replace'`. Pages with visible words keep them.
 - A color scan with 600 dpi is given to the function with 147 dpi, because the whole picture would need too much memory.
 - A word that is only `|` is left out. Programs read the lines of a table as this letter.
 - A page can have up to 100,000 words. Its picture takes about 80 MB of memory more while it is made and read.
-- A photo or another picture has no words here. `words` works for PDF pages.
+- Only `--words tesseract` checks numbers at another size on pictures and scans with up to 100 words, at most
+  12 of them with digits. When the readings differ, `text` marks the word, for example `[? 16]`, and `cite`
+  reports `unclear` for that value on a PDF scan.

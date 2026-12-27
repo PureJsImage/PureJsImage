@@ -65,13 +65,14 @@ describe('purejsimage tables', () => {
     })
     const csv = await readFile(output, 'utf8')
     const [head, ...lines] = csv.replace('\ufeff', '').split('\r\n')
-    expect(head).toMatch(/^file,page,table,title,group,row,/u)
+    // The names of the rows stand below their own headings.
+    expect(head).toMatch(/^file,page,title,Test,Load,Measured/u)
     expect(head).toContain('Measured (mW) > Unit 2')
     const columns = head?.split(',') ?? []
     const [unit, limit] = ['Measured (mW) > Unit 2', 'Limit (mW)'].map((name) =>
       columns.indexOf(name),
     )
-    const half = lines.find((line) => line.includes(',Standby power > Half load,'))?.split(',')
+    const half = lines.find((line) => line.includes(',Standby power,Half load,'))?.split(',')
     // The comparison of two columns needs no other tool.
     expect([half?.[unit ?? 0], half?.[limit ?? 0]]).toEqual(['512', '500'])
     expect(half?.[columns.indexOf('unit of numbers')]).toBe('mW')
@@ -84,12 +85,19 @@ describe('purejsimage tables', () => {
 
   it('keeps the zeros of a printed number', async () => {
     const [, ...lines] = (await run(at('zeros.pdf'), '--csv')).split('\r\n')
-    const cells = lines.map((line) => line.split(',').slice(5, 8))
+    const cells = lines.map((line) => line.split(',').slice(1, 4))
     expect(cells.slice(0, 3)).toEqual([
       ['No load', '7.70', '2.54'],
       ['Half load', '1234.50', '3188'],
       ['Full load', '-23.0', '0.50'],
     ])
+  })
+
+  it('writes a long note once when several lines have it', async () => {
+    const lines = (await run(at('zeros.pdf'), '--csv')).split('\r\n')
+    expect(lines.filter((line) => line.includes(',no,'))).toHaveLength(3)
+    expect(lines.filter((line) => line.includes('[1]'))).toHaveLength(4)
+    expect(lines.at(-1)).toMatch(/^,+"?\[1\] The names for this row and column are not sure/u)
   })
 
   it('writes a picture for each row', async () => {

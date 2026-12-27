@@ -125,8 +125,60 @@ function withGroups(look: Look, across: readonly Rule[]): readonly Rule[] {
   })
 }
 
+/**
+ * Each row can have one line below it, and then none is above the headings. The words right above the
+ * first line are the headings when a row of values follows below it.
+ */
+function withHeadings({ lines, letters, titles }: Look, across: readonly Rule[]): readonly Rule[] {
+  const [first, second] = across
+  if (!first || !second) return across
+  const inTable = ({ cells }: Line) =>
+    cells.filter((cell) => middleX(cell) > first.from && middleX(cell) < first.to)
+  const row = lines
+    .filter((line) => middleY(line) > first.at && middleY(line) < second.at)
+    .flatMap(inTable)
+  const numbers = row.filter(({ value }) => value)
+  if (row.length < 2 || !numbers.length || 3 * numbers.length < row.length) return across
+  let top = first.at
+  const heads: (readonly Cell[])[] = []
+  for (const line of lines.filter((one) => middleY(one) < first.at).toReversed()) {
+    const cells = inTable(line)
+    if (!cells.length || top - bottomOf(line) > (heads.length ? 0.5 : 0.9) * letters) break
+    if (cells.some(({ words: [word] }) => word && titles.has(word))) break
+    heads.push(cells)
+    top = line.y
+  }
+  // A line with fewer words above the others can go over several columns.
+  const most = Math.max(...heads.map((cells) => cells.length))
+  const isHeads =
+    heads.length < 4 &&
+    most > 1 &&
+    heads.at(-1)?.length === most &&
+    heads.flat().every(({ value, width }) => !value && width < 0.5 * (first.to - first.from))
+  return isHeads ? [{ ...first, at: top - 0.2 * letters }, ...across] : across
+}
+
 /** The bands between some lines, and the page with the borders between their columns. */
 function bandsIn(look: Look, drawn: readonly Rule[]): Banded | undefined {
+  const all = withHeadings(look, drawn)
+  if (all === drawn) return bandsOf(look, drawn)
+  const found = bandsOf(look, all)
+  const [head] = found?.bands ?? []
+  if (!found || !head) return found
+  // Each heading must stand over a column of its own.
+  const heads = new Set(head.cells)
+  const { borders } = found
+  const columnOf = (cell: Cell) => borders.filter((at) => at < middleX(cell)).length
+  const isOver = look.lines
+    .filter((line) => middleY(line) > head.top && middleY(line) < head.bottom)
+    .every(({ cells }) => {
+      const own = cells.filter((cell) => heads.has(cell))
+      return new Set(own.map(columnOf)).size === own.length
+    })
+  return isOver && !borders.some((x) => head.cells.some(crosses(x))) ? found : bandsOf(look, drawn)
+}
+
+function bandsOf(look: Look, drawn: readonly Rule[]): Banded | undefined {
   const across = withGroups(look, withFirstRow(look, drawn))
   const [first, second, third = second] = across
   if (!first) return

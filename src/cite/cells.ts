@@ -235,6 +235,13 @@ function continues(row: readonly Placed[], word: Placed) {
     if (to > from && to < left) [before, left] = [other, to]
     if (from >= to && from < right) [after, right] = [other, from]
   }
+  // Letters of the same size right beside the word show its line best. A raised number is smaller.
+  const isOther = (other: Placed | undefined, gap: number) =>
+    !!other &&
+    gap < 0.5 * word.height &&
+    Math.min(other.height, word.height) > 0.8 * Math.max(other.height, word.height) &&
+    !sameLine(other, word)
+  if (isOther(before, left) || isOther(after, right)) return false
   return (!!before && sameLine(before, word)) || (!!after && sameLine(after, word))
 }
 

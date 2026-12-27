@@ -56,6 +56,8 @@ export interface PageTable {
   readonly kind: 'table' | 'list'
   /** The headings of the columns from the left. A column without a heading has no names. */
   readonly columns: readonly (readonly string[])[]
+  /** The headings over the names in `row`, one for each. Left out when a name has none. */
+  readonly nameHeadings?: readonly string[]
   readonly rows: readonly TableRow[]
   readonly notes: readonly string[]
 }

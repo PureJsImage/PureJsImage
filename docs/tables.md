@@ -14,9 +14,8 @@ npx purejsimage tables reports --row High --output power.csv --pictures power
 
 It works for PDF files with stored words. This needs a version after 0.31.0.
 
-Use [`tables reports --names "power"`](evidence.md#find-the-names-first) to find names across files and draft a job.
-
-Run `npx purejsimage tables reports --check check.png` to [see doubtful cells in one picture](evidence.md#check-the-pictures).
+Add [`--names "power"`](evidence.md#find-the-names-first) to find names across files and draft a job, or
+[`--check check.png`](evidence.md#check-the-pictures) to see doubtful cells in one picture.
 
 ## In code
 
@@ -83,8 +82,7 @@ const { picture } = await cite('report.pdf', { row: top.row, heading: top.headin
 await writeFile('largest.png', picture.bytes)
 ```
 
-In a browser pass a File, Blob or bytes. When you have a document of `openPdfPages` open, pass it instead of the file. `page` reads
-one page.
+In a browser pass a File, Blob, bytes or an open document of `openPdfPages`. `page` reads one page.
 
 ## What a value has
 
@@ -97,12 +95,13 @@ one page.
 | `rows`, `headings` | All rows or columns of a merged cell. The cell stands in each of them |
 | `region` | Its place, in pixels of the page at the `size` of the table |
 | `column` | The place in `columns`, from 1. Two columns can have the same heading |
+| `isName` | The cell is also a name in `row` |
 
 Names follow the rules of [`cite`](cite.md#ask-by-names), so both give the same. A table of `kind: 'list'` has lines such as
 `Model: NX-200`, and no headings.
 
 `tables` prints text. Add `--csv` or `--json`, or `--output`. In CSV, a cell is a plain number when it has the unit in
-`unit of numbers`. It keeps the printed zeros, such as `7.70`.
+`unit of numbers`. It keeps the printed zeros, such as `7.70`. Long notes stand once at the end, as `[1]`.
 
 ## What can go wrong
 
@@ -116,16 +115,16 @@ We made PDF files with known values and compared every cell.
 | Wrong, without a note | 0 | 3 |
 | Missing | 79 | 44 |
 
-We used the 60 reports to correct mistakes, and the 360 tables only for this count. The three wrong values stand in the middle of two columns. Real files have more designs, so look at some pictures.
+The 360 tables are only for this count. Real files have more designs. Look at some pictures.
 
 - Tables without lines have more notes, and most of the wrong and missing values.
-- **The next page:** a table that goes on there is a table of its own. When it has no headings there, a note says so.
+- **The next page:** a table that goes on there keeps its headings and its group. `headingsOn`, `goesOnFrom` and `goesOnTo` name
+  the pages. Turned pages and shifted columns lose them, with a note.
+- **Texts without a place:** `notes` of the table names texts in no row, such as a remark.
 - **No table:** `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.
-- **Several lines in a cell** are one row when no other column has several lines there.
-- **Groups:** when some rows have the name of a group and others have none, all of them have a note.
-- **Figures:** a table has notes when its caption calls it a figure. Most drawings with words between their lines are left out.
-- A line through a value gives a note. A thin or short one can be missed.
-- `maxCells` stops after 20,000 cells, and a note says so.
-
-To ask many files the same question and keep a citation for each value, use [`evidence`](evidence.md).
+- **Groups:** when some rows have the name of a group and others have none, all of them have a note. So has a total
+  that can belong to the last group or to the table.
+- **Figures:** a table has notes when its caption calls it a figure. Most drawings with words are left out.
+- A line through a value gives a note. Thin or short ones can be missed.
+- `maxCells` stops at 20,000 cells, with a note.

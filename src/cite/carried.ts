@@ -9,7 +9,7 @@ import {
   shared,
   spanOf,
 } from './boxes.ts'
-import type { Cell, Line } from './cells.ts'
+import { type Cell, type Line, linesOf } from './cells.ts'
 import { lookFrom } from './context.ts'
 import type { Placed } from './direction.ts'
 import type { Rule } from './rules.ts'
@@ -72,6 +72,10 @@ export interface Carried {
   /** It has no space for more rows, or the page says that it goes on. */
   readonly isEnd: boolean
   readonly size: number
+  /** The table began on an earlier page that was not looked at. */
+  readonly isCut?: boolean
+  /** What is not certain about its headings and names, such as a line through them. */
+  readonly notes?: ReadonlyMap<Placed, string>
 }
 
 /** Two places closer than that are the same edge of a column. */
@@ -143,7 +147,7 @@ function columnsOf({ rows }: Model, letters: number): readonly Column[] {
     .sort((a, b) => a.from - b.from)
 }
 
-const columnAt = (columns: readonly Column[], cell: Cell) =>
+export const columnAt = (columns: readonly Column[], cell: Cell) =>
   columns.findIndex(({ from, to }) => middleX(cell) >= from - 2 && middleX(cell) < to + 2)
 
 /** From the end of the first column to the start of the last one. A stripe has edges outside. */
@@ -302,6 +306,8 @@ export interface Fit {
   readonly isSure: boolean
   /** The first line has a number where the other page has numbers, so it is no heading. */
   readonly isRow: boolean
+  /** The headings stand above it once more. */
+  readonly isAgain: boolean
 }
 
 /** Whether the first rows of a page have the columns of the table on the page before. */
@@ -331,6 +337,14 @@ export function fitOf(
     if (titleWithout(text) !== text) isNamed = true
     else if (text !== carried.title?.text) return
   }
+  // The headings can come again with a number in them, and other headings start another table.
+  const top = first
+  for (let line = lines[first]; line; line = lines[++first]) {
+    const same = sameAsHead(carried, line)
+    if (!same) break
+    if (same < line.cells.length) return
+  }
+  const isAgain = first > top
   const near = nearIn(letters)
   const columnOf = (cell: Cell) =>
     columns.find(
@@ -356,12 +370,14 @@ export function fitOf(
       (isTitle(line) || isHeads(line) || (!isFit(line) && !isFit(lines[i + 1] ?? line))),
   )
   const rows = lines.slice(first, Math.min(first + mostRows, next < 0 ? lines.length : next))
-  const [top] = rows
-  if (!top) return
+  const [upper] = rows
+  if (!upper) return
   const several = rows.filter(({ cells }) => cells.length > 1)
   const fitting = several.filter(isFit)
   if (
-    top.cells.length > 1 ? !top.cells.every(columnOf) : !isGroup(top) && !top.cells.every(columnOf)
+    upper.cells.length > 1
+      ? !upper.cells.every(columnOf)
+      : !isGroup(upper) && !upper.cells.every(columnOf)
   )
     return
   if (fitting.length < 0.9 * several.length) return
@@ -370,23 +386,51 @@ export function fitOf(
     fitting.flatMap(({ cells }) => cells),
     columnOf,
   )
-  for (const column of columns) {
-    const own = found.get(column) ?? []
-    // A column less, or words in place of numbers, is another table.
-    if (!own.length && column.filled > 0.7 && fitting.length > 2) return
-    if (own.length < 3 || column.count < 3) continue
-    const numbers = own.filter(({ value }) => value).length / own.length
-    if (Math.abs(numbers - column.numbers) > 0.6) return
-  }
   const [row] = fitting
   const down = row ? drawnAt(look, middleY(row), insideOf(columns)) : carried.down
   const isDrawnAlike =
     down.length === carried.down.length &&
     down.every((at, i) => Math.abs(at - (carried.down[i] ?? 0)) <= 3)
   if (!isDrawnAlike) return
+  // A column can be empty on this page. With only one column left it is another table.
+  const missing =
+    fitting.length > 2 ? columns.filter((one) => !found.has(one) && one.filled > 0.7) : []
+  if (missing.length && (found.size < 2 || missing.length > 0.5 * columns.length)) return
+  // The lines of a table with a column less end before the place of that column.
+  const isInLines = ({ from, to }: Column) => {
+    const [y, x] = [row ? middleY(row) : 0, (from + to) / 2]
+    const around = look.rules.down.filter((rule) => rule.from <= y && rule.to >= y)
+    return around.some(({ at }) => at < x) && around.some(({ at }) => at > x)
+  }
+  if (down.length && !missing.every(isInLines)) return
+  for (const column of columns) {
+    const own = found.get(column) ?? []
+    // Words in place of numbers are another table.
+    if (own.length < 3 || column.count < 3) continue
+    const numbers = own.filter(({ value }) => value).length / own.length
+    if (Math.abs(numbers - column.numbers) > 0.6) return
+  }
   const isRow =
     !!row && row.cells.some((cell) => cell.value && (columnOf(cell)?.numbers ?? 0) > 0.6)
-  return { first, count: rows.length, isSure: carried.isEnd || isNamed, isRow }
+  // Without lines around the empty column, the table can also be one with a column less.
+  const isSure =
+    (carried.isEnd || isNamed) && (!missing.length || down.length >= columns.length - 1)
+  return { first, count: rows.length, isSure, isRow, isAgain }
+}
+
+/**
+ * How many cells of a line are printed again from the headings of the page before. "Port | 2100"
+ * below "Port | Low" is a line of headings, although it has a number.
+ */
+function sameAsHead({ head }: Carried, { cells }: Line) {
+  const heads = head ? linesOf(head.words, head.down).flatMap((line) => line.cells) : []
+  return cells.filter(
+    (cell) =>
+      /\p{L}/u.test(cell.text) &&
+      heads.some(
+        (one) => one.text === cell.text && shared(spanOf(one), spanOf(cell)) > 0.5 * cell.width,
+      ),
+  ).length
 }
 
 export interface Joined {
@@ -395,6 +439,8 @@ export interface Joined {
   readonly shift: number
   /** The words that stand on an earlier page. */
   readonly foreign: ReadonlySet<Placed>
+  /** What is not certain about some of them. */
+  readonly notes: ReadonlyMap<Placed, string>
   /** The words of this page as they were before the shift. */
   readonly origins: ReadonlyMap<Placed, Placed>
   /** Set when the first row has no names of its own, and got those of the last row there. */
@@ -431,9 +477,13 @@ export function joinedWith(
     .slice(head ? first : 0)
     .flatMap((one) => one.cells.flatMap(({ words }) => words))
   const foreign = new Set<Placed>()
+  const notes = new Map(carried.notes)
   const origins = new Map<Placed, Placed>()
-  const add = (word: Placed) => {
+  /** `from` is the word on the earlier page. */
+  const add = (word: Placed, from: Placed) => {
     foreign.add(word)
+    const note = notes.get(from)
+    if (note) notes.set(word, note)
     return word
   }
   const [left] = cells
@@ -442,7 +492,7 @@ export function joinedWith(
       ? carried.names.filter((name) => rightOf(name) < left.x)
       : []
   const added = names.flatMap((name) =>
-    name.words.map((word) => add({ ...word, y: word.y - name.y + start })),
+    name.words.map((word) => add({ ...word, y: word.y - name.y + start }, word)),
   )
   const again = cells.filter((cell) => carried.filled.includes(columnAt(carried.columns, cell)))
   const isText = (cell: Cell) =>
@@ -457,6 +507,7 @@ export function joinedWith(
       look: added.length ? lookFrom({ ...look, words: [...words, ...added] }) : look,
       shift: 0,
       foreign,
+      notes,
       origins,
       ...found,
     }
@@ -487,11 +538,11 @@ export function joinedWith(
     ),
   ].sort((a, b) => a.at - b.at || a.from - b.from)
   const all = [
-    ...head.words.map((word) => add(moved(word, by))),
+    ...head.words.map((word) => add(moved(word, by), word)),
     ...[...words, ...added].map((word) => {
       if (!shift) return word
       const made = moved(word, shift)
-      if (foreign.has(word)) return add(made)
+      if (foreign.has(word)) return add(made, word)
       origins.set(made, word)
       return made
     }),
@@ -504,7 +555,7 @@ export function joinedWith(
         height: look.height + shift,
         words: all,
         sideways: [
-          ...head.sideways.map((word) => add(moved(word, by))),
+          ...head.sideways.map((word) => add(moved(word, by), word)),
           ...look.sideways.filter((word) => middleY(word) > at).map((word) => moved(word, shift)),
         ],
         plane: { width, height: plane.height + shift, data },
@@ -513,6 +564,7 @@ export function joinedWith(
     },
     shift,
     foreign,
+    notes,
     origins,
     ...found,
   }

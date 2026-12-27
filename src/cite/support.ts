@@ -2,16 +2,18 @@ import type { Area } from '../engine/types.ts'
 import { bottomOf, holdsX, middleX, middleY, rightOf, spanOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
 import { numberBehindGap } from './close-cells.ts'
+import { isReading } from './column-kinds.ts'
 import { Grid } from './drawn.ts'
 import { cellAt, cellsBetween, cellsOf } from './places.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { isFigure } from './title.ts'
+import { isUnit } from './units.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
 export const noHeading = 'no heading was found'
 export const wideHeading = 'a wide heading above can belong to it too'
 export const moreName = 'its name can have more words'
-const noLines = 'no lines are drawn around its cells'
+export const noLines = 'no lines are drawn around its cells'
 const moreWords = 'more words stand right above the headings'
 export const secondName = 'the cell beside the name can name the row too'
 export const besideHeading = 'the heading does not stand right over the value'
@@ -26,6 +28,8 @@ export const emptyName =
   'a name cell of this row is empty, and the name above it is taken for this row too'
 export const noGroup = 'a name cell of this row is empty, and no name stands above it'
 export const pageBefore = 'the name of its group can stand on the page before'
+export const openGroup =
+  'nothing shows whether the row belongs to the group above it or to the whole table'
 export const noRow = 'no name of its row was found'
 export const otherRow = 'the cells of this row do not agree on its name'
 export const ofFigure = 'a caption says that this is a figure'
@@ -54,6 +58,7 @@ const strong = new Set([
   sameNames,
   emptyName,
   noGroup,
+  openGroup,
   noRow,
   ofFigure,
   groupBeside,
@@ -122,9 +127,16 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     const from = top - 1.5 * size
     const heads = cellsAt(from, bottomOf(lowest) + 1.5 * size - from)
     return [own, ...(third ? [third] : [])].some((other) =>
-      isReading(number, other, label[0], heads, look),
+      isSiblingOf(number, other, label[0], heads, look),
     )
   }
+  /** The headings beside the lowest one that stand over another cell of the row. */
+  const headsOver = (cell: Cell) =>
+    lowest
+      ? cellsAt(lowest.y, lowest.height).filter(
+          (head) => sameLine(head, lowest) && lap(head, cell) > 0,
+        )
+      : []
   const isTurned = look.sideways.some(
     (word) =>
       lap(word, own) > 0 && bottomOf(word) < place.y && (!lowest || word.y > top - 6 * size),
@@ -167,6 +179,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
       !!second &&
         !list &&
         !isSibling(second) &&
+        !(second.value && headsOver(second).some(({ text }) => isReading(text))) &&
         canName(second, look, lowest ? middleY(lowest) : Number.NEGATIVE_INFINITY),
       secondName,
     ],
@@ -190,17 +203,26 @@ export function endDoubts({ lines, letters }: Look, name: Cell, value: Cell): re
     cell.x > rightOf(value) &&
     cell.x - rightOf(value) < 1.2 * size &&
     !cell.text.includes(':')
-  // A sentence goes on below its first word or below the name.
-  const isUnfinished =
-    /[/,;&(+]$/u.test(value.text) || (value.words.length > 3 && !/[.!?)]$/u.test(value.text))
-  const isNextLine = (cell: Cell) =>
-    cell.y > middleY(value) &&
-    (/^\p{Ll}/u.test(cell.text) || (isUnfinished && /^\p{L}[^:]*$/u.test(cell.text))) &&
-    [name, value].some((one) => Math.abs(cell.x - one.x) < 1.5 * size)
+  // A sentence goes on below its first word or below the name. "2 kHz" and "1.75" are whole values.
+  const [, unit] = /(?:^|\s)[\d.,]*\d\s*([^\s\d]{0,8})$/u.exec(value.text) ?? []
+  const isWhole =
+    /[.!?)]$/u.test(value.text) || (unit !== undefined && (!/\p{L}/u.test(unit) || isUnit(unit)))
+  const isUnfinished = /[/,;&(+]$/u.test(value.text) || (value.words.length > 3 && !isWhole)
+  const isNextLine = ({ text }: Cell) =>
+    !/^(?:www\.|https?:|\S+@\S+\.)/iu.test(text) &&
+    (/^\p{Ll}/u.test(text) || (isUnfinished && /^\p{L}[^:]*$/u.test(text)))
   const end = bottomOf(value)
+  // A text under the next line is not the next line.
+  const [below] = cellsBetween(lines, end, end + 0.8 * size)
+    .filter(
+      (cell) =>
+        cell.y > middleY(value) &&
+        [name, value].some((one) => Math.abs(cell.x - one.x) < 1.5 * size),
+    )
+    .sort((a, b) => a.y - b.y)
   return [
     ...(cellsBetween(lines, value.y, end).some(isMore) ? [moreBehind] : []),
-    ...(cellsBetween(lines, end, end + 0.8 * size).some(isNextLine) ? [goesOn] : []),
+    ...(below && isNextLine(below) ? [goesOn] : []),
   ]
 }
 
@@ -211,7 +233,7 @@ const withoutNumber = ({ text }: Cell) => text.replace(/\d+/gu, '').trim()
  * and "Unit 2" over the other, or lines show one wide heading over both. `heads` are the cells at
  * the height of the headings. A heading over the names too is the title of the table.
  */
-function isReading(
+function isSiblingOf(
   number: Cell,
   other: Area,
   name: Area | undefined,

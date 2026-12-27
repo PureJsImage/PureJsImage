@@ -18,10 +18,11 @@ export const sheet = (words: readonly Written[], more = '', attrs = '', size = '
 /** Several pages with words and lines. */
 export const sheets = (
   pages: readonly { readonly words: readonly Written[]; readonly lines: string }[],
+  size = '612 792',
 ) =>
   objects([
     '<</Type/Catalog/Pages 2 0 R>>',
-    `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + 2 * i} 0 R`).join(' ')}]/MediaBox[0 0 612 792]/Resources<<${fonts}>>>>`,
+    `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + 2 * i} 0 R`).join(' ')}]/MediaBox[0 0 ${size}]/Resources<<${fonts}>>>>`,
     ...pages.flatMap(({ words, lines }, i) => [
       `<</Type/Page/Parent 2 0 R/Contents ${4 + 2 * i} 0 R>>`,
       streamObject('', codeOf(words, lines)),
