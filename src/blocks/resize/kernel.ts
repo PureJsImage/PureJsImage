@@ -397,6 +397,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     channels: components.length,
     type,
     border: outside,
+    ...(image.compact === 'filtered' ? { compact: image.compact } : {}),
     kind: kind === 'mask' ? ('values' as const) : kind,
     ...(image.missing && type === image.type && kind !== 'values'
       ? { missing: image.missing }

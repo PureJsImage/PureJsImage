@@ -265,3 +265,16 @@ it('keeps a packed value through a mask and rounds it only for output', async ()
   const saved = await masked.file({ format: 'npy' })
   expect((await openImage(saved.bytes).pixels()).data).toEqual(rounded)
 })
+
+it('keeps compact filter outputs without rounding the input of the next step', async () => {
+  const part = openImage(packed).region({ x: 23, y: 11, width: 2, height: 1 })
+  const masked = part.mask({ with: part.threshold({ above: 1 }) })
+  const smaller = masked.resize({ width: 1 })
+  const mean = (290.005 + 290.04) / 2
+  expect((await smaller.pixels()).data).toEqual(Float32Array.of(mean))
+  expect((await smaller.statistics().table()).row(0).mean).toBe(mean)
+  expect((await masked.blur({ sigma: 1 }).pixels()).sampleType).toBe('float32')
+  expect((await masked.median({ radius: 1 }).pixels()).sampleType).toBe('float32')
+  expect((await part.sharpen({}).pixels()).sampleType).toBe('float32')
+  expect((await part.resize({ width: 1 }).pixels()).sampleType).toBe('float64')
+})

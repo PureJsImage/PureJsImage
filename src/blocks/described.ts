@@ -122,7 +122,7 @@ export function valuesOf(
       missing: [],
     })),
     image: {
-      ...(every.every((item) => fitsFloat32(stored, item)) ? { compact: true } : {}),
+      ...(every.every((item) => fitsFloat32(stored, item)) ? { compact: 'packed' as const } : {}),
       ...(ranged || components.some(({ missing }) => missing.length)
         ? { missing: [Number.NaN] }
         : {}),

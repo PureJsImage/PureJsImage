@@ -5,7 +5,14 @@ import { opaque } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { skippedNote } from '../shared/reach.ts'
 import { readWindow, scratch } from '../shared/window.ts'
-import { type Context, pixelImage, type Step, stepKey, withoutObjects } from '../step.ts'
+import {
+  type Context,
+  filteredOutput,
+  pixelImage,
+  type Step,
+  stepKey,
+  withoutObjects,
+} from '../step.ts'
 
 const small = /^u?int(?:8|16)$/u
 
@@ -39,6 +46,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       {
         key: stepKey(input, context, values),
         type: color ? type : float,
+        ...filteredOutput(image),
         kind: color ? 'color' : 'values',
         channels,
         keep: true,

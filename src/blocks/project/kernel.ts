@@ -195,6 +195,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       channels,
       type,
       kind,
+      ...(!mean && image.compact === 'filtered' ? { compact: image.compact } : {}),
       ...(marked && image.missing ? { missing: image.missing } : {}),
       keep: false,
       inputs: [],

@@ -101,8 +101,11 @@ export interface Step {
   /** Read a chosen component before dividing the colors by opacity. */
   readonly image: EngineImage & {
     readonly associated?: EngineImage
-    /** Packed values that pixels() and sample files store in float32. */
-    readonly compact?: true
+    /**
+     * Both write float32 and compute in float64. Measurements on packed input have always
+     * returned float64. After a mask or a filter, keep the existing float32 output instead.
+     */
+    readonly compact?: 'packed' | 'filtered'
   }
   readonly components: readonly Component[]
   readonly layout: Layout
@@ -321,6 +324,11 @@ export function around(image: EngineImage, area: Area, reachX: number, reachY = 
     width: Math.min(image.width, area.x + area.width + reachX) - x,
     height: Math.min(image.height, area.y + area.height + reachY) - y,
   }
+}
+
+/** A filter that preserves the output type of its input. */
+export function filteredOutput(image: Step['image']) {
+  return image.compact ? { compact: 'filtered' as const } : {}
 }
 
 /** An image of one component whose pixels depend on one input and some neighbours. */
@@ -575,5 +583,11 @@ export function oneComponent(
   range?: Range,
 ): Step {
   const { ranges: _ranges, ...rest } = withoutObjects(input)
-  return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
+  const compact = input.image.compact === 'filtered' && image.type === 'float64'
+  return {
+    ...rest,
+    image: compact ? { ...image, compact: 'filtered' } : image,
+    components: [component],
+    ...(range ? { ranges: [range] } : {}),
+  }
 }
