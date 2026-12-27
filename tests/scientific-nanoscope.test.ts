@@ -28,7 +28,7 @@ const plane = async (data: ScientificDataset, request = xy) => {
 }
 
 describe('Bruker NanoScope raw images', () => {
-  it('keeps raw counts next to the calibrated, vertically reversed 10.00 height plane', async () => {
+  it('gives raw counts and calibrated 10.00 heights from the top line down', async () => {
     const data = create(
       header.replace('0x09700105', '0x10000102').replaceAll('Bytes/pixel: 2', 'Bytes/pixel: 4'),
     )
@@ -38,7 +38,9 @@ describe('Bruker NanoScope raw images', () => {
     expect(await plane(height)).toEqual(
       [7, -8, 9, 4, -5, 6, 1, -2, 3].map((v) => (v * 440 * 12.5) / 2 ** 32),
     )
-    expect(await plane(await doc.openDataset('channel/0'))).toEqual([1, -2, 3, 4, -5, 6, 7, -8, 9])
+    const counts = await doc.openDataset('channel/0')
+    expect(await plane(counts)).toEqual([7, -8, 9, 4, -5, 6, 1, -2, 3])
+    expect(counts.descriptor.axes).toEqual(height.descriptor.axes)
   })
 
   it('retains signed 32-bit storage and scan directions when nominal Bytes/pixel is two', async () => {
@@ -63,7 +65,13 @@ describe('Bruker NanoScope raw images', () => {
       sampleType: 'int32',
       axes: [
         { id: 'x', length: 3, unit: 'nm', coordinates: { type: 'linear', origin: 0, step: 2 } },
-        { id: 'y', length: 3, unit: 'nm', coordinates: { type: 'linear', origin: 0, step: 2 } },
+        {
+          id: 'y',
+          length: 3,
+          unit: 'nm',
+          direction: 'up',
+          coordinates: { type: 'linear', origin: 4, step: -2 },
+        },
       ],
       components: [{ name: 'Height' }],
       metadata: {
@@ -82,8 +90,8 @@ describe('Bruker NanoScope raw images', () => {
         },
       },
     })
-    expect(await plane(retrace)).toEqual([1, -2, 3, 4, -5, 6, 7, -8, 9])
-    expect(await plane(trace)).toEqual([-11, 12, -13, -14, 15, -16, -17, 18, -19])
+    expect(await plane(retrace)).toEqual([7, -8, 9, 4, -5, 6, 1, -2, 3])
+    expect(await plane(trace)).toEqual([-17, 18, -19, -14, 15, -16, -11, 12, -13])
   })
 
   it('checks the file and image contexts for 5.31, 9.30 and 10.00 storage', async () => {
@@ -99,8 +107,8 @@ describe('Bruker NanoScope raw images', () => {
     samples.writeInt16LE(32767, 34)
     const legacy = await (await read(create(narrow, samples))).openDataset('channel/1')
     expect(legacy.descriptor.sampleType).toBe('int16')
-    expect(legacy.descriptor.axes[1]).toMatchObject({ unit: 'nm', coordinates: { step: 2000 } })
-    expect(await plane(legacy)).toEqual([-32768, 0, 0, 0, 0, 0, 0, 0, 32767])
+    expect(legacy.descriptor.axes[1]).toMatchObject({ unit: 'nm', coordinates: { step: -2000 } })
+    expect(await plane(legacy)).toEqual([0, 0, 32767, 0, 0, 0, -32768, 0, 0])
     const modern = header.replaceAll('Start context: OL\r\n', 'Start context: OL1BIG\r\n')
     for (const revision of [
       modern.replace('0x09700105', '0x09300201').replace('Bytes/pixel: 2', 'Bytes/pixel: 4'),
@@ -110,7 +118,7 @@ describe('Bruker NanoScope raw images', () => {
       data.writeInt32LE(-91234567, 2048)
       const first = await (await read(data)).openDataset('channel/0')
       expect(first.descriptor.sampleType).toBe('int32')
-      expect((await plane(first))[0]).toBe(-91234567)
+      expect((await plane(first))[6]).toBe(-91234567)
     }
   })
 
@@ -130,11 +138,11 @@ describe('Bruker NanoScope raw images', () => {
     expect(reads.every(([start = 0, length = 0]) => start + length <= 2048)).toBe(true)
     reads.length = 0
     expect(await plane(data, { ...xy, x: 1, y: 1, width: 2, height: 2 })).toEqual([
-      15, -16, 18, -19,
+      15, -16, 12, -13,
     ])
     expect(reads).toEqual([
       [2100, 8],
-      [2112, 8],
+      [2088, 8],
     ])
     await expect(plane(data, { ...xy, signal: AbortSignal.abort() })).rejects.toMatchObject({
       name: 'AbortError',

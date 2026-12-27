@@ -50,6 +50,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Scans of scanning probe microscopes start with the top line, for every channel of a file. Before, heights and counts of the same
+  Bruker NanoScope channel had opposite orders, and JPK, Nanosurf NID, Nanonis 3DS and Asylum `.ibw` files were upside down without
+  saying so. The `y` axis now states `direction: 'up'` and has a negative step.
+  [The guide](docs/scientific-surface-formats.md#where-the-first-row-lies) lists the formats and how we checked them.
+- Nanonis SXM: backward scans were mirrored and upward scans upside down. Positions were off by half the scan, and the pixel size was
+  too large by one part in the number of pixels. All channels now show the same place at the same pixel.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
   44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.

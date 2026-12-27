@@ -81,8 +81,11 @@ export interface ScientificAxisDescriptor {
   readonly length: number
   readonly unit?: string
   readonly coordinates: ScientificAxisCoordinates
-  /** Where larger coordinates lie on a map. Latitude and northing axes state `north`. */
-  readonly direction?: 'north' | 'east'
+  /**
+   * Where larger coordinates lie. Latitude and northing axes of a map state `north`. The y axis of
+   * a microscope scan states `up`, towards the top of the picture.
+   */
+  readonly direction?: 'north' | 'east' | 'up'
   readonly calibration?: ScientificCalibrationEvidenceSet
   readonly entries?: readonly ScientificAxisEntryDescriptor[]
 }
@@ -644,7 +647,7 @@ const normalizeAxis = (
   const direction =
     input.direction === undefined
       ? undefined
-      : enumValue(input.direction, ['north', 'east'], `${label}.direction`)
+      : enumValue(input.direction, ['north', 'east', 'up'], `${label}.direction`)
   const entries =
     input.entries === undefined
       ? undefined

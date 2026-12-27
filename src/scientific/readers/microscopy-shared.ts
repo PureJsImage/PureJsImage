@@ -14,6 +14,21 @@ export const indexAxis = (
   kind: ScientificAxisKind = 'index',
 ): ScientificAxisDescriptor => ({ id, name: id, length, kind, coordinates: { type: 'index' } })
 
+/**
+ * The y axis of a scan whose file stores the bottom line first. All readers of scanning probe
+ * microscopes give the top line first, so the position falls from row to row.
+ */
+export const topLineFirst = (axis: ScientificAxisDescriptor): ScientificAxisDescriptor => {
+  const { coordinates, length } = axis
+  if (coordinates.type !== 'linear') return axis
+  const { origin, step } = coordinates
+  return {
+    ...axis,
+    direction: 'up',
+    coordinates: { type: 'linear', origin: origin + (length - 1) * step, step: -step },
+  }
+}
+
 export const viewOf = (bytes: Uint8Array) =>
   new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 export const uint64 = (view: DataView, offset: number) => {

@@ -4,7 +4,7 @@ import { bindImageSourceSignal, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { microscopyLimits } from './microscopy-shared.ts'
+import { microscopyLimits, topLineFirst } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
 export const nidReaderDescriptor = Object.freeze({
@@ -109,7 +109,7 @@ const axis = (
       resourceId,
       locator: `${name}/${key}`,
       formula: 'min + index * range / resolution',
-      note: 'Scan-local position in stored raster order.',
+      note: 'Scan-local position. The file stores the lowest line first.',
     },
   }
 }
@@ -230,10 +230,14 @@ export const nidReader: ScientificReader = Object.freeze({
         // describes the acquisition pass and does not reverse the row.
         const dataset = createContiguousArrayDataset({
           source,
-          dataOffset,
+          dataOffset: dataOffset + (height - 1) * width * 4,
           sourceSampleType: 'int32',
           sourceLittleEndian: true,
-          axes: [axis(frame, 0, width, resourceId, name), axis(frame, 1, height, resourceId, name)],
+          axes: [
+            axis(frame, 0, width, resourceId, name),
+            topLineFirst(axis(frame, 1, height, resourceId, name)),
+          ],
+          axisStrides: [1, -width],
           components: [
             {
               id: 'counts',

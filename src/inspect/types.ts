@@ -78,8 +78,8 @@ export interface InspectedAxis {
   readonly unit?: string
   /** Units of up to 16 channels in file order. A null entry has no stated unit. */
   readonly channelUnits?: readonly (string | null)[]
-  /** Larger coordinates lie further north or east. */
-  readonly direction?: 'north' | 'east'
+  /** Larger coordinates lie further north or east, or towards the top of a microscope scan. */
+  readonly direction?: 'north' | 'east' | 'up'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
   readonly coordinates:
     | { readonly type: 'index' | 'labels' }
