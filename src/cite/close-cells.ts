@@ -5,6 +5,10 @@ import type { Placed } from './direction.ts'
 /** Lines on each side of a line that show where the columns are. */
 const nearLines = 5
 
+/** The mark before an item of a list. It belongs to the text behind it. */
+const isListMark = (text: string) =>
+  /^(?:[-\u2013\u2022\u25aa\u2023\u25e6\u25cf\u25a0\uf0b7]|\d{1,2}[.)]|\p{L}[.)])$/u.test(text)
+
 /** A number that stands behind a gap which is wider than one between words. */
 export const numberBehindGap = ({ words }: Cell, letters: number) =>
   words.findIndex((word, i) => {
@@ -64,7 +68,7 @@ export function withCloseCells(lines: readonly Line[], letters: number): readonl
       if (!pairs.some(([before, after]) => isWide(before, after))) return [cell]
       sides ??= around(at, line)
       const cuts = pairs.flatMap(([before, after], i) => {
-        if (!isWide(before, after)) return []
+        if (!isWide(before, after) || (!i && isListMark(before.text))) return []
         const [from, to] = [rightOf(before), after.x]
         const x = (from + to) / 2
         // The columns of all rows can stand that close. Then the gaps of several lines are one gap.

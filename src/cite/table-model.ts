@@ -291,6 +291,15 @@ function tablesOf(items: readonly Item[]): readonly (readonly Item[])[] {
   )
 }
 
+/**
+ * The words of a drawing, such as the front of a device with its connectors, can stand between lines
+ * too. Most of them have no heading, and most places in their rows and columns are empty.
+ */
+const isDrawing = (columns: readonly Column[], rows: number, filled: number) =>
+  columns.length > 4 &&
+  2 * columns.filter(({ heading }) => !heading.length).length > columns.length &&
+  4 * filled < rows * columns.length
+
 const isBoxed = (grid: Grid, cells: readonly Cell[]) =>
   cells.length > 0 && cells.every((cell) => grid.at(middleX(cell), middleY(cell)))
 
@@ -820,6 +829,7 @@ function modelOf(look: Look, read: readonly Item[]): Model | undefined {
   const isNamed = ({ table: { label, headings } }: Value) => label.length + headings.length > 0
   if (!rows.some(({ values }) => values.some(isNamed))) return
   const filled = rows.flatMap(({ values }) => values.filter(({ empty }) => !empty))
+  if (isDrawing(columns, rows.length, filled.length)) return
   return {
     list: all.every(({ table }) => table.list),
     drawn: 2 * filled.filter(({ cell }) => isBoxed(grid, [cell])).length >= filled.length,

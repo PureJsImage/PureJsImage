@@ -295,3 +295,45 @@ describe('the names of rows', () => {
     )
   })
 })
+
+describe('no table', () => {
+  it('is made of a drawing with words between its lines', async () => {
+    // The front of a device: five modules with the names of their connectors.
+    const modules = [40, 130, 220, 310, 400].flatMap((x, i): Word[] => [
+      ...(i === 2
+        ? []
+        : ([
+            ['DL', x + 8, 660],
+            ['FB', x + 8, 620],
+            ['UL', x + 8, 580],
+          ] satisfies Word[])),
+      ['SERVER', x + 40, 540],
+    ])
+    const lamps = [260, 260, 290, 240, 275, 250, 285, 240].map(
+      (x, i): Word => [`${8 - i}`, x, [648, 632, 607, 594, 565, 551, 525, 510][i] ?? 0],
+    )
+    const lines = [
+      ...[40, 130, 220, 310, 400, 490].map((x) => line(x, 500, x, 700)),
+      ...[700, 500].map((y) => line(40, y, 490, y)),
+    ]
+    const answer = await readTables(sheet([...modules, ...lamps], lines.join(' ')))
+    expect([answer.tables, answer.pagesWithoutTables]).toEqual([[], [1]])
+  })
+
+  it('is lost when each line of a list starts with a mark close to its name', async () => {
+    const items = [
+      ['Weight', '62 kg'],
+      ['Height', '178 mm'],
+      ['Supply', '48 V'],
+      ['Users', '12'],
+    ]
+    const words = items.flatMap(([name, value], i): Word[] => [
+      ['\\225', 60, 700 - 14 * i],
+      [`${name}: ${value}`, 68.5, 700 - 14 * i],
+    ])
+    const [list] = await read(sheet(words))
+    expect(list?.values.map((value) => value.replace(/ \?$/u, ''))).toEqual(
+      items.map(([name, value]) => `\u2022 ${name}: |  | ${value}`),
+    )
+  })
+})
