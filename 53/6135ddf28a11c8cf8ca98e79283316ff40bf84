@@ -1,0 +1,36 @@
+src/cite/samples.ts
+  s_72ccae2817c2c8::t_ff7b17031e11dd 2,72,105-119,123,144-146,149-150,152-155,216,218
+  s_72ccae2817c2c8::t_f55c859b5f0810 214-215,217,219,237-239,244,273-274,280-281
+src/blocks/statistics/kernel.ts
+  s_72ccae2817c2c8::t_2d8c8a12a0ca60 6-7,20,23,45,59-64,69,71,134-149,154,163-168
+  s_72ccae2817c2c8::t_7dfca55291e9d2 212-218
+src/blocks/statistics/integers.ts
+  s_72ccae2817c2c8::t_2d8c8a12a0ca60 1-84
+src/blocks/objects/measure.ts
+  s_72ccae2817c2c8::t_0f52f4a42c8867 6,8,15-27,31-46,50-54,59-60,63,80,82-113,116,119-121,131,168-169,176,178,180-184,186-187,190-219,226,228-229,239,257
+  s_72ccae2817c2c8::t_68a855415f977f 5
+src/blocks/shared/findings.ts
+  s_72ccae2817c2c8::t_8ca8f423f309b0 250-251,254-256
+src/blocks/shared/integer-mean.ts
+  s_72ccae2817c2c8::t_5d415139d862d5 1-21
+tests/blocks-integer-packing.test.ts
+  s_72ccae2817c2c8::t_9087b544d5cc49 1-118
+tests/cite-values.test.ts
+  s_72ccae2817c2c8::t_2059ff646f3013 507,514-516
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "536135ddf28a11c8cf8ca98e79283316ff40bf84",
+  "prompts": {},
+  "sessions": {
+    "s_72ccae2817c2c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7d5-2a92-7381-902d-dcfa8b1b6aa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
