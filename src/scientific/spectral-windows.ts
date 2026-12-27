@@ -303,7 +303,7 @@ function kernels(plan: Resolved & Pick<SpectralWindowPlan, 'access'>) {
       ...(deltas ? { deltas } : {}),
     })
   }
-  if (plan.sampleType.startsWith('float')) {
+  if (!plan.earlier && plan.sampleType.startsWith('float')) {
     for (const [i, product] of plan.outputs.entries()) {
       if (product.kind !== 'correction') continue
       const a = plan.outputs.findIndex((o) => o.name === product.peak)
@@ -399,7 +399,37 @@ function corrected(a: number, b: number, m: number, n: number, error: number) {
   return Math.abs(difference) <= error ? 0 : difference
 }
 
+/** Version 1.0.0 rounded each mean and each corrected peak before the next step. */
+function finishEarlier(plan: Resolved, data: Float64Array, valid: Uint8Array, pixels: number) {
+  const offset = (name: string) => plan.outputs.findIndex((item) => item.name === name) * pixels
+  let start = 0
+  for (const product of plan.outputs) {
+    if (product.kind === 'correction') {
+      const a = offset(product.peak)
+      const b = offset(product.background)
+      for (let p = 0; p < pixels; p++)
+        data[start + p] = (data[a + p] ?? 0) - product.peakChannels * (data[b + p] ?? 0)
+    } else if (product.kind === 'ratio') {
+      const a = offset(product.numerator)
+      const b = offset(product.denominator)
+      for (let p = 0; p < pixels; p++) {
+        const denominator = data[b + p] ?? 0
+        data[start + p] = denominator === 0 ? Number.NaN : (data[a + p] ?? 0) / denominator
+      }
+    } else if (product.reduction === 'mean') {
+      const count = product.indices.length
+      for (let p = start; p < start + pixels; p++) data[p] = (data[p] ?? 0) / count
+    }
+    for (let p = start; p < start + pixels; p++) {
+      if (Number.isFinite(data[p])) valid[p] = 1
+      else data[p] = Number.NaN
+    }
+    start += pixels
+  }
+}
+
 function finish(plan: Resolved, data: Float64Array, valid: Uint8Array, pixels: number) {
+  if (plan.earlier) return finishEarlier(plan, data, valid, pixels)
   const index = (name: string) => plan.outputs.findIndex((item) => item.name === name)
   // Keep means and corrected peaks as fractions until all ratios have been taken.
   const divisors: number[] = []

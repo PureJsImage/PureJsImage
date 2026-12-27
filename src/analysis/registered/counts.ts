@@ -49,12 +49,16 @@ export interface CountRunOptions extends AbortOptions {
   readonly onSamples?: (samples: CountSamples) => void | Promise<void>
 }
 
-function selectBins(axis: ScientificAxisDescriptor, windows: readonly CountWindow[]) {
+function selectBins(
+  axis: ScientificAxisDescriptor,
+  windows: readonly CountWindow[],
+  earlier: boolean,
+) {
   if (!Array.isArray(windows) || windows.length > 64) throw invalidInput('Select up to 64 windows')
   const names = new Set<string>()
   const c = axis.coordinates
   const centerAt = spectralCenter(axis)
-  const decimalAt = decimalCenter(axis)
+  const decimalAt = earlier ? centerAt : decimalCenter(axis)
   return Object.freeze(
     windows.map((window: CountWindow) => {
       const { name, from, to, unit } = window
@@ -114,6 +118,8 @@ export function planRegisteredSpectrum(
   registration: Registration,
   recipe: CountRecipe,
   limits: CountLimits = {},
+  /** Repeat a result of version 1.0.0, which compared only calculated positions. */
+  earlier = false,
 ) {
   const { dataset, binding } = target
   const { descriptor } = dataset
@@ -136,7 +142,7 @@ export function planRegisteredSpectrum(
   const perPixel = channels * 24 + 2
   const capacity = Math.floor((budget - fixed) / perPixel)
   if (capacity < 1) throw limitExceeded('Insufficient working bytes for one spectrum')
-  const windows = selectBins(axis, recipe.windows)
+  const windows = selectBins(axis, recipe.windows, earlier)
   const gaps = recipe.missingRows ?? []
   if (
     !Array.isArray(gaps) ||

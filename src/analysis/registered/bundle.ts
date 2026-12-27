@@ -11,7 +11,7 @@ import {
   sameBytes,
   sealMeasurement,
 } from '../measurements/bundle.ts'
-import { measurementBuild, measurementPolicy } from '../measurements/graph.ts'
+import { isEarlier, measurementBuild, measurementPolicy } from '../measurements/graph.ts'
 import { decodeArray, encodeArray, numericPreview } from '../measurements/payload.ts'
 import { checkReads } from '../measurements/recorded-cost.ts'
 import { recordedImplementation, requireEqual } from '../measurements/replay.ts'
@@ -202,7 +202,13 @@ export async function openRegisteredBundle(input: MeasurementFiles, options: Abo
   const saved = recordValue(raw, 'registered job')
   const image = recordedPlane(saved.image),
     detector = recordedPlane(saved.detector)
-  const prepared = await prepareRegistered(image, detector, saved.request, savedLimits(raw))
+  const prepared = await prepareRegistered(
+    image,
+    detector,
+    saved.request,
+    savedLimits(raw),
+    isEarlier(implementation),
+  )
   const { job, counts, mask } = prepared
   requireEqual(saved.alignment, job.alignment, 'Registration coefficients or residuals differ')
   requireEqual(saved.region, job.region, 'Detector region or selected centers differ')
@@ -296,7 +302,11 @@ export async function verifyRegisteredMeasurement(
       ) ?? actual.find((r) => !expected.some((e) => e.id === r.id))
     if (mismatch) difference = { field: 'source', resource: mismatch.id }
     else {
-      const result = await source.run(prepared.job, { ...abort, embedSubset: !!arrays.samples })
+      const result = await source.run(prepared.job, {
+        ...abort,
+        embedSubset: !!arrays.samples,
+        implementation: producer,
+      })
       difference = compare(arrays, result.arrays, request.mode)
     }
   }

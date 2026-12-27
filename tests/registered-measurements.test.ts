@@ -486,4 +486,13 @@ it('counts a decimal energy at an inclusive bound just like its bin index', asyn
     ],
   })
   expect((await plan.run()).totals.map((w) => w.counts)).toEqual([44, 44, 748, 44])
+  // A saved result of an earlier version left out the channel at the end.
+  const saved = planRegisteredSpectrum(
+    { dataset, binding: detector },
+    mapping,
+    { roi, windows: [{ name: 'both', from: 0.2, to: 0.3, unit: 'keV' }] },
+    {},
+    true,
+  )
+  expect((await saved.run()).totals[0]?.counts).toBe(704)
 })
