@@ -256,6 +256,11 @@ export class Grid {
     return found.sort(([a], [b]) => a - b).map(([, word]) => word)
   }
 
+  /** The cell next to another one, at a place along the side between them. */
+  next(box: Box, side: Side, at: number) {
+    return this.#next(box, side, at).box
+  }
+
   /** The next cell in a direction. Between two cells there can be a double line. */
   #next({ left, top, right, bottom }: Box, side: Side, at: number): Found {
     let isCut = false
