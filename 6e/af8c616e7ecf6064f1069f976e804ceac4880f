@@ -1,0 +1,19 @@
+tests/ratio-places.test.ts
+  s_ec681ad54a0593::t_533aba957fb1c9 419-457
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6eaf8c616e7ecf6064f1069f976e804ceac4880f",
+  "prompts": {},
+  "sessions": {
+    "s_ec681ad54a0593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b80b-79fe-7073-a1a8-2f6986bb9006",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
