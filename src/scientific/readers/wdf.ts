@@ -436,9 +436,7 @@ export const wdfReader: ScientificReader = Object.freeze({
     const capacity = uint64(header, 64)
     const acquired = uint64(header, 72)
     if (acquired > capacity)
-      throw invalidInput(
-        'WDF reports more spectra than its capacity. Check the original acquisition.',
-      )
+      throw invalidInput('WDF spectrum count exceeds capacity. Check the acquisition.')
     if (!bands || bands !== header.getUint32(88, true))
       throw invalidInput('Invalid WDF spectral dimensions')
     if (bands > 65536 || capacity > 4_194_304)
@@ -448,15 +446,11 @@ export const wdfReader: ScientificReader = Object.freeze({
     const laser = header.getFloat32(156, true)
     const { data, map, coordinates, origins } = await mapBlocks(context)
     const incomplete = acquired < capacity
-    const progress = `Incomplete WDF acquisition. The header reports ${acquired} of ${capacity} spectra, with ${capacity - acquired} missing.`
+    const progress = `WDF reports ${acquired} of ${capacity} spectra, with ${capacity - acquired} missing.`
+    const separate = `${progress} Export individual spectra.`
     if (data.size !== capacity * bands * 4 && data.size !== acquired * bands * 4)
-      throw invalidInput(
-        `WDF DATA size mismatch. The header reports ${acquired} of ${capacity} spectra. Export the acquired spectra again.`,
-      )
-    if (incomplete && (mode !== 3 || !map || !acquired))
-      throw unsupportedOperation(
-        `${progress} Export the acquired spectra separately or use a complete map.`,
-      )
+      throw invalidInput(`WDF DATA size mismatch. ${separate}`)
+    if (incomplete && (mode !== 3 || !map || !acquired)) throw unsupportedOperation(separate)
     if (mode !== 3) {
       if (map || capacity < 1 || (mode === 1 && capacity !== 1))
         throw unsupportedOperation('Inconsistent WDF acquisition mode')
@@ -480,10 +474,7 @@ export const wdfReader: ScientificReader = Object.freeze({
     const flags = geometry.getUint32(0, true)
     const width = geometry.getUint32(32, true)
     const height = geometry.getUint32(36, true)
-    if (incomplete && flags !== 0 && flags !== 2)
-      throw unsupportedOperation(
-        `${progress} The scan order is unclear. Export the acquired spectra separately.`,
-      )
+    if (incomplete && flags !== 0 && flags !== 2) throw unsupportedOperation(separate)
     if (flags === 128 && height === 1 && width === capacity && geometry.getUint32(40, true) === 1)
       return traceDocument(
         context,
@@ -516,7 +507,7 @@ export const wdfReader: ScientificReader = Object.freeze({
     const grid = { width: yFast ? lines : width, height: yFast ? height : lines, bands, yFast }
     const tail = acquired % line
     const warning = incomplete
-      ? `${progress} Use the ${grid.width} by ${grid.height} map of complete ${direction}s.${tail ? ` Export the ${tail} remaining ${tail === 1 ? 'spectrum' : 'spectra'} separately.` : ''}`
+      ? `${progress} Use the ${grid.width} by ${grid.height} map of complete ${direction}s.${tail ? ` Export the last ${tail} acquired point${tail === 1 ? '' : 's'} separately.` : ''}`
       : undefined
     const axes = await spatialAxes(
       context,
