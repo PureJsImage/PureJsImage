@@ -17,6 +17,8 @@ import { CsvTable, tableText } from './table-text.ts'
 const string = { type: 'string' } as const
 const flags = {
   page: string,
+  names: { type: 'string', multiple: true },
+  'max-names': string,
   row: { type: 'string', multiple: true },
   heading: { type: 'string', multiple: true },
   csv: { type: 'boolean' },
@@ -89,10 +91,44 @@ async function filesOf(inputs: readonly string[], output: string | undefined, si
 
 /** `purejsimage tables FILE|FOLDER`. */
 export async function tablesCommand(args: readonly string[], signal: AbortSignal) {
-  const { positionals, values, tokens } = commandArguments('tables', args, flags)
-  onceEach(tokens, ['row', 'heading'])
+  const end = args.indexOf('--')
+  const input = args.map((arg, i) =>
+    arg === '--names' &&
+    (end < 0 || i < end) &&
+    (i + 1 === args.length || args[i + 1]?.startsWith('--'))
+      ? '--names='
+      : arg,
+  )
+  const { positionals, values, tokens } = commandArguments('tables', input, flags)
+  const given = onceEach(tokens, ['row', 'heading', 'names'])
   if (!positionals.length)
     throw invalidInput('Use purejsimage tables FILE, or purejsimage tables FOLDER --csv.')
+  if (values.names) {
+    const allowed = ['limits', 'words', 'hidden-words', 'json', 'max-cells', 'max-names']
+    const wrong =
+      [...given].find((key) => !allowed.includes(key)) ??
+      (values.heading ? 'heading' : values.row ? 'row' : undefined)
+    if (wrong) throw invalidInput(`Leave out --${wrong} when using --names.`)
+    const limits = await nodeHost.limits(values.limits, signal)
+    const { findTableNames } = await import('../cite/node.ts')
+    const { setFlagsFromString } = await import('node:v8')
+    setFlagsFromString('--heap-growing-percent=50')
+    const result = await findTableNames(positionals, {
+      signal,
+      names: values.names.filter(Boolean),
+      ...(limits ? { limits } : {}),
+      ...(await nodeHost.words(values.words, values['hidden-words'])),
+      ...(values['max-cells'] === undefined
+        ? {}
+        : { maxCells: indexArgument(values['max-cells'], '--max-cells') }),
+      ...(values['max-names'] === undefined
+        ? {}
+        : { maxNames: indexArgument(values['max-names'], '--max-names') }),
+    })
+    if (result.failed) process.exitCode = 2
+    return escaped(JSON.stringify(result))
+  }
+  if (values['max-names'] !== undefined) throw invalidInput('Use --max-names with --names.')
   const { page, row, heading, output, pictures, overwrite = false, for: model } = values
   const tokensOf = values['max-tokens']
   const { isMany, files, skipped, others } = await filesOf(positionals, output, signal)

@@ -138,13 +138,14 @@ const usage = {
     commands: [
       'tables FILE|URL [--page N] [--row NAME] [--heading NAME] [--csv | --json] [--output NEW.csv|NEW.json] [--pictures NEW_FOLDER] [--max-tokens N] [--for MODEL] [--max-cells N] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE] [--overwrite]',
       'tables FOLDER|FILE... [the same flags without --page]',
+      'tables FOLDER|FILE... --names [PHRASE] [--names PHRASE] [--max-names N]',
     ],
     examples: [
       'purejsimage tables report.pdf --page 3',
       "purejsimage tables reports --row 'Standby power' --output power.csv --pictures power",
     ],
     result:
-      'Print each table with a line for each row and the names of merged cells in every row. ? marks a value that is not sure, and the reason stands below. --csv gives one line for each row of all files, with a column for each heading, so two columns such as Measured and Limit can be compared. A number stands without its unit only when it has the unit in "unit of numbers", and "sure" says no when any cell of the line has a doubt. --row and --heading keep the rows and columns with this name, by the rules of cite. Repeat them for names from the group down. Use --row alone to keep the limit beside the readings. --pictures writes a small picture of each kept row. A folder gives CSV. Exit code 2 means that a file could not be read.',
+      'Print each table with a line for each row and the names of merged cells in every row. ? marks a value that is not sure, and the reason stands below. --csv gives one line for each row of all files, with a column for each heading, so two columns such as Measured and Limit can be compared. A number stands without its unit only when it has the unit in "unit of numbers", and "sure" says no when any cell of the line has a doubt. --row and --heading keep the rows and columns with this name, by the rules of cite. Repeat them for names from the group down. Use --row alone to keep the limit beside the readings. --pictures writes a small picture of each kept row. A folder gives CSV. --names prints common rows and headings as JSON with a draft job for evidence. Exit code 2 means that a file could not be read.',
   },
   [commandName]: {
     line: `${commandName} FOLDER --job JOB.json: one table of values from many files, each with a citation`,
