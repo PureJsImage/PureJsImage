@@ -86,6 +86,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF pages draw shadows from InDesign as dark as other programs do. The mask of a picture now takes the place of the
+  soft mask that is set around it. Both were applied before.
 - PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
   U+FFFF. A dash in `8–10` was left out without a note.
 - When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.

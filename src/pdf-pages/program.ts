@@ -246,6 +246,8 @@ export async function program(
     const m = s.matrix
     if (!inverse(m)) return
     const stencil = file.get(obj.dict.get('ImageMask')) === true
+    // The soft mask of a picture takes the place of the current one. Shadows often store it twice.
+    if (s.soft && stream(file.get(obj.dict.get('SMask')))) s = { ...s, soft: undefined }
     // What is thinner than one step of opacity does not get a whole pixel.
     const thin = Math.min(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])) < 1 / 255
     const opaque = s.ca === 1 && !s.soft && !s.blend
