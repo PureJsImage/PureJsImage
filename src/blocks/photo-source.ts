@@ -239,7 +239,20 @@ export async function photoSource(
       : read
   const missing = await metadata.notDrawn?.()
   const shown = metadata.displayNote
-  const notes = [...(gray?.notes ?? []), ...(missing ? [missing] : []), ...(shown ? [shown] : [])]
+  const changed = gray
+    ? []
+    : await (await import('./color-notes.ts')).colorNotes(
+        photo,
+        made,
+        8 * storage.bytesPerSample,
+        codecLimits,
+      )
+  const notes = [
+    ...(gray?.notes ?? []),
+    ...changed,
+    ...(missing ? [missing] : []),
+    ...(shown ? [shown] : []),
+  ]
   const noted = notes.length ? { ...first, notes } : first
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =

@@ -150,6 +150,10 @@ export interface ImageDecoder {
   readonly height: number
   readonly pixelFormat: PixelFormat
   readonly colorSemantics?: PixelColorSemantics
+  /** What the stored samples mean, when the decoder converted them. */
+  readonly sourceColor?: PixelColorSemantics | undefined
+  /** What the decoder did to the colors that `sourceColor` cannot say, in sentences for a report. */
+  readonly colorChanges?: readonly string[]
   readonly capabilities: DecoderCapabilities
   /** How the file stores the pixels. A decoder that states it also raises `counter`. */
   readonly storage?: ScientificPlaneStorage

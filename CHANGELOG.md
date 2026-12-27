@@ -61,6 +61,10 @@ All notable changes to PureJsImage are documented in this file.
   [TIFF notes of Adobe Photoshop](https://www.alternatiff.com/resources/TIFFphotoshop.pdf) and gives the same colors as LittleCMS.
 - `colorOutput: 'preserve'` with `toRaw()` keeps the stored samples of a PNG with up to 8 bits and `gAMA`, `cHRM` or `cICP`, and of one with
   16 bits and `cHRM`. Before, only 16-bit samples with `gAMA` alone stayed unchanged. `colorSemantics` says what the samples mean.
+- The report of `openImage(file).pixels()` names what a decoder did to the colors: the profile, gamma, primaries or HDR curve that
+  became sRGB, CMYK and CIELAB, the limited range of video, and samples that have fewer or more bits than the file. HEIC files with
+  10 bits say that their samples have 8. For gray with 9 to 15 bits the report names the largest number.
+- A photo with a damaged name in its color profile opens. The name does not change the colors.
 - Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.
 - The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
   width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
