@@ -96,10 +96,17 @@ const quarters: readonly Matrix[] = [
   { a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 1 },
 ]
 
+/** Puts two pictures in an order that depends only on their pixels. */
+function comesFirst({ data: a }: Planes, { data: b }: Planes) {
+  const at = a.findIndex((v, i) => v !== b[i])
+  return at >= 0 && (a[at] ?? 0) < (b[at] ?? 0)
+}
+
 /** Puts two pictures on each other, at the size of the smaller one, and looks for differences. */
 export async function lineUp(old: View, next: View): Promise<Lined> {
-  const oldGrid = old.width * old.height < next.width * next.height
-  const [small, large] = oldGrid ? [old, next] : [next, old]
+  const pixels = old.width * old.height - next.width * next.height
+  let oldGrid = (pixels || old.width - next.width) < 0
+  let [small, large] = oldGrid ? [old, next] : [next, old]
   const cap = Math.min(1, Math.sqrt(mostPixels / (small.width * small.height)))
   let width = Math.round(small.width * cap)
   let height = Math.round(small.height * cap)
@@ -112,6 +119,12 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
     : [Math.round(large.width * size), Math.round(large.height * size)]
   let source = await large.read(wide, high)
   const sameSize = small.width === large.width && small.height === large.height
+  if (sameSize && comesFirst(source, grid)) {
+    // The answer must not depend on which of the two is the old one.
+    oldGrid = !oldGrid
+    const swapped = [large, small, source, grid] as const
+    ;[small, large, grid, source] = swapped
+  }
   const exact = sameSize && !old.drawn && !next.drawn ? exactPlaces(grid, source) : undefined
   if (exact) {
     const fit: Fit = { matrix: whole, sharp: 0, miss: 0 }

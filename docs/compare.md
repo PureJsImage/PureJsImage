@@ -35,7 +35,7 @@ The answer stays near 4,000 characters. `--all` lists everything.
 | `other` | Another picture with the same name. `was` names it when the old version has it under another name |
 | `moved` | The same picture under another name, or in another place of a PDF |
 | `mirrored`, `turned` | The same picture, mirrored or turned by 90, 180 or 270 degrees |
-| `new`, `gone` | Only the new or only the old version has it |
+| `new`, `gone` | Only the new or only the old version has it. `like` names an old picture that it can be a copy of |
 | `unclear` | Not enough to decide. `reason` says why. Look at both pictures |
 
 Files belong together when their names are equal. The ending can differ. The others are searched for in the whole old version.
@@ -52,8 +52,10 @@ strong compression, a faint mark, or an icon on a page. Files that cannot be rea
 ```
 
 - `kind` is `value` for a number, `words` for other words, `new` and `gone` for text that only one file has.
-- `running` is a line at the top or bottom of the pages, such as a date. It is one entry, and `times` counts the pages.
-- Text that only moved to another line or page is counted in `summary` and not listed.
+- `running` is a line at the top or bottom of the pages, or the same words on one place of many pages. `times` counts the pages.
+- Text that only moved to another line or page is counted in `summary` and not listed. A sign, a hyphen or a space that comes or goes
+  is a change, except for a hyphen that divides a word at the end of a line.
+- A page that another program saved is no change when it looks the same.
 - A page without stored words, such as a scan, is compared as a picture and gets the name `page 3`. A note lists these pages.
 
 Pages count from 1. Boxes are pixels of the page as in `view --page` and [`cite`](cite.md). Prove both sides:

@@ -23,6 +23,13 @@ export function around(boxes: readonly Box[]): Box {
 export const textOf = (words: readonly { readonly text: string }[]) =>
   words.map((word) => word.text).join(' ')
 
+/**
+ * True for two places of one word. The height of a letter can differ, because one of the files does
+ * not have its font, but the line it stands on is the same.
+ */
+export const sameSpot = ([x, y, , h]: Box, [u, v, , k]: Box) =>
+  Math.abs(x - u) < 3 && Math.abs(y + h - v - k) < Math.max(3, 0.2 * h, 0.2 * k)
+
 /** Words that stand together, such as one line of a caption or a cell of a table. */
 export interface Phrase {
   readonly words: readonly Word[]

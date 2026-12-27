@@ -62,6 +62,8 @@ export interface PictureChange extends Found {
   readonly new?: string
   /** The new picture is a copy of this picture of the old version. */
   readonly was?: string
+  /** The new picture can be a copy of this picture of the old version, but that is not certain. */
+  readonly like?: string
 }
 
 export interface ChangeProgress {
@@ -119,6 +121,8 @@ export interface FigureChange extends Found {
   readonly new?: FigurePlace
   /** The new picture stood here in the old file. */
   readonly was?: FigurePlace & { readonly name: string }
+  /** The new picture can be this one of the old file, but that is not certain. */
+  readonly like?: FigurePlace & { readonly name: string }
 }
 
 /** A place on a page, in pixels of the page grid. */

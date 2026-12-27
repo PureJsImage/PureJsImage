@@ -40,6 +40,7 @@ export class Shrinker {
   /** The picture keeps its size, so that each row is finished when it arrives. */
   readonly #straight: boolean
   #row = 0
+  #colored = false
 
   constructor(fromWidth: number, fromHeight: number, width: number, height: number) {
     this.width = width
@@ -60,13 +61,16 @@ export class Shrinker {
       blue: new Uint8Array(small),
       red: new Uint8Array(small),
     }
+    if (!this.#straight) return
+    this.#planes.data.fill(255)
+    this.#planes.blue.fill(128)
+    this.#planes.red.fill(128)
   }
 
   /** One row with red, green and blue from 0 to 255 for each pixel. */
   add(y: number, rgb: Uint8Array) {
     if (this.#straight) {
-      this.#row = y
-      this.#write(rgb, 1)
+      this.#copy(y, rgb)
       return
     }
     const across = this.#across
@@ -102,15 +106,57 @@ export class Shrinker {
     }
   }
 
+  /** Stores a row of a picture that keeps its size. Most pixels of a page are white paper. */
+  #copy(row: number, rgb: Uint8Array) {
+    const { width, height } = this
+    const colors = this.#colors
+    const { data, blue, red } = this.#planes
+    let colored = false
+    for (let x = 0, i = 0, to = row * width; x < width; x++, i += 3, to++) {
+      const r = rgb[i] ?? 0
+      const g = rgb[i + 1] ?? 0
+      const b = rgb[i + 2] ?? 0
+      if (r === g && g === b) {
+        if (r < 255) data[to] = r
+        continue
+      }
+      const y = 0.299 * r + 0.587 * g + 0.114 * b
+      data[to] = y + 0.5
+      const c = x & ~1
+      colors[c] = (colors[c] ?? 0) + b - y
+      colors[c + 1] = (colors[c + 1] ?? 0) + r - y
+      colored = true
+    }
+    if (colored) this.#colored = true
+    if (!this.#colored || !(row & 1 || row === height - 1)) return
+    this.#mix(row, blue, red)
+    this.#colored = false
+  }
+
+  /** Stores the colors of the last two rows. */
+  #mix(row: number, blue: Uint8Array, red: Uint8Array) {
+    const { width } = this
+    const colors = this.#colors
+    const across = half(width)
+    const start = (row >> 1) * across
+    const high = row & 1 ? 2 : 1
+    for (let x = 0; x < across; x++) {
+      const count = high * (2 * x + 1 < width ? 2 : 1)
+      blue[start + x] = 128.5 + (0.564 * (colors[2 * x] ?? 0)) / count
+      red[start + x] = 128.5 + (0.713 * (colors[2 * x + 1] ?? 0)) / count
+    }
+    colors.fill(0)
+  }
+
   #empty() {
-    this.#write(this.#sums, this.#factor)
+    this.#write()
     this.#sums.fill(0)
   }
 
   /** Stores a finished row. */
-  #write(sums: Float32Array | Uint8Array, factor: number) {
+  #write() {
     const { width, height } = this
-    const [colors, row] = [this.#colors, this.#row]
+    const [sums, factor, colors, row] = [this.#sums, this.#factor, this.#colors, this.#row]
     const { data, blue, red } = this.#planes
     for (let x = 0, i = 0, to = row * width; x < width; x++, i += 3, to++) {
       const r = (sums[i] ?? 0) * factor
@@ -121,17 +167,7 @@ export class Shrinker {
       colors[c] = (colors[c] ?? 0) + b - y
       colors[c + 1] = (colors[c + 1] ?? 0) + r - y
     }
-    if (row & 1 || row === height - 1) {
-      const across = half(width)
-      const start = (row >> 1) * across
-      const high = row & 1 ? 2 : 1
-      for (let x = 0; x < across; x++) {
-        const count = high * (2 * x + 1 < width ? 2 : 1)
-        blue[start + x] = 128.5 + (0.564 * (colors[2 * x] ?? 0)) / count
-        red[start + x] = 128.5 + (0.713 * (colors[2 * x + 1] ?? 0)) / count
-      }
-      colors.fill(0)
-    }
+    if (row & 1 || row === height - 1) this.#mix(row, blue, red)
   }
 
   finish(): Planes {

@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest'
+import { findChanges } from '../src/changes/node.ts'
+import type { DocumentChanges, FolderChanges } from '../src/changes/types.ts'
+import { paper, scene, signed } from './helpers/changes.ts'
+
+async function documents(old: Buffer, next: Buffer): Promise<DocumentChanges> {
+  const changes = await findChanges(old, next)
+  if (changes.kind !== 'documents') throw new Error('Expected documents')
+  return changes
+}
+const other = ({ figures }: DocumentChanges) => figures.filter(({ verdict }) => verdict !== 'same')
+const tall = 200
+const show = (x: number, y: number, text: string, size = 11) =>
+  `BT /F ${size} Tf ${x} ${tall - y} Td (${text}) Tj ET`
+/** A small plot: a frame, a grid and a line. */
+const plot = (points: string, more = '') => {
+  const grid = Array.from({ length: 9 }, (_, i) => `${100 + 40 * i} 30 m ${100 + 40 * i} 150 l S`)
+  return `100 30 360 120 re S ${grid.join(' ')} 2 w ${points} S 1 w ${more}`
+}
+const line = '100 40 m 220 90 l 340 70 l 460 140 l'
+
+describe('a report that another program saved', () => {
+  it('finds no change in words and lines that are stored in another way', async () => {
+    const old = paper(
+      [{ lines: [[72, 170, 'The co-operative ran 3 pumps at 49.2 dB.']], shapes: plot(line) }],
+      tall,
+    )
+    // The same words one by one, a soft hyphen, a word in two layers, and the frame as four bars.
+    const next = paper(
+      [
+        {
+          lines: [],
+          shapes: [
+            plot(line).replace(
+              '100 30 360 120 re S',
+              '99.5 29.5 361 1 re 99.5 149.5 361 1 re 99.5 30 1 120 re 459.5 30 1 120 re f',
+            ),
+            show(72, 170, 'The co\xADoperative ran 3 pumps at 49.2 dB.'),
+          ].join('\n'),
+        },
+      ],
+      tall,
+    )
+    const changes = await documents(old, next)
+    expect([changes.words, other(changes), changes.failed]).toEqual([[], [], []])
+  })
+
+  it('still tells a small digit, a point of a plot and a mark behind the words', async () => {
+    const words = (digit: string) => [show(300, 180, `n = 1${digit}4`, 5), show(72, 180, 'Fig. 1')]
+    const page = (digit: string, points: string, more = '') =>
+      paper([{ lines: [], shapes: [more, plot(points), ...words(digit)].join('\n') }], tall)
+    const old = page('2', line)
+    const digit = await documents(old, page('3', line))
+    expect(digit.words).toMatchObject([
+      { kind: 'value', old: { text: '124' }, new: { text: '134' } },
+    ])
+    const moved = await documents(old, page('2', line.replace('340 70', '340 84')))
+    expect(moved.words).toEqual([])
+    expect(other(moved)).toMatchObject([{ verdict: 'edited', name: 'drawing on page 1' }])
+    const marked = await documents(old, page('2', line, '0.8 0.9 1 rg 66 14 50 14 re f 0 g'))
+    expect(other(marked)).toMatchObject([{ verdict: 'unclear', new: { page: 1 } }])
+  })
+
+  it('tells a mark behind words that the files show with other letters', async () => {
+    const page = (font: string, shapes = '') =>
+      paper([{ lines: [[72, 60, 'Open the valve before the pump']], shapes }], 120, font)
+    const [old, next] = [page('Unknown-One'), page('Unknown-Two')]
+    expect(other(await documents(old, next))).toEqual([])
+    const marked = page('Unknown-Two', '0.1 0.2 0.6 rg 90 50 60 24 re f 0 g')
+    expect(other(await documents(old, marked))).toMatchObject([{ verdict: 'edited' }])
+  })
+
+  it('compares the other pages when the commands of one make no sense', async () => {
+    const page = (text: string, shapes = '') => ({ lines: [[72, 60, text] as const], shapes })
+    const old = paper([page('Page one', 'Q Q 72 20 200 2 re f'), page('Page two at 40 W')], 120)
+    const next = paper([page('Page one', 'Q Q 72 20 260 2 re f'), page('Page two at 45 W')], 120)
+    const changes = await documents(old, next)
+    expect(changes.words).toMatchObject([{ kind: 'value', new: { page: 2, text: '45' } }])
+    expect(changes.failed).toEqual([])
+    expect(changes.notes.join()).toContain('make no sense')
+  })
+
+  it('does not draw a page that both files store with the same commands', async () => {
+    const picture = await scene(40).jpeg().toBuffer()
+    // Such a picture cannot be drawn. Its page counts as failed when it has to be.
+    const cut = picture.subarray(0, 400)
+    const page = (text: string) => ({
+      lines: [[72, 60, 'A page with a damaged picture'] as const, [72, 90, text] as const],
+      pictures: [[300, 180, cut] as const],
+    })
+    const front = (text: string) => ({ lines: [[72, 60, text] as const], shapes: '9 9 9 9 re f' })
+    const old = paper([page('First'), front('Old front')], 240)
+    const next = [front('Something else'), page('First'), front('Old front')]
+    const same = await documents(old, paper(next, 240))
+    expect(same.failed).toEqual([])
+    const changed = await documents(old, paper([page('Second'), front('Old front')], 240))
+    expect(changed.failed.map(({ file }) => file)).toEqual(['new, page 1', 'old, page 1'])
+  })
+
+  it('compares pictures whatever their names are, and finds the edit in one of them', async () => {
+    const page = async (word: string) => {
+      const picture = await (await signed(50, word)).jpeg({ quality: 90 }).toBuffer()
+      const file = paper([{ lines: [], pictures: [[72, 180, picture]] }], tall)
+      return Buffer.from(file.toString('latin1').replaceAll('/P0', '/P '), 'latin1')
+    }
+    const [old, next] = [await page('12 A'), await page('17 A')]
+    expect(other(await documents(old, next))).toMatchObject([
+      { verdict: 'edited', old: { page: 1 }, new: { page: 1 } },
+    ])
+  })
+
+  it('knows a page that is stored on its side', async () => {
+    const lines = [[72, 60, 'The pump runs at 40 W'] as const]
+    const plain = paper([{ lines, shapes: '300 20 120 90 re f' }], tall).toString('latin1')
+    const box = `[0 0 612 ${tall}]`
+    expect(plain).toContain(box)
+    // The same page, turned by 90 degrees with all it shows.
+    const turned = paper(
+      [
+        {
+          lines: [],
+          shapes: `0 1 -1 0 ${tall} 0 cm 300 20 120 90 re f ${show(72, 60, lines[0]?.[2] ?? '')}`,
+        },
+      ],
+      tall,
+    ).toString('latin1')
+    const next = Buffer.from(turned.replace(box, `[0 0 ${tall} 612]`), 'latin1')
+    const changes = await documents(Buffer.from(plain, 'latin1'), next)
+    expect([changes.words, other(changes)]).toEqual([[], []])
+  })
+
+  it('tells words that are gone from the same place of all pages once', async () => {
+    const page = (text: string, more: readonly (readonly [number, number, string])[] = []) => ({
+      lines: [[72, 60, text] as const, ...more],
+    })
+    const texts = ['First page', 'Second page', 'Third page']
+    const draft = [[250, 110, 'Draft for review']] as const
+    const changes = await documents(
+      paper(
+        texts.map((text) => page(text, draft)),
+        tall,
+      ),
+      paper(
+        texts.map((text) => page(text)),
+        tall,
+      ),
+    )
+    expect(changes.words).toMatchObject([
+      { kind: 'running', old: { text: 'Draft for review' }, times: 3 },
+    ])
+  })
+})
+
+describe('both directions', () => {
+  it('gives the mirrored answer', async () => {
+    const rows = (...texts: string[]) => texts.map((text, i) => [72, 30 + 16 * i, text] as const)
+    const old = paper(
+      [
+        {
+          lines: rows('Valve A 12 EUR', 'Valve A 12 EUR', 'Pump 40 W', 'Belt'),
+          shapes: plot(line),
+        },
+      ],
+      tall,
+    )
+    const next = paper(
+      [{ lines: rows('Valve A 12 EUR', 'Pump 45 W', 'Belt', 'Filter'), shapes: plot(line) }],
+      tall,
+    )
+    const [there, back] = [await documents(old, next), await documents(next, old)]
+    const kinds = { new: 'gone', gone: 'new' } as const
+    const turned = back.words.map(({ kind, old, new: now, ...rest }) => ({
+      ...rest,
+      kind: kind === 'new' || kind === 'gone' ? kinds[kind] : kind,
+      ...(now ? { old: now } : {}),
+      ...(old ? { new: old } : {}),
+    }))
+    expect(there.words.length).toBeGreaterThan(1)
+    expect(turned).toEqual(there.words)
+  })
+})
+
+describe('a new picture that can be a copy', () => {
+  it('names the old picture and says that it is not certain', async () => {
+    const plain = await scene(20).png().toBuffer()
+    const mark = { width: 8, height: 8, channels: 4 as const, background: '#0000001a' }
+    const marked = await scene(20)
+      .composite([{ input: { create: mark }, left: 121, top: 80 }])
+      .png()
+      .toBuffer()
+    const changes = await findChanges(
+      [new File([plain], 'IMG_1.png')],
+      [new File([plain], 'IMG_1.png'), new File([marked], 'harbor.png')],
+    )
+    const { pictures } = changes as FolderChanges
+    expect(pictures.find((picture) => picture.new === 'harbor.png')).toEqual({
+      verdict: 'new',
+      new: 'harbor.png',
+      like: 'IMG_1.png',
+    })
+  })
+})

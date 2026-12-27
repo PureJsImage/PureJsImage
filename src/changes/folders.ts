@@ -120,11 +120,12 @@ export async function compareFiles(
   const outcomes = await matcher.run(olds, news, partners)
   const pictures = outcomes
     .map(
-      ({ old, new: next, was, ...found }): PictureChange => ({
+      ({ old, new: next, was, like, ...found }): PictureChange => ({
         ...found,
         ...(old ? { old: old.name } : {}),
         ...(next ? { new: next.name } : {}),
         ...(was ? { was: was.name } : {}),
+        ...(like ? { like: like.name } : {}),
       }),
     )
     .sort((a, b) => compareNames(a.new ?? a.old ?? '', b.new ?? b.old ?? ''))
