@@ -25,6 +25,8 @@ export interface EachValue extends Pick<CiteAnswer, 'found' | 'reason' | 'pictur
   readonly citation?: Citation
   /** For each heading of `beside`, the places under it in this row. */
   readonly beside: readonly (readonly (Citation | undefined)[])[]
+  /** The cells below "Unit" in this row. */
+  readonly units: readonly (Citation | undefined)[]
 }
 
 export interface EachAnswer {
@@ -75,12 +77,16 @@ export async function citeEach(
   const { signal } = options
   const rows = new WeakMap<TableRow, RowParts>()
   const question = { page, asked, maxCells: usualCells }
-  const { tables, notes } = await tablesOf(paper, question, signal, { rows, beside })
+  const isUnit = ({ heading }: TableValue) => /^units?$/iu.test(heading.at(-1) ?? '')
+  const { tables, notes } = await tablesOf(paper, question, signal, {
+    rows,
+    beside: [...beside, ['Unit']],
+  })
   const all = tables.flatMap((table) =>
     table.rows.flatMap((row) => {
       const parts = rows.get(row)
       if (!parts) return []
-      const limits = new Set(parts.beside.flat().map(middle))
+      const limits = new Set(parts.beside.slice(0, beside.length).flat().map(middle))
       const isWanted = (value: TableValue) =>
         asked.heading.length > 0 ||
         (!value.isName &&
@@ -110,8 +116,9 @@ export async function citeEach(
       last = number
     }
     const others: (Citation | undefined)[][] = []
-    for (const places of parts.beside) {
-      const own = new Map(places.map((one) => [middle(one), one]))
+    for (const [i, places] of parts.beside.entries()) {
+      const wanted = i < beside.length ? places : places.filter(isUnit)
+      const own = new Map(wanted.map((one) => [middle(one), one]))
       const made: (Citation | undefined)[] = []
       for (const [place, one] of own) {
         const key = `${place} ${one.row.join('\n')}`
@@ -125,7 +132,8 @@ export async function citeEach(
       ...(names.length ? { item: names.join(' > ') } : {}),
       page: number,
       value,
-      beside: others,
+      beside: others.slice(0, beside.length),
+      units: others.at(-1) ?? [],
     }
     const first = await cited(paper, file, number, value, named, platform)
     if (!first) {

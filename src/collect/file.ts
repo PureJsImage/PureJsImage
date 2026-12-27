@@ -49,8 +49,28 @@ function isBeside(a: Citation, b: Citation) {
   return Math.min(to, end) - Math.max(from, start) > 0.5 * Math.min(to - from, end - start)
 }
 
+interface UnitCell {
+  readonly text: string
+  readonly citation: Citation
+  readonly note: string | undefined
+}
+
+/** The unit in the column for units, when the table reader found the row of the number. */
+function unitIn(places: readonly (Citation | undefined)[]): UnitCell | undefined {
+  const [unit, ...others] = places
+  const text = unit?.regions[0]?.text
+  if (!unit || !text) return
+  // One unit for several rows is usual.
+  const [doubt] = unit.notes.filter((note) => !isAboutRows(note) && !isAboutPicture(note))
+  const note = strikeNote(unit.notes) ?? (others.length ? 'The row has several units.' : doubt)
+  return { text, citation: unit, note: note && `Check the unit ${quoted(text)}. ${note}` }
+}
+
 /** Look for the unit in a column of its own, in the row of a number. */
-async function unitBeside({ file, known, options }: Opened, citation: Citation) {
+async function unitBeside(
+  { file, known, options }: Opened,
+  citation: Citation,
+): Promise<UnitCell | undefined> {
   const row = textsOf(citation, 'label')
   const { page } = citation.picture
   if (!row.length || page === undefined) return
@@ -120,6 +140,7 @@ async function numberOf(
   opened: Opened,
   citation: Citation,
   wanted: string | undefined,
+  inRow: readonly (Citation | undefined)[] | undefined,
 ): Promise<Read> {
   const { value: read, regions } = citation
   const text = regions[0]?.text
@@ -149,7 +170,8 @@ async function numberOf(
   }
   const { value } = read
   const isPure = read.unit === undefined || read.unit === '1' || read.unit === 'ratio'
-  const beside = read.kind === 'words' ? await unitBeside(opened, citation) : undefined
+  const beside =
+    read.kind !== 'words' ? undefined : inRow ? unitIn(inRow) : await unitBeside(opened, citation)
   const extra = beside ? { citation: beside.citation } : {}
   if (beside?.note) return { value, ...extra, fileUnit: beside.text, note: beside.note }
   const { units, names } = unitsOnPage(citation)
@@ -196,12 +218,14 @@ async function numberOf(
 interface Found extends Pick<CiteAnswer, 'found' | 'reason' | 'picture'> {
   readonly item?: string
   readonly citations: readonly Citation[]
+  /** The cells below "Unit" in its row, when the table was read as a whole. */
+  readonly units?: readonly (Citation | undefined)[]
 }
 
 /** One answer of `cite` as a line of the table. */
 async function lineOf(
   opened: Opened,
-  { found, reason, item, picture, citations }: Found,
+  { found, reason, item, picture, citations, units }: Found,
   unit: string | undefined,
 ): Promise<Draft> {
   const [first] = citations
@@ -235,7 +259,7 @@ async function lineOf(
       ],
       citations,
     }
-  const { note, citation, ...number } = await numberOf(opened, first, unit)
+  const { note, citation, ...number } = await numberOf(opened, first, unit, units)
   const notes = [
     ...first.notes.filter(
       // The citation keeps these. Without a unit in the job, the words are the answer.
@@ -273,6 +297,7 @@ const isInRow = (bound: CheckedValue['min']): bound is Beside => typeof bound ==
 async function limitIn(
   opened: Opened,
   places: readonly (Citation | undefined)[],
+  units: readonly (Citation | undefined)[],
   unit: string | undefined,
 ): Promise<Draft | undefined> {
   const [first, ...others] = places
@@ -282,7 +307,7 @@ async function limitIn(
   const strike = strikeNote(limit.notes)
   return lineOf(
     opened,
-    { found: strike ? 'unclear' : 'yes', reason: strike ?? '', citations: [limit] },
+    { found: strike ? 'unclear' : 'yes', reason: strike ?? '', citations: [limit], units },
     unit,
   )
 }
@@ -323,7 +348,7 @@ async function valuesOf(
     const line = await lineOf(opened, { ...one, citations: citation ? [citation] : [] }, unit)
     const limits: { min?: Draft; max?: Draft } = {}
     for (const [i, { side }] of beside.entries()) {
-      const limit = await limitIn(opened, found[i] ?? [], unit)
+      const limit = await limitIn(opened, found[i] ?? [], one.units, unit)
       if (limit) limits[side] = limit
     }
     lines.push({
