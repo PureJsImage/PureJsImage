@@ -106,6 +106,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.
+
 - Statistics and object measurements keep small samples beside large 64-bit integers. JSON, CSV and citations keep the full digits of integer results. Use `table.printedRow(0)` for the same text in code.
 - HDF5, NetCDF-4 and Zarr check 64-bit fill values before applying a scale and offset.
 
