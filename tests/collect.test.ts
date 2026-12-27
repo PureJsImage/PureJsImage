@@ -268,6 +268,25 @@ describe('each row', () => {
     expect(short(await ask(sheet([]), values), 'state')).toEqual([['unclear']])
   })
 
+  it('adds the group to a name that several rows have', async () => {
+    const file = page([
+      ['Speed', 'Noise (dB)', 'Power (W)'],
+      ['Fan A', '', ''],
+      ['Low', '31.5', '12.6'],
+      ['High', '44.7', '23.4'],
+      ['Fan B', '', ''],
+      ['Low', '33.1', '14.2'],
+      ['Turbo', '51.0', '33.0'],
+    ])
+    const answers = await ask(file, { power: { each: 'Speed', heading: 'Power', unit: 'W' } })
+    expect(answers.lines.map(({ item, value }) => [item, value])).toEqual([
+      ['Fan A > Low', 12.6],
+      ['High', 23.4],
+      ['Fan B > Low', 14.2],
+      ['Turbo', 33],
+    ])
+  })
+
   it('takes the table that "near" describes', async () => {
     const one = drawn([72, 172, 272], 700, [
       ['Mode', 'Power (W)'],
@@ -282,7 +301,10 @@ describe('each row', () => {
       `${one.lines} ${two.lines}`,
     )
     const values = { power: { each: 'Mode', heading: 'Power', unit: 'W' } }
-    expect(short(await ask(file, values), 'value')).toEqual([[1.5], [2.5]])
+    expect(short(await ask(file, values), 'value', 'notes')).toEqual([
+      [1.5, ['Several rows are called "Idle".']],
+      [2.5, ['Several rows are called "Idle".']],
+    ])
     const near = { power: { ...values.power, near: '115 V' } }
     expect(short(await ask(file, near), 'value', 'state')).toEqual([[2.5, 'yes']])
   })

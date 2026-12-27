@@ -42,7 +42,9 @@ export interface RowsBelow {
 
 interface Row extends Ranked {
   readonly item: string | undefined
-  readonly note: string | undefined
+  /** The names of the row in the file. */
+  readonly names: readonly string[] | undefined
+  readonly notes: readonly string[]
 }
 
 const textOf = (cells: readonly { readonly text: string }[]) =>
@@ -80,6 +82,48 @@ function chosen(rows: readonly Row[], near: string | undefined) {
   const most = Math.max(...scores)
   const best = [...tables.values()].filter((_, i) => most - (scores[i] ?? 0) < clear)
   return { rows: best.flat(), unclear: best.length > 1 }
+}
+
+/** How many rows have each name. */
+const countsOf = (rows: readonly Row[]) => {
+  const counts = new Map<string, number>()
+  for (const { item } of rows) if (item !== undefined) counts.set(item, (counts.get(item) ?? 0) + 1)
+  return (item: string | undefined) => (item === undefined ? 0 : (counts.get(item) ?? 0))
+}
+
+/**
+ * "Low" below "Fan A" and "Low" below "Fan B" are two rows. When a name stands several times, the
+ * name of the group above belongs to it.
+ */
+function withGroups(rows: readonly Row[], alone: readonly Named[]) {
+  const groups = alone.filter(({ table }) => table.row.length < 2)
+  const used = new Set<Named>()
+  const count = countsOf(rows)
+  const named = rows.map((row): Row => {
+    const { page, named } = row.place
+    if (count(row.item) < 2) return row
+    const group = groups
+      .filter(
+        (one) =>
+          one.page === page &&
+          one.turn === named.turn &&
+          one.cell.y < named.cell.y &&
+          besideHeads(one, named),
+      )
+      .sort((a, b) => b.cell.y - a.cell.y)[0]
+    if (!group) return row
+    used.add(group)
+    return { ...row, item: `${group.cell.text} > ${row.item}` }
+  })
+  const left = countsOf(named)
+  return {
+    rows: named.map((row) =>
+      left(row.item) < 2
+        ? row
+        : { ...row, notes: [...row.notes, `Several rows are called ${quoted(row.item ?? '')}.`] },
+    ),
+    used,
+  }
 }
 
 /** Lines at the top of a page that can stand above a table which goes on there. */
@@ -177,7 +221,13 @@ export async function citeRows(
           : own
             ? `The names of the rows stand under ${quoted(textOf(own.table.headings))} in the file, and the question says ${quoted(name)}.`
             : `No name was found under ${quoted(name)} in the line of this value.`
-      all.push({ place, score: 0, item: said || undefined, note })
+      all.push({
+        place,
+        score: 0,
+        item: said || undefined,
+        names: own && rowNames(cell, own.cell.text),
+        notes: note === undefined ? [] : [note],
+      })
     }
     const heads = new Set([...used].map(headOf))
     alone.push(...names.filter((one) => !used.has(one) && heads.has(headOf(one))))
@@ -195,10 +245,11 @@ export async function citeRows(
     all.map((row) => ({ ...row, score: scores.get(row.place)?.score ?? 0 })),
     near,
   )
+  const { rows: wantedRows, used: groups } = withGroups(kept.rows, alone)
   const rows: { readonly row: CitedRow; readonly at: readonly number[] }[] = []
-  for (const row of kept.rows.slice(0, mostRows)) {
+  for (const row of wantedRows.slice(0, mostRows)) {
     throwIfAborted(signal)
-    const { place, item, note } = row
+    const { place, item, names, notes } = row
     const { named } = place
     const cited = withNotes(
       await citationOf(
@@ -206,13 +257,13 @@ export async function citeRows(
         file,
         place,
         {
-          row: item === undefined || name === undefined ? undefined : rowNames(named, item),
+          row: names,
           heading,
           alone: true,
         },
         platform,
       ),
-      note ? [note] : [],
+      notes,
     )
     const { picture, warnings } = await drawCited(paper, cited, platform, options, signal)
     const citation = withNotes(
@@ -220,7 +271,7 @@ export async function citeRows(
       await notesOfDrawing(paper, place.page, cited.regions, warnings),
     )
     const answer = judge(asked, undefined, [{ place, score: 0 }], 1, grids)
-    const others = kept.rows.filter(
+    const others = wantedRows.filter(
       (other) =>
         other !== row &&
         other.place.page === place.page &&
@@ -250,7 +301,7 @@ export async function citeRows(
     })
   }
   const tables = new Set(kept.rows.map(({ place }) => `${place.page} ${place.named.turn}`))
-  for (const { cell, page, turn } of alone.slice(0, mostRows)) {
+  for (const { cell, page, turn } of alone.filter((one) => !groups.has(one)).slice(0, mostRows)) {
     if (!tables.has(`${page} ${turn}`)) continue
     const answer = await citeNamed(
       paper,
