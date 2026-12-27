@@ -39,7 +39,7 @@ if (first === '--version') console.log('tesseract 9.8.7\\n leptonica')
 else if (rest.includes('caption')) {
   process.stdin.resume()
   process.stdin.on('end', () => {
-    if(rest.includes('6')) console.log(${JSON.stringify([row(5, 1, 1, 1, 1, 1, 12, 10, 30, 10, 97, 'Test'), row(5, 1, 1, 1, 1, 2, 55, 10, 30, 10, 98, 'label')].join('\n'))})
+    if(rest.includes('6')) console.log(${JSON.stringify([row(5, 1, 1, 1, 1, 1, 24, 28, 60, 20, 97, 'Test'), row(5, 1, 1, 1, 1, 2, 110, 28, 60, 20, 98, 'label')].join('\n'))})
   })
 }
 else if (rest.includes('bad')) { console.error('Failed loading\\nlanguage'); process.exit(1) }
@@ -88,7 +88,7 @@ describe.skipIf(process.platform === 'win32')('--words tesseract', () => {
     await expect(text('--hidden-words', 'replace')).rejects.toThrow('together with --words')
   })
 
-  it('puts the words of a missed caption back on the full picture', async () => {
+  it('reads a missed caption at twice its size and puts its words back on the picture', async () => {
     vi.stubEnv('PATH', folder)
     const bytes = stackTiff(1, 200, (_, data) => {
       data.fill(255, 160 * 200)
@@ -105,13 +105,7 @@ describe.skipIf(process.platform === 'win32')('--words tesseract', () => {
     expect(answer).toMatchObject({
       lines: [
         [
-          [
-            'Test',
-            expect.any(Number),
-            expect.closeTo(174, 0),
-            expect.any(Number),
-            expect.any(Number),
-          ],
+          ['Test', expect.any(Number), 173, expect.any(Number), expect.any(Number)],
           expect.any(Array),
         ],
       ],

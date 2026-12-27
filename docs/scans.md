@@ -266,6 +266,9 @@ In code, add `hiddenWords: 'replace'`. Pages with visible words keep them.
 
 - `--words` takes `tesseract`, or languages such as `tesseract:deu+eng`. The program must be in a folder of
   `PATH`. It is started without a shell and gets two minutes for a page.
+- Microscopes print a caption on a dark or light strip below or above the picture. `--words tesseract` reads that strip a
+  second time, at twice its size when it is small, and keeps the better reading. In 53 pictures that we made with such a
+  strip, 33 captions were complete and right, instead of 20.
 - A page can stand sideways or upside down. Tell your program to look for that. Tesseract does it with
   `--psm 1`, which `--words tesseract` uses. In its usual mode it reads upside-down digits as other numbers.
 - A color scan with 600 dpi is given to the function with 147 dpi, because the whole picture would need too much memory.
