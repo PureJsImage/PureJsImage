@@ -1,0 +1,38 @@
+docs/blocks.md
+  s_63038ad49fffeb::t_04c48e0da02776 3,26-27,31-33,38-40,47,50-51,53-55,57,168,210-211,228-229
+  s_63038ad49fffeb::t_353ac3408c3c73 4,49,151-152,200
+docs/scans.md
+  s_63038ad49fffeb::t_628f7b4a1603f4 5,14,17-19,21,26,55,218
+docs/convert.md
+  s_63038ad49fffeb::t_353ac3408c3c73 3
+  s_63038ad49fffeb::t_628f7b4a1603f4 18-19,38,133,159,162,195
+README.md
+  s_63038ad49fffeb::t_628f7b4a1603f4 85,97,100,123
+docs/view.md
+  s_63038ad49fffeb::t_628f7b4a1603f4 3,16,103,119
+  s_63038ad49fffeb::t_353ac3408c3c73 4,8-9,15,19,23,26
+docs/inspect.md
+  s_63038ad49fffeb::t_628f7b4a1603f4 3-4,106,200,214,231
+  s_63038ad49fffeb::t_353ac3408c3c73 28,71-72
+npm/AGENTS.md
+  s_63038ad49fffeb::t_628f7b4a1603f4 5,17-18,41,49
+docs/isolates.md
+  s_63038ad49fffeb::t_353ac3408c3c73 110-116,118-119,140-155
+  s_63038ad49fffeb::t_0f3f0310186e07 46,76-77,156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d2276976e51f8d0ea25bb13189402b5a2b322498",
+  "prompts": {},
+  "sessions": {
+    "s_63038ad49fffeb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b645-ce24-7a03-ad1d-ea70451de1f8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
