@@ -1,0 +1,5 @@
+{
+  "values": {
+    "power": { "each": "Speed", "heading": "Power (W)", "unit": "W", "max": 30 }
+  }
+}

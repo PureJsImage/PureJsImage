@@ -93,6 +93,7 @@
     "docs/cite.md",
     "docs/compare.md",
     "docs/convert.md",
+    "docs/evidence.md",
     "docs/find-copies.md",
     "docs/index.md",
     "docs/inspect.md",
@@ -208,6 +209,11 @@
       "types": "./dist/cite/node.d.ts",
       "node": "./dist/cite/node.js",
       "default": "./dist/cite/index.js"
+    },
+    "./collect": {
+      "types": "./dist/collect/node.d.ts",
+      "node": "./dist/collect/node.js",
+      "default": "./dist/collect/index.js"
     },
     "./pdf-pages": {
       "types": "./dist/pdf-pages/node.d.ts",

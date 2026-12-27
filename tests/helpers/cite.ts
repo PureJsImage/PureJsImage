@@ -1,23 +1,32 @@
 import { deflateSync } from 'node:zlib'
-import { streamObject } from './pdf.ts'
+import { objects, streamObject } from './pdf.ts'
 import { pageFile } from './pdf-page.ts'
 
 const fonts = '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>>>'
 /** Words at places in points from the lower left corner. */
 export type Written = readonly [text: string, x: number, y: number, size?: number]
 
+const codeOf = (words: readonly Written[], more: string) =>
+  `${more} BT ${words
+    .map(([text, x, y, size = 10]) => `/F ${size} Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj`)
+    .join(' ')} ET`
+
 /** One page with some words, of 612 by 792 points if no other size is given. */
 export const sheet = (words: readonly Written[], more = '', attrs = '', size = '612 792') =>
-  pageFile(
-    `${more} BT ${words
-      .map(([text, x, y, size = 10]) => `/F ${size} Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj`)
-      .join(' ')} ET`,
-    fonts,
-    [],
-    attrs,
-    '',
-    size,
-  )
+  pageFile(codeOf(words, more), fonts, [], attrs, '', size)
+
+/** Several pages with words and lines. */
+export const sheets = (
+  pages: readonly { readonly words: readonly Written[]; readonly lines: string }[],
+) =>
+  objects([
+    '<</Type/Catalog/Pages 2 0 R>>',
+    `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + 2 * i} 0 R`).join(' ')}]/MediaBox[0 0 612 792]/Resources<<${fonts}>>>>`,
+    ...pages.flatMap(({ words, lines }, i) => [
+      `<</Type/Page/Parent 2 0 R/Contents ${4 + 2 * i} 0 R>>`,
+      streamObject('', codeOf(words, lines)),
+    ]),
+  ])
 
 export const line = (x: number, y: number, right: number, top: number) =>
   `${x} ${y} m ${right} ${top} l S`

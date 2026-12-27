@@ -377,6 +377,14 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'entry',
   }),
   sourceTarget({
+    id: 'collect',
+    implementation: 'package-core',
+    name: 'The same values of many files, initial chunk',
+    packageExport: 'purejsimage/collect',
+    sourceEntries: ['./src/collect/index.ts'],
+    splitOutput: 'entry',
+  }),
+  sourceTarget({
     id: 'command',
     implementation: 'package-core',
     name: 'Commands for another shell, initial chunk',

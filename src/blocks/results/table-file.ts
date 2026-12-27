@@ -2,7 +2,7 @@ import type { TableOutput } from '../../programs/types.ts'
 import type { Table } from '../table.ts'
 
 /** Values that are not there, such as the mean of an object without samples, are empty. */
-function cell(value: number | string | undefined) {
+export function cell(value: number | string | undefined) {
   if (typeof value === 'string')
     return /[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value
   return value === undefined || !Number.isFinite(value) ? '' : String(value)

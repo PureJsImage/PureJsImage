@@ -78,6 +78,17 @@ function beside(words: readonly Word[], index: number | undefined, step: 1 | -1)
   return gap < 0.6 * Math.min(a.width, a.height) ? b.text.replace(/[.,;:)]+$/u, '') : ''
 }
 
+/** "(limit: 45.0 W)" ends with a bracket that is no part of its number. */
+function withoutBracket(text: string, words: readonly Word[], first: number | undefined) {
+  const line = words[first ?? -1]?.line
+  if (line === undefined || !/^[^([]*[)\]][.,;:]*$/u.test(text)) return text
+  const before = words
+    .slice(0, first)
+    .map((word) => (word.line === line ? word.text : ''))
+    .join(' ')
+  return /[([][^)\]]*$/u.test(before) ? text.replace(/[)\]][.,;:]*$/u, '') : text
+}
+
 /** Read the words of a match as a number. What can have two meanings has none. */
 export function printed(
   find: string,
@@ -87,7 +98,7 @@ export function printed(
 ): Printed {
   const first = words[indexes[0] ?? -1]
   mark ??= first && marks.get(first)
-  const amountText = decimal(plain(text), indexes, words)
+  const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) return
   const no = (why: string) => ({ why: `${start}${quoted(text)} ${why}.` })
   if (mark) return no(`${mark}. Look at the picture`)

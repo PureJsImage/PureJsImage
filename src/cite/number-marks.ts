@@ -4,7 +4,7 @@ import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
 import type { Match } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
-import type { Paper, WholePage, Word } from './paper.ts'
+import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
 import type { Look } from './table.ts'
 
@@ -135,7 +135,7 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
 /** Keep the warning with its word, so opening the same place checks the drawing too.
  * Drawing a second page can evict the first. Keep no pixels here. */
 export const marks = new WeakMap<Word, string>()
-export function checkDrawing(drawing: WholePage, words: readonly Word[], place: Area) {
+export function checkDrawing(drawing: Colors, words: readonly Word[], place: Area) {
   let count = 0
   for (const word of words) {
     if (
@@ -152,7 +152,7 @@ export function checkDrawing(drawing: WholePage, words: readonly Word[], place: 
 }
 
 /** A vertical rule between two groups of digits makes them two cells. */
-function divided({ rgb, scale }: WholePage, a: Word, b: Word) {
+function divided({ rgb, scale }: Colors, a: Word, b: Word) {
   const y = Math.round((a.y + a.height * 0.5) * scale)
   const radius = Math.min(200, Math.round(a.height * 0.6 * scale))
   const left = Math.round((a.x + a.width) * scale)
@@ -186,7 +186,7 @@ export async function checkGroups(paper: Paper, found: Places): Promise<Places> 
       places.push(place)
       continue
     }
-    const drawing = await paper.whole(page)
+    const drawing = await paper.colors(page)
     if (
       drawing &&
       match.words.some((index, k) => {

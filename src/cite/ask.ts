@@ -79,7 +79,7 @@ function wordsOn(words: readonly Placed[]) {
   }
 }
 
-interface Searched {
+export interface Searched {
   readonly places: readonly Named[]
   readonly pages: ReadonlyMap<number, NamedPage>
   readonly halves: readonly { readonly page: number; readonly found: OnPage }[]
@@ -95,7 +95,7 @@ interface Searched {
   readonly left: number
 }
 
-async function search(
+export async function search(
   paper: Paper,
   asked: Asked,
   page: number | undefined,
@@ -231,7 +231,7 @@ function missing(asked: Asked, found: Searched): string {
 }
 
 /** Where another cell with these names can stand. */
-function open({ left, halves }: Searched): readonly string[] {
+export function open({ left, halves }: Searched): readonly string[] {
   const pages = halves.filter(({ found }) => found.more).map(({ page }) => page)
   const said =
     left === 1
@@ -259,13 +259,13 @@ function notFound(asked: Asked, found: Searched): CiteAnswer {
   }
 }
 
-interface Ranked {
+export interface Ranked {
   readonly place: NamedPlace
   readonly score: number
 }
 
 /** Order the places by the words of `near`, as in a search for a value. */
-function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
+export function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
   if (near === undefined) return places.map((place) => ({ place, score: 0 }))
   const compare = new Near(near)
   const none: Match = { words: [], text: '', likeness: 'same' }
@@ -283,7 +283,7 @@ function ranked(places: readonly NamedPlace[], near: string | undefined): readon
 const said = (place: NamedPlace, where = whereOf(place)) =>
   `${place.named.empty ? 'an empty cell' : quoted(place.named.cell.text)} ${where}`
 
-function judge(
+export function judge(
   { row, heading }: Asked,
   near: string | undefined,
   places: readonly Ranked[],
@@ -371,6 +371,44 @@ export async function namedAt(paper: Paper, page: number, names: Names, area: Ar
   return best?.place
 }
 
+/** The citation of a cell. Only a cell that is looked at `alone` has the warnings for its parts. */
+export async function citationOf(
+  paper: Paper,
+  file: Citation['file'],
+  place: NamedPlace,
+  { alone, ...names }: Pick<Names, 'row' | 'heading'> & { readonly alone: boolean },
+  platform: FormatPlatform,
+): Promise<Citation> {
+  const { page } = place
+  const grid = await paper.grid(page)
+  const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
+  const notes = [
+    ...place.notes,
+    ...(alone
+      ? await notesOfWords(paper, page, parts)
+      : (await hasNotes(paper, page))
+        ? [notSeen]
+        : []),
+  ]
+  const {
+    madeBy,
+    notes: own,
+    ...cited
+  } = await citePage(
+    paper,
+    { file, page, parts, ...names, turn: place.context.turn, notes },
+    platform,
+  )
+  const { words } = await paper.text(page)
+  const read = place.match && printed(place.match.text, place.match, words, cited.regions)
+  return {
+    ...cited,
+    ...(read && 'value' in read ? { value: read.value } : {}),
+    notes: read && 'why' in read ? [...own, read.why] : own,
+    madeBy,
+  }
+}
+
 /** Find a value in a PDF by the names of its row and its column. */
 export async function citeNamed(
   paper: Paper,
@@ -399,35 +437,10 @@ export async function citeNamed(
   }
   const places = ranked(made, near)
   const citations: Citation[] = []
-  for (const { place } of places.slice(0, mostCitations)) {
-    const grid = await paper.grid(place.page)
-    const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
-    const notes = [
-      ...place.notes,
-      ...(!citations.length
-        ? await notesOfWords(paper, place.page, parts)
-        : (await hasNotes(paper, place.page))
-          ? [notSeen]
-          : []),
-    ]
-    const {
-      madeBy,
-      notes: own,
-      ...cited
-    } = await citePage(
-      paper,
-      { file, page: place.page, parts, row, heading, turn: place.context.turn, notes },
-      platform,
+  for (const { place } of places.slice(0, mostCitations))
+    citations.push(
+      await citationOf(paper, file, place, { row, heading, alone: !citations.length }, platform),
     )
-    const { words } = await paper.text(place.page)
-    const read = place.match && printed(place.match.text, place.match, words, cited.regions)
-    citations.push({
-      ...cited,
-      ...(read && 'value' in read ? { value: read.value } : {}),
-      notes: read && 'why' in read ? [...own, read.why] : own,
-      madeBy,
-    })
-  }
   const [first, ...others] = citations
   const [best] = places
   if (!first || !best) return { ...notFound(asked, found), overviewTokens: 0 }

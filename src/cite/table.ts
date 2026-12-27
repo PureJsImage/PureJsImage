@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
-import { bottomOf, median, middleX, middleY, rightOf, type Span } from './boxes.ts'
+import { bottomOf, median, middleX, middleY, rightOf, type Span, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, hasNumber, isCode, type Line, sameLine } from './cells.ts'
 import { holds, sides } from './columns.ts'
 import type { Placed } from './direction.ts'
@@ -70,8 +70,9 @@ export interface TableParts {
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
-  const table = partsAt(look, place)
-  if (!table) return
+  const parts = partsAt(look, place)
+  if (!parts) return
+  const table = { ...parts, label: withoutUnit(parts) }
   const own = look.lines.flatMap(({ cells }) => cells).find((cell) => holds(cell, place))
   const [name] = table.label
   // "4 = 0100" has the name of its value in the same cell.
@@ -85,6 +86,14 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   return isAlike || isEntry
     ? { ...table, label: [], doubts: [], list: isEntry || table.list }
     : table
+}
+
+/** "mW" below "Unit" says how the row is measured, and is no second name of it. */
+function withoutUnit({ label, corner }: TableParts) {
+  const heads = corner.filter(({ text }) => /^units?$/iu.test(text))
+  const isUnit = (cell: Cell) =>
+    /^\D\S{0,9}$/u.test(cell.text) && heads.some((head) => shared(spanOf(head), spanOf(cell)) > 0)
+  return label.filter((cell, i) => !i || !isUnit(cell))
 }
 
 /** Whether a place has the number of an entry, as "12" in "11 Flash | 12 Speaker | 13 Strap". */

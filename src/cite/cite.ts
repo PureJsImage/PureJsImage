@@ -94,6 +94,12 @@ export interface Seen {
 }
 
 async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
+  const question = await questionOf(options)
+  return askFile(await openFile(host, options), question, options)
+}
+
+/** Check a question. Wrong options fail here, before a file is read. */
+export async function questionOf(options: CiteOptions) {
   checkKeys(
     options,
     [...choices, ...pictureFields, 'region', 'find', 'row', 'heading', 'near', ...numberFields],
@@ -117,11 +123,35 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
   const number = asked ? await import('./number.ts') : undefined
   const recipe = number?.recipeOf(options, own, region)
   const choice = recipe && 'choice' in recipe ? recipe.choice : own
-  const file = await openFile(host, options)
+  return { find, named, near, region, number, recipe, choice }
+}
+export type Question = Awaited<ReturnType<typeof questionOf>>
+
+/** What is known of a file that gets several questions. */
+export interface Known {
+  readonly identity: Citation['file']
+  /** Left out when the file is no PDF. */
+  readonly paper?: Paper
+}
+
+/** Ask one question about an open file. */
+export async function askFile(
+  file: OpenedFile,
+  { find, named, near, region, number, recipe, choice }: Question,
+  options: CiteOptions,
+  known?: Known,
+): Promise<CiteAnswer> {
   if (file.pdf && choice.dataset === undefined && !recipe) {
     const extra = Object.keys(choice).find((key) => key !== 'page')
     if (extra) throw invalidInput(`A PDF page has no "${extra}". Choose a "page" from 1.`)
-    return citePdf(file, { find, named, near, region, page: choice.page }, options)
+    const question = { find, named, near, region, page: choice.page }
+    if (known?.paper) return citePdf(known.paper, known.identity, file, question, options)
+    const { paper, identity } = await openPaper(file, options)
+    try {
+      return await citePdf(paper, identity, file, question, options)
+    } finally {
+      paper.close()
+    }
   }
   if (find !== undefined || named)
     throw invalidInput(
@@ -140,7 +170,7 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
   const { seen, reason, value, picture = choice, notes = seen.notes } = made
   const citation: Citation = {
     citation: 1,
-    file: await identify(file, options.signal),
+    file: known?.identity ?? (await identify(file, options.signal)),
     picture,
     size: seen.size,
     regions: [{ role: 'place', ...seen.region, ...(seen.pixels ? { pixels: seen.pixels } : {}) }],
@@ -159,7 +189,7 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
   }
 }
 
-interface Question {
+interface PdfQuestion {
   readonly find: string | undefined
   readonly named: Asked | undefined
   readonly near: string | undefined
@@ -167,7 +197,8 @@ interface Question {
   readonly page: number | undefined
 }
 
-export async function openPaper(file: OpenedFile, options: PictureOptions) {
+/** `keep` is the number of words that stay in memory for more questions. */
+export async function openPaper(file: OpenedFile, options: PictureOptions, keep = 0) {
   const bytes = await readAll(file, options)
   const hash = file.platform.sha256?.() ?? new IncrementalSha256()
   hash.update(bytes)
@@ -177,59 +208,56 @@ export async function openPaper(file: OpenedFile, options: PictureOptions) {
     bytes: bytes.length,
     sha256: hash.digest(),
   }
-  return { paper: await Paper.open(bytes, options), identity }
+  return { paper: await Paper.open(bytes, options, keep), identity }
 }
 
 async function citePdf(
+  paper: Paper,
+  identity: Citation['file'],
   file: OpenedFile,
-  { find, named, near, region, page }: Question,
+  { find, named, near, region, page }: PdfQuestion,
   options: CiteOptions,
 ): Promise<CiteAnswer> {
-  const { paper, identity } = await openPaper(file, options)
-  try {
-    if (page !== undefined) paper.points(page)
-    if (find !== undefined)
-      return await citeValue(paper, identity, { find, near, page }, file.platform, options)
-    if (named) {
-      const { citeNamed } = await import('./ask.ts')
-      return await citeNamed(paper, identity, named, { near, page }, file.platform, options)
-    }
-    if (page === undefined && paper.count !== 1)
-      throw invalidInput(
-        `This PDF has ${paper.count} pages. Set "page" from 1, or "find" to a value to look for.`,
-      )
-    const number = page ?? 1
-    const grid = await paper.grid(number)
-    if (region && (region.x >= grid.width || region.y >= grid.height))
-      throw invalidInput(
-        `The part starts at ${region.x}, ${region.y}. Page ${number} has ${grid.width} x ${grid.height} pixels here, as in "text --json".`,
-      )
-    const place = outward(region ?? { x: 0, y: 0, ...grid }, grid)
-    const part = { role: 'place' as const, ...place }
-    const notes = await notesOfWords(paper, number, [part])
-    const cited = await citePage(
-      paper,
-      { file: identity, page: number, parts: [part], notes },
-      file.platform,
+  if (page !== undefined) paper.points(page)
+  if (find !== undefined)
+    return citeValue(paper, identity, { find, near, page }, file.platform, options)
+  if (named) {
+    const { citeNamed } = await import('./ask.ts')
+    return citeNamed(paper, identity, named, { near, page }, file.platform, options)
+  }
+  if (page === undefined && paper.count !== 1)
+    throw invalidInput(
+      `This PDF has ${paper.count} pages. Set "page" from 1, or "find" to a value to look for.`,
     )
-    const { picture, warnings } = await drawCited(
-      paper,
-      cited,
-      file.platform,
-      options,
-      options.signal,
+  const number = page ?? 1
+  const grid = await paper.grid(number)
+  if (region && (region.x >= grid.width || region.y >= grid.height))
+    throw invalidInput(
+      `The part starts at ${region.x}, ${region.y}. Page ${number} has ${grid.width} x ${grid.height} pixels here, as in "text --json".`,
     )
-    const citation = withNotes(cited, await notesOfDrawing(paper, number, [part], warnings))
-    return {
-      found: 'yes',
-      reason: `This is the part of page ${number} that you chose.`,
-      picture,
-      overviewTokens: pageTokens(grid, options),
-      citations: [citation],
-      pagesWithoutWords: [],
-      pagesNotRead: [],
-    }
-  } finally {
-    paper.close()
+  const place = outward(region ?? { x: 0, y: 0, ...grid }, grid)
+  const part = { role: 'place' as const, ...place }
+  const notes = await notesOfWords(paper, number, [part])
+  const cited = await citePage(
+    paper,
+    { file: identity, page: number, parts: [part], notes },
+    file.platform,
+  )
+  const { picture, warnings } = await drawCited(
+    paper,
+    cited,
+    file.platform,
+    options,
+    options.signal,
+  )
+  const citation = withNotes(cited, await notesOfDrawing(paper, number, [part], warnings))
+  return {
+    found: 'yes',
+    reason: `This is the part of page ${number} that you chose.`,
+    picture,
+    overviewTokens: pageTokens(grid, options),
+    citations: [citation],
+    pagesWithoutWords: [],
+    pagesNotRead: [],
   }
 }
