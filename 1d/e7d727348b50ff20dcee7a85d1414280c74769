@@ -1,0 +1,89 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_018c01a65e7a0a 17-20,32-33
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_77dc1d54980ac3 214-225,434
+docs/cite.md
+  s_d4ca00bc3d30aa::t_2f47d4389f6552 12,15,56-57,62,65-84,88-89,97,99,127-128
+npm/AGENTS.md
+  s_d4ca00bc3d30aa::t_0e2f11651695d7 5,41,45
+scripts/package-guides.ts
+  s_d4ca00bc3d30aa::t_430e7ba213bf09 42-44
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_d0826f7c751f68 1-449
+src/cite/check.ts
+  s_d4ca00bc3d30aa::t_85809cfce4bda1 12-14,64-70,133-136,159-160
+src/cite/choose.ts
+  s_d4ca00bc3d30aa::t_4016a0c8b9cd77 3,8,15
+src/cite/cite.ts
+  s_d4ca00bc3d30aa::t_a8365a44d4994b 9-10,48,50-51,96,101-104,110-111,121,123,125,161,182,190-193
+src/cite/command.ts
+  s_d4ca00bc3d30aa::t_f6f81876b5a369 31-32,75,86,118,187,198,215-217,222,236-237
+src/cite/compare.ts
+  s_d4ca00bc3d30aa::t_ce85d279729e95 51-52,84,111
+src/cite/context.ts
+  s_d4ca00bc3d30aa::t_e4b63470b36ccd 10,86-87,131-135,138,154-155,204-206
+src/cite/crossings.ts
+  s_d4ca00bc3d30aa::t_9e73e751a2cae5 1-150
+src/cite/drawn.ts
+  s_d4ca00bc3d30aa::t_ae5473aa24e96f 17-18,27-34,50-56,102,113-125
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_047b031cb454b6 44,125,128,150
+src/cite/fits.ts
+  s_d4ca00bc3d30aa::t_432ed056a6ca1b 1-103
+src/cite/grid.ts
+  s_d4ca00bc3d30aa::t_57f7b67348a04e 25
+src/cite/ink.ts
+  s_d4ca00bc3d30aa::t_b7bd033915a9c1 1-48
+src/cite/match.ts
+  s_d4ca00bc3d30aa::t_2d74330ddf79ff 465-466
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_bfd6e76fe5e650 1-242
+src/cite/name-ties.ts
+  s_d4ca00bc3d30aa::t_71623e1b0965e1 1-104
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_eaaa8d207a4096 1-152
+src/cite/names-notes.ts
+  s_d4ca00bc3d30aa::t_fa356b70d1e588 1-74
+src/cite/names.ts
+  s_d4ca00bc3d30aa::t_cfef298026129b 1-233
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_64bcab66a1a97b 94,99-100,107-110,122,125-128,148-149,164,185-186,203-204,255-256,293
+src/cite/page.ts
+  s_d4ca00bc3d30aa::t_b49823095c4f31 69-70,78-79,105-106
+src/cite/support.ts
+  s_d4ca00bc3d30aa::t_ff2ca4e4fd0d30 14
+src/cite/table.ts
+  s_d4ca00bc3d30aa::t_4c9bd0d9f208a8 233
+src/cite/types.ts
+  s_d4ca00bc3d30aa::t_724791a959c32e 113-115,160-166
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_f97caa767f6dfe 39-44,89
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_c8d330845b1c1b 69,77,83
+src/inspect/operations.ts
+  s_d4ca00bc3d30aa::t_b0bf060c082ff3 70-71
+tests/cite-by-name.test.ts
+  s_d4ca00bc3d30aa::t_ff563c0ff1baa0 1-292
+tests/cite-command.test.ts
+  s_d4ca00bc3d30aa::t_ba14e00ce0536a 67-90
+tests/cite-names.test.ts
+  s_d4ca00bc3d30aa::t_735115207f9c29 3
+tests/helpers/cite.ts
+  s_d4ca00bc3d30aa::t_6f56edbfd32497 22-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1de7d727348b50ff20dcee7a85d1414280c74769",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
