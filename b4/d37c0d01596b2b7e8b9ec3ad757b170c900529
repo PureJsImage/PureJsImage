@@ -1,0 +1,67 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_f2dfab47278a8b 9-10
+benchmark/isolates/README.md
+  s_d4ca00bc3d30aa::t_fff3bcfc386d0b 1-48
+benchmark/isolates/inputs.mts
+  s_d4ca00bc3d30aa::t_8c9b5fc8009b98 1-54
+benchmark/isolates/memory.mts
+  s_d4ca00bc3d30aa::t_e1fe4bc28ba9af 1-93
+benchmark/isolates/run.mts
+  s_d4ca00bc3d30aa::t_de0305c570d1d3 1-139
+benchmark/isolates/tsconfig.json
+  s_d4ca00bc3d30aa::t_106b7fd1b7b95f 1-10
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_e6ff43a0a57219 358-359
+docs/integration-roadmap.md
+  s_d4ca00bc3d30aa::t_723b39a5d8b9f6 55-57,59-66
+docs/isolates.md
+  s_d4ca00bc3d30aa::t_efd38e68734864 1-165
+examples/cloudflare-dynamic-worker/.gitignore
+  s_d4ca00bc3d30aa::t_83975a85f3ce4b 1
+examples/cloudflare-dynamic-worker/README.md
+  s_d4ca00bc3d30aa::t_06fbbbd24025f8 1-49
+examples/cloudflare-dynamic-worker/check.ts
+  s_d4ca00bc3d30aa::t_7542e11414eb8c 1-118
+examples/cloudflare-dynamic-worker/demo.ts
+  s_d4ca00bc3d30aa::t_32321351113dfd 1-51
+examples/cloudflare-dynamic-worker/imports.d.ts
+  s_d4ca00bc3d30aa::t_bef4573fda689f 1-7
+examples/cloudflare-dynamic-worker/jobs/cite.ts
+  s_d4ca00bc3d30aa::t_8edc15d80ee033 1-14
+examples/cloudflare-dynamic-worker/jobs/page.ts
+  s_d4ca00bc3d30aa::t_585165da395a7d 1-16
+examples/cloudflare-dynamic-worker/jobs/plane.ts
+  s_d4ca00bc3d30aa::t_832b735d2efd65 1-15
+examples/cloudflare-dynamic-worker/jobs/thumbnail.ts
+  s_d4ca00bc3d30aa::t_e8fa60210cc43f 1-12
+examples/cloudflare-dynamic-worker/local.ts
+  s_d4ca00bc3d30aa::t_d87b0148f9f429 1-56
+examples/cloudflare-dynamic-worker/module.ts
+  s_d4ca00bc3d30aa::t_ae3c8845f71032 1-48
+examples/cloudflare-dynamic-worker/package.json
+  s_d4ca00bc3d30aa::t_50bfc4ee8ecf2e 1-19
+examples/cloudflare-dynamic-worker/sample.ts
+  s_d4ca00bc3d30aa::t_e660bea4d8a853 1-40
+examples/cloudflare-dynamic-worker/sizes.ts
+  s_d4ca00bc3d30aa::t_b5818c402a79c7 1-17
+examples/cloudflare-dynamic-worker/tsconfig.json
+  s_d4ca00bc3d30aa::t_b4e94d6a83cbe9 1-13
+examples/cloudflare-dynamic-worker/worker.ts
+  s_d4ca00bc3d30aa::t_7f6845db667d13 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4d37c0d01596b2b7e8b9ec3ad757b170c900529",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
