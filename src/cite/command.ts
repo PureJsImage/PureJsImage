@@ -30,6 +30,7 @@ const shared = {
   overwrite: { type: 'boolean' },
 } as const
 const choosing = {
+  example: { type: 'boolean' },
   find: string,
   row: { type: 'string', multiple: true },
   heading: { type: 'string', multiple: true },
@@ -263,6 +264,18 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
     ...(column === undefined ? {} : { column }),
   }
   const answer = await citeWith(host.viewed(await host.open(first, signal)), options)
+  if (answer.places) {
+    const { ratioOutput } = await import('./ratio-output.ts')
+    const prefix = values.output?.replace(/\.[^.]+$/u, '') ?? stem
+    return ratioOutput(
+      host,
+      answer,
+      values.example ? undefined : `${prefix}-`,
+      signal,
+      values.example,
+    )
+  }
+  if (values.example) throw invalidInput('Use --example only for a peak ratio with above or below.')
   const { found, reason, picture, overviewTokens, citations, pagesWithoutWords, pagesNotRead } =
     answer
   const result = {

@@ -126,6 +126,11 @@ const isLine = (value: unknown): value is SavedLine =>
       isInside(value.saved.citation) &&
       value.saved.citation.startsWith('citations/') &&
       typeof value.saved.citationSha256 === 'string' &&
+      (value.saved.spectra === undefined
+        ? value.saved.spectraSha256 === undefined
+        : isInside(value.saved.spectra) &&
+          value.saved.spectra.startsWith('pictures/') &&
+          typeof value.saved.spectraSha256 === 'string') &&
       (value.saved.picture === undefined
         ? value.saved.pictureSha256 === undefined
         : isInside(value.saved.picture) &&

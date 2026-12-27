@@ -99,7 +99,7 @@ async function saveFile(
   const counts = new Map<string, number>()
   const saved: SavedLine[] = []
   for (const line of lines) {
-    const { citations, picture, ...rest } = line
+    const { citations, picture, spectraCsv: _csv, ...rest } = line
     saved.push({ ...rest, ...(await saveEvidence(folder, line, counts)) })
   }
   await folder.finish({
@@ -113,7 +113,7 @@ async function saveFile(
 
 async function saveEvidence(
   folder: Folder,
-  { file, name = 'file', citations, picture, item }: Answer,
+  { file, name = 'file', citations, picture, item, spectraCsv }: Answer,
   counts: Map<string, number>,
 ): Promise<Pick<SavedLine, 'saved'>> {
   if (!citations.length) return {}
@@ -123,7 +123,13 @@ async function saveEvidence(
   const citation = `citations/${place}.json`
   const json = `${JSON.stringify(citations.length === 1 ? citations[0] : citations, null, 2)}\n`
   await folder.save(citation, json)
-  const saved = { citation, citationSha256: hashOf(json) }
+  const spectra = `pictures/${file}/${name}.csv`
+  if (spectraCsv) await folder.save(spectra, spectraCsv)
+  const saved = {
+    citation,
+    citationSha256: hashOf(json),
+    ...(spectraCsv ? { spectra, spectraSha256: hashOf(spectraCsv) } : {}),
+  }
   if (!picture) return { saved }
   const path = `pictures/${place}.${picture.mimeType === 'image/png' ? 'png' : 'jpg'}`
   await folder.save(path, picture.bytes)
@@ -353,6 +359,17 @@ async function reopened(
           add(place, {
             same: 'no',
             reason: `The picture ${quoted(saved.picture)} is missing or changed. Run the job again in a new folder.`,
+          })
+          continue
+        }
+        if (
+          saved.spectra &&
+          saved.spectraSha256 !==
+            (await hashFile(folder.at(saved.spectra), options.signal).catch(() => undefined))
+        ) {
+          add(place, {
+            same: 'no',
+            reason: 'The spectra are missing or changed. Run the job again in a new folder.',
           })
           continue
         }

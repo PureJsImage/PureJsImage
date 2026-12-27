@@ -66,7 +66,7 @@ async function datasetOf(
 }
 
 /** The readers of measurements ask for the exact name of each file beside the first one. */
-const byName = (files: ScientificCompanionResolver): ScientificCompanionResolver => ({
+export const byName = (files: ScientificCompanionResolver): ScientificCompanionResolver => ({
   async resolve(request, options) {
     const name = request.kind === 'role' ? request.relativeName : request.name
     return name ? files.resolve({ kind: 'relative-name', name }, options) : undefined
@@ -74,7 +74,10 @@ const byName = (files: ScientificCompanionResolver): ScientificCompanionResolver
 })
 
 /** The first and the last channel of a window, so that any other edge is a change. */
-function exact({ from, to }: MeasurementWindow, centers: readonly number[]): MeasurementWindow {
+export function exact(
+  { from, to }: MeasurementWindow,
+  centers: readonly number[],
+): MeasurementWindow {
   const inside = centers.filter((center) => center >= from && center <= to)
   return inside.length ? { from: Math.min(...inside), to: Math.max(...inside) } : { from, to }
 }
