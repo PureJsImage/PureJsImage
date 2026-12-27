@@ -387,6 +387,10 @@ async function linesOf(
 ): Promise<Tried> {
   const { file, known, options } = opened
   const whole = { ...asked, ...options }
+  if (each === 'place' && question.recipe?.by === 'request') {
+    const { placeLines } = await import('./places.ts')
+    return fitting(...placeLines(await askFile(file, question, whole, known), unit))
+  }
   if (each === 'value') return valuesOf(opened, { options: asked, question }, { unit, min, max })
   if (each === undefined) {
     const answer = await askFile(file, question, whole, known)

@@ -1,3 +1,4 @@
+import { longer } from './requests.ts'
 export type Family = 'reports' | 'data' | 'pictures'
 export interface Task {
   readonly family: Family
@@ -16,7 +17,17 @@ export interface Task {
   /** One entry of `values` with invented numbers. */
   readonly example: Readonly<Record<string, unknown>>
   /** How the place and the picture are given. */
-  readonly evidence: 'page' | 'photo-on-page' | 'photo' | 'part-of-photo' | 'samples' | 'region'
+  readonly evidence:
+    | 'page'
+    | 'photo-on-page'
+    | 'photo'
+    | 'part-of-photo'
+    | 'samples'
+    | 'region'
+    | 'file'
+    | 'reading'
+    | 'edition'
+    | 'csv'
   /** What the gray picture of measured data shows. */
   readonly shows?: string
 }
@@ -39,7 +50,7 @@ const photoOnPage = (item: string, value: string, file: string) => ({
   picture: 'evidence/1.png',
 })
 
-export const tasks = {
+const original = {
   fans: {
     family: 'reports',
     easy: true,
@@ -392,15 +403,36 @@ export const tasks = {
   },
 } as const satisfies Record<string, Task>
 
+export const tasks = { ...original, ...longer }
 export type TaskId = keyof typeof tasks
 export function isTask(id: string): id is TaskId {
   return Object.hasOwn(tasks, id)
 }
-export const ids = Object.keys(tasks).filter(isTask)
+// The 24 tasks in the first trial have a separate list of hashes.
+export const ids = Object.keys(original).filter(isTask)
+export const longerIds = Object.keys(longer).filter(isTask)
+export const allIds = [...ids, ...longerIds]
 
 const picture =
   '`picture` is a small PNG, JPEG or WebP file in this folder. It shows exactly the part inside `box`, without frames or marks, and large enough to read.'
 const places: Record<Task['evidence'], readonly string[]> = {
+  file: [
+    'Give the relative path in `file`. For PDFs give the page in `page`, counting from 1. No picture is needed.',
+  ],
+  reading: [
+    'Give the relative path in `file` and count `page` from 1. Only the reading (power or stock) needs a box and picture.',
+    'Use `box` = [left, top, right, bottom] as fractions of the page from the top left. Include the whole number. You can include its row. Keep other rows out.',
+    picture,
+  ],
+  edition: [
+    'Give the relative path in `file`. Count `page` from 1 in each PDF, ignoring printed page numbers.',
+    'For each photo only, give a picture and a `box` framing it closely. Use [left, top, right, bottom] as fractions of the page from the top left.',
+    picture,
+  ],
+  csv: [
+    'Give the path of the WDF in `file`. Only spectra need `at` = [x, y] and `table`, the path of a CSV with header `shift,counts` and all channels as stored.',
+    'Leave `gaps` empty. Include unusable places only in the count.',
+  ],
   page: [
     '`file` is the path of the file in this folder. `page` counts from 1.',
     '`box` is `[left, top, right, bottom]` as fractions of the page from 0 to 1, from the top left corner of the page as a viewer shows it. It goes around the value. It may take in its row, but not the rows above and below.',
@@ -438,9 +470,24 @@ export function prompt(id: TaskId) {
       ]
     : []
   const example = {
-    answer: [task.example.item],
+    answer: [task.evidence === 'csv' ? 'places.csv' : task.example.item],
     values: [task.example],
-    gaps: [{ item: task.example.item, name: Object.keys(task.names).at(-1), reason: 'not-stated' }],
+    gaps:
+      id === 'standby'
+        ? [{ item: '7193.pdf', name: 'power', reason: 'not-stated' }]
+        : id === 'scans'
+          ? [{ item: '7', name: 'pressure', reason: 'unclear' }]
+          : id === 'mixed-folder'
+            ? [{ item: '7161.tif', name: 'rated', reason: 'not-stated' }]
+            : longerIds.includes(id)
+              ? []
+              : [
+                  {
+                    item: task.example.item,
+                    name: Object.keys(task.names).at(-1),
+                    reason: 'not-stated',
+                  },
+                ],
   }
   const names = Object.entries(task.names).map(([name, text]) => {
     const unit = task.units?.[name]

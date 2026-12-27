@@ -22,8 +22,15 @@ const pages = new Map<string, Drawn | undefined>()
 /** Draws one page with Poppler, or decodes a photo. `scale` is dots for each point or pixel. undefined when there is no such page. */
 export async function draw(file: string, page: number | undefined, scale: number) {
   const key = `${file}\n${page}\n${scale}\n${statSync(file).mtimeMs}`
-  if (pages.has(key)) return pages.get(key)
-  if (pages.size > 60) pages.clear()
+  // Keep the pages that are read for every number when a new page arrives.
+  if (pages.has(key)) {
+    const hit = pages.get(key)
+    pages.delete(key)
+    pages.set(key, hit)
+    return hit
+  }
+  const oldest = pages.keys().next()
+  if (pages.size >= 60 && !oldest.done) pages.delete(oldest.value)
   const picture = page === undefined ? await photo(file, scale) : pdfPage(file, page, 72 * scale)
   const drawn = picture && { ...picture, soft: soften(picture) }
   pages.set(key, drawn)

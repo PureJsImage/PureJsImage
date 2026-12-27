@@ -180,6 +180,37 @@ median tokens:
 - The check of the pictures refused one right answer of the common tools, because a line of the table lay right beside the box. It is
   corrected, all 144 answers were scored again, and only this one changed. `limits.ts` now tries such cuts.
 
+[Eight more tasks](../../benchmark/evidence/README.md#the-tasks) cover whole folders, long lists, catalog editions, corrected readings,
+scanned pages and a Raman map with 30,000 places. The scorer counts items found, false answers and wrong places separately.
+The first trial above covers only the original 24 tasks.
+
+First run of the eight, 27 December 2026, GPT-6.1 Terra, one attempt in each group, with the branch as it was that day. Right answers, time and tokens:
+
+| Task | Common tools | With this branch |
+| --- | --- | --- |
+| `standby` | right, 117 s, 364,000 | right, 134 s, 600,000 |
+| `four-labs` | right, 35 s, 98,000 | right, 101 s, 256,000 |
+| `long-list` | right, 83 s, 341,000 | right, 69 s, 226,000 |
+| `new-edition` | right, 67 s, 190,000 | 32 of 33, 94 s, 279,000 |
+| `corrected` | right, 57 s, 152,000 | right, 134 s, 344,000 |
+| `big-map` | right, 46 s, 109,000 | right, 33 s, 99,000 |
+| `mixed-folder` | right, 41 s, 114,000 | 33 of 34, 59 s, 200,000 |
+| `scans` | right, 53 s, 139,000 | right, 165 s, 840,000 |
+| All | **8 of 8**, 499 s, 1,506,000 | **6 of 8**, 789 s, 2,843,000 |
+
+One attempt says little about chance, and the transcripts say a lot about the reasons:
+
+- The common tools were Poppler, Tesseract, NumPy and Pillow, all installed. On such a machine this agent does not need us for these tasks.
+- An agent reads the whole folder first. `text` took one page of one PDF per start, so 60 reports were 60 starts and 30 scanned pages were 30 more.
+- `compare` named a product by its price, which had changed. The agent matched the products by hand and forgot one photo.
+- `text` showed `6.16 5.44` and did not say that a line runs through `6.16`. `cite` knows that.
+- The header of each page became a heading of the table in the parts list, so every page got columns of its own. The headings stand only on
+  the first page of a section, and the next pages did not get them.
+- In `mixed-folder` both groups used Tesseract. One caption under a micrograph was not read, and only the agent with common tools looked at all micrographs in one sheet.
+- In `big-map` the agent did not use our ratio command. It read the source of our WDF reader to learn the format, and calculated in
+  Python. The command would have found 728 places instead of 726, because it checks only the channels in the four windows. The task rejects a place when any
+  channel of its spectrum is saturated or missing. It also could not list the highest ratios first.
+
 Done when: the scorer finds one planted mistake in each task, and the first run is recorded.
 
 ### 2.2 Citations with numbers
@@ -343,7 +374,7 @@ A job is JSON. It has a name for each value that a person wants, and the questio
 | --- | --- |
 | `row`, `heading`, `find`, `near`, `page`, `region`, `point`, `measure`, `object`, `column`, and the choice of a picture | The question, with the words of `cite` |
 | `ask` | Several questions in place of one, for reports of several laboratories. The first one with a `yes` counts |
-| `each` | The heading over the names of the rows, such as `"Fan"`: one line for each row below `heading`. `"row"`: the same for a table whose names have no heading. `"object"`: one line for each object in the table of the program in `measure`. A question in `ask` can have its own |
+| `each` | The heading over the names of the rows, such as `"Fan"`: one line for each row below `heading`. `"row"`: the same for a table whose names have no heading. `"object"`: one line for each object in the table of the program in `measure`. `"place"` gives a line for each match or invalid place of a peak ratio. A question in `ask` can have its own |
 | `unit` | The unit of the value in the table. SI prefixes are converted exactly. `"1"` is a number without a unit |
 | `min`, `max` | A number in this unit, or the name of another value. They need `unit` |
 
@@ -404,14 +435,20 @@ The goal was at most 1 wrong of 100. The five tasks reach it, and real filings d
 - The limit for memory is met by a small margin. Files that need more than others start from what earlier files left behind, because
   the runtime does not give all memory back. Running the files in a second process would end that. It would also help with a file that ends
   the whole process. None of the 1,000 did, but every new start would stop at the same file.
-- **Request 2** at the top works for places that are known. The job gives the ratio of two peaks with its limit, and the ratio can be
-  calculated again. No step of a program lists the places where the ratio is above a number, and the table has no spectra.
+- **Request 2** works with [one command](../measurement-raman.md#find-places-above-a-limit). Add `above` or `below` to a
+  peak ratio in `run --request`, `cite` or a job with `"each":"place"`. The first 16 matches and 16 invalid places
+  have citations. Use `offset` and `take` for more. The spectra and the plots cover the matches on that page, and `places.csv` has
+  every match and every invalid place.
+  The two Raman tasks gave all three wood matches, all seven stage matches and all three gaps. NumPy agreed on
+  the calculations at all 27,020 places in those maps and the full wood file, reading WDF bytes directly.
+  On the 150 by 150 map, a cold Node.js process took 55 ms to read the file once in 1 MiB pieces, 612 ms to
+  hash it and calculate the ratios in tiles, or 929 ms with the CSV and nine plots. Peak RSS was 153, 142 and
+  180 MiB respectively. These are medians of five runs each, without saving the files.
 - **Request 3** works with `purejsimage compare OLD NEW`. It has no report page and no `--check`, as the folder of a job has.
 - A limit in a sentence gives `look`, and a note says when the value is outside. A limit in a footnote gives `no`. 13 values over a
   limit in the nine tasks have such limits, so `within` is empty for them.
 - Rows of a table that goes on without its headings are counted, and not read.
-- Most answers about real filings are `no`. Their tables use names that a job does not know. A helper that proposes names from some of
-  the files would save the most work.
+- Most answers about real filings are `no`. With [`tables --names`](../evidence.md#find-the-names-first), a job for 200 filings went from 4 to 7 `yes`. All three new values matched the page.
 
 ### 2.6 Words of scanned pages
 

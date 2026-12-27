@@ -21,6 +21,7 @@ export interface Ask
    * - `"value"`: every value whose row has the names of `row` and whose column has those of
    *   `heading`, such as one test at three loads for four units. Without `heading`, these are all
    *   numbers of the row, except the ones under the headings of `min` and `max`.
+   * - `"place"`: matching and invalid places of a peak ratio with above or below.
    * - `"object"`: every object in the table of the program in `measure`.
    */
   readonly each?: string
@@ -92,6 +93,8 @@ export interface Line {
 }
 
 export interface Answer extends Line {
+  /** All the spectra of one question, on the first matching line. */
+  readonly spectraCsv?: string
   /** The place of the value. The others are the places of its unit and limits. An unclear value has all places. */
   readonly citations: readonly Citation[]
   readonly picture?: CitedPicture

@@ -1,3 +1,9 @@
+import type { PlaceQuestion } from '../analysis/measurements/places.ts'
+import type { RatioPlaces } from './ratio.ts'
+
+export type { PlaceQuestion, RatioPlace } from '../analysis/measurements/places.ts'
+export type { RatioPlaces } from './ratio.ts'
+
 import type { Question } from '../analysis/measurements/question.ts'
 import type { MeasurementRequest } from '../analysis/measurements/request.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
@@ -128,6 +134,8 @@ export interface Citation {
   readonly range?: readonly [black: number, white: number]
   /** What a reader must know, such as a replaced font or text from recognition. */
   readonly notes: readonly string[]
+  /** The calculation or reason for a missing ratio. Check it with openCitation. */
+  readonly spectrum?: Readonly<Record<string, unknown>>
   readonly madeBy: string
 }
 
@@ -184,11 +192,16 @@ export interface CiteOptions extends PictureOptions, PictureChoice {
    *
    * - `mean`, `minimum` or `maximum`: of the samples of `region`, or of the whole picture.
    * - A request for `run --request`: the mean of a peak ratio or NDVI over its `roi`, or its value
-   *   at `point`.
+   *   at `point`. Add `above` or `below` to a peak ratio for a list with spectra.
    * - A program, or a chain of `openImage` without a second file: a number from its table. Choose it
    *   with `object` and `column`. Without them, the number of rows is cited.
    */
-  readonly measure?: CitedStatistic['kind'] | Question | Program | { toJSON(): Program }
+  readonly measure?:
+    | CitedStatistic['kind']
+    | Question
+    | PlaceQuestion
+    | Program
+    | { toJSON(): Program }
   /** The `label` of an object in the table of `measure`. */
   readonly object?: number
   /** A column of the table of `measure`, such as `area`. */
@@ -196,6 +209,8 @@ export interface CiteOptions extends PictureOptions, PictureChoice {
 }
 
 export interface CiteAnswer {
+  /** A search by ratio cites the matching rows first, then the invalid ones. */
+  readonly places?: RatioPlaces
   /** `yes` for one clear place, `unclear` when several fit or something is in doubt, `no` for none. */
   readonly found: 'yes' | 'unclear' | 'no'
   /** What was found, or why it is unclear or missing. */
@@ -204,7 +219,7 @@ export interface CiteAnswer {
   readonly picture?: CitedPicture
   /** What the whole page or picture would cost, for comparison. */
   readonly overviewTokens: number
-  /** The best places, the best one first. At most 8. */
+  /** At most 8 for a search by words or names. For ratios see places. */
   readonly citations: readonly Citation[]
   /** Pages that have no stored words. The value can be in their picture. */
   readonly pagesWithoutWords: readonly number[]

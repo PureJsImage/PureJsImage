@@ -115,6 +115,7 @@ function limitsOf({ min, max, within }: SavedLine) {
 export function reportLine(line: SavedLine) {
   const { file, name, item, state, text, fileUnit, page, row, heading, notes, saved } = line
   const where = [
+    ...(saved?.spectra ? [`<a href="${address(saved.spectra)}">Spectra (CSV)</a>`] : []),
     ...(page === undefined ? [] : [`page ${page}`]),
     ...(row === undefined ? [] : [`row \u201c${html(row)}\u201d`]),
     ...(heading === undefined ? [] : [`heading \u201c${html(heading)}\u201d`]),
