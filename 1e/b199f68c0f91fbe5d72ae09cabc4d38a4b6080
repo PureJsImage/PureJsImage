@@ -1,0 +1,107 @@
+capabilities/manifest.json
+  s_999e13bc0df47b::t_5afc855f382f80 57,74,290,304,361,391,412,551,690,730,811,833,873,891,905,924,942,998,1065,1163,1243,1305,1427,1611,1625,1639,2217,2231,2245,2259,2343,2357,2371
+src/geo/readers/bag.ts
+  s_999e13bc0df47b::t_35844f2db26c6a 23
+src/geo/readers/geotiff.ts
+  s_999e13bc0df47b::t_cd0eadeb50e061 138
+src/geo/readers/netcdf.ts
+  s_999e13bc0df47b::t_8cf5abde650c49 94
+src/geo/readers/netcdf4.ts
+  s_999e13bc0df47b::t_452a014869b9e5 35
+src/inspect/open-with.ts
+  s_999e13bc0df47b::t_93b1997d1365bf 42
+src/scientific/browser-reader-catalog.generated.ts
+  s_999e13bc0df47b::t_dabb177e929d68 65,83,306,326,387,409,430,563,704,748,826,848,889,911,931,952,973,1033,1108,1226,1324,1400,1547,1763,1781,1799,2482,2500,2518,2536,2648,2668,2689
+src/scientific/browser-reader-index.generated.ts
+  s_999e13bc0df47b::t_19312432c8482c 11-12,23-24,27-29,35,42,44,48-49,51-55,58,62,68,73,77,85,96-98,134-137,143-145
+src/scientific/browser-reader-signatures.generated.ts
+  s_999e13bc0df47b::t_436de3c7a51dee 19,31
+src/scientific/readers/arina.ts
+  s_999e13bc0df47b::t_c43c3ab3282473 18
+src/scientific/readers/bdv.ts
+  s_999e13bc0df47b::t_2053b7cf96b243 15
+src/scientific/readers/datx.ts
+  s_999e13bc0df47b::t_3b91e059d5158b 16
+src/scientific/readers/delmic.ts
+  s_999e13bc0df47b::t_0736f1e2b96659 23
+src/scientific/readers/eiger.ts
+  s_999e13bc0df47b::t_e40275bb3ddfe5 23
+src/scientific/readers/frt.ts
+  s_999e13bc0df47b::t_b1e715b10f3194 5
+src/scientific/readers/grib1.ts
+  s_999e13bc0df47b::t_85c46d36706d50 11
+src/scientific/readers/h5oina.ts
+  s_999e13bc0df47b::t_b279e007a4bc2f 12
+src/scientific/readers/hdf5.ts
+  s_999e13bc0df47b::t_6a377eeeab1a24 28
+src/scientific/readers/hspy.ts
+  s_999e13bc0df47b::t_822bda2db00eed 21
+src/scientific/readers/igor-binary-wave.ts
+  s_999e13bc0df47b::t_aa851dd5535bc7 418
+src/scientific/readers/ims.ts
+  s_999e13bc0df47b::t_a7e9799e27c25a 93
+src/scientific/readers/jpeg.ts
+  s_999e13bc0df47b::t_718730cf0930be 7
+src/scientific/readers/jpk.ts
+  s_999e13bc0df47b::t_b3ee8d6c7f8de3 13
+src/scientific/readers/mat.ts
+  s_999e13bc0df47b::t_c67e69d2dfbba1 12
+src/scientific/readers/mdt.ts
+  s_999e13bc0df47b::t_5e5819325ce296 5
+src/scientific/readers/mi.ts
+  s_999e13bc0df47b::t_bb8c8f45cbf4a3 5
+src/scientific/readers/minc2.ts
+  s_999e13bc0df47b::t_321617591fce4b 12
+src/scientific/readers/nanonis-3ds.ts
+  s_999e13bc0df47b::t_85b2f6757a7ace 21
+src/scientific/readers/nanonis-sxm.ts
+  s_999e13bc0df47b::t_e3af8d281f0423 322
+src/scientific/readers/nanoscope.ts
+  s_999e13bc0df47b::t_268a1ad5cc89d9 12
+src/scientific/readers/netcdf4.ts
+  s_999e13bc0df47b::t_db16875d83d982 13
+src/scientific/readers/nexus.ts
+  s_999e13bc0df47b::t_295914592530b5 7
+src/scientific/readers/nid.ts
+  s_999e13bc0df47b::t_dccf82696daf5a 12
+src/scientific/readers/odim-h5.ts
+  s_999e13bc0df47b::t_ff5c60909721b7 13
+src/scientific/readers/ome-tiff.ts
+  s_999e13bc0df47b::t_2a4c97134cdcdc 34
+src/scientific/readers/ome-zarr.ts
+  s_999e13bc0df47b::t_3af1227233f91f 101
+src/scientific/readers/opd.ts
+  s_999e13bc0df47b::t_371a2bf665244f 5
+src/scientific/readers/tiff.ts
+  s_999e13bc0df47b::t_7a2ec21ddd4f48 176
+src/scientific/readers/tofwerk.ts
+  s_999e13bc0df47b::t_2855d33ff6a41b 19
+src/scientific/readers/velox-emd.ts
+  s_999e13bc0df47b::t_77afbd26d1790f 391
+src/scientific/readers/webp.ts
+  s_999e13bc0df47b::t_039067997e4cd6 7
+src/scientific/readers/zarr.ts
+  s_999e13bc0df47b::t_60fc6a143815e8 31
+tests/inspect-routing.test.ts
+  s_999e13bc0df47b::t_f794f137eedfae 162,271
+tests/inspect.test.ts
+  s_999e13bc0df47b::t_b16d87b93cc3d4 282
+tests/tiff.test.ts
+  s_999e13bc0df47b::t_0fa9938e1b903a 4733
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1eb199f68c0f91fbe5d72ae09cabc4d38a4b6080",
+  "prompts": {},
+  "sessions": {
+    "s_999e13bc0df47b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b617-7547-7b22-ae36-fdcb34e3104a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
