@@ -1,11 +1,13 @@
-import { align, hunksOf, movedParts, numbered } from './align.ts'
+import { hunksOf, movedParts } from './align.ts'
 import { otherCaption } from './captions.ts'
+import { cellNames, movedCells } from './cellmoves.ts'
 import { joinLines, merged, parted, settle, slid, trimmed } from './hunks.ts'
 import { sameText } from './letters.ts'
 import {
   around,
   type Line,
   type PageLines,
+  phrases,
   sameSpot,
   type Token,
   textOf,
@@ -14,7 +16,8 @@ import {
 import { inOrder, mirrored } from './mirror.ts'
 import { nearOf } from './near.ts'
 import type { Box } from './places.ts'
-import { running, runningChanges } from './running.ts'
+import { rowChanges, running, runningChanges } from './running.ts'
+import { alignPages } from './titles.ts'
 import type { TextPlace, WordChange } from './types.ts'
 
 function placeOf(tokens: readonly Token[]): TextPlace | undefined {
@@ -171,7 +174,8 @@ function withoutMoves(
     if (((change.old ? back : origin).get(place.page)?.still ?? 1) > 0.9) return true
     const [here, there, top] = change.kind === 'gone' ? [from, to, fromTop] : [to, from, toTop]
     if (place.box[1] > (top.get(place.page) ?? 0) + 2) return true
-    return !((here.get(place.text)?.length ?? 0) > 1 && there.has(place.text))
+    const lines = here.get(place.text) ?? []
+    return !(lines.length > 1 && phrases(lines.slice(0, 1)).length > 1 && there.has(place.text))
   })
   return { changes: kept, moved: dropped.size / 2 }
 }
@@ -310,6 +314,35 @@ function pagesOf(votes: readonly Vote[]): Origin {
   return pages
 }
 
+/** Fewer words in common say that the text of a page runs over to the next one. */
+const leastWhole = 0.8
+
+/** The old page of each new one that has the same text, so that the same titles belong to it. */
+function wholePages(
+  pages: Origin,
+  votes: readonly Vote[],
+  a: readonly Token[],
+  b: readonly Token[],
+  /** The pages of the new file, when both files have the same number of them. */
+  even: readonly PageLines[],
+) {
+  const count = (tokens: readonly Token[]) => {
+    const counts = new Map<number, number>()
+    for (const { page } of tokens) counts.set(page, (counts.get(page) ?? 0) + 1)
+    return counts
+  }
+  const [olds, news] = [count(a), count(b)]
+  const whole = new Map<number, number>()
+  for (const { old, new: page, words, still } of votes) {
+    if (pages.get(page)?.page !== old) continue
+    const all = Math.max(olds.get(old) ?? 0, news.get(page) ?? 0)
+    if (still >= all / 2 || words >= leastWhole * all) whole.set(page, old)
+  }
+  // Pages with nothing but running lines belong together by their number.
+  for (const { page } of even) if (!olds.has(page) && !news.has(page)) whole.set(page, page)
+  return whole
+}
+
 type Both<T> = { readonly old: T; readonly new: T }
 
 /** The words of two files, joined by their text. */
@@ -360,11 +393,7 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
   const linesOf = (pages: readonly PageLines[]) =>
     new Map(pages.map(({ page, lines }) => [page, lines]))
   const [oldPages, newPages] = [linesOf(old), linesOf(next)]
-  const ids = numbered(
-    a.map((token) => token.text),
-    b.map((token) => token.text),
-  )
-  const joins = align(...ids)
+  const joins = alignPages(a, b)
   const { toNew, toOld } = joins
   settle(toNew, toOld, a, b)
   // Two products can have most words in common, such as "Print, 40 x 30 cm".
@@ -402,17 +431,33 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
     lost[side === 'old' ? 'new' : 'old'].some((word) =>
       covers(word, pageOf[side](token), token.box),
     )
-  const heads = runningChanges(before.heads, after.heads)
-  const back = originOf(votes, 'old')
   const partners = new Map<Token, Token>()
-  for (const [j, i] of toOld.entries()) {
+  for (const [i, j] of [...[...toNew.entries()].filter(([, j]) => j >= 0), ...still.old]) {
     const [from, to] = [a[i], b[j]]
     if (from && to) partners.set(from, to).set(to, from)
   }
+  const back = originOf(votes, 'old')
+  const pages = pagesOf(votes)
+  const headGroups = [
+    ...runningChanges(before.heads, after.heads).map((change) => [change]),
+    ...rowChanges(
+      { ...before, pages: oldPages },
+      { ...after, pages: newPages },
+      wholePages(pages, votes, a, b, old.length === next.length ? next : []),
+    ),
+  ]
+  const heads = headGroups.flat()
+  const moved = movedCells(a, b, partners, pages, oldPages, newPages)
+  const inCells = new Set(moved.flatMap((cell) => [...cell.old, ...cell.new]))
+  const cells = moved.flatMap((cell): WordChange[] => {
+    const [from, to] = [placeOf(cell.old), placeOf(cell.new)]
+    const names = cellNames(cell, oldPages, newPages)
+    return from && to ? [{ kind: 'cell', old: from, new: to, ...names }] : []
+  })
   return {
     tokens: { old: a, new: b },
     partners,
-    pages: pagesOf(votes),
+    pages,
     free: { old: parts.flatMap((part) => part.old), new: parts.flatMap((part) => part.new) },
     heads,
     changes(standing) {
@@ -424,13 +469,17 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         if (pages.old) unread.old.add(pages.old)
         if (pages.new) unread.new.add(pages.new)
       }
-      const told = new Set<Token>()
+      const told = new Set<Token>(inCells)
       const compared = (sides: Sides) => {
         const found = changesOf(sides, oldPages, newPages)
         if (found.length) for (const token of [...sides.old, ...sides.new]) told.add(token)
         return found
       }
-      const changes = parts.flatMap(({ pages, ...part }) => {
+      const changes = parts.flatMap(({ pages, ...all }) => {
+        const part = {
+          old: all.old.filter((token) => !inCells.has(token)),
+          new: all.new.filter((token) => !inCells.has(token)),
+        }
         if (sameText(part.old, part.new)) return []
         const sides = without(part, standing)
         const [one, two] = [joined(sides.old), joined(sides.new)]
@@ -455,13 +504,18 @@ function joinedTexts(old: readonly PageLines[], next: readonly PageLines[]): Mat
         if (known.length < leastPassage) return []
         return compared({ old: [], new: [], [side]: known })
       })
-      const outer = heads.filter((head) => {
-        if (standing.has(head)) return false
-        if (![head.old, head.new].some((place) => place?.text.includes(unknownLetter))) return true
-        missed({ old: head.old?.page, new: head.new?.page })
-        return false
+      const outer = headGroups.flatMap((group) => {
+        const [first, ...more] = group.filter((head) => {
+          if (standing.has(head)) return false
+          if (![head.old, head.new].some((place) => place?.text.includes(unknownLetter)))
+            return true
+          missed({ old: head.old?.page, new: head.new?.page })
+          return false
+        })
+        if (!first) return []
+        return [more.length ? { ...first, times: more.length + 1 } : first]
       })
-      const left = withoutMoves([...outer, ...changes], a, b, { origin, back })
+      const left = withoutMoves([...outer, ...changes, ...cells], a, b, { origin, back })
       return {
         changes: grouped(left.changes),
         moved: movedParts(toOld).length + left.moved,

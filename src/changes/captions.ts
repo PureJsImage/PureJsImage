@@ -166,13 +166,13 @@ export function joinHeads(lines: readonly Line[]): readonly Line[] {
   const text = new Set<Line>()
   for (const line of lines) {
     const cells = phrases([line])
-    const row = cells.length > 2 && cells.some(({ words }) => isNumber(words))
-    if (row) {
+    const values = cells.some(({ words }) => isNumber(words))
+    if (values && cells.length > 2) {
       let from = out.length
       while (from > 0 && text.has(out[from - 1] ?? line) && isLow(out.slice(from - 1))) from--
       const joined = joinedHead(phrases(out.slice(from)))
       if (joined) out.splice(from, out.length, joined)
-    } else if (!line.caption) text.add(line)
+    } else if (!values && !line.caption) text.add(line)
     out.push(line)
   }
   return out

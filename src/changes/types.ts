@@ -147,13 +147,16 @@ export interface TextPlace {
 export interface WordChange {
   /**
    * `value`: a number changed. `words`: other words in a line. `new` and `gone`: lines or parts of
-   * them. `running`: a line at the top or bottom of the pages, such as a date or a title.
+   * them. `running`: a line at the top or bottom of the pages, such as a date or a title. `cell`: the
+   * same words in another cell of a table, below another heading or beside another name.
    */
-  readonly kind: 'value' | 'words' | 'new' | 'gone' | 'running'
+  readonly kind: 'value' | 'words' | 'new' | 'gone' | 'running' | 'cell'
   readonly old?: TextPlace
   readonly new?: TextPlace
   /** What the value belongs to: the first cell of its row and the head of its column, or the words around it. */
   readonly near?: string
+  /** What the words of a `cell` belonged to before. */
+  readonly was?: string
   /** This many places changed in the same way. The places are those of the first one. */
   readonly times?: number
   /** Number of lines, when it is more than one. */

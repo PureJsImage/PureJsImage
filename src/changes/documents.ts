@@ -104,11 +104,13 @@ function wordsLine(words: readonly WordChange[], moved: number) {
     new: 'new part',
     gone: 'part gone',
     running: 'running line',
+    cell: 'value in another cell',
   }
   const parts = Object.entries(names).flatMap(([kind, name]) => {
     const count = words.filter((change) => change.kind === kind).length
     if (!count) return []
-    return [`${count} ${count > 1 ? (kind === 'gone' ? 'parts gone' : `${name}s`) : name}`]
+    const several = { gone: 'parts gone', cell: 'values in another cell' }[kind] ?? `${name}s`
+    return [`${count} ${count > 1 ? several : name}`]
   })
   if (moved) parts.push(`${moved} moved`)
   return parts.length ? `Words: ${parts.join(', ')}` : 'Words: no change'
@@ -241,6 +243,10 @@ async function compared(
   const { counts, summary } = counted(figures, failed.length, 'figure')
   const words = one.lines.size || two.lines.size ? wordsLine(wording.changes, wording.moved) : ''
   const notes: string[] = []
+  if (!even) {
+    const [old, own] = [before.pages.length, after.pages.length]
+    notes.push(`The new file has ${own} page${own > 1 ? 's' : ''}, and the old one has ${old}.`)
+  }
   const pictures = after.pages.filter(({ page }) => two.pictured.has(page) && !two.lines.has(page))
   if (pictures.length) {
     const more = pictures.some(({ empty }) => empty) && !options.words

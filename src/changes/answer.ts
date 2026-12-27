@@ -127,12 +127,13 @@ function wordEntry(change: WordChange, letters: number) {
     text: cut(text, letters),
     ...(unsure && { unsure }),
   })
-  const { kind, old, new: next, near, times, lines } = change
+  const { kind, old, new: next, near, was, times, lines } = change
   return {
     kind,
     ...(old && { old: side(old) }),
     ...(next && { new: side(next) }),
     ...(near && { near }),
+    ...(was && { was }),
     ...(times && { times }),
     ...(lines && { lines }),
   }

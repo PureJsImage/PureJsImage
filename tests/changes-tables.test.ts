@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest'
+import { findChanges } from '../src/changes/node.ts'
+import type { DocumentChanges } from '../src/changes/types.ts'
+import { paper } from './helpers/changes.ts'
+
+type Text = readonly [number, number, string]
+interface Sheet {
+  readonly lines: readonly Text[]
+  readonly shapes?: string
+}
+
+async function compare(old: readonly Sheet[], next: readonly Sheet[]): Promise<DocumentChanges> {
+  const changes = await findChanges(paper(old, 300), paper(next, 300))
+  if (changes.kind !== 'documents') throw new Error('Expected documents')
+  return changes
+}
+/** Kind, old words, new words and what they belong to. */
+const said = ({ words }: DocumentChanges) =>
+  words.map(({ kind, old, new: next, near }) => [kind, old?.text, next?.text, near])
+
+const columns = [72, 220, 330, 440]
+const table = (rows: readonly (readonly string[])[], top = 80): Text[] =>
+  rows.flatMap((row, i) =>
+    row.flatMap((text, k): Text[] => (text ? [[columns[k] ?? 72, top + 18 * i, text]] : [])),
+  )
+const head = ['Device', 'Power (W)', 'Limit (W)', 'Result']
+const beta = ['Beta', '16', '25', 'Pass']
+const powers = (alpha: string, limit = '60') =>
+  table([head, ['Alpha', alpha, limit, 'Pass'], beta, ['Gamma', '12', '28', 'Fail']])
+
+describe('values of a table', () => {
+  it('names a change of a sign, a raised digit and a digit that went to the next cell', async () => {
+    const pairs = [
+      ['45', '-45'],
+      ['10\xB2', '102'],
+    ] as const
+    for (const [old, next] of pairs)
+      expect(said(await compare([{ lines: powers(old) }], [{ lines: powers(next) }]))).toEqual([
+        ['value', old, next, 'Alpha, Power (W)'],
+      ])
+    // In the middle of a cell, "12 34" and "1 234" are equally wide.
+    const middle = (first: string, second: string): Sheet => ({
+      lines: [
+        [72, 80, 'Alpha'],
+        [220 - 3 * first.length, 80, first],
+        [330 - 3 * second.length, 80, second],
+      ],
+    })
+    expect(said(await compare([middle('12', '34')], [middle('1', '234')]))).toEqual([
+      ['value', '12', '1', 'Alpha'],
+      ['value', '34', '234', 'Alpha'],
+    ])
+  })
+
+  it('tells a value below another heading or beside another name', async () => {
+    const alpha = (...row: string[]) => [{ lines: table([head, ['Alpha', ...row], beta]) }]
+    expect((await compare(alpha('45', '', 'Pass'), alpha('', '45', 'Pass'))).words).toMatchObject([
+      {
+        kind: 'cell',
+        old: { text: '45' },
+        new: { text: '45' },
+        was: 'Alpha, Power (W)',
+        near: 'Alpha, Limit (W)',
+      },
+    ])
+    // The same table with other widths.
+    const narrow = alpha('45', '', 'Pass').map(({ lines }) => ({
+      lines: lines.map(([x, y, text]): Text => [72 + 0.7 * (x - 72), y, text]),
+    }))
+    expect(said(await compare(alpha('45', '', 'Pass'), narrow))).toEqual([])
+  })
+
+  it('takes no cell of another row for the heading', async () => {
+    const rows = (power: string): Sheet => ({
+      lines: table([head, ['Alpha', 'Pending', '30', 'Pass'], ['Beta', power, '25', 'Pass']]),
+    })
+    expect(said(await compare([rows('16')], [rows('27')]))).toEqual([
+      ['value', '16', '27', 'Beta, Power (W)'],
+    ])
+  })
+
+  it('keeps titles in place when the values below them are exchanged', async () => {
+    const part = (title: string, power: string): Sheet => ({
+      lines: [[72, 60, title], ...powers(power)],
+    })
+    const old = [part('Before repair', '45'), part('After repair', '9')]
+    const next = [part('Before repair', '9'), part('After repair', '45')]
+    expect(said(await compare(old, next))).toEqual([
+      ['value', '45', '9', 'Alpha, Power (W)'],
+      ['value', '9', '45', 'Alpha, Power (W)'],
+    ])
+  })
+
+  it('sees a smaller digit above the line', async () => {
+    const whole = { lines: [[72, 80, 'Gain'] as const, [200, 80, '45'] as const] }
+    const raised = {
+      lines: [[72, 80, 'Gain'] as const, [200, 80, '4'] as const],
+      shapes: 'BT /F 6 Tf 206.2 225 Td (5) Tj ET',
+    }
+    const { words, figures } = await compare([whole], [raised])
+    expect([...words, ...figures].length).toBeGreaterThan(0)
+  })
+})
+
+describe('lines at the top of pages', () => {
+  const sheets = (titles: readonly string[]) =>
+    titles.map(
+      (title, i): Sheet => ({
+        lines: [
+          [72, 15, title],
+          [72, 150, `The text of part ${'ABCDE'[i]} is here`],
+        ],
+      }),
+    )
+
+  it('tells numbers of batches from numbers of pages', async () => {
+    const count = (first: number, word: string) =>
+      sheets([0, 1, 2].map((i) => `${word} ${first + i}`))
+    expect((await compare(count(101, 'Batch'), count(201, 'Batch'))).words).toMatchObject([
+      { kind: 'running', old: { text: 'Batch 101' }, new: { text: 'Batch 201' }, times: 3 },
+    ])
+    const cover: Sheet = { lines: [[72, 150, 'A new cover']] }
+    const more = [cover, ...count(1, 'Page')].map(
+      (sheet, i): Sheet =>
+        i
+          ? { lines: sheet.lines.map(([x, y, text]) => [x, y, y < 20 ? `Page ${i + 1}` : text]) }
+          : sheet,
+    )
+    expect(said(await compare(count(1, 'Page'), more))).toEqual([
+      ['new', undefined, 'A new cover', undefined],
+    ])
+  })
+
+  it('tells a title that stands on other pages than before', async () => {
+    const [high, low] = ['High voltage', 'Low voltage']
+    const old = sheets([high, high, low, low, low])
+    expect(said(await compare(old, sheets([high, high, high, low, low])))).toEqual([
+      ['running', low, high, undefined],
+    ])
+  })
+
+  it('says how many pages there were when equal ones are gone', async () => {
+    const slip = { lines: [[72, 15, 'Retest required'] as const] }
+    const { notes } = await compare([slip, slip, slip], [slip, slip])
+    expect(notes).toEqual(['The new file has 2 pages, and the old one has 3.'])
+  })
+})

@@ -12,9 +12,12 @@ export function inOrder(one: readonly PageLines[], two: readonly PageLines[]) {
 }
 
 /** The same change, seen from the other file. */
-export const mirrored = ({ kind, old, new: next, ...rest }: WordChange): WordChange => ({
+export const mirrored = ({ kind, old, new: next, near, was, ...rest }: WordChange): WordChange => ({
   kind: kind === 'new' ? 'gone' : kind === 'gone' ? 'new' : kind,
   ...(next ? { old: next } : {}),
   ...(old ? { new: old } : {}),
+  ...(kind === 'cell'
+    ? { ...(was && { near: was }), ...(near && { was: near }) }
+    : near && { near }),
   ...rest,
 })

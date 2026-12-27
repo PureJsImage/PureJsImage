@@ -41,8 +41,8 @@ The answer stays near 4,000 characters. `--all` lists everything.
 Files belong together when their names are equal. The ending can differ. The others are searched for in the whole old version.
 
 **`unclear` means that a change is still possible. Check both pictures.** It comes with a second photo of the same thing, a turn by a
-few degrees, very strong compression, a faint mark, an icon on a page, or a page whose words only one file stores as text. Files that
-cannot be read are in `failed`.
+few degrees, very strong compression, a faint mark, an icon on a page, other transparent parts, or a page whose words only one file
+stores as text. Files that cannot be read are in `failed`.
 
 ## Two PDF files
 
@@ -53,6 +53,7 @@ cannot be read are in `failed`.
 ```
 
 - `kind` is `value` for a number, `words` for other words, `new` and `gone` for text that only one file has.
+- `cell` is a value under another heading or beside another name. `was` names its old cell, and `near` the new one.
 - `running` is a line at the top or bottom of the pages, or the same words on one place of many pages. `times` counts the pages.
 - Text that only moved to another line or page is counted in `summary` and not listed. A sign, a hyphen or a space that comes or goes
   is a change, except for a hyphen that divides a word at the end of a line.

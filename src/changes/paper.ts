@@ -80,6 +80,8 @@ const incomplete = /^(?:Picture skipped|Damaged data|The contents of this page)/
 const broken = /^Incomplete PDF/u
 const rough = /blended in RGB$|^Blend mode replaced|^Graphics setting/u
 
+/** Letters with a form of their own, except raised and lowered digits, fractions and digits in a circle. */
+const otherForms = /[^\u00B2\u00B3\u00B9\u00BC-\u00BE\u2070-\u209C\u2150-\u215F\u2460-\u24FF]+/gu
 /** Letters without a look. Programs put them between words, or leave them out. */
 const unseen = /[\p{Cc}\p{Cf}\s]/gu
 
@@ -177,7 +179,7 @@ export async function openPaper(
           const unsure = (confidence?.[row]?.[i] ?? 1) < sure
           // A soft hyphen in a page shows as a hyphen.
           const plain = text
-            .normalize('NFKC')
+            .replace(otherForms, (letters) => letters.normalize('NFKC'))
             .replace(/\u00AD/gu, '-')
             .replace(unseen, '')
           return plain ? [{ text: plain, box: [x, y, w, h], ...(unsure && { unsure }) }] : []

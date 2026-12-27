@@ -12,6 +12,9 @@ interface Letter {
   readonly begins: boolean
 }
 
+/** A wider gap, in heights of the text, stands between two cells. */
+const cellGap = 1.2
+
 const hyphen = /[-\u2010]/u
 const dash = /\p{Pd}/u
 const letter = /\p{L}/u
@@ -83,6 +86,34 @@ export function otherSpaces(one: readonly Placed[], two: readonly Placed[]) {
   return more > 0 === wider > 0 || Math.abs(wider) > 0.1 * Math.max(a.width, b.width)
 }
 
+/** The text between two words is one cell of a table and the next one, or a small digit is raised. */
+function apart({ at, line, box }: Token) {
+  const before = line.words[at - 1]?.box
+  if (!before) return false
+  const height = Math.min(before[3], box[3])
+  const rise = before[1] + before[3] - box[1] - box[3]
+  return box[0] - before[0] - before[2] > cellGap * height || rise > 0.2 * before[3]
+}
+
+/** The middle of each digit, as if all of them were equally wide. Nothing for other words. */
+function digitsAt(tokens: readonly Token[]) {
+  const places: number[] = []
+  for (const { text, box } of tokens) {
+    if (!/^[\d.,+\p{Pd}\u2212]+$/u.test(text)) return
+    for (let i = 0; i < text.length; i++) places.push(box[0] + (box[2] * (i + 0.5)) / text.length)
+  }
+  return places
+}
+
+/** True when a digit went from one number to the next, such as from "12 34" to "1 234". */
+function otherNumbers(one: readonly Token[], two: readonly Token[]) {
+  const [a, b] = [digitsAt(one), digitsAt(two)]
+  if (!a || !b || a.length !== b.length) return false
+  const wide = one.reduce((sum, { box }) => sum + box[2], 0) / a.length
+  const [from, to] = [a[0] ?? 0, b[0] ?? 0]
+  return a.some((x, i) => Math.abs(x - from - (b[i] ?? 0) + to) > 0.6 * wide)
+}
+
 const inLine = (tokens: readonly Token[]) => new Set(tokens.map(({ line }) => line)).size < 2
 
 /**
@@ -98,7 +129,7 @@ export function sameText(old: readonly Token[], next: readonly Token[]) {
     const tokens = (letters: readonly Letter[]) => [...new Set(letters.map(({ token }) => token))]
     if (!doubt) return true
     const [one, two] = [tokens(a.slice(from, i)), tokens(b.slice(to, j))]
-    return inLine(one) && inLine(two) && !otherSpaces(one, two)
+    return inLine(one) && inLine(two) && !otherSpaces(one, two) && !otherNumbers(one, two)
   }
   while (i < a.length || j < b.length) {
     const [one, two] = [a[i], b[j]]
@@ -123,6 +154,7 @@ export function sameText(old: readonly Token[], next: readonly Token[]) {
       const last = one.begins ? a[i - 1] : b[j - 1]
       const free = unspaced.test(first.text) || (!!last && unspaced.test(last.text))
       if (!free) {
+        if (apart(first.token)) return false
         if (first.token.at) doubt = true
         else if (!(last && dash.test(last.text)) && !address.test(whole.token.text)) return false
       }
