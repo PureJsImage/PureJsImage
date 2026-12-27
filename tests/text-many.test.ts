@@ -6,6 +6,7 @@ import { textCommand } from '../src/cli/pdf.ts'
 import { readText, type TextResult } from '../src/pdf-pages/node.ts'
 import { sheet, sheets } from './helpers/cite.ts'
 import { pageFile } from './helpers/pdf-page.ts'
+import { scanOf } from './helpers/scan.ts'
 import { stackTiff } from './helpers/stack-tiff.ts'
 
 const signal = new AbortController().signal
@@ -149,4 +150,68 @@ it('reads a PDF without a file extension twice', async () => {
   const file = new File([Uint8Array.from(one)], 'no-ending')
   const out = await collect(readText([file, file]))
   expect(out.map((r) => 'lines' in r && r.lines[0]?.[0]?.[0])).toEqual(['First', 'First'])
+})
+
+const font = '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>'
+const show = (s: string, x: number, y: number) => `BT /F 5 Tf ${x} ${y} Td (${s}) Tj ET`
+async function printed(code: string) {
+  const [page] = await collect(readText([{ name: 'sample.pdf', input: pageFile(code, font) }]))
+  if (!page || 'error' in page) throw Error('No text')
+  return page
+}
+
+it('warns about the number under the patch even when its replacement starts to the left', async () => {
+  for (const x of [19, 20, 21]) {
+    const page = await printed(
+      `${show('22.4', 20, 70)} 1 g 17 67 22 9 re f 0 g ${show('25.8', x, 70)}`,
+    )
+    expect(page.doubts.map(({ line, word }) => page.lines[line]?.[word]?.[0])).toEqual(['22.4'])
+  }
+})
+
+it('reports a possible decimal point and an unchecked drawing without hiding the digits', async () => {
+  const number = 'BT /F 10 Tf 10 56 Td 3 Tc (45) Tj ET '
+  const dot = '17 56 1.5 1.5 re f '
+  expect((await printed(number + dot)).doubts).toMatchObject([
+    { kind: 'unsure', reason: expect.stringContaining('decimal point') },
+  ])
+  const dense = await printed(number + dot.repeat(512))
+  expect(dense.doubts).toEqual([])
+  expect(dense.notes.join()).toContain('Too many overlapping shapes')
+})
+
+it('checks table rules that reach the type with an opaque graphics state', async () => {
+  const input = pageFile(
+    '.4 .4 .4 rg /G gs 10 20 70 1 re f 0 g BT /F 10 Tf 10 70 Td (36.2) Tj ET .4 G 1 w 8 73 m 45 73 l S',
+    `${font}/ExtGState<</G<</ca 1/BM/Normal>>>>`,
+  )
+  expect(await collect(readText([{ name: 'rules.pdf', input }]))).toMatchObject([
+    { doubts: [{ kind: 'crossed' }] },
+  ])
+})
+
+it('asks for a check of invisible scan text without saying the printed value is hidden', async () => {
+  const input = await scanOf(pageFile(show('32', 10, 70), font), '/F 5 Tf 10 70 Td (32) Tj')
+  const [result] = await collect(readText([{ name: 'scan.pdf', input }]))
+  expect(result).toMatchObject({
+    doubts: [{ kind: 'unsure', reason: expect.stringContaining('scan') }],
+  })
+})
+
+it('keeps partially obscured digits for review when some ink remains', async () => {
+  const page = await printed('BT /F 10 Tf 10 60 Td (45) Tj ET 1 g 17 59 4 6 re f')
+  expect(page.doubts).toMatchObject([
+    { kind: 'unsure', reason: expect.stringContaining('covered') },
+  ])
+  const clipped = await printed('q 15 0 50 100 re W n BT /F 10 Tf 10 60 Td (45) Tj ET Q')
+  expect(clipped.doubts).toMatchObject([
+    { kind: 'unsure', reason: expect.stringContaining('clip') },
+  ])
+})
+
+it('keeps invisible words for review when the page paints ink in the same place', async () => {
+  const page = await printed(
+    `${show('Title', 10, 85)} 10 70 3 3 re f BT /F 5 Tf 3 Tr 10 70 Td (32) Tj ET`,
+  )
+  expect(page.doubts).toMatchObject([{ kind: 'unsure', reason: expect.stringContaining('scan') }])
 })

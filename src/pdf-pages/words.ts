@@ -1,7 +1,7 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import { columns } from './columns.ts'
-import { clippedWords, invisibleWords } from './paint-order.ts'
+import { clippedWords, firstGlyph, invisibleWords } from './paint-order.ts'
 import { alignRows } from './slope.ts'
 
 interface Box {
@@ -11,6 +11,7 @@ interface Box {
   bottom: number
 }
 export interface Letter extends Box {
+  glyphNumber?: number
   dx: number
   dy: number
   start: number
@@ -435,6 +436,7 @@ export function lines(
   rotated: boolean,
   warn: (message: string) => void,
   origins?: Letter[][],
+  batch = false,
 ) {
   let count = 0,
     mixed = false
@@ -538,6 +540,7 @@ export function lines(
           Math.max(1, Math.round(w.right) - x),
           Math.max(1, Math.round(w.bottom) - y),
         ]
+        if (batch && w.glyphNumber) firstGlyph.set(word, w.glyphNumber)
         if (w.invisible) invisibleWords.add(word)
         if (w.trimmed) clippedWords.add(word)
         line.push(word)

@@ -27,7 +27,14 @@ export class Rules {
       return true
     }
     if (op === 'd' || op === 'J' || op === 'j' || op === 'M' || op === 'i') return true
-    if (op === 'g' || op === 'rg' || op === 'G' || op === 'RG') return args.every((a) => a === 0)
+    if (op === 'g' || op === 'rg' || op === 'G' || op === 'RG')
+      return (
+        args.length === (op.length === 1 ? 1 : 3) &&
+        typeof x === 'number' &&
+        x >= 0 &&
+        x <= 0.5 &&
+        args.every((a) => a === x)
+      )
     if (op === 'm' || op === 'l' || op === 're') {
       if (typeof x !== 'number' || typeof y !== 'number' || this.end) return false
       if (op === 'l') {

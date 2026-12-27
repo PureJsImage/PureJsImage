@@ -11,7 +11,7 @@ import { type Doubt, doubtsOf } from './doubts.ts'
 import { type OpenOptions, openPdfPages, type PdfPages } from './index.ts'
 import type { Gray } from './marks.ts'
 import { openedBytes } from './opened.ts'
-import { checkRules } from './paint-order.ts'
+import { batchText } from './paint-order.ts'
 import type { TextOfPage } from './text.ts'
 
 export interface TextOptions extends OpenOptions {
@@ -76,7 +76,7 @@ async function scanWidths(pages: PdfPages, signal?: AbortSignal) {
 async function pdfDocument(input: ImageInput, options: TextOptions, batch: Batch) {
   const { words, hiddenWords, ...rest } = options
   // With custom limits a drawing can have a warning of its own. Keep that warning.
-  const settings = rest.limits ? rest : { ...rest, [checkRules]: true }
+  const settings = { ...rest, [batchText]: true }
   const pdf = await openPdfPages(input, settings)
   let scans: number[] | undefined
   return {
@@ -106,7 +106,14 @@ async function pdfDocument(input: ImageInput, options: TextOptions, batch: Batch
           result = { ...result, blank: true }
         }
       }
-      const doubts = await doubtsOf(result, page, pdf, options.signal)
+      const doubts = await doubtsOf(
+        result,
+        page,
+        pdf,
+        options.signal,
+        undefined,
+        !!scans?.[page - 1],
+      )
       if (result.lines.length) batch.hint?.(pdf, page, result)
       return { answer: Promise.resolve(result), doubts }
     },

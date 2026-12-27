@@ -5,7 +5,7 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, type Lexer, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { insides } from './fonts/index.ts'
-import { checkPaint, checkRules } from './paint-order.ts'
+import { batchText, checkPaint } from './paint-order.ts'
 import { passPaths } from './pass.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
@@ -54,7 +54,8 @@ function changedValue(tag: string, drawn: string) {
 function reader({ file, region, room, settings }: View) {
   const letters: Letter[] = []
   let painted = false
-  let rules = checkRules in settings ? new Rules() : undefined
+  let rules =
+    batchText in settings && !('limits' in settings && settings.limits) ? new Rules() : undefined
   // Letters that the file does not name, or that only follow from a standard encoding.
   const open = new Map<Letter, { font: PageFont; glyph: PageGlyph }>()
   const fonts = new Set<PageFont>()
@@ -126,10 +127,7 @@ function reader({ file, region, room, settings }: View) {
             !(op === 'g' && args[0] === 0)))
       )
         painted = true
-      if (
-        rules &&
-        (op === 'Do' || op === 'BI' || op === 'gs' || (kind && !rules.add(op, args, s.matrix)))
-      )
+      if (rules && (op === 'Do' || op === 'BI' || (kind && !rules.add(op, args, s.matrix))))
         rules = undefined
       // Keep just the bounds until a path ends. Most paths never become clips.
       if (kind === 'path') {
@@ -166,7 +164,7 @@ function reader({ file, region, room, settings }: View) {
       }
       return stop
     }
-    function glyph(s: State, tm: Matrix, g: PageGlyph) {
+    function glyph(s: State, tm: Matrix, g: PageGlyph, glyphNumber: number) {
       const font = s.font ?? bad()
       const m = multiply(s.matrix, tm)
       // The text scale has no shear. Apply its two scales and rise directly.
@@ -303,6 +301,7 @@ function reader({ file, region, room, settings }: View) {
       if (text === undefined || (!text && !actual)) return
       if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
       const letter: Letter = {
+        glyphNumber,
         left,
         right,
         top: low,
@@ -330,6 +329,11 @@ function reader({ file, region, room, settings }: View) {
     }
     return {
       skip,
+      // An opaque fill with normal blending cannot hide a word on its own.
+      graphics(entry: Dict) {
+        if (entry.size !== 2 || entry.get('ca') !== 1 || name(entry.get('BM')) !== 'Normal')
+          rules = undefined
+      },
       pass,
       glyph,
       close() {
@@ -395,7 +399,14 @@ export async function readText(view: View): Promise<TextOfPage> {
     throwIfAborted(settings.signal)
     letters = letters.filter((letter) => letter.text)
   }
-  const rows = lines(letters, region, leaf.matrix[0] <= 0, text.warn)
+  const rows = lines(
+    letters,
+    region,
+    leaf.matrix[0] <= 0,
+    text.warn,
+    undefined,
+    batchText in settings,
+  )
   if (text.needsDrawing(rows, result.notes.length > 0) || leaf.node.has('Annots'))
     checkPaint.add(rows)
   for (const row of text.comments) rows.push(row)

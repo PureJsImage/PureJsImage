@@ -125,3 +125,22 @@ test('reads browser files in order and identifies invisible words', async ({ pag
   )
   expect(rows).toEqual(['hidden', 'error', 'hidden'])
 })
+
+test('distinguishes the replacement from the number below it', async ({ page }) => {
+  const input = pageFile(
+    'BT /F 10 Tf 10 80 Td (12) Tj ET 1 g 8 76 20 16 re f 0 g BT /F 10 Tf 10 80 Td (35) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+  )
+  const hidden = await page.evaluate(
+    async (bytes) => {
+      for await (const result of pageReader.readText([
+        new File([Uint8Array.from(bytes)], 'patch.pdf'),
+      ])) {
+        if ('error' in result) throw Error(result.error)
+        return result.doubts.map((d) => result.lines[d.line]?.[d.word]?.[0])
+      }
+    },
+    [...input],
+  )
+  expect(hidden).toEqual(['12'])
+})
