@@ -462,3 +462,26 @@ it('checks ranges and extra markers before adding packed counts', async () => {
     expect(await plan.run()).toMatchObject({ selected: 4, invalid: 4, included: 0 })
   }
 })
+
+it('counts a decimal energy at an inclusive bound just like its bin index', async () => {
+  const descriptor = normalizeScientificDatasetDescriptor({
+    ...target.dataset.descriptor,
+    axes: target.dataset.descriptor.axes.map((axis) =>
+      axis.id === 'energy'
+        ? { ...axis, coordinates: { type: 'linear', origin: 0.2, step: 0.1 } }
+        : axis,
+    ),
+  })
+  const dataset = { ...target.dataset, descriptor }
+  const to = coordinateFrame(descriptor, detector)
+  const mapping = registerFrames(image, to, forward.forward, supplied)
+  const plan = planRegisteredSpectrum({ dataset, binding: detector }, mapping, {
+    roi,
+    windows: [
+      { name: 'edge', from: 0.3, to: 0.3, unit: 'keV' },
+      { name: 'both', from: 0.2, to: 0.3, unit: 'keV' },
+      { name: 'last', from: 1, to: 1, unit: 'bin' },
+    ],
+  })
+  expect((await plan.run()).totals.map((w) => w.counts)).toEqual([44, 748, 44])
+})
