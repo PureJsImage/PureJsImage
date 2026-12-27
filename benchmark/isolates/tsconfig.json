@@ -1,0 +1,10 @@
+{
+  "extends": "../../examples/cloudflare-dynamic-worker/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": [
+      "../../examples/cloudflare-dynamic-worker/node_modules/@types",
+      "../../examples/cloudflare-dynamic-worker/node_modules"
+    ]
+  },
+  "include": ["*.mts", "../../examples/cloudflare-dynamic-worker/*.d.ts"]
+}

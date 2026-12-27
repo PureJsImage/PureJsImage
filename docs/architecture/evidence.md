@@ -355,6 +355,8 @@ One line in the notes of a project changed the use from 12 to 39 of 40 attempts.
       of the tokens of the page, and its answers can be checked. Do not promise more right answers.
 - [ ] Run in the [isolates that agents use as sandboxes](../integration-roadmap.md#isolates-for-agents), first in Cloudflare Dynamic
       Workers. npm and native programs are missing there, so this is where the library helps most.
+      The [example](../../examples/cloudflare-dynamic-worker), its [guide](../isolates.md) and a local
+      [benchmark](../../benchmark/isolates) are done. Open: a run on Cloudflare, CI and a second host.
 - [ ] A first real user for part 2. The maintainer has an application that works on public filings with many test
       reports. Each thing that it needs and does not find becomes a task of the test set.
 - [ ] Look for use by others: public projects that import the package, and issues from people we do not know. Downloads do
