@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import type { Area } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { pageWidth } from '../pdf-pages/detail.ts'
@@ -57,6 +58,8 @@ export interface Grid {
 export interface WholePage {
   readonly rgb: Rgb | Packed
   readonly obstacles?: readonly Obstacle[]
+  /** Long and thin shapes. One can be a line through a word. */
+  readonly thin?: readonly Area[]
   /** Single StrikeOut annotations. The reader combines repeated ones into one large box. */
   readonly strikes: readonly CropOptions[]
   /** Pixels of this drawing for each pixel of the grid. */
@@ -330,7 +333,8 @@ export class Paper {
   #pack(page: number, whole: WholePage | undefined) {
     const rgb = this.#packedLeft && whole ? packed(colorsOf(whole.rgb)) : undefined
     if (!whole || !rgb) return whole
-    const bytes = rgb.runs.length + 96 * (whole.obstacles?.length ?? 0)
+    const bytes =
+      rgb.runs.length + 96 * ((whole.obstacles?.length ?? 0) + (whole.thin?.length ?? 0))
     if (bytes > this.#packedLeft) return whole
     this.#packedLeft -= bytes
     this.#packed.add(page)
@@ -364,6 +368,7 @@ export class Paper {
     return {
       rgb: { data, width, height },
       obstacles: parts.flatMap((part) => part.obstacles),
+      thin: parts.flatMap((part) => part.thin),
       strikes: parts.flatMap(({ strike }) => strike ?? []),
       notes: parts.flatMap(({ notes }) => notes),
       scale: width / full,
@@ -385,6 +390,7 @@ export class Paper {
         data: Uint8Array
         notes: readonly string[]
         obstacles: Obstacle[]
+        thin: Area[]
         strike: CropOptions | undefined
       }[]
     | undefined
@@ -397,7 +403,9 @@ export class Paper {
       const strike = drawn.notes.find(
         ({ kind, count }) => count === 1 && kind.startsWith('StrikeOut drawn from corners'),
       )?.box
-      return [{ data, notes: textsOf(drawn), strike, obstacles: obstacles(drawn.dataset, region) }]
+      const thin: Area[] = []
+      const hidden = obstacles(drawn.dataset, region, thin)
+      return [{ data, notes: textsOf(drawn), strike, obstacles: hidden, thin }]
     } catch (error) {
       throwIfAborted(this.#signal)
       if (!isGone(error)) throw error

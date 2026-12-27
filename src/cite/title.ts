@@ -5,7 +5,7 @@ import { type Rule, styleOf } from './rules.ts'
 import type { Look } from './table.ts'
 
 const caption =
-  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|[ivxlc]+\b|[a-z]\b)(?=(.*)$)/iu
+  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|(?<!\p{L})(?:[ivxlc]+|[a-z])\b)(?=(.*)$)/iu
 
 /** "Table 2: Datasets" is a caption, and "Table 2 shows" is the start of a sentence. */
 export function isCaption(text: string) {
@@ -14,7 +14,7 @@ export function isCaption(text: string) {
   return rest !== undefined && !/^\)?,?\s+\p{Ll}/u.test(rest)
 }
 
-const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
+export const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
 
 /** All captions of a page, each with its further lines. */
 export function captionsOf(
@@ -59,7 +59,7 @@ export function titleOf(
   // Captions of two tables can stand at the same distance. Their page has one habit.
   let habit = 0
   for (const cell of captions) {
-    if (!overlaps(cell, zone) || isFigure(cell.text)) continue
+    if (!overlaps(cell, zone) || isFigure(cell.text) || !isCaption(cell.text)) continue
     habit += Number(beside(cell, false)) - Number(beside(cell, true))
   }
   const heads: { cell: Cell; cost: number }[] = []
@@ -67,11 +67,14 @@ export function titleOf(
     if (!overlaps(cell, zone)) continue
     const above = bottomOf(cell) <= first.y + 0.5 * letters
     if (!above && cell.y < bottomOf(last) - 0.5 * letters) continue
+    // A title without a number was found by the headings below it.
+    const isPlain = !isCaption(cell.text)
+    if (isPlain && !above) continue
     const gap = (above ? first.y - bottomOf(cell) : cell.y - bottomOf(last)) / letters
     if (gap >= 5 || (isFigure(cell.text) && gap >= 2)) continue
     // The rows on its other side are the ones of another table.
-    const taken = beside(cell, above) && (above ? habit <= 0 : habit > 0)
-    const against = above ? habit < 0 : habit > 0
+    const taken = !isPlain && beside(cell, above) && (above ? habit <= 0 : habit > 0)
+    const against = !isPlain && (above ? habit < 0 : habit > 0)
     heads.push({
       cell,
       cost: gap + (taken ? 20 : 0) + (against ? 10 : 0) + (isFigure(cell.text) ? 5 : 0),
@@ -144,6 +147,8 @@ function startsHeadings(
   if (near.length) return near.every(isShort)
   const next = all[at + 1]
   if (!next || next.y - bottomOf(cell) > 0.3 * letters) return false
+  // The other headings stand at the middle of this one, which has several lines.
+  if (next.y < bottomOf(cell) - 0.2 * letters && next.cells.every(isShort)) return true
   if (!next.cells.some((one) => one.x < rightOf(cell) && cell.x < rightOf(one))) return false
   // A word or two that would have found room in the caption.
   if (free && cell.words.length < 3 && !cell.text.startsWith('(')) return true

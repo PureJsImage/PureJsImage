@@ -133,6 +133,22 @@ const notesIn = (sorted: readonly Placed[]) =>
     return []
   })
 
+/** Whether the lines of a cell have neither a side nor the middle in common, so they can be two cells. */
+export function isLoose({ words }: Cell, letters: number) {
+  const lines: Area[] = []
+  for (const word of words) {
+    const last = lines.at(-1)
+    if (last && word.y < last.y + 0.5 * last.height)
+      lines[lines.length - 1] = { ...last, width: word.x + word.width - last.x }
+    else lines.push(word)
+  }
+  return lines.slice(1).some((line, i) => {
+    const above = lines[i] ?? line
+    const [left, right] = [above.x - line.x, above.x + above.width - line.x - line.width]
+    return Math.min(Math.abs(left), Math.abs(right), Math.abs(left + right) / 2) > 0.25 * letters
+  })
+}
+
 /** Join words into cells, and cells into lines. A vertical line always separates. */
 export function linesOf(words: readonly Placed[], down: readonly Rule[]): readonly Line[] {
   const sorted = [...words].sort((a, b) => middle(a) - middle(b) || a.x - b.x)

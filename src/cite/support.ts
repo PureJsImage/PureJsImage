@@ -1,9 +1,11 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, holdsX, middleX, middleY, rightOf, spanOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
+import { numberBehindGap } from './close-cells.ts'
 import { Grid } from './drawn.ts'
 import { cellAt, cellsBetween, cellsOf } from './places.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
+import { isFigure } from './title.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
 export const noHeading = 'no heading was found'
@@ -14,7 +16,16 @@ const moreWords = 'more words stand right above the headings'
 export const secondName = 'the cell beside the name can name the row too'
 export const besideHeading = 'the heading does not stand right over the value'
 const otherHeading = 'another heading stands right over the value'
+export const crossedLine = 'words of a heading run over a line into the next column'
+export const numberBelow = 'a number stands below the heading in the same cell'
+const moreBelow = 'more words stand right below the heading'
 export const otherName = 'other words stand between the name and the value'
+export const someGroups = 'some rows have the name of a group and others have none'
+export const sameNames = 'another row has the same names'
+export const noRow = 'no name of its row was found'
+export const ofFigure = 'a caption says that this is a figure'
+const groupBeside = 'the name of the group stands beside its rows, and no line shows which ones'
+const numberInName = 'a number stands close behind the name'
 const turnedWords = 'words that run up or down stand above the value'
 const noName = 'the words beside the value are not taken for its name'
 
@@ -28,10 +39,24 @@ const strong = new Set([
   moreWords,
   secondName,
   otherHeading,
+  crossedLine,
+  numberBelow,
+  moreBelow,
   otherName,
+  someGroups,
+  sameNames,
+  noRow,
+  ofFigure,
+  groupBeside,
+  numberInName,
   turnedWords,
   noName,
 ])
+
+const moreBehind = 'More words stand right behind the value. Look at the page.'
+const goesOn = 'The value can go on in the next line. Look at the page.'
+/** What is open about the words of a value, as whole sentences. */
+const ends = new Set([moreBehind, goesOn])
 
 /** For a place that has no table around it, or a table with nothing to compare. */
 export const noOthers = (): readonly OtherName[] => []
@@ -59,6 +84,16 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     bottomOf(cell) <= top + 0.3 * size &&
     top - bottomOf(cell) < 1.2 * size &&
     !cell.words.some((word) => known.has(word))
+  // The last line of a heading can stand lower than the others beside it.
+  const beneath = !!lowest && [...corner, ...headings].filter((cell) => cell !== lowest)
+  const isBelow = (cell: Cell) =>
+    !!lowest &&
+    lap(cell, lowest) > 0 &&
+    cell.y > middleY(lowest) &&
+    bottomOf(cell) < place.y &&
+    !cell.words.some((word) => known.has(word)) &&
+    !!beneath &&
+    beneath.some((other) => bottomOf(other) > cell.y + 0.2 * size)
   const isRuled = look.rules.across.some(
     ({ at, from, to }) =>
       !!lowest && at > middleY(lowest) && at < middleY(place) && from <= x && to >= x,
@@ -111,8 +146,12 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [!!lowest && !isRuled && !list, 'no line sets off the headings'],
     [!lowest && !list && new Set(row).size > 2 && !table.doubts.includes(noHeading), noHeading],
     [!title && !list, 'the table has no title'],
+    [!!title && isFigure(title.text), ofFigure],
     [!!lowest && cellsAt(top - 1.2 * size, 1.5 * size).some(isAbove), moreWords],
+    [!!lowest && cellsAt(bottomOf(lowest) - 0.3 * size, 1.5 * size).some(isBelow), moreBelow],
     [isNumber, 'the name of the row is a number'],
+    [label.some((cell) => numberBehindGap(cell, look.letters) > 0), numberInName],
+    [!!context && !!label[0] && rightOf(context) < label[0].x - 1.5 * size, groupBeside],
     [list && isLed, 'other words stand right before the name'],
     [list && !!second?.value, 'another number stands between the name and the value'],
     [
@@ -132,6 +171,28 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn?: 'ce
     [isUnderOther, otherHeading],
   ]
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
+}
+
+/** What is open about the end of a value in a list of "Name: value". */
+export function endDoubts({ lines, letters }: Look, name: Cell, value: Cell): readonly string[] {
+  const size = Math.max(value.height, letters)
+  const isMore = (cell: Cell) =>
+    sameLine(cell, value) &&
+    cell.x > rightOf(value) &&
+    cell.x - rightOf(value) < 1.2 * size &&
+    !cell.text.includes(':')
+  // A sentence goes on below its first word or below the name.
+  const isUnfinished =
+    /[/,;&(+]$/u.test(value.text) || (value.words.length > 3 && !/[.!?)]$/u.test(value.text))
+  const isNextLine = (cell: Cell) =>
+    cell.y > middleY(value) &&
+    (/^\p{Ll}/u.test(cell.text) || (isUnfinished && /^\p{L}[^:]*$/u.test(cell.text))) &&
+    [name, value].some((one) => Math.abs(cell.x - one.x) < 1.5 * size)
+  const end = bottomOf(value)
+  return [
+    ...(cellsBetween(lines, value.y, end).some(isMore) ? [moreBehind] : []),
+    ...(cellsBetween(lines, end, end + 0.8 * size).some(isNextLine) ? [goesOn] : []),
+  ]
 }
 
 const withoutNumber = ({ text }: Cell) => text.replace(/\d+/gu, '').trim()
@@ -187,7 +248,13 @@ function canName(cell: Cell, { lines }: Look, top: number) {
  * The other doubts are common on pages that are read right, so a table needs two of them. A list has
  * fewer signs that can speak for its names.
  */
-export const noteOf = ({ doubts, list }: TableParts) =>
-  doubts.length > (list ? 0 : 1) || doubts.some((doubt) => strong.has(doubt))
-    ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
-    : []
+export function noteOf({ doubts: all, list }: TableParts): readonly string[] {
+  const [doubts, others] = [all.filter((one) => !ends.has(one)), all.filter((one) => ends.has(one))]
+  const isOpen = doubts.length > (list ? 0 : 1) || doubts.some((doubt) => strong.has(doubt))
+  return [
+    ...(isOpen
+      ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
+      : []),
+    ...others,
+  ]
+}

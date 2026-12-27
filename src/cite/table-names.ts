@@ -1,4 +1,5 @@
 import type { Area } from '../engine/types.ts'
+import { isBar } from './bars.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { type Cell, cellOf, hasNumber, holds, type Line, sameLine } from './cells.ts'
 import { namesIn } from './labels.ts'
@@ -203,6 +204,7 @@ export function sectionOf(
     if (above && only.y - bottomOf(above) < 0.5 * table.look.letters && /^\p{Ll}/u.test(only.text))
       continue
     if (
+      !isBar(table.look, only) &&
       numeric.has(table.columnAt(middleX(only))) &&
       table.kind(lines[i] ?? { y: 0, height: 0, cells: [] }) !== 'other'
     )
