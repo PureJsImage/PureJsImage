@@ -1,0 +1,19 @@
+docs/architecture/evidence.md
+  s_1df23d8d2dd570::t_505d67f3b85399 221-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a0607db5ebc5c6b319439678b6f9e605a3f218d2",
+  "prompts": {},
+  "sessions": {
+    "s_1df23d8d2dd570": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b677-6446-7730-b81c-f39f590fab56",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
