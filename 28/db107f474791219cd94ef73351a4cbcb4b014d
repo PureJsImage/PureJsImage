@@ -1,0 +1,49 @@
+src/scientific/formats/ome-zarr.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 59,726,1642,1692
+  s_7fd8271fd00e35::t_f0130911260a6e 1969-1970
+src/scientific/formats/zarr-coordinates.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 51,99
+  s_7fd8271fd00e35::t_2173b605277221 11,13-14,16,52,100,102-108,110-119
+src/zarr/plane.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 3-8,52-56,64-68
+src/scientific/formats/zarr-raster.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 64
+  s_7fd8271fd00e35::t_5a50ce55bc1e74 31
+src/scientific/formats/zarr-values.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 1-2,17-21,26-28,30-40,50-58,61,66-70,73
+  s_7fd8271fd00e35::t_fbb86c20984b1c 29,59-60,62-65,71-72
+src/scientific/readers/zarr.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 20,96,100
+tests/zarr-groups.test.ts
+  s_7fd8271fd00e35::t_edb87e31ee5b59 248-268,274,277
+  s_7fd8271fd00e35::t_047f10713f338e 247,269,281
+  s_7fd8271fd00e35::t_f8790a123409da 270-273,275-276,278-280
+src/blocks/described.ts
+  s_7fd8271fd00e35::t_6919c76e2b0e95 3,25
+src/inspect/types.ts
+  s_7fd8271fd00e35::t_67d4d3fe0ce17c 10,138
+src/scientific/dataset.ts
+  s_7fd8271fd00e35::t_8e2bb481c59752 219-223,238,1246-1261
+src/scientific/ome-zarr/plan.ts
+  s_7fd8271fd00e35::t_6821fdf5abcfd7 12,57
+src/scientific/scalar-no-data.ts
+  s_7fd8271fd00e35::t_d015222190e079 11-12,59-60,77
+tests/blocks-every-format.test.ts
+  s_7fd8271fd00e35::t_aaa77c0040e068 34-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "28db107f474791219cd94ef73351a4cbcb4b014d",
+  "prompts": {},
+  "sessions": {
+    "s_7fd8271fd00e35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b65c-e091-78a3-b04f-d64bc29da6a4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
