@@ -1,29 +1,29 @@
 # Let a model look at a large picture
 
-`purejsimage view` fits a picture to a model, says what is too small to see and shows
-details at full size. It runs locally without a key. It needs version 0.30.0 or newer.
+`purejsimage view` shows a model the whole picture and details at full size.
+It runs locally with version 0.30.0 or newer.
 
 ## Quick Answer
+
+Save [this photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`.
 
 ```sh
 npx purejsimage view galaxy.jpg
 npx purejsimage view galaxy.jpg --zoom 280,130,160,140
 ```
 
-1. The first command writes `galaxy-view.jpg` and prints one JSON object. Look at the picture and
-   read `hidden`.
-2. Zoom to the part that matters, in pixels of the file. That is a new picture with its own JSON.
+1. Check `galaxy-view.jpg` and `hidden` in the JSON.
+2. Zoom in pixels of the file. Each picture has its own JSON.
 3. Put the pixel that you found into `position`. Count from zero. `floor` rounds down to a whole pixel of the file.
 
-This is the output for a map of 8,000 x 6,000 pixels, without the size of the file, the help texts
-and the token estimate:
+Part of the output for an 8,000 x 6,000 map:
 
 ```json
 {
-  "picture": "map-view.jpg",
+  "picture": "map-view.png",
   "pictureSize": { "width": 1269, "height": 952 },
   "shows": "All of map.png, 8,000 x 6,000 pixels, made 6.3 times smaller.",
-  "hidden": "Letters smaller than about 38 pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about 63 pixels are easily misread. Zoom to see them.",
+  "hidden": "Letters smaller than about 38 pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about 64 pixels are easily misread. Zoom to see them.",
   "position": { "x": "floor((px + 0.5) * 8000 / 1269)", "y": "floor((py + 0.5) * 6000 / 952)" },
   "zoom": "npx purejsimage view map.png --zoom X,Y,WIDTH,HEIGHT"
 }
@@ -100,7 +100,7 @@ Chinese characters needed 8 and 10 pixels.
 | A page more than about 3.5 times as high as wide | Cut into strips next to each other, each with a line in `position`. |
 | A small picture | Enlarged by a whole number, so that single pixels can be seen. |
 | Transparent parts | White. Black or gray when much of the picture would disappear on white. |
-| A PDF | `view paper.pdf --page 3` draws text too. Use `text paper.pdf --page 3 --json` for zoom boxes. In code pass [a drawn page](pdf-pages.md) to `openView`. Use `dataset` for a figure. |
+| A PDF | `view paper.pdf --page 3` draws text too. Use `text paper.pdf --page 3 --json` for zoom boxes. Pass [a drawn page](pdf-pages.md) to `openView`. Use `dataset` for a figure. |
 | OpenEXR and DNG | The color picture. `channel: 'R'` or `dataset: 0` shows the stored values. |
 | Several images, planes or values | The first one, and `hidden` says what else there is. If the file does not say which one is meant, the command prints a choice with a command that works. |
 
@@ -116,7 +116,7 @@ Except for `store`, the command takes these options as flags, such as `--max-edg
 | `for`, `maxEdge`, `maxTokens` | The size of the pictures. |
 | `range` | The values that become black and white. With version 0.31.0 or newer, `auto` measures them. |
 | `background` | A color such as `#ffffff` behind transparent parts. |
-| `tolerantDecoding` | `'partial'` shows the readable rows of a damaged JPEG. |
+| `tolerantDecoding` | `'partial'` tries a damaged JPEG. Check `hidden` for missing rows. |
 | `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
 | `store: 'disk'` | In code only. Try a temporary file for smaller copies. The default is memory. |
 

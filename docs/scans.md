@@ -2,7 +2,7 @@
 
 ## Quick Answer
 
-A scan is a picture. It has no stored words, so a search finds nothing. Install
+For a scan without stored words, install
 [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) and add `--words tesseract`:
 
 ```sh
@@ -11,16 +11,19 @@ npx purejsimage text scan.pdf --page 10 --words tesseract
 npx purejsimage compare old-scan.pdf new-scan.pdf --words tesseract
 ```
 
-In code, pass a function in `words`. It gets the picture of a page and returns the words that it reads:
+In Node.js 26, save [tesseract.ts](#with-tesseract) first. Then run:
 
 ```js
+import { cite } from 'purejsimage/cite'
+import { tesseract } from './tesseract.ts'
+
 const answer = await cite('scan.pdf', { find: '296.66', words: tesseract })
+console.log(answer.found, answer.reason)
 ```
 
 Look at the picture of the answer before you use the value. The program can read a 3 as an 8.
 
-This needs a version after 0.31.0. PureJsImage has no text recognition of its own, and it sends nothing
-anywhere. You choose the program or the service.
+This needs a version after 0.31.0. You choose the program or service that reads the picture.
 
 ## The function
 
@@ -49,8 +52,7 @@ The function is called once for each page without words, and only when the answe
 with stored words or a blank page is never sent. A long scan takes about two seconds for each page
 with Tesseract, so set `page` when you know it.
 
-A wrong answer of the function is an error with the code `WORDS_FAILED`. The message names the word and
-the mistake, such as a box outside of the picture.
+Invalid data such as a box outside the picture gives `WORDS_FAILED`. A misread number can pass.
 
 ## With Tesseract
 
@@ -213,7 +215,7 @@ if (import.meta.main && file && find && key) {
 - `row` and `heading` ask for a value by its names, as on other pages. The answer is also `unclear` when the reader is
   not sure of a name with a digit, such as `S-101`, and when the cell looks empty.
 - `openCitation` without `words` compares the file and the pixels. It answers `unclear`, because it cannot tell
-  whether somebody changed the words. With the same function it answers `yes`.
+  whether somebody changed the words. Pass the reader again to check the words.
 - `compare` lists changed words and also changed parts of the picture. A change with `unsure: true` can be a
   mistake of the reader.
 

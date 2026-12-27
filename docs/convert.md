@@ -1,6 +1,6 @@
 # Convert, resize and shrink images
 
-`convert` returns a file, its settings and any losses. It works in Node.js and browsers.
+`convert` runs in Node.js and browsers. Save [the photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -15,10 +15,8 @@ console.log(result.mimeType, result.width, result.height) // image/webp 480 326
 npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
-Photos come out upright in sRGB without enlargement. EXIF, XMP and color profiles are dropped.
-
-It reads these [image formats](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
-other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
+Photos come out upright in sRGB without enlargement. Encoding drops EXIF, XMP and color profiles.
+Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks](blocks.md).
 
 ## Recipe
 
@@ -37,7 +35,7 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
-| `tolerantDecoding` | `'partial'` keeps the readable rows of a damaged JPEG. |
+| `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
 
 An animated GIF, WebP or PNG stays animated when `format` is `gif`, `webp`, `png` or `avif`.
 
@@ -132,7 +130,7 @@ Each of `changes` has a `code` and a `message`. `report` is the same as text.
 | `MISSING_SAMPLES` | Missing samples became colors. |
 | `QUALITY_CHOSEN` | A size limit lowered quality or size. |
 | `POSITION_DROPPED` | It has a map position. |
-| `SOURCE_SHORTENED` | A JPEG is damaged, or a lossless DICOM file lost data. |
+| `SOURCE_SHORTENED` | A JPEG or lossless DICOM lost data. Even with `exact: true`, rows can be gray or wrong. Get a complete copy. |
 | `BLANK_OUTPUT` | All pixels are equal or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.
@@ -158,10 +156,10 @@ console.log(small.height, square.height) // 271 200
 
 ## When a file holds several images
 
-In a PDF, `dataset` is a figure and `page` a scan. `inspect` lists them.
+In PDFs, `dataset` picks a figure from 0 and `page` a scan from 1. `inspect` lists them.
 The command's `--page` draws any page. In code, [draw it first](pdf-pages.md).
 PNG and WebP keep transparency. JPEG fills with white.
-A PNG on white needs version 0.30.0.
+PNG on white needs 0.30.0.
 
 ```sh
 npx purejsimage convert logo.png white.png --background=#ffffff
@@ -194,7 +192,7 @@ HEIC is experimental and read only. Import `experimentalHeicCodec` from
 
 ## In a browser
 
-The input is a `File`, `Blob`, `Uint8Array` or `URL`. No build step is needed:
+Pass a `File`, `Blob`, `Uint8Array` or `URL`:
 
 ```html
 <!doctype html>

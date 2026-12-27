@@ -2,7 +2,7 @@
 
 Node.js 22+ and browsers. No dependencies.
 
-Before you decode a file, run `npx purejsimage inspect FILE`. Its `can` lists commands.
+Run `npx purejsimage inspect FILE`. Check `status`, then `can` for commands.
 It reads over 180 formats:
 JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
@@ -14,8 +14,8 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [docs/inspect.md](docs/inspect.md) |
 | Look at a large picture, zoom | `openView` from `purejsimage` | [docs/view.md](docs/view.md) |
 | Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [docs/pdf-pages.md](docs/pdf-pages.md) |
-| Cite a value of a PDF or image | `cite` from `purejsimage/cite` | [docs/cite.md](docs/cite.md) |
-| Find a picture, also resized, cropped or turned, in a picture, folder, PDF, PSD | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
+| Cite or recheck a value | `cite`, `openCitation` from `purejsimage/cite` | [docs/cite.md](docs/cite.md) |
+| Find a copy or crop in a picture, folder, PDF or PSD | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
 | What changed in folders, PDFs, pictures | `findChanges` from `purejsimage/changes` | [docs/compare.md](docs/compare.md) |
 | Resize or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [docs/convert.md](docs/convert.md) |
@@ -38,7 +38,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Shell: `npx purejsimage view FILE`, `text PDF`, `cite PDF --find TEXT|--row NAME --heading NAME`, `convert FILE NEW.webp --width 480`,
+After `npx purejsimage` use `view FILE`, `text PDF`, `cite PDF --find TEXT`, `cite PDF --row NAME --heading NAME`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
@@ -46,7 +46,7 @@ Shell: `npx purejsimage view FILE`, `text PDF`, `cite PDF --find TEXT|--row NAME
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
   COG and NPY keep measured values.
-- `inspect` throws for a missing path. Otherwise check `status`.
+- `inspect` throws for a missing path. Check `notes` before using a value.
 - `look()` shows every step. `CHECK` lines in `report` name likely mistakes.
 - Block regions and areas use full-resolution pixels at every level.
 
