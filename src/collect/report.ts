@@ -23,10 +23,12 @@ h1 { font-size: 1.5rem } h2 { font-size: 1.15rem; margin-top: 2.5rem }
 table { border-collapse: collapse; width: 100% }
 th, td { border-bottom: 1px solid var(--line); padding: .6rem .7rem; text-align: left; vertical-align: top }
 th { font-weight: 600 }
+.lines { table-layout: fixed }
 .lines td { overflow-wrap: anywhere }
+.lines th { width: 32% } .lines th:first-child { width: 18% } .lines th:nth-child(2) { width: 14% } .lines th:last-child { width: 36% }
 .lines tr { content-visibility: auto; contain-intrinsic-size: auto 120px }
 .counts { width: auto }
-.counts td + td, .counts th + th { text-align: right }
+.counts td:nth-child(2), .counts th:nth-child(2) { text-align: right }
 .number { font-size: 1.15rem; font-weight: 600; white-space: nowrap }
 .state { border: 1px solid; border-radius: 4px; font-size: .85rem; padding: .05rem .4rem; white-space: nowrap }
 .yes { color: var(--good) } .look, .unclear { color: var(--ask) } .no, .failed, .over { color: var(--bad) }
@@ -117,7 +119,8 @@ export function reportLine(line: SavedLine) {
     ...(row === undefined ? [] : [`row \u201c${html(row)}\u201d`]),
     ...(heading === undefined ? [] : [`heading \u201c${html(heading)}\u201d`]),
   ].join(', ')
-  const said = text === undefined || text === `${line.value}` ? undefined : text
+  const read = [`${line.value}`, `${line.value} ${line.unit}`]
+  const said = text === undefined || read.includes(text.replace(/\.$/u, '')) ? undefined : text
   const size =
     saved?.width && saved.height ? ` width="${saved.width}" height="${saved.height}"` : ''
   return `<tr><td>${html(file)}</td><td>${name === undefined ? '' : html(name)}${item === undefined ? '' : `<div>${html(item)}</div>`}<span class="state ${state}">${state}</span></td><td>${numberOf(line)}${limitsOf(line)}${said === undefined ? '' : `<div class="small">In the file: \u201c${html(said)}\u201d</div>`}${fileUnit === undefined || fileUnit === line.unit ? '' : `<div class="small">Unit in the file: ${html(fileUnit)}</div>`}${notes.length ? `<ul>${notes.map((note) => `<li>${html(note)}</li>`).join('')}</ul>` : ''}</td><td>${where}${saved?.picture ? `<a href="${address(saved.picture)}"><img loading="lazy" decoding="async" alt="The place in the file" src="${address(saved.picture)}"${size}></a>` : ''}${saved?.citation ? `<a class="small" href="${address(saved.citation)}">Citation</a>` : ''}</td></tr>\n`

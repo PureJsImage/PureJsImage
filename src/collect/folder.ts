@@ -340,6 +340,8 @@ export async function checkFolder(
       if (done.sha256 !== undefined) gone.push(name)
       continue
     }
+    // A file that failed has no bytes to compare.
+    if (done.sha256 === undefined) continue
     if (done.sha256 !== (await hashFile(path, signal).catch(() => undefined))) changed.push(name)
     const places = done.lines.flatMap(({ saved }) =>
       isInside(saved?.citation) && saved.citation.startsWith('citations/') ? [saved.citation] : [],

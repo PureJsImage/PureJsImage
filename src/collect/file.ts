@@ -106,6 +106,8 @@ async function numberOf(
     const start = startOf(text ?? '')
     const steps = stepsBetween(start?.unit ?? '1', wanted)
     const note = 'The job asks for a number, and this is not one number.'
+    // An empty cell has a note already.
+    if (!text && citation.notes.length) return {}
     if (!start || steps === undefined) return { ...(text ? { value: text } : {}), note }
     return {
       value: moved(start.value, steps),
