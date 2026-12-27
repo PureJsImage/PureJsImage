@@ -96,7 +96,12 @@ export function fieldNote(look: Look, { cell, table, empty }: Read): string | un
     })
   )
     return 'The text repeats the name of the field. Check whether it describes the field.'
-  if (cell.height < 1.5 * first.height && (second || !/\d/u.test(text)) && wraps(look, name, cell))
+  if (
+    !(number && /^[-+−]/u.test(first.text)) &&
+    cell.height < 1.5 * first.height &&
+    (second || !/\d/u.test(text)) &&
+    wraps(look, name, cell)
+  )
     return 'Another line may belong to this value. Check the lines above and below it.'
   return
 }

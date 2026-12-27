@@ -37,6 +37,15 @@ describe('words beside a field name', () => {
     },
   )
 
+  it('keeps a signed range when another line follows', async () => {
+    const value = '+12 to +40 degrees with a fan'
+    const input = sheet([
+      [`Part: ${value}`, 70, 700],
+      ['North Wing', 93, 688],
+    ])
+    expect(await field(input)).toMatchObject({ state: 'yes', value })
+  })
+
   it('leaves a time in one piece', async () => {
     expect(await field(sheet([['Part: Shift 12:45', 70, 700]]))).toMatchObject({
       state: 'yes',
