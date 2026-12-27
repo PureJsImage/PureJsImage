@@ -49,6 +49,55 @@ function placesStay({ old, partners }: Products) {
   return all > 3 && stay > 0.8 * all
 }
 
+interface Alike {
+  readonly one: FigureItem
+  readonly two: FigureItem
+  /** Higher when more of the words are equal. */
+  readonly score: number
+}
+
+/** Groups by a key, and leaves out what has none. */
+function grouped<K>(items: readonly FigureItem[], keyFor: (item: FigureItem) => K | undefined) {
+  const groups = new Map<K, FigureItem[]>()
+  for (const item of items) {
+    const key = keyFor(item)
+    if (key === undefined) continue
+    const group = groups.get(key)
+    if (group) group.push(item)
+    else groups.set(key, [item])
+  }
+  return groups
+}
+
+/**
+ * Says if another free pair with one of the two pictures is as good. `alike` starts with the best
+ * pairs, and a picture that got its partner never becomes free again.
+ */
+function rivalsIn(alike: readonly Alike[], isFree: (item: FigureItem) => boolean) {
+  const lists = new Map<FigureItem, { readonly pairs: Alike[]; start: number }>()
+  for (const pair of alike)
+    for (const item of [pair.one, pair.two]) {
+      const list = lists.get(item)
+      if (list) list.pairs.push(pair)
+      else lists.set(item, { pairs: [pair], start: 0 })
+    }
+  const isOpen = ({ one, two }: Alike) => isFree(one) && isFree(two)
+  const hasRival = (item: FigureItem, own: Alike) => {
+    const list = lists.get(item)
+    if (!list) return false
+    const { pairs } = list
+    for (let first = pairs[list.start]; first && !isOpen(first); first = pairs[list.start])
+      list.start++
+    for (let i = list.start; i < pairs.length; i++) {
+      const pair = pairs[i]
+      if (!pair || pair.score <= own.score - 0.01) return false
+      if (pair !== own && isOpen(pair)) return true
+    }
+    return false
+  }
+  return (pair: Alike) => hasRival(pair.one, pair) || hasRival(pair.two, pair)
+}
+
 /**
  * Pairs the products that no line names. First those with equal words or an equal price, then those
  * that look alike, and last those on the same place. Pairs whose pictures differ can be two products,
@@ -61,64 +110,53 @@ export async function pairByLooks(
   matcher: Matcher<FigureItem>,
 ) {
   const { partners, doubt } = products
-  const free = (items: readonly FigureItem[]) =>
-    items.filter(({ product }) => product && !product.name && !partners.has(product))
+  const isFree = ({ product }: FigureItem) => !!product && !product.name && !partners.has(product)
+  const [before, after] = [olds.filter(isFree), news.filter(isFree)]
+  if (!before.length || !after.length) return
   const join = (one: FigureItem, two: FigureItem, sure: boolean) => {
     if (!one.product || !two.product) return
     partners.set(one.product, two.product).set(two.product, one.product)
     if (!sure) doubt.add(one.product).add(two.product)
   }
-  const [before, after] = [free(olds), free(news)]
-  if (!before.length || !after.length) return
-  const alike: { one: FigureItem; two: FigureItem; score: number }[] = []
-  for (const two of after)
-    for (const one of await matcher.alike(two, before))
-      if (one.product && two.product)
-        alike.push({
-          one,
-          two,
-          score: common(one.product, two.product) + (onePlace(one, two) ? 0.01 : 0),
-        })
-  const text = ({ product }: FigureItem) => (product ? keyOf(wordsOf(product)) : '')
-  const looksLike = new Set(
-    alike.map(({ one, two }) => `${olds.indexOf(one)} ${news.indexOf(two)}`),
-  )
+  const alike: Alike[] = []
+  const looksLike = new Map<FigureItem, ReadonlySet<FigureItem>>()
+  for (const two of after) {
+    const found = await matcher.alike(two, before)
+    looksLike.set(two, new Set(found))
+    for (const one of found)
+      if (one.product && two.product) {
+        const score = common(one.product, two.product) + (onePlace(one, two) ? 0.01 : 0)
+        alike.push({ one, two, score })
+      }
+  }
+  /** Joins two products when each is the only free one of its file with this key. */
   const joinEqual = (keyFor: (item: FigureItem) => string | undefined) => {
-    for (const two of free(news)) {
-      const key = keyFor(two)
-      if (!key || !/\d/u.test(key)) continue
-      const [equal, twins] = [free(olds), free(news)].map((items) =>
-        items.filter((item) => keyFor(item) === key),
-      )
-      const [one] = equal ?? []
-      if (one && equal?.length === 1 && twins?.length === 1)
-        join(one, two, looksLike.has(`${olds.indexOf(one)} ${news.indexOf(two)}`))
+    const [from, to] = [before, after].map((items) => grouped(items.filter(isFree), keyFor))
+    for (const [key, [two, ...twins]] of to ?? []) {
+      const [one, ...others] = from?.get(key) ?? []
+      if (one && two && !others.length && !twins.length && /\d/u.test(key))
+        join(one, two, !!looksLike.get(two)?.has(one))
     }
   }
   // The price is the same, but the picture may be another one. Two products can trade pictures.
-  joinEqual(text)
+  joinEqual(({ product }) => (product ? keyOf(wordsOf(product)) : ''))
   joinEqual(priceOf)
   alike.sort((a, b) => b.score - a.score)
-  for (const { one, two, score } of alike) {
-    if (!free([one]).length || !free([two]).length) continue
-    // Several products can show one picture. Then the words have to say which one it is.
-    const rivals = alike.filter(
-      (pair) =>
-        (pair.one === one) !== (pair.two === two) &&
-        free([pair.one]).length &&
-        free([pair.two]).length &&
-        pair.score > score - 0.01,
-    )
-    if (!rivals.length) join(one, two, true)
-  }
-  if (placesStay(products))
-    for (const two of free(news)) {
-      const one = free(olds).find((item) => onePlace(item, two))
+  const hasRival = rivalsIn(alike, isFree)
+  // Several products can show one picture. Then the words have to say which one it is.
+  for (const pair of alike)
+    if (isFree(pair.one) && isFree(pair.two) && !hasRival(pair)) join(pair.one, pair.two, true)
+  if (placesStay(products)) {
+    const onPage = grouped(before.filter(isFree), ({ page }) => page)
+    for (const two of after) {
+      if (!isFree(two)) continue
+      const one = onPage.get(two.page)?.find((item) => isFree(item) && onePlace(item, two))
       if (one?.product && two.product && common(one.product, two.product) >= 0.5)
         join(one, two, false)
     }
+  }
   // What is left on both sides can be a new product or one with another picture and price.
-  const last = [free(olds), free(news)] as const
+  const last = [before.filter(isFree), after.filter(isFree)] as const
   if (last[0].length && last[1].length)
     for (const { product } of [...last[0], ...last[1]]) if (product) doubt.add(product)
 }

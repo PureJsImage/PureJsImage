@@ -25,8 +25,9 @@ const near = (a: number, b: number, by: number) => Math.abs(a - b) <= by
 /** Headings that are higher than the first line of every other product on their pages. */
 function highLines<T extends OnPage>(items: readonly T[]) {
   const tops = topsOf(items)
+  const onPage = Map.groupBy(items, ({ page }) => page)
   const several = [...tops].flatMap(([page, { item, line }]) => {
-    const others = items.filter((one) => one.page === page && one !== item)
+    const others = (onPage.get(page) ?? []).filter((one) => one !== item)
     return others.length ? [{ line, others }] : []
   })
   const high = several.filter(({ line, others }) =>

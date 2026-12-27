@@ -8,6 +8,9 @@ const sides = [32, 30, 28, 26, 24, 22]
 /** Range of brightness from which a picture has something to find. */
 const least = 3
 
+/** Two copies of a photo resemble each other much more than this, also when one lost its rim. */
+const leastWhole = 0.6
+
 interface Tiny {
   readonly width: number
   readonly height: number
@@ -151,6 +154,14 @@ function original(position: number, x: number, y: number, width: number, height:
   return [u, v] as const
 }
 
+/** The view of a whole picture. A catalog compares it with every photo of the other one. */
+const wholes = new WeakMap<Thumb, Tiny>()
+function wholeOf(thumb: Thumb) {
+  const whole = wholes.get(thumb) ?? tiny(thumb, side, 0)
+  wholes.set(thumb, whole)
+  return whole
+}
+
 /** Correlation of the part with the same area of the whole, from -1 to 1. */
 function agreement(part: Tiny, whole: Tiny, left: number, top: number) {
   let [s, ss, both, own] = [0, 0, 0, 0]
@@ -188,10 +199,18 @@ export class Part {
     this.#views = thumb.range < least ? [] : sides.map((long) => tiny(thumb, long, position))
   }
 
+  /** False when both pictures have one shape and look different as a whole. This is quick to tell. */
+  canBe(thumb: Thumb) {
+    const [part] = this.#views
+    const whole = wholeOf(thumb)
+    if (!part || part.width !== whole.width || part.height !== whole.height) return true
+    return agreement(part, whole, 0, 0) > leastWhole
+  }
+
   /** The place in the whole picture that looks most like this part. */
   in(thumb: Thumb): Resemblance {
     let best = { score: 0, left: 0, top: 0, width: 1, height: 1 }
-    const whole = tiny(thumb, side, 0)
+    const whole = wholeOf(thumb)
     if (thumb.range >= least)
       for (const part of this.#views)
         for (let top = 0; top <= whole.height - part.height; top++)

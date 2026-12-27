@@ -125,7 +125,7 @@ export class Matcher<T extends Item> {
     const found: T[] = []
     for (const old of olds) {
       const thumb = await this.#thumb(old)
-      if (!thumb) continue
+      if (!thumb || !part.canBe(thumb)) continue
       const { score, matrix } = part.in(thumb)
       if (score > sameLook && apart(own, thumb, matrix) < mostApart / 2) found.push(old)
     }

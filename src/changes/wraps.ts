@@ -7,7 +7,8 @@ interface Lines {
 
 /** The next word did not fit on a line, so the writer broke it there. */
 export function fullLines(items: readonly Lines[]) {
-  const wide = Math.max(0, ...items.flatMap(({ lines }) => lines.map(({ box }) => box[2])))
+  let wide = 0
+  for (const { lines } of items) for (const { box } of lines) wide = Math.max(wide, box[2])
   return ({ box: [, , w, h] }: Phrase, next: Phrase | undefined) =>
     !next || w + 0.3 * h + (next.words[0]?.box[2] ?? 0) > 0.85 * wide
 }

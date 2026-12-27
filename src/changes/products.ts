@@ -68,13 +68,15 @@ function isCatalog(items: readonly Product[], figures: number, { lines: pages }:
       words.some(({ text }) => currency.test(text)) ? undefined : counted.exec(textOf(words))?.[1],
     ),
   )
-  const numbered = heads.filter((head) => head && heads.filter((one) => one === head).length > 2)
+  let numbered = 0
+  for (const [head, { length }] of Map.groupBy(heads, (head) => head))
+    if (head && length > 2) numbered += length
   return (
     several.length >= 3 &&
     several.length >= 0.5 * items.length &&
     short.length >= 0.8 * items.length &&
     items.length >= 0.5 * figures &&
-    numbered.length < 0.3 * items.length
+    numbered < 0.3 * items.length
   )
 }
 
