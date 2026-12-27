@@ -134,7 +134,7 @@ const usage = {
     about: ['measurement', 'inspection'],
   },
   tables: {
-    line: 'tables FILE|FOLDER: every table of a PDF, each value with its row, its heading and its doubts',
+    line: 'tables FILE|FOLDER: every table of a PDF, each value with its row, heading and doubts',
     commands: [
       'tables FILE|URL [--page N] [--row NAME] [--heading NAME] [--csv | --json] [--output NEW.csv|NEW.json] [--pictures NEW_FOLDER] [--max-tokens N] [--for MODEL] [--max-cells N] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE] [--overwrite]',
       'tables FOLDER|FILE... [the same flags without --page]',
