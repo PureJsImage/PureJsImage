@@ -645,3 +645,52 @@ it('warns when ActualText crosses lines, even if only the second line is visible
     paper.close()
   }
 })
+
+it('reads named Greek vowels and Latin letters with accents without ToUnicode', async () => {
+  const page = await read(
+    show('ABCD EFGH'),
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /alphatonos /epsilontonos /Omegatonos /iotadieresis /aogonek /gbreve /sacute /zdotaccent]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['άέΏϊ ąğśż'])
+  expect(page.notes).toEqual([])
+})
+
+it('reads a number set with repeated narrow gaps, including its decimal point', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td [(9) -220 (1) -220 (.) -220 (5)] TJ 0 -20 Td [(0) -165 (2) -180 (7) -600 (6) -165 (4)] TJ ET',
+  )
+  expect(strings(page)).toEqual(['91.5', '027 6 4'])
+  expect(page.notes.join()).toContain('word breaks')
+  expect(page.lines[0]?.[0]).toEqual(['91.5', 5, 12, 31, 10])
+})
+
+it('keeps the characters around a spaced date separate from its digits', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td [(1) -120 (2) -120 (X) -120 (3) -120 (4) -120 (Y)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[88 /uni6708 /uni65E5]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['12 月 34 日'])
+})
+
+it('keeps a kerned decimal point between digits and leaves an overlapping label alone', async () => {
+  const page = await read('BT /F 10 Tf 5 80 Td [(37) 205 (.50) -500 (8) 205 (A)] TJ ET')
+  expect(strings(page)).toEqual(['37.50 8 A'])
+  expect(page.notes.join()).toContain('decimal point')
+})
+
+it('ignores spaces under touching digits in a mixed line', async () => {
+  const page = await read(
+    `${show('X      ', 5)} ${show('3.75 6', 13)}`,
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[88 /uni05D0]>>>>>>',
+  )
+  expect(page.lines[0]?.map((w) => w[0])).toContain('3.75')
+  expect(page.lines[0]?.map((w) => w[0])).toContain('6')
+  expect(page.notes.join()).toContain('right-to-left')
+})
+
+it('keeps a raised digit after a number in its own box even with explicit text rise', async () => {
+  const page = await read('BT /F 10 Tf 10 60 Td (10) Tj 4 Ts /F 6 Tf (23) Tj ET')
+  expect(strings(page)).toEqual(['10 23'])
+  expect(page.lines[0]?.[1]).toEqual(['23', 22, 31, 7, 6])
+  expect(page.notes.join()).toContain('raised')
+})
