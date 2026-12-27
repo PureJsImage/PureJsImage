@@ -7,6 +7,7 @@ import { quoted, whereOf } from './choose.ts'
 import { checkPicture, openPaper, pictureFields } from './cite.ts'
 import { aboutFile, compare } from './compare.ts'
 import { withNumber } from './compare-value.ts'
+import { strikeNote } from './crossed.ts'
 import { placeAt } from './find.ts'
 import { type Host, identify, type OpenedFile, openFile } from './host.ts'
 import type { Match } from './match.ts'
@@ -204,8 +205,11 @@ async function reopenPage(
       options.signal,
     )
     const { match, own = [] } = again ?? {}
+    const strike = strikeNote(now.notes)
     const number =
-      match && asked !== undefined ? printed(find ?? match.text, match, words, own) : undefined
+      !strike && match && asked !== undefined
+        ? printed(find ?? match.text, match, words, own)
+        : undefined
     const notes = [
       ...now.notes,
       // Older citations do not say why they have no number.
@@ -227,6 +231,7 @@ async function reopenPage(
       unchecked,
       doubts: [
         ...doubts,
+        ...(strike ? [strike] : []),
         ...(again?.doubt ? [again.doubt] : []),
         ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
       ],

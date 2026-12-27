@@ -51,6 +51,8 @@ export interface Grid {
 /** A whole page in built-in letters. */
 export interface WholePage {
   readonly rgb: Rgb
+  /** Single StrikeOut annotations. The reader combines repeated ones into one large box. */
+  readonly strikes: readonly CropOptions[]
   /** Pixels of this drawing for each pixel of the grid. */
   readonly scale: number
   /** What the drawing warns about. */
@@ -297,6 +299,7 @@ export class Paper {
     }
     return {
       rgb: { data, width, height },
+      strikes: parts.flatMap(({ strike }) => strike ?? []),
       notes: parts.flatMap(({ notes }) => notes),
       scale: width / full,
     }
@@ -312,13 +315,19 @@ export class Paper {
     from: number,
     to: number,
     halves: number,
-  ): Promise<readonly { data: Uint8Array; notes: readonly string[] }[] | undefined> {
+  ): Promise<
+    | readonly { data: Uint8Array; notes: readonly string[]; strike: CropOptions | undefined }[]
+    | undefined
+  > {
     const region = { x: 0, y: from, width, height: to - from }
     if (!region.height) return []
     try {
       const drawn = await this.draw(page, width, region, true)
       const { data } = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
-      return [{ data, notes: textsOf(drawn) }]
+      const strike = drawn.notes.find(
+        ({ kind, count }) => count === 1 && kind.startsWith('StrikeOut drawn from corners'),
+      )?.box
+      return [{ data, notes: textsOf(drawn), strike }]
     } catch (error) {
       throwIfAborted(this.#signal)
       if (!isGone(error)) throw error

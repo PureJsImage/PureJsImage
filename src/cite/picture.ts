@@ -11,6 +11,7 @@ import {
   toFile,
 } from '../view/positions.ts'
 import { type Composition, compose, gap } from './compose.ts'
+import { showNearby, strikeNote } from './crossed.ts'
 import { type Paper, textsOf, unionOf, type Word } from './paper.ts'
 import { mostPixels, type Rgb, readRgb } from './pixels.ts'
 import { type Turn, turnPixels, upright, uprightSize } from './turn.ts'
@@ -151,7 +152,7 @@ async function drawPieces(
 /** Draw the parts of a citation of a page, below each other. */
 export async function drawCited(
   paper: Paper,
-  citation: Pick<Citation, 'file' | 'picture' | 'regions' | 'turn'>,
+  citation: Pick<Citation, 'file' | 'picture' | 'regions' | 'turn' | 'notes'>,
   platform: FormatPlatform,
   options: SizeOptions & Pick<PictureOptions, 'format'>,
   signal?: AbortSignal,
@@ -162,8 +163,9 @@ export async function drawCited(
   const size: ModelSize = modelSize(options)
   const { words } = await paper.text(page).catch(() => ({ words: [] }))
   const points = paper.points(page)
+  const shownParts = strikeNote(citation.notes) ? showNearby(regions, words, turn) : regions
   const composed = (most?: number) =>
-    compose(regions, { ...grid, ratio: points.height / points.width }, size, {
+    compose(shownParts, { ...grid, ratio: points.height / points.width }, size, {
       turn,
       letters: lettersOf(regions, words, turn),
       words,

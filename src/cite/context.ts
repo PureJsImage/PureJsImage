@@ -2,10 +2,10 @@ import type { Area } from '../engine/types.ts'
 import { type Cell, linesOf } from './cells.ts'
 import type { Placed } from './direction.ts'
 import type { Part } from './page.ts'
-import type { Grid, Paper } from './paper.ts'
+import type { Grid, Paper, WholePage } from './paper.ts'
 import type { Rgb } from './pixels.ts'
 import { hasNames, isFootnoteMark, sentenceAt } from './prose.ts'
-import { type Plane, rulesOf } from './rules.ts'
+import { type Plane, type Rules, rulesOf } from './rules.ts'
 import { noteOf } from './support.ts'
 import { type Look, type OtherName, type TableParts, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
@@ -42,7 +42,9 @@ export interface Context {
   readonly table: boolean
 }
 
-function grayOf({ width, height, data }: Rgb): Plane {
+export const pageRules = new WeakMap<WholePage, Rules>()
+
+export function grayOf({ width, height, data }: Rgb): Plane {
   const gray = new Uint8Array(width * height)
   for (let i = 0, from = 0; i < gray.length; i++, from += 3)
     gray[i] =
@@ -101,6 +103,7 @@ export class Surroundings {
       plane ? turnPixels(plane.rgb, turn) : { width: 1, height: 1, data: new Uint8Array(3) },
     )
     const rules = rulesOf(gray, words, scale < 1 ? scannedStep : drawnStep)
+    if (plane && !turn) pageRules.set(plane, rules)
     const heights = words.map(({ height }) => height).sort((a, b) => a - b)
     const letters = heights[heights.length >> 1] ?? 12
     const lines = linesOf(words, rules.down)
