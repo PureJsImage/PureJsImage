@@ -78,6 +78,7 @@ export interface ResizeTransform {
 }
 
 const missingRow = () => invalidInput('Resize source row is unavailable')
+const endedEarly = (row: number) => truncatedInput(`Resize input ended before row ${row}`)
 const emptyAxis = () => invalidInput('Resize vertical coefficients are empty')
 const unordered = () => invalidInput('Resize requires ordered, full-width pixel blocks')
 const outputBlockRows = 32
@@ -690,6 +691,32 @@ const resizeSamples = (format: PixelFormat, depths?: readonly number[]): ResizeS
     : 2 ** (depths?.[3] ?? pixelStorage(format).bytesPerSample * 8) - 1,
 })
 
+function checkRows(
+  block: PixelBlock,
+  width: number,
+  height: number,
+  expectedY: number,
+  format: PixelFormat,
+  rowBytes: number,
+) {
+  if (
+    block.x !== 0 ||
+    block.y !== expectedY ||
+    block.width !== width ||
+    block.height < 1 ||
+    block.y + block.height > height ||
+    block.format !== format ||
+    block.stride < rowBytes ||
+    block.data.byteLength < block.stride * (block.height - 1) + rowBytes
+  ) {
+    throw unordered()
+  }
+}
+
+function checkHeight(actual: number, expected: number) {
+  if (actual !== expected) throw truncatedInput(`Resize received ${actual} of ${expected} rows`)
+}
+
 const resizeRows = async function* (
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -702,18 +729,7 @@ const resizeRows = async function* (
   let expectedY = 0
   for await (const block of blocks) {
     try {
-      if (
-        block.x !== 0 ||
-        block.y !== expectedY ||
-        block.width !== width ||
-        block.height < 1 ||
-        block.y + block.height > height ||
-        block.format !== format ||
-        block.stride < rowBytes ||
-        block.data.byteLength < block.stride * (block.height - 1) + rowBytes
-      ) {
-        throw unordered()
-      }
+      checkRows(block, width, height, expectedY, format, rowBytes)
       if (samples) {
         samples.displayRanges = block.displayRanges
         samples.colorSemantics = block.colorSemantics
@@ -731,7 +747,7 @@ const resizeRows = async function* (
       block.release?.()
     }
   }
-  if (expectedY !== height) throw truncatedInput(`Resize received ${expectedY} of ${height} rows`)
+  checkHeight(expectedY, height)
 }
 
 const nativeInteger = (value: number): number => clamp(Math.round(value), 0, 65_535)
@@ -911,7 +927,7 @@ const resizedNativeBlocks = async function* (
         while (loadedRows <= maximumSourceRow) {
           const next = pending ?? (await sourceRows.next())
           pending = undefined
-          if (next.done) throw truncatedInput(`Resize input ended before row ${loadedRows}`)
+          if (next.done) throw endedEarly(loadedRows)
           if (requiredSourceRows[loadedRows] !== 0) {
             const slot = loadedRows % ringCapacity
             const resizedRow = retainedRows[slot] ?? new Float64Array(accumulated.length)
@@ -1187,20 +1203,7 @@ const boxShrinkBlocks = async function* (
   try {
     for await (const inputBlock of input) {
       try {
-        if (
-          inputBlock.x !== 0 ||
-          inputBlock.y !== sourceY ||
-          inputBlock.width !== sourceWidth ||
-          inputBlock.height < 1 ||
-          inputBlock.format !== format ||
-          inputBlock.stride < rowBytes ||
-          inputBlock.data.byteLength < inputBlock.stride * (inputBlock.height - 1) + rowBytes
-        ) {
-          throw unordered()
-        }
-        if (sourceY + inputBlock.height > sourceHeight) {
-          throw unordered()
-        }
+        checkRows(inputBlock, sourceWidth, sourceHeight, sourceY, format, rowBytes)
         for (let row = 0; row < inputBlock.height; row += 1) {
           if (directPairs && rowsInGroup === 0 && row + 1 < inputBlock.height) {
             shrinkRgb8Pair(inputBlock, row, block, blockHeight * outputStride)
@@ -1286,9 +1289,7 @@ const boxShrinkBlocks = async function* (
         inputBlock.release?.()
       }
     }
-    if (sourceY !== sourceHeight) {
-      throw truncatedInput(`Resize received ${sourceY} of ${sourceHeight} rows`)
-    }
+    checkHeight(sourceY, sourceHeight)
     if (blockHeight > 0) {
       yield {
         x: 0,
@@ -2147,7 +2148,7 @@ const resizedBlocks = async function* (
         if (maximumSourceRow === undefined) throw emptyAxis()
         while (loadedRows <= maximumSourceRow) {
           const next = await sourceRows.next()
-          if (next.done) throw truncatedInput(`Resize input ended before row ${loadedRows}`)
+          if (next.done) throw endedEarly(loadedRows)
           if (requiredSourceRows[loadedRows] !== 0) {
             const slot = loadedRows % ringCapacity
             const resizedRow = retainedRows[slot] ?? {
