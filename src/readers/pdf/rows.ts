@@ -50,7 +50,8 @@ export async function samples(
   bound(unit <= 100000 * 8)
   const stride = filter?.stride ?? row
   const expected = Math.ceil((row * height) / unit) * stride
-  const needs = row * height + Math.ceil((row * height) / unit) * (stride - unit)
+  // A row of PNG filters can end with the picture. It has one byte more than the picture gets.
+  const needs = stride > unit ? row * height + expected / stride : expected
   // Allow zlib overhead on large incompressible images. Keep the old
   // limit for buffers created by filters that precede Flate.
   const max = file.filters(d).length > 1 ? 48 << 20 : Math.max(48 << 20, expected + (1 << 20))
@@ -105,6 +106,8 @@ export async function samples(
         const part = await chunks.next().catch(damaged)
         if (!part) break
         if (part.done) {
+          chunk = new Uint8Array()
+          at = 0
           if (p < needed) damaged(short())
           break
         }

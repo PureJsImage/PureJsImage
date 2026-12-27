@@ -197,6 +197,27 @@ it('keeps a JPEG and a JPEG 2000 in place when it reads them at a smaller size',
       }
 })
 
+it('reads a JPEG 2000 with a line end behind it', async () => {
+  // Ghostscript counts the line end as a part of the picture.
+  const jpx = readFileSync(new URL('./fixtures/pdf/wave.j2k', import.meta.url)).toString('latin1')
+  const paper = (data: string) =>
+    page(paint([48, 0, 0, 36, 2, 2]), [
+      picture(
+        { width: 96, height: 72, at: () => 0 },
+        '/ColorSpace/DeviceGray/Filter/JPXDecode',
+        8,
+        data,
+      ),
+    ])
+  const [plain, ...others] = await Promise.all(
+    ['', '\n', '\r\n'].map((end) => drawn(paper(jpx + end))),
+  )
+  for (const { data, notes } of others) {
+    expect(notes).toEqual([])
+    expect(data).toEqual(plain?.data)
+  }
+})
+
 describe.each(turns(40, 6.55, 8.3, 5.4))('strips of one picture that are %s', (_, first) => {
   // Six strips, one after the other along the short side.
   const strips = Array.from({ length: 6 }, (_, i): Place => {
