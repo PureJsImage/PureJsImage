@@ -1,9 +1,9 @@
 import type { Area } from '../engine/types.ts'
 import { median, middleX, middleY, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, linesOf, nameIn, sameLine } from './cells.ts'
+import { type Cell, cellOf, linesOf, sameLine } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
-import { type Asked, type Beside, compared, isFit, type Read } from './fits.ts'
+import { type Asked, type Beside, compared, fitIn, isFit, type Read } from './fits.ts'
 import { keyOf } from './name-ties.ts'
 import { fitOf } from './names.ts'
 import { type Look, tableAt } from './table.ts'
@@ -44,7 +44,7 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
   const others = (names: readonly Cell[], parts: readonly string[], known: readonly Cell[]) => {
     const words = new Set(known.flatMap((cell) => cell.words))
     return names.filter((name) => {
-      const { missing, level } = fitOf(parts, [nameIn(name)])
+      const { missing, level } = fitIn(parts, name)
       return (
         !missing.length &&
         (!known.length || level === 3) &&

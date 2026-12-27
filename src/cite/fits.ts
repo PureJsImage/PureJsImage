@@ -32,8 +32,23 @@ const standsAround = (asked: readonly string[], around: readonly string[]) =>
 
 export const isFit = (fit: Fit | undefined) => !fit || fit.level > 0
 
-export const textsOf = (cells: readonly (Cell | undefined)[]) =>
-  cells.flatMap((cell) => (cell ? nameIn(cell) : []))
+export const textsOf = (cells: readonly (Cell | undefined)[], textOf = nameIn) =>
+  cells.flatMap((cell) => (cell ? textOf(cell) : []))
+
+/**
+ * Compare names without the numbers of their footnotes, and then with them. Someone who copies
+ * "Shale average" with its small 1 from the page means the same name.
+ */
+function closer(cells: readonly Cell[], fitBy: (textOf: (cell: Cell) => string) => Fit): Fit {
+  const plain = fitBy(nameIn)
+  if (plain.level === 3 || cells.every((cell) => nameIn(cell) === cell.text)) return plain
+  const whole = fitBy(({ text }) => text)
+  return whole.level > plain.level ? whole : plain
+}
+
+/** The name in one cell against the question. */
+export const fitIn = (asked: readonly string[], cell: Cell) =>
+  closer([cell], (textOf) => fitOf(asked, [textOf(cell)]))
 
 /** What stands beside and above a cell. */
 export interface Beside {
@@ -57,19 +72,27 @@ export function compared(
   const [name, lowest] = [label.at(-1), headings.at(-1)]
   return {
     inner: {
-      row: row.length && name ? fitOf(row, [nameIn(name)]) : undefined,
-      heading: heading.length && lowest ? fitOf(heading, [nameIn(lowest)]) : undefined,
+      row: row.length && name ? fitIn(row, name) : undefined,
+      heading: heading.length && lowest ? fitIn(heading, lowest) : undefined,
     },
     row: row.length
-      ? rowFit(row, textsOf(label), textsOf([context]), [
-          ...around,
-          ...left,
-          ...(label.length ? groups : []),
-        ])
+      ? closer(label, (textOf) =>
+          rowFit(row, textsOf(label, textOf), textsOf([context]), [
+            ...around,
+            ...left,
+            ...(label.length ? groups : []),
+          ]),
+        )
       : undefined,
     beside: !!both && isFit(both) && !both.extra.length,
     heading: heading.length
-      ? withoutOwn(heading, textsOf(headings), [...around, ...textsOf([context]), ...above])
+      ? closer(headings, (textOf) =>
+          withoutOwn(heading, textsOf(headings, textOf), [
+            ...around,
+            ...textsOf([context]),
+            ...above,
+          ]),
+        )
       : undefined,
   }
 }

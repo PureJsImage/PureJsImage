@@ -1,5 +1,5 @@
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, isValue, nameIn, sameLine } from './cells.ts'
+import { type Cell, cellOf, isValue, sameLine } from './cells.ts'
 import { crossings } from './crossings.ts'
 import { Grid } from './drawn.ts'
 import {
@@ -7,6 +7,7 @@ import {
   type Beside,
   closestOf,
   compared,
+  fitIn,
   isFit,
   levelOf,
   type Read,
@@ -41,7 +42,7 @@ export interface Cells {
 /** Cells with a word of some names. Those with the most words come first, in one group. */
 function anchorsOf(cells: readonly Cell[], asked: readonly string[]): readonly (readonly Cell[])[] {
   const groups = Map.groupBy(cells, (cell) => {
-    const { full, own } = fitOf(asked, [nameIn(cell)])
+    const { full, own } = fitIn(asked, cell)
     return full ? Infinity : own
   })
   return [...groups]
@@ -200,8 +201,8 @@ export class Tables {
     const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
     const headNames = asked.heading.length ? anchorsOf(this.#cells, asked.heading) : []
     const whole = [
-      ...rowNames.flat().filter((cell) => fitOf(asked.row, [nameIn(cell)]).level > 1),
-      ...headNames.flat().filter((cell) => fitOf(asked.heading, [nameIn(cell)]).level > 1),
+      ...rowNames.flat().filter((cell) => fitIn(asked.row, cell).level > 1),
+      ...headNames.flat().filter((cell) => fitIn(asked.heading, cell).level > 1),
     ]
     const isUnder = (cell: Cell) =>
       headNames.flat().some((name) => shared(spanOf(name), spanOf(cell)) > 0)

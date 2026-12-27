@@ -128,3 +128,24 @@ describe('a value that holds for several rows', () => {
     expect([answer.found, ...texts(answer)]).toEqual(['yes', '65'])
   })
 })
+
+it('finds a name with and without the number of its footnote', async () => {
+  // Helvetica: "Mean depth" is 51.7 points wide, and "Lake inlet" 42.8.
+  const file = sheet([
+    ...rows([72, 220, 360], 700, [
+      ['Place', 'Mean depth', 'Width'],
+      ['Lake inlet', '12.5', '31'],
+      ['Old mill', '13.5', '32'],
+    ]),
+    ['1', 272.4, 704, 6.5],
+    ['2', 115.4, 686, 6.5],
+    ['1 Taken in the first week of the year.', 72, 620],
+  ])
+  const headings = ['Mean depth', 'Mean depth\u00b9', 'Mean depth 1']
+  for (const heading of headings)
+    for (const row of ['Lake inlet', 'Lake inlet\u00b2', 'Lake inlet 2']) {
+      const { found, citations } = await cite(file, { row, heading })
+      expect([found, citations[0]?.regions[0]?.text], `${row}, ${heading}`).toEqual(['yes', '12.5'])
+    }
+  expect((await cite(file, { row: 'Lake inlet', heading: 'Mean depth 3' })).found).toBe('no')
+})
