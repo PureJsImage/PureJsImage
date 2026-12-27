@@ -129,7 +129,7 @@ const usage = {
     about: ['measurement', 'inspection'],
   },
   [commandName]: {
-    line: `${commandName} FOLDER --job JOB.json --output RESULT: the same values of many files, as a table with a picture and a citation for each`,
+    line: `${commandName} FOLDER --job JOB.json: one table of values from many files, each with a citation`,
     commands: [
       `${commandName} FOLDER|FILE... --job JOB.json --output RESULT [--max-seconds N] [--fonts DIR|none] [--limits FILE]`,
       `${commandName} RESULT [FOLDER] --check`,
