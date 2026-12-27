@@ -1,0 +1,31 @@
+src/accelerators/wasm/jpeg.ts
+  s_d4ca00bc3d30aa::t_3d0ad91e4e5de0 10,12-17
+src/codecs/jpeg-baseline.ts
+  s_d4ca00bc3d30aa::t_a8e0d706c3fda8 37,39-46
+src/codecs/jpeg-display-semantics.ts
+  s_d4ca00bc3d30aa::t_9185f24fb3f66b 5
+src/codecs/jpeg-encode.ts
+  s_d4ca00bc3d30aa::t_c42ea4d8476bb5 16
+src/codecs/jpeg-huffman-tables.ts
+  s_d4ca00bc3d30aa::t_cdc4abe1f094ff 335-402
+src/codecs/jpeg-metadata.ts
+  s_d4ca00bc3d30aa::t_b0f402affeb4d1 1,209-259
+src/codecs/jpeg.ts
+  s_d4ca00bc3d30aa::t_27fb3c4b43f60e 26-31,134-137,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a873b6884d37dfe9f14b8cf88b49961bd370ed2d",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
