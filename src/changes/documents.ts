@@ -14,9 +14,9 @@ import {
   type Version,
   versionOf,
 } from './figures.ts'
-import { inPlace, prepareFigures } from './inplace.ts'
+import { drawnBefore, inPlace, prepareFigures } from './inplace.ts'
 import type { Line, PageLines } from './lines.ts'
-import { Matcher } from './matcher.ts'
+import { Matcher, type Outcome } from './matcher.ts'
 import { Looks, onlyWords } from './pages.ts'
 import { openPaper, type Paper } from './paper.ts'
 import type { Box } from './places.ts'
@@ -221,7 +221,9 @@ async function compared(
   // Small views of all pictures on a page come from one drawing of it.
   const sorted = (items: readonly FigureItem[]) => items.toSorted((a, b) => a.page - b.page)
   const all = sorted([...placed.olds, ...rest.still])
-  const outcomes = await matcher.run(all, sorted(placed.news), partners, rest.still)
+  const outcomes: Outcome<FigureItem>[] = []
+  for (const outcome of await matcher.run(all, sorted(placed.news), partners, rest.still))
+    outcomes.push(await drawnBefore(outcome, [before, after], pairs, matcher))
   for (const { item, message } of matcher.failed)
     failed.push({ file: `${item.paper === after ? 'new' : 'old'}, ${item.name}`, message })
   const drawn = await drawings(one, two, { matched, wording }, pages, pairs, lost)

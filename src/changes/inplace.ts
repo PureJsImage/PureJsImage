@@ -1,7 +1,8 @@
 import { changeAt, leastOther, onEdge } from './drawings.ts'
-import { alikeOn, type FigureItem, isIcon, placeOf, tooSmall } from './figures.ts'
-import type { Matcher } from './matcher.ts'
+import { alikeOn, type FigureItem, isIcon, itemOf, placeOf, tooSmall } from './figures.ts'
+import type { Matcher, Outcome } from './matcher.ts'
 import { leastUnlike, type PagePair } from './pages.ts'
+import type { Paper } from './paper.ts'
 import { meets } from './places.ts'
 import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
@@ -35,6 +36,41 @@ async function editsOf(pair: PagePair, item: FigureItem) {
   return spots.filter((spot, i) =>
     i < mostSeen ? (again[i] ?? 0) >= leastUnlike : spot.strength >= clear,
   )
+}
+
+/** In a picture that is really new, nearly all sharp edges are new. */
+const newEdges = 0.9
+const otherKind =
+  'Only one of the files stores this as a picture. The other page shows nearly the same there. Look at both pages.'
+
+/** Programs turn some shapes into pictures. Such a picture is not new when the old page shows it too. */
+export async function drawnBefore(
+  outcome: Outcome<FigureItem>,
+  [one, two]: readonly [Paper, Paper],
+  pairs: ReadonlyMap<number, PagePair>,
+  matcher: Matcher<FigureItem>,
+): Promise<Outcome<FigureItem>> {
+  const { verdict, old, new: next, was } = outcome
+  const item = next ?? old
+  if ((verdict !== 'new' && verdict !== 'gone') || was || !item || item.whole) return outcome
+  const pair = [...pairs.values()].find((pair) => item.page === (next ? pair.new : pair.old))
+  if (!pair || pair.turn) return outcome
+  const place = next ? item.box : pair.toNew(item.box)
+  if (pair.share(place).edges >= newEdges) return outcome
+  const shown = next
+    ? itemOf(one, { ...item, page: pair.old, box: pair.toOld(item.box) })
+    : itemOf(two, { ...item, page: pair.new, box: place })
+  const [before, after] = next ? [shown, next] : [item, shown]
+  await matcher.prepare(after, before)
+  const compared = matcher.known(before, after)
+  if (!compared?.placed || compared.found.verdict === 'other') return outcome
+  const { verdict: found, changes } = compared.found
+  return {
+    ...(found === 'same' ? { verdict: found } : { verdict: 'unclear', reason: otherKind }),
+    ...(changes ? { changes } : {}),
+    old: before,
+    new: after,
+  }
 }
 
 /** Does the work of the matcher for the figures of two pages while the drawings are in memory. */

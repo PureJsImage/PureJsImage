@@ -30,7 +30,7 @@ export interface Version {
   readonly pictured: ReadonlySet<number>
 }
 
-function itemOf(
+export function itemOf(
   paper: Paper,
   facts: Omit<FigureItem, 'open' | 'glance' | 'paper' | 'inner'>,
 ): FigureItem {

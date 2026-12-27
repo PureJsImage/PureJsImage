@@ -60,7 +60,7 @@ function keeping(picture: Picture, item: Item): Picture {
   }
 }
 
-interface Compared {
+export interface Compared {
   readonly found: Found
   /** The pictures lie on each other. */
   readonly placed: boolean
@@ -109,8 +109,8 @@ export class Matcher<T extends Item> {
   }
 
   /** The answer for two pictures that were compared before. */
-  known(old: T, next: T): Found | undefined {
-    return this.#known.get(next)?.get(old)?.found
+  known(old: T, next: T): Compared | undefined {
+    return this.#known.get(next)?.get(old)
   }
 
   async #compare(old: T, next: T): Promise<Compared> {

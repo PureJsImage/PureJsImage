@@ -11,6 +11,7 @@ async function documents(old: Buffer, next: Buffer): Promise<DocumentChanges> {
   return changes
 }
 const other = ({ figures }: DocumentChanges) => figures.filter(({ verdict }) => verdict !== 'same')
+const verdicts = ({ figures }: DocumentChanges) => figures.map(({ verdict }) => verdict)
 const tall = 200
 const show = (x: number, y: number, text: string, size = 11) =>
   `BT /F ${size} Tf ${x} ${tall - y} Td (${text}) Tj ET`
@@ -224,6 +225,35 @@ describe('a report that another program saved', () => {
     const dot = '<circle cx="200" cy="150" r="5"/>'
     const edited = await documents(old, await save(true, dot))
     expect(other(edited)).toMatchObject([{ verdict: 'edited' }])
+  })
+
+  it('does not call shapes new that another program stored as a coarse picture', async () => {
+    // Dots and bars from the left upper corner of a place 180 wide and 135 high.
+    const at = [7, 40, 71, 97, 128, 160].flatMap((x, i) =>
+      [9, 33, 58, 84, 110].map(
+        (y, j) => [x, y + 3 * ((i + j) % 4), 4 + ((3 * i + j) % 5)] as const,
+      ),
+    )
+    const wide = (size: number) => 2 * size + 6
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="135"><rect width="180" height="135"
+      fill="#fff"/>${at.map(([x, y, size]) => `<rect x="${x}" y="${y}" width="${wide(size) / 2}" height="${size}"/>`).join('')}</svg>`
+    const coarse = await sharp(Buffer.from(svg)).resize(120, 90).png().toBuffer()
+    const data = await sharp(coarse).resize(288, 216, { fit: 'fill' }).jpeg().toBuffer()
+    const lines = [[72, 20, 'A key to the map']] as const
+    const shapes = at
+      .map(([x, y, size]) => `${300 + x} ${737 - y - size} ${wide(size) / 2} ${size} re`)
+      .join(' ')
+    const drawn = paper([{ lines, shapes: `${shapes} f` }])
+    const stored = paper([{ lines, pictures: [[300, 190, data]] }])
+    for (const report of [await documents(drawn, stored), await documents(stored, drawn)]) {
+      expect(report.figures.length).toBeGreaterThan(0)
+      for (const { verdict } of report.figures) expect(['same', 'unclear']).toContain(verdict)
+    }
+    // Another picture on the place of the shapes is new.
+    const photo = await scene(42).jpeg().toBuffer()
+    const other = paper([{ lines, pictures: [[300, 190, photo]] }])
+    expect(verdicts(await documents(drawn, other))).toContain('new')
+    expect(verdicts(await documents(other, drawn))).toContain('gone')
   })
 
   it('tells a mark beside a picture that touches its edge', async () => {
