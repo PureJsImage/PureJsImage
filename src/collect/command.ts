@@ -127,6 +127,7 @@ export async function collectCommand(host: Host, args: readonly string[], signal
     .filter((state) => needsPerson({ state }))
     .reduce((sum, one) => sum + found[one], 0)
   const exitCode = open ? 2 : found.no ? 1 : 0
+  const { outside } = facts
   const folder = slashed(output)
   return {
     schemaVersion: 1,
@@ -134,9 +135,15 @@ export async function collectCommand(host: Host, args: readonly string[], signal
     found,
     table: `${folder}/table.csv`,
     report: `${folder}/report.html`,
-    next: open
-      ? `${open} ${open === 1 ? 'line needs' : 'lines need'} a person. They are the first ones in the report, each with its picture.`
-      : 'No line has a doubt.',
+    next: [
+      open
+        ? `${open} ${open === 1 ? 'line needs' : 'lines need'} a person.`
+        : 'No line has a doubt.',
+      ...(outside
+        ? [`${outside} ${outside === 1 ? 'value is' : 'values are'} outside the limit.`]
+        : []),
+      ...(open || outside ? ['The report starts with them, each with its picture.'] : []),
+    ].join(' '),
     check: `${host.program} ${commandName} ${quoted(folder)} ${quoted(relative('.', base) || '.')} --check`,
     ...(exitCode ? { exitCode } : {}),
   }

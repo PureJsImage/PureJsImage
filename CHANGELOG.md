@@ -18,6 +18,11 @@ All notable changes to PureJsImage are documented in this file.
   `heading` in code. The names can be shorter, without the unit or in another order, and `notes` says what the file calls
   them. When there is no such cell, `reason` says which of the two names the file has. An empty cell, a dash, a crossed-out
   value and a cell over several rows are named as such. [The guide](docs/cite.md#ask-by-names) has the rules.
+- `purejsimage evidence FOLDER --job JOB.json --output RESULT` asks many files the same questions and writes one table. Each value
+  has its page, a small picture and a citation that opens again, and `report.html` shows them next to each other. A value is
+  compared with its limit when both are certain. Missing, doubtful and failed ones keep their line. A stopped run goes on when it is
+  started again, and `--check` opens all citations again. In code it is `collectFolder` from `purejsimage/collect`, and `collect`
+  works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
 - For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
   Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
   earlier version is built again.
@@ -29,6 +34,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- A table that is saved as CSV keeps a spreadsheet from running its text as a formula. Text that starts with `=`, `+`, `-` or `@`
+  gets a `'` in front. Numbers stay as they are.
 - `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
   a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
