@@ -149,12 +149,13 @@ async function readPage(
     )
   const turn = turnOf(seen)
   const straight = turnGray(gray, turn)
+  const budget = { pixels: 4 * gray.width * gray.height }
   return {
     by: answer.by,
     words: seen
       .map((word) => ({ ...word, ...upright(word, gray, turn) }))
       .map((word, i, all) =>
-        marksFit(straight, word) && !startsLate(straight, word, all[i - 1])
+        marksFit(straight, word) && !startsLate(straight, word, all[i - 1], budget)
           ? word
           : { ...word, confidence: Math.min(doubtful, word.confidence ?? doubtful) },
       ),

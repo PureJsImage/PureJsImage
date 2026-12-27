@@ -132,17 +132,28 @@ export function marksFit(gray: Gray, word: ReadWord) {
 
 /**
  * Whether something stands right before a number that the reader did not give, such as the point of
- * `.39`, a minus sign or its first digit. `before` is the word that was read before it.
+ * `.39`, a minus sign or its first digit. `before` is the word that was read before it. `budget` holds
+ * the pixels that all words together may look at, because a narrow and high box looks at far more than
+ * it covers. Without a look the answer is yes.
  */
-export function startsLate(gray: Gray, word: ReadWord, before: ReadWord | undefined) {
+export function startsLate(
+  gray: Gray,
+  word: ReadWord,
+  before: ReadWord | undefined,
+  budget: { pixels: number },
+) {
   if (!/^\d/u.test(word.text)) return false
   const { height } = word
   const x = Math.max(0, Math.floor(word.x - 1.2 * height))
   const y = Math.max(0, Math.floor(word.y - 0.25 * height))
   const right = word.x + Math.min(word.width, 2 * height)
   const area = { x, y, width: right - x, height: word.y + 1.25 * height - y }
+  budget.pixels -= Math.min(mostPixels, area.width * area.height)
+  if (budget.pixels < 0) return true
   const bottomEdge = Math.min(gray.height, Math.ceil(y + area.height)) - y
   const edge = word.x - x
+  // The word before can stand in the row above.
+  const same = before && before.y < word.y + height && word.y < before.y + before.height
   const pieces = piecesOf(gray, area)
   const own = pieces.filter(({ left, right }) => (left + right) / 2 > edge)
   const most = Math.max(0, ...own.map(({ top, bottom }) => bottom - top))
@@ -160,7 +171,7 @@ export function startsLate(gray: Gray, word: ReadWord, before: ReadWord | undefi
       bottom < bottomEdge &&
       top > digit.top - 0.15 * most &&
       bottom < digit.bottom + 0.15 * most &&
-      !(before && x + right <= before.x + before.width + 1 && x + left >= before.x - 1),
+      !(same && x + right <= before.x + before.width + 1 && x + left >= before.x - 1),
   )
   // Dots that lead to a page number are no points.
   return missed.length === 1 && missed.every((one) => digit.left - one.right < 0.45 * most)

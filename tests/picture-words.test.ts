@@ -274,6 +274,36 @@ describe('an answer from words of a picture', () => {
     ])
   })
 
+  it('stops looking beside words when narrow and high boxes make that slow', async () => {
+    const { confidence = [] } = await textOf(scan, async (page) => {
+      const { by, words } = await reader(page)
+      const { x = 0, y = 0 } = words.find(({ text }) => text === '23.4') ?? {}
+      const high = { x, y: y - 30, width: 2, height: 90, confidence: 0.95 }
+      return { by, words: Array.from({ length: 300 }, (_, i) => ({ ...high, text: `${100 + i}` })) }
+    })
+    const all = confidence.flat().map(Number)
+    expect([all.length, Math.max(...all), all.filter((one) => one === 0.5).length > 100]).toEqual([
+      300,
+      0.95,
+      true,
+    ])
+  })
+
+  it('sees a lost digit at the start of a row', async () => {
+    const file = sheet([
+      ['3200', 60, 100],
+      ['1300', 60, 60],
+    ])
+    const words = readerOf(file, (word) =>
+      word.text === '1300'
+        ? { ...word, text: '300', x: word.x + 0.25 * word.width, width: 0.75 * word.width }
+        : word,
+    )
+    const scan = await scanOf(file)
+    expect((await cite(scan, { find: '300', words })).found).toBe('unclear')
+    expect((await cite(scan, { find: '3200', words })).found).toBe('yes')
+  })
+
   it('does not take a part of a number that is written with a space', async () => {
     const file = fans('48 816')
     const one = await scanOf(file)
