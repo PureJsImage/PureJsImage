@@ -1,0 +1,34 @@
+tests/tesseract.test.ts
+  s_354d78f9f37886::t_8887383f2546bf 29-57,74-85,162-196,199,210,213,218
+  s_354d78f9f37886::t_c6d6c18f62c4d1 5,24-28,197-198,200-209,211-212,214-217,219
+src/cli/second-look.ts
+  s_354d78f9f37886::t_9ae26e55e44f54 2-10,12-15,17-26,33-40,42-57,59-66,68,75,78,84-88,91-92,100-105,107-112
+  s_354d78f9f37886::t_45802d144662b0 11,41,58,67,77,79,90,93-99
+  s_354d78f9f37886::t_e329d727fac362 1,16,76,82,89
+  s_354d78f9f37886::t_e227e881b2dad3 27-32,69-74,80-81,83,106
+src/cli/tesseract.ts
+  s_354d78f9f37886::t_e329d727fac362 156-160,162-163
+  s_354d78f9f37886::t_e227e881b2dad3 132,141-142
+  s_354d78f9f37886::t_45802d144662b0 7,131,133,146,161
+  s_354d78f9f37886::t_9ae26e55e44f54 137,148
+  s_354d78f9f37886::t_335d9dde228165 143-145
+src/pdf-pages/checked-words.ts
+  s_354d78f9f37886::t_9ae26e55e44f54 2-5,38,57,118
+  s_354d78f9f37886::t_45802d144662b0 125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe86c8fc3f77ee5693e9ad852f2c3c540e855ecb",
+  "prompts": {},
+  "sessions": {
+    "s_354d78f9f37886": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b838-1d62-7ef1-80d0-b65f6ef024f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
