@@ -1,0 +1,27 @@
+docs/compare.md
+  s_d4ca00bc3d30aa::t_15d7a61816fd74 44-45
+src/changes/letters.ts
+  s_d4ca00bc3d30aa::t_4e63b2eb8aeb6b 1,58-71,73-79,81-83,86-87,99-101,126
+src/changes/sight.ts
+  s_d4ca00bc3d30aa::t_4cedb607926280 327-329,339-340,352
+src/changes/standing.ts
+  s_d4ca00bc3d30aa::t_d143c3d10c2698 1-2,74
+tests/picture-words.test.ts
+  s_d4ca00bc3d30aa::t_d553453247ddda 401,419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "768b9b6e339eea6f392b3cd92824f0cceb5b800b",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
