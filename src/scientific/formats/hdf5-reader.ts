@@ -331,8 +331,9 @@ export const createHdf5ContainerReader = (
 /** Say which arrays of the file are not listed. */
 export const leftOutNote = (leftOut: readonly string[]) => {
   const more = leftOut.length - 5
+  const named = leftOut.slice(0, 5).map((item) => item.slice(0, 200))
   return leftOut.length
-    ? `Not listed: ${leftOut.slice(0, 5).join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
+    ? `Not listed: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
     : ''
 }
 

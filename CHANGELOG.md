@@ -29,7 +29,7 @@ All notable changes to PureJsImage are documented in this file.
 - TIFF files with WebP tiles open in `openImage`, `inspect` and `convert`. GDAL writes such files. For `openTiffDocument` and
   `createTiffReader`, pass `embeddedCodecs: [webpCodec]`.
 - HDF5 and NetCDF-4 files list boolean and enum arrays, with the names of the values in the metadata. Before, they were left out
-  without a word.
+  without a word. In such a file the index of the arrays after them changes. Their names stay the same.
 
 ### Changed
 
