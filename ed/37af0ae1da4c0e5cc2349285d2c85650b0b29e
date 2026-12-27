@@ -1,0 +1,41 @@
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_a02c703f7b1015 148,330-334
+src/cite/crossings.ts
+  s_d4ca00bc3d30aa::t_0bb1f7cd9cc73b 27-28,59,72
+src/cite/fits.ts
+  s_d4ca00bc3d30aa::t_7039f190bdb3aa 1,17-18,23-26,36,57,59-62,102-119,121-125,127
+src/cite/high-cells.ts
+  s_d4ca00bc3d30aa::t_2dc022769dc6a2 1-113
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_8f94c75c6dd52b 2,15,24-26,44,182-198,203-204,235-236,238-256,258-262,266,268-269,274,276
+src/cite/named-page.ts
+  s_d4ca00bc3d30aa::t_2ea93d5b124ad2 11,47-49,122,126,128
+src/cite/support.ts
+  s_d4ca00bc3d30aa::t_942d60d3258440 14,111
+tests/cite-by-name-tables.test.ts
+  s_296ed8010feb53::t_7c53bc30f07f2c 1-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed37af0ae1da4c0e5cc2349285d2c85650b0b29e",
+  "prompts": {},
+  "sessions": {
+    "s_296ed8010feb53": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5a0-a855-7423-ab19-d04b925c10b9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
