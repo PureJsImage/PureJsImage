@@ -15,6 +15,7 @@ export type Operation = { readonly about: string } & (
       readonly name: 'point'
       readonly options: Choice & { readonly x: number; readonly y: number }
     }
+  | { readonly name: 'cite'; readonly measure: MeasurementRequest & { readonly above: number } }
   | { readonly name: 'text'; readonly options: { readonly page: number } }
   | {
       readonly name: 'cite'
@@ -104,6 +105,13 @@ export async function operations(
       const { measurement } = await import('./measurement.ts')
       const entry = measurement(opened.document, report, options.dataset)
       if (entry) list.push(entry)
+      if (entry && 'request' in entry && entry.request.operation === 'peak-ratio')
+        list.push({
+          name: 'cite',
+          about:
+            'List places above a ratio, with stage positions and spectra. Replace all four windows and the limit and remove --example.',
+          measure: { ...entry.request, above: 1.5 },
+        })
     }
   }
   const layer = layers?.items.find(

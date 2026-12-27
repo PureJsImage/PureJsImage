@@ -157,8 +157,8 @@ it('gives the answers and files of the command line', async () => {
       expect(can, args.join(' ')).toEqual(here)
       for (const { command, reason } of can) {
         if (reason) continue
-        // These paths need no quotes.
-        const typed = command.split(' ')
+        // The example measurement is one quoted JSON argument.
+        const typed = command.split(' ').map((arg: string) => arg.replace(/^'|'$/gu, ''))
         expect(typed.shift()).toBe('purejsimage')
         expect((await run(typed)).exitCode, command).toBe(0)
       }
@@ -542,4 +542,23 @@ it('asks the shell to refuse files that arrive between stat and write', async ()
     expect(all.get(path)).toBe(late)
     if (args[0] === 'view') expect((await run([...args, '--overwrite'])).exitCode).toBe(0)
   }
+})
+
+it('saves and checks the spectra of an agent shell without a disk', async () => {
+  const { run, all } = shell([
+    ['map.wdf', await readFile(join(fixtures, 'scientific-containers/raman.wdf'))],
+  ])
+  const measure = JSON.parse(await readFile('examples/verified-measurements/raman.json', 'utf8'))
+  const made = await run([
+    'cite',
+    'map.wdf',
+    '--measure',
+    JSON.stringify({ ...measure, below: 4, take: 1 }),
+    '--output',
+    'map.png',
+  ])
+  expect(made.exitCode, made.stderr).toBe(0)
+  expect(all.has('map-spectra.csv')).toBe(true)
+  expect(all.has('map-place-1-0.png')).toBe(true)
+  expect((await run(['cite', 'map-place-1-0.json', 'map.wdf'])).exitCode).toBe(0)
 })
