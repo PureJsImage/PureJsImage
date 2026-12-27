@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findChanges } from '../src/changes/node.ts'
 import type { DocumentChanges } from '../src/changes/types.ts'
-import { paper, scene } from './helpers/changes.ts'
+import { paper, scene, signed } from './helpers/changes.ts'
 
 interface Product {
   readonly code?: string
@@ -203,6 +203,30 @@ describe('catalogs whose products moved', () => {
       expect.objectContaining({ kind: 'gone', old: '80.10' }),
       expect.objectContaining({ kind: 'new', new: '15.75' }),
     ])
+  })
+
+  it('tells words on top of a picture and the picture itself apart', async () => {
+    const file = async (picture: Buffer, count: number, top: number) =>
+      paper([
+        {
+          lines: [
+            [60, 30, 'All values were read twice.'],
+            [90, top - 100, `Sold ${count} of them`],
+            [60, top + 20, 'Figure 1. The river at noon'],
+          ],
+          pictures: [[60, top, picture]],
+        },
+      ])
+    const save = async (word: string, quality: number) =>
+      (await signed(3, word)).jpeg({ quality }).toBuffer()
+    const before = await file(await save('A', 92), 40, 240)
+    const same = await compare(before, await file(await save('A', 80), 75, 400))
+    expect(pictures(same)).toEqual([])
+    const edited = await compare(before, await file(await save('H', 80), 75, 400))
+    expect(pictures(edited)).toEqual([['Figure 1. The river at noon', 'edited']])
+    expect(edited.figures.flatMap(({ changes }) => changes ?? [])).toHaveLength(1)
+    for (const report of [same, edited])
+      expect(words(report)).toEqual([expect.objectContaining({ old: '40', new: '75' })])
   })
 
   it('leaves the numbered figures of a report to the comparison of reports', async () => {

@@ -46,6 +46,9 @@ const doubtful = 2
 /** The same for colors, which another white balance changes, and for a page, whose letters can move. */
 const doubtfulColor = 2.8
 
+export const doubtfulPlace =
+  'A small place looks different. It can be a change or a trace of compression.'
+
 /** Levels of 255 between equal pixels: less is not worth a word, and more is a change. */
 const [faint, visible] = [10, 18]
 
@@ -299,7 +302,7 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
     return {
       ...known,
       verdict: 'unclear',
-      reason: 'A small place looks different. It can be a change or a trace of compression.',
+      reason: doubtfulPlace,
       changes: weak,
     }
   if (noisy)

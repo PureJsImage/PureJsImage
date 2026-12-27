@@ -113,7 +113,7 @@ export function versionOf(
 }
 
 /** From pixels of a picture to the page grid. */
-function onPage({ inner, detail, paper, page }: FigureItem, box: Box): Box {
+export function onPage({ inner, detail, paper, page }: FigureItem, box: Box): Box {
   const [x, y, wide, high] = inner
   const { width, height } = paper.part(page, inner, detail)
   const [sx, sy] = [wide / width, high / height]
@@ -194,7 +194,7 @@ export function changeOf(
       ? {
           changes: changes.map((change) => ({
             ...change,
-            old: onPage(was ?? old, change.old),
+            old: onPage(old, change.old),
             new: onPage(next, change.new),
           })),
         }
@@ -282,7 +282,7 @@ const differs = (
   side: 'old' | 'new',
 ) => (boxes.get(page) ?? []).some((box) => strongest(box, side, 'word') >= leastUnlike)
 
-function common(a: Box, b: Box): Box | undefined {
+export function common(a: Box, b: Box): Box | undefined {
   const [left, top] = [Math.max(a[0], b[0]), Math.max(a[1], b[1])]
   const [right, bottom] = [Math.min(a[0] + a[2], b[0] + b[2]), Math.min(a[1] + a[3], b[1] + b[3])]
   return right > left && bottom > top ? [left, top, right - left, bottom - top] : undefined

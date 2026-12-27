@@ -1,9 +1,18 @@
 import { changeAt, leastOther, onEdge } from './drawings.ts'
-import { alikeOn, type FigureItem, isIcon, itemOf, placeOf, tooSmall } from './figures.ts'
+import {
+  alikeOn,
+  common,
+  type FigureItem,
+  isIcon,
+  itemOf,
+  placeOf,
+  tooSmall,
+  type Version,
+} from './figures.ts'
 import type { Matcher, Outcome } from './matcher.ts'
+import { onlyByWords } from './overwords.ts'
 import { leastUnlike, type PagePair } from './pages.ts'
 import type { Paper } from './paper.ts'
-import { meets } from './places.ts'
 import type { Products } from './products.ts'
 import type { Spot } from './sight.ts'
 import type { FigureChange } from './types.ts'
@@ -32,7 +41,12 @@ async function editsOf(pair: PagePair, item: FigureItem) {
   if (pair.rough || pair.share(item.inner).edges >= mostEdges) return []
   const { grid } = item.paper.pages[item.page - 1] ?? { grid: [0, 0] as const }
   const spots = pair.spots
-    .filter(({ box }) => meets(box, item.inner, 0) && !(item.whole && onEdge(box, grid)))
+    .flatMap((spot) => {
+      // A place can reach from the words beside a picture into it.
+      const box = common(spot.box, item.inner)
+      if (!box || (item.whole && onEdge(spot.box, grid))) return []
+      return [{ ...spot, box, core: common(spot.core, item.inner) ?? box }]
+    })
     .sort((a, b) => b.strength - a.strength)
   const again = await pair.closer(spots.slice(0, mostSeen).map(({ core }) => core))
   // Otherwise it can be a trace of how a program saved the picture.
@@ -109,6 +123,7 @@ export async function inPlace(
   news: readonly FigureItem[],
   pairs: ReadonlyMap<number, PagePair>,
   matcher: Matcher<FigureItem>,
+  [one, two]: readonly [Version, Version],
   products?: Products,
 ) {
   const figures: FigureChange[] = []
@@ -123,7 +138,8 @@ export async function inPlace(
         sameBox(other, item) &&
         isSameProduct(other, item, products),
     )
-    const edits = old ? await editsOf(pair, item) : []
+    const found = old ? await editsOf(pair, item) : []
+    const edits = found.filter((spot) => !onlyByWords(pair, spot.box, one, two))
     if (!old || !edits.length) continue
     if (isWeak(edits) && matcher.known(old, item)) continue
     taken.add(old).add(item)

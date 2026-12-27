@@ -20,6 +20,7 @@ import { countItems, itemsLine, outcomesOf } from './items.ts'
 import { ItemWords } from './itemwords.ts'
 import type { Line, PageLines } from './lines.ts'
 import { Matcher, type Outcome } from './matcher.ts'
+import { withoutWords } from './overwords.ts'
 import { Looks, onlyWords } from './pages.ts'
 import { openPaper, type Paper } from './paper.ts'
 import type { Box } from './places.ts'
@@ -232,7 +233,7 @@ async function compared(
   failed.push(...looks.failed)
   const wording = matched.changes(standing(matched, pairs))
   const stood = await standingFigures(one, two, pairs, lost, products)
-  const placed = await inPlace(stood.olds, stood.news, pairs, matcher, products)
+  const placed = await inPlace(stood.olds, stood.news, pairs, matcher, [one, two], products)
   const partners = partnersOf(placed.olds, placed.news, pages, even, products)
   // Small views of all pictures on a page come from one drawing of it.
   const sorted = (items: readonly FigureItem[]) => items.toSorted((a, b) => a.page - b.page)
@@ -240,7 +241,9 @@ async function compared(
   const outcomes: Outcome<FigureItem>[] = []
   const compared = await matcher.run(all, sorted(placed.news), partners, stood.still)
   for (const outcome of products ? outcomesOf(compared, products) : compared)
-    outcomes.push(await drawnBefore(outcome, [before, after], pairs, matcher))
+    outcomes.push(
+      await drawnBefore(withoutWords(outcome, one, two), [before, after], pairs, matcher),
+    )
   for (const { item, message } of matcher.failed)
     failed.push({ file: `${item.paper === after ? 'new' : 'old'}, ${item.name}`, message })
   const drawn = await drawings(one, two, { matched, wording }, pages, pairs, lost)
