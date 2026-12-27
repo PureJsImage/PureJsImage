@@ -1,0 +1,29 @@
+src/changes/inplace.ts
+  s_d4ca00bc3d30aa::t_4f49d9c703a9a3 16,63-68,87-94
+tests/changes-catalog.test.ts
+  s_354d78f9f37886::t_a692cb851402be 194-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "764ced06eaea132d12accca5754e635c3bfb2dcc",
+  "prompts": {},
+  "sessions": {
+    "s_354d78f9f37886": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b838-1d62-7ef1-80d0-b65f6ef024f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
