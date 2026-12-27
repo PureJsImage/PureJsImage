@@ -1,0 +1,60 @@
+examples/cloudflare-dynamic-worker/check.ts
+  s_0f7ee5fe4520df::t_6b59956ba1627e 4,12-19,25-81,84-95,100
+  s_0f7ee5fe4520df::t_cd0d6afdb69535 8,102-105
+  s_0f7ee5fe4520df::t_b572afafb1efdf 83
+  s_0f7ee5fe4520df::t_5926807da56a8d 1-3,5-7,9-11,20-24,82,96-99,101,106-118
+examples/cloudflare-dynamic-worker/local.ts
+  s_0f7ee5fe4520df::t_6b59956ba1627e 26-55
+  s_0f7ee5fe4520df::t_85357fbe1ab7ff 1-25,56
+examples/cloudflare-dynamic-worker/jobs/cite.ts
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1-14
+examples/cloudflare-dynamic-worker/module.ts
+  s_0f7ee5fe4520df::t_e7f4fd2406a460 2,11-13,16-17,20-21
+  s_0f7ee5fe4520df::t_191f8b393183fb 34
+  s_0f7ee5fe4520df::t_6b59956ba1627e 14,44
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1,3-7,9-10,15,22-29,35-41,43,45-48
+  s_0f7ee5fe4520df::t_f03458fa293679 8,18-19,30-33,42
+examples/cloudflare-dynamic-worker/sample.ts
+  s_0f7ee5fe4520df::t_6b59956ba1627e 32
+  s_0f7ee5fe4520df::t_e6596303a88cb7 1-31,33-40
+examples/cloudflare-dynamic-worker/jobs/plane.ts
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1-15
+examples/cloudflare-dynamic-worker/tsconfig.json
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1-13
+examples/cloudflare-dynamic-worker/.gitignore
+  s_0f7ee5fe4520df::t_cd0d6afdb69535 1
+examples/cloudflare-dynamic-worker/README.md
+  s_0f7ee5fe4520df::t_3060732e556e97 1-49
+examples/cloudflare-dynamic-worker/demo.ts
+  s_0f7ee5fe4520df::t_6b59956ba1627e 2-5,17-34,36-47,49-51
+  s_0f7ee5fe4520df::t_cd0d6afdb69535 1,7-15,35,48
+  s_0f7ee5fe4520df::t_169cee56f84f70 6,16
+examples/cloudflare-dynamic-worker/jobs/page.ts
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1-16
+examples/cloudflare-dynamic-worker/package.json
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1-20
+examples/cloudflare-dynamic-worker/jobs/thumbnail.ts
+  s_0f7ee5fe4520df::t_a3c93355de7b3f 1-12
+examples/cloudflare-dynamic-worker/imports.d.ts
+  s_0f7ee5fe4520df::t_692263e54b74ce 1-7
+examples/cloudflare-dynamic-worker/sizes.ts
+  s_0f7ee5fe4520df::t_990666e3a8ce4f 1-17
+examples/cloudflare-dynamic-worker/worker.ts
+  s_0f7ee5fe4520df::t_e8c7f7ea011bcc 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31171d3ba1f45a58b63d014456b882755c702ea5",
+  "prompts": {},
+  "sessions": {
+    "s_0f7ee5fe4520df": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b5e8-a8ce-7b43-adc7-74ff39c08a01",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
