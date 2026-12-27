@@ -13,7 +13,6 @@ import {
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
-import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -198,7 +197,9 @@ export async function connect(
     found,
     notes = [],
     advice = [],
-  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes, found: undefined }
+  } = bright
+    ? (await import('./measure.ts')).measure(context, key, runs, shapes, bright)
+    : { table: shapes, found: undefined }
   const result = {
     ...{ runs, table, measured: table },
     ...(found ? { found } : {}),

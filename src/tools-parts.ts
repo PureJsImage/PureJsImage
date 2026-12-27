@@ -27,6 +27,7 @@ import { connect as montage } from './blocks/montage/kernel.ts'
 import { connect as morphology } from './blocks/morphology/kernel.ts'
 import * as nativeSource from './blocks/native-source.ts'
 import { connect as objects } from './blocks/objects/kernel.ts'
+import * as measure from './blocks/objects/measure.ts'
 import { connect as outline } from './blocks/outline/kernel.ts'
 import { connect as overlay } from './blocks/overlay/kernel.ts'
 import { connect as pageFacts } from './blocks/pageFacts/kernel.ts'
@@ -110,6 +111,7 @@ export const parts: readonly object[] = [
   everyPlane,
   grayPhoto,
   nativeSource,
+  measure,
   photoSource,
   pieces,
   plan,
