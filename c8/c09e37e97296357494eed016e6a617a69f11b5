@@ -1,0 +1,37 @@
+benchmark/evidence/score.ts
+  s_d8d6ef834be051::t_7a12cb17cd9dcc 1,6,32-38,73-78,80-82,90-92,96-103,106-115,118,122,126-129,131,138,149-157,162,190,194,207-211,216,229,234-241,245,251,253-254,256-261,263,343,349-360,363-369
+  s_d8d6ef834be051::t_024695b01a33cd 3,43,93,116-117,120-121,123,137,158-161,163,242,262,264,348,361-362
+  s_d8d6ef834be051::t_06c3631658d094 176-179,318-320
+benchmark/evidence/csv.ts
+  s_d8d6ef834be051::t_8f7df65455bd56 10-12,15
+  s_d8d6ef834be051::t_7a12cb17cd9dcc 1-4,6-9,13-14,20-21,24-27,29-36,41-43,48-58,63-78
+  s_d8d6ef834be051::t_22c0dfeadbe510 22
+  s_d8d6ef834be051::t_ad99e52bd89da8 23
+  s_d8d6ef834be051::t_14cd6621555516 28,37-40
+  s_d8d6ef834be051::t_024695b01a33cd 5,16-19,44-47,59-62,79-81
+  s_d8d6ef834be051::t_6fb93697026dd0 82
+benchmark/evidence/compare.ts
+  s_d8d6ef834be051::t_1e050f97527eb9 25-33
+benchmark/evidence/make/books.ts
+  s_d8d6ef834be051::t_fc8619fee2b71a 91
+benchmark/evidence/make/folders.ts
+  s_d8d6ef834be051::t_e08caaadbe3343 12,24,42-43,100,256-259
+benchmark/evidence/truth.ts
+  s_d8d6ef834be051::t_5d66c313af326a 12-13,57-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8c09e37e97296357494eed016e6a617a69f11b5",
+  "prompts": {},
+  "sessions": {
+    "s_d8d6ef834be051": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b77e-53cd-73b3-9393-aa2b2f5a93a6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
