@@ -1,0 +1,35 @@
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_ec497e23f47a62 9,411,413-421
+src/cite/decimal-mark.ts
+  s_d4ca00bc3d30aa::t_0b901c7e61a04f 1-110
+src/cite/open.ts
+  s_d4ca00bc3d30aa::t_a91b16f50c5316 11,218-224
+src/cite/printed.ts
+  s_d4ca00bc3d30aa::t_c1bac2506a916e 4,47-61,114,116,123-124,133,151
+src/cite/table-values.ts
+  s_d4ca00bc3d30aa::t_0d53269da417d8 5,62-70,127-132,134,153-154,170,189-194,234-237,255
+src/cite/tables.ts
+  s_d4ca00bc3d30aa::t_373188973178e1 2,13-20,35,333,349-350,367,381-431,575,581,585
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_cabdfc1ac2590f 4,245-246
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_16f9fec736818a 762,771
+tests/read-tables.test.ts
+  s_d4ca00bc3d30aa::t_d1afd64a55b196 2,4-5,7,210-273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec00595d4aaabd55aeea1394dcc32c9210cbf1e1",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
