@@ -1,0 +1,37 @@
+src/pdf-pages/units.ts
+  s_c348d1aa0a7513::t_fb76c50eeb9eef 1-6
+src/cite/printed.ts
+  s_c348d1aa0a7513::t_fb76c50eeb9eef 18
+  s_c348d1aa0a7513::t_ed645a71d632d5 2,19
+src/pdf-pages/text.ts
+  s_c348d1aa0a7513::t_ccdc7af77285e1 78
+  s_c348d1aa0a7513::t_bf301e2139ca09 69,220-231,248-251,296
+  s_c348d1aa0a7513::t_fb76c50eeb9eef 13,36-40,42-49,62-68,70-71,73-77,79-80,97,102,236-247,252,309
+  s_c348d1aa0a7513::t_5cdefe62930d8e 41,277
+src/pdf-pages/paint-order.ts
+  s_c348d1aa0a7513::t_27896741096a50 1-8
+src/pdf-pages/words.ts
+  s_c348d1aa0a7513::t_27896741096a50 26,537
+  s_c348d1aa0a7513::t_fb76c50eeb9eef 27,308,377,420,508,530,536,538
+  s_c348d1aa0a7513::t_7f00fd77e19514 4
+src/cite/find.ts
+  s_c348d1aa0a7513::t_bf15dfb4220004 37-38,298,308-309,389
+src/cite/value.ts
+  s_c348d1aa0a7513::t_19fc0bf1eab810 89,94-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be4a2b4506dcbef5588e817abd1affa5ea1d49eb",
+  "prompts": {},
+  "sessions": {
+    "s_c348d1aa0a7513": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b6ee-fbda-71b2-9c33-d63b24a10305",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
