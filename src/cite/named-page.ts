@@ -2,6 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { type Context, Surroundings } from './context.ts'
 import { rowsBeside } from './crossings.ts'
 import { type Placed, placed } from './direction.ts'
+import { fieldNote } from './field.ts'
 import { type Asked, closestOf, type Read } from './fits.ts'
 import { isDrawn } from './ink.ts'
 import { type Match, Search } from './match.ts'
@@ -128,6 +129,8 @@ export class NamedPage {
     }
     // The question agrees with both names, so most doubts about them say nothing more.
     const isSure = isRow && named.heading?.level === 3
+    const field =
+      asked.row.length && !asked.heading.length ? fieldNote(tables.look, named) : undefined
     const doubts = isSure ? table.doubts.filter((doubt) => serious.has(doubt)) : table.doubts
     return {
       page: this.#page,
@@ -139,7 +142,11 @@ export class NamedPage {
       match,
       words: this.#words,
       ...seen,
-      notes: [...notesOfNames(asked, named, seen), ...noteOf({ ...table, doubts })],
+      notes: [
+        ...(field ? [field] : []),
+        ...notesOfNames(asked, named, seen),
+        ...noteOf({ ...table, doubts }),
+      ],
     }
   }
 }
