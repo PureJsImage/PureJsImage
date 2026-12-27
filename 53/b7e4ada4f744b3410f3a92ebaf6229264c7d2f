@@ -1,0 +1,29 @@
+src/cite/crossings.ts
+  s_d4ca00bc3d30aa::t_04d875bdde01f0 18,104-111,145-153
+src/collect/disk.ts
+  s_d4ca00bc3d30aa::t_566eb7a4c229af 165-167,184,229,231,236
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_da49683cb3b3b8 375-378,382-383,406-407,431,439,453,460
+tests/cite-by-name-tables.test.ts
+  s_d4ca00bc3d30aa::t_4a9cf1d96fd0c3 4,152-161
+tests/collect-folder.test.ts
+  s_d4ca00bc3d30aa::t_e5d7257e1f9c7b 276-277
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_955399f597e5b0 138,544-567
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "53b7e4ada4f744b3410f3a92ebaf6229264c7d2f",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
