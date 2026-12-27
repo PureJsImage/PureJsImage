@@ -199,7 +199,9 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
     )
   for (const [i, line] of lines.entries()) {
     const below = line.cells.filter(isOfValues).map(({ text }) => text)
-    const isWide = (cell: Cell) =>
+    const isWide = (cell: Cell, next: Cell) =>
+      // "Limit" goes on with "(kg)" when the name beside that one is "Mean".
+      (!goesOn(cell.text, next.text) || below.every((text) => goesOn(cell.text, text))) &&
       lines
         .slice(0, i)
         .some(
@@ -216,7 +218,7 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
         !last ||
         cell.y - bottomOf(last) > 0.6 * letters ||
         drawnBetween(last, cell) ||
-        isWide(last) ||
+        isWide(last, cell) ||
         Math.abs(cell.height - last.height) > 0.4 * last.height ||
         line.cells.filter((one) => over(last, one)).length > 1 ||
         (!goesOn(last.text, cell.text) && reaches(last, line.cells))

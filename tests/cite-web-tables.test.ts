@@ -33,6 +33,39 @@ describe('tables as web pages and word processors print them', () => {
     expect(await namesOf(file, '52')).toEqual([['Well B'], ['Summer', 'Cost']])
   })
 
+  it('joins two lines of a heading that comes again beside a short one', async () => {
+    const x = [72, 200, 280, 360, 440]
+    const file = sheet([
+      ...rows([72, 226, 386], 700, [['', 'Summer', 'Winter']]),
+      ...[228, 388].map((right): Written => ['Limit', right - 21, 684]),
+      ...rows([72, 208, 280, 368, 440], 672, [['Place', '(m)', 'Mean', '(m)', 'Mean']]),
+      ...rows(x, 654, [
+        ['Well A', '1.21', '1.31', '1.41', '1.51'],
+        ['Well B', '1.22', '1.32', '1.42', '1.52'],
+        ['Well C', '1.23', '1.33', '1.43', '1.53'],
+        ['Well D', '1.24', '1.34', '1.44', '1.54'],
+      ]),
+    ])
+    expect(await namesOf(file, '1.21')).toEqual([['Well A'], ['Summer', 'Limit (m)']])
+    expect(await namesOf(file, '1.32')).toEqual([['Well B'], ['Summer', 'Mean']])
+    expect(await namesOf(file, '1.51')).toEqual([['Well A'], ['Winter', 'Mean']])
+  })
+
+  it('does not take the foot of a page for a row', async () => {
+    const file = sheet([
+      ...rows([60, 120, 220, 400], 700, [
+        ['Version', 'Date', 'Notes', 'Checked by'],
+        ['0.1', '1 May 2018', 'First words of', 'Ada Hall'],
+        ['', '', 'this version', ''],
+        ['0.2', '2 May 2018', 'More words of', 'Ada Hall'],
+        ['', '', 'this version', ''],
+        ['0.3', '3 May 2018', 'Last words', 'Ada Hall'],
+      ]),
+      ...rows([40, 420], 60, [['www.example.com', 'Copyright 2019']]),
+    ])
+    expect((await namesOf(file, '2019'))[0]).toEqual([])
+  })
+
   it('gives each wide heading its share of the headings that come again', async () => {
     const heads = rows([200, 280, 360, 440], 682, [['Flow', 'Depth', 'Flow', 'Depth']])
     const values = [664, 646].flatMap((y, i) =>

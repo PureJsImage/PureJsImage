@@ -91,9 +91,12 @@ export function labelOf(
   }
   const index = table.rows(body).indexOf(line)
   const value = line.cells.find((cell) => holds(cell, place))
-  // Lines of an index stand beside each other too, so more columns need a heading.
+  const above = lines[at - 1]
+  // Lines of an index stand beside each other too, so more columns need a heading. Words far below
+  // the last row are the foot of the page.
   const isPlain =
     index < 0 &&
+    (!above || line.y - above.y - above.height < 3 * line.height) &&
     (at > body || (at === body && columns.length === 2)) &&
     !!value &&
     value.words.length < 5
