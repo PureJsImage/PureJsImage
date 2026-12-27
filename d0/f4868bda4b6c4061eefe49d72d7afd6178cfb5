@@ -1,0 +1,155 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_4cb50c258fdbee 36-39,97-99,101-104
+README.md
+  s_d4ca00bc3d30aa::t_c058a6532121b7 83
+biome.json
+  s_d4ca00bc3d30aa::t_6656a1d4ac55ce 58-61
+browser-tests/discovery.pw.ts
+  s_d4ca00bc3d30aa::t_d6103b99cdf95c 280-281
+browser-tests/site/cite.spec.ts
+  s_d4ca00bc3d30aa::t_30afbf6eae559b 197-255
+docs-astro/public/demo-data/app/SOURCES.md
+  s_d4ca00bc3d30aa::t_f474f30105913f 108-114
+docs-astro/public/demo-data/app/lamps/full-load.json
+  s_d4ca00bc3d30aa::t_1caf318ac70070 1-76
+docs-astro/public/demo-data/app/lamps/lamps.json
+  s_d4ca00bc3d30aa::t_5948038a826e42 1-20
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/power.json
+  s_d4ca00bc3d30aa::t_ce1e4293161b6e 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_3b61a132296ee9 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/power.json
+  s_d4ca00bc3d30aa::t_42b245551c7d47 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_245689bcec92c0 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/power.json
+  s_d4ca00bc3d30aa::t_23561afa056b0e 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_ec0805a8211a69 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/power.json
+  s_d4ca00bc3d30aa::t_2eb086cdc6eef2 1-71
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_1a25e8bfa34e26 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-105.pdf/power.json
+  s_d4ca00bc3d30aa::t_f325bf82bc9a82 1-74
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/power.json
+  s_d4ca00bc3d30aa::t_2e5c4ffea7ef1e 1-73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_6d2ac86d19a432 1-74
+docs-astro/public/demo-data/app/lamps/result/report.html
+  s_d4ca00bc3d30aa::t_d03350a9863898 1-62
+docs-astro/public/demo-data/app/lamps/result/table.csv
+  s_d4ca00bc3d30aa::t_25027c6fbc69df 1-15
+docs-astro/src/components/LampTable.astro
+  s_d4ca00bc3d30aa::t_f445380bf485d0 1-37
+docs-astro/src/data/docs/markdown.ts
+  s_d4ca00bc3d30aa::t_02d1a8f368fbbe 164-170
+docs-astro/src/data/lamp-answers.json
+  s_d4ca00bc3d30aa::t_2ae08f55c61dbe 1-6
+docs-astro/src/data/lamp-guides.ts
+  s_d4ca00bc3d30aa::t_2f2ad2e58ce4a1 1-26
+docs-astro/src/data/llms-full.txt
+  s_d4ca00bc3d30aa::t_41f059fa7a6aff 105
+docs-astro/src/data/llms.txt
+  s_d4ca00bc3d30aa::t_c55c40b606bbf1 34-37,54,83
+docs-astro/src/data/measurement-guides.ts
+  s_d4ca00bc3d30aa::t_80bcdf9172b3c0 94,96-98
+docs-astro/src/data/tasks.ts
+  s_d4ca00bc3d30aa::t_7b807e60878669 168-182
+docs-astro/src/pages/cite.astro
+  s_d4ca00bc3d30aa::t_4bfcdea1c8735f 30-33,50-51,62,77,113-117,119-128,245
+docs-astro/src/pages/compare.astro
+  s_d4ca00bc3d30aa::t_e2629de3c750f7 4-7,11-15,17-22
+docs-astro/src/pages/demo-data/app/lamp-reports.zip.ts
+  s_d4ca00bc3d30aa::t_c3bcf4e788ac5c 1-21
+docs-astro/src/pages/guides.astro
+  s_d4ca00bc3d30aa::t_2f0b6952792cc6 79-83,501-504
+docs-astro/src/pages/guides/one-table-from-many-reports.astro
+  s_d4ca00bc3d30aa::t_0727dc52b3501f 1-228
+docs-astro/src/pages/guides/one-table-from-many-reports.md.ts
+  s_d4ca00bc3d30aa::t_e0a80ad34e3446 1-5
+docs-astro/src/pages/guides/read-scanned-pdf.astro
+  s_d4ca00bc3d30aa::t_f1e398a1c2f299 1-150
+docs-astro/src/pages/guides/read-scanned-pdf.md.ts
+  s_d4ca00bc3d30aa::t_ecfc27525571c7 1-5
+docs-astro/src/pages/pdf.astro
+  s_d4ca00bc3d30aa::t_019295830dd7d4 251
+docs-astro/src/pages/search.json.ts
+  s_d4ca00bc3d30aa::t_7e252a6a94d6dc 192
+docs-astro/src/pages/tools/index.astro
+  s_d4ca00bc3d30aa::t_44985e21a00cdd 11
+docs-astro/src/scripts/cite/main.ts
+  s_d4ca00bc3d30aa::t_bb2aa4f4abc370 17,22,26,78-79,329-336,357-359,461-467,476,571-575,593-594,698,794-811,834,840-842,870-872,888-890,893-896,901-908,915
+docs-astro/src/scripts/cite/words.ts
+  s_d4ca00bc3d30aa::t_a2d28fe9360c18 30-31,37-50
+docs-astro/src/scripts/cite/work.ts
+  s_d4ca00bc3d30aa::t_5b133a8de43933 21-25,27,40-43,95-100,109
+docs-astro/src/styles/cite-tool.css
+  s_d4ca00bc3d30aa::t_a570f1f6ac2d5d 50-66
+docs/cite-tool.md
+  s_d4ca00bc3d30aa::t_65a0158dcac308 5-11,16-18,36-40,87-88
+docs/compare-tool.md
+  s_d4ca00bc3d30aa::t_6e0d84d116e6cd 91-103
+docs/measurement-cli.md
+  s_d4ca00bc3d30aa::t_a314bda8747df6 1,5-8,13-43
+docs/pdf-tool.md
+  s_d4ca00bc3d30aa::t_0226d8a388212f 25-26
+scripts/lamp-run.ts
+  s_d4ca00bc3d30aa::t_8944ad390354cf 1-25
+scripts/lamp-samples.ts
+  s_d4ca00bc3d30aa::t_4b3004fe8948d3 1-185
+src/cite/command.ts
+  s_d4ca00bc3d30aa::t_c01b1441f30f59 145-147,254-255
+src/cite/field.ts
+  s_d4ca00bc3d30aa::t_db547e353e321c 45-51
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_8c0b36d1f3d9fe 75-81
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_c54d19cd093591 251-264,548-551
+src/pdf-pages/fonts/cid.ts
+  s_d4ca00bc3d30aa::t_52eefe7c441d1f 147
+src/pdf-pages/fonts/letters.ts
+  s_d4ca00bc3d30aa::t_37b052aad79bd6 8,52,54-57,68-72
+src/pdf-pages/fonts/names.ts
+  s_d4ca00bc3d30aa::t_4eb245c3621e32 48-56,61-62,68-81
+src/pdf-pages/text.ts
+  s_d4ca00bc3d30aa::t_71ff79efa8d093 114-132,227
+src/pdf-pages/words.ts
+  s_d4ca00bc3d30aa::t_778fb492ad31fc 16-17,67-68,72,74,102-127,142,144-156,160,209,211-213,241-243,259-279,291,293-296,300,388-421,483-486,518
+tests/cite-command.test.ts
+  s_d4ca00bc3d30aa::t_a5d994cd87fe33 77-80
+tests/cite-fields.test.ts
+  s_d4ca00bc3d30aa::t_a6143907be3f44 20-21,51-65
+tests/cite-tool.test.ts
+  s_d4ca00bc3d30aa::t_f414f9a926fd04 25,30,33,135-161
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_e64eee284a6265 233-245
+tests/lamp-guides.test.ts
+  s_d4ca00bc3d30aa::t_3681e1d41e3f47 1-89
+tests/package-guides.test.ts
+  s_d4ca00bc3d30aa::t_2de25bed6ec95a 5,22-34
+tests/pdf-cjk.test.ts
+  s_d4ca00bc3d30aa::t_a6af29f9ea376d 46-51
+tests/pdf-letters.test.ts
+  s_d4ca00bc3d30aa::t_e580a246eb4203 397-440
+tests/pdf-stripes.test.ts
+  s_d4ca00bc3d30aa::t_53c2eb3a0ae88e 46-66
+tests/pdf-text.test.ts
+  s_d4ca00bc3d30aa::t_d37bd8ba07fa58 648-696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d0f4868bda4b6c4061eefe49d72d7afd6178cfb5",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
