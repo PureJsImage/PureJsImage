@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cite, readTables } from '../src/cite/node.ts'
+import { cite, openCitation, readTables } from '../src/cite/node.ts'
 import { answersOf } from '../src/collect/file.ts'
 import { checkedJob } from '../src/collect/job.ts'
 import { browserInput } from '../src/view/browser-input.ts'
@@ -149,6 +149,9 @@ it('reads a group on the page with the heading', async () => {
     expect.objectContaining({ role: 'context', text: 'Normal', page: 1 }),
   )
   expect(result.citations[0]?.value?.value).toBe(20)
+  expect((await openCitation(JSON.stringify(result.citations[0]), { file })).same).toBe('yes')
+  const filtered = await readTables(file, question)
+  expect(filtered.tables).toMatchObject([{ page: 2, rows: [{ group: 'Normal', row: ['B1'] }] }])
 })
 
 it('looks for the unit column on the page with the heading', async () => {
@@ -189,4 +192,5 @@ it('checks the row name and the heading where a row begins', async () => {
     { role: 'heading', text: 'Power', page: 1 },
   ])
   expect(answer.picture?.shows).not.toContain('label')
+  expect((await openCitation(JSON.stringify(answer.citations[0]), { file })).same).toBe('yes')
 })

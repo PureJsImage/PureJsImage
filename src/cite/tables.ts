@@ -636,7 +636,8 @@ function fitting(look: Look, rows: readonly Row[], asked: Asked): Fitting {
     let level = 0
     const values = row.values.flatMap((value): Value[] => {
       const { cell, table } = value
-      const fits = compared(asked, table, besideOf(cells, alone, cell, table))
+      const names = row.group ? { ...table, context: row.group } : table
+      const fits = compared(asked, names, besideOf(cells, alone, cell, names))
       if (!isFit(fits.row) || !isFit(fits.heading)) return []
       const own = Math.min(fits.row?.level ?? 3, fits.heading?.level ?? 3)
       level = Math.max(level, own)
