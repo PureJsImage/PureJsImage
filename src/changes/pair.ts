@@ -18,7 +18,10 @@ export interface View {
   readonly measured?: boolean
   /** A part of a page. A letter that moves by a hundredth of a pixel changes the pixels of its edge. */
   readonly drawn?: boolean
-  read(width: number, height: number): Promise<Planes>
+  /** On white paper, or on another gray from 0 to 255. */
+  read(width: number, height: number, ground?: number): Promise<Planes>
+  /** True when some of the pixels that were read are transparent. */
+  isClear?(): boolean
 }
 /** The most pixels that are compared. Larger pictures are made smaller first. */
 const mostPixels = 8_000_000
@@ -35,6 +38,8 @@ export interface Lined {
     readonly result: Found
     /** Mean change of the brightness from the source to the grid. */
     readonly brighter: number
+    /** Mean change of the two color planes. */
+    readonly tinted: number
   }
   /** How much the shapes of the two pictures agree, from 0 to 1. */
   readonly alike: number
@@ -129,7 +134,15 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
   if (exact) {
     const fit: Fit = { matrix: whole, sharp: 0, miss: 0 }
     const result: Found = { places: [], noise: [1, 1], changed: 0, elsewhere: 0, covered: 1 }
-    return { grid, source, oldGrid, alike: 1, known: true, on: { fit, result, brighter: 0 }, exact }
+    return {
+      grid,
+      source,
+      oldGrid,
+      alike: 1,
+      known: true,
+      on: { fit, result, brighter: 0, tinted: 0 },
+      exact,
+    }
   }
   const attempt = (matrix: Matrix) =>
     fitTogether(grid, source, rescale(matrix, grid.width, grid.height, source.width, source.height))
@@ -175,7 +188,7 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
     }
   if (!fit) return { grid, source, oldGrid, alike, known }
   const cells = cellsOf(grid, source, fit)
-  const { brighter } = cells
+  const { brighter, tinted } = cells
   const result = placesOf(grid, cells)
-  return { grid, source, oldGrid, alike, known, on: { fit, result, brighter } }
+  return { grid, source, oldGrid, alike, known, on: { fit, result, brighter, tinted } }
 }

@@ -52,9 +52,9 @@ const positions = (item: Item, result: unknown) => (result && item.glance ? 1 : 
 function keeping(picture: Picture, item: Item): Picture {
   return {
     ...picture,
-    async read(width, height) {
-      const planes = await picture.read(width, height)
-      item.thumb ??= thumbOf(planes)
+    async read(width, height, ground) {
+      const planes = await picture.read(width, height, ground)
+      if (ground === undefined) item.thumb ??= thumbOf(planes)
       return planes
     },
   }
