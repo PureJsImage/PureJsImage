@@ -96,7 +96,8 @@ place of the value does not depend on it.
 | Wrong without a note | 52 | 17 |
 | Not found | 20 | 19 |
 
-[Asked by names](#ask-by-names), 7 of 2,637 answers were wrong without a note. For all cells, use [tables](tables.md).
+Of the 119 without a note, 102 are right (0.31.0: 179 of 231). [Asked by names](#ask-by-names), 277 of 1,277 values had
+no note, and 270 were right. For all cells, use [tables](tables.md).
 
 - A row with a name and a code gives both. Lists have no heading.
 - A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives reasons.

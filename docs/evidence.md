@@ -37,7 +37,7 @@ npx purejsimage evidence labs --job standby.json --output standby
 ```
 
 The first command reads the tables of all files that have the words, and prints the names with their units, numbers and an example.
-Check the questions first. A column of values gives a question for one of its rows. Use [`each`](#write-a-job) for all rows.
+Check the questions first. A column with several readings gets one question for all of its rows, with [`"each": "row"`](#write-a-job).
 If only the table title or the heading over the row names matches, the list shows the columns. Choose a column yourself.
 The draft skips these matches and columns whose values all serve as row names.
 Ranges include other columns and doubtful cells.
@@ -89,12 +89,11 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | Field | Meaning |
 | --- | --- |
 | `ask` | Several questions for one value, when laboratories use other names. The first one with a `yes` counts. The table says which |
-| `each` | One line for each row of a table. Set it to the heading over the names of the rows, such as `"Fan"`. `"value"` gives one line for each value |
+| `each` | `"row"` gives one line for each row below `heading`, and `"value"` one for each value. The heading over the row names, such as `"Fan"`, takes only its table |
 | `unit` | The unit in the table. `812 mW` becomes `0.812` for `"W"`. `"1"` is a number without a unit |
 | `min`, `max` | A number, the name of another value, or a heading of the same row. They need `unit` |
 
-- `each: "row"` is for a table whose names have no heading. `each: "object"` gives a line for each object that a
-  [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
+- `each: "object"` gives a line for each object that a [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
 - `each: "value"` takes every value of a row or a column, such as three units under three loads. Give `row`, `heading` or both. The
   limit can stand in the same row, also as one merged cell for several rows:
   `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with
@@ -157,7 +156,7 @@ job on a few of your files first, and add the names that they use to `ask`.
 - A file may take 300 seconds. Change it with `--max-seconds`. Its open questions then are `failed`, and the run goes on.
 - `RESULT --check` finds the files by the path in `job.json`. When they have moved, give the folder too:
   `evidence result reports --check`. The table keeps SHA-256 hashes of the source, citation and picture for each line.
-  If evidence changed or an older result has no hashes, run the job in a new folder.
+  A later version can check a result too. Run the job again when a picture or citation is missing or changed. It reads that file again.
 - Only this computer reads the files. The report loads nothing from a network.
 
 ## In code

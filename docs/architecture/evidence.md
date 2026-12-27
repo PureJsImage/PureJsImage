@@ -310,13 +310,25 @@ The 8 that are left ask for a name that the table has twice, and name only one o
 
 | | Private | Public |
 | --- | ---: | ---: |
-| Exact names: right | 29% | 31% |
-| Exact names: right, with a note | 20% | 20% |
-| Exact names: unclear, with the value in the list | 28% | 24% |
-| A name that the page does not have: said so | 99.5% | 99.6% |
-| **Wrong without a note, all four kinds** | **0.59%** | **0.14%** |
+| Exact names: right | 26% | 40% |
+| Exact names: right, with a note | 21% | 18% |
+| Exact names: unclear, with the value in the list | 28% | 22% |
+| A name that the page does not have: said so | 99.4% | 99.9% |
+| **Wrong without a note, all four kinds** | **0.31%** | **0.28%** |
 
-The goal of 1 in 100 is met. For exact names alone it is 1.9% on private pages and 0.3% on public ones.
+The goal of 1 in 100 is met. For exact names alone it is 1.0% on private pages and 0.6% on public ones. The first version of this table had
+half of the private pages in the public column. The answers are the same, 7 of 2,637 are wrong without a note.
+
+That share looks small because it counts every question. These two numbers say what can run without a person:
+
+| | Answers without a note | Right among these |
+| --- | ---: | ---: |
+| A value asked by exact or shorter names, 1,277 questions | 277 (22%) | 270 (97.5%) |
+| Row and headings of a value that was found, 492 values ([2.4](#24-rows-and-headings-of-real-tables)) | 119 (24%) | 102 (86%) |
+| The same in 0.31.0 | 231 (47%) | 179 (77%) |
+
+So most answers by name need a look at the picture, and names of a found value are not good enough to use unseen. Each later count gives both
+numbers.
 
 ### 2.4 Rows and headings of real tables
 
@@ -725,8 +737,8 @@ Still open: the name `evidence` for the command.
 
 The scope of this release is closed since 2026-12-27. These wait:
 
-- `tables FOLDER --names PHRASE`: when the phrase names a column, draft a question for every row of it (`each`). Today the draft asks one row, and two rows with one name
-  give `unclear`. On the sample reports the hand-written job with `each` answers 12 of 12.
+- More answers without a note, at the same or a better share of right ones. Today it is 22% of the questions by name.
+- `each` with the heading over the row names makes more mistakes than `each: "row"`. On 60 made reports, 11 of 625 values without a note were wrong, and 1 of 741.
 - `compare`: a report page and `--check`, as folder jobs have them.
 - `tables` in the browser shell and on the website.
 - Read the scale bar of microscope pictures.

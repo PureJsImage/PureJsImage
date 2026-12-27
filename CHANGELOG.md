@@ -13,7 +13,7 @@ All notable changes to PureJsImage are documented in this file.
 - `text` says which check boxes of a PDF are chosen, and keeps each name of a form beside its value. `cite` and `evidence` add a note when the box before a word is empty.
 - A scan with a few stored words, such as a stamp, no longer counts as read. The reply says that its picture has more words, and `--words tesseract` reads them.
 - [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
-- [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`.
+- [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`. A column with several readings gets one question for all of its rows.
 - PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
 - `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
 - [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
@@ -39,7 +39,8 @@ All notable changes to PureJsImage are documented in this file.
 - `purejsimage evidence FOLDER --job JOB.json --output RESULT` asks many files the same questions and writes one table. Each value
   has its page, a small picture and a citation that opens again, and `report.html` shows them next to each other. A value is
   compared with its limit when both are certain. Missing, doubtful and failed ones keep their line. A stopped run goes on when it is
-  started again. `--check` checks each picture and citation against the table and opens the citations again.
+  started again, and reads a file again when its picture or citation is missing. `--check` checks each picture and citation against
+  the table and opens the citations again, also with a later version.
   In code it is `collectFolder` from `purejsimage/collect`, and `collect`
   works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
 - `purejsimage tables PDF` prints every table of a PDF. Each value has the names of its row and its column, also under merged cells,
