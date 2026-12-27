@@ -200,6 +200,28 @@ describe('one file', () => {
     ])
   })
 
+  it('gives one line for a scan, which says nothing about what is in it', async () => {
+    const power = { row: 'Output power', unit: 'W' }
+    const values = { power, idle: { ask: [{ row: 'Idle power' }, { find: '3.2 W' }] } }
+    const { lines } = await ask(sheet([]), values)
+    expect(lines).toEqual([
+      {
+        file: 'a/one.pdf',
+        state: 'unclear',
+        notes: [expect.stringMatching(/has stored words/u)],
+        citations: [],
+      },
+    ])
+    // A part of it can still be cited.
+    const region = { x: 10, y: 10, width: 40, height: 20 }
+    const part = await ask(sheet([]), { ...values, part: { page: 1, region } })
+    expect(short(part, 'name', 'state')).toEqual([
+      ['power', 'unclear'],
+      ['idle', 'unclear'],
+      ['part', expect.any(String)],
+    ])
+  })
+
   it('stops when the caller does', async () => {
     const stopped = ask(report, { a: { row: 'Model' } }, { signal: AbortSignal.abort('enough') })
     await expect(stopped).rejects.toBe('enough')
@@ -305,8 +327,6 @@ describe('each row', () => {
     ])
     expect(lines[2]?.notes[0]).toContain('2 rows on page 2 from "P-3" to "P-4".')
     expect((await ask(sheets([first, other]), values)).lines).toHaveLength(2)
-    // A page without stored words says nothing about what is on it.
-    expect(short(await ask(sheet([]), values), 'state')).toEqual([['unclear']])
   })
 
   it('adds the group to a name that several rows have', async () => {

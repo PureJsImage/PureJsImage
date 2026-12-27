@@ -27,7 +27,7 @@ This is `power.json` for a report with a table of fans:
 ```
 
 It works for PDF files with stored words, and for measured data with [`measure` or `point`](cite.md#cite-a-number).
-A scan has no words. Its values are `unclear`.
+A scan has no words. It gets one line that is `unclear`.
 
 ## Write a job
 

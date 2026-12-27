@@ -330,10 +330,10 @@ A job is JSON. It has a name for each value that a person wants, and the questio
 | Field | Meaning |
 | --- | --- |
 | `row`, `heading`, `find`, `near`, `page`, `region`, `point`, `measure`, `object`, `column`, and the choice of a picture | The question, with the words of `cite` |
-| `ask` | Several questions in place of one, for reports of several laboratories. The first one that finds something counts |
-| `each` | `"row"`: one line for each row below `heading`. `"object"`: one line for each object in the table of the program in `measure` |
-| `unit` | The unit of the value in the table. SI prefixes are converted exactly |
-| `min`, `max` | A number in this unit, or the name of another value |
+| `ask` | Several questions in place of one, for reports of several laboratories. The first one with a `yes` counts |
+| `each` | The heading over the names of the rows, such as `"Fan"`: one line for each row below `heading`. `"row"`: the same for a table whose names have no heading. `"object"`: one line for each object in the table of the program in `measure` |
+| `unit` | The unit of the value in the table. SI prefixes are converted exactly. `"1"` is a number without a unit |
+| `min`, `max` | A number in this unit, or the name of another value. They need `unit` |
 
 ### 2.6 Words of scanned pages
 

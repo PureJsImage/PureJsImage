@@ -55,7 +55,7 @@ export type State = 'yes' | 'look' | 'unclear' | 'no' | 'failed'
 export interface Line {
   /** The file, by its name in the folder. */
   readonly file: string
-  /** The name of the value in the job. Left out when the whole file failed. */
+  /** The name of the value in the job. Left out when all values of a file have the same answer: it failed, or it is a scan. */
   readonly name?: string
   /** The row or the object that it belongs to, for a value with `each`. */
   readonly item?: string

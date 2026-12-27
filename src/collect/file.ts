@@ -207,13 +207,13 @@ async function lineOf(
   }
 }
 
-/** A file of scans says nothing about what is in it. */
-async function absent({ known: { paper } }: Opened) {
-  if (!paper) return 'no'
-  for (let page = 1; page <= paper.count; page++)
-    if ((await paper.text(page)).words.length) return 'no'
-  return 'unclear'
+async function isScan({ known: { paper } }: Opened) {
+  for (let page = 1; paper && page <= paper.count; page++)
+    if ((await paper.text(page)).words.length) return false
+  return paper !== undefined
 }
+/** A file of scans says nothing about what is in it. */
+const absent = async (opened: Opened) => ((await isScan(opened)) ? 'unclear' : 'no')
 
 /** One question. With `each` it has a line for every row or object. */
 async function linesOf(
@@ -404,12 +404,18 @@ export async function answersOf(
       ? `This file takes longer than ${maxSeconds} seconds. Give it more time, or split it.`
       : reasonOf(error)
   }
-  const whole = (note: string, facts = {}): FileAnswers => ({
+  /** One line for a file that has the same answer for all questions. */
+  const whole = (
+    note: string,
+    facts = {},
+    state: 'failed' | 'unclear' = 'failed',
+  ): FileAnswers => ({
     file: name,
     ...facts,
-    lines: [{ file: name, ...failed(note) }],
+    lines: [{ file: name, state, notes: [note], citations: [] }],
   })
   let opened: Opened
+  let isEmpty = false
   try {
     const file = await openFile(host, options)
     const known: Known = file.pdf
@@ -431,9 +437,19 @@ export async function answersOf(
         all.set(value.name, [failed(why(error))])
       }
     }
+    const found = [...all.values()].flat()
+    isEmpty =
+      found.every(({ state, citations }) => state === 'unclear' && !citations.length) &&
+      (await isScan(opened))
   } finally {
     opened.known.paper?.close()
   }
+  if (isEmpty)
+    return whole(
+      'No page of this file has stored words, so nothing can be found in it. Look at its pages.',
+      { bytes, sha256 },
+      'unclear',
+    )
   const drafts = [...all.values()].flat()
   const [first] = drafts
   // One error for all questions is about the file.

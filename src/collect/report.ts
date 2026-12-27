@@ -29,7 +29,7 @@ th { font-weight: 600 }
 .lines tr { content-visibility: auto; contain-intrinsic-size: auto 120px }
 .counts { width: auto }
 .counts td:nth-child(2), .counts th:nth-child(2) { text-align: right }
-.number { font-size: 1.15rem; font-weight: 600; white-space: nowrap }
+.number { font-size: 1.15rem; font-weight: 600 }
 .state { border: 1px solid; border-radius: 4px; font-size: .85rem; padding: .05rem .4rem; white-space: nowrap }
 .yes { color: var(--good) } .look, .unclear { color: var(--ask) } .no, .failed, .over { color: var(--bad) }
 img { background: #fff; display: block; height: auto; max-width: min(560px, 100%) }
@@ -123,7 +123,7 @@ export function reportLine(line: SavedLine) {
   const said = text === undefined || read.includes(text.replace(/\.$/u, '')) ? undefined : text
   const size =
     saved?.width && saved.height ? ` width="${saved.width}" height="${saved.height}"` : ''
-  return `<tr><td>${html(file)}</td><td>${name === undefined ? '' : html(name)}${item === undefined ? '' : `<div>${html(item)}</div>`}<span class="state ${state}">${state}</span></td><td>${numberOf(line)}${limitsOf(line)}${said === undefined ? '' : `<div class="small">In the file: \u201c${html(said)}\u201d</div>`}${fileUnit === undefined || fileUnit === line.unit ? '' : `<div class="small">Unit in the file: ${html(fileUnit)}</div>`}${notes.length ? `<ul>${notes.map((note) => `<li>${html(note)}</li>`).join('')}</ul>` : ''}</td><td>${where}${saved?.picture ? `<a href="${address(saved.picture)}"><img loading="lazy" decoding="async" alt="The place in the file" src="${address(saved.picture)}"${size}></a>` : ''}${saved?.citation ? `<a class="small" href="${address(saved.citation)}">Citation</a>` : ''}</td></tr>\n`
+  return `<tr><td>${html(file)}</td><td>${name === undefined ? '' : `<div>${html(name)}</div>`}${item === undefined ? '' : `<div>${html(item)}</div>`}<span class="state ${state}">${state}</span></td><td>${numberOf(line)}${limitsOf(line)}${said === undefined ? '' : `<div class="small">In the file: \u201c${html(said)}\u201d</div>`}${fileUnit === undefined || fileUnit === line.unit ? '' : `<div class="small">Unit in the file: ${html(fileUnit)}</div>`}${notes.length ? `<ul>${notes.map((note) => `<li>${html(note)}</li>`).join('')}</ul>` : ''}</td><td>${where}${saved?.picture ? `<a href="${address(saved.picture)}"><img loading="lazy" decoding="async" alt="The place in the file" src="${address(saved.picture)}"${size}></a>` : ''}${saved?.citation ? `<a class="small" href="${address(saved.citation)}">Citation</a>` : ''}</td></tr>\n`
 }
 
 export const section = (title: string) => `<h2>${title}</h2>\n`
