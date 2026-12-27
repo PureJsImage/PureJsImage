@@ -1,7 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
-import { hdf5SampleType, Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
+import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
 import { openHdf5Document } from '../formats/hdf5-reader.ts'
 import { mincGeometry, mincImage, mincScale, scaledMincImage } from '../formats/minc2.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'

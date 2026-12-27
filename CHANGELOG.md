@@ -77,6 +77,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Views and citations report damaged JPEG rows even after zooming. Citations mark the evidence as unclear.
+- NetCDF and Zarr readers check missing samples and coordinates before scaling. Repeated NetCDF dimensions
+  keep distinct names. HDF5, MATLAB 7.3 and Zarr list arrays they skip and say why.
+- TIFF export reports lost positions and reversed axes. Reader versions changed where results changed.
+- Command hosts can refuse to replace a file that appeared during a write. just-bash reserves new names
+  when the file system supports it.
+
 - `view` and `cite` protect input files even with `--overwrite`. `cite` checks both output names before writing either file.
 - Citations keep small terms in means, use the scale and offset of packed samples, and report when 64-bit integers can lose digits.
   Checking a saved program names unknown fields. Statistics use the sample type when checking for clipping.

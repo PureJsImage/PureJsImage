@@ -1,6 +1,6 @@
 import { jpegRasterInput } from '../../codecs/jpeg-input.ts'
-import type { ScientificReaderDescriptor } from '../reader.ts'
 import { createImageCodecScientificReader } from '../image-codec-reader.ts'
+import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const jpegReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/jpeg',

@@ -1,5 +1,5 @@
-import { unsupportedOperation } from '../../errors.ts'
 import type { AbortOptions } from '../../abort.ts'
+import { unsupportedOperation } from '../../errors.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
