@@ -29,7 +29,7 @@ export function hasInk({ data, width: across, height: down }: Gray, box: Box) {
   return false
 }
 
-interface Piece {
+export interface Piece {
   readonly left: number
   readonly right: number
   readonly top: number
@@ -38,12 +38,12 @@ interface Piece {
 }
 
 /** The pieces of ink in a part that do not touch each other, from left to right. */
-function piecesOf({ data, width: across, height: down }: Gray, box: Box): readonly Piece[] {
+function piecesOf({ data, width: across, height: down }: Gray, box: Box) {
   const [x, y] = [Math.floor(box.x), Math.floor(box.y)]
   const width = Math.min(across, Math.ceil(box.x + box.width)) - x
   const height = Math.min(down, Math.ceil(box.y + box.height)) - y
   const size = width * height
-  if (size > mostPixels) return []
+  if (size > mostPixels) return
   let least = 255
   let most = 0
   for (let v = 0; v < height; v++)
@@ -63,7 +63,8 @@ function piecesOf({ data, width: across, height: down }: Gray, box: Box): readon
         dark++
       }
   // White letters on a dark ground.
-  if (dark > 0.6 * size) for (let i = 0; i < size; i++) ink[i] = ink[i] ? 0 : 1
+  const light = dark > 0.6 * size
+  if (light) for (let i = 0; i < size; i++) ink[i] = ink[i] ? 0 : 1
   const pieces: Piece[] = []
   const open = new Int32Array(size)
   for (let from = 0; from < size; from++) {
@@ -89,17 +90,19 @@ function piecesOf({ data, width: across, height: down }: Gray, box: Box): readon
     }
     pieces.push({ left, right: right + 1, top, bottom: bottom + 1, area })
   }
-  return pieces.sort((a, b) => a.left - b.left)
+  return { pieces: pieces.sort((a, b) => a.left - b.left), light, least, most }
 }
 
 /**
- * Whether the points and commas between the digits of a number are the ones that the picture shows.
+ * Return false for a misplaced point or comma. Keep the tall pieces for the digit check.
  * Programs that read text lose a point more often than a digit, and are sure of the rest.
  */
-export function marksFit(gray: Gray, word: ReadWord) {
+export function numberParts(gray: Gray, word: ReadWord) {
   const [number] = /\d(?:[\d.,]*\d)?/u.exec(word.text) ?? []
   if (!number || !/^[^\p{L}\d]*[\d.,]+[^\p{L}\d]*$/u.test(word.text)) return true
-  const pieces = piecesOf(gray, word)
+  const parts = piecesOf(gray, word)
+  if (!parts) return true
+  const { pieces } = parts
   const most = Math.max(0, ...pieces.map(({ top, bottom }) => bottom - top))
   const digits = pieces.filter(({ top, bottom }) => bottom - top > 0.7 * most)
   const [first, last] = [digits[0], digits.at(-1)]
@@ -110,7 +113,10 @@ export function marksFit(gray: Gray, word: ReadWord) {
     return (
       left > first.left &&
       right < last.right &&
-      Math.min(w, h) >= Math.max(2, 0.07 * most) &&
+      Math.min(w, h) >= 0.07 * most &&
+      (Math.min(w, h) >= 2 ||
+        (area >= 2 && bottom >= base && bottom <= base + 0.3 * most) ||
+        (area === 1 && most <= 12 && bottom === base)) &&
       w < 0.36 * most &&
       h < 0.55 * most &&
       bottom > base - 0.15 * most &&
@@ -122,12 +128,25 @@ export function marksFit(gray: Gray, word: ReadWord) {
   })
   const said = number.replace(/\d/gu, '')
   if (shown.length > said.length) return false
-  if (shown.length < said.length) return true
-  return shown.every(({ left, right, top, bottom }, i) => {
-    const [w, h] = [right - left, bottom - top]
-    const tail = bottom - base > 0.06 * most
-    return said[i] === ',' ? tail || h > 1.3 * w : !(tail && h > 1.6 * w)
-  })
+  if (
+    shown.length === said.length &&
+    !shown.every(({ left, right, top, bottom }, i) => {
+      const [w, h] = [right - left, bottom - top]
+      const tail = bottom - base > 0.06 * most
+      // A fax can stretch a point vertically. A comma usually goes below the line.
+      return said[i] === ',' ? tail || (bottom > base && h > 1.3 * w) : !(tail && h > 1.6 * w)
+    })
+  )
+    return false
+  return {
+    digits,
+    height: most,
+    base,
+    other: pieces.length - digits.length,
+    light: parts.light,
+    least: parts.least,
+    most: parts.most,
+  }
 }
 
 /**
@@ -154,7 +173,7 @@ export function startsLate(
   const edge = word.x - x
   // The word before can stand in the row above.
   const same = before && before.y < word.y + height && word.y < before.y + before.height
-  const pieces = piecesOf(gray, area)
+  const pieces = piecesOf(gray, area)?.pieces ?? []
   const own = pieces.filter(({ left, right }) => (left + right) / 2 > edge)
   const most = Math.max(0, ...own.map(({ top, bottom }) => bottom - top))
   const digit = own.find(({ top, bottom }) => bottom - top > 0.7 * most)

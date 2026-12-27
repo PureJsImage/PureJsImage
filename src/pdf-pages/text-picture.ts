@@ -52,7 +52,7 @@ export async function picturePages(source: ImageSource, options: OpenOptions) {
     pageCount: pages.pageCount,
     async prepare(page: number) {
       const gray = await pages.gray(page)
-      const { answer } = await preparePicture(gray, page, 300, words, signal)
+      const { answer } = await preparePicture(gray, page, 300, words, signal, pages)
       const size = { width: gray.width, height: gray.height, rotation: 0 }
       return {
         gray,

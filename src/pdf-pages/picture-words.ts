@@ -3,10 +3,11 @@ import { type Turn, upright } from '../cite/turn.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { DrawnPage } from '../picture.ts'
 import { checkWords, readerError } from './checked-words.ts'
+import { checkNumbers } from './digits.ts'
 import { grayPng } from './gray-png.ts'
 import type { DrawOptions, OpenOptions } from './index.ts'
-import { type Gray, hasInk, marksFit, startsLate } from './marks.ts'
-import type { PageToRead, ReadWord, ReadWords } from './page-reader.ts'
+import { type Gray, hasInk } from './marks.ts'
+import type { CheckedWord, PageToRead, ReadWords } from './page-reader.ts'
 import type { TextOfPage } from './text.ts'
 import { turnGray, turnOf } from './turned-words.ts'
 import { wordLines } from './word-lines.ts'
@@ -19,8 +20,6 @@ const mostPixels = 24e6
 const smaller = 0.49
 /** A function that never answers must not stop a program forever. A model can need minutes. */
 const mostSeconds = 600
-/** The most that a word counts when the picture shows other points in it, or something before it. */
-const doubtful = 0.5
 /** Lines of a table, which programs read as letters. Stored words never have them. */
 const tableLine = /^[|\u00a6]+$/u
 
@@ -39,7 +38,7 @@ interface Paper {
 interface Read {
   readonly by: string
   /** On the picture after it was turned. */
-  readonly words: readonly ReadWord[]
+  readonly words: readonly CheckedWord[]
   readonly turn: Turn
   /** Size of the picture before that. */
   readonly width: number
@@ -150,7 +149,15 @@ export async function prepareScan(
   const drawn = await drawFor(paper, page, (points.width * dpi) / 72, signal)
   const gray = await grayOf(drawn, signal)
   if (!hasInk(gray, { x: 0, y: 0, width: gray.width, height: gray.height })) return
-  return preparePicture(gray, page, (gray.width * 72) / points.width, words, signal, skipped(drawn))
+  return preparePicture(
+    gray,
+    page,
+    (gray.width * 72) / points.width,
+    words,
+    signal,
+    paper,
+    skipped(drawn),
+  )
 }
 
 /** The local reader can try a caption without decoding the PNG a second time. */
@@ -161,7 +168,8 @@ export async function preparePicture(
   page: number,
   dpi: number,
   words: ReadWords,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  file: object,
   missing = false,
 ) {
   const bytes = await grayPng(gray)
@@ -171,7 +179,7 @@ export async function preparePicture(
     gray,
     answer: ask(words, picture, signal)
       .finally(() => originals.delete(bytes))
-      .then((answer) => checked(gray, page, answer, missing)),
+      .then((answer) => checked(gray, page, answer, file, missing)),
   }
 }
 
@@ -179,6 +187,7 @@ function checked(
   gray: Gray,
   page: number,
   answer: ReturnType<typeof checkWords>,
+  file: object,
   missing: boolean,
 ): Read {
   const { width, height } = gray
@@ -192,16 +201,10 @@ function checked(
     )
   const turn = turnOf(seen)
   const straight = turnGray(gray, turn)
-  const budget = { pixels: 4 * gray.width * gray.height }
+  const uprightWords = seen.map((word) => ({ ...word, ...upright(word, gray, turn) }))
   return {
     by: answer.by,
-    words: seen
-      .map((word) => ({ ...word, ...upright(word, gray, turn) }))
-      .map((word, i, all) =>
-        marksFit(straight, word) && !startsLate(straight, word, all[i - 1], budget)
-          ? word
-          : { ...word, confidence: Math.min(doubtful, word.confidence ?? doubtful) },
-      ),
+    words: checkNumbers(straight, uprightWords, file),
     turn,
     width,
     height,

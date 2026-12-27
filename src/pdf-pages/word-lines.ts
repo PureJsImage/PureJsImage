@@ -1,6 +1,6 @@
 import { type Turn, turnedBack } from '../cite/turn.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
-import type { ReadWord } from './page-reader.ts'
+import { type CheckedWord, shapeWarnings } from './page-reader.ts'
 import { type Letter, lines } from './words.ts'
 
 /**
@@ -32,11 +32,11 @@ const widthOf = (letter: string) =>
   /[ijlItfr.,:;'!|()[\]\s]/u.test(letter) ? 0.5 : /[mwMW]/u.test(letter) ? 1.5 : 1
 
 /** Some programs give a whole line with one box. */
-function split(line: ReadWord): readonly ReadWord[] {
+function split(line: CheckedWord): readonly CheckedWord[] {
   if (!/\s/u.test(line.text)) return [line]
   const letters = [...line.text]
   const unit = line.width / letters.reduce((sum, letter) => sum + widthOf(letter), 0)
-  const words: ReadWord[] = []
+  const words: CheckedWord[] = []
   let [text, x, at] = ['', line.x, line.x]
   for (const letter of [...letters, ' ']) {
     if (/\s/u.test(letter)) {
@@ -51,14 +51,14 @@ function split(line: ReadWord): readonly ReadWord[] {
   return words
 }
 
-interface Sized extends ReadWord {
+interface Sized extends CheckedWord {
   /** Size of the font, when the letters show it. */
   readonly size: number | undefined
   readonly bottom: number
   readonly tall: number
 }
 
-function sized(word: ReadWord): Sized {
+function sized(word: CheckedWord): Sized {
   let top = -1
   let bottom = 1
   for (const letter of word.text) {
@@ -94,7 +94,7 @@ function tiltOf(words: readonly Sized[]) {
  * words upright, and `page` is the size of the page before that.
  */
 export function wordLines(
-  words: readonly ReadWord[],
+  words: readonly CheckedWord[],
   scale: number,
   turn: Turn,
   page: Pick<Area, 'width' | 'height'>,
@@ -155,13 +155,21 @@ export function wordLines(
       raised: false,
       space: 0,
       confidence,
+      shapeWarning: word.shapeWarning,
     }
     // A space keeps the words of the reader apart.
     letters.push({ ...box, ...place, text }, { ...box, ...place, text: ' ' })
   }
   const origins: Letter[][] = []
+  const rows = lines(letters, region, rotated, warn, origins, batch)
   return {
-    lines: lines(letters, region, rotated, warn, origins, batch),
-    confidence: origins.map((line) => line.map((word) => word.confidence ?? null)),
+    lines: rows,
+    confidence: origins.map((line, i) =>
+      line.map((word, j) => {
+        const entry = rows[i]?.[j]
+        if (entry && word.shapeWarning) shapeWarnings.set(entry, word.shapeWarning)
+        return word.confidence ?? null
+      }),
+    ),
   }
 }
