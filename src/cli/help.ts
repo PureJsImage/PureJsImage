@@ -1,4 +1,5 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { commandName } from '../collect/name.ts'
 import { invalidInput } from '../errors.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import { nearest } from './arguments.ts'
@@ -126,6 +127,19 @@ const usage = {
     result:
       'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
+  },
+  [commandName]: {
+    line: `${commandName} FOLDER --job JOB.json --output RESULT: the same values of many files, as a table with a picture and a citation for each`,
+    commands: [
+      `${commandName} FOLDER|FILE... --job JOB.json --output RESULT [--max-seconds N] [--fonts DIR|none] [--limits FILE]`,
+      `${commandName} RESULT [FOLDER] --check`,
+    ],
+    examples: [
+      `purejsimage ${commandName} reports --job power.json --output result`,
+      `purejsimage ${commandName} result --check`,
+    ],
+    result:
+      'JOB.json names each value and asks for it with the words of cite, such as {"values":{"power":{"row":"Output power","heading":"Measured","unit":"W","max":"limit"},"limit":{"row":"Output power","heading":"Limit","unit":"W"}}}. "ask" takes a list of questions for reports that use other names, and the first one with a certain answer counts. "each" gives a line for every row of a table: set it to the heading over the names of the rows. "unit" converts prefixes, and "min" and "max" take a number or the name of another value. RESULT gets table.csv, report.html, and a citation and a picture for each value. The state of a line is yes, look (found, with a note), unclear, no or failed. A limit is compared only when both numbers are yes. A person must look at look, unclear and failed, and these come first in the report. Run the same command again after a stop, and finished files are not read again. --check opens every citation again. Exit code 2 means that something needs a person. Exit code 1 means that a value is missing or a citation is wrong, or an error.',
   },
   copies: {
     line: 'copies FOLDER: group copies, or find every place of one picture',

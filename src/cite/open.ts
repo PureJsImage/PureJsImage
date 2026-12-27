@@ -4,7 +4,7 @@ import { ImageError, invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { readCitation } from './check.ts'
 import { quoted, whereOf } from './choose.ts'
-import { checkPicture, openPaper, pictureFields } from './cite.ts'
+import { checkPicture, type Known, openPaper, pictureFields } from './cite.ts'
 import { aboutFile, compare } from './compare.ts'
 import { withNumber } from './compare-value.ts'
 import { placeAt } from './find.ts'
@@ -24,10 +24,15 @@ export const reopenWith = (
   options: PictureOptions,
 ): Promise<ReopenedCitation> => cancellable(reopen(value, host, options), options.signal)
 
-async function reopen(
+const reopen = async (value: unknown, host: Host, options: PictureOptions) =>
+  reopenIn(value, () => openFile(host, options), options)
+
+/** Look at a citation in a file. `known` is a file that is open already. */
+export async function reopenIn(
   value: unknown,
-  host: Host,
+  open: () => OpenedFile | Promise<OpenedFile>,
   options: PictureOptions,
+  known?: Known,
 ): Promise<ReopenedCitation> {
   const { citation, unknown } = readCitation(value)
   const others = unknown.length
@@ -37,9 +42,9 @@ async function reopen(
     : []
   checkKeys(options, pictureFields, 'option')
   checkPicture(options)
-  const file = await openFile(host, options)
+  const file = await open()
   const { page } = citation.picture
-  if (page === undefined) return reopenPicture(citation, file, options, others)
+  if (page === undefined) return reopenPicture(citation, file, options, others, known)
   if (!file.pdf) {
     const { sha256 } = await identify(file, options.signal)
     return missing(
@@ -48,7 +53,14 @@ async function reopen(
       pageTokens(citation.size, options),
     )
   }
-  return reopenPage(citation, file, page, options, others)
+  if (known?.paper)
+    return reopenPage(citation, file, known.paper, known.identity, page, options, others)
+  const { paper, identity } = await openPaper(file, options)
+  try {
+    return await reopenPage(citation, file, paper, identity, page, options, others)
+  } finally {
+    paper.close()
+  }
 }
 
 const missing = (file: boolean, reason: string, overviewTokens: number): ReopenedCitation => ({
@@ -138,109 +150,100 @@ async function readAgain(
 async function reopenPage(
   citation: Citation,
   file: OpenedFile,
+  paper: Paper,
+  identity: Citation['file'],
   page: number,
   options: PictureOptions,
   others: readonly string[],
 ): Promise<ReopenedCitation> {
-  const { paper, identity } = await openPaper(file, options)
-  try {
-    const same = identity.sha256 === citation.file.sha256
-    const { size, find, row, heading } = citation
-    const asked = find ?? row ?? heading
-    const overviewTokens = pageTokens(size, options)
-    if (page > paper.count)
-      return missing(
-        same,
-        `This file has ${paper.count} page${paper.count === 1 ? '' : 's'}, and the citation names page ${page}.`,
-        overviewTokens,
-      )
-    if (!paper.countIn(page, size))
-      return missing(same, `Page ${page} has another shape in this file.`, overviewTokens)
-    const { words, unread } = await paper.text(page)
-    const hasWords = words.length > 0
-    // Without the words of the page, the file and its pixels say nothing about the claimed ones, or
-    // about which parts belong to a place.
-    const [place, ...more] = citation.regions
-    const claims = asked !== undefined || place?.text !== undefined || more.length || citation.turn
-    const unchecked =
-      hasWords || !claims
-        ? undefined
-        : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
-    const again = hasWords ? await readAgain(paper, citation, page) : undefined
-    const turn = again?.turn ?? citation.turn
-    // The citation of these parts in this file.
-    const now = await citePage(
-      paper,
-      {
-        file: identity,
-        page,
-        parts: citation.regions.map(({ role, x, y, width, height }) => ({
-          role,
-          x,
-          y,
-          width,
-          height,
-        })),
-        find,
-        row,
-        heading,
-        ...(turn ? { turn } : {}),
-        notes: [
-          ...((same && again?.notes) || []),
-          ...(await notesOfWords(paper, page, citation.regions)),
-        ],
-      },
-      file.platform,
-    )
-    const { picture, warnings } = await drawCited(
-      paper,
-      now,
-      file.platform,
-      options,
-      options.signal,
-    )
-    const { match, own = [] } = again ?? {}
-    const number =
-      match && asked !== undefined ? printed(find ?? match.text, match, words, own) : undefined
-    const notes = [
-      ...now.notes,
-      // Older citations do not say why they have no number.
-      ...(number && 'why' in number && (citation.value || citation.notes.some(isNoNumber))
-        ? [number.why]
-        : []),
-      ...(await notesOfDrawing(paper, page, now.regions, warnings)),
-    ]
-    const { doubts, remarks } = aboutFile(citation.file, identity)
-    const silent = now.regions.findIndex(
-      ({ text }, i) => text && citation.regions[i]?.text === undefined,
-    )
-    const compared = compare(citation, {
-      file: same,
-      texts: now.regions.map(({ text }) => (hasWords ? (text ?? '') : undefined)),
-      pixels: now.regions.map(({ pixels }) => pixels),
-      holds: again?.holds,
-      parts: same ? again?.parts : undefined,
-      unchecked,
-      doubts: [
-        ...doubts,
-        ...(again?.doubt ? [again.doubt] : []),
-        ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
-      ],
-      remarks: [...remarks, ...others, ...compareNotes(citation.notes, notes)],
-    })
-    const printing = printedAgain(citation.value, number)
-    return {
-      // Other words at the place say already that it has another number.
-      ...(printing && compared.same === 'no'
-        ? { ...compared, checks: { ...compared.checks, value: false } }
-        : withNumber(printing, compared)),
-      regions: now.regions.map(bare),
-      picture,
+  const same = identity.sha256 === citation.file.sha256
+  const { size, find, row, heading } = citation
+  const asked = find ?? row ?? heading
+  const overviewTokens = pageTokens(size, options)
+  if (page > paper.count)
+    return missing(
+      same,
+      `This file has ${paper.count} page${paper.count === 1 ? '' : 's'}, and the citation names page ${page}.`,
       overviewTokens,
-      notes,
-    }
-  } finally {
-    paper.close()
+    )
+  if (!paper.countIn(page, size))
+    return missing(same, `Page ${page} has another shape in this file.`, overviewTokens)
+  const { words, unread } = await paper.text(page)
+  const hasWords = words.length > 0
+  // Without the words of the page, the file and its pixels say nothing about the claimed ones, or
+  // about which parts belong to a place.
+  const [place, ...more] = citation.regions
+  const claims = asked !== undefined || place?.text !== undefined || more.length || citation.turn
+  const unchecked =
+    hasWords || !claims
+      ? undefined
+      : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
+  const again = hasWords ? await readAgain(paper, citation, page) : undefined
+  const turn = again?.turn ?? citation.turn
+  // The citation of these parts in this file.
+  const now = await citePage(
+    paper,
+    {
+      file: identity,
+      page,
+      parts: citation.regions.map(({ role, x, y, width, height }) => ({
+        role,
+        x,
+        y,
+        width,
+        height,
+      })),
+      find,
+      row,
+      heading,
+      ...(turn ? { turn } : {}),
+      notes: [
+        ...((same && again?.notes) || []),
+        ...(await notesOfWords(paper, page, citation.regions)),
+      ],
+    },
+    file.platform,
+  )
+  const { picture, warnings } = await drawCited(paper, now, file.platform, options, options.signal)
+  const { match, own = [] } = again ?? {}
+  const number =
+    match && asked !== undefined ? printed(find ?? match.text, match, words, own) : undefined
+  const notes = [
+    ...now.notes,
+    // Older citations do not say why they have no number.
+    ...(number && 'why' in number && (citation.value || citation.notes.some(isNoNumber))
+      ? [number.why]
+      : []),
+    ...(await notesOfDrawing(paper, page, now.regions, warnings)),
+  ]
+  const { doubts, remarks } = aboutFile(citation.file, identity)
+  const silent = now.regions.findIndex(
+    ({ text }, i) => text && citation.regions[i]?.text === undefined,
+  )
+  const compared = compare(citation, {
+    file: same,
+    texts: now.regions.map(({ text }) => (hasWords ? (text ?? '') : undefined)),
+    pixels: now.regions.map(({ pixels }) => pixels),
+    holds: again?.holds,
+    parts: same ? again?.parts : undefined,
+    unchecked,
+    doubts: [
+      ...doubts,
+      ...(again?.doubt ? [again.doubt] : []),
+      ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
+    ],
+    remarks: [...remarks, ...others, ...compareNotes(citation.notes, notes)],
+  })
+  const printing = printedAgain(citation.value, number)
+  return {
+    // Other words at the place say already that it has another number.
+    ...(printing && compared.same === 'no'
+      ? { ...compared, checks: { ...compared.checks, value: false } }
+      : withNumber(printing, compared)),
+    regions: now.regions.map(bare),
+    picture,
+    overviewTokens,
+    notes,
   }
 }
 
@@ -249,8 +252,9 @@ async function reopenPicture(
   file: OpenedFile,
   options: PictureOptions,
   others: readonly string[],
+  known: Known | undefined,
 ): Promise<ReopenedCitation> {
-  const identity = await identify(file, options.signal)
+  const identity = known?.identity ?? (await identify(file, options.signal))
   const same = identity.sha256 === citation.file.sha256
   const { regions, size, picture, range, turn, value } = citation
   const asked = citation.find ?? citation.row ?? citation.heading

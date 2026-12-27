@@ -18,6 +18,7 @@ export interface Entry {
 }
 
 const defaultSeconds = 300
+const mostSeconds = 86_400
 /** Words of all pages of a file that stay in memory for the next question. */
 const keptWords = 200_000
 const mostObjects = 500
@@ -361,7 +362,7 @@ function compared(
 const pause = () => new Promise<void>((done) => setTimeout(done))
 
 /** An error as a note. Messages of the system can name folders of this computer. */
-function reasonOf(error: unknown) {
+export function reasonOf(error: unknown) {
   if (error instanceof ImageError) return error.message
   const code = error instanceof Error && 'code' in error ? ` (${error.code})` : ''
   const name = error instanceof Error ? error.name : 'unknown'
@@ -376,6 +377,8 @@ export async function answersOf(
   job: CheckedJob,
   { limits, fonts, signal: outer, maxSeconds = defaultSeconds }: CollectOptions,
 ): Promise<FileAnswers> {
+  if (!(maxSeconds >= 0 && maxSeconds <= mostSeconds))
+    throw invalidInput(`Set "maxSeconds" to a number up to ${mostSeconds}.`)
   const clock = AbortSignal.timeout(1000 * maxSeconds)
   const signal = combineAbortSignals(clock, outer)
   const options: Reading = {

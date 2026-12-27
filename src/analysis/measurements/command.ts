@@ -7,6 +7,7 @@ import {
   programFirst,
   runsProgram,
 } from '../../cli/help.ts'
+import { commandName } from '../../collect/name.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
 import { measurementBuild } from './build-id.generated.ts'
@@ -73,6 +74,8 @@ export async function command(args: string[], signal: AbortSignal) {
   if (action === 'text') return (await import('../../cli/pdf.ts')).textCommand(rest, signal)
   if (action === 'view') return (await import('../../view/cli.ts')).viewCommand(rest, signal)
   if (action === 'cite') return (await import('../../cli/cite.ts')).citeCommand(rest, signal)
+  if (action === commandName)
+    return (await import('../../cli/collect.ts')).collectFiles(rest, signal)
   if (action === 'look') return (await import('../../blocks/cli/look.ts')).lookCommand(rest, signal)
   if (action === 'setup') return (await import('../../cli/setup.ts')).setupCommand(rest)
   if (action === 'blocks') return (await import('../../blocks/cli/blocks.ts')).blocksCommand(rest)
