@@ -1,0 +1,25 @@
+packages/ai-sdk/test/scans.ts
+  s_d4ca00bc3d30aa::t_23053e47bd44ac 1-30
+packages/just-bash/test/scans.ts
+  s_d4ca00bc3d30aa::t_051c6686c31a77 1-3,5,7-8,10,12-13,15,19,23,25-26,28-29
+packages/shared/test/scan.ts
+  s_d4ca00bc3d30aa::t_d28025a9fc1827 1-56
+tsconfig.json
+  s_d4ca00bc3d30aa::t_cfe4f03898f6ae 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ce4e642cd8741d00f5e98d015340c0964baefd2",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
