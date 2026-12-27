@@ -21,6 +21,12 @@ const usual = [0.7, 0] as const
 /** A lower box does not show the size of the letters. */
 const leastShape = 0.4
 
+/**
+ * The space that a font leaves beside the ink of a letter, in parts of its size. Without it the gap in
+ * `48 816` looks like the gap between two numbers.
+ */
+const besideOf = (letter: string | undefined) => (letter === '1' ? 0.11 : 0.05)
+
 /** Wide and narrow letters, for the place of each word in a line that came as one piece. */
 const widthOf = (letter: string) =>
   /[ijlItfr.,:;'!|()[\]\s]/u.test(letter) ? 0.5 : /[mwMW]/u.test(letter) ? 1.5 : 1
@@ -116,14 +122,17 @@ export function wordLines(
     const flat = height / tall > 1.6 * own || height / tall < own / 1.6
     const line = flat ? y + height / 2 + (bottom + tall / 2) * own : y + height + bottom * own
     const high = own * scale
-    const across = width * scale
+    const before = besideOf(text[0]) * own
+    const wide = before + width + besideOf(text.at(-1)) * own
+    const from = x - before
+    const across = wide * scale
     const base = line * scale
     const top = Math.min(y * scale, base - 0.8 * high)
     const bottomEdge = Math.max((y + height) * scale, base + 0.2 * high)
-    const area = { x: x * scale, y: top, width: across, height: bottomEdge - top }
+    const area = { x: from * scale, y: top, width: across, height: bottomEdge - top }
     const seen = turnedBack(area, page, turn)
     const { x: u, y: v } = turnedBack(
-      { x: (x + width / 2) * scale, y: base, width: 0, height: 0 },
+      { x: (from + wide / 2) * scale, y: base, width: 0, height: 0 },
       page,
       turn,
     )

@@ -46,7 +46,8 @@ export const readerOf =
     paper.close()
     const words = lines.flat().map(([text, x, y, w, h]) => {
       // Programs give the box around the ink, and stored words have the height of the font.
-      const word = { text, x, y: y + 0.12 * h, width: w, height: 0.76 * h, confidence: 0.95 }
+      const ink = { x: x + 0.05 * h, y: y + 0.12 * h, width: w - 0.1 * h, height: 0.76 * h }
+      const word = { text, ...ink, confidence: 0.95 }
       return change(word)
     })
     return { by: 'reader 1.0', words }

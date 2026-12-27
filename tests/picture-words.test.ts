@@ -255,6 +255,14 @@ describe('an answer from words of a picture', () => {
     expect((await found(plain)).found).toBe('yes')
   })
 
+  it('does not take a part of a number that is written with a space', async () => {
+    const file = fans('48 816')
+    const one = await scanOf(file)
+    const pages = { words: readerOf(file) }
+    expect((await cite(one, { find: '48', ...pages })).citations).toEqual([])
+    expect((await cite(one, { find: '48816', ...pages })).found).toBe('yes')
+  })
+
   it('is unclear for one digit, which the reader often misses in other places', async () => {
     const file = fans('7')
     const pages = { words: readerOf(file) }
