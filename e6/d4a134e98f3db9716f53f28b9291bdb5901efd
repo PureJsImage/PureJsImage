@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_fb95f277ed4bff 36-42
+docs/cite.md
+  s_d4ca00bc3d30aa::t_98687a122fc922 80,96,104,193-195
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_5e14a39e4e2eb4 62,64,68-71
+docs/measurement-cli.md
+  s_d4ca00bc3d30aa::t_e1dc4b4046be75 30
+docs/pdf-pages.md
+  s_d4ca00bc3d30aa::t_ff13b97d3d96fa 60-62
+docs/tables.md
+  s_d4ca00bc3d30aa::t_996088073653bd 1-122
+npm/AGENTS.md
+  s_d4ca00bc3d30aa::t_5836cb4354a4d2 13,17-18,42,52
+package.json
+  s_d4ca00bc3d30aa::t_52d84f9119f0d3 102
+scripts/check-package-guides.ts
+  s_d4ca00bc3d30aa::t_09642f7efe632e 6,92,100-102
+scripts/render-docs-index.ts
+  s_d4ca00bc3d30aa::t_39554028295373 142
+src/cli/help.ts
+  s_d4ca00bc3d30aa::t_fd2346472df665 160
+tests/package-guides.test.ts
+  s_d4ca00bc3d30aa::t_8fbb46abb363d2 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6d4a134e98f3db9716f53f28b9291bdb5901efd",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
