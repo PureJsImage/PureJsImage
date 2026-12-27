@@ -15,13 +15,16 @@ export function checkAgain(command: string, args: readonly string[]) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? ''
     if (arg === '--')
-      return [...keep, '--check', 'check.png', ...args.slice(i)].map(quoted).join(' ')
+      return hint([...keep, '--check', 'check.png', ...args.slice(i)])
     if (/^--(out|output|pictures|max-tokens|for)(=|$)/u.test(arg)) {
       if (!arg.includes('=')) i++
     } else if (arg !== '--overwrite') keep.push(arg)
   }
-  return [...keep, '--check', 'check.png'].map(quoted).join(' ')
+  return hint([...keep, '--check', 'check.png'])
 }
+
+const hint = (args: readonly string[]) =>
+  `See the marked places in one picture: ${args.map(quoted).join(' ')}`
 
 export interface SheetFile {
   path: string

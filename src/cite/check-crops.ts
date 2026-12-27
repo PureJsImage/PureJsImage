@@ -200,8 +200,9 @@ export async function cropsOf(strips: Strip[], options: OpenOptions) {
           )
             throw invalidInput('The picture size changed. Read the same file again.')
           if (!page) throw invalidInput('Choose a readable page.')
+          // A replaced font keeps the words, so it does not matter here.
           for (const note of drawing?.notes ?? [])
-            if (notes.size < 6) notes.add(note.includes(' drawn with ') ? note : `${name} ${note}`)
+            if (notes.size < 6 && !note.includes(' drawn with ')) notes.add(`${name} ${note}.`)
           for (const view of views) {
             const region = regionOf(view, page)
             if (region.width * region.height > 2e6) throw limitExceeded('Choose a smaller region.')
