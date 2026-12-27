@@ -9,6 +9,8 @@ import type { Matched } from './wording.ts'
 const leastSmall = 5
 /** Lower letters are too small to tell one digit from another one. */
 const readable = 6
+/** In lines this low, another digit changes less than another program does. */
+const tiny = 12
 
 const covers = ([x, y, w, h]: Box, other: Box) =>
   Math.min(x + w, other[0] + other[2]) - Math.max(x, other[0]) > 1 &&
@@ -131,7 +133,7 @@ export function standing(
           (digits(token.text) !== '' &&
             digits(text).length === digits(token.text).length &&
             plain(text) !== plain(token.text) &&
-            pair.strongest(token.box, side, 'word') >= leastSmall)
+            (token.box[3] < tiny || pair.strongest(token.box, side, 'word') >= leastSmall))
         // "42" looks the same at the end of "-42", but the longer word does not.
         const other = side === 'old' ? 'new' : 'old'
         const longer = here.some(
