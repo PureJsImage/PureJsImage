@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_9dc701355f78c2 53-58
+benchmark/readers/ours.ts
+  s_d4ca00bc3d30aa::t_bc4787b2c6f97e 785,863-872,891-895,971
+docs/scientific-reader-registry.md
+  s_d4ca00bc3d30aa::t_05a2a63641d77e 579-580
+docs/scientific-surface-formats.md
+  s_d4ca00bc3d30aa::t_1533c5b2f85153 12,15,18-48
+src/inspect/cache-entry.ts
+  s_d4ca00bc3d30aa::t_e171562ca4d004 28
+src/inspect/types.ts
+  s_d4ca00bc3d30aa::t_d6c9c1b72bfd55 81-82
+src/scientific/dataset.ts
+  s_d4ca00bc3d30aa::t_b0fde68b4a6053 84-88,650
+src/scientific/north-up.ts
+  s_d4ca00bc3d30aa::t_2505d34ea3f59c 8-9,22
+src/scientific/readers/igor-binary-wave.ts
+  s_d4ca00bc3d30aa::t_4851279b8ee3f0 25,277,286-290,328-330,374,378,380
+src/scientific/readers/jpk.ts
+  s_d4ca00bc3d30aa::t_b2a6d330ad6f02 8,199,231-232,240,266,269-270
+src/scientific/readers/microscopy-shared.ts
+  s_d4ca00bc3d30aa::t_b0a54e3bd7061e 17-31
+src/scientific/readers/nanonis-3ds.ts
+  s_d4ca00bc3d30aa::t_6817c376d9f872 251-255,289
+src/scientific/readers/nanonis-sxm.ts
+  s_d4ca00bc3d30aa::t_886cfc8ccc1000 4,6,10,18-19,55,220-222,237,252-275,277,279-317,390
+src/scientific/readers/nanoscope.ts
+  s_d4ca00bc3d30aa::t_faffddda637e37 7,175,259-272,288,305
+src/scientific/readers/nid.ts
+  s_d4ca00bc3d30aa::t_90abc3ce72e7fb 7,112,233,236-240
+src/scientific/readers/surface-array.ts
+  s_d4ca00bc3d30aa::t_56ceac14b3d2aa 4,32-33
+tests/scientific-jpk.test.ts
+  s_d4ca00bc3d30aa::t_8b15bc37510c2e 53-59,76-77,86-92,109,112
+tests/scientific-nanonis-3ds.test.ts
+  s_d4ca00bc3d30aa::t_4d9599fae67b76 109-110,121-123,127,129,146,148,167-173,176-177,218-219,223,231,271
+tests/scientific-nanoscope.test.ts
+  s_d4ca00bc3d30aa::t_b92774662dbed2 31,41-43,68-74,93-94,110-111,121,141,145
+tests/scientific-nid.test.ts
+  s_d4ca00bc3d30aa::t_4b58c224f4a29e 52-58,76-77,79,82,100,104
+tests/scientific-surface-formats.test.ts
+  s_d4ca00bc3d30aa::t_bcd8c8753db853 12,390-409,411-426,428-457,490-496,518
+tests/support/format-inputs.ts
+  s_d4ca00bc3d30aa::t_5ea9229fba1c2a 181,227,254,265-266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "225e4060094de637ca35a4f39229fcdb03abeb95",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
