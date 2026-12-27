@@ -10,7 +10,7 @@ import { notesOfNames } from './names-notes.ts'
 import { cellNumber } from './number-marks.ts'
 import type { Paper } from './paper.ts'
 import { isUnit } from './printed.ts'
-import { firstRow, noteOf, otherName } from './support.ts'
+import { besideHeading, firstRow, noteOf, otherName, secondName } from './support.ts'
 import type { Turn } from './turn.ts'
 
 /** A cell that was found by its names, on its page. */
@@ -43,6 +43,9 @@ export interface NamedPlace {
   readonly drawn: boolean
   readonly notes: readonly string[]
 }
+
+/** The names can belong to another cell or another table, although they are the ones of the question. */
+const serious = new Set([firstRow, otherName, besideHeading, secondName])
 
 /** A page that was looked at, for all questions about it. */
 export class NamedPage {
@@ -120,15 +123,12 @@ export class NamedPage {
     const own = (match?.words ?? indexes).flatMap((i) => this.#words[i] ?? [])
     const context = await this.#around.of(own.length ? own : [mark], table)
     const seen = {
-      rows: empty ? [] : rowsBeside(tables.look, named),
+      rows: empty ? [] : (named.rows ?? rowsBeside(tables.look, named)),
       drawn: empty && isDrawn(tables.look, cell),
     }
-    // The question agrees with both names, so most doubts about them say nothing more. These two can
-    // mean that the names belong to another table.
+    // The question agrees with both names, so most doubts about them say nothing more.
     const isSure = isRow && named.heading?.level === 3
-    const doubts = isSure
-      ? table.doubts.filter((doubt) => doubt === firstRow || doubt === otherName)
-      : table.doubts
+    const doubts = isSure ? table.doubts.filter((doubt) => serious.has(doubt)) : table.doubts
     return {
       page: this.#page,
       named:

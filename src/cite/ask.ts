@@ -154,7 +154,7 @@ export async function search(
       }
   }
   let places: readonly Named[] = []
-  const isFull = () => !!places[0] && levelOf(places[0]) === 6
+  const isFull = () => places.some((one) => levelOf(one) === 6)
   // A cell with both full names is not on a page that has only parts of them.
   const best = whole.toSorted((a, b) => b.fit - a.fit).filter(({ fit }) => fit > 1)
   const poor = whole.filter(({ fit }) => fit === 1)
@@ -333,6 +333,11 @@ export function judge(
     return {
       found: 'unclear',
       reason: `${value} Something is drawn there, so look at the picture.`,
+    }
+  if (named.shared)
+    return {
+      found: 'unclear',
+      reason: `The row ${nameOf(row)} has no value in this column on ${pagesOf([place.page])}. ${value} It stands beside the name of the group, so it can hold for all rows of it.`,
     }
   if (named.row?.level === 2 && isBesideRow(named, row))
     return {

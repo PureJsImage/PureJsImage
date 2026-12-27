@@ -34,7 +34,7 @@ export function columnsOf(
   rules: Rules,
   place: Area,
   zone: Span,
-  letters: number,
+  { letters, space }: Pick<Look, 'letters' | 'space'>,
 ): readonly Span[] {
   const y = middleY(place)
   const drawn = rules.down
@@ -53,6 +53,8 @@ export function columnsOf(
   const best = complete(0.85)
   const rows = best.length > 2 ? best : complete(0.6)
   const cover = new Uint16Array(Math.ceil(zone.to) + 2)
+  // Fonts whose letters are all as wide as each other have wide spaces.
+  const least = space > 0.4 ? 1.5 * space : 0.4
   for (const { cells } of rows)
     for (const { words } of cells) {
       let x = Math.max(0, Math.floor(words[0]?.x ?? 0))
@@ -60,7 +62,7 @@ export function columnsOf(
         // A long name can nearly touch the number behind it. Such a gap counts when other rows have it.
         const next = words[i + 1]
         const right = rightOf(word)
-        const isGap = next && next.x - right >= 0.4 * word.height && isValue(next.text)
+        const isGap = next && next.x - right >= least * word.height && isValue(next.text)
         const end = Math.min(cover.length, next && !isGap ? next.x : right)
         for (; x < end; x++) cover[x] = (cover[x] ?? 0) + 1
         if (next) x = Math.max(x, Math.floor(next.x))
@@ -74,22 +76,38 @@ export function columnsOf(
   // The names of a second table beside this one can start below each other in a gap of the values.
   const single = lines.filter((line) => !rows.some(({ cells }) => cells === line.cells))
   const starts = single.flatMap(({ cells }) => cells.slice(1).map(({ x }) => x))
+  // So can values that hold for several rows. They stand between them, behind the name of the group.
+  const high = single
+    .map(({ cells }) => cells.slice(1))
+    .flatMap((cells) => (cells.every(({ value }) => value) ? cells : []))
+  const isAlike = (all: readonly number[], x: number) =>
+    all.filter((one) => Math.abs(one - x) < 0.3 * letters).length > 1
   const known = cover.slice()
+  const [lefts, rights] = [high.map(({ x }) => x), high.map(rightOf)]
+  const isInLine = (cell: Cell) =>
+    cell.value
+      ? high.includes(cell) && (isAlike(lefts, cell.x) || isAlike(rights, rightOf(cell)))
+      : isAlike(starts, cell.x)
   const isBetween = (cell: Cell) =>
-    !cell.value &&
-    starts.filter((x) => Math.abs(x - cell.x) < 0.3 * letters).length > 1 &&
+    isInLine(cell) &&
     !known.subarray(Math.max(0, Math.floor(cell.x)), Math.ceil(rightOf(cell))).some((x) => x > few)
   // Text above and below the table says nothing about its columns.
   const from = lines.findIndex(hasValues)
   if (values.length > 1)
     for (const { cells } of lines.slice(from, lines.findLastIndex(hasValues) + 1))
-      for (const cell of cells)
+      for (const cell of cells) {
+        const right = rightOf(cell)
         if (
           !rows.some((row) => row.cells === cells) &&
           cell.words.length < 7 &&
-          (rightOf(cell) < start || isBetween(cell))
-        )
-          for (let x = Math.max(0, Math.floor(cell.x)); x < rightOf(cell); x++) cover[x] = few + 1
+          (right < start || isBetween(cell))
+        ) {
+          // The name of a group, such as "Primary sites", can end right before the first values.
+          const isClose = right < start && cells.length === 1 && !/\d/u.test(cell.text)
+          const end = isClose ? Math.min(right, start - 3) : right
+          for (let x = Math.max(0, Math.floor(cell.x)); x < end; x++) cover[x] = few + 1
+        }
+      }
   // A vertical line always is a border. Between two of them there can be several columns.
   const edges = drawn.length > 2 ? [zone.from, ...drawn, zone.to] : [zone.from, zone.to]
   return edges.flatMap((start, i) => {
@@ -151,7 +169,7 @@ export function sides(block: readonly Line[], look: Look, zone: Span, place: Are
   // Text above and below runs over all of the tables.
   const top = block.findIndex(hasValues)
   const lines = block.slice(top, block.findLastIndex(hasValues) + 1)
-  const columns = columnsOf(lines, rules, place, zone, letters)
+  const columns = columnsOf(lines, rules, place, zone, look)
   if (columns.length < 4) return zone
   const all = columns.map((span) =>
     lines.flatMap(({ cells }) =>

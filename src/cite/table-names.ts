@@ -90,6 +90,16 @@ export function labelOf(
       .slice(0, 2)
   }
   const index = table.rows(body).indexOf(line)
+  const value = line.cells.find((cell) => holds(cell, place))
+  const above = lines[at - 1]
+  // Lines of an index stand beside each other too, so more columns need a heading. Words far below
+  // the last row are the foot of the page.
+  const isPlain =
+    index < 0 &&
+    (!above || line.y - above.y - above.height < 3 * line.height) &&
+    (at > body || (at === body && columns.length === 2)) &&
+    !!value &&
+    value.words.length < 5
   const cells: Cell[] = []
   let several = false
   for (let column = used; column < own && cells.length < 3; column++) {
@@ -101,10 +111,17 @@ export function labelOf(
       if (own && names.some(({ text }) => /\p{L}{2}/u.test(text))) cells.push(own)
       break
     }
-    const name = namesIn(table, column, body).find(({ rows }) => rows.includes(index))
-    if (!name) continue
-    cells.push(name.cell)
-    several = name.rows.length > 1
+    const names = namesIn(table, column, body)
+    const name = names.find(({ rows }) => rows.includes(index))
+    if (name) {
+      cells.push(name.cell)
+      several = name.rows.length > 1
+      continue
+    }
+    // "Model | BF 17": a row whose value has no number, below rows with numbers.
+    const own = isPlain && !cells.length ? table.cellIn(line, column) : undefined
+    const isPart = names.some(({ cell }) => cell.words.some((word) => own?.words.includes(word)))
+    if (own && !isPart && /\p{L}{2}/u.test(own.text)) cells.push(own)
   }
   return cells
 }

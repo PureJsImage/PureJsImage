@@ -1,5 +1,5 @@
 import { bottomOf, middleX, middleY, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, cellOf, isValue, sameLine } from './cells.ts'
+import { type Cell, cellOf, isValue, nameIn, sameLine } from './cells.ts'
 import { crossings } from './crossings.ts'
 import { Grid } from './drawn.ts'
 import {
@@ -12,6 +12,7 @@ import {
   type Read,
   textsOf,
 } from './fits.ts'
+import { highCell } from './high-cells.ts'
 import { isBesideHeading, joined, keyOf, namesOf, nearest } from './name-ties.ts'
 import { fitOf } from './names.ts'
 import { type Look, type TableParts, tableAt } from './table.ts'
@@ -19,6 +20,9 @@ import { isCaption } from './title.ts'
 
 /** Cells whose names are read at once. Each one costs more on a page with many cells. */
 const mostRead = (cells: number) => Math.max(60, Math.min(600, Math.round(500_000 / cells)))
+
+/** More cells than that are too many for an answer, so nothing more is looked up about them. */
+const mostWhole = 8
 
 export interface Cells {
   /** Cells with all names that were asked for. */
@@ -37,7 +41,7 @@ export interface Cells {
 /** Cells with a word of some names. Those with the most words come first, in one group. */
 function anchorsOf(cells: readonly Cell[], asked: readonly string[]): readonly (readonly Cell[])[] {
   const groups = Map.groupBy(cells, (cell) => {
-    const { full, own } = fitOf(asked, [cell.text])
+    const { full, own } = fitOf(asked, [nameIn(cell)])
     return full ? Infinity : own
   })
   return [...groups]
@@ -175,12 +179,29 @@ export class Tables {
     )
   }
 
+  /** A cell with all rows that it holds for, or the value that holds for a row without one. */
+  #whole = (read: Read): Read => {
+    const { cell, table, empty } = read
+    const high = highCell(this.look, {
+      label: table.label,
+      column: cell,
+      cells: this.#cells,
+      tableOf: (one) => this.#tableOf(one),
+    })
+    if (!high || (!empty && high.cell !== cell)) return read
+    if (high.sure) return { ...read, cell: high.cell, empty: false, rows: high.rows }
+    const own = this.#tableOf(high.cell)
+    return empty && own
+      ? { ...read, cell: high.cell, table: own, empty: false, shared: true }
+      : read
+  }
+
   find(asked: Asked): Cells {
     const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
     const headNames = asked.heading.length ? anchorsOf(this.#cells, asked.heading) : []
     const whole = [
-      ...rowNames.flat().filter(({ text }) => fitOf(asked.row, [text]).level > 1),
-      ...headNames.flat().filter(({ text }) => fitOf(asked.heading, [text]).level > 1),
+      ...rowNames.flat().filter((cell) => fitOf(asked.row, [nameIn(cell)]).level > 1),
+      ...headNames.flat().filter((cell) => fitOf(asked.heading, [nameIn(cell)]).level > 1),
     ]
     const isUnder = (cell: Cell) =>
       headNames.flat().some((name) => shared(spanOf(name), spanOf(cell)) > 0)
@@ -211,27 +232,36 @@ export class Tables {
       both = [...new Map(fits.map((one) => [`${one.cell.x} ${one.cell.y}`, one])).values()]
       if (both.length) break
     }
-    if (asked.row.length && asked.heading.length && !both.some((one) => levelOf(one) === 6)) {
+    const isFull = both.some((one) => levelOf(one) === 6)
+    if (asked.row.length && asked.heading.length && !(isFull && both.length > mostWhole)) {
       const rows = reads.filter(({ row }) => isFit(row))
-      const headings = this.#read(
-        headNames.flat().flatMap((name) => this.#inColumn(name).slice(0, 12)),
-        asked,
-      ).filter(({ heading }) => isFit(heading))
+      // With the full names, only other rows and columns with the same names can have an empty cell.
+      const headings = isFull
+        ? both
+        : this.#read(
+            headNames.flat().flatMap((name) => this.#inColumn(name).slice(0, 12)),
+            asked,
+          ).filter(({ heading }) => isFit(heading))
       const names = { rowNames: rowNames.flat(), headNames: headNames.flat() }
-      const crossed = crossings(this.look, { rows, headings, ...names }, asked)
+      const crossed = crossings(
+        this.look,
+        { rows, headings, ...names, both: isFull ? both : [] },
+        asked,
+      )
       if (!both.length && !crossed.both.length)
         return { both, rows, headings, other: crossed.other, names: whole, more }
       // A wide heading can have an open place beside the value.
-      const known = new Set(both.map(({ table }) => namesOf(table)))
+      const named = new Set(both.map(({ table }) => namesOf(table)))
       for (const one of crossed.both) {
-        if (known.has(namesOf(one.table))) continue
-        known.add(namesOf(one.table))
+        if (named.has(namesOf(one.table))) continue
+        named.add(namesOf(one.table))
         both = [...both, one]
       }
     }
     const cells = joined(closestOf(both), this.#grid)
+    const near = nearest(cells, asked, this.look.letters)
     return {
-      both: nearest(cells, asked, this.look.letters),
+      both: near.length > mostWhole ? near : near.map(this.#whole),
       rows: [],
       headings: [],
       other: [],

@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { median, middleX, middleY, shared, spanOf } from './boxes.ts'
-import { type Cell, linesOf, sameLine } from './cells.ts'
+import { type Cell, cellOf, linesOf, nameIn, sameLine } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { type Box, Grid } from './drawn.ts'
 import { type Asked, type Beside, compared, isFit, type Read } from './fits.ts'
@@ -10,6 +10,8 @@ import { type Look, tableAt } from './table.ts'
 
 /** Crossings of a row and a column that are looked at when no cell has both names. */
 const mostCrossings = 24
+/** Places at which only an empty cell counts. Most of them have words, which is quick to see. */
+const mostPlaces = 1000
 
 const nothing: Beside = { left: [], above: [], groups: [] }
 const isOver = (a: Area, b: Area) => shared(spanOf(a), spanOf(b)) > 0 && sameLine(a, b)
@@ -24,6 +26,8 @@ interface Found {
   /** Cells with words of the names. */
   readonly rowNames: readonly Cell[]
   readonly headNames: readonly Cell[]
+  /** Cells that have both names already. Then only empty cells are looked for. */
+  readonly both: readonly Read[]
 }
 
 export interface Crossed {
@@ -36,16 +40,28 @@ export interface Crossed {
 /** Put a mark where a row and a column meet, and read its names like those of any number. */
 export function crossings(look: Look, found: Found, asked: Asked): Crossed {
   const { rows, headings } = found
-  const lines = rows.length
-    ? rows.map(({ table, cell }) => ({ at: table.label.at(-1) ?? cell, label: table.label }))
-    : found.rowNames
-        .filter((name) => !fitOf(asked.row, [name.text]).missing.length)
-        .map((name) => ({ at: name, label: [name] }))
-  const columns = headings.length
-    ? headings.map(({ table, cell }) => ({ at: cell, names: table.headings }))
-    : found.headNames
-        .filter((name) => !fitOf(asked.heading, [name.text]).missing.length)
-        .map((name) => ({ at: name, names: [name] }))
+  /** Whole names that no value was found for. A row or a column can have empty cells only. */
+  const others = (names: readonly Cell[], parts: readonly string[], known: readonly Cell[]) => {
+    const words = new Set(known.flatMap((cell) => cell.words))
+    return names.filter((name) => {
+      const { missing, level } = fitOf(parts, [nameIn(name)])
+      return (
+        !missing.length &&
+        (!known.length || level === 3) &&
+        !name.words.some((word) => words.has(word))
+      )
+    })
+  }
+  const labels = rows.flatMap(({ table }) => table.label)
+  const lines = [
+    ...rows.map(({ table, cell }) => ({ at: table.label.at(-1) ?? cell, label: table.label })),
+    ...others(found.rowNames, asked.row, labels).map((name) => ({ at: name, label: [name] })),
+  ]
+  const heads = headings.flatMap(({ table }) => table.headings)
+  const columns = [
+    ...headings.map(({ table, cell }) => ({ at: cell, names: table.headings })),
+    ...others(found.headNames, asked.heading, heads).map((name) => ({ at: name, names: [name] })),
+  ]
   const grid = Grid.of(look)
   const letters = median(columns.map(({ at }) => at.height)) ?? look.letters
   const cells = look.lines.flatMap((line) => line.cells)
@@ -54,6 +70,8 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
   const both: Read[] = []
   const other: Read[] = []
   const tried: Area[] = []
+  let places = 0
+  const isKnown = (mark: Area) => found.both.some(({ cell }) => isOver(cell, mark))
   for (const line of lines)
     for (const column of columns) {
       const mark: Placed = {
@@ -66,6 +84,10 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
         height: letters,
       }
       if (tried.length >= mostCrossings || tried.some((area) => isOver(area, mark))) continue
+      if (found.both.length) {
+        if (++places > mostPlaces) return { both, other }
+        if (isKnown(mark) || words.some((word) => isOver(word, mark))) continue
+      }
       tried.push(mark)
       const heading = column.names.at(-1)
       const wide = heading && wideCell(grid, mark, line.at, heading)
@@ -94,8 +116,16 @@ export function crossings(look: Look, found: Found, asked: Asked): Crossed {
         .flatMap((one) => one.cells)
         .find((one) => one.words.some((word) => word === mark))
       if (!cell || cell.words.length > 1) continue
-      const table = tableAt(at, cell)
-      if (!table) continue
+      const read = tableAt(at, cell)
+      if (!read) continue
+      // The mark is no word of the page.
+      const table = {
+        ...read,
+        row: read.row.flatMap((one) => {
+          const own = one.words.filter((word) => word !== mark)
+          return own.length ? [own.length < one.words.length ? cellOf(own) : one] : []
+        }),
+      }
       const fits = compared(asked, table, nothing)
       if (!isFit(fits.row) || !isFit(fits.heading)) continue
       // The other cells of the row have the same name, and those of the column the same headings.

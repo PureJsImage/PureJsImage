@@ -895,7 +895,7 @@ describe('names in unusual tables', () => {
     return { names: read(answer).headings, notes: notesOf(answer).join(' ') }
   }
 
-  it('keeps the words of a wide heading together, and says when it can be the wrong one', async () => {
+  it('keeps the words of a wide heading together, and says when it can have more columns', async () => {
     const words = [
       ...rows(712, [350], [['Indoor']]),
       ...rows(700, [150, 250, 350], [['Phase B', 'Before 2', '3']]),
@@ -903,9 +903,9 @@ describe('names in unusual tables', () => {
       ...body(660, five),
     ]
     // "Phase B" is right here. The page has no lines that show it, so the answer has to say so.
-    const wrong = await headings(words, '12.11')
-    expect(wrong.names).toEqual(['Before 2', 'Mid'])
-    expect(wrong.notes).toContain(noLines)
+    const open = await headings(words, '12.11')
+    expect(open.names).toEqual(['Mid'])
+    expect(open.notes).toContain('a wide heading above can belong to it too')
     expect((await headings(words, '13.11')).names).toEqual(['Before 2', 'Low'])
     expect((await headings(words, '15.11')).names).toEqual(['Indoor 3', 'Low'])
   })

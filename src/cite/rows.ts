@@ -30,7 +30,7 @@ export class Table {
   constructor(look: Look, zone: Span, lines: readonly Line[], at: number, place: Area) {
     this.look = look
     this.zone = zone
-    this.columns = columnsOf(lines, look.rules, place, zone, look.letters)
+    this.columns = columnsOf(lines, look.rules, place, zone, look)
     const own = lines[at]
     this.lines = lines.map((line) =>
       line === own || (hasValues(line) && !isOfNames(line)) ? parted(line, this.columns) : line,
@@ -46,8 +46,15 @@ export class Table {
     this.align = this.#align(rows)
     const { held } = this
     const body = new Set(rows)
+    /** "Reserve sites" in a line of its own names a group, also when it ends over the next column. */
+    const isGroup = ({ cells: [only, ...others] }: Line, above: readonly Line[]) =>
+      !!only &&
+      !others.length &&
+      held.length > 2 &&
+      Math.abs(only.x - (held[0]?.from ?? 0)) < 0.6 * look.letters &&
+      above.some(({ cells }) => cells.length > 2)
     this.lines = this.lines.map((line, i, all) => {
-      if (body.has(line)) return line
+      if (body.has(line) || isGroup(line, all.slice(0, i))) return line
       const below = all.slice(i + 1, i + 4).filter((other) => !body.has(other))
       const cells = line.cells.flatMap((cell) =>
         split(cell, below, { held, letters: look.letters, space: look.space, rules: look.rules }),

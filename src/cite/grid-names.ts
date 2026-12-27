@@ -54,7 +54,10 @@ export function sectionIn(grid: Grid, box: Box): Box | undefined {
 function sectionAround(grid: Grid, own: Box, heads: readonly Box[]): readonly Box[] {
   const column = rowsOf(grid, own, heads)
   const at = column.indexOf(own)
-  const isBorder = (box: Box) => box !== own && !!sectionIn(grid, box)
+  // The name of a group can have one cell over the whole table.
+  const isWide = (box: Box) => box.right - box.left > 1.5 * (own.right - own.left)
+  const isBorder = (box: Box) =>
+    box !== own && (!!sectionIn(grid, box) || (isWide(box) && rowOf(grid, box).length === 1))
   const from = column.slice(0, at).findLastIndex(isBorder) + 1
   const to = column.findIndex((box, i) => i > at && isBorder(box))
   return column.slice(from, to < 0 ? column.length : to)

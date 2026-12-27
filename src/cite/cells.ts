@@ -70,13 +70,63 @@ export function cellOf(words: readonly Placed[]): Cell {
     bottom = Math.max(bottom, word.y + word.height)
   }
   const text = words.map((word) => word.text).join(' ')
-  return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(text) }
+  return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(plainOf(words)) }
 }
 
 /** Whether two boxes stand in one line of text. */
 export const sameLine = (a: Area, b: Area) =>
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) >=
   0.5 * Math.min(a.height, b.height)
+
+/** Whether a small word stands higher right behind another one. */
+export const isRaised = (word: Placed, before: Placed, most = 0.8) =>
+  word.turn === before.turn &&
+  word.height < most * before.height &&
+  word.x > before.x + 0.5 * before.width &&
+  word.x - before.x - before.width < 0.35 * before.height &&
+  word.y < before.y + 0.3 * before.height &&
+  word.y + word.height > before.y - 0.2 * before.height &&
+  word.y + word.height < before.y + 0.8 * before.height
+
+/**
+ * The number of a footnote behind a name, as in "Weight (kg)" with a small 1. Web pages print it
+ * nearly as large as the letters. A small number behind "m" is an exponent.
+ */
+const isNote = (word: Placed, before: Placed) =>
+  isMark(word) &&
+  isRaised(word, before, 0.9) &&
+  // A digit right behind "(02)" is lower than the parentheses, and ends higher than they do.
+  word.y < before.y + 0.03 * before.height &&
+  word.y + word.height < before.y + 0.72 * before.height &&
+  // A digit of the line above ends where the letters of this one start.
+  word.y + word.height > before.y + 0.2 * before.height &&
+  /(?:[\p{Lu}\p{Ll}]{3}|\))$/u.test(before.text)
+const isMark = ({ text }: Placed) => /^[\d*\u2020\u2021\u00a7]{1,2}$/u.test(text)
+
+const plainOf = (words: readonly Placed[]) =>
+  words
+    .filter((word, i) => !i || !isNote(word, words[i - 1] ?? word))
+    .map((word) => word.text)
+    .join(' ')
+
+/** The text of a name without the numbers of its footnotes. */
+export const nameIn = ({ words }: Cell) => plainOf(words)
+
+/** Words after a mark in which its name is looked for. A map can have thousands at one height. */
+const mostAfter = 300
+
+/** The marks of footnotes with their names, in words from top to bottom. A name is lower than its mark. */
+const notesIn = (sorted: readonly Placed[]) =>
+  sorted.flatMap((note, i): (readonly [note: Placed, name: Placed])[] => {
+    if (!isMark(note)) return []
+    const end = middle(note) + 2 * note.height
+    for (let j = i + 1; j < Math.min(sorted.length, i + mostAfter); j++) {
+      const name = sorted[j]
+      if (!name || middle(name) > end) break
+      if (isNote(note, name)) return [[note, name]]
+    }
+    return []
+  })
 
 /** Join words into cells, and cells into lines. A vertical line always separates. */
 export function linesOf(words: readonly Placed[], down: readonly Rule[]): readonly Line[] {
@@ -90,6 +140,15 @@ export function linesOf(words: readonly Placed[], down: readonly Rule[]): readon
     }
     if (row) row.push(word)
     else rows.push([word])
+  }
+  // The raised number of a footnote can have a row of its own above its name.
+  const notes = notesIn(sorted)
+  const rowOf = new Map(notes.length ? rows.flatMap((row) => row.map((word) => [word, row])) : [])
+  for (const [note, name] of notes) {
+    const [from, to] = [rowOf.get(note), rowOf.get(name)]
+    if (!from || !to || from === to) continue
+    from.splice(from.indexOf(note), 1)
+    to.push(note)
   }
   return rows
     .flatMap((row) => {
