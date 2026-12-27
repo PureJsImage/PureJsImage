@@ -124,6 +124,12 @@ export async function* compressedRgb(
     yield pixels
   }
 }
+/** Ghostscript counts a line end behind a JPEG 2000 picture as a part of it. */
+function withoutLineEnd(data: Uint8Array) {
+  const end = data.at(-2) === 13 ? -2 : -1
+  const ends = data.at(-1) === 10 && data.at(end - 1) === 217 && data.at(end - 2) === 255
+  return ends ? data.subarray(0, end) : data
+}
 async function* freshRgb(
   file: File,
   fig: Figure,
@@ -151,7 +157,7 @@ async function* freshRgb(
     )
     return
   }
-  const data = await file.data(s, true)
+  const data = withoutLineEnd(await file.data(s, true))
   const label = space.label ?? space.kind
   // Keep the original indices and inks, including the low byte of a 16-bit tint.
   if (space.channels === 4 || space.tint || space.palette) {

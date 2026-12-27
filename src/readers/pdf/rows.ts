@@ -50,6 +50,7 @@ export async function samples(
   bound(unit <= 100000 * 8)
   const stride = filter?.stride ?? row
   const expected = Math.ceil((row * height) / unit) * stride
+  const needs = row * height + Math.ceil((row * height) / unit) * (stride - unit)
   // Allow zlib overhead on large incompressible images. Keep the old
   // limit for buffers created by filters that precede Flate.
   const max = file.filters(d).length > 1 ? 48 << 20 : Math.max(48 << 20, expected + (1 << 20))
@@ -93,6 +94,8 @@ export async function samples(
     const keep = !skip || (filter && filter.row !== filter.stride)
     if (keep && scratch.length < size) scratch = new Uint8Array(size)
     const band = scratch.subarray(0, keep ? size : 0)
+    /** Bytes that the picture still needs. Its last row can end early. */
+    const needed = Math.min(size, needs - (position / unit) * stride)
     let p = 0
     while (p < size && !broken) {
       if (at === chunk.length) {
@@ -102,7 +105,7 @@ export async function samples(
         const part = await chunks.next().catch(damaged)
         if (!part) break
         if (part.done) {
-          damaged(short())
+          if (p < needed) damaged(short())
           break
         }
         chunk = part.value
@@ -114,8 +117,8 @@ export async function samples(
       p += n
     }
     const from = position,
-      whole = p - (p % stride)
-    if (p < size) known = Math.min(known, from + (filter ? (whole / stride) * unit : p))
+      whole = p < needed ? p - (p % stride) : p
+    if (p < needed) known = Math.min(known, from + (filter ? (whole / stride) * unit : p))
     position += rows * unit
     // Finish the checksum check before the last pixels leave the reader.
     if (position >= row * height && !broken) {
@@ -132,8 +135,10 @@ export async function samples(
     if (!filter) return p < size ? band.fill(255, p) : band
     const good = filter.undo(band.subarray(0, whole), !!file.damage)
     if (good.length === rows * unit) return good
-    if (!broken) damaged(damagedData())
-    known = Math.min(known, from + good.length)
+    if (from + good.length < row * height) {
+      if (!broken) damaged(damagedData())
+      known = Math.min(known, from + good.length)
+    }
     const full = new Uint8Array(rows * unit).fill(255)
     full.set(good)
     return full
