@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_6fb485a86310ee 89-90
+src/pdf-pages/program.ts
+  s_d4ca00bc3d30aa::t_f4f3dbb970269c 249-250
+tests/pdf-pages.test.ts
+  s_954d48cfb6dfda::t_3fbaa89adaab91 838-859
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37424306f333b3d82edcd64f00e4120e1cdfc39a",
+  "prompts": {},
+  "sessions": {
+    "s_954d48cfb6dfda": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b6c2-26bd-7501-b24d-d042bedd37d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
