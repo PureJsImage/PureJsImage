@@ -438,6 +438,13 @@ function kindOf(model: Model): PageTable['kind'] | undefined {
       ? 'list'
       : undefined
   if (isContents(model) || values.length < 2) return
+  // The numbers along the axis of a chart stand in one row, and nothing names them.
+  const isWord = ({ text }: Cell) => /\p{L}/u.test(text)
+  if (
+    model.rows.length < 2 &&
+    ![...model.columns.flat(), ...model.rows.flatMap(({ names }) => names)].some(isWord)
+  )
+    return
   if (model.columns.length === 1 && !model.drawn && !filled.some(hasHeading))
     return filled.length >= leastPairs && (isMost(isPair) || isMost(isNumber)) ? 'list' : undefined
   // One cell without a heading, such as "MADE IN | CHINA" on a label.
