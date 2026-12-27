@@ -1,25 +1,12 @@
 import type { TableOutput } from '../../programs/types.ts'
 import type { Table } from '../table.ts'
 
-/** A number with a sign, which can have a unit without digits behind it, such as "-3.5 dBm". */
-const signed = /^[-+][\d.,]*\d(?:e[-+]?\d+)?(?: ?[\p{L}%°/]+)?$/iu
-
-/** Spreadsheets run a text that starts like a formula, and it can come from any file. */
-const plain = (text: string) =>
-  /^[=+\-@\t\r]/u.test(text) && !signed.test(text) ? `'${text}` : text
-
 /** Values that are not there, such as the mean of an object without samples, are empty. */
-function cell(value: number | string | undefined) {
-  if (typeof value === 'string') {
-    const text = plain(value)
-    return /[",\r\n]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-  }
+export function cell(value: number | string | undefined) {
+  if (typeof value === 'string')
+    return /[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value
   return value === undefined || !Number.isFinite(value) ? '' : String(value)
 }
-
-/** Some lines of a table without its head. */
-export const csvLines = (rows: readonly (readonly (number | string | undefined)[])[]) =>
-  rows.map((row) => `${row.map(cell).join(',')}\r\n`).join('')
 
 /** Columns of equal length, as numbers or text. */
 interface Columns {
@@ -32,9 +19,10 @@ interface Columns {
 
 /** One line for each row, with the names of the columns first. Other programs know this form. */
 export function csv({ columns, rowCount }: Columns) {
-  const rows: (number | string | undefined)[][] = [columns.map(({ name }) => name)]
-  for (let row = 0; row < rowCount; row++) rows.push(columns.map(({ values }) => values[row]))
-  return csvLines(rows)
+  const lines = [columns.map(({ name }) => cell(name)).join(',')]
+  for (let row = 0; row < rowCount; row++)
+    lines.push(columns.map(({ values }) => cell(values[row])).join(','))
+  return `${lines.join('\r\n')}\r\n`
 }
 
 /** A table as a file. Its width and height are the numbers of columns and rows. */

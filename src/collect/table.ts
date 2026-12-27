@@ -1,4 +1,4 @@
-import { csvLines } from '../blocks/results/table-file.ts'
+import { cell } from '../blocks/results/table-file.ts'
 import type { Line } from './types.ts'
 
 /** Where the files of a line are, in the folder of the result. */
@@ -27,6 +27,18 @@ const columns = [
   'citation',
   'picture',
 ] as const
+
+/** A number with a sign, which can have a unit without digits behind it, such as "-3.5 dBm". */
+const signed = /^[-+][\d.,]*\d(?:e[-+]?\d+)?(?: ?[\p{L}%°/]+)?$/iu
+
+/** Spreadsheets run a text that starts like a formula, and it can come from any file. */
+const plain = (value: number | string | undefined) =>
+  typeof value === 'string' && /^[=+\-@\t\r]/u.test(value) && !signed.test(value)
+    ? `'${value}`
+    : value
+
+const csvLines = (rows: readonly (readonly (number | string | undefined)[])[]) =>
+  rows.map((row) => `${row.map((value) => cell(plain(value))).join(',')}\r\n`).join('')
 
 export const tableHead = csvLines([columns])
 

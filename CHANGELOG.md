@@ -34,8 +34,6 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
-- A table that is saved as CSV keeps a spreadsheet from running its text as a formula. Text that starts with `=`, `+`, `-` or `@`
-  gets a `'` in front. Numbers stay as they are.
 - `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
   a row of the left one.
 - `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
