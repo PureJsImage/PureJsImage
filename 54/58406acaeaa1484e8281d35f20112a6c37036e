@@ -1,0 +1,67 @@
+src/cite/bands.ts
+  s_d4ca00bc3d30aa::t_a92f6a795f032b 3-4,25-59,82,91,94-99,112,114-115,119-123
+src/cite/cells.ts
+  s_d4ca00bc3d30aa::t_21107f269b8311 2,82-85
+src/cite/columns.ts
+  s_d4ca00bc3d30aa::t_1e25ceeaa3e60d 2-5,23-24,31,33-44,46,53-60,179-191,197,220,258,260
+src/cite/context.ts
+  s_d4ca00bc3d30aa::t_9dcc36df535c03 9,39,170
+src/cite/drawn.ts
+  s_d4ca00bc3d30aa::t_b8fa232a53efd4 4,18-19,22-78,84-86,89-91,103-109,113-116,124,127-149,151-158,161-162,166-169,171,173-176,178-180,183,207,247-256,260-261,263,265,267-270,278,280,283-293,296,298-306,308-311,324,379-383,385-389
+src/cite/entries.ts
+  s_d4ca00bc3d30aa::t_a16834981d7ac3 5-6,87,138
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_34fddb48e2d668 199-201
+src/cite/grid-names.ts
+  s_d4ca00bc3d30aa::t_70f0fc7387a98f 3,18-19,30-40,49-50,52-58,76-80,85-94
+src/cite/grid.ts
+  s_d4ca00bc3d30aa::t_8f5860d13986b5 7,21-30,97-103,105-121,131-133,135-137,140
+src/cite/labels.ts
+  s_d4ca00bc3d30aa::t_c5c7415a70fe70 4,49-50,52-55
+src/cite/list.ts
+  s_d4ca00bc3d30aa::t_65bfd62474062e 4,27-28,101-104
+src/cite/name-search.ts
+  s_d4ca00bc3d30aa::t_5207e489842608 19,149
+src/cite/once.ts
+  s_d4ca00bc3d30aa::t_45466713fb050b 1-19
+src/cite/places.ts
+  s_1df23d8d2dd570::t_c37a647a49f8c6 1-84
+src/cite/prose.ts
+  s_d4ca00bc3d30aa::t_d16afd878acb41 3
+src/cite/rows.ts
+  s_d4ca00bc3d30aa::t_190049f96f463e 6,16-21,36-41,43-54,56-73,98-100,121,124,126-132,135,138-140,144-145,175,178-185,227,230-237,252-260,284-324
+src/cite/support.ts
+  s_d4ca00bc3d30aa::t_06751166cf3302 4-5,33-35,45,53,65-66,78-86,88,97,104,119,122-123
+src/cite/table-heads.ts
+  s_d4ca00bc3d30aa::t_4435c55e991bc4 4,9-10,17-18,21-22,127,134
+src/cite/table-names.ts
+  s_d4ca00bc3d30aa::t_3437167a433941 3,5,13-14,34-37,39,46-61,65,70,87-88,91-92,119,171,177-178,180-186,189-193
+src/cite/table.ts
+  s_d4ca00bc3d30aa::t_504ef74b90166d 5-6,13,15,18-20,65-66,78,101-104,107,109-124,127,164-165,179,188,196-197,199,206,208,210,213,216,222,225-229,231-236,288-294,308-329,333-334,358-386,395
+src/cite/zone.ts
+  s_d4ca00bc3d30aa::t_9b90721636f174 14,95-96,104,141-142,145-152,183-188,198-206,230-231,242-247,250,253,255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5458406acaeaa1484e8281d35f20112a6c37036e",
+  "prompts": {},
+  "sessions": {
+    "s_1df23d8d2dd570": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b677-6446-7730-b81c-f39f590fab56",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
