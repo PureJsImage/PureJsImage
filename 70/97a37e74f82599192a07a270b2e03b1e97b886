@@ -1,0 +1,51 @@
+tests/text-many.test.ts
+  s_05fc1e5550b011::t_4cfff6b6032fb0 249
+  s_05fc1e5550b011::t_a283a823a8242b 171-172,242-246,251,272-275
+  s_05fc1e5550b011::t_39f3c729447d7e 57,71-72,74,159-160,162,164-167,169,173-174,176-178,280
+  s_05fc1e5550b011::t_f6b6539ee22e08 6,73,161,163,168,170,175,247-248,250,252-271,276-279
+  s_05fc1e5550b011::t_184adabc6d6b87 281
+src/cli/text.ts
+  s_05fc1e5550b011::t_a071a62ad458bc 167,224
+  s_05fc1e5550b011::t_b69323ecf5d5ec 98-99,101-105,108-109,111-118,120,122,124-128,134-136,139-141,143-149,153-154,156-158,160-161,168-180,184,186,189,191-193,222-223,225,254-255
+  s_05fc1e5550b011::t_face5c81a84b50 100,106-107,110,185,187-188,190,196-197,199
+  s_05fc1e5550b011::t_4cfff6b6032fb0 119,138,256
+  s_05fc1e5550b011::t_f6b6539ee22e08 5,63-71,129,137,142,150-152,155,159,162-166,194-195,198,200,202-204
+  s_05fc1e5550b011::t_23754e0b26deaf 121
+src/pdf-pages/index.ts
+  s_05fc1e5550b011::t_f6b6539ee22e08 206-208
+src/pdf-pages/node.ts
+  s_05fc1e5550b011::t_f6b6539ee22e08 37-39
+docs/pdf-pages.md
+  s_05fc1e5550b011::t_face5c81a84b50 23-25
+  s_05fc1e5550b011::t_a283a823a8242b 14-15,17,42-44
+src/cli/text-command.ts
+  s_05fc1e5550b011::t_f6b6539ee22e08 48-55
+  s_05fc1e5550b011::t_b69323ecf5d5ec 59
+src/cli/help.ts
+  s_05fc1e5550b011::t_b69323ecf5d5ec 70
+CHANGELOG.md
+  s_05fc1e5550b011::t_a283a823a8242b 9
+src/pdf-pages/read-many.ts
+  s_05fc1e5550b011::t_face5c81a84b50 187
+  s_05fc1e5550b011::t_f6b6539ee22e08 182-183,185-186,188,191,193
+  s_05fc1e5550b011::t_4cfff6b6032fb0 192
+  s_05fc1e5550b011::t_b69323ecf5d5ec 18,36,60,184,189-190,194-195,203,212,216
+src/pdf-pages/text-files.ts
+  s_05fc1e5550b011::t_f6b6539ee22e08 55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7097a37e74f82599192a07a270b2e03b1e97b886",
+  "prompts": {},
+  "sessions": {
+    "s_05fc1e5550b011": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7bd-bc59-78b1-bc9d-f3acbd5f0d7f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
