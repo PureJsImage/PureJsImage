@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { cite, openCitation, readTables } from '../src/cite/index.ts'
 import { collect, type Job } from '../src/collect/index.ts'
 import { readText } from '../src/pdf-pages/node.ts'
-import { drawn, sheet } from './helpers/cite.ts'
+import { drawn, rowsOfWords, sheet } from './helpers/cite.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { readerOf, scanOf } from './helpers/scan.ts'
@@ -644,4 +644,49 @@ it('keeps an amount on its own line upright with its sign', async () => {
   expect(answer.found).toBe('unclear')
   expect(answer.citations[0]?.value).toBeUndefined()
   expect(answer.citations[0]?.notes.join(' ')).toContain('sign')
+})
+
+it('checks a trailing minus before a distant amount in a named row', async () => {
+  const file = sheet(
+    rowsOfWords([9, 60, 97, 145], 65, [
+      ['Device', 'Power (W)', '', 'Load (W)'],
+      ['Alpha', '15.16', '-', '81.39'],
+      ['Beta', '23.41', '', '41.12'],
+      ['Gamma', '35.92', '', '52.91'],
+    ]),
+    '',
+    '/Rotate 270',
+    '198 80',
+  )
+  const [power] = await linesOf(file, {
+    power: { row: 'Alpha', heading: 'Power', unit: 'W', min: 0 },
+  })
+  expect([power?.state, power?.value, power?.within]).toEqual(['look', undefined, undefined])
+  expect(power?.notes.join(' ')).toContain('sign')
+})
+
+it('keeps one heading when row names stand alone on an upside-down page', async () => {
+  const file = sheet(
+    rowsOfWords([15, 114, 125, 169], 137, [
+      ['Device', '', 'Power (W)'],
+      ['Alpha', '', '48.40'],
+      ['Beta', '-', '206.41'],
+      ['Gamma', '+', '29.42'],
+      ['Delta', '', '522.43', '-'],
+      ['Epsilon', '', '76.44', '+'],
+      ['Zeta', '', '685.47'],
+      ['Eta', '', '-866.49'],
+    ]),
+    '',
+    '/Rotate 180',
+    '196 155',
+  )
+  const { tables } = await readTables(file)
+  expect(tables).toHaveLength(1)
+  expect(
+    tables[0]?.rows.slice(-2).map(({ values }) => [values[0]?.number, values[0]?.unit]),
+  ).toEqual([
+    [685.47, 'W'],
+    [-866.49, 'W'],
+  ])
 })
