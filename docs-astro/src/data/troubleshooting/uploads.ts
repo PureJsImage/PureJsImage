@@ -102,7 +102,7 @@ for (const quality of [90, 75]) {
       'If the endpoint accepts a raw JPEG, send the file directly with `Content-Type: image/jpeg`. Otherwise reserve space for the rest of the form and measure again.',
     ],
     check:
-      'The JPEG is 87,611 bytes, below the 87,700-byte cap. The form exceeds it. The exact overhead varies. This local test buffers a small request body and sends nothing.',
+      'The sample prints `JPEG 90294 true`. The JPEG fits under the 90,400-byte cap. The `Multipart` line ends in `false` because the form exceeds the cap. The exact overhead varies. This local test buffers a small request body and sends nothing.',
     links: [
       {
         href: '/guides/react-image-upload/#upload',
@@ -130,8 +130,9 @@ form.set('photo', file)
 
 const body = new Request('https://example.org/upload', { method: 'POST', body: form })
 const size = (await body.arrayBuffer()).byteLength
-console.log('JPEG', file.size, file.size <= 87_700)
-console.log('Multipart', size, size <= 87_700)`,
+const limit = 90_400
+console.log('JPEG', file.size, file.size <= limit)
+console.log('Multipart', size, size <= limit)`,
   },
   {
     id: 'max-pixels',
@@ -148,7 +149,7 @@ console.log('Multipart', size, size <= 87_700)`,
       'If larger originals are expected, test the memory cost before raising `maxPixels`. Keep separate limits for request bytes and decoded data.',
     ],
     check:
-      'The one-million-pixel limit prints `LIMIT_EXCEEDED`. The two-million-pixel limit accepts the same photo and prints `1209600 3051` for source pixels and thumbnail bytes.',
+      'The one-million-pixel limit prints `LIMIT_EXCEEDED`. The two-million-pixel limit accepts the same photo and prints `1209600 3050` for source pixels and thumbnail bytes.',
     links: [
       { href: '/docs/input-limits/', label: 'Set limits for uploaded images' },
       { href: '/docs/memory/', label: 'Check a JPEG resize memory budget' },
@@ -270,7 +271,7 @@ console.log(file.name, file.type, (await photo.metadata()).format)`,
       'Release the saved bytes when the upload finishes or the user cancels it.',
     ],
     check:
-      'The sample prints `Encoded` once. Both simulated requests contain 87,611 bytes and the comparison prints `true`. No network request is sent.',
+      'The sample prints `Encoded` once. It then prints `90294 90294 true`. Both requests contain the same 90,294 bytes. No network request is sent.',
     links: [
       {
         href: '/compress-image-before-upload/#uppy',

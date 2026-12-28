@@ -263,6 +263,8 @@ try {
     }
     const { stdout } = run(problemUrl(problem.id), problem.code)
     checkPromise(problemUrl(problem.id), problem.check, stdout)
+    if (problem.id === 'http-413' && !/^JPEG \d+ true\nMultipart \d+ false$/u.test(stdout.trim()))
+      stale.push(`The JPEG must fit and the multipart form must exceed the limit. Got ${stdout}`)
     if (problem.id === 'heic-to-jpeg') inputs.delete('phone.heic')
   }
   // The compression page prints one result for each of these two limits.

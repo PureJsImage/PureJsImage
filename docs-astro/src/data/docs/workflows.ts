@@ -324,7 +324,7 @@ for (const width of [480, 960]) {
   console.log(result.width, result.height, result.quality, result.bytes)
 }`,
         expected:
-          'The sample prints 480 296 80 28776 and 960 592 54 59666. The wide file needed quality 54 to fit into 60,000 bytes.',
+          'The sample prints `480 296 80 29828` and `960 592 54 59666`. The wide file needed quality 54 to fit into 60,000 bytes.',
         links: [{ href: '/resize-image-nodejs/#srcset', label: 'Use the widths in a srcset' }],
       },
       {
