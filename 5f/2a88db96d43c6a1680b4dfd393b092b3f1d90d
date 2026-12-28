@@ -1,0 +1,25 @@
+docs-astro/src/pages/benchmarks/memory.astro
+  s_6619566bbf0d23::t_816f2579916889 76,83,89,132,137
+browser-tests/site/runtime-memory.spec.ts
+  s_6619566bbf0d23::t_66973b3e16a1d4 94-96,109-111,199-201
+  s_6619566bbf0d23::t_0fea480a9e47aa 13,92,130
+docs-astro/src/scripts/runtime-memory.ts
+  s_6619566bbf0d23::t_816f2579916889 30,32,129-134,154,238
+  s_6619566bbf0d23::t_66973b3e16a1d4 149-152,246-247,334-335
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f2a88db96d43c6a1680b4dfd393b092b3f1d90d",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
