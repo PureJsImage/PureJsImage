@@ -11,11 +11,13 @@ const light = [
   'codecs/tiff-signature.ts',
   'scientific/formats/jp2-colors.ts',
 ]
+// It loads a decompressor with `await import()` in a host that has none.
+const portable = 'compression/portable.ts'
 const starts = {
   'src/index.ts': [],
-  'src/browser.ts': [],
+  'src/browser.ts': [portable],
   'src/blocks/index.ts': [],
-  'src/convert/index.ts': light,
+  'src/convert/index.ts': [...light, portable],
   'src/inspect/index.ts': light,
   'src/locate/input.ts': light,
   'src/copies/browser.ts': light,
