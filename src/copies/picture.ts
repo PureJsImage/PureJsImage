@@ -130,7 +130,8 @@ async function photograph(
   const digest = platform.sha256?.() ?? new IncrementalSha256()
   let type = ''
   let gray: (Gray & { detail?: Uint8Array }) | undefined
-  await image[readPixels](options, async (blocks, width, height, format) => {
+  const comparing = { ...options, compare: true }
+  await image[readPixels](comparing, async (blocks, width, height, format) => {
     const boxes = grayBoxes(width, height, edge)
     const { line } = boxes
     const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined

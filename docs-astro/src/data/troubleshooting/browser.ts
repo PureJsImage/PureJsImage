@@ -315,7 +315,7 @@ if (typeof document === 'undefined') {
   }
 }`,
     check:
-      'Only the 350-pixel request should print a result. The sample prints `Preview 350 20518`. The last number is the JPEG size in bytes. In your picker, update the preview where the example logs that result.',
+      'Only the 350-pixel request should print a result. The sample prints `Preview 350 20582`. The last number is the JPEG size in bytes. In your picker, update the preview where the example logs that result.',
     links: [
       { href: '/docs/workers/', label: 'Run a resize off the main thread' },
       {

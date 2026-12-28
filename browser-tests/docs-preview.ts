@@ -1,4 +1,4 @@
-export const previewJpegBytes = 20_518
+export const previewJpegBytes = 20_582
 /** What the examples of the functions in `purejsimage/tools` print. */
 export const shortFunctionOutput: Readonly<Record<string, readonly unknown[][]>> = {
   'create-tools': [[480, 296, 2670]],

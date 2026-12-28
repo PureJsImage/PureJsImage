@@ -26,12 +26,12 @@ export type RawPixels = {
 export class RawOutput {
   result?: RawPixels
   readonly format: 'rgba8' | undefined
-  /** Our own code reads the rows, for example to compare pictures. */
-  readonly internal: boolean
+  /** The pixels are compared with a picture that other software can have made. */
+  readonly compare: boolean
 
-  constructor(format?: 'rgba8', consume?: RawOutput['collect']) {
+  constructor(format?: 'rgba8', consume?: RawOutput['collect'], compare = false) {
     this.format = format
-    this.internal = !!consume
+    this.compare = compare
     if (consume) this.collect = consume
   }
 

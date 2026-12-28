@@ -42,7 +42,7 @@ if (workingMemory.fits) {
   console.log(bytes.byteLength)
 }`,
         expected:
-          'With a version after 0.32.0 the sample prints `3337792 true` for the buffers, then `20518` for the encoded JPEG. Change 8 to 3 and it prints `3337792 false` and skips the encode.',
+          'With a version after 0.32.0 the sample prints `3193392 true` for the buffers, then `20582` for the encoded JPEG. Change 8 to 3 and it prints `3193392 false` and skips the encode.',
       },
       {
         id: 'capacity',
@@ -206,7 +206,7 @@ if (typeof document === 'undefined') {
   }
 }`,
         expected:
-          'The browser console prints the JPEG size in bytes, `20518`. The returned Uint8Array contains a 350 × 216 JPEG. The original ArrayBuffer detaches as soon as the client accepts the job.',
+          'The browser console prints the JPEG size in bytes, `20582`. The returned Uint8Array contains a 350 × 216 JPEG. The original ArrayBuffer detaches as soon as the client accepts the job.',
       },
       {
         id: 'phone',

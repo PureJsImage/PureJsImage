@@ -93,7 +93,8 @@ export async function pictureOf(
       : { width: edge, height: edge }
     const { image } = await previewImage(session, options, platform, bounds)
     let planes: Planes | undefined
-    await image[readPixels](options, async (blocks, width, height, format) => {
+    const comparing = { ...options, compare: true }
+    await image[readPixels](comparing, async (blocks, width, height, format) => {
       const shrinker = new Shrinker(width, height, Math.min(wide, width), Math.min(high, height))
       const { channels, bytesPerSample } = pixelStorage(format)
       const length = width * channels * bytesPerSample

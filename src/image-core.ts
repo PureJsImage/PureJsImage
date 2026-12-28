@@ -673,7 +673,7 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   async [readPixels](
-    options: Readonly<RawOutputOptions>,
+    options: Readonly<RawOutputOptions & { compare?: boolean }>,
     consume?: RawOutput['collect'],
   ): Promise<RawOutput> {
     throwIfAborted(options.signal)
@@ -688,11 +688,11 @@ export class Image<Input, Output extends Uint8Array> {
       throw unsupportedOperation(
         'Raw output requires a single frame before encoding or metadata preservation',
       )
-    const { signal, format } = options
+    const { signal, format, compare } = options
     const source = bindImageSourceSignal(this.#context.source, signal)
     return withSourceSession(source, async () => {
       const { executePipeline, RawOutput } = await import('./executor.ts')
-      const output = new RawOutput(format, consume)
+      const output = new RawOutput(format, consume, compare)
       await executePipeline(
         { ...this.#context, source },
         this.#operations,
