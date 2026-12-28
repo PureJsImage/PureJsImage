@@ -1,0 +1,25 @@
+docs-astro/src/pages/tools/image-memory-calculator.astro
+  s_8ccd3553d86d61::t_0cf3095bba9821 167
+docs/evidence.md
+  s_8ccd3553d86d61::t_b2efbc1b403db8 97-98,123,148-149,153,191
+docs/image-memory.md
+  s_8ccd3553d86d61::t_5d9da135c34e55 108-109
+docs/tables.md
+  s_8ccd3553d86d61::t_d4285cc9076618 10-13,48,67,118,121,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1dcf19e55fe869059255928f3d0e1165c8a15564",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
