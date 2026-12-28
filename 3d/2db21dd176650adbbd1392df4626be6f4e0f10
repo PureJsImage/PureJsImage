@@ -1,0 +1,21 @@
+tests/pdf-text.test.ts
+  s_6b1c1c00609246::t_c644d99e789021 26-30
+src/readers/pdf/syntax.ts
+  s_6b1c1c00609246::t_46a1c6b56d5db0 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d2db21dd176650adbbd1392df4626be6f4e0f10",
+  "prompts": {},
+  "sessions": {
+    "s_6b1c1c00609246": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be07-bcf7-75d3-ac13-8be966585fe5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
