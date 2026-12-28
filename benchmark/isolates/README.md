@@ -266,8 +266,16 @@ npx tsc -p benchmark/isolates
 node --experimental-vm-modules benchmark/isolates/bare.mts
 ```
 
-[The test](bare.mts) builds each module from the checkout. It compares the answer and every
-picture byte with the same browser module running in Node.js. Each job gets a fresh worker with
+[The test](bare.mts) runs the same browser module in a bare context and in Node.js.
+It compares the JSON answers, command output and JPEG bytes exactly. For PNG it compares
+the width, height and decoded RGBA pixels. It also checks the PNG bytes when both runs
+use Node's `CompressionStream`.
+
+At `3dc11b73c` on Linux with Node.js 26.15.1, the [sample PDF](../../examples/cloudflare-dynamic-worker/sample.ts)
+gave the same citation and 279 × 45 crop in both runs. The JavaScript compressor wrote
+2,474 bytes in the bare context. Node's compressor wrote 2,449.
+
+Each job gets a fresh worker with
 128 MB for old objects and a 15 second watchdog in the parent. Two workers can run at once.
 A fresh context for each omission checks the error code and the name of the missing global.
 For the command module it runs `inspect`, `text` and `view` on the sample PDF. A command can
@@ -280,8 +288,12 @@ differently. See [the table](../../docs/isolates.md#a-host-with-only-javascript)
 
 ## Try another host
 
-These are proposed smoke tests. Neither host has been installed or tested here. After approval,
-use a separate empty directory for the host packages. Keep the example tools in the checkout.
+The standalone JPEG scripts below are proposals. The [matrix](#choose-the-work) already ran
+all five jobs in isolated-vm 7.0.3 using [its own adapter](hosts/isolated.ts).
+At `91baba655` on Linux, the citation and TIFF plane failed at 16 MB. All five jobs passed
+at 32, 64 and 128 MB. We have no result for secure-exec.
+
+After approval, use a separate empty directory for the host packages. Keep the example tools in the checkout.
 Start at the repository root with the checkout built. Make a single script for a host that
 cannot import modules. The checkout's JPEG job needs no browser globals.
 

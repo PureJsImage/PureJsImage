@@ -7,19 +7,18 @@ npx purejsimage tables report.pdf --page 2
 npx purejsimage tables reports --row High --output power.csv --pictures power
 ```
 
-1. The first command prints each table. Every row has the names of its merged cells. A `?` marks a doubt, with the reason
-   below the table.
-2. The second one reads a folder. It writes a line and a small picture for each row.
-3. Look at the picture of each line with `no` under `sure`.
+1. The first command prints each table. Names in merged cells repeat on every row they cover. A `?` marks an uncertain value. See the reason below the table.
+2. The second command reads a folder and saves a CSV line and a picture per row.
+3. Check the picture for each row where `sure` says `no`.
 
-It works for PDF files with stored words. This needs version 0.32.0 or newer.
+These commands need PureJsImage 0.32.0 or newer and PDFs with stored words.
 
 Add [`--names "power"`](evidence.md#find-the-names-first) to find names across files and draft a job, or
 [`--check check.png`](evidence.md#check-the-pictures) to see doubtful cells in one picture.
 
 ## In code
 
-This finds every reading of the standby power over its limit. The limit is one merged cell for three rows.
+Find standby power readings over the limit. Three rows share one limit cell.
 
 ```js
 import { readTables } from 'purejsimage/cite'
@@ -45,7 +44,7 @@ console.log(notes) // []
 1 Standby power > Full load Unit 3 530 true 0
 ```
 
-One column of many files, as CSV:
+Save one column from several files as CSV.
 
 ```js
 import { readdir, writeFile } from 'node:fs/promises'
@@ -64,7 +63,7 @@ await writeFile('values.csv', lines.map((line) => line.map(quoted).join(',')).jo
 console.log(lines.length) // 13
 ```
 
-The largest value of a column, with its picture:
+Save a picture of the largest value in a column.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -82,7 +81,7 @@ const { picture } = await cite('report.pdf', { row: top.row, heading: top.headin
 await writeFile('largest.png', picture.bytes)
 ```
 
-In a browser pass a File, Blob, bytes or an open document of `openPdfPages`. `page` reads one page.
+In a browser, pass a File, Blob, bytes or a document from `openPdfPages`. Set `page` to read one page.
 
 ## What a value has
 
@@ -90,14 +89,14 @@ In a browser pass a File, Blob, bytes or an open document of `openPdfPages`. `pa
 | --- | --- |
 | `text` | The words of the cell. `''` is an empty cell |
 | `row`, `heading` | The names, from the group or the wide heading down. A merged name stands in each of its rows |
-| `number`, `unit` | Left out when the file does not say them for certain. `3,188` is a number when other numbers of the table or the page show which mark is the decimal one |
+| `number`, `unit` | Omitted if uncertain. For `3,188`, other numbers in the table or on the page must establish the decimal separator |
 | `sure`, `notes` | `sure` is `false` when a name, the text or the number can be wrong. `notes` says why |
 | `rows`, `headings` | All rows or columns of a merged cell. The cell stands in each of them |
 | `region` | Its place, in pixels of the page at the `size` of the table |
 | `column` | The place in `columns`, from 1. Two columns can have the same heading |
 | `isName` | The cell is also a name in `row` |
 
-Names follow the rules of [`cite`](cite.md#ask-by-names), so both give the same. A table of `kind: 'list'` has lines such as
+Names match [`cite`](cite.md#ask-by-names). A table of `kind: 'list'` has lines such as
 `Model: NX-200`, and no headings.
 
 `tables` prints text. Add `--csv` or `--json`, or `--output`. In CSV, a cell is a plain number when it has the unit in
@@ -105,7 +104,8 @@ Names follow the rules of [`cite`](cite.md#ask-by-names), so both give the same.
 
 ## What can go wrong
 
-We made PDF files with known values and compared every cell.
+We used Node.js to check every cell in two sets of generated PDFs against known values.
+The counts below are from commit `af04068b7`.
 
 | Cells | 60 reports with merged cells | 360 tables with lines or striped rows |
 | --- | ---: | ---: |
@@ -118,14 +118,15 @@ We made PDF files with known values and compared every cell.
 Real files have more designs. Look at some pictures.
 
 - Tables without lines have more notes, and most of the wrong and missing values.
-- **Headings:** check them on each page, also for a table with one row of data.
-- **The next page:** a table that goes on there keeps its headings and its group. `headingsOn`, `goesOnFrom` and `goesOnTo` name
-  the pages. Without headings there, read the notes first. Turned pages and shifted columns lose them, with a note.
-- **Texts without a place:** `notes` of the table names texts in no row, such as a remark.
-- **No table:** `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
+- Check headings on every page, even for a single row.
+- A table can carry its headings and group across pages. `headingsOn`, `goesOnFrom` and `goesOnTo` identify the pages.
+  If the next page omits the headings, check the notes before using its values.
+  Rotated pages and shifted columns break the link and get a note.
+- Table `notes` list text outside the rows, such as remarks.
+- `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.
-- **Groups:** when some rows have the name of a group and others have none, all of them have a note. So has a total
-  that can belong to the last group or to the table.
-- **Figures:** a table has notes when its caption says so. Most drawings are left out.
-- A line through a value gives a note. In a scan, a thin or dashed one can be missed.
+- If only some rows have a group name, every row gets a note. A total gets a note if it could refer
+  to the last group or to the whole table.
+- A table gets a note if its caption calls it a figure. Most drawings are left out.
+- A line through a value triggers a note. A scan can miss thin or dashed lines.
 - `maxCells` stops at 20,000 cells, with a note.

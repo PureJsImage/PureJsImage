@@ -44,7 +44,9 @@ uses the file once. The host removes it from the map before starting work.
 
 For PDFs only, use `purejsimage/cite/pdf`. This needs a version after 0.32.0.
 For other files or earlier versions, use `purejsimage/cite` in both imports.
-In an earlier local test the minified bundles were 2.13 MB and 5.54 MB respectively.
+For the test recorded at `26b0254db`, we ran esbuild on Node.js 26.15.1 to bundle the
+[citation job](../examples/cloudflare-dynamic-worker/jobs/cite.ts) for browsers. After
+minification the PDF bundle was 2.13 MB and the general bundle was 5.54 MB.
 
 With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
 module. The [five commands](https://purejsimage.com/guides/isolates/#build) each replace `image.js`.
@@ -132,7 +134,8 @@ Allow up to 512 KiB per JavaScript Deflate encoder and 68 KiB per decoder for bu
 including one output chunk. Count the input and any output you keep separately.
 A PNG can have different compressed bytes with the same pixels.
 
-On this machine we ran two calls per job in isolated-vm 7.0.3 with no added globals.
+At `91baba655` on Linux x64 we ran two calls per job in isolated-vm 7.0.3 with no added globals.
+We used [Old Faithful, the two-row PDF and the 24-plane TIFF](../benchmark/isolates/inputs.mts).
 At 16 MB the thumbnail and page passed. The citation and TIFF plane failed to allocate
 a buffer. At 32, 64 and 128 MB all four passed. Other files can need more memory.
 
@@ -205,14 +208,16 @@ This needs a version after 0.32.0. If the plan
 refuses before writing, retry once with a sink only when it offers `sameOutput: true`.
 Otherwise stop, report the requirement or reason and ask.
 
-**A timer cannot stop a running loop.** In local workerd, 100 million square roots took 185 ms
-on both clocks. A 1 ms abort timer had still not fired. With `Date.now()` and `performance.now()`
+**A timer cannot stop a running loop.** In the local workerd test recorded at
+`ca14c09ad`, a loop of 100 million square roots took 185 ms on both clocks. A 1 ms abort timer had still not fired. With `Date.now()` and `performance.now()`
 held still, the same loop reported 0 ms and `Turns.due` stayed false. Expect this between I/O
 in a Worker. The integrations' `timeLimit` uses a timer and a clock. Neither it nor `Turns`
 gives a CPU bound here. Keep byte, pixel and step limits and use a runtime that stops runaway code.
 
-In the [bare context test](../benchmark/isolates/bare.mts), all four jobs and the command module
-matched Node.js with the globals above. Each ran in a fresh worker with
+In the [bare context test](../benchmark/isolates/bare.mts) at `3dc11b73c` on Linux with
+Node.js 26.15.1, the bare context and Node.js gave the same answers, command output and JPEG bytes.
+The PNGs had the same dimensions and decoded pixels. The compressed bytes also matched
+when both runs used Node's `CompressionStream`. Each job ran in a fresh worker with
 `maxOldGenerationSizeMb: 128`. This limits the old generation of the V8 heap. Array buffers can
 live outside it. It gives no bound on total memory. All four samples finished before the first
 `setImmediate` callback with the JavaScript fallback. See the [test commands](../benchmark/isolates/README.md#bare-context).
@@ -223,7 +228,9 @@ The [Node module compile cache](https://nodejs.org/api/module.html#module-compil
 is off by default in Node.js 26.15.1. It saves compiled code on disk. A later process can
 reuse it if the directory and the code are still there.
 
-We ran the 768-byte citation sample twice per process in a fresh Linux cgroup with a
+The test recorded at `d3e29b00f`
+used Node.js 26.15.1 and the [768-byte PDF](../examples/cloudflare-dynamic-worker/sample.ts).
+We ran the citation job twice per process in a fresh Linux cgroup with a
 128 MiB limit and no swap. The median cgroup peak over three trials was 116.7 MiB with
 the cache off, 117.4 MiB on first use and 73.2 MiB on reuse. At the end of each run the
 file charge was zero. The largest change was in anonymous memory.
@@ -242,8 +249,9 @@ env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/iso
 
 ## Module sizes
 
-None of the five bundles had a remaining dynamic import, `eval` or `new Function`.
-The counts are in bytes. Run `node sizes.ts` in the example folder to repeat them.
+We bundled the five [example jobs](../examples/cloudflare-dynamic-worker/jobs) for browsers
+with esbuild in Node.js. None had a remaining dynamic import, `eval` or `new Function`.
+The counts are in bytes. Run `node sizes.ts` in the example folder for the installed version.
 
 | Job | Example export | npm 0.31.0 | Gzip | npm 0.32.0 | Gzip |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -257,8 +265,7 @@ The counts are in bytes. Run `node sizes.ts` in the example folder to repeat the
 
 On 27 December 2026 we ran the development checkout for 0.32.0 on a shared Linux machine
 with an Intel Core i7-10700, Node.js 26.15.1, Miniflare 5.20261208.1 and workerd 1.20261208.1.
-It was busy. Each cell gives
-the median of seven runs and the full range. The order of the designs alternated.
+Each cell gives the median of seven runs and the full range. The order of the designs alternated.
 
 The host was ready. Cold means the first call to a new agent. Warm means the next call.
 Load uses a one-byte input and does no image work. Total includes loading, the upload and
@@ -297,11 +304,10 @@ The binding saved the most on a cold citation, from 511 to 221 ms. Warm citation
 62 ms in the agent and 61 ms through the binding. The JPEG timings overlapped. For every job the binding kept the agent near
 1 MB and moved most of the memory cost to the host.
 
-All four inputs fit below 128 MB in these samples. The largest reading in either isolate
-was 32.8 MB. Local workerd does not enforce the limit. A larger file, a complex PDF or
-several simultaneous requests could exceed it.
+The largest sample in either isolate was 32.8 MB. Local workerd does not enforce
+the 128 MB limit. A larger file, a complex PDF or several simultaneous requests could exceed it.
 
-The JPEG was 6,000 by 4,000. The PDF was the two-row sample. The TIFF held 24 compressed
+The Old Faithful JPEG was 6,000 by 4,000. The PDF was the two-row sample. The TIFF held 24 compressed
 2,048 by 2,048 planes. The second averaged 64.5. We compared the thumbnail with ImageMagick, the page with
 Poppler, the table with `pdftotext` and the plane with ImageMagick. Every run checked the
 answer and picture hashes. The [benchmark](../benchmark/isolates) gives the commands and errors.

@@ -7,17 +7,17 @@ npx purejsimage cite report.pdf --find 0.38 --max-tokens 400
 npx purejsimage cite report-cite-0.38-t400.json report.pdf
 ```
 
-1. Find the value, page, row and headings. Save a picture and a JSON citation.
+1. The first command finds the value, page, row and headings. It saves a picture and a JSON citation.
 2. Check `found` even when the command exits successfully. Look at the picture.
    The same number can mean something else.
-3. Reopen the citation to check the same place.
+3. The second command checks that the PDF still shows the value there.
 
 It needs version 0.31.0. Save [report.pdf](https://purejsimage.com/demo-data/app/pdf/sample.pdf).
 
 ## In code
 
-Use `purejsimage/cite` for all inputs. For PDFs and their figures alone,
-`purejsimage/cite/pdf` needs a version after 0.32.0.
+Use `purejsimage/cite` for all inputs. The smaller `purejsimage/cite/pdf` handles PDFs
+and their figures. It needs a version after 0.32.0.
 Both imports share types, saved citations and calls such as `cite`, `openCitation`,
 `checkCitation` and `readTables`. The PDF entry rejects other files with
 `UNSUPPORTED_OPERATION`. `findTableNames` selects `.pdf` files and `checkSheets` opens only marked files.
@@ -90,7 +90,7 @@ and the one below it.
 
 ## The row and the headings are experimental
 
-Check the picture. Layout errors can affect labels. `find` locates the value independently.
+Check the labels in the picture. Layout errors do not move a `find` match.
 
 | 492 values in 300 new files | 0.31.0 | 0.32.0 |
 | --- | ---: | ---: |
@@ -138,7 +138,7 @@ For a PDF page, the boxes of `purejsimage text report.pdf --page 2 --json` fit a
 
 ## Cite a number
 
-`openCitation` recalculates a saved number with its unit from the file. This needs version 0.32.0 or newer.
+Since 0.32.0, `openCitation` can repeat a saved calculation on the file and check the unit.
 
 ```js
 import { cite, openCitation } from 'purejsimage/cite'

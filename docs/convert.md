@@ -22,10 +22,10 @@ Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks]
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The command takes it from the output name. |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The CLI uses the output extension. |
 | `accept` | List accepted formats in place of `format`. |
 | `width`, `height` | Largest size, same shape. |
-| `fit` | With both sides set, `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
+| `fit` | With both sides set, `inside` (default) fits the box, `cover` crops, `contain` pads and `fill` stretches. |
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | Frame or page, from 0. |
@@ -41,7 +41,7 @@ GIF, WebP and PNG keep animation when saved as GIF, WebP, PNG or AVIF.
 
 ## Measured values
 
-Measured data includes gray above 8 bits, maps and stacks. This
+Measured data includes grayscale above 8 bits, maps and stacks. This
 [Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
 has four planes.
 
@@ -120,7 +120,7 @@ the first listed JPEG, WebP or AVIF. Multiple accepted formats keep only the fir
 
 ## See what was lost
 
-`changes` lists each `code` and `message`. Read `report` for text.
+Each entry in `changes` has a `code` and a `message`. Read `report` for plain text.
 
 | Code | Meaning |
 | --- | --- |
@@ -129,7 +129,7 @@ the first listed JPEG, WebP or AVIF. Multiple accepted formats keep only the fir
 | `METADATA_NOT_CHECKED` | Not checked. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
-| `PRECISION_REDUCED` | More bits per input sample. |
+| `PRECISION_REDUCED` | The output has fewer bits per sample. |
 | `LEVEL_USED` | Made from a smaller copy. |
 | `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
 | `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
@@ -143,8 +143,8 @@ the first listed JPEG, WebP or AVIF. Multiple accepted formats keep only the fir
 
 HEIC gives no `PICTURES_DROPPED`.
 
-Repeat pixels, frames and byte limits with `convert(file, result.recipe)`.
-[`run`](blocks.md#save-a-chain-and-run-it-again) takes `program` but size can differ.
+Run `convert(file, result.recipe)` for the same pixels, frames and byte limit.
+[`run`](blocks.md#save-a-chain-and-run-it-again) accepts `program` but the file size can differ.
 The API and CLI omit `program` for animations and unchanged files they cannot encode exactly.
 
 ## Several files from one photo
@@ -173,7 +173,8 @@ PNG on white needs 0.30.0.
 npx purejsimage convert logo.png white.png --background=#ffffff
 ```
 
-Slides give the scan. Otherwise a `CHOOSE_` error lists `choices` and a `suggested` recipe.
+For a whole-slide image, `convert` selects the main scan.
+If you need to choose, a `CHOOSE_` error lists `choices` and a `suggested` recipe.
 `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
@@ -222,7 +223,7 @@ Pin the version in production. With a bundler, import from `purejsimage`.
 
 ## Other steps: createImageLibrary
 
-Use it to filter, turn, draw or keep metadata. It has only the codecs that you pass.
+Filter, draw or keep metadata. Only the codecs you pass are available.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -236,7 +237,7 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
 - `jpegCodec` comes from `purejsimage/codecs/jpeg`. See `purejsimage/codecs/all`.
-- Steps run in order. Try `crop()`, `rotate(90)`, `blur()`, `composite()` or `text()`.
+- Steps run in order. Try `crop()`, `rotate(90)` and `blur()`.
 - `resize({ width, height })` fills the box, cuts off the rest and enlarges small images, unlike
   `convert`. `withoutEnlargement: true` stops that.
 - Use `toFile()`, `toUint8Array()` or `toBlob()`.
