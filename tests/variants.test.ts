@@ -29,18 +29,21 @@ describe('variants', () => {
     const createDecoder = vi.fn(jpegCodec.createDecoder)
     const library = createImageLibrary([{ ...jpegCodec, createDecoder }, webpCodec, pngCodec])
     const image = await library.open(input)
-    const plan = await explainVariants(image, responsive)
+    const requests = { ...responsive, original: { format: 'jpeg', width: 210 } } as const
+    const plan = await explainVariants(image, requests)
     expect(plan).toHaveLength(1)
     expect(plan[0]?.outputs.map((o) => [o.scaleDenominator, o.resizeGroup])).toEqual([
       [8, 0],
       [8, 0],
-      [4, 1],
-      [2, 2],
-      [1, 3],
+      [8, 1],
+      [4, 2],
+      [2, 3],
+      [1, 4],
     ])
     createDecoder.mockClear()
-    const result = await variants(image, responsive)
+    const result = await variants(image, requests)
     expect(createDecoder).toHaveBeenCalledTimes(1)
+    expect(result.original).toEqual(await image.resize({ width: 210 }).jpeg().toBuffer())
     expect(result.tiny).toEqual(await image.resize({ width: 14 }).jpeg({ quality: 65 }).toBuffer())
     expect(result.thumb).toEqual(await image.resize({ width: 14 }).webp({ quality: 79 }).toBuffer())
     expect(result.medium).toEqual(await image.resize({ width: 29 }).png().toBuffer())

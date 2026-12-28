@@ -9,6 +9,7 @@ import {
   jpegSubsampling,
   jpegWorkingFrame,
   plannedDecodeScale,
+  sampling420,
 } from './decode-scale.ts'
 import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from './errors.ts'
 import {
@@ -208,6 +209,12 @@ const planVariant = (
     decoder.capabilities.scaledDecode,
     decoder[jpegSubsampling],
   )
+  const sampling = decoder[jpegSubsampling]
+  const dcOnly =
+    scaleDenominator === 8 &&
+    sampling?.x === 1 &&
+    sampling.y === 1 &&
+    selectDecodeScaleDenominator(decoderRegion, stages, true, sampling420) === 8
   const inputWidth = decoder.width / scaleDenominator
   const inputHeight = decoder.height / scaleDenominator
   const precision = describePrecisionExecution({
@@ -285,6 +292,7 @@ const planVariant = (
     height,
     format,
     scaleDenominator,
+    dcOnly,
     inputWidth,
     apply,
     // A fill also records whether this output used transparency.
@@ -438,6 +446,7 @@ const resizeConsumer = (item: Planned, encoders: ImageEncoder[], signal?: AbortS
   }
   return {
     width: item.inputWidth,
+    dcOnly: item.dcOnly,
     async send(block?: PixelBlock) {
       await wait()
       if (finished) return
@@ -461,10 +470,15 @@ const render = async (
   encoders: Map<string, ImageEncoder>,
   signal?: AbortSignal,
 ) => {
-  const scales = [...new Set(items.map((item) => item.scaleDenominator))].sort((a, b) => a - b)
-  async function* decode() {
-    if (scales.length > 1 && decoder[decodeScales]) {
-      yield* decoder[decodeScales](scales)
+  // A large and a tiny thumbnail can both use 1/8 luma. Only the latter
+  // can use 1/8 chroma, so keep their bands distinct even at equal width.
+  const scales = [
+    ...new Set(items.filter((item) => !item.dcOnly).map((item) => item.scaleDenominator)),
+  ].sort((a, b) => a - b)
+  const dcOnly = items.some((item) => item.dcOnly)
+  async function* decode(): AsyncGenerator<PixelBlock & { dcOnly?: boolean }> {
+    if ((scales.length > 1 || (scales.length && dcOnly)) && decoder[decodeScales]) {
+      yield* decoder[decodeScales](scales, dcOnly)
       return
     }
     // Progressive JPEG can render each size from the same retained coefficients.
@@ -478,6 +492,11 @@ const render = async (
         ...(scale !== 1 && { scaleDenominator: scale }),
         ...(signal && { signal }),
       })
+    }
+    if (dcOnly) {
+      throwIfAborted(signal)
+      const request = { scaleDenominator: 8, dcOnly, ...(signal && { signal }) } as const
+      for await (const block of decoder.decode(request)) yield { ...block, dcOnly }
     }
   }
   const groups = Map.groupBy(items, (item) => item.key)
@@ -498,7 +517,8 @@ const render = async (
         throwIfAborted(signal)
         const { release, ...borrowed } = block
         for (const consumer of consumers) {
-          if (consumer.width === block.width) await consumer.send(borrowed)
+          if (consumer.width === block.width && consumer.dcOnly === !!block.dcOnly)
+            await consumer.send(borrowed)
         }
       } finally {
         block.release?.()
@@ -656,6 +676,7 @@ const run = async <Input, Output extends Uint8Array>(
         preserveIcc: !!icc,
         tolerantDecoding: context.tolerantDecoding,
         ...(codec.format === 'jpeg' && {
+          matchChroma: true,
           [plannedDecodeScale](
             width: number,
             height: number,

@@ -4,7 +4,7 @@ import { byte } from './jpeg-codestream.ts'
 
 type HuffmanTable = BaselineJpeg['components'][number]['dcTable']
 
-// For 1/8 scale, one DC value gives the entire output of an 8x8 block
+// At 1/8 scale luma needs just the DC value. Matched chroma needs three AC values too.
 // The low six bits store how many bits to consume, including the magnitude
 const endOfBlock = 0x8000
 const zeroRun = 0x4000
@@ -71,8 +71,11 @@ const dcTable = (table: HuffmanTable) => {
 
 const thumbnailTables = (jpeg: BaselineJpeg, lengths: Uint8Array) => {
   const dc = new Map<HuffmanTable, Int32Array>()
-  const ac = new Map<HuffmanTable, { single: Uint16Array; runs: Uint16Array }>()
-  return jpeg.components.map((c) => {
+  const ac = new Map<
+    HuffmanTable,
+    { single: Uint16Array; runs: Uint16Array; lengths: Uint8Array }
+  >()
+  return jpeg.components.map((c, index) => {
     let differences = dc.get(c.dcTable)
     if (!differences) {
       differences = dcTable(c.dcTable)
@@ -81,13 +84,21 @@ const thumbnailTables = (jpeg: BaselineJpeg, lengths: Uint8Array) => {
     let lookup = ac.get(c.acTable)
     if (!lookup) {
       const single = new Uint16Array(65536)
-      blockPrefixes(c.acTable, single, lengths)
-      lookup = { single, runs: groupedAc(single, lengths) }
+      // The entropy window reuses lengths. Keep a separate copy for chroma.
+      const codes =
+        jpeg.matchChroma &&
+        jpeg.components.some((chroma, i) => i !== 0 && chroma.acTable === c.acTable)
+          ? new Uint8Array(65536)
+          : lengths
+      blockPrefixes(c.acTable, single, codes)
+      lookup = { single, runs: groupedAc(single, codes), lengths: codes }
       ac.set(c.acTable, lookup)
     }
     const width = c.horizontalSampling
     return {
       dc: differences,
+      chroma: jpeg.matchChroma && index !== 0,
+      quantization: c.quantization,
       ...lookup,
       scale: byte(c.quantization, 0),
       width,
@@ -102,16 +113,19 @@ const thumbnailMcu = (
   bit: number,
   tables: ReturnType<typeof thumbnailTables>,
   predictors: Int32Array,
-  planes: Uint8Array[],
+  renderer: Parameters<ThumbnailDecoder>[2],
   col: number,
+  coefficients: Int32Array,
+  workspace: Float64Array,
+  activeRows: Uint8Array,
 ): number => {
   for (let j = 0; j < tables.length; j++) {
     const t = tables[j]
-    const plane = planes[j]
+    const plane = renderer.planes[j]
     if (!t || !plane) throw invalidInput('JPEG component storage is missing')
     let dc = predictors[j] ?? 0
     const { runs, single } = t
-    for (let y = 1; y <= t.height; y++) {
+    for (let y = renderer.halo; y < t.height + renderer.halo; y++) {
       const offset = y * t.stride + col * t.width
       for (let x = 0; x < t.width; x++) {
         const window = data.getUint32(bit >>> 3) << (bit & 7)
@@ -126,8 +140,44 @@ const thumbnailMcu = (
           const raw = (data.getUint32(from >>> 3) << (from & 7)) >>> (32 - n)
           dc = (dc + (raw < 1 << (n - 1) ? raw + 1 - (1 << n) : raw)) | 0
         }
-        plane[offset + x] = Math.max(0, Math.min(255, Math.round((dc * t.scale) / 8 + 128)))
         let left = 63
+        if (t.chroma) {
+          const transform = renderer.transforms[j]
+          if (!transform) throw invalidInput('JPEG component storage is missing')
+          coefficients[0] = dc
+          coefficients[1] = coefficients[8] = coefficients[9] = 0
+          // The 2x2 IDCT uses zigzag positions 1, 2 and 4.
+          while (left >= 60) {
+            const prefix = (data.getUint32(bit >>> 3) << (bit & 7)) >>> 16
+            const entry = single[prefix]
+            if (!entry) throw invalidInput('JPEG Huffman code is invalid')
+            const bits = entry & 63
+            bit += bits
+            if (entry & endOfBlock) {
+              left = 0
+              break
+            }
+            left -= (entry & ~zeroRun) >>> 6
+            const position = 63 - left
+            if (position > 4 || position === 3) continue
+            const size = bits - byte(t.lengths, prefix)
+            const from = bit - size
+            const raw = (data.getUint32(from >>> 3) << (from & 7)) >>> (32 - size)
+            coefficients[position === 1 ? 1 : position === 2 ? 8 : 9] =
+              raw < 1 << (size - 1) ? raw + 1 - (1 << size) : raw
+          }
+          transform.inverse(
+            coefficients,
+            t.quantization,
+            workspace,
+            activeRows,
+            undefined,
+            plane,
+            transform.width,
+            col,
+            0,
+          )
+        } else plane[offset + x] = Math.max(0, Math.min(255, Math.round((dc * t.scale) / 8 + 128)))
         while (left > 0) {
           const prefix = (data.getUint32(bit >>> 3) << (bit & 7)) >>> 16
           let entry = runs[prefix]
@@ -186,6 +236,9 @@ export const decodeThumbnail: ThumbnailDecoder = async function* (
   renderer,
   predictors,
   counter,
+  coefficients,
+  workspace,
+  activeRows,
 ) {
   const totalMcus = jpeg.mcusPerLine * jpeg.mcusPerColumn
   const mcuBlocks = jpeg.components.reduce(
@@ -209,7 +262,17 @@ export const decodeThumbnail: ThumbnailDecoder = async function* (
     const { pos, size } = copyEntropy(reader.window, view)
     const limit = (size - reserve) * 8
     while (bit < limit && first < totalMcus) {
-      bit = thumbnailMcu(view, bit, tables, predictors, renderer.planes, col)
+      bit = thumbnailMcu(
+        view,
+        bit,
+        tables,
+        predictors,
+        renderer,
+        col,
+        coefficients,
+        workspace,
+        activeRows,
+      )
       first++
       if (++col === jpeg.mcusPerLine) {
         col = 0

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { applyRgbIcc, parseRgbIccTransform } from '../src/codecs/icc.ts'
 import { createJpegCodec, jpegCodec } from '../src/codecs/jpeg.ts'
-import type { ThumbnailDecoder } from '../src/codecs/jpeg-baseline.ts'
+import { decodeJpegCoefficientImage, type ThumbnailDecoder } from '../src/codecs/jpeg-baseline.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
 import { decodeThumbnail } from '../src/codecs/jpeg-thumbnail.ts'
 import { convert, explainConvert } from '../src/convert/index.ts'
@@ -459,17 +459,30 @@ const repeatedBlocksJpeg = (
 
 const expectProgressiveThumbnails = async (
   input: Uint8Array,
-  subsampled: boolean,
+  sampling: '420' | '422' | '444',
 ): Promise<void> => {
   const image = await Image.open(input)
+  const dense = await parseJpegCoefficientImage(
+    new MemorySource(input),
+    defaultImageLimits,
+    1 << 20,
+  )
+  if (!dense) throw new Error('Missing progressive coefficients')
   for (const scale of [2, 4, 8] as const) {
-    const { width, height, data } = await decodeRgb(input, scale)
-    // Request one pixel per decoded chroma sample. Compare compact storage
-    // against a dense coefficient decode at the same native IDCT scale.
-    const target = { width: subsampled ? Math.floor(width / 2) : width }
-    const expected = subsampled
-      ? (await Image.fromRaw(data, { width, height, format: 'rgb8' }).resize(target).toRaw()).data
-      : data
+    const width = dense.width / scale
+    const height = dense.height / scale
+    const region = { x: 0, y: 0, width, height }
+    const data = await collectRgb(
+      decodeJpegCoefficientImage({ ...dense, matchChroma: sampling === '420' }, region, scale),
+      width,
+      height,
+    )
+    // Only 4:2:2 still needs extra luma samples to preserve the chroma grid.
+    const target = { width: sampling === '422' ? Math.floor(width / 2) : width }
+    const expected =
+      sampling === '422'
+        ? (await Image.fromRaw(data, { width, height, format: 'rgb8' }).resize(target).toRaw()).data
+        : data
     if (!(expected instanceof Uint8Array)) throw new Error('Expected an 8-bit JPEG thumbnail')
     const thumbnail = await image.resize(target).png().toBuffer()
     const actual = await sharp(thumbnail).removeAlpha().raw().toBuffer()
@@ -550,7 +563,7 @@ describe('JPEG pixel pipeline', () => {
     const input = await readFile(
       'benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg',
     )
-    await expectProgressiveThumbnails(input, true)
+    await expectProgressiveThumbnails(input, '420')
   })
 
   it.each(['420', '422', '444'] as const)(
@@ -562,7 +575,7 @@ describe('JPEG pixel pipeline', () => {
       const input = await source
         .jpeg({ progressive: true, quality: 96, chromaSubsampling, restartInterval: 3 })
         .toBuffer()
-      await expectProgressiveThumbnails(input, chromaSubsampling !== '444')
+      await expectProgressiveThumbnails(input, chromaSubsampling)
     },
   )
 
@@ -714,8 +727,21 @@ describe('JPEG pixel pipeline', () => {
     const bytes = await image.resize({ width: 800 }).jpeg().toUint8Array()
     expect(next).toBe(file.length)
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9',
+      'b644bf9ddbc0aaf52de66fc948a63cc075d098e911c47037b1865cb662d3aa9d',
     )
+  })
+
+  it('keeps 2x2 chroma in the fast 1/8 reader across entropy refills', async () => {
+    const input = await readFile('benchmark/agent-tasks/inputs/geyser.jpg')
+    const recipe = { format: 'jpeg', width: 600, quality: 80 } as const
+    const plan = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+    expect(plan.reads.scaleDenominator).toBe(8)
+    if (!plan.managedMemory?.requiredBytes) throw Error('Missing memory plan')
+    const bounded = await convert(input, recipe, {
+      maxManagedBytes: plan.managedMemory.requiredBytes,
+    })
+    const fast = await convert(input, recipe)
+    expect(Buffer.from(fast.bytes).equals(bounded.bytes)).toBe(true)
   })
 
   it('keeps exact 1/8 baseline pixels across entropy buffer refills', async () => {
