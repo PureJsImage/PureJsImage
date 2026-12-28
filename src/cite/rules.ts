@@ -198,7 +198,18 @@ function scan(
       const pixel = data[at] ?? 0
       const next = data[at + apart] ?? 0
       const step = next - pixel
-      if (step < least && step > -least) continue
+      if (step < least && step > -least) {
+        // A run needs shortest + 1 consecutive steps. Between two misses this far
+        // apart there is no room for one. Resume just after the last miss.
+        const stride = (shortest + 1) * along
+        while (i + shortest + 1 < length) {
+          const probe = at + stride
+          if (Math.abs(Number(data[probe + apart]) - Number(data[probe])) >= least) break
+          at = probe
+          i += shortest + 1
+        }
+        continue
+      }
       const now = step > 0 ? 1 : -1
       const isFaint =
         step > 0
