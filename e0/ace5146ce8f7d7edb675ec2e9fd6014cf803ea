@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_0670a1203ba462::t_388212c28c0cbd 43
+docs/convert.md
+  s_8ccd3553d86d61::t_847313b63d7cf2 152-153,176-177,197-198,201-202
+src/compression/inflate.ts
+  s_8ccd3553d86d61::t_730c8514424c2e 55-65,203-204,319,321-327,331
+src/executor.ts
+  s_8ccd3553d86d61::t_543422e5013a60 36,621-634,798,1100,1110,1204
+src/host-globals.ts
+  s_8ccd3553d86d61::t_5fd1b013ef2d99 5-9,34,45-49,79
+src/node-streams.ts
+  s_8ccd3553d86d61::t_e3767cf449b0e3 35,37-40,43-44,69-75
+tests/avif-xmp.test.ts
+  s_8ccd3553d86d61::t_8e9a4425519a1f 3,131-143
+tests/compression-stream.test.ts
+  s_8ccd3553d86d61::t_02ee8b01d8ed45 241-267
+tests/convert.test.ts
+  s_8ccd3553d86d61::t_8545567ab53195 7,767-794
+tests/workflow-outputs.test.ts
+  s_8ccd3553d86d61::t_9704dbea77a422 11,20,111,116-122,139,355-396,407-429
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0ace5146ce8f7d7edb675ec2e9fd6014cf803ea",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
