@@ -727,16 +727,20 @@ export async function answersOf(
       await pause()
       try {
         signal.throwIfAborted()
-        const key = opened.last && rowKey(value)
+        const key = opened.last && typeof structuredClone === 'function' && rowKey(value)
         const known = key && rows.get(key)
         if (known) {
+          // A picture has a function. Copy its bytes separately, including Node Buffers.
           all.set(
             value.name,
-            known.map((line) =>
-              line.picture
-                ? { ...line, picture: { ...line.picture, bytes: line.picture.bytes.slice() } }
-                : line,
-            ),
+            known.map((line) => ({
+              ...line,
+              citations: structuredClone(line.citations),
+              notes: [...line.notes],
+              ...(line.picture
+                ? { picture: { ...line.picture, bytes: new Uint8Array(line.picture.bytes) } }
+                : {}),
+            })),
           )
           continue
         }
