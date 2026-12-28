@@ -27,9 +27,9 @@ export const metrics = [
   ['hostSampleBytes', 'Host', 'Largest V8 heap and backing storage sample in the host.'],
   ['processPeakRssBytes', 'Peak RSS', 'High water mark for the process, including startup.'],
   ['managedRequiredBytes', 'Managed', 'Buffer bound for one library call.'],
-  ['loadMs', 'Load', 'Time to load the job module.'],
+  ['loadMs', 'Load', 'Time to load the job. In isolated-vm this includes setup and compilation.'],
   ['firstMs', 'First', 'First call, including dynamic Worker guest startup.'],
-  ['warmMs', 'Warm', 'All later calls in the same runtime.'],
+  ['warmMs', 'Warm', 'All calls after the first in each trial.'],
 ] as const
 type Metric = (typeof metrics)[number][0]
 
@@ -126,7 +126,12 @@ function sameTrial(a: Row, b: Row) {
 function readLocal(raw: unknown) {
   if (!record(raw) || !Array.isArray(raw.rows))
     throw Error('Choose a runtime matrix JSON file with rows.')
-  readResult({ ...raw, rows: [] })
+  const { configuration } = readResult({ ...raw, rows: [] })
+  const planned = configuration?.planned
+  const incomplete =
+    typeof planned === 'number' && Number.isSafeInteger(planned) && raw.rows.length < planned
+      ? `Incomplete run. The file has ${raw.rows.length} of ${planned} planned rows. `
+      : ''
   if (raw.rows.length > 1000) throw Error('Choose a run with at most 1,000 rows.')
   const rows: Row[] = []
   let unrelated = false
@@ -141,11 +146,12 @@ function readLocal(raw: unknown) {
   }
   if (!rows.length)
     throw Error(
-      unrelated
-        ? 'No supported tasks in this run. Try npm run bench:isolates -- --jobs thumbnail --out run.json'
-        : 'No valid rows. Check the file and its units.',
+      incomplete +
+        (unrelated
+          ? 'No supported tasks in this run. Try npm run bench:isolates -- --jobs thumbnail --out run.json'
+          : 'No valid rows. Check the file and its units.'),
     )
-  return { rows, skipped: raw.rows.length - rows.length }
+  return { rows, skipped: raw.rows.length - rows.length, incomplete }
 }
 
 function element(id: string) {
@@ -229,7 +235,7 @@ export function startMatrix() {
       const matches = (await load()).filter((row) => sameTrial(row, first))
       if (token === opening)
         comparison.textContent = matches.length
-          ? `Matching recorded trial. ${reading(matches, key).detail}`
+          ? `Matching recorded trial. The match ignores engine versions and machine details. ${reading(matches, key).detail}`
           : 'No matching recorded trial. Check inputs, settings and output.'
     } catch {
       if (token === opening) comparison.textContent = 'Recorded comparison unavailable.'
@@ -237,7 +243,8 @@ export function startMatrix() {
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-metric]')) {
     button.disabled = false
-    button.onclick = () => show(Number(button.dataset.metric), Number(button.dataset.group))
+    button.onclick = () =>
+      show(Number(button.dataset.metric), Number(button.closest('tr')?.dataset.group))
   }
   element('copy').onclick = async () => {
     try {
@@ -324,7 +331,8 @@ export function startMatrix() {
       if (selection !== token) return
       const result = readLocal(JSON.parse(text))
       rows = result.rows
-      notice.textContent = rows.length === 1 ? 'Loaded 1 row.' : `Loaded ${rows.length} rows.`
+      notice.textContent =
+        result.incomplete + (rows.length === 1 ? 'Loaded 1 row.' : `Loaded ${rows.length} rows.`)
       if (result.skipped) notice.textContent += ` Skipped ${result.skipped} (invalid or unrelated).`
       if (rows.some((row) => row.job === task.value)) update()
       else {

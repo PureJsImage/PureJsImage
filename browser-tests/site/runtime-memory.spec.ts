@@ -10,6 +10,7 @@ test('shows the four tasks and the measured scopes even with scripting disabled'
   await page.goto(path)
   await expect(page.getByRole('table')).toHaveCount(4)
   const cite = page.getByRole('table', { name: 'PDF citation' })
+  await expect(cite.locator('caption')).toContainText('Warm combines all later calls across trials')
   await expect(cite).toContainText('Peak RSS')
   await expect(cite).toContainText('Passed')
   await expect(page.locator('main')).not.toContainText('pilot')
@@ -88,8 +89,11 @@ test('downloads per-pass values and matches only comparable local rows', async (
   await local.setInputFiles({
     name: 'local.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ schema, rows })),
+    buffer: Buffer.from(JSON.stringify({ schema, configuration: { planned: 6 }, rows })),
   })
+  await expect(page.locator('#import-status')).toContainText(
+    'Incomplete run. The file has 5 of 6 planned rows.',
+  )
   await expect(page.locator('#import-status')).toContainText('Loaded 4 rows. Skipped 1')
   expect(new URL(page.url()).hash).toBe('')
   const body = page.locator('#local-body')
@@ -102,6 +106,9 @@ test('downloads per-pass values and matches only comparable local rows', async (
   await expect(readings).toHaveCount(2)
   await readings.first().click()
   await expect(page.locator('#matched')).toContainText('Matching recorded')
+  await expect(page.locator('#matched')).toContainText(
+    'ignores engine versions and machine details',
+  )
   await page.getByRole('button', { name: 'Close' }).click()
   await readings.last().click()
   await expect(page.locator('#matched')).toContainText('No matching')
@@ -120,6 +127,7 @@ test('rejects invalid or oversized local files without losing the recorded run',
   for (const [text, message] of [
     ['{', 'Invalid JSON'],
     ['{}', 'with rows'],
+    [JSON.stringify({ schema, configuration: { planned: 2 }, rows: [] }), 'Incomplete run'],
     ['{"schema":"other","rows":[]}', 'version 1'],
     [' '.repeat(2097153), '2 MiB'],
   ] as const) {
@@ -188,7 +196,9 @@ test('recognizes smoke runs and keeps the selected local trial available offline
     page.locator('#local-run').setInputFiles({
       name: 'run.json',
       mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ schema, rows: records })),
+      buffer: Buffer.from(
+        JSON.stringify({ schema, configuration: { planned: records.length }, rows: records }),
+      ),
     })
   await load([{ ...sample, job: 'empty' }])
   await expect(page.locator('#import-status')).toContainText(
