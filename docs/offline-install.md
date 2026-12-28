@@ -6,9 +6,9 @@ The shell of a coding agent often has no network. Install PureJsImage earlier, w
 built or while the setup step runs. Node.js 22 or newer must be there. As root, run
 
 ```sh
-npm pack purejsimage@0.31.0 --loglevel=error
-echo "6cfece88872bca7f25f381d7c7dd39a2faba8c61ddc792794f57f71107163cc84396356e33486533b08ecdf3463df6d9bcd214688362d2f2dd6a7504b9a2fcd4  purejsimage-0.31.0.tgz" | sha512sum --check
-npm install --global --prefix /usr/local --engine-strict --ignore-scripts ./purejsimage-0.31.0.tgz
+npm pack purejsimage@0.32.0 --loglevel=error
+echo "7730d233729c39eeeea7562e18149e09fdd408c8c8213568e2d76e9b9db0245fd1d9d02e0b3c26b6d5056dbf6a9acd931752858146e3c77c279e44b70a68bedf  purejsimage-0.32.0.tgz" | sha512sum --check
+npm install --global --prefix /usr/local --engine-strict --ignore-scripts ./purejsimage-0.32.0.tgz
 ```
 
 The version is fixed, the hash is checked before the install, and no package script runs.
@@ -42,8 +42,8 @@ converts a small picture and imports the library to test the install. A second r
 | `--version X --integrity sha512-…` | Installs another version. `npm view purejsimage@X dist.integrity` prints its hash. |
 | `--prefix DIR` | Installs into another folder. The default is `/usr/local` for root and `~/.local` for other users. |
 
-For a machine that never has a network, run `npm pack purejsimage@0.31.0` on another machine and
-copy the file. Then run `sh install.sh --tarball purejsimage-0.31.0.tgz`.
+For a machine that never has a network, run `npm pack purejsimage@0.32.0` on another machine and
+copy the file. Then run `sh install.sh --tarball purejsimage-0.32.0.tgz`.
 
 ## Files for each host
 
