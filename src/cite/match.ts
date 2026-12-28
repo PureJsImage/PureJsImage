@@ -423,6 +423,9 @@ function isNotChosen(words: readonly Placed[], index: number) {
   return false
 }
 
+// In accounts a sign can stand at the left edge of its cell. The unit is the height of a word.
+const farthestSign = 6
+
 /** A cell can stop just short of a separate sign, even when a search includes it. */
 export function signApart(
   words: readonly Word[],
@@ -451,7 +454,7 @@ export function signApart(
   while (words[at]?.line === own.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
   // Search only needs a hint. Check the whole gap once for each selected reading.
   if (allLines) {
-    let edge = own.x - 2 * own.height
+    let edge = own.x - farthestSign * own.height
     at = -1
     for (let i = 0; i < words.length; i++) {
       const word = words[i]
@@ -477,7 +480,7 @@ export function signApart(
     return
   const gap = gapOf(sign, own)
   const before = words[at - 1]
-  if (gap > 2 || (before?.line === sign.line && gapOf(before, sign) < gap)) return
+  if (gap > farthestSign || (before?.line === sign.line && gapOf(before, sign) < gap)) return
   return emptyColumn(words, sign, own) ? undefined : { sign: sign.text, side: 'before' }
 }
 

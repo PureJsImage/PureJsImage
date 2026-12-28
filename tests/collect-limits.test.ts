@@ -166,6 +166,22 @@ it('keeps the words but never compares digits separated from their sign', async 
   expect(cell?.notes.join(' ')).toContain('sign')
 })
 
+it('asks for a look at a sign at the left edge of a wide cell', async () => {
+  for (const x of [195, 175, 155]) {
+    const file = sheet([
+      ['Device', 32, 100],
+      ['Power', 232, 100],
+      ['Alpha', 32, 80],
+      ['-', x, 80],
+      ['23.41', 232, 80],
+      ['Beta', 32, 60],
+      ['15.17', 232, 60],
+    ])
+    const [line] = await linesOf(file, { q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } })
+    expect([line?.state, line?.value, line?.within]).toEqual(['look', undefined, undefined])
+  }
+})
+
 it('keeps the words of a cell that shows its own sign', async () => {
   for (const text of ['(30)', '<23.41', '23.41-', '20 - 23']) {
     const file = sheet([
