@@ -82,7 +82,9 @@ function checkLimit(
   unit: 'bytes' | 'pixels' | 'frames' = 'pixels',
   stage: 'open' | 'decode' | 'plan' = 'decode',
 ) {
-  const allowed = positiveInteger(limit, limits[limit])
+  // An inner step can have nothing left. Only a missing limit is a mistake of the caller.
+  const left: unknown = limits[limit]
+  const allowed = typeof left === 'number' && left < 1 ? 0 : positiveInteger(limit, left)
   if (required <= allowed) return
   const message =
     limit === 'maxWidth' || limit === 'maxHeight' || limit === 'maxFrames'

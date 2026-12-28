@@ -2,5 +2,5 @@
 export const measurementBuild = Object.freeze({
   packageVersion: '0.32.0',
   buildFingerprint:
-    'purejsimage-measurements-dev-sha256-33e31aaecbd9259e1bb42257e9bdb2b24aa64e8b1d99506597092ad5e7b947ee',
+    'purejsimage-measurements-dev-sha256-b75d066963273ec6a774066c5ca71a4d890c939feb44deea8cffc11bb9051790',
 })
