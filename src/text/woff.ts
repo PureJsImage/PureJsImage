@@ -1,5 +1,6 @@
 import { ImageError, limitExceeded, unsupportedFormat, unsupportedOperation } from '../errors.ts'
 import { inflateWebPng } from '../codecs/png-inflate.ts'
+import { throwMissing } from '../host-globals.ts'
 import { badFont, checkOutlines, maxFontBytes, Table } from './tables.ts'
 
 const align4 = (n: number) => 4 * Math.ceil(n / 4)
@@ -21,6 +22,7 @@ async function inflateTable(
       total += chunk.byteLength
     }
   } catch (error) {
+    throwMissing(error)
     if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')
       throw badFont('WOFF table expands beyond its declared length')
     throw badFont('invalid WOFF zlib stream')

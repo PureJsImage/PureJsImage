@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import {
   normalizeOperationJsonObject,
@@ -681,6 +682,7 @@ export const validateAnalysisProjectV1 = async (
     const project = await normalizeProject(value, options)
     return Object.freeze({ valid: true, issues: Object.freeze([]), project })
   } catch (error) {
+    checkHost(error)
     const issue =
       error instanceof ProjectError
         ? Object.freeze({

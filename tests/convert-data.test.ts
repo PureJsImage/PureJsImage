@@ -465,12 +465,21 @@ it('names what the host lacks for data files and for a memory limit', async () =
   const png = await sharp(Uint8Array.of(1, 2, 3, 4), { raw })
     .png()
     .toBuffer()
+  const exif = { IFD0: { Artist: 'A' } }
+  const jpeg = await sharp(png).withExif(exif).jpeg().toBuffer()
   try {
     vi.stubGlobal('TextDecoder', undefined)
     for (const [name, input] of Object.entries(inputs))
       await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
         details: { missing: 'TextDecoder' },
       })
+    // The metadata is left out in any case, so the picture is still good.
+    const { changes } = await convert(jpeg, { format: 'png', width: 1 })
+    expect(changes).toContainEqual({
+      code: 'METADATA_NOT_CHECKED',
+      message:
+        'Could not check if the file holds EXIF, ICC and XMP without TextDecoder. The output has none.',
+    })
     vi.unstubAllGlobals()
     vi.stubGlobal('CompressionStream', undefined)
     await expect(

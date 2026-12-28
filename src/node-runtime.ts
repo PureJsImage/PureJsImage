@@ -6,6 +6,7 @@ import { getDefaultHighWaterMark } from 'node:stream'
 import { constants, createDeflate, createInflate, deflateSync, type ZlibOptions } from 'node:zlib'
 
 import { ImageError, invalidInput, limitExceeded } from './errors.ts'
+import { hostClass } from './host-globals.ts'
 import type { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import type { NodeImageLibraryOptions } from './node-options.ts'
 import { forgottenFiles } from './open-files.ts'
@@ -263,7 +264,7 @@ export async function* inflatePng(
   // Drain every nonempty write before asking the source for another borrowed view.
   const options = { chunkSize: 64 * 1024, writableHighWaterMark: 1, rejectGarbageAfterEnd: true }
   const inflater = createInflate(options)
-  const controller = new AbortController()
+  const controller = new (hostClass('AbortController'))()
   let feedError: unknown
   const feeding = (async () => {
     try {

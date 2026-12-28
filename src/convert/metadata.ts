@@ -2,6 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { walkJpegMarkers } from '../codecs/jpeg-marker-walk.ts'
 import { ImageError, truncatedInput } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type ImageSource, MemorySource, SourceReader } from '../source.ts'
 
@@ -12,6 +13,8 @@ export interface Held {
   readonly xmp?: boolean
   /** Where the photo was taken. */
   readonly position?: boolean
+  /** The class of the host that the check needs. */
+  readonly missing?: string
   readonly losslessWebp?: boolean
 }
 
@@ -27,11 +30,7 @@ const maximumParts = 65_536
 const maximumText = 16 * 1024 * 1024
 let latin: TextDecoder | undefined
 const text = (bytes: Uint8Array, start = 0, end = bytes.length) => {
-  if (typeof TextDecoder !== 'function')
-    throw new ImageError('UNSUPPORTED_OPERATION', 'Provide TextDecoder to read image metadata.', {
-      details: { missing: 'TextDecoder' },
-    })
-  latin ??= new TextDecoder('latin1')
+  latin ??= decoderFor('latin1')
   return latin.decode(bytes.subarray(start, end))
 }
 const positionText = /GPSL|GPSPos|atitude|geo:lat/u
@@ -205,9 +204,10 @@ export async function heldMetadata(
       xmp: xmp !== undefined,
       position: (!!exif && exifPosition(exif)) || (!!xmp && positionText.test(text(xmp))),
     }
-  } catch {
+  } catch (error) {
     throwIfAborted(signal)
-    return {}
+    const missing = error instanceof ImageError && error.details?.missing
+    return missing ? { missing } : {}
   }
 }
 
