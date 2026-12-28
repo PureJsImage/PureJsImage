@@ -8,6 +8,7 @@ import type {
 } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import type { GainMapExactIsoMetadata } from '../hdr/model.ts'
+import { throwMissing } from '../host-globals.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { exifOrientation } from '../metadata.ts'
 import { type ImageSource, MemorySource, readExactly, stableSourceBuffers } from '../source.ts'
@@ -1968,6 +1969,7 @@ const readAvifXmpOrientation = async (
     const packet = await readAvifXmp(source, meta, primaryItemId, maxOrientationPacketBytes)
     return packet && xmpOrientation(packet)
   } catch (error) {
+    throwMissing(error)
     // Unsupported or invalid optional packets only fail explicit preservation.
     if (
       !(error instanceof ImageError) ||
