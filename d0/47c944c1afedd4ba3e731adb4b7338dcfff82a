@@ -1,0 +1,37 @@
+benchmark/isolates/extra.mts
+  s_9162065fdd0c22::t_a2a210da913e85 109-128,201-223
+  s_9162065fdd0c22::t_cbe6776be1c168 192
+benchmark/isolates/adapter.mts
+  s_9162065fdd0c22::t_a2a210da913e85 46
+benchmark/isolates/README.md
+  s_9162065fdd0c22::t_cbe6776be1c168 57,77-78,93-106
+  s_9162065fdd0c22::t_60a851d0676089 107
+benchmark/isolates/pictures.mts
+  s_9162065fdd0c22::t_a2a210da913e85 60-62
+benchmark/isolates/matrix.test.mts
+  s_9162065fdd0c22::t_a2a210da913e85 123-128,130,133-135
+benchmark/isolates/matrix.mts
+  s_9162065fdd0c22::t_a2a210da913e85 204-205
+benchmark/isolates/prepare.mts
+  s_9162065fdd0c22::t_a2a210da913e85 54
+benchmark/isolates/operations.mts
+  s_9162065fdd0c22::t_a2a210da913e85 3,10,15,22,34-37,90,121-149,180,182-183,185,187,192-193,202-204
+  s_9162065fdd0c22::t_cbe6776be1c168 28-32,39,159,162,181,184,186,188,191,194-201,205-206,208,211-212
+  s_9162065fdd0c22::t_6af3c9e79db592 189-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d047c944c1afedd4ba3e731adb4b7338dcfff82a",
+  "prompts": {},
+  "sessions": {
+    "s_9162065fdd0c22": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459c-7122-8f3a-5461572eb885",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
