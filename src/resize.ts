@@ -1001,8 +1001,39 @@ export const boxShrinkFactor = (
   return factor
 }
 
-// A full pair of rows can go straight from the decoder block to the
-// destination. Each channel sums to at most 1020, with ties rounded up.
+// A complete 2x2 box needs no row of partial sums. Multiply by the same
+// reciprocal as writeBoxRow to keep rounding identical at half steps.
+const shrinkRgba8Pair = (
+  block: PixelBlock,
+  row: number,
+  output: Uint8Array,
+  offset: number,
+): void => {
+  const { data, stride, width } = block
+  let i = row * stride
+  const end = i + width * 4
+  for (let j = i + stride; i < end; i += 8, j += 8, offset += 4) {
+    const wa = data[i + 3] ?? 0
+    const wb = data[i + 7] ?? 0
+    const wc = data[j + 3] ?? 0
+    const wd = data[j + 7] ?? 0
+    const alpha = wa + wb + wc + wd
+    const scale = alpha > 0 ? 1 / alpha : 0
+    for (let channel = 0; channel < 3; channel++) {
+      const sum =
+        (data[i + channel] ?? 0) * wa +
+        (data[i + channel + 4] ?? 0) * wb +
+        (data[j + channel] ?? 0) * wc +
+        (data[j + channel + 4] ?? 0) * wd
+      output[offset + channel] = byte(sum * scale)
+    }
+    output[offset + 3] = (alpha + 2) >> 2
+  }
+}
+
+const sumRgbPair = (data: Uint8Array, offset: number): number =>
+  (data[offset] ?? 0) + (data[offset + 3] ?? 0)
+
 const shrinkRgb8Pair = (
   block: PixelBlock,
   row: number,
@@ -1013,12 +1044,9 @@ const shrinkRgb8Pair = (
   let i = row * stride
   const end = i + width * 3
   for (let j = i + stride; i < end; i += 6, j += 6, offset += 3) {
-    output[offset] =
-      ((data[i] ?? 0) + (data[i + 3] ?? 0) + (data[j] ?? 0) + (data[j + 3] ?? 0) + 2) >> 2
-    output[offset + 1] =
-      ((data[i + 1] ?? 0) + (data[i + 4] ?? 0) + (data[j + 1] ?? 0) + (data[j + 4] ?? 0) + 2) >> 2
-    output[offset + 2] =
-      ((data[i + 2] ?? 0) + (data[i + 5] ?? 0) + (data[j + 2] ?? 0) + (data[j + 5] ?? 0) + 2) >> 2
+    output[offset] = (sumRgbPair(data, i) + sumRgbPair(data, j) + 2) >> 2
+    output[offset + 1] = (sumRgbPair(data, i + 1) + sumRgbPair(data, j + 1) + 2) >> 2
+    output[offset + 2] = (sumRgbPair(data, i + 2) + sumRgbPair(data, j + 2) + 2) >> 2
   }
 }
 
@@ -1026,85 +1054,55 @@ const shrinkRgb8Pair = (
 // shrink in pairs even when the final reduction is larger than 2x.
 const accumulateBoxRowRgb8x2 = (source: Uint8Array, sums: Uint32Array): void => {
   for (let i = 0, target = 0; target < sums.length; i += 6, target += 3) {
-    sums[target] = (sums[target] ?? 0) + (source[i] ?? 0) + (source[i + 3] ?? 0)
-    sums[target + 1] = (sums[target + 1] ?? 0) + (source[i + 1] ?? 0) + (source[i + 4] ?? 0)
-    sums[target + 2] = (sums[target + 2] ?? 0) + (source[i + 2] ?? 0) + (source[i + 5] ?? 0)
+    sums[target] = (sums[target] ?? 0) + sumRgbPair(source, i)
+    sums[target + 1] = (sums[target + 1] ?? 0) + sumRgbPair(source, i + 1)
+    sums[target + 2] = (sums[target + 2] ?? 0) + sumRgbPair(source, i + 2)
   }
 }
 
-const accumulateBoxRowRgb8x4 = (
-  source: Uint8Array,
-  outputWidth: number,
-  sums: Uint32Array,
-): void => {
-  let sourceOffset = 0
-  for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-    const target = outputX * 3
+const accumulateBoxRowRgb8x4 = (source: Uint8Array, sums: Uint32Array): void => {
+  for (let sourceOffset = 0, target = 0; target < sums.length; sourceOffset += 12, target += 3) {
     sums[target] =
-      (sums[target] ?? 0) +
-      (source[sourceOffset] ?? 0) +
-      (source[sourceOffset + 3] ?? 0) +
-      (source[sourceOffset + 6] ?? 0) +
-      (source[sourceOffset + 9] ?? 0)
+      (sums[target] ?? 0) + sumRgbPair(source, sourceOffset) + sumRgbPair(source, sourceOffset + 6)
     sums[target + 1] =
       (sums[target + 1] ?? 0) +
-      (source[sourceOffset + 1] ?? 0) +
-      (source[sourceOffset + 4] ?? 0) +
-      (source[sourceOffset + 7] ?? 0) +
-      (source[sourceOffset + 10] ?? 0)
+      sumRgbPair(source, sourceOffset + 1) +
+      sumRgbPair(source, sourceOffset + 7)
     sums[target + 2] =
       (sums[target + 2] ?? 0) +
-      (source[sourceOffset + 2] ?? 0) +
-      (source[sourceOffset + 5] ?? 0) +
-      (source[sourceOffset + 8] ?? 0) +
-      (source[sourceOffset + 11] ?? 0)
-    sourceOffset += 12
+      sumRgbPair(source, sourceOffset + 2) +
+      sumRgbPair(source, sourceOffset + 8)
   }
-}
-
-const writeBoxRowRgb8 = (
-  sums: Uint32Array,
-  area: number,
-  output: Uint8Array,
-  outputOffset: number,
-): void => {
-  // A box average stays in [0, 255]. The byte store truncates after rounding.
-  for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
 }
 
 const accumulateBoxRow = (
   source: Uint8Array,
   format: PixelFormat,
-  outputWidth: number,
   factorX: number,
   sums: Float64Array,
 ): void => {
+  let i = 0
   if (format === 'gray8') {
-    for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-      const first = outputX * factorX
-      const last = first + factorX
+    for (let outputX = 0; outputX < sums.length; outputX++) {
+      const last = i + factorX
       let gray = 0
-      for (let sourceX = first; sourceX < last; sourceX += 1) {
-        gray += source[sourceX] ?? 0
-      }
+      while (i < last) gray += source[i++] ?? 0
       sums[outputX] = (sums[outputX] ?? 0) + gray
     }
     return
   }
   if (format === 'rgb8') {
-    for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-      const first = outputX * factorX
-      const last = first + factorX
+    for (let outputOffset = 0; outputOffset < sums.length; outputOffset += 3) {
       let red = 0
       let green = 0
       let blue = 0
-      for (let sourceX = first; sourceX < last; sourceX += 1) {
-        const sourceOffset = sourceX * 3
-        red += source[sourceOffset] ?? 0
-        green += source[sourceOffset + 1] ?? 0
-        blue += source[sourceOffset + 2] ?? 0
+      const last = i + factorX * 3
+      while (i < last) {
+        red += source[i] ?? 0
+        green += source[i + 1] ?? 0
+        blue += source[i + 2] ?? 0
+        i += 3
       }
-      const outputOffset = outputX * 3
       sums[outputOffset] = (sums[outputOffset] ?? 0) + red
       sums[outputOffset + 1] = (sums[outputOffset + 1] ?? 0) + green
       sums[outputOffset + 2] = (sums[outputOffset + 2] ?? 0) + blue
@@ -1112,22 +1110,21 @@ const accumulateBoxRow = (
     return
   }
   const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
-  for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-    const first = outputX * factorX
-    const last = first + factorX
+  for (let outputOffset = 0; outputOffset < sums.length; outputOffset += 4) {
+    const last = i + factorX * 4
     let redAlpha = 0
     let greenAlpha = 0
     let blueAlpha = 0
     let alpha = 0
-    for (let sourceX = first; sourceX < last; sourceX += 1) {
-      const pixel = pixels.getUint32(sourceX * 4, true)
+    while (i < last) {
+      const pixel = pixels.getUint32(i, true)
+      i += 4
       const sourceAlpha = pixel >>> 24
       redAlpha += (pixel & 255) * sourceAlpha
       greenAlpha += ((pixel >>> 8) & 255) * sourceAlpha
       blueAlpha += ((pixel >>> 16) & 255) * sourceAlpha
       alpha += sourceAlpha
     }
-    const outputOffset = outputX * 4
     sums[outputOffset] = (sums[outputOffset] ?? 0) + redAlpha
     sums[outputOffset + 1] = (sums[outputOffset + 1] ?? 0) + greenAlpha
     sums[outputOffset + 2] = (sums[outputOffset + 2] ?? 0) + blueAlpha
@@ -1135,20 +1132,19 @@ const accumulateBoxRow = (
   }
 }
 
+// Keep byte() for weighted colors. Adding 0.5 can round a value just below 0.5 up to 1.
 const writeBoxRow = (
-  sums: Float64Array,
+  sums: Float64Array | Uint32Array,
   format: PixelFormat,
-  outputWidth: number,
   area: number,
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  if (format === 'gray8' || format === 'rgb8') {
+  if (format !== 'rgba8') {
     for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
     return
   }
-  for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-    const sourceOffset = outputX * 4
+  for (let sourceOffset = 0; sourceOffset < sums.length; sourceOffset += 4) {
     const target = outputOffset + sourceOffset
     const alpha = sums[sourceOffset + 3] ?? 0
     const unpremultiply = alpha > 0 ? 1 / alpha : 0
@@ -1178,8 +1174,7 @@ const boxShrinkBlocks = async function* (
   // 255 * 4 * factorY must stay inside Uint32 for exact integer sums; 65536
   // is far beyond any realistic vertical box factor.
   const integerRgb = format === 'rgb8' && (factorX === 2 || factorX === 4) && factorY <= 65_536
-  const integerSums = integerRgb ? new Uint32Array(outputStride) : undefined
-  const sums = integerRgb ? undefined : new Float64Array(outputStride)
+  const sums = integerRgb ? new Uint32Array(outputStride) : new Float64Array(outputStride)
   let box: ResizeBoxSession | undefined
   if (accelerator?.createBox && (format === 'rgb8' || format === 'rgba8')) {
     try {
@@ -1189,9 +1184,12 @@ const boxShrinkBlocks = async function* (
     }
   }
   const boxLease = box
-  // For complete pairs this also avoids copying two rows into WASM and
-  // reading one back. Split pairs still need the normal streaming session.
-  const directPairs = format === 'rgb8' && factorX === 2 && factorY === 2
+  // Keep registered RGBA box sessions and the existing RGB shortcut.
+  // Split pairs always use the row accumulator.
+  const directPairs =
+    factorX === 2 &&
+    factorY === 2 &&
+    (format === 'rgb8' ? shrinkRgb8Pair : format === 'rgba8' && !box && shrinkRgba8Pair)
   let block = new Uint8Array(outputStride * blockCapacity)
   let sourceY = 0
   let rowsInGroup = 0
@@ -1206,7 +1204,7 @@ const boxShrinkBlocks = async function* (
         checkRows(inputBlock, sourceWidth, sourceHeight, sourceY, format, rowBytes)
         for (let row = 0; row < inputBlock.height; row += 1) {
           if (directPairs && rowsInGroup === 0 && row + 1 < inputBlock.height) {
-            shrinkRgb8Pair(inputBlock, row, block, blockHeight * outputStride)
+            directPairs(inputBlock, row, block, blockHeight * outputStride)
             row++
             sourceY += 2
           } else {
@@ -1218,20 +1216,17 @@ const boxShrinkBlocks = async function* (
               try {
                 box.add(source, rowsInGroup === 0)
               } catch {
-                if (rowsInGroup > 0) (integerSums ?? sums)?.set(box.sums)
+                if (rowsInGroup > 0) sums.set(box.sums)
                 box = undefined
               }
             }
             if (!box) {
-              if (rowsInGroup === 0) {
-                integerSums?.fill(0)
-                sums?.fill(0)
-              }
-              if (integerSums !== undefined) {
-                if (factorX === 2) accumulateBoxRowRgb8x2(source, integerSums)
-                else accumulateBoxRowRgb8x4(source, outputWidth, integerSums)
-              } else if (sums !== undefined) {
-                accumulateBoxRow(source, format, outputWidth, factorX, sums)
+              if (rowsInGroup === 0) sums.fill(0)
+              if (sums instanceof Uint32Array) {
+                if (factorX === 2) accumulateBoxRowRgb8x2(source, sums)
+                else accumulateBoxRowRgb8x4(source, sums)
+              } else {
+                accumulateBoxRow(source, format, factorX, sums)
               }
             }
             sourceY += 1
@@ -1242,21 +1237,12 @@ const boxShrinkBlocks = async function* (
               try {
                 box.write(rowsInGroup, block, blockHeight * outputStride)
               } catch {
-                ;(integerSums ?? sums)?.set(box.sums)
+                sums.set(box.sums)
                 box = undefined
               }
             }
-            if (!box && integerSums !== undefined) {
-              writeBoxRowRgb8(integerSums, factorX * rowsInGroup, block, blockHeight * outputStride)
-            } else if (!box && sums !== undefined) {
-              writeBoxRow(
-                sums,
-                format,
-                outputWidth,
-                factorX * rowsInGroup,
-                block,
-                blockHeight * outputStride,
-              )
+            if (!box) {
+              writeBoxRow(sums, format, factorX * rowsInGroup, block, blockHeight * outputStride)
             }
             rowsInGroup = 0
           }
