@@ -45,7 +45,7 @@ describe('JPEG working memory', () => {
           const bytes = await image.jpeg(options).toBuffer()
           const { file } = encoderStorage({ width, height, options })
           expect(bytes.length).toBeLessThanOrEqual(file)
-          expect(bytes.indexOf(Buffer.from([255, 208]))).toBeGreaterThan(0)
+          expect(Buffer.from(bytes).indexOf(Buffer.from([255, 208]))).toBeGreaterThan(0)
           const blocks =
             Math.ceil(width / (chromaSubsampling === '444' ? 8 : 16)) *
             Math.ceil(height / (chromaSubsampling === '420' ? 16 : 8)) *
