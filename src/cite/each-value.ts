@@ -272,7 +272,12 @@ export async function citeEach(
     const shown = { ...first, regions: [...own, ...limits.filter((part) => !part.page)] }
     const { picture, warnings } = await drawCited(paper, shown, platform, options, signal)
     const more = [
-      ...(isRow ? notesOfHeading(asked.heading, value.heading) : []),
+      // "Unit 2" can be an exact heading under a wider one such as "Measured (mW)".
+      ...(!isRow &&
+      value.heading.length > 1 &&
+      value.heading.some((name) => fitOf(asked.heading, [name]).level === 3)
+        ? []
+        : notesOfHeading(asked.heading, value.heading)),
       ...table.notes.filter((note) => !first.notes.includes(note)),
       ...notesOfNear({
         ...unranked,

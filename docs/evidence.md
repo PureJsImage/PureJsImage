@@ -94,6 +94,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | `min`, `max` | A number, the name of another value, or a heading of the same row. They need `unit` |
 
 - `each: "object"` gives a line for each object that a [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
+- A question with `each: "value"` and `heading: "Power (W)"` can also find "Power limit (W)". Those extra readings get `look` and a note with the printed heading. Use `each: "row"` for the closest heading in each row.
 - `each: "value"` takes every value of a row or a column, such as three units under three loads. Give `row`, `heading` or both. The
   limit can stand in the same row, also as one merged cell for several rows:
   `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with

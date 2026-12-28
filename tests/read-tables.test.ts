@@ -476,3 +476,30 @@ describe('the decimal mark', () => {
     expect(await read(table('3,188', '12,5')('The rooms had 23.5 and 41.25 degrees.'))).toBe(3.188)
   })
 })
+
+it('reads a single row under the headings printed on its own page', async () => {
+  const page = (heading: string, value: string) =>
+    drawn([72, 172, 302, 442], 700, [
+      ['Device', heading, 'Limit'],
+      ['Alpha', value, '60'],
+    ])
+  const file = sheets([page('Power (W)', '12'), page('Noise (dB)', '22')])
+  const { tables } = await readTables(file)
+  expect(tables.map((t) => valuesOf(t).map(short))).toEqual([
+    ['Alpha | Power (W) | 12', 'Alpha | Limit | 60'],
+    ['Alpha | Noise (dB) | 22', 'Alpha | Limit | 60'],
+  ])
+})
+
+it('keeps a note number with the heading it follows', async () => {
+  const file = sheets([
+    drawn([72, 172, 302, 442], 700, [
+      ['Device', 'Power (W) NOTE 2', 'Limit'],
+      ['Alpha', '12', '60'],
+      ['Beta', '17', '40'],
+    ]),
+  ])
+  const [value] = valuesOf(only(await readTables(file)))
+  expect(value).toMatchObject({ heading: ['Power (W) NOTE 2'], text: '12', sure: false })
+  expect(value?.notes.length).toBeGreaterThan(0)
+})
