@@ -163,6 +163,24 @@ describe('evidence that is not enough', () => {
   const verdict = async (before: Buffer, after: Buffer) =>
     pictures(await findChanges(before, after)).pictures[0]
 
+  it('draws both edits from the same pixels as a comparison of two lists', async () => {
+    const before = await saved(scene(22))
+    const after = await saved(
+      sharp(before).composite(
+        [25, 218].map((left) => ({
+          input: { create: { width: 14, height: 14, channels: 3 as const, background: 'black' } },
+          top: 96,
+          left,
+        })),
+      ),
+    )
+    const options = { sheet: true, pictures: true }
+    const pair = pictures(await findChanges(before, after, options))
+    expect(pair.parts).toHaveLength(4)
+    expect(pair.sheet?.bytes.length).toBeGreaterThan(0)
+    expect(pair).toEqual(await findChanges([before], [after], options))
+  })
+
   it('calls a faint mark between equal pixels unclear, and one visible pixel an edit', async () => {
     const plain = await saved(scene(20))
     const marked = (levels: number, size: number) =>

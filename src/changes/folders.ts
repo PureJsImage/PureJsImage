@@ -2,9 +2,10 @@ import { invalidInput } from '../errors.ts'
 import { compareNames } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
-import type { ImageSource } from '../source.ts'
+import { type ImageSource, MemorySource } from '../source.ts'
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
 import { type Item, Matcher, type Outcome } from './matcher.ts'
+import type { Planes } from './planes.ts'
 import { type Picture, pictureOf } from './read.ts'
 import { type Failure, reportOf, withPictures } from './report.ts'
 import type { Scene, Shoot } from './shots.ts'
@@ -56,8 +57,14 @@ interface FileItem extends Item {
   frames: number
 }
 
-function itemOf(input: Input, platform: FormatPlatform, options: ChangeOptions): FileItem {
+function itemOf(
+  input: Input,
+  platform: FormatPlatform,
+  options: ChangeOptions,
+  reuse: boolean,
+): FileItem {
   const { file, source } = input
+  let full: Planes | undefined
   const abort = options.signal ? { signal: options.signal } : {}
   const digest = async (source: ImageSource) => {
     const hash = platform.sha256?.() ?? new IncrementalSha256()
@@ -75,7 +82,18 @@ function itemOf(input: Input, platform: FormatPlatform, options: ChangeOptions):
         async (session) => {
           const picture = await pictureOf(session, platform, abort)
           this.frames = picture.frames
-          return use(picture)
+          if (!reuse || picture.width * picture.height > 1024 * 1024) return use(picture)
+          // Each row of the sheet can ask for the same picture. Keep only the
+          // full size view on white, for one pair of pictures already in memory.
+          return use({
+            ...picture,
+            async read(width, height, ground) {
+              if (ground !== undefined || width !== picture.width || height !== picture.height)
+                return picture.read(width, height, ground)
+              full ??= await picture.read(width, height)
+              return full
+            },
+          })
         },
         await platform.formats.discover(),
       )
@@ -107,11 +125,17 @@ export async function compareFiles(
   platform: FormatPlatform,
   options: ChangeOptions,
 ): Promise<FolderChanges> {
+  const reuse = !!(
+    pair &&
+    (options.sheet || options.pictures) &&
+    old[0]?.source instanceof MemorySource &&
+    next[0]?.source instanceof MemorySource
+  )
   const items = (inputs: readonly Input[], side: string) => {
     if (!inputs.length) throw invalidInput(`The ${side} version has no files.`)
     return [...inputs]
       .sort((a, b) => compareNames(a.file, b.file))
-      .map((input) => itemOf(input, platform, options))
+      .map((input) => itemOf(input, platform, options, reuse))
   }
   const [olds, news] = [items(old, 'old'), items(next, 'new')]
   const matcher = new Matcher<FileItem>(options)
