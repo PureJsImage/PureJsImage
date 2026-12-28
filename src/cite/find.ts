@@ -229,7 +229,7 @@ export class Near {
   /** Small words. They count only where they are a name in the table, as in "fan a" for row "A". */
   readonly #small: readonly string[]
   /** Places of each term on a page, so that many hits on one page need one look. */
-  readonly #pages = new Map<readonly Placed[], readonly (readonly Placed[])[]>()
+  readonly #pages = new WeakMap<readonly Placed[], readonly (readonly Placed[])[]>()
 
   readonly #texts = new Map<string, ReadText>()
   readonly #doubts = new WeakMap<readonly Fit[], Pick<Unmet, 'against' | 'also'>>()

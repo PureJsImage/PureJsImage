@@ -303,8 +303,16 @@ function notFound(asked: Asked, found: Searched): CiteAnswer {
   }
 }
 
+/** What a citation and its explanation need after the page has been searched. */
+export type CitationPlace = Pick<NamedPlace, 'page' | 'named' | 'match' | 'drawn' | 'notes'> & {
+  readonly context: Pick<
+    NamedPlace['context'],
+    'parts' | 'turn' | 'number' | 'label' | 'headings' | 'line' | 'row' | 'around'
+  >
+}
+
 export interface Ranked extends Unmet {
-  readonly place: NamedPlace
+  readonly place: CitationPlace
   readonly score: number
 }
 
@@ -318,14 +326,17 @@ export const unranked = {
   also: [],
 } as const
 
+const none: Match = { words: [], text: '', likeness: 'same' }
+
+export function fitsOf(compare: Near, { page, match = none, words, context }: NamedPlace) {
+  return compare.fits({ page, match, words }, context)
+}
+
 /** Order the places by the words of `near`, as in a search for a value. */
 export function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
   if (near === undefined) return places.map((place) => ({ place, ...unranked }))
   const compare = new Near(near)
-  const none: Match = { words: [], text: '', likeness: 'same' }
-  const fits = places.map(({ page, match = none, words, context }) =>
-    compare.fits({ page, match, words }, context),
-  )
+  const fits = places.map((place) => fitsOf(compare, place))
   const scores = scoresOf(fits)
   return places
     .map((place, i) => ({ place, score: scores[i] ?? 0, ...compare.unmet(fits[i] ?? []) }))
@@ -333,7 +344,7 @@ export function ranked(places: readonly NamedPlace[], near: string | undefined):
 }
 
 /** What the place says, and where. */
-const said = (place: NamedPlace, where = whereOf(place)) =>
+const said = (place: CitationPlace, where = whereOf(place)) =>
   `${place.named.empty ? 'an empty cell' : quoted(place.named.cell.text)} ${where}`
 
 export function judge(
@@ -517,7 +528,7 @@ export async function citeParts(
 export async function citationOf(
   paper: Paper,
   file: Citation['file'],
-  place: NamedPlace,
+  place: CitationPlace,
   names: Pick<Names, 'row' | 'heading'> & { readonly alone: boolean },
   platform: FormatPlatform,
 ): Promise<Citation> {

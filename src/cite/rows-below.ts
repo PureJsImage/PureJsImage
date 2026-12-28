@@ -1,12 +1,29 @@
 import { throwIfAborted } from '../abort.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { citationOf, citeNamed, judge, type Ranked, ranked, unranked } from './ask.ts'
+import {
+  type CitationPlace,
+  citationOf,
+  citeNamed,
+  fitsOf,
+  judge,
+  type Ranked,
+  unranked,
+} from './ask.ts'
 import { bottomOf, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
-import { clear, isCondition, isPoor, type Unmet, unmetWords } from './find.ts'
+import {
+  clear,
+  type Fit,
+  isCondition,
+  isPoor,
+  Near,
+  scoresOf,
+  type Unmet,
+  unmetWords,
+} from './find.ts'
 import { type Asked, closestOf } from './fits.ts'
 import {
   type Continued,
@@ -21,6 +38,7 @@ import { withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { column, rowPages, underName } from './row-pages.ts'
+import { noOthers } from './support.ts'
 import { upright } from './turn.ts'
 import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
 import { isUnit } from './units.ts'
@@ -45,8 +63,26 @@ export interface RowsBelow {
   readonly named: boolean
 }
 
+// Both table.others and context.above can reach the gray pixels of the page.
+function savedName(named: Named): Named {
+  return { ...named, table: { ...named.table, others: noOthers } }
+}
+
+function savedPlace({ page, named, match, drawn, notes, context }: NamedPlace): CitationPlace {
+  const { parts, turn, number, label, headings, line, row, around } = context
+  return {
+    page,
+    named: savedName(named),
+    match,
+    drawn,
+    notes,
+    context: { parts, turn, ...(number && { number }), label, headings, line, row, around },
+  }
+}
+
 interface Row extends Ranked {
-  readonly beside: readonly (NamedPlace | undefined)[]
+  readonly fits: readonly Fit[]
+  readonly beside: readonly (CitationPlace | undefined)[]
   readonly check?: string
   readonly item: string | undefined
   /** The name with all others that the row has beside it, such as "Weight > No load". */
@@ -166,8 +202,8 @@ function unmetIn(rows: readonly Row[]): Unmet {
 
 /** Keep the table that `near` describes, or all of them without it. */
 function chosen(rows: readonly Row[], near: string | undefined) {
-  const poor = new Map<NamedPlace, string>()
-  const notes = new Map<NamedPlace, readonly string[]>()
+  const poor = new Map<CitationPlace, string>()
+  const notes = new Map<CitationPlace, readonly string[]>()
   if (near === undefined) return { rows, unclear: false, poor, notes }
   const tables = Map.groupBy(rows, ({ place }) => headOf(place.named))
   const scores = [...tables.values()].map((all) => Math.max(...all.map(({ score }) => score)))
@@ -269,7 +305,7 @@ async function beside(one: NamedPage, value: Named, cells: readonly Named[]) {
   if (cell?.heading?.level !== 3 || others.length || cell.empty || cell.shared) return
   const heading = cell.table.headings.map((head) => head.text)
   const row = cell.table.label.map((name) => name.text)
-  return one.place(cell, { heading, row }, true)
+  return savedPlace(await one.place(cell, { heading, row }, true))
 }
 
 /** The first and last rows must agree with the two ends of the break. */
@@ -341,6 +377,7 @@ export async function citeRows(
   const asked: Asked = { row: [], heading }
   const left: string[] = []
   const all: Row[] = []
+  const compare = near === undefined ? undefined : new Near(near)
   /** Names whose rows have no value of their own. */
   const alone: Named[] = []
   /** The same for the second name of a row, with all its names. */
@@ -423,10 +460,12 @@ export async function citeRows(
           ? ['This name stands beside several rows, and nothing says which of them this is.']
           : []),
       ]
-      const bounds: (NamedPlace | undefined)[] = []
+      const bounds: (CitationPlace | undefined)[] = []
       for (const side of sides) bounds.push(await beside(one, cell, side))
+      // Check nearby words now. Only the scores depend on the other pages.
       all.push({
-        place,
+        place: savedPlace(place),
+        fits: compare ? fitsOf(compare, place) : [],
         beside: bounds,
         ...(cell.continued && check ? { check } : {}),
         ...(isAboveName(cell, values)
@@ -447,7 +486,7 @@ export async function citeRows(
     const used = new Set(read.flatMap(({ own }) => own ?? []))
     const heads = new Set([...used].map(headOf))
     if (more && joinRow(more, all, alone, last)) total--
-    alone.push(...names.filter((one) => !used.has(one) && heads.has(headOf(one))))
+    alone.push(...names.filter((one) => !used.has(one) && heads.has(headOf(one))).map(savedName))
     const tail = alone.at(-1)
     // A limit can be on the line of the name, with the reading on the next page.
     last = []
@@ -473,7 +512,7 @@ export async function citeRows(
           const line = { ...named, cell }
           if (values.some((value) => nameIn([line], value)) || isFootnote(line, [], values))
             continue
-          inner.push({ named: line, names: [...outer, cell.text] })
+          inner.push({ named: savedName(line), names: [...outer, cell.text] })
         }
       }
   }
@@ -487,14 +526,11 @@ export async function citeRows(
     }
   const closest = new Set(closestOf(all.map((row) => row.place.named)))
   const matching = all.filter((row) => closest.has(row.place.named))
-  const scores = new Map(
-    ranked(
-      matching.map(({ place }) => place),
-      near,
-    ).map((one) => [one.place, one]),
-  )
+  const scores = compare && scoresOf(matching.map(({ fits }) => fits))
   const kept = chosen(
-    matching.map((row) => ({ ...row, ...scores.get(row.place) })),
+    compare
+      ? matching.map((row, i) => ({ ...row, score: scores?.[i] ?? 0, ...compare.unmet(row.fits) }))
+      : matching,
     near,
   )
   const { rows: wantedRows, used: groups } = withGroups(kept.rows, alone)
