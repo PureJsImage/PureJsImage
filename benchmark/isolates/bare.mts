@@ -1,38 +1,12 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { isUint8Array } from 'node:util/types'
-import { constants, createContext, runInContext, SourceTextModule } from 'node:vm'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { type Job, jobs, library } from '../../examples/cloudflare-dynamic-worker/module.ts'
+import { globals, load } from './hosts/context.ts'
 
-const globals = {
-  thumbnail: {},
-  page: { TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone },
-  cite: { TextDecoder, CompressionStream },
-  plane: { Blob, DecompressionStream },
-  command: { TextDecoder, TextEncoder, AbortController, AbortSignal, CompressionStream },
-}
-
-async function execute(job: Job, code: string, input: Uint8Array, supplied?: object) {
-  const context = supplied && createContext(constants.DONT_CONTEXTIFY)
-  let file = input
-  if (context) {
-    for (const key of ['console', 'WebAssembly', 'Intl'])
-      assert(Reflect.deleteProperty(context, key))
-    Object.assign(context, supplied)
-    // instanceof must see the reader's own Uint8Array.
-    const bytes: unknown = runInContext(`new Uint8Array(${input.length})`, context)
-    assert(isUint8Array(bytes))
-    bytes.set(input)
-    file = bytes
-  }
-  const module = new SourceTextModule(code, { context })
-  await module.link(() => {
-    throw Error('Bundle all imports before loading the module')
-  })
-  await module.evaluate()
-  const exports: unknown = module.namespace
-  assert(exports && typeof exports === 'object')
+async function execute(job: Job, module: Awaited<ReturnType<typeof load>>, supplied?: object) {
+  const { exports, file } = module
   if (job === 'command') {
     assert('runCommand' in exports && typeof exports.runCommand === 'function')
     const pictures: Buffer[] = []
@@ -94,6 +68,7 @@ if (isMainThread) {
       resourceLimits: { maxOldGenerationSizeMb: 128 },
       workerData: {
         job,
+        omissions: process.argv.includes('--omissions'),
         code: await library(job, true),
         input: job === 'command' ? inputs.page : inputs[job],
       },
@@ -133,24 +108,41 @@ if (isMainThread) {
   const marker = setImmediate(() => {
     turn = true
   })
-  const actual = await execute(job, code, input, globals[job])
+  const actual = await execute(job, await load(code, input, globals[job]), globals[job])
   clearImmediate(marker)
   console.log(job, turn ? 'needed host work' : 'finished before setImmediate')
   if (job === 'thumbnail') assert(!turn)
-  assert.deepEqual(actual, await execute(job, code, input))
-  for (const missing of Object.keys(globals[job])) {
-    const rest = { ...globals[job] }
-    Reflect.deleteProperty(rest, missing)
-    const attempt = execute(job, code, input, rest)
-    if (job === 'command' && missing === 'CompressionStream') {
-      assert.deepEqual(await attempt, [])
-      continue
+  assert.deepEqual(actual, await execute(job, await load(code, input)))
+  // Keep the short minimum-set test. The full sweep also removes optional globals one at a time.
+  const sets: object[] = [globals[job]]
+  if (job !== 'command' && 'omissions' in data && data.omissions === true)
+    sets.push({ ...globals.command, ...globals.page, ...globals.plane })
+  for (const supplied of sets) {
+    for (const missing of Object.keys(supplied)) {
+      const rest = { ...supplied }
+      Reflect.deleteProperty(rest, missing)
+      let stage = 'import'
+      const attempt: ReturnType<typeof execute> = load(code, input, rest).then((module) => {
+        stage = 'call'
+        return execute(job, module, rest)
+      })
+      if (!(missing in globals[job])) {
+        assert.deepEqual(await attempt, actual)
+        continue
+      }
+      if (job === 'command' && missing === 'CompressionStream') {
+        assert.deepEqual(await attempt, [])
+        continue
+      }
+      await assert.rejects(attempt, {
+        name: missing === 'CompressionStream' && job === 'page' ? 'StepError' : 'ImageError',
+        code: 'UNSUPPORTED_OPERATION',
+        message: new RegExp(missing),
+      })
+      console.log(job, 'without', missing, 'failed at', stage)
+      // The metadata reader in the page bundle still creates its decoder at import.
+      if (job !== 'page' || missing !== 'TextDecoder') assert.equal(stage, 'call')
     }
-    await assert.rejects(attempt, {
-      name: missing === 'CompressionStream' && job === 'page' ? 'StepError' : 'ImageError',
-      code: 'UNSUPPORTED_OPERATION',
-      message: new RegExp(missing),
-    })
   }
   parentPort?.postMessage(job)
 }
