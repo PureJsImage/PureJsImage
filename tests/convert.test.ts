@@ -764,6 +764,78 @@ describe('convert outputs', () => {
     expect(wrapped?.cause).toBe(cause)
   })
 
+  it('keeps the original cause when a JPEG read fails after output starts', async () => {
+    // The scan extends past the first 256 KiB read.
+    const raw = { width: 384, height: 288, channels: 3 } as const
+    const pixels = Uint8Array.from(
+      { length: raw.width * raw.height * 3 },
+      (_, i) => (i * 17) ^ (i >>> 5),
+    )
+    const jpeg = await sharp(pixels, { raw })
+      .jpeg({ quality: 100, chromaSubsampling: '4:4:4' })
+      .toBuffer()
+    const cause = new Error('read failed')
+    const source = {
+      size: jpeg.length,
+      async read(offset: number, length: number) {
+        if (offset > 0) throw cause
+        return jpeg.subarray(offset, offset + length)
+      },
+    }
+    let written = 0
+    const sink: ImageSink = {
+      async write(chunk) {
+        written += chunk.length
+      },
+      async close() {},
+      async abort() {},
+    }
+    const error = await failure(
+      convert(source, { format: 'jpeg', width: 24 }, { sink, maxManagedBytes: 16 << 20 }),
+    )
+    expect(written).toBeGreaterThan(0)
+    expect(error).toMatchObject({ code: 'INVALID_INPUT', details: { bytesWritten: written } })
+    expect(error?.cause).toBe(cause)
+  })
+
+  it('keeps a successful close when cancellation follows it', async () => {
+    const controller = new AbortController()
+    let written = 0
+    const sink: ImageSink = {
+      async write(chunk) {
+        written += chunk.length
+      },
+      async close() {
+        queueMicrotask(() => controller.abort())
+      },
+      async abort() {},
+    }
+    const options = { sink, signal: controller.signal, maxManagedBytes: 16 << 20 }
+    const result = await convert(files.jpeg, { format: 'jpeg', width: 60 }, options)
+    expect(controller.signal.aborted).toBe(true)
+    expect(written).toBeGreaterThan(0)
+    expect(result.size).toBe(written)
+  })
+
+  it('keeps the write failure when cancellation arrives during sink cleanup', async () => {
+    const first = new Error('write failed')
+    for (const limits of [{}, { maxManagedBytes: 16 << 20 }]) {
+      const controller = new AbortController()
+      const sink: ImageSink = {
+        async write() {
+          throw first
+        },
+        async close() {},
+        async abort() {
+          controller.abort()
+        },
+      }
+      const options = { ...limits, sink, signal: controller.signal }
+      await expect(convert(files.jpeg, { format: 'jpeg', width: 60 }, options)).rejects.toBe(first)
+      expect(controller.signal.aborted).toBe(true)
+    }
+  })
+
   it('cancels blocked web and Node writes with the conversion signal', async () => {
     for (const format of ['jpeg', 'png'] as const) {
       const input = format === 'jpeg' ? files.jpeg : files.clear

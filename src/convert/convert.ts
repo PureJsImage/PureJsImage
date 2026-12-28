@@ -216,19 +216,27 @@ class Progress {
   }
 
   report(error: unknown) {
-    if (!(error instanceof ImageError) || error === this.#callerError) return error
-    if (this.#callerError instanceof ImageError && error.cause === this.#callerError)
-      return this.#callerError
+    const caller = this.#callerError
+    if (!(error instanceof ImageError) || error === caller) return error
+    if (caller instanceof ImageError && error.cause === caller) return caller
     if (error.details?.bytesWritten === this.bytesWritten) return error
+    // A JPEG can add a partial decoding hint to a failed read.
+    let cause = error.cause
+    if (caller !== undefined && cause instanceof ImageError && cause.cause === caller)
+      cause = caller
     return new ImageError(error.code, error.message, {
-      cause: error.cause,
+      cause,
       details: { ...error.details, bytesWritten: this.bytesWritten },
     })
   }
 }
 
 /** Every layer aborts the sink when it fails. The caller sees one call, and none after a close. */
-function endOnce(sink: ImageSink | EntrySink, progress?: Progress): ImageSink | EntrySink {
+function endOnce(
+  sink: ImageSink | EntrySink,
+  progress: Progress | undefined,
+  onAbort: (reason: unknown) => void,
+): ImageSink | EntrySink {
   let ended: Promise<void> | undefined
   const close = progress?.watch(() => sink.close()) ?? (() => sink.close())
   const end = {
@@ -237,8 +245,10 @@ function endOnce(sink: ImageSink | EntrySink, progress?: Progress): ImageSink | 
       ended = Promise.resolve()
     },
     abort(reason: unknown) {
+      if (ended) return ended
+      onAbort(reason)
       // Save the promise before calling abort, even when it throws synchronously.
-      ended ??= Promise.resolve()
+      ended = Promise.resolve()
         .then(() => sink.abort(reason))
         .catch(() => {})
       return ended
@@ -512,7 +522,13 @@ export function createSingleConvert<Source>(
     ): Promise<Output> {
       const progress =
         options.sink && options.maxManagedBytes !== undefined ? new Progress() : undefined
-      const sink = options.sink && endOnce(options.sink, progress)
+      // Cancellation during cleanup must not replace the failure that started it.
+      let first: { reason: unknown } | undefined
+      const sink =
+        options.sink &&
+        endOnce(options.sink, progress, (reason) => {
+          if (!options.signal?.aborted) first = { reason }
+        })
       try {
         // Still pictures can go straight to the executor without calling Image.toSink.
         if (options.signal && options.sink && 'write' in options.sink)
@@ -527,7 +543,8 @@ export function createSingleConvert<Source>(
         if (isChain(file)) return await (await loadData()).runData(chainRequest(file, recipe, job))
         const execute = memory?.convert ?? run
         return await open(file, [recipe], options, (place) => execute(place, recipe, job), memory)
-      } catch (cause) {
+      } catch (caught) {
+        const cause = first && caught === options.signal?.reason ? first.reason : caught
         const error = progress && cause !== options.signal?.reason ? progress.report(cause) : cause
         await sink?.abort(error)
         checkHost(error)
