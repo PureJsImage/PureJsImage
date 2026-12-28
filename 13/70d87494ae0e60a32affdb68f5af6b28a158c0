@@ -1,0 +1,131 @@
+docs/image-memory.md
+  s_71b5249b5a67b3::t_15f610236efb35 1-123
+benchmark/isolates/hosts/result.ts
+  s_71b5249b5a67b3::t_15f610236efb35 40-49,51-57
+src/readers/pdf/filters.ts
+  s_71b5249b5a67b3::t_15f610236efb35 215-218
+tests/metadata-preservation.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 4,411-425
+  s_71b5249b5a67b3::t_0ef471fb6a8bac 426
+src/browser-runtime.ts
+  s_71b5249b5a67b3::t_15f610236efb35 9,103-104
+src/compression/deflate.ts
+  s_71b5249b5a67b3::t_15f610236efb35 3,148-149,156-157,162-163,166,168,171-172,178-191,194-210,213-214,216-220,222-249,251-258,260,262-263,265-271,274-290,292-320,322,324,326-329,338-349,355-358
+docs-astro/src/data/llms-full.txt
+  s_71b5249b5a67b3::t_15f610236efb35 5-10
+docs-astro/src/pages/guides/image-memory.astro
+  s_71b5249b5a67b3::t_15f610236efb35 1-43
+src/compression/deflate-stream.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-47
+benchmark/isolates/bare.mts
+  s_71b5249b5a67b3::t_15f610236efb35 5-6,10-16,54,66-111,114,122,137,148,157,162,166-174,176,178,186,188-189,192-200,203
+tests/cite.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 5,476-483
+  s_71b5249b5a67b3::t_f7994404775da6 484
+tests/blocks-chain.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 461-472
+src/compression/portable.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-59
+src/view/browser-input.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1,10
+  s_71b5249b5a67b3::t_fc3f92c6ba3669 11
+docs/isolates.md
+  s_71b5249b5a67b3::t_15f610236efb35 110-112,114,116-137,145,177-178,192,199-204,214-238,255-256
+src/codecs/jpeg-baseline.ts
+  s_71b5249b5a67b3::t_15f610236efb35 50-52,816,872,914,2335-2341,2793,2921
+docs-astro/src/pages/guides.astro
+  s_71b5249b5a67b3::t_15f610236efb35 74
+browser-tests/hosts.pw.ts
+  s_71b5249b5a67b3::t_15f610236efb35 67-105
+examples/image-memory/worker.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-6
+src/convert/convert.ts
+  s_71b5249b5a67b3::t_15f610236efb35 46-49,321,516,630,633
+tests/compression-stream.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-272
+tests/image-engine.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 3,390-409
+ROADMAP.md
+  s_71b5249b5a67b3::t_15f610236efb35 18-20
+docs-astro/src/data/llms.txt
+  s_71b5249b5a67b3::t_15f610236efb35 5,7,9
+npm/skills/image-processing-with-purejsimage/SKILL.md
+  s_71b5249b5a67b3::t_15f610236efb35 20
+src/convert/browser-host.ts
+  s_71b5249b5a67b3::t_15f610236efb35 9-12
+src/view/browser.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-2,15-21
+examples/image-memory/node.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-7
+src/engine/engine.ts
+  s_71b5249b5a67b3::t_15f610236efb35 2,30,38,82-83,127,129-134,147,161,259,338,361,366-367,382
+src/cite/host.ts
+  s_71b5249b5a67b3::t_15f610236efb35 2-3,13-14,31
+src/blocks/chain.ts
+  s_71b5249b5a67b3::t_15f610236efb35 130,136-140
+src/command/index.ts
+  s_71b5249b5a67b3::t_15f610236efb35 5,109-114
+benchmark/isolates/hosts/context.ts
+  s_71b5249b5a67b3::t_15f610236efb35 8-11
+benchmark/isolates/hosts/run.mts
+  s_71b5249b5a67b3::t_15f610236efb35 87-92,95-103
+examples/image-memory/thumbnail.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-37
+src/codecs/jpeg-source.ts
+  s_71b5249b5a67b3::t_15f610236efb35 2,4,7-11,32,34,90-91,106,122-126,136,174-194,430
+src/codecs/png-inflate.ts
+  s_71b5249b5a67b3::t_15f610236efb35 3,9-12
+src/convert/metadata.ts
+  s_71b5249b5a67b3::t_15f610236efb35 4,28-36,90,221
+docs-astro/src/pages/guides/image-memory.md.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-5
+src/pdf-pages/index.ts
+  s_71b5249b5a67b3::t_15f610236efb35 2,29
+  s_71b5249b5a67b3::t_99d6cfdba2c3e2 30
+tests/open-view.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 5,9,682-698
+docs-astro/src/data/tasks.ts
+  s_71b5249b5a67b3::t_15f610236efb35 24-28
+  s_71b5249b5a67b3::t_153e990afd51e4 23
+npm/AGENTS.md
+  s_71b5249b5a67b3::t_15f610236efb35 5,11-23,46-52,56-57,59
+src/stream-inflate.ts
+  s_71b5249b5a67b3::t_15f610236efb35 2,5-17,49-53,58-86
+tests/working-memory.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 3,264-306
+tests/jpeg.test.ts
+  s_71b5249b5a67b3::t_15f610236efb35 28,702-719
+  s_71b5249b5a67b3::t_e35e9bc70e7b7c 720
+benchmark/isolates/hosts/isolated.ts
+  s_71b5249b5a67b3::t_15f610236efb35 4,8-24,48-51,58-59,66,73-74,78-81,95-104
+src/browser.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-2,135
+  s_71b5249b5a67b3::t_5927a5458f31e9 136
+src/cli/help.ts
+  s_71b5249b5a67b3::t_15f610236efb35 342,357-359
+src/compression/inflate.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1-300
+src/convert/index.ts
+  s_71b5249b5a67b3::t_15f610236efb35 1,18
+  s_71b5249b5a67b3::t_dc1335a14838f1 19
+src/convert/data.ts
+  s_71b5249b5a67b3::t_15f610236efb35 19
+src/analysis/measurements/build-id.generated.ts
+  s_71b5249b5a67b3::t_b7d35a639743f5 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1370d87494ae0e60a32affdb68f5af6b28a158c0",
+  "prompts": {},
+  "sessions": {
+    "s_71b5249b5a67b3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4686-7840-a7ec-5469f90fb5d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
