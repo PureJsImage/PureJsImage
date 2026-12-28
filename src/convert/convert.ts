@@ -2,7 +2,7 @@ import { type AbortOptions, cancellable, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
-import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
+import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
@@ -285,7 +285,7 @@ export function refuse(memory: ManagedMemory): never {
   const message = noneFit
     ? `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes.`
     : reason
-  const details = {
+  const details: ImageErrorDetails = {
     stage: 'plan',
     limit: 'maxManagedBytes',
     unit: 'bytes',
@@ -297,7 +297,7 @@ export function refuse(memory: ManagedMemory): never {
       : {}),
   }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw Object.assign(new ImageError(code, message), { details })
+  throw new ImageError(code, message, { details })
 }
 
 type Job = Omit<PhotoJob, 'sink'> & Pick<DataRequest, 'sink'>

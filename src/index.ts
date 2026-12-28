@@ -51,7 +51,7 @@ export type {
 } from './convert/public.ts'
 export type { Options as CopiesOptions } from './copies/node.ts'
 export type { CopyReport } from './copies/types.ts'
-export type { ImageErrorCode } from './errors.ts'
+export type { ImageErrorCode, ImageErrorDetails } from './errors.ts'
 export { ImageError } from './errors.ts'
 export type {
   Image,
