@@ -167,7 +167,7 @@ it('keeps the words but never compares digits separated from their sign', async 
 })
 
 it('asks for a look at a sign at the left edge of a wide cell', async () => {
-  for (const x of [195, 175, 155]) {
+  for (const x of [215, 195, 180]) {
     const file = sheet([
       ['Device', 32, 100],
       ['Power', 232, 100],
