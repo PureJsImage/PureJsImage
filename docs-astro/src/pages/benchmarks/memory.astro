@@ -63,7 +63,17 @@ const lambdaRows = Object.entries(lambdaJobs).map(([job, title]) => {
   const after = candidate.ms?.[0]
   const change = before && after != null ? Math.round(100 * (after / before - 1)) : null
   const percent = change === null ? 'N/A' : `${change > 0 ? '+' : ''}${change}%`
-  return { title, cells: [baseline, candidate, percent, large], peak: candidate.maxMemoryBytes }
+  const overlap =
+    baseline.trials > 1 &&
+    baseline.ms &&
+    candidate.ms &&
+    baseline.ms[1] <= candidate.ms[2] &&
+    candidate.ms[1] <= baseline.ms[2]
+  return {
+    title,
+    cells: [baseline, candidate, { percent, overlap }, large],
+    peak: candidate.maxMemoryBytes,
+  }
 })
 const thumbnail = lambdaRow('thumbnail', 256).candidate
 const trials = Math.max(...lambda.rows.map((r) => r.candidate.trials))
@@ -151,7 +161,7 @@ const date = new Date(lambda.date).toLocaleDateString('en-GB', {
         <TableWrap><table aria-labelledby="lambda-title">
           <caption>{trials === 1
             ? 'Each time is the median of five warm calls. One trial per setting cannot establish a speed change.'
-            : `Median of up to ${trials} trials. The range shows the lowest and highest trial medians of five warm calls. Overlapping ranges show no clear change.`}
+            : `Median of up to ${trials} trials. The range shows the lowest and highest trial medians of five warm calls. “Unclear” means that the ranges of the two versions overlap.`}
           </caption>
           <thead><tr>
             <th scope="col">Job</th>
@@ -165,7 +175,7 @@ const date = new Date(lambda.date).toLocaleDateString('en-GB', {
             {lambdaRows.map(({title, cells, peak}) => (
               <tr>
                 <th scope="row">{title}</th>
-                {cells.map(cell => typeof cell === 'string' ? <td>{cell}</td> : (
+                {cells.map(cell => 'percent' in cell ? <td>{cell.percent}{cell.overlap && <small>unclear</small>}</td> : (
                   <td>
                     {cell.ms && Math.round(cell.ms[0])}
                     {cell.ms && cell.trials > 1 && <small>{Math.round(cell.ms[1])}–{Math.round(cell.ms[2])}</small>}

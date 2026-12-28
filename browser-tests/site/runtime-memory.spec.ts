@@ -3,12 +3,16 @@ import { readResult, schema } from '../../benchmark/isolates/result.ts'
 
 const path = '/benchmarks/memory/'
 
-test('shows the four tasks and the measured scopes even with scripting disabled', async ({
+test('shows four local tasks and the Lambda jobs even with scripting disabled', async ({
   browser,
 }) => {
   const page = await browser.newPage({ javaScriptEnabled: false })
   await page.goto(path)
-  await expect(page.getByRole('table')).toHaveCount(4)
+  await expect(page.getByRole('table')).toHaveCount(5)
+  await expect(page.locator('[data-task] table')).toHaveCount(4)
+  const lambda = page.getByRole('table', { name: 'On AWS Lambda' })
+  await expect(lambda.locator('tbody tr')).toHaveCount(11)
+  await expect(lambda.getByRole('columnheader', { name: /Warm ms/ })).toHaveCount(3)
   const cite = page.getByRole('table', { name: 'PDF citation' })
   await expect(cite.locator('caption')).toContainText('Warm combines all later calls across trials')
   await expect(cite).toContainText('Peak RSS')
