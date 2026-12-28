@@ -100,7 +100,13 @@ describe('convert recipe', () => {
   it('suggests the closest option before opening the input', async () => {
     const options = { name: 'photo.png', reder: 'png' }
     await expect(convertPortable(new Uint8Array(), { format: 'png' }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs, sink.',
+      'Valid options: reader, name, companions, limits, signal, codecs, sink, maxManagedBytes.',
+    )
+    await expect(explainConvert(files.jpeg, { format: 'png' }, options)).rejects.toThrow(
+      'Valid options: reader, name, companions, limits, signal, codecs, destination, maxManagedBytes.',
+    )
+    await expect(convertMany(files.jpeg, { one: { format: 'png' } }, options)).rejects.toThrow(
+      'Valid options: reader, name, companions, limits, signal, codecs.',
     )
   })
 

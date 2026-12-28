@@ -109,13 +109,15 @@ function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
   return file.codec[sourceFacts]?.display ? !selectsSamples(recipe) : !needsValues(recipe)
 }
 
-type Command = 'convert' | 'explain' | 'many'
+const commandOptions = {
+  convert: [...optionNames, 'sink', 'maxManagedBytes'],
+  explain: [...optionNames, 'destination', 'maxManagedBytes'],
+  many: optionNames,
+}
+type Command = keyof typeof commandOptions
 
 function checkOptions(options: object, command: Command) {
-  const allowed = command === 'many' ? optionNames : [...optionNames]
-  if (command === 'convert') allowed.push('sink')
   if (command === 'explain' && 'destination' in options) {
-    allowed.push('destination')
     if (
       options.destination !== undefined &&
       options.destination !== 'collect' &&
@@ -123,10 +125,9 @@ function checkOptions(options: object, command: Command) {
     )
       throw invalidInput('Set "destination" to "collect" or "sink".')
   }
-  if (command !== 'many' && 'maxManagedBytes' in options) allowed.push('maxManagedBytes')
   if (Object.hasOwn(options, 'dataset'))
     throw invalidInput('Set "dataset" in the recipe, the second argument.')
-  checkKeys(options, allowed, 'option')
+  checkKeys(options, commandOptions[command], 'option')
 }
 
 const isChain = (input: unknown): input is Chain =>
