@@ -1,0 +1,43 @@
+browser-tests/site/image-memory.spec.ts
+  s_8ccd3553d86d61::t_9fc903b339465d 164-205
+browser-tests/site/runtime-memory.spec.ts
+  s_8ccd3553d86d61::t_335226f001c257 166-209
+browser-tests/site/xray-memory.spec.ts
+  s_8ccd3553d86d61::t_567a8d3948fb77 90-106
+docs-astro/src/pages/benchmarks/memory.astro
+  s_8ccd3553d86d61::t_b470038113eee5 39,45-46,58,63,100,111,113,132,134-135,137,139,149,151,184
+docs-astro/src/pages/guides/image-memory.astro
+  s_8ccd3553d86d61::t_71898816fbf0a6 3,10-14,33-37
+docs-astro/src/pages/guides/isolates.astro
+  s_8ccd3553d86d61::t_36ea4404a611d1 76-77,88,99,104
+docs-astro/src/pages/index.astro
+  s_8ccd3553d86d61::t_fc05d7cb5ce60a 124,131,343
+docs-astro/src/pages/search.json.ts
+  s_8ccd3553d86d61::t_dc551a26286b13 63-67
+docs-astro/src/pages/tools/image-memory-calculator.astro
+  s_8ccd3553d86d61::t_7ca14e6868bbc6 127,142-143
+docs-astro/src/scripts/image-memory-calculator.ts
+  s_8ccd3553d86d61::t_84d5091b8c02e5 172,174,194,202-203,255,257,260,272-276,278-280,286,323,339-348
+docs-astro/src/scripts/image-memory-worker.ts
+  s_8ccd3553d86d61::t_4fadca04c7662a 18-20,54-92,94-101,134-136,142-145
+docs-astro/src/scripts/runtime-memory.ts
+  s_8ccd3553d86d61::t_26ed2c7d272cb0 98-100,137,142,144,147-153,180-187,190-193,195-197,215-216,228-237,327-330
+docs/measurement-raman.md
+  s_8ccd3553d86d61::t_6e9ca2f5bf6c63 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ce2e59ace29383f97ad1d73d8554b3ca17dda60c",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
