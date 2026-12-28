@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
+import { commandList } from '../src/cli/help.ts'
 import { textCommand } from '../src/cli/pdf.ts'
 import { runCommand } from '../src/command/index.ts'
 import { readText, type TextResult } from '../src/pdf-pages/node.ts'
@@ -80,6 +81,24 @@ it('writes new JSON lines and keeps one note for pages without words', async () 
   } finally {
     write.mockRestore()
     await rm(folder, { recursive: true })
+  }
+})
+
+it('reports an unreadable file as the help says', async () => {
+  const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+  try {
+    expect(await textCommand(['no-file.pdf'], signal)).toBe('')
+    expect(process.exitCode).toBe(2)
+    expect(write.mock.calls).toEqual([['"no-file.pdf  Choose a readable file or folder."\n']])
+    const line: unknown = JSON.parse(await textCommand(['no-file.pdf', '--json'], signal))
+    expect(line).toMatchObject({ file: 'no-file.pdf', error: expect.any(String) })
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(commandList().output).toContain(
+      'text cannot read, it prints a sentence on stderr, or a JSON line with --json, and exits with 2',
+    )
+  } finally {
+    process.exitCode = 0
+    write.mockRestore()
   }
 })
 
