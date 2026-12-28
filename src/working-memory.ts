@@ -21,6 +21,7 @@ export interface WorkingMemoryBuffer {
     | 'queued-rows'
     | 'encoder'
     | 'collection'
+    | 'trials'
     | 'previous-outputs'
     | 'previous-filters'
   readonly bytes: number

@@ -447,6 +447,38 @@ describe('managed conversion', () => {
     }
   })
 
+  it.each(['maxBytes', 'maxBase64Bytes'] as const)(
+    'bounds fixed-size trials with %s',
+    async (field) => {
+      const input = await fixture()
+      const fixed = { ...recipe, width: 64, height: 48, fit: 'fill' } as const
+      const low = await convert(input, { ...fixed, quality: 52 })
+      const limit = Math.ceil(low.size / 3)
+      const request = { ...fixed, [field]: limit * (field === 'maxBytes' ? 3 : 4) }
+      const ordinary = await convert(input, request)
+      expect(ordinary.recipe.quality).toBeLessThan(recipe.quality)
+      const { managedMemory } = await explainConvert(input, request, { maxManagedBytes: 1 })
+      const required = managedMemory?.requiredBytes
+      if (!required) throw new Error(managedMemory?.reason)
+      expect(managedMemory?.buffers.find((b) => b.kind === 'trials')?.bytes).toBe(
+        2 * limit * 3 + 101,
+      )
+      expect(await convert(input, request, { maxManagedBytes: required })).toEqual(ordinary)
+      const sink = new Uint8ArraySink()
+      await convert(input, request, { maxManagedBytes: required, sink })
+      expect(sink.toUint8Array()).toEqual(ordinary.bytes)
+      const short = destinationSink()
+      await expect(
+        convert(input, request, { maxManagedBytes: required - 1, sink: short }),
+      ).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        details: { required, bytesWritten: 0 },
+      })
+      expect(short.write).not.toHaveBeenCalled()
+      expect(short.abort).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
