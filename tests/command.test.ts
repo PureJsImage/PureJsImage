@@ -438,7 +438,7 @@ it('keeps the canvas limit in inspection and view errors', async () => {
     const limits = { [limit]: 1024, maxPixels: 100000 }
     const file = join(folder, 'photo.png')
     const inspected = await run(['inspect', file], { limits })
-    const report = JSON.parse(inspected.stdout)
+    const report = JSON.parse(String(inspected.stdout))
     expect(report.details).toMatchObject({ limit, unit: 'bytes', allowed: 1024 })
     const view = await run(['view', file], { limits })
     expect(JSON.parse(view.stderr).error.details).toEqual(report.details)

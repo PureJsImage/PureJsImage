@@ -46,9 +46,19 @@ const limitNames = Object.keys(defaults).filter(
   (key): key is keyof typeof defaults => key in defaults,
 )
 
-export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits> => {
+// Inspection gives a codec fewer pixels to protect a full preview canvas. Errors name the limit of
+// the caller, which stays with every copy.
+export const canvasLimits = Symbol()
+interface CanvasLimits {
+  readonly [canvasLimits]?: { readonly maxPixels: number; readonly maxWorkingBytes: number }
+}
+
+export const resolveLimits = (
+  options?: ImageLimitOptions & CanvasLimits,
+): Readonly<ImageLimits> => {
   if (options === undefined) return defaults
-  const limits: ImageLimits = { ...defaults }
+  const canvas = options[canvasLimits]
+  const limits: ImageLimits = { ...defaults, ...(canvas && { [canvasLimits]: canvas }) }
   for (const name of limitNames) limits[name] = resolveImageLimit(options, name)
   const { maxAnimationPixels } = options
   if (maxAnimationPixels !== undefined)
@@ -67,10 +77,6 @@ export const resolveDeclaredLimits = (options: ImageLimitOptions = {}): Readonly
   }
   return resolveLimits(limits)
 }
-
-// A codec can receive a tighter pixel count to protect a full preview canvas.
-export const canvasLimits = Symbol()
-type CanvasLimits = Pick<ImageLimits, 'maxPixels' | 'maxDecodedBytes'> & { maxWorkingBytes: number }
 
 function checkLimit<Name extends keyof ImageLimits | 'maxWorkingBytes'>(
   limit: Name,
@@ -120,7 +126,7 @@ export const validateImageDimensions = (
   width: number,
   height: number,
   frames: number,
-  limits: ImageLimits & { [canvasLimits]?: CanvasLimits },
+  limits: ImageLimits & CanvasLimits,
   decodedBytesPerPixel = 4,
 ): void => {
   positiveInteger('Decoded bytes per pixel', decodedBytesPerPixel)
@@ -134,14 +140,24 @@ export const validateImageDimensions = (
 
   const pixels = BigInt(width) * BigInt(height)
   const canvas = limits[canvasLimits]
-  const original = canvas ?? limits
-  checkLimit('maxPixels', original, pixels, 'Image has')
+  checkLimit('maxPixels', canvas ?? limits, pixels, 'Image has')
+  checkDecodedBytes(
+    limits,
+    pixels * BigInt(canvas ? Math.max(4, decodedBytesPerPixel) : decodedBytesPerPixel),
+    'Image needs',
+  )
+  // A decoder can lower the pixels further for its own storage.
+  checkLimit('maxPixels', limits, pixels, 'Image has')
+}
 
-  const decodedBytes =
-    pixels * BigInt(canvas ? Math.max(4, decodedBytesPerPixel) : decodedBytesPerPixel)
-  const limit =
-    canvas && canvas.maxWorkingBytes < canvas.maxDecodedBytes
-      ? 'maxWorkingBytes'
-      : 'maxDecodedBytes'
-  checkLimit(limit, original, decodedBytes, 'Image needs', 'bytes')
+/** Name the limit that the caller has to raise. */
+export const checkDecodedBytes = (
+  limits: ImageLimits & CanvasLimits,
+  required: bigint,
+  subject: string,
+): void => {
+  const canvas = limits[canvasLimits]
+  if (canvas && canvas.maxWorkingBytes <= limits.maxDecodedBytes)
+    checkLimit('maxWorkingBytes', canvas, required, subject, 'bytes')
+  else checkLimit('maxDecodedBytes', limits, required, subject, 'bytes')
 }

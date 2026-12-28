@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { inspectJpegXlStructure } from '../src/codec-entries/jpegxl.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import type { ImageSource } from '../src/index.ts'
-import { defaultImageLimits, validateImageDimensions } from '../src/limits.ts'
+import {
+  canvasLimits,
+  defaultImageLimits,
+  resolveLimits,
+  validateImageDimensions,
+} from '../src/limits.ts'
 import { Image } from './image-library.ts'
 
 const pngSignature = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)
@@ -209,5 +214,29 @@ describe('decompression bomb limits', () => {
       code: 'INVALID_INPUT',
       message: expect.stringContaining('too many pixels'),
     })
+  })
+})
+
+it('names the canvas limit of the caller and still keeps a tighter limit of a decoder', () => {
+  const canvas = { maxPixels: 100, maxWorkingBytes: 200 }
+  const limits = resolveLimits({ maxPixels: 50, maxDecodedBytes: 200, [canvasLimits]: canvas })
+  const problem = (width: number, given = limits) => {
+    try {
+      validateImageDimensions(width, 1, 1, given)
+    } catch (error) {
+      if (error instanceof ImageError) return error.details
+      throw error
+    }
+  }
+  expect(problem(50)).toBeUndefined()
+  expect(problem(51)).toMatchObject({ limit: 'maxWorkingBytes', allowed: 200, required: 204 })
+  expect(problem(101)).toMatchObject({ limit: 'maxPixels', allowed: 100 })
+  expect(problem(11, { ...limits, maxPixels: 10 })).toMatchObject({
+    limit: 'maxPixels',
+    allowed: 10,
+  })
+  expect(problem(11, resolveLimits({ ...limits, maxDecodedBytes: 40 }))).toMatchObject({
+    limit: 'maxDecodedBytes',
+    allowed: 40,
   })
 })

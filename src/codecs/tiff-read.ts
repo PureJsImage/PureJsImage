@@ -25,6 +25,7 @@ import {
 import { halfFloat } from '../float16.ts'
 import { floatToHalf } from '../float16-encode.ts'
 import {
+  checkDecodedBytes,
   type ImageLimits,
   resolveDeclaredLimits,
   resolveLimits,
@@ -3704,11 +3705,7 @@ const validateDecodedWorkingPeak = (
     largestEncodedSegmentBytes(description, segmentRow, firstSegmentColumn, segmentColumns) +
     outputBytes +
     conversionScratch
-  if (peak > BigInt(limits.maxDecodedBytes)) {
-    throw limitExceeded(
-      `${label} needs up to ${peak} decoded working bytes; maxDecodedBytes is ${limits.maxDecodedBytes}`,
-    )
-  }
+  checkDecodedBytes(limits, peak, `${label} needs`)
 }
 
 const regionFor = (description: TiffDescription, request: DecodeRequest): Region => {

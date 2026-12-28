@@ -90,7 +90,7 @@ and the one below it.
 
 ## The row and the headings are experimental
 
-Check the labels in the picture. Layout errors do not move a `find` match.
+Check the row and headings in the picture. `find` can locate a number even when they are wrong.
 
 | 492 values in 300 new files | 0.31.0 | 0.32.0 |
 | --- | ---: | ---: |

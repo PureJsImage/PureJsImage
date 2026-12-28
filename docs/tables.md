@@ -7,8 +7,8 @@ npx purejsimage tables report.pdf --page 2
 npx purejsimage tables reports --row High --output power.csv --pictures power
 ```
 
-1. The first command prints each table. Names in merged cells repeat on every row they cover. A `?` marks an uncertain value. See the reason below the table.
-2. The second command reads a folder and saves a CSV line and a picture per row.
+1. The first command prints the tables on page 2. Names in merged cells repeat on every row they cover. A `?` marks an uncertain value. See the reason below the table.
+2. The second command reads a folder. It saves a CSV line and a picture for each row named High.
 3. Check the picture for each row where `sure` says `no`.
 
 These commands need PureJsImage 0.32.0 or newer and PDFs with stored words.

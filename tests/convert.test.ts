@@ -854,6 +854,30 @@ it.each(['maxWorkingBytes', 'maxDecodedBytes'] as const)(
   },
 )
 
+it.each(['maxWorkingBytes', 'maxDecodedBytes'] as const)(
+  'converts a TIFF after raising %s to each value that an error gives',
+  async (limit) => {
+    const file = await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } })
+      .toColourspace('cmyk')
+      .tiff({ compression: 'none' })
+      .toBuffer()
+    let allowed = 1024
+    for (let tries = 0; tries < 3; tries++) {
+      const limits = { maxPixels: 100000, [limit]: allowed }
+      try {
+        const { width } = await convert(file, { format: 'png', width: 8 }, { limits })
+        expect([width, tries]).toEqual([8, 2])
+        return
+      } catch (error) {
+        if (!(error instanceof ImageError)) throw error
+        expect(error.details).toMatchObject({ limit, allowed, unit: 'bytes' })
+        allowed = error.details?.required ?? 0
+      }
+    }
+    throw new Error('The values in the errors were not enough')
+  },
+)
+
 it('checks a forced ENVI reader against the file signature before advising a companion', async () => {
   const options = { name: 'photo.jpg', reader: 'envi' }
   const message = (await inspect(files.jpeg, options)).message
