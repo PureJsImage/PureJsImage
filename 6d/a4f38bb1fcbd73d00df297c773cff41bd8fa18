@@ -1,0 +1,23 @@
+src/convert/convert.ts
+  s_8ccd3553d86d61::t_3d055f2a6fc815 344,525,643-648
+src/xmp-orientation.ts
+  s_8ccd3553d86d61::t_c1e00648c4748d 27
+tests/xmp-orientation.test.ts
+  s_8ccd3553d86d61::t_a9cafffcac18fe 77-78,82-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6da4f38bb1fcbd73d00df297c773cff41bd8fa18",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
