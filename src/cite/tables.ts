@@ -32,7 +32,7 @@ import { notRunning, type Running, RunningLines } from './running.ts'
 import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
 import type { Model, Row, Value } from './table-model.ts'
-import { type GoesOn, goOn, type More, withOpenTop } from './table-pages.ts'
+import { continuationNote, type GoesOn, goOn, type More, withOpenTop } from './table-pages.ts'
 import {
   carriedInto,
   carriedOf,
@@ -461,7 +461,11 @@ export async function readPage(
       const table = part.goesOn
         ? withPages(made, part.goesOn, model.rows, kept.from, reader.isOwn)
         : made
-      tables.push({ levels: kept.levels, table })
+      const note = before && more && part === more && continuationNote(before, more, text)
+      tables.push({
+        levels: kept.levels,
+        table: note ? { ...table, notes: [...table.notes, note] } : table,
+      })
       const { rest } = part.goesOn ?? {}
       if (rest?.isSame) goesOn = textColumns(rest, model.rows[0])
       if (part.goesOn?.tail) cut = part.goesOn.tail.cell.text

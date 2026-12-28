@@ -120,7 +120,7 @@ The 360 tables are only for this count. Real files have more designs. Look at so
 - Tables without lines have more notes, and most of the wrong and missing values.
 - **Headings:** check the headings on each page. A drawn table with one data row can have headings when two or more columns hold readings. A mark such as "NOTE 2" stays with its heading.
 - **The next page:** a table that goes on there keeps its headings and its group. `headingsOn`, `goesOnFrom` and `goesOnTo` name
-  the pages. Turned pages and shifted columns lose them, with a note.
+  the pages. If the next page has no headings, check the table notes before using the column names. Turned pages and shifted columns lose them, with a note.
 - **Texts without a place:** `notes` of the table names texts in no row, such as a remark.
 - **No table:** `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.

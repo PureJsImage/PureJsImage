@@ -9,7 +9,8 @@ import {
   type Rest,
 } from './carried.ts'
 import type { Cell, Line } from './cells.ts'
-import { titleWithout } from './running.ts'
+import type { PageText } from './paper.ts'
+import { isContinued, titleWithout } from './running.ts'
 import { firstRow, pageBefore } from './support.ts'
 import type { Look } from './table.ts'
 import { type FoundTable, tablesIn, wordsIn } from './table-kinds.ts'
@@ -35,6 +36,32 @@ export interface More extends FoundTable {
   /** The tables of the page alone that are this one, and those of `look` in their places. */
   readonly replaced: ReadonlySet<FoundTable>
   readonly others: readonly FoundTable[]
+}
+
+/** The numbering of the rows continues over the break. */
+function consecutive(before: Carried, more: More) {
+  const last = before.names.at(-1)?.text
+  const next = more.model.rows[0]?.names.at(-1)?.text
+  if (!last || !next) return false
+  const suffix = /\d+$/u
+  const a = suffix.exec(last)
+  const b = suffix.exec(next)
+  return (
+    !!a &&
+    !!b &&
+    last.slice(0, a.index) === next.slice(0, b.index) &&
+    Number.isSafeInteger(Number(b[0])) &&
+    Number(a[0]) + 1 === Number(b[0])
+  )
+}
+
+/** Aligned columns alone do not prove that the same table goes on. */
+export function continuationNote(before: Carried, more: More, text: PageText) {
+  const { headingsOn, isSure, rest, cut } = more.goesOn
+  if (!headingsOn || !isSure || rest || cut) return
+  if (text.words.slice(0, 12).some((word) => isContinued(word.text)) || consecutive(before, more))
+    return
+  return `The columns line up with page ${headingsOn}. Check that this is the same table before using its column names.`
 }
 
 /** Whether no cell of a table has a heading that is certain. */
