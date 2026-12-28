@@ -751,8 +751,11 @@ export async function answersOf(
         all.set(value.name, [failed(why(error))])
       }
     }
-    const found = [...all.values()].flat()
-    if (found.every(({ state, citations }) => state === 'unclear' && !citations.length)) {
+    const found = [...all.values()].flat().filter(({ state }) => state !== 'failed')
+    if (
+      found.length &&
+      found.every(({ state, citations }) => state === 'unclear' && !citations.length)
+    ) {
       const { some, unread } = await wordsOf(opened)
       isEmpty = !some && !unread
     }
@@ -760,12 +763,19 @@ export async function answersOf(
     opened.known.paper?.close()
     if (companions) for (const name of opened.file.beside) companions.add(name)
   }
-  if (isEmpty)
-    return whole(
+  if (isEmpty) {
+    const scan = whole(
       'No page of this file has stored words, so nothing can be found in it. Look at its pages.',
       { bytes, sha256 },
       'unclear',
     )
+    const failures = job.values.flatMap((value) =>
+      (all.get(value.name) ?? []).flatMap((line) =>
+        line.state === 'failed' ? [{ file: name, name: value.name, ...line }] : [],
+      ),
+    )
+    return { ...scan, lines: [...scan.lines, ...failures] }
+  }
   const drafts = [...all.values()].flat()
   const [first] = drafts
   // One error for all questions is about the file.

@@ -236,6 +236,11 @@ describe('one file', () => {
         citations: [],
       },
     ])
+    const mixed = await ask(sheet([]), { ...values, bad: { ...power, page: 9 } })
+    expect(mixed.lines).toEqual([
+      ...lines,
+      expect.objectContaining({ name: 'bad', state: 'failed' }),
+    ])
     // A part of it can still be cited.
     const region = { x: 10, y: 10, width: 40, height: 20 }
     const part = await ask(sheet([]), { ...values, part: { page: 1, region } })
