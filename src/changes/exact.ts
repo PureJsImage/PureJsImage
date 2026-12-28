@@ -19,31 +19,70 @@ export function exactPlaces(one: Planes, two: Planes): ExactPlace[] | undefined 
   const across = Math.ceil(width / side)
   const down = Math.ceil(height / side)
   const levels = new Uint8Array(across * down)
-  const [low, high] = [new Uint8Array(across * down).fill(255), new Uint8Array(across * down)]
-  for (let y = 0, i = 0; y < height; y++)
-    for (let x = 0; x < width; x++, i++) {
-      const block = (y >> 3) * across + (x >> 3)
-      const a = one.data[i] ?? 0
-      const by = Math.abs(a - (two.data[i] ?? 0))
-      if (by > (levels[block] ?? 0)) levels[block] = by
-      if (a < (low[block] ?? 0)) low[block] = a
-      if (a > (high[block] ?? 0)) high[block] = a
-    }
-  const [wide, tall] = [half(width), half(height)]
-  for (let y = 0, i = 0; y < tall; y++)
-    for (let x = 0; x < wide; x++, i++) {
-      const block = (y >> 2) * across + (x >> 2)
-      const by = Math.max(
-        Math.abs((one.blue[i] ?? 0) - (two.blue[i] ?? 0)),
-        Math.abs((one.red[i] ?? 0) - (two.red[i] ?? 0)),
-      )
-      if (by > (levels[block] ?? 0)) levels[block] = by
-    }
+  const wide = half(width)
+  const view = (plane: Uint8Array) => new DataView(plane.buffer, plane.byteOffset, plane.byteLength)
+  const a = view(one.data)
+  const b = view(two.data)
+  const blue = view(one.blue)
+  const otherBlue = view(two.blue)
+  const red = view(one.red)
+  const otherRed = view(two.red)
   let [detail, equal] = [0, 0]
-  for (let i = 0; i < levels.length; i++) {
-    if ((high[i] ?? 0) - (low[i] ?? 0) < 16) continue
-    detail++
-    if (!levels[i]) equal++
+  for (let top = 0, block = 0; top < height; top += side) {
+    const bottom = Math.min(top + side, height)
+    for (let left = 0; left < width; left += side, block++) {
+      const right = Math.min(left + side, width)
+      let low = 255
+      let high = 0
+      let most = 0
+      for (let y = top; y < bottom; y++) {
+        const at = y * width + left
+        const end = y * width + right
+        // A flat, unchanged strip contributes just one brightness.
+        if (end - at === side && end <= b.byteLength) {
+          const light = a.getUint8(at)
+          const flat = light * 0x01010101
+          if (
+            a.getUint32(at) === flat &&
+            a.getUint32(at + 4) === flat &&
+            b.getUint32(at) === flat &&
+            b.getUint32(at + 4) === flat
+          ) {
+            low = Math.min(low, light)
+            high = Math.max(high, light)
+            continue
+          }
+        }
+        for (let i = at; i < end; i++) {
+          const light = a.getUint8(i)
+          most = Math.max(most, Math.abs(light - (two.data[i] ?? 0)))
+          low = Math.min(low, light)
+          high = Math.max(high, light)
+        }
+      }
+      for (let y = top / 2; y < half(bottom); y++) {
+        const end = y * wide + half(right)
+        const at = y * wide + left / 2
+        if (
+          end - at === 4 &&
+          end <= otherBlue.byteLength &&
+          blue.getUint32(at) === otherBlue.getUint32(at) &&
+          red.getUint32(at) === otherRed.getUint32(at)
+        )
+          continue
+        for (let i = at; i < end; i++) {
+          most = Math.max(
+            most,
+            Math.abs((one.blue[i] ?? 0) - (two.blue[i] ?? 0)),
+            Math.abs((one.red[i] ?? 0) - (two.red[i] ?? 0)),
+          )
+        }
+      }
+      levels[block] = most
+      if (high - low < 16) continue
+      detail++
+      if (!most) equal++
+    }
   }
   if (detail < 20 || equal < 0.9 * detail) return
   const places: ExactPlace[] = []
