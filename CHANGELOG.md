@@ -38,6 +38,8 @@ All notable changes to PureJsImage are documented in this file.
 ### Fixed
 
 - `convert` with `maxBytes` no longer tries the same size forever when a picture is only a few pixels wide.
+- Cancelling with `signal` ends a conversion that waits for a blocked output stream.
+- When your sink fails, you get its first error, also if its `abort` fails too. `convert` calls `abort` once.
 - PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
 - Readers that need a missing API now name it in `details.missing` so the host can supply it.
 - Closing a PDF document or image view releases its input buffers.

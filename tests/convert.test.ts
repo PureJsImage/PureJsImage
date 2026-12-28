@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { Writable } from 'node:stream'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { run as replay } from '../src/blocks/node.ts'
@@ -27,7 +28,9 @@ import { discover } from '../src/inspect/discover.ts'
 import { inspect } from '../src/inspect/index.ts'
 import { type Session, withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
+import { nodeSink } from '../src/node-streams.ts'
 import type { ImageSink } from '../src/sink.ts'
+import { webSink } from '../src/streams.ts'
 import { tiff } from './support/programs/files.ts'
 import { readTiff } from './support/programs/read-values.ts'
 
@@ -720,6 +723,101 @@ describe('convert outputs', () => {
     }
   })
 
+  it('reports partial writes on a damaged photo and leaves source errors alone', async () => {
+    const recipe = { format: 'jpeg', width: 60 } as const
+    const maxManagedBytes = 16 << 20
+    let written = 0
+    const sink: ImageSink = {
+      async write(chunk) {
+        written += chunk.length
+      },
+      async close() {},
+      async abort() {},
+    }
+    const cut = files.jpeg.subarray(0, Math.floor(files.jpeg.length * 0.8))
+    const ordinary = await failure(convert(cut, recipe))
+    const limited = await failure(convert(cut, recipe, { sink, maxManagedBytes }))
+    expect(limited).toMatchObject({
+      code: 'TRUNCATED_INPUT',
+      message: ordinary?.message,
+      details: { bytesWritten: written },
+    })
+    expect(written).toBeGreaterThan(0)
+    const error = Object.freeze(new ImageError('INVALID_INPUT', 'read failed'))
+    const source = {
+      size: 100,
+      async read() {
+        throw error
+      },
+    }
+    await expect(convert(source, recipe, { sink, maxManagedBytes })).rejects.toBe(error)
+    expect(error.details).toBeUndefined()
+    const cause = new Error('read failed')
+    const failed = {
+      size: 100,
+      async read() {
+        throw cause
+      },
+    }
+    const wrapped = await failure(convert(failed, recipe, { sink, maxManagedBytes }))
+    expect(wrapped).toMatchObject({ code: 'INVALID_INPUT', details: { bytesWritten: 0 } })
+    expect(wrapped?.cause).toBe(cause)
+  })
+
+  it('cancels blocked web and Node writes with the conversion signal', async () => {
+    for (const format of ['jpeg', 'png'] as const) {
+      const input = format === 'jpeg' ? files.jpeg : files.clear
+      for (const limits of [{}, { maxManagedBytes: 16 << 20 }]) {
+        for (const web of [true, false]) {
+          const controller = new AbortController()
+          const reason = new Error('stop')
+          const stop = () => queueMicrotask(() => controller.abort(reason))
+          const sink = web
+            ? webSink(
+                new WritableStream({
+                  write() {
+                    stop()
+                    return new Promise<void>(() => {})
+                  },
+                }),
+              )
+            : nodeSink(new Writable({ write: stop }))
+          const work = (web ? convertPortable : convert)(
+            input,
+            { format, width: 60 },
+            { ...limits, sink, signal: controller.signal },
+          )
+          await expect(work).rejects.toBe(reason)
+        }
+      }
+    }
+  })
+
+  it('keeps a write error when abort throws or rejects and calls abort once', async () => {
+    const error = Object.freeze(new ImageError('INVALID_INPUT', 'disk full'))
+    for (const limits of [{}, { maxManagedBytes: 16 << 20 }]) {
+      for (const sync of [true, false]) {
+        let aborts = 0
+        const sink: ImageSink = {
+          async write() {
+            throw error
+          },
+          async close() {},
+          abort() {
+            aborts++
+            if (sync) throw new Error('cleanup failed')
+            return Promise.reject(new Error('cleanup failed'))
+          },
+        }
+        await expect(
+          convert(files.jpeg, { format: 'jpeg', width: 60 }, { ...limits, sink }),
+        ).rejects.toBe(error)
+        expect(aborts).toBe(1)
+        expect(error.details).toBeUndefined()
+      }
+    }
+  })
+
   it('explains the work without decoding', async () => {
     const recipe = { format: 'jpeg', width: 30 } as const
     const plan = await explainConvert(files.turned, recipe)
@@ -905,6 +1003,29 @@ describe('convert command', () => {
   afterAll(() => rm(folder, { recursive: true, force: true }))
   const { signal } = new AbortController()
   const run = (...args: string[]) => convertCommand(args, signal)
+
+  it('reports the input error before refusing a reader with a memory limit', async () => {
+    const empty = join(folder, 'empty.jpg')
+    const text = join(folder, 'text.txt')
+    const envi = join(folder, 'data.hdr')
+    await writeFile(empty, '')
+    await writeFile(text, 'plain words')
+    await writeFile(envi, 'ENVI\nsamples = 4\n')
+    for (const [input, code, reason] of [
+      [join(folder, 'missing.jpg'), 'INVALID_INPUT', 'There is no file'],
+      [folder, 'INVALID_INPUT', 'is a folder'],
+      [empty, 'UNSUPPORTED_FORMAT', 'The file is empty.'],
+      [text, 'UNSUPPORTED_FORMAT', 'No reader confirmed this input.'],
+      [envi, 'UNSUPPORTED_OPERATION', 'no managed memory bound'],
+    ] as const) {
+      const args = [input, join(folder, 'unused.jpg'), '--width', '40']
+      await expect(run(...args, '--max-managed-bytes', '90000000')).rejects.toMatchObject({
+        code,
+        message: expect.stringContaining(reason),
+        details: { bytesWritten: 0 },
+      })
+    }
+  })
 
   it('names flags for a photo selection and for a managed resize', async () => {
     const args = [join(folder, 'photo.jpg'), join(folder, 'bad.jpg')]

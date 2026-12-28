@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { commandList } from '../src/cli/help.ts'
 import { textCommand } from '../src/cli/pdf.ts'
 import { runCommand } from '../src/command/index.ts'
+import { readText as browserText, type TextInputs } from '../src/pdf-pages/index.ts'
 import { readText, type TextResult } from '../src/pdf-pages/node.ts'
 import { sheet, sheets } from './helpers/cite.ts'
 import { pageFile } from './helpers/pdf-page.ts'
@@ -19,6 +20,16 @@ const collect = async (pages: AsyncIterable<TextResult>) => {
   for await (const page of pages) out.push(page)
   return out
 }
+it('accepts files and named inputs as browser TextInputs', async () => {
+  const input = reports(1)
+  const files: TextInputs = [
+    new File([Uint8Array.from(input)], 'one.pdf'),
+    { name: 'two.pdf', input },
+  ]
+  const pages = await collect(browserText(files))
+  expect(pages.map((page) => page.file)).toEqual(['one.pdf', 'two.pdf'])
+})
+
 it('reads a range and a list in order, with errors between good files', async () => {
   const file = { name: 'paper.pdf', input: reports(5) }
   const out = await collect(readText([file, 'missing-file.pdf', file], { pages: '2-3,5' }))
