@@ -1,5 +1,6 @@
 import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { decoderFor, savedEncoder } from '../host-globals.ts'
 import { reduce } from '../locate/features.ts'
 import { label } from '../picture-label.ts'
 import {
@@ -40,7 +41,7 @@ function thumbnail(e: Entry) {
 // Store page views after the thumbnails. Ranking can skip all of them.
 export function save(batch: Entry[], views: Uint8Array[]) {
   const entries = batch.map(thumbnail)
-  const header = new TextEncoder().encode(
+  const header = savedEncoder().encode(
     JSON.stringify({
       entries: entries.map(({ gray, ...rest }, i) => {
         const original = batch[i]
@@ -232,7 +233,7 @@ export function load(
     bad()
   let offset = 12 + length
   const header = recordValue(
-    JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(12, offset))),
+    JSON.parse(decoderFor('utf-8', { fatal: true }).decode(bytes.subarray(12, offset))),
     'index',
   )
   const list = arrayValue(header.entries, 'entries')

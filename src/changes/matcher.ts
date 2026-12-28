@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
+import { checkHost } from '../host-globals.ts'
 import type { Gray } from '../locate/features.ts'
 import { comparePictures, type Judgement } from './judge.ts'
 import type { Picture } from './read.ts'
@@ -83,6 +84,7 @@ export class Matcher<T extends Item> {
 
   #fail(item: T, error: unknown) {
     throwIfAborted(this.#options.signal)
+    checkHost(error)
     if (item.failed) return
     item.failed = true
     const message = error instanceof Error ? error.message : 'Check its format.'
@@ -159,8 +161,9 @@ export class Matcher<T extends Item> {
     if (one.stored !== undefined && one.stored === two.stored) return true
     try {
       return settled.has((await this.#compare(one, two)).found.verdict)
-    } catch {
+    } catch (error) {
       throwIfAborted(this.#options.signal)
+      checkHost(error)
       return false
     }
   }

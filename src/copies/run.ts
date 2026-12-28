@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { isFile } from '../host-globals.ts'
+import { checkHost, isFile, savedEncoder } from '../host-globals.ts'
 import { checkKeys } from '../input-keys.ts'
 import { type CollectionSource, collectionInput, compareNames } from '../inspect/collection.ts'
 import { InspectionError } from '../inspect/error.ts'
@@ -102,7 +102,9 @@ async function prior(store: Store, notes: string[], rebuild: boolean) {
       if (!rebuild) return saved
       notes.push('The index is damaged. Rebuilt it from the selected files.')
       return { ...empty(), generation: saved.generation }
-    } catch {
+    } catch (error) {
+      // The index is fine when only a class of the host is missing.
+      checkHost(error)
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
@@ -198,7 +200,7 @@ async function scanInputs(
   function inputDigest() {
     if (inputs.some((i) => !i.stamp)) return ''
     const digest = new IncrementalSha256()
-    const encoder = new TextEncoder()
+    const encoder = savedEncoder()
     for (const { file, stamp } of inputs)
       digest.update(encoder.encode(JSON.stringify([file, stamp])))
     return digest.digest()
@@ -354,6 +356,7 @@ async function scanInputs(
       } catch (error) {
         if (options.signal?.aborted && visited) await keep(partial)
         throwIfAborted(options.signal)
+        checkHost(error)
         catalog.failed.push({
           file,
           stamp:

@@ -14,6 +14,7 @@ import { madeBy } from '../cite/page.ts'
 import type { Citation, ReopenedCitation } from '../cite/types.ts'
 import { lock } from '../copies/lock.ts'
 import { invalidInput } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { compareNames, type SkippedInput } from '../inspect/collection.ts'
 import { namedPath, pathResolver } from '../inspect/node-input.ts'
 import { FileSource } from '../node-source.ts'
@@ -372,6 +373,7 @@ async function reopened(
 ) {
   const failed = (error: unknown): Same => {
     throwIfAborted(options.signal)
+    checkHost(error)
     return { same: 'unclear', reason: reasonOf(error) }
   }
   try {

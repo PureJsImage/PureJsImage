@@ -23,6 +23,7 @@ import { figureCrop } from './helpers/copy-figure.ts'
 import { facade, window } from './helpers/facade.ts'
 import { bits } from './helpers/jbig2.ts'
 import { editedPair } from './helpers/locate.ts'
+import { npyFile } from './helpers/engine-job.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
@@ -1682,4 +1683,32 @@ it('takes bytes on a host without File, Blob and URL', async () => {
   for (const name of ['File', 'Blob', 'URL']) vi.stubGlobal(name, undefined)
   const actual = await answers(one, two).finally(() => vi.unstubAllGlobals())
   expect(actual).toEqual(expected)
+})
+
+it('stops at a class that the host lacks and keeps the index', async () => {
+  const [one, two] = [1, 2].map((value) =>
+    npyFile(
+      16,
+      new Uint8Array(256).map((_, i) => i * value),
+    ),
+  )
+  if (!one || !two) throw new Error('Missing arrays')
+  const inputs = [
+    { name: 'a.npy', input: one },
+    { name: 'b.npy', input: two },
+  ]
+  const { index } = await browserCopies(inputs)
+  const saved = index.slice()
+  await findChanges(inputs, inputs)
+  async function lost(missing: string, job: () => Promise<unknown>) {
+    vi.stubGlobal(missing, undefined)
+    await expect(job().finally(() => vi.unstubAllGlobals())).rejects.toMatchObject({
+      details: { missing },
+    })
+  }
+  await lost('TextDecoder', () => browserCopies(inputs))
+  await lost('TextDecoder', () => browserCopies([], { index }))
+  await lost('TextEncoder', () => browserCopies(inputs))
+  await lost('TextDecoder', () => findChanges(inputs, inputs))
+  expect(index).toEqual(saved)
 })

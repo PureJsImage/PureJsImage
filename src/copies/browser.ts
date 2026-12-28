@@ -1,5 +1,5 @@
 import { invalidInput } from '../errors.ts'
-import { isFile } from '../host-globals.ts'
+import { isFile, savedEncoder } from '../host-globals.ts'
 import { browserFormats } from '../inspect/browser-formats.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
@@ -93,7 +93,7 @@ export async function findCopiesWith(
       Array.isArray(files) || (typeof FileList !== 'undefined' && files instanceof FileList)
         ? async (wanted) => {
             const digest = new IncrementalSha256()
-            const encoder = new TextEncoder()
+            const encoder = savedEncoder()
             const sources = new Map<string, Input>()
             let count = 0
             for (const item of files) {
