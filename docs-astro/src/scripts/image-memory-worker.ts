@@ -1,4 +1,5 @@
 import type { ManagedMemory } from '../../../src/convert/index.ts'
+import { resizeAdvice } from '../utils/image-memory-calculator.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 export type Action = 'collect' | 'drain' | 'reference'
@@ -72,24 +73,6 @@ await convert(file, recipe, { ...options, sink })`
 }`
 }
 
-function help(reason: string, width: number, height: number) {
-  if (reason.startsWith('Animated PNG')) return 'This PNG is animated. Choose a still PNG.'
-  if (reason.startsWith('Interlaced PNG'))
-    return 'This PNG is interlaced. Save it without interlacing.'
-  if (reason.startsWith('16-bit PNG'))
-    return 'This PNG has 16 bits per channel. Save it with 8 bits per channel.'
-  if (reason.startsWith('PNG profile'))
-    return 'This PNG contains a color profile. Convert it to sRGB and save it without a profile.'
-  if (reason.includes('compression streams'))
-    return 'This browser lacks compression streams. Try a browser that supports them.'
-  if (reason.startsWith('Choose a smaller')) {
-    if (width === 1) return 'This image is only one pixel wide. Choose a wider image.'
-    if (height === 1) return 'This image has one row. Choose a taller image.'
-    return `Choose a smaller width, below ${width} px.`
-  }
-  return reason
-}
-
 async function resize({ file, action, maxManagedBytes, width, fixed }: Resize) {
   const header = await file
     .slice(0, 8)
@@ -141,7 +124,7 @@ async function resize({ file, action, maxManagedBytes, width, fixed }: Resize) {
       format,
       code: exampleCode(maxManagedBytes, text, false),
       drainCode: exampleCode(maxManagedBytes, text, true),
-      advice: collect.status === 'unknown' ? help(collect.reason, source.width, source.height) : '',
+      advice: collect.status === 'unknown' ? resizeAdvice(collect.reason, source.width) : '',
       source: `${source.width} × ${source.height} ${format} · ${file.size.toLocaleString('en-US')} bytes · Planned output ${plan.width} × ${plan.height} px`,
     })
   }

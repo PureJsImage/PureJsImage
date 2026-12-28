@@ -107,3 +107,23 @@ export function formatMiB(bytes: number) {
   if (bytes > 0 && bytes < mebibyte / 100) return '<0.01 MiB'
   return `${(bytes / mebibyte).toLocaleString('en-US', { maximumFractionDigits: 2 })} MiB`
 }
+
+export function resizeAdvice(reason: string, width: number) {
+  if (reason.startsWith('Animated PNG')) return 'This PNG is animated. Choose a still PNG.'
+  if (reason.startsWith('Interlaced PNG'))
+    return 'This PNG is interlaced. Save it without interlacing.'
+  if (reason.startsWith('16-bit PNG'))
+    return 'This PNG has 16 bits per channel. Save it with 8 bits per channel.'
+  if (reason.startsWith('PNG profile'))
+    return 'This PNG contains a color profile. Convert it to sRGB and save it without a profile.'
+  if (reason.startsWith('The PNG bound covers a resize without rotation'))
+    return 'Save the PNG upright without the orientation tag.'
+  if (reason.includes('compression streams'))
+    return 'This browser lacks compression streams. Try a browser that supports them.'
+  if (reason.startsWith('Choose a smaller')) {
+    if (width === 1)
+      return 'This image is only one pixel wide. Choose an image wider than the target.'
+    return `Choose a smaller width, below ${width} px.`
+  }
+  return reason
+}

@@ -169,6 +169,7 @@ function startResize() {
   let referenceBudget = 0
   let digest = ''
   let canDrain = false
+  let widthEdited = false
   let advice = ''
   let format = ''
   let drainCode = ''
@@ -357,22 +358,21 @@ function startResize() {
     run.focus()
   }
   form.onreset = () => {
+    widthEdited = false
     sample = undefined
     clear('Reset to Old Faithful and 8 MiB.')
     run.focus()
   }
   form.oninput = (event) => {
-    if (event.target === choice) {
-      file.value = ''
+    if (event.target === target) widthEdited = true
+    if (event.target === choice || event.target === file) {
+      if (event.target === choice) file.value = ''
+      else choice.selectedIndex = file.files?.length ? -1 : 0
       sample = undefined
-      target.value = choice.selectedIndex === 1 ? '160' : choice.selectedIndex === 2 ? '400' : '800'
+      if (!widthEdited)
+        target.value =
+          choice.selectedIndex === 1 ? '160' : choice.selectedIndex === 2 ? '400' : '800'
     }
-    if (event.target === file && file.files?.length) {
-      choice.selectedIndex = -1
-      sample = undefined
-      target.value = '800'
-    }
-    if (event.target === file && !file.files?.length) choice.selectedIndex = 0
     clear('Settings changed. Run the resize again.')
   }
   for (const preset of form.querySelectorAll<HTMLButtonElement>('[data-budget]')) {
