@@ -1,0 +1,31 @@
+src/browser-runtime.ts
+  s_8ccd3553d86d61::t_51178fb2a595ac 1-2
+src/codecs/png-inflate.ts
+  s_8ccd3553d86d61::t_4cedd921189fe1 1-2
+src/errors.ts
+  s_8ccd3553d86d61::t_407379f698f2d0 89-96
+src/executor.ts
+  s_8ccd3553d86d61::t_764943eb6e85f4 31,1110-1112
+src/host-globals.ts
+  s_8ccd3553d86d61::t_0e603f733a364c 1
+src/pdf-pages/fonts/index.ts
+  s_8ccd3553d86d61::t_ddaffd60ca4ea5 2
+src/pdf-pages/pdf-string.ts
+  s_8ccd3553d86d61::t_7253e7b1f95dc0 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e79c1b83be1c01fb7130d0360890bb117cfd8983",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
