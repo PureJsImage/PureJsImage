@@ -10,8 +10,19 @@ test('shows the four tasks and the measured scopes even with scripting disabled'
   await page.goto(path)
   await expect(page.getByRole('table')).toHaveCount(4)
   const cite = page.getByRole('table', { name: 'PDF citation' })
-  await expect(cite.getByRole('row').filter({ hasText: 'binding' })).toContainText(/0\.77\s*23\.30/)
-  await expect(cite).toContainText('Missing capability')
+  await expect(cite).toContainText('Peak RSS')
+  await expect(cite).toContainText('Passed')
+  await expect(page.locator('main')).not.toContainText('pilot')
+  for (const table of await page.getByRole('table').all()) {
+    for (const column of await table.getByRole('columnheader').all()) {
+      const index = await column.evaluate((cell) =>
+        cell instanceof HTMLTableCellElement ? cell.cellIndex : -1,
+      )
+      if (index < 2) continue
+      const cells = await table.locator(`tbody td:nth-child(${index + 1})`).allTextContents()
+      expect(cells.some((text) => !text.includes('Missing'))).toBe(true)
+    }
+  }
   await expect(page.locator('#citation')).toContainText('23.4 dBm')
   await page.close()
 })
@@ -23,13 +34,14 @@ test('selects a task, inspects a measurement, and switches recorded citation des
   await page.goto(path)
   await page.getByRole('combobox', { name: 'Task' }).selectOption('thumbnail')
   await expect(page.getByRole('table', { name: 'JPEG thumbnail' })).toBeVisible()
-  const sample = page.getByRole('button', { name: 'binding Guest 0.80' })
+  const sample = page.getByRole('button', { name: /Peak RSS [0-9]/ }).first()
   await sample.press('Enter')
   const detail = page.getByRole('dialog')
-  await expect(detail).toContainText('3 readings')
-  await expect(detail).toContainText('backing storage')
-  await expect(detail).toContainText('Host · 6.79')
-  await expect(detail).toContainText('--jobs thumbnail --modes binding --trials 3 --calls 3')
+  await expect(detail).toContainText(/reading/)
+  await expect(detail).toContainText('High water mark')
+  await expect(detail).toContainText('npm run bench:isolates -- --jobs')
+  await expect(detail).toContainText('--trials')
+  await expect(detail).toContainText('--out')
   await page.keyboard.press('Escape')
   await expect(sample).toBeFocused()
   await expect(page.locator('#agent')).toContainText('The host sends')
@@ -47,23 +59,27 @@ test('downloads per-pass values and matches only comparable local rows', async (
   request,
 }) => {
   await page.goto(path)
-  const json = await request.get(`${path}example.json`)
-  const csv = await request.get(`${path}example.csv`)
+  const json = await request.get(`${path}results.json`)
+  const csv = await request.get(`${path}results.csv`)
   const result = readResult(await json.json())
   expect((await csv.text()).trim().split(/\r?\n/)).toHaveLength(result.rows.length + 1)
-  const pilot = result.rows.find(
-    (row) => row.job === 'cite' && row.mode === 'binding' && row.pass === 'memory',
+  const recorded = result.rows.find(
+    (row) =>
+      row.job === 'cite' &&
+      row.pass === 'time' &&
+      row.status === 'ok' &&
+      row.memory?.processPeakRssBytes != null,
   )
-  if (!pilot) throw Error('Missing example')
+  if (!recorded) throw Error('Missing timing pass')
   const local = page.locator('#local-run')
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
   const rows = [
-    pilot,
-    { ...pilot, settings: { calls: 10 } },
-    { ...pilot, status: 'refused', reason: 'Over budget' },
-    { ...pilot, status: 'untested', reason: '<img src="bad">' },
-    { ...pilot, trial: -1 },
+    recorded,
+    { ...recorded, settings: { calls: 999 } },
+    { ...recorded, status: 'refused', reason: 'Over budget' },
+    { ...recorded, status: 'untested', reason: '<img src="bad">' },
+    { ...recorded, trial: -1 },
   ]
   await local.setInputFiles({
     name: 'local.json',
@@ -75,10 +91,12 @@ test('downloads per-pass values and matches only comparable local rows', async (
   await expect(body).toContainText('⊘ Refused')
   await expect(body).toContainText('? Untested')
   await expect(body.locator('img')).toHaveCount(0)
-  const readings = body.getByRole('button', { name: 'binding Guest 0.77' })
+  await expect(page.locator('#local-head')).not.toContainText('Managed')
+  await expect(page.locator('#local-note')).toContainText('Not measured')
+  const readings = body.getByRole('button', { name: /Peak RSS [0-9]/ })
   await expect(readings).toHaveCount(2)
   await readings.first().click()
-  await expect(page.locator('#matched')).toContainText('Matching pilot')
+  await expect(page.locator('#matched')).toContainText('Matching recorded')
   await page.getByRole('button', { name: 'Close' }).click()
   await readings.last().click()
   await expect(page.locator('#matched')).toContainText('No matching')
@@ -86,10 +104,12 @@ test('downloads per-pass values and matches only comparable local rows', async (
   await page.getByRole('button', { name: 'Reset' }).click()
   await expect(page.locator('#local-results')).toBeHidden()
   await expect(page.locator('#task')).toBeFocused()
-  expect(requests).toEqual([])
+  expect(requests.map((url) => new URL(url).pathname)).toEqual([`${path}results.json`])
 })
 
-test('rejects invalid or oversized local files without losing the example', async ({ page }) => {
+test('rejects invalid or oversized local files without losing the recorded run', async ({
+  page,
+}) => {
   await page.goto(path)
   const input = page.locator('#local-run')
   for (const [text, message] of [
@@ -106,4 +126,39 @@ test('rejects invalid or oversized local files without losing the example', asyn
     await expect(page.locator('#import-status')).toContainText(message)
     await expect(page.getByRole('table', { name: 'PDF citation' })).toBeVisible()
   }
+})
+
+test('shows both samples together and keeps limits and missing capabilities distinct', async ({
+  page,
+  request,
+}) => {
+  const source = readResult(await (await request.get(`${path}results.json`)).json()).rows.find(
+    (row) => row.status === 'ok',
+  )
+  if (!source?.memory || !source.settings) throw Error('Expected a checked row.')
+  const row = {
+    ...source,
+    memory: { ...source.memory, guestSampleBytes: 1048576, hostSampleBytes: 2097152 },
+  }
+  const rows = [
+    row,
+    {
+      ...row,
+      status: 'missing-capability',
+      settings: { ...source.settings, limitMB: 16 },
+      reason: 'No streams',
+    },
+  ]
+  await page.goto(path)
+  await page.locator('#local-run').setInputFiles({
+    name: 'samples.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ schema, rows })),
+  })
+  const table = page.locator('#local-results')
+  await expect(table).toContainText('16 MB')
+  await expect(table).toContainText('! Missing capability')
+  await expect(table.getByRole('row').last()).toContainText('· Missing')
+  await table.getByRole('button', { name: /Guest 1.00/ }).press('Enter')
+  await expect(page.locator('#pair')).toContainText('Guest · 1.00 / Host · 2.00')
 })

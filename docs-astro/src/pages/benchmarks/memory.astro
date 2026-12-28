@@ -3,8 +3,17 @@ import { readResult } from '../../../../benchmark/isolates/result.ts'
 import citation from '../../../../benchmark/isolates/site.json'
 import TableWrap from '../../components/TableWrap.astro'
 import crop from '../../data/runtime-citation.png'
+import run from '../../data/runtime-results.json'
 import SiteLayout from '../../layouts/SiteLayout.astro'
-import { groups, metrics, reading, statusText, tasks } from '../../scripts/runtime-memory.ts'
+import {
+  columns,
+  groups,
+  metrics,
+  reading,
+  runtime,
+  statusText,
+  tasks,
+} from '../../scripts/runtime-memory.ts'
 
 const recorded = readResult(citation)
 const designs = [
@@ -19,17 +28,22 @@ const designs = [
     'The host keeps the PDF and the library. The guest calls one function. The host finds the value and returns the answer and crop.',
   ],
 ] as const
-const headings = ['Runtime', 'Result', ...metrics.map(([, name]) => name)]
+const { configuration: config } = run
+const { rows } = readResult(run)
+const tables = tasks.map(([job, title, description]) => {
+  const selected = rows.filter((row) => row.job === job)
+  return { job, title, description, sets: groups(selected), ...columns(selected) }
+})
 ---
 <SiteLayout title="Image memory by runtime | PureJsImage"
-  description="Compare guest and host memory, peak RSS and times for a JPEG resize, PDF citation, PDF page and TIFF plane. Explore examples or open a local run."
+  description="Compare guest and host memory, peak RSS and times for a JPEG resize, PDF citation, PDF page and TIFF plane. Open a local run."
   canonical="https://purejsimage.com/benchmarks/memory/" current="performance/" analytics={false}>
   <main id="main">
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/performance/">Benchmarks</a> · Memory</p>
       <h1>How much memory does one job use?</h1>
-      <p class="page-lede">The guest runs the agent’s code. The host can do the image work for it. Read both samples alongside peak memory for the whole process.</p>
-      <p><strong>Recorded pilot example</strong> · Local Linux x64, 28 Dec 2026. These numbers illustrate the method. They do not describe a published release or a hosted quota.</p>
+      <p class="page-lede">The guest runs the agent’s code. The host can do the image work for it. Compare both samples when available. Peak RSS covers the whole runtime process.</p>
+      <p><strong>Recorded local run</strong> · {config.created.slice(0,10)} UTC · development commit <code>{config.commit}</code>. Other work on this machine can affect timings. These results do not describe a hosted quota.</p>
     </div></header>
 
     <div class="container matrix">
@@ -47,50 +61,55 @@ const headings = ['Runtime', 'Result', ...metrics.map(([, name]) => name)]
       <section hidden id="local-results">
         <h2 id="local-title"></h2>
         <p>Readings in MiB and ms. Only trials with matching inputs, settings, build, mode and check are compared.</p>
+        <p id="local-note"></p>
         <TableWrap><table aria-labelledby="local-title">
-          <thead><tr>{headings.map(name=><th scope="col">{name}</th>)}</tr></thead>
+          <thead><tr id="local-head"></tr></thead>
           <tbody id="local-body"></tbody>
         </table></TableWrap>
       </section>
-      {tasks.map(([job,title,description])=>(
+      {tables.map(({job,title,description,sets,shown,note})=>(
         <section data-task={job}>
           <h2 id={job}>{title}</h2>
           <p>{description}</p>
-          <TableWrap><table aria-labelledby={job}>
-            <caption>Recorded example · medians of 3 trials · memory in MiB · time in ms</caption>
-            <thead><tr>{headings.map(name=><th scope="col">{name}</th>)}</tr></thead>
+          {!sets.length && <p>? Untested in this run.</p>}
+          {sets.length > 0 && <TableWrap><table aria-labelledby={job}>
+            <caption>{config.trials===1?'One trial':`Medians from ${config.trials} trials`} · memory in MiB · time in ms</caption>
+            <thead><tr>{['Runtime','Result',...shown.map(([,name])=>name)].map(name=><th scope="col">{name}</th>)}</tr></thead>
             <tbody>
-              {groups(job).map((group, i) => {
+              {sets.map((group, i) => {
                 const first = group[0]
                 if (!first) return null
                 const errors = new Set(group.filter(row => row.status !== 'ok').map(row => statusText[row.status]))
                 return <tr>
-                  <th scope="row">{first.mode}</th>
+                  <th scope="row">{runtime(first)}</th>
                   <td>{errors.size ? [...errors].join(', ') : statusText.ok}</td>
-                  {metrics.map(([key, label], j) => {
+                  {shown.map(metric => {
+                    const [key,label] = metric
                     const { value } = reading(group, key)
-                    return <td><button data-group={i} data-metric={j} disabled
-                      class:list={{missing:value.includes('Missing')}} aria-label={`${first.mode} ${label} ${value}`}>{value}</button></td>
+                    return <td class:list={{sample:key==='guestSampleBytes'||key==='hostSampleBytes'}}><button data-group={i} data-metric={metrics.indexOf(metric)} disabled
+                      class:list={{missing:value.includes('Missing')}} aria-label={`${runtime(first)} ${label} ${value}`}>{value}</button></td>
                   })}
                 </tr>
               })}
             </tbody>
-          </table></TableWrap>
-          {groups(job).map(group=>group[0]?.reason && <p><strong>{group[0].mode}</strong> · {group[0].reason}</p>)}
+          </table></TableWrap>}
+          {note && <p>{note}</p>}
+          {sets.map(group=>Array.from(new Set(group.map(row=>row.reason))).map(reason=>reason && group[0] && <p><strong>{runtime(group[0])}</strong> · {reason}</p>))}
         </section>
       ))}
       <p id="hint" hidden>Select a reading for the range, method and command. A dot means the measurement is missing.</p>
       <p class="links">
-        <a href="/benchmarks/memory/example.json" download>Example JSON</a>
-        <a href="/benchmarks/memory/example.csv" download>Example CSV</a>
+        <a href="/benchmarks/memory/results.json" download>Run JSON</a>
+        <a href="/benchmarks/memory/results.csv" download>Run CSV</a>
+        <a href="/guides/image-memory/">Will this image job fit?</a>
         <a href="#method">How to read the numbers</a>
-        <a href="/tools/image-memory-calculator/#live">Try the live JPEG resize</a>
+        <a href="/tools/image-memory-calculator/#live">Try a live JPEG or PNG resize</a>
       </p>
       <section class="citation" id="citation">
         <div>
           <h2>Where does the code run?</h2>
           <p>What power did the report give at 5.8 GHz? Both designs found <strong>23.4 dBm</strong> on page 1.</p>
-          <img src={crop.src} width="279" height="45" alt="Crop of the report row showing 5.8 GHz and 23.4" />
+          <img loading="lazy" src={crop.src} width="279" height="45" alt="Crop of the report row showing 5.8 GHz and 23.4" />
           <p>A separate <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/isolates/site.json">recorded run</a> in local workerd, 28 Dec 2026, revision <code>{recorded.label}</code>. Your browser switches views and displays the saved crop.</p>
         </div>
         <div>
@@ -110,12 +129,12 @@ const headings = ['Runtime', 'Result', ...metrics.map(([, name]) => name)]
       </section>
       <section id="method">
         <h2>How to read the numbers</h2>
-        <p>The pilot used revision <code>da16c3b</code> on an AMD EPYC 9V74 with Node 24.24.0, Bun 1.5.0, Deno 2.9.10, isolated-vm 7.0.3 (32 MB) and workerd 1.20261208.1. Bare uses a Node VM with selected Web APIs. Direct runs one Worker. Agent and binding use two.</p>
+        <p>{config.cpu} · {config.platform} {config.arch} {config.kernel} · Node {config.node}. Each timing trial made {config.calls} {config.calls===1?'call':'calls'}. Bare uses a Node VM with selected Web APIs. Direct runs one Worker. Agent and binding use two.</p>
         <ul>
           <li><strong>Guest and host.</strong> In a separate run the inspector sampled V8 heap in use and backing storage before and after the job and at pauses after about 2 MB of typed array allocations. Samples can miss short peaks and native memory. The maxima can occur at different times. Do not add them.</li>
           <li><strong>Peak RSS.</strong> The Linux process high water mark includes startup and all calls. For Workers it covers workerd and excludes its controller. For VM tests it includes Node.</li>
-          <li><strong>Managed.</strong> A plan counts buffers for one library call. The pilot did not record those plans. One MiB is 1,048,576 bytes.</li>
-          <li><strong>Load, first and warm.</strong> Each trial starts a fresh runtime. Module load is separate when available. First includes guest startup for dynamic Workers. Warm includes the next two calls in each trial. Worker requests include the response.</li>
+          <li><strong>Managed.</strong> A plan counts buffers for one library call. One MiB is 1,048,576 bytes.</li>
+          <li><strong>Load, first and warm.</strong> Each trial starts a fresh runtime. Module load is separate when available. First includes guest startup for dynamic Workers. Warm includes later calls in each trial. Worker requests include the response.</li>
         </ul>
         <p>See the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">source and method</a> and the <a href="/guides/isolates/">isolate guide</a>. Check the same input, settings and output on your machine before comparing builds.</p>
       </section>
@@ -129,8 +148,8 @@ const headings = ['Runtime', 'Result', ...metrics.map(([, name]) => name)]
       <p id="pair"></p>
       <p id="matched"></p>
       <div id="reproduce">
-        <p>Run the same job in a <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">built development checkout</a>. The pilot used an earlier runner.</p>
-        <pre><code id="command"></code></pre>
+        <p>Repeat the recorded run in a <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">built development checkout</a>. Use commit <code>{config.commit}</code> and a fresh output path.</p>
+        <pre><code id="command">{config.command}</code></pre>
         <button id="copy" class="button secondary">Copy command</button> <span role="status" id="copy-status"></span>
       </div>
       <details><summary>Trial data and checks</summary><pre id="raw"></pre></details>
@@ -156,10 +175,10 @@ const headings = ['Runtime', 'Result', ...metrics.map(([, name]) => name)]
   button, summary, select, input { cursor: pointer; }
   small { color: var(--text-soft); }
   caption { padding: .65rem; text-align: left; max-width: calc(100vw - 3rem); }
-  table { min-width: 49rem; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+  table { width: 100%; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
   .matrix :global(tbody th) { text-transform: none; letter-spacing: normal; font-size: .9rem; background: transparent; }
   .matrix :global(td), .matrix :global(th) { vertical-align: middle; padding: .55rem .65rem; }
-  .matrix :global(td:nth-child(3)), .matrix :global(td:nth-child(4)) { background: var(--surface-soft); }
+  .matrix :global(td.sample) { background: var(--surface-soft); }
   .matrix :global(td button) { background: none; border: 0; font: inherit; color: var(--brand-strong); font-weight: 600; padding: .3rem 0; white-space: nowrap; }
   .matrix :global(td button.missing) { color: var(--text-soft); font-weight: 400; }
   .matrix :global(th:first-child), .matrix :global(td:nth-child(2)) { width: 6rem; min-width: 6rem; overflow-wrap: anywhere; }

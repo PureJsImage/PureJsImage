@@ -1,11 +1,14 @@
 import { csv } from '../../../../../benchmark/isolates/report.mts'
-import { example } from '../../../data/runtime-example.ts'
+import { readResult } from '../../../../../benchmark/isolates/result.ts'
+import data from '../../../data/runtime-results.json' with { type: 'json' }
+
+const run = readResult(data)
 
 export function getStaticPaths() {
-  return [{ params: { file: 'example.json' } }, { params: { file: 'example.csv' } }]
+  return [{ params: { file: 'results.json' } }, { params: { file: 'results.csv' } }]
 }
 
 export function GET({ params }: { params: { file: string } }) {
-  if (params.file === 'example.json') return Response.json(example)
-  return new Response(csv(example), { headers: { 'Content-Type': 'text/csv' } })
+  if (params.file === 'results.json') return Response.json(run)
+  return new Response(csv(run), { headers: { 'Content-Type': 'text/csv' } })
 }

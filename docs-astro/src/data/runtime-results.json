@@ -1,0 +1,1487 @@
+{
+  "schema": "purejsimage.runtime-matrix/1",
+  "label": "ec66bc386",
+  "configuration": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.0.0-56-generic",
+    "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "node": "v26.15.1",
+    "created": "2026-12-28T06:55:37.547Z",
+    "jobs": "cite,thumbnail,page,plane",
+    "modes": "node,bun",
+    "trials": 3,
+    "calls": 3,
+    "planned": 24,
+    "instrument": true,
+    "method": "Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage.",
+    "commit": "ec66bc386",
+    "command": "npm run bench:isolates -- --jobs cite,thumbnail,page,plane --modes node,bun --trials 3 --calls 3 --label ec66bc386 --out \"$TMPDIR/site3.json\""
+  },
+  "rows": [
+    {
+      "job": "cite",
+      "mode": "node",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 210.04833099999996,
+        "firstMs": 167.44714499999998,
+        "warmMs": [38.36254299999996, 44.059082000000046]
+      },
+      "memory": {
+        "processPeakRssBytes": 183345152,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5547758,
+        "sha256": "6a8bb57a2aa943705e45f21e79d6eb55d0d3e98d95bd0cbaefa4f89cf3270758",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.06973800000000097,
+        "idleRssBytes": 81612800,
+        "cpuMs": 425.29699999999997,
+        "outputBytes": 2449,
+        "afterRssBytes": 183320576,
+        "callsPerSecond": 12.006302348228633
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "bun",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 502.470191,
+        "firstMs": 158.73549500000001,
+        "warmMs": [74.84951699999999, 71.43965600000001]
+      },
+      "memory": {
+        "processPeakRssBytes": 226226176,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5547758,
+        "sha256": "6a8bb57a2aa943705e45f21e79d6eb55d0d3e98d95bd0cbaefa4f89cf3270758",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.04710200000000242,
+        "idleRssBytes": 35549184,
+        "outputBytes": 2405,
+        "afterRssBytes": 168660992,
+        "callsPerSecond": 9.835270110022707
+      }
+    },
+    {
+      "job": "thumbnail",
+      "mode": "node",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "geyser",
+        "sha256": "a0350082cc3561ecae3c776ed32eb82becc5e27907a7a9d99d0916d959d1c6fc",
+        "bytes": 1534636
+      },
+      "timing": {
+        "loadMs": 11.951321,
+        "firstMs": 349.533195,
+        "warmMs": [313.69605899999993, 313.03751999999986]
+      },
+      "memory": {
+        "processPeakRssBytes": 91287552,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 245058,
+        "sha256": "c7139408cb0cbd03246283d3fb34135407ec9d6170ee9b618e5557e174ca795a",
+        "path": "dist/browser.js, dist/codec-entries/jpeg.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+jpeg",
+        "digest": "ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 1.0341000000000022,
+        "idleRssBytes": 64663552,
+        "cpuMs": 1197.147,
+        "outputBytes": 83318,
+        "afterRssBytes": 88965120,
+        "callsPerSecond": 3.072930555352487
+      }
+    },
+    {
+      "job": "thumbnail",
+      "mode": "bun",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "geyser",
+        "sha256": "a0350082cc3561ecae3c776ed32eb82becc5e27907a7a9d99d0916d959d1c6fc",
+        "bytes": 1534636
+      },
+      "timing": {
+        "loadMs": 30.259845,
+        "firstMs": 268.18802100000005,
+        "warmMs": [229.707197, 216.62741199999994]
+      },
+      "memory": {
+        "processPeakRssBytes": 89653248,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 245058,
+        "sha256": "c7139408cb0cbd03246283d3fb34135407ec9d6170ee9b618e5557e174ca795a",
+        "path": "dist/browser.js, dist/codec-entries/jpeg.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+jpeg",
+        "digest": "ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 1.0102849999999997,
+        "idleRssBytes": 39604224,
+        "outputBytes": 83318,
+        "afterRssBytes": 84996096,
+        "callsPerSecond": 4.198607397501182
+      }
+    },
+    {
+      "job": "page",
+      "mode": "node",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/pdf-pages",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 57.02247,
+        "firstMs": 90.966321,
+        "warmMs": [28.581716, 23.865805999999992]
+      },
+      "memory": {
+        "processPeakRssBytes": 116117504,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 1065819,
+        "sha256": "1e0a005a6512f930829ceac206e84d01f689e747c0aff5e63c47f6fe57211e4f",
+        "path": "dist/codec-entries/png.js, dist/pdf-pages/index.js, dist/tools.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "49d3a3ddc8939751136e06056f7c014f4902b56634f5340ffb38a9bffa645bb0"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.06430600000000197,
+        "idleRssBytes": 61485056,
+        "cpuMs": 240.352,
+        "outputBytes": 8104,
+        "afterRssBytes": 116117504,
+        "callsPerSecond": 20.918482743677682
+      }
+    },
+    {
+      "job": "page",
+      "mode": "bun",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/pdf-pages",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 124.859623,
+        "firstMs": 94.90671600000002,
+        "warmMs": [24.32582400000001, 19.140121999999963]
+      },
+      "memory": {
+        "processPeakRssBytes": 114102272,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 1065819,
+        "sha256": "1e0a005a6512f930829ceac206e84d01f689e747c0aff5e63c47f6fe57211e4f",
+        "path": "dist/codec-entries/png.js, dist/pdf-pages/index.js, dist/tools.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "49d3a3ddc8939751136e06056f7c014f4902b56634f5340ffb38a9bffa645bb0"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.04827600000000132,
+        "idleRssBytes": 35979264,
+        "outputBytes": 7790,
+        "afterRssBytes": 114073600,
+        "callsPerSecond": 21.680583119807295
+      }
+    },
+    {
+      "job": "plane",
+      "mode": "node",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "deflate-stack",
+        "sha256": "bda9413254c3a904109a0d423c0a5927b6d126d1aa3e217bc9f8d29021ed707f",
+        "bytes": 348510
+      },
+      "timing": {
+        "loadMs": 17.433403,
+        "firstMs": 82.588434,
+        "warmMs": [59.609555, 58.57049900000001]
+      },
+      "memory": {
+        "processPeakRssBytes": 129576960,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 396672,
+        "sha256": "afc898c4be5e0eae9d02400e2ab5d792d37a7a92e5751548598cd5fc074e8db3",
+        "path": "dist/browser.js, dist/codec-entries/tiff.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "numbers",
+        "digest": "96761aa237976c79a7b0ecf4d66946ff503cc04d9feb598f85ec6eac46e4443f"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.29078900000000374,
+        "idleRssBytes": 62402560,
+        "cpuMs": 306.416,
+        "outputBytes": 0,
+        "afterRssBytes": 129572864,
+        "callsPerSecond": 14.942584017467919
+      }
+    },
+    {
+      "job": "plane",
+      "mode": "bun",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "deflate-stack",
+        "sha256": "bda9413254c3a904109a0d423c0a5927b6d126d1aa3e217bc9f8d29021ed707f",
+        "bytes": 348510
+      },
+      "timing": {
+        "loadMs": 43.710689,
+        "firstMs": 75.97384100000001,
+        "warmMs": [49.57845899999998, 42.21230399999999]
+      },
+      "memory": {
+        "processPeakRssBytes": 154386432,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 396672,
+        "sha256": "afc898c4be5e0eae9d02400e2ab5d792d37a7a92e5751548598cd5fc074e8db3",
+        "path": "dist/browser.js, dist/codec-entries/tiff.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "numbers",
+        "digest": "96761aa237976c79a7b0ecf4d66946ff503cc04d9feb598f85ec6eac46e4443f"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.3504300000000029,
+        "idleRssBytes": 37212160,
+        "outputBytes": 0,
+        "afterRssBytes": 154386432,
+        "callsPerSecond": 17.88219879802536
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "bun",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 262.947232,
+        "firstMs": 151.5337,
+        "warmMs": [93.04337700000002, 66.35119799999995]
+      },
+      "memory": {
+        "processPeakRssBytes": 177446912,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5547758,
+        "sha256": "6a8bb57a2aa943705e45f21e79d6eb55d0d3e98d95bd0cbaefa4f89cf3270758",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.11512600000000006,
+        "idleRssBytes": 36761600,
+        "outputBytes": 2405,
+        "afterRssBytes": 177438720,
+        "callsPerSecond": 9.648527461839873
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "node",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 42.62589199999999,
+        "firstMs": 158.75768399999998,
+        "warmMs": [39.55106799999999, 40.164153]
+      },
+      "memory": {
+        "processPeakRssBytes": 126504960,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5547758,
+        "sha256": "6a8bb57a2aa943705e45f21e79d6eb55d0d3e98d95bd0cbaefa4f89cf3270758",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.05872400000000155,
+        "idleRssBytes": 61558784,
+        "cpuMs": 395.611,
+        "outputBytes": 2449,
+        "afterRssBytes": 126480384,
+        "callsPerSecond": 12.580045519217373
+      }
+    },
+    {
+      "job": "thumbnail",
+      "mode": "bun",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "geyser",
+        "sha256": "a0350082cc3561ecae3c776ed32eb82becc5e27907a7a9d99d0916d959d1c6fc",
+        "bytes": 1534636
+      },
+      "timing": {
+        "loadMs": 13.628116000000002,
+        "firstMs": 313.34213500000004,
+        "warmMs": [244.60549099999997, 226.695563]
+      },
+      "memory": {
+        "processPeakRssBytes": 83886080,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 245058,
+        "sha256": "c7139408cb0cbd03246283d3fb34135407ec9d6170ee9b618e5557e174ca795a",
+        "path": "dist/browser.js, dist/codec-entries/jpeg.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+jpeg",
+        "digest": "ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 1.0654939999999975,
+        "idleRssBytes": 39530496,
+        "outputBytes": 83318,
+        "afterRssBytes": 78749696,
+        "callsPerSecond": 3.823393922304218
+      }
+    },
+    {
+      "job": "thumbnail",
+      "mode": "node",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "geyser",
+        "sha256": "a0350082cc3561ecae3c776ed32eb82becc5e27907a7a9d99d0916d959d1c6fc",
+        "bytes": 1534636
+      },
+      "timing": {
+        "loadMs": 4.153211999999996,
+        "firstMs": 387.494019,
+        "warmMs": [358.51702800000004, 351.076649]
+      },
+      "memory": {
+        "processPeakRssBytes": 89939968,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 245058,
+        "sha256": "c7139408cb0cbd03246283d3fb34135407ec9d6170ee9b618e5557e174ca795a",
+        "path": "dist/browser.js, dist/codec-entries/jpeg.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+jpeg",
+        "digest": "ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 1.1175459999999973,
+        "idleRssBytes": 64811008,
+        "cpuMs": 1343.9479999999999,
+        "outputBytes": 83318,
+        "afterRssBytes": 87900160,
+        "callsPerSecond": 2.7345124833119994
+      }
+    },
+    {
+      "job": "page",
+      "mode": "bun",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/pdf-pages",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 62.23066600000001,
+        "firstMs": 49.489176,
+        "warmMs": [24.73219900000001, 20.41513599999999]
+      },
+      "memory": {
+        "processPeakRssBytes": 108548096,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 1065819,
+        "sha256": "1e0a005a6512f930829ceac206e84d01f689e747c0aff5e63c47f6fe57211e4f",
+        "path": "dist/codec-entries/png.js, dist/pdf-pages/index.js, dist/tools.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "49d3a3ddc8939751136e06056f7c014f4902b56634f5340ffb38a9bffa645bb0"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.1310280000000006,
+        "idleRssBytes": 36519936,
+        "outputBytes": 7790,
+        "afterRssBytes": 107843584,
+        "callsPerSecond": 31.700238822202564
+      }
+    },
+    {
+      "job": "page",
+      "mode": "node",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/pdf-pages",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 24.725556000000005,
+        "firstMs": 95.062175,
+        "warmMs": [31.715859999999992, 24.889839999999992]
+      },
+      "memory": {
+        "processPeakRssBytes": 113733632,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 1065819,
+        "sha256": "1e0a005a6512f930829ceac206e84d01f689e747c0aff5e63c47f6fe57211e4f",
+        "path": "dist/codec-entries/png.js, dist/pdf-pages/index.js, dist/tools.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "49d3a3ddc8939751136e06056f7c014f4902b56634f5340ffb38a9bffa645bb0"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.063284000000003,
+        "idleRssBytes": 61861888,
+        "cpuMs": 273.28,
+        "outputBytes": 8104,
+        "afterRssBytes": 113733632,
+        "callsPerSecond": 19.78006219181221
+      }
+    },
+    {
+      "job": "plane",
+      "mode": "bun",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "deflate-stack",
+        "sha256": "bda9413254c3a904109a0d423c0a5927b6d126d1aa3e217bc9f8d29021ed707f",
+        "bytes": 348510
+      },
+      "timing": {
+        "loadMs": 19.742898,
+        "firstMs": 58.073412000000005,
+        "warmMs": [52.243733000000006, 40.153782999999976]
+      },
+      "memory": {
+        "processPeakRssBytes": 173998080,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 396672,
+        "sha256": "afc898c4be5e0eae9d02400e2ab5d792d37a7a92e5751548598cd5fc074e8db3",
+        "path": "dist/browser.js, dist/codec-entries/tiff.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "numbers",
+        "digest": "96761aa237976c79a7b0ecf4d66946ff503cc04d9feb598f85ec6eac46e4443f"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.36742399999999975,
+        "idleRssBytes": 37228544,
+        "outputBytes": 0,
+        "afterRssBytes": 173998080,
+        "callsPerSecond": 19.93740611475461
+      }
+    },
+    {
+      "job": "plane",
+      "mode": "node",
+      "trial": 2,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "deflate-stack",
+        "sha256": "bda9413254c3a904109a0d423c0a5927b6d126d1aa3e217bc9f8d29021ed707f",
+        "bytes": 348510
+      },
+      "timing": {
+        "loadMs": 3.8346209999999985,
+        "firstMs": 77.578093,
+        "warmMs": [51.19310300000001, 56.500392000000005]
+      },
+      "memory": {
+        "processPeakRssBytes": 128282624,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 396672,
+        "sha256": "afc898c4be5e0eae9d02400e2ab5d792d37a7a92e5751548598cd5fc074e8db3",
+        "path": "dist/browser.js, dist/codec-entries/tiff.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "numbers",
+        "digest": "96761aa237976c79a7b0ecf4d66946ff503cc04d9feb598f85ec6eac46e4443f"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.29726800000000253,
+        "idleRssBytes": 62554112,
+        "cpuMs": 272.438,
+        "outputBytes": 0,
+        "afterRssBytes": 128274432,
+        "callsPerSecond": 16.192445006732495
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "node",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 36.070252999999994,
+        "firstMs": 142.92108199999998,
+        "warmMs": [34.21051800000001, 30.52417700000001]
+      },
+      "memory": {
+        "processPeakRssBytes": 127954944,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5547758,
+        "sha256": "6a8bb57a2aa943705e45f21e79d6eb55d0d3e98d95bd0cbaefa4f89cf3270758",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.061458999999999264,
+        "idleRssBytes": 62087168,
+        "cpuMs": 346.629,
+        "outputBytes": 2449,
+        "afterRssBytes": 127954944,
+        "callsPerSecond": 14.446985503321683
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "bun",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 274.09812200000005,
+        "firstMs": 111.50458000000003,
+        "warmMs": [68.789895, 66.79423400000002]
+      },
+      "memory": {
+        "processPeakRssBytes": 178692096,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5547758,
+        "sha256": "6a8bb57a2aa943705e45f21e79d6eb55d0d3e98d95bd0cbaefa4f89cf3270758",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.0470259999999989,
+        "idleRssBytes": 36237312,
+        "outputBytes": 2405,
+        "afterRssBytes": 178683904,
+        "callsPerSecond": 12.1413884598021
+      }
+    },
+    {
+      "job": "thumbnail",
+      "mode": "node",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "geyser",
+        "sha256": "a0350082cc3561ecae3c776ed32eb82becc5e27907a7a9d99d0916d959d1c6fc",
+        "bytes": 1534636
+      },
+      "timing": {
+        "loadMs": 3.815657999999999,
+        "firstMs": 356.44872,
+        "warmMs": [321.873418, 315.23002500000007]
+      },
+      "memory": {
+        "processPeakRssBytes": 90112000,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 245058,
+        "sha256": "c7139408cb0cbd03246283d3fb34135407ec9d6170ee9b618e5557e174ca795a",
+        "path": "dist/browser.js, dist/codec-entries/jpeg.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+jpeg",
+        "digest": "ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 1.0762709999999984,
+        "idleRssBytes": 65064960,
+        "cpuMs": 1252.295,
+        "outputBytes": 83318,
+        "afterRssBytes": 87052288,
+        "callsPerSecond": 3.0194690442237
+      }
+    },
+    {
+      "job": "thumbnail",
+      "mode": "bun",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "geyser",
+        "sha256": "a0350082cc3561ecae3c776ed32eb82becc5e27907a7a9d99d0916d959d1c6fc",
+        "bytes": 1534636
+      },
+      "timing": {
+        "loadMs": 13.498387999999995,
+        "firstMs": 281.687347,
+        "warmMs": [239.01436499999994, 221.79107199999999]
+      },
+      "memory": {
+        "processPeakRssBytes": 86204416,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 245058,
+        "sha256": "c7139408cb0cbd03246283d3fb34135407ec9d6170ee9b618e5557e174ca795a",
+        "path": "dist/browser.js, dist/codec-entries/jpeg.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+jpeg",
+        "digest": "ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 1.1048560000000016,
+        "idleRssBytes": 39682048,
+        "outputBytes": 83318,
+        "afterRssBytes": 81305600,
+        "callsPerSecond": 4.040443307527148
+      }
+    },
+    {
+      "job": "page",
+      "mode": "node",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/pdf-pages",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 23.934041999999998,
+        "firstMs": 94.072525,
+        "warmMs": [29.358159, 30.234391000000016]
+      },
+      "memory": {
+        "processPeakRssBytes": 113725440,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 1065819,
+        "sha256": "1e0a005a6512f930829ceac206e84d01f689e747c0aff5e63c47f6fe57211e4f",
+        "path": "dist/codec-entries/png.js, dist/pdf-pages/index.js, dist/tools.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "49d3a3ddc8939751136e06056f7c014f4902b56634f5340ffb38a9bffa645bb0"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.05938799999999844,
+        "idleRssBytes": 61861888,
+        "cpuMs": 273.165,
+        "outputBytes": 8104,
+        "afterRssBytes": 113725440,
+        "callsPerSecond": 19.52297879007315
+      }
+    },
+    {
+      "job": "page",
+      "mode": "bun",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/pdf-pages",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": 66.90670700000001,
+        "firstMs": 57.141476,
+        "warmMs": [40.668267000000014, 25.653323999999998]
+      },
+      "memory": {
+        "processPeakRssBytes": 107560960,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 1065819,
+        "sha256": "1e0a005a6512f930829ceac206e84d01f689e747c0aff5e63c47f6fe57211e4f",
+        "path": "dist/codec-entries/png.js, dist/pdf-pages/index.js, dist/tools.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "49d3a3ddc8939751136e06056f7c014f4902b56634f5340ffb38a9bffa645bb0"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.04768500000000131,
+        "idleRssBytes": 36274176,
+        "outputBytes": 7790,
+        "afterRssBytes": 107560960,
+        "callsPerSecond": 24.298764585201823
+      }
+    },
+    {
+      "job": "plane",
+      "mode": "node",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "deflate-stack",
+        "sha256": "bda9413254c3a904109a0d423c0a5927b6d126d1aa3e217bc9f8d29021ed707f",
+        "bytes": 348510
+      },
+      "timing": {
+        "loadMs": 5.246290000000002,
+        "firstMs": 108.71475800000002,
+        "warmMs": [125.63544699999997, 141.27112899999997]
+      },
+      "memory": {
+        "processPeakRssBytes": 127877120,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 396672,
+        "sha256": "afc898c4be5e0eae9d02400e2ab5d792d37a7a92e5751548598cd5fc074e8db3",
+        "path": "dist/browser.js, dist/codec-entries/tiff.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "numbers",
+        "digest": "96761aa237976c79a7b0ecf4d66946ff503cc04d9feb598f85ec6eac46e4443f"
+      },
+      "versions": { "v8": "14.6.202.34-node.59", "node": "v26.15.1" },
+      "measurements": {
+        "inputMs": 0.4337459999999993,
+        "idleRssBytes": 62824448,
+        "cpuMs": 447.22700000000003,
+        "outputBytes": 0,
+        "afterRssBytes": 127873024,
+        "callsPerSecond": 7.986766800631191
+      }
+    },
+    {
+      "job": "plane",
+      "mode": "bun",
+      "trial": 3,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/browser",
+      "destination": "collect",
+      "input": {
+        "id": "deflate-stack",
+        "sha256": "bda9413254c3a904109a0d423c0a5927b6d126d1aa3e217bc9f8d29021ed707f",
+        "bytes": 348510
+      },
+      "timing": {
+        "loadMs": 24.621738999999998,
+        "firstMs": 76.244031,
+        "warmMs": [62.696662, 48.502940000000024]
+      },
+      "memory": {
+        "processPeakRssBytes": 169660416,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "47233222a3c60371bbe4aec4a445233ae1034bd76f0bd29a3a633195b718ad61",
+        "calls": 3,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 396672,
+        "sha256": "afc898c4be5e0eae9d02400e2ab5d792d37a7a92e5751548598cd5fc074e8db3",
+        "path": "dist/browser.js, dist/codec-entries/tiff.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "numbers",
+        "digest": "96761aa237976c79a7b0ecf4d66946ff503cc04d9feb598f85ec6eac46e4443f"
+      },
+      "versions": { "bun": "1.4.0" },
+      "measurements": {
+        "inputMs": 0.42262099999999947,
+        "idleRssBytes": 37478400,
+        "outputBytes": 0,
+        "afterRssBytes": 169660416,
+        "callsPerSecond": 16.00481143043146
+      }
+    }
+  ]
+}
