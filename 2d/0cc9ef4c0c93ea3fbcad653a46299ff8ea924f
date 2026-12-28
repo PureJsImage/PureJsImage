@@ -1,0 +1,27 @@
+benchmark/generated/package-metrics.json
+  s_0670a1203ba462::t_4fba7c06c06404 190,1518-1519,1748-1749,1764,1768,1775,1784,1788-1789,1795,1804,1807,1810,1819,1823-1824,1830,1843,1850,1859,1862,1865,1878-1879,1885,2119,2122,2125,2479,2482,2485,2929,2932,2935,4099,4102,4105
+docs-astro/src/data/package-metrics.json
+  s_0670a1203ba462::t_bfcedfbcee8d55 190,1518-1519,1748-1749,1764,1768,1775,1784,1788-1789,1795,1804,1807,1810,1819,1823-1824,1830,1843,1850,1859,1862,1865,1878-1879,1885,2119,2122,2125,2479,2482,2485,2929,2932,2935,4099,4102,4105
+README.md
+  s_0670a1203ba462::t_cf83620fc77a8e 376
+docs-astro/src/data/documentation-data.json
+  s_0670a1203ba462::t_dd92161eee5e17 226-228,241-242,251
+docs/performance-and-size.md
+  s_0670a1203ba462::t_56c8bbda2927dc 74,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2d0cc9ef4c0c93ea3fbcad653a46299ff8ea924f",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
