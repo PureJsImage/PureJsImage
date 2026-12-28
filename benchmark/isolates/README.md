@@ -1,4 +1,122 @@
-# Run the Dynamic Worker benchmark
+# Compare image jobs on local runtimes
+
+## Quick Answer
+
+Use Node.js 26 and a built checkout. Run these commands from the root. The last command checks
+the same PDF citation with the library in an agent and behind a host binding. It needs no account.
+
+```sh
+npm ci
+npm ci --prefix examples/cloudflare-dynamic-worker
+npm run build
+npm run bench:isolates -- --jobs cite --modes agent,binding
+```
+
+Build again after editing the library. Keep the build unchanged through the run. Each command
+prints the result path. By default it writes to the system temporary directory. Set `TMPDIR`
+to keep the files together. Use a new file name for each run and export.
+
+## Choose the work
+
+```sh
+npm run bench:isolates -- --smoke
+npm run bench:isolates -- --jobs thumbnail --modes node --calls 1 --no-instrument
+npm run bench:isolates -- --jobs page --modes all --trials 3 --calls 3
+npm run bench:isolates -- --full --out "$TMPDIR/local.json"
+npm run bench:isolates -- --report "$TMPDIR/local.json" --csv "$TMPDIR/local.csv" --site "$TMPDIR/site.json"
+npm run bench:isolates -- --stress
+```
+
+The default is one Node thumbnail trial with two calls. Smoke runs a one-byte control once.
+Full runs `empty,thumbnail,page,cite,plane` in all modes. Use comma lists to narrow either axis.
+The first call counts toward `--calls`. Each trial starts a fresh process. The three workerd
+modes also get a fresh process for one inspector call unless you set `--no-instrument`.
+The short run helps check changes. Use the seven rounds below for the full Dynamic Worker study.
+
+| Mode | What runs |
+| --- | --- |
+| node | Browser ESM bundle in Node |
+| node-public | Same job with public package imports resolved by Node |
+| deno, bun | Browser bundle in the installed Deno 2 or Bun 1 |
+| direct | A local Worker that imports the job |
+| agent | A Dynamic Worker that imports the job |
+| binding | A Dynamic Worker that calls the job on its host |
+| bare, isolated-vm, chromium-page, chromium-worker, firefox, webkit, cgroup | Separate host adapters when present |
+
+The example install supplies Miniflare and workerd. Use Linux with procps and getconf for
+process counters. Allow local loopback for workerd. Missing optional tools give an untested row.
+Deno uses cached modules and the installed dependencies. Set `DENO_BIN` if it is outside PATH.
+Deno restricts access to Linux process memory even with read permission. The runner leaves it
+blank. Use `node` from the desired installation to run `benchmark/isolates/matrix.mts` directly
+for other Node versions.
+
+## Compare builds
+
+```sh
+npm run bench:isolates -- --package "$TMPDIR/release.tgz" --label release --modes node,node-public
+npm run bench:isolates -- --baseline "$TMPDIR/release.tgz" --checkout . --label candidate --jobs cite --modes agent,binding --trials 7
+```
+
+Use trusted local packages and checkouts. The controller extracts a tarball with tar and never
+installs it. It records the archive SHA-256 or a fingerprint of the checkout package and built
+modules. It rejects sources newer than the build. The cache key includes the built files, job
+source, bundler version and preparation code. Each cell verifies the fixture and bundle hashes.
+Browser jobs must resolve inside the chosen dist directory and have no external imports.
+For node-public the bundle size covers only the job script. The package loads separately.
+The order of modes and of the two builds reverses on even trials.
+
+## Read a result
+
+The JSON follows [the version 1 reader](result.ts). Each completed pass replaces the file
+atomically. Compare the row count with `configuration.planned` after an interruption.
+`--report` reads a saved file without starting jobs. CSV keeps one row per pass.
+`--site` writes the validated matrix as JSON for the website. Select the jobs and modes you
+need before recording a small file. [This example](example.json) shows the shape with pilot data.
+[The citation sample](site.json) holds one local run of the two designs. It shows how to read
+a result. Repeat the measurement before drawing conclusions. Keep raw runs outside the checkout.
+
+The controller starts `hosts/MODE.mts` or the shared `hosts/run.mts` with four arguments,
+`MODE JOB CALLS PASS`. The folder in `PJI_ASSETS` contains `JOB.mjs` and `JOB.bin`.
+Set `PJI_ISOLATED_VM` to the separately installed package. The controller sets `PJI_LIMIT_MB`
+to 16, 32, 64 and 128 for isolated-vm and 128, 256, 512 and 1024 for cgroup.
+These limits cover different resources.
+
+Return one JSON object on the last line of standard output. Include `timing`, `memory`,
+`versions` and a `checks` array with one SHA-256 digest per call. Hash the JSON of the answer,
+then the JPEG bytes or the text `WIDTHxHEIGHT:` followed by the decoded PNG pixels in RGBA order.
+[The answer checks](check.mts) pin the full answer, including the version in a citation.
+Review changes before updating a digest. On failure return an `error` object with
+`code`, `message` and optionally `missing`.
+
+Exit 1 means an unexpected outcome, wrong output or incomplete report. Exit 2 means a setup
+or argument error. A signal gives `killed` with the signal name. It cannot establish the cause.
+Missing capabilities fail unless explicitly expected for that host and job. The runner continues
+with independent cells. The table shows medians with ranges, grouped by status. A dash means
+unavailable. Inspect each row for the reason. Bytes are integers. One MiB is 1,048,576 bytes.
+
+- Node, Deno and Bun time the module import and the job separately. Input reading and answer
+  checks are outside those times. Worker times cover the request through the last response
+  byte, including upload, agent creation on first use, base64 and response transfer.
+  Workerd is already running. The control measures request overhead with almost no payload.
+  Calls per second use the sum of the measured durations. CPU ms cover all calls in a pass
+  where available. Workerd uses Linux process ticks across its threads.
+- Process peak RSS is Linux VmHWM through the last checked call. It includes startup. For
+  server runtimes it includes the checker. For Workers it covers workerd alone. Idle and
+  after-call RSS are snapshots. Host and guest samples use separate inspector sessions.
+  Each reports V8 heap plus backing storage before, during and after one call. Their peaks
+  can occur at different times. Never add them or interpret them as a memory limit.
+  See the sampling gaps below. No managed allocation estimate is inferred from RSS.
+- Each call checks the JPEG digest, decoded PNG dimensions and RGBA with pngjs, the TIFF sum
+  or the control answer. Citation checks also require the value, row and heading. The PNG
+  encoders can write different compressed bytes. Picture sizes refer to the last checked call.
+- Stress uses one Node process and one JPEG library. After the first resize it runs 50 warm
+  resizes with a large photo among small ones. It also checks a truncated input and cancellation
+  during a read, then recovery. It runs 100 sequential pictures and groups of 1, 2 and 4 with
+  independent inputs, signals and outputs. It counts simultaneous pending reads. Synchronous
+  computation still shares one thread. Memory and active resource counts follow a turn of
+  the event loop and an explicit GC request. These readings cannot prove absence of leaks.
+
+## Run the seven-round Dynamic Worker benchmark
 
 Use Linux and Node.js 26. From the repository root, build the checkout and install the tools
 in the [example](../../examples/cloudflare-dynamic-worker).

@@ -22,3 +22,20 @@ test('reads the website example and rejects malformed results', () => {
     expect(() => readResult({ schema, rows: [{ ...row, ...change }] })).toThrow(/row 1/)
   }
 })
+
+test('keeps the two local citation modes and their inspector samples separate', () => {
+  const result = readResult(
+    JSON.parse(readFileSync(new URL('./site.json', import.meta.url), 'utf8')),
+  )
+  expect(result.configuration?.planned).toBe(result.rows.length)
+  for (const mode of ['agent', 'binding']) {
+    const rows = result.rows.filter((row) => row.mode === mode && row.job === 'cite')
+    expect(rows.map((row) => row.pass)).toEqual(['time', 'memory'])
+    const [timed, sample] = rows
+    expect(timed?.check).toEqual(sample?.check)
+    expect(timed?.memory?.guestSampleBytes).toBeNull()
+    expect(sample?.memory?.guestSampleBytes).toBeGreaterThan(0)
+    expect(sample?.memory?.hostSampleBytes).toBeGreaterThan(0)
+    expect(sample?.timing?.firstMs).toBeNull()
+  }
+})
