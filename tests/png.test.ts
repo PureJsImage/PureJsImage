@@ -1257,6 +1257,28 @@ describe('PNG pixel pipeline', () => {
     expect(Array.from(rows.subarray(20))).toEqual([0, 0, 0, 0, 0])
   })
 
+  it('uses Up on repeated rows, checks trailing bytes and keeps None on blank rows', async () => {
+    for (const width of [7, 8]) {
+      const stride = width + 1
+      const blank = new Uint8Array(stride)
+      const row = new Uint8Array(stride)
+      row[width] = 128
+      const input = specializedPng(
+        width,
+        5,
+        8,
+        0,
+        Uint8Array.of(...row, ...row, ...blank, ...blank, ...row),
+      )
+      const output = await (await Image.open(input)).png({ palette: false }).toBuffer()
+      const rows = uncompressedPngScanlines(output)
+      expect(rows[stride]).toBe(2)
+      expect(rows[2 * stride]).toBe(0)
+      expect(rows[3 * stride]).toBe(0)
+      expect(PNG.sync.read(output).data).toEqual(PNG.sync.read(input).data)
+    }
+  })
+
   it('preserves every scanline across queued deflate blocks and a partial final block', async () => {
     const input = rgbaPng(769, 101)
     const output = await (await Image.open(input)).png({ compressionLevel: 6 }).toBuffer()
