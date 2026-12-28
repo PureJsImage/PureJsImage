@@ -215,8 +215,9 @@ async function prepare(
             : 'The reader opened this file and found no array of samples that it can read.',
         })
       }
-      const issue =
+      const constraint =
         opened.kind === 'image' ? pictureIssue(pictureAt(opened, dataset), limits) : undefined
+      const issue = constraint instanceof ImageError ? constraint.message : constraint
       const reports = await describe(opened, options, limits)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
       const id = state.selected?.id ?? ''
@@ -256,6 +257,7 @@ async function prepare(
       inspection = {
         ...common(),
         ...reports,
+        ...(constraint instanceof ImageError && { details: constraint.details }),
         status: 'open',
         code: 'METADATA_OPEN',
         verified: 'metadata',

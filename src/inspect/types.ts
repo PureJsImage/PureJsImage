@@ -194,6 +194,7 @@ export interface InspectedLayers {
 }
 
 export interface Inspection {
+  readonly details?: import('../errors.ts').ImageErrorDetails
   /** Calls for this file. The caller supplies the input separately. */
   readonly can?: readonly import('./operations.ts').Operation[]
   /** The plane chosen by an address with a channel or other position. */

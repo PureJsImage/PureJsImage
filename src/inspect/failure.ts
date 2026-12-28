@@ -7,9 +7,9 @@ export const oneLine = (text: string) => text.replace(/[\p{C}\p{Z}]+/gu, ' ').tr
 
 // The message of a reader can include arbitrary data. A limit is reported by its known name only.
 function limitMessage(error: ImageError, state: Discovery) {
-  const field = error.message.match(/\b(maxInputBytes|maxPixels|maxDecodedBytes) is \d+$/u)?.[1]
-  if (field === 'maxInputBytes' || field === 'maxPixels' || field === 'maxDecodedBytes')
-    return `The image exceeds ${field} (${state.limits[field]}). Use a smaller source or raise ${field} in limits.`
+  const { limit, allowed, required, unit } = error.details ?? {}
+  if (limit && required && Object.hasOwn(state.limits, limit))
+    return `Image needs ${required} ${unit}. Raise ${limit} (${allowed}).`
   const message = state.limitMessage?.(error.message)
   if (message) return message
   const fixed = error.message.match(/exceeds (maxWidth|maxHeight|maxFrames) (\d+)$/u)
@@ -61,6 +61,7 @@ export function failure(error: unknown, state: Discovery) {
       status: 'limit-exceeded',
       code: error.code,
       message: limitMessage(error, state),
+      ...(error.details && { details: error.details }),
     } as const
   if (/ambiguous|multiple .*companion/iu.test(error.message)) {
     if (/companion|sibling/iu.test(error.message))

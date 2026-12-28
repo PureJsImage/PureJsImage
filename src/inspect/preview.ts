@@ -226,7 +226,7 @@ async function ordinary(
   if (opened.metadata.unsupportedPreview)
     throw unsupportedOperation(opened.metadata.unsupportedPreview)
   const issue = imageConstraint(opened.metadata, limits, opened.codec)
-  if (issue) throw limitExceeded(issue)
+  if (issue) throw issue
   let image = await library.open(opened.source, {
     limits: imageLimits(limits, opened.codec),
     ...(options.tolerantDecoding !== undefined && {

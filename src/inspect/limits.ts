@@ -84,7 +84,7 @@ export function imageConstraint(metadata: PhotoMetadata, limits: Limits, codec: 
   const { width, height, bitDepth = 8, hasAlpha } = metadata
   const pixels = width * height
   if (!Number.isSafeInteger(pixels) || pixels > limits.maxPixels)
-    return issue(limits, 'maxPixels', pixels).message
+    return issue(limits, 'maxPixels', pixels)
   const colors = metadata.colorSpace === 'gray' ? 1 : 3
   const channels = metadata.channels ?? metadata.components ?? colors + Number(hasAlpha)
   const deep = codec[sourceFacts]?.deepSamples && bitDepth > 8
@@ -92,9 +92,9 @@ export function imageConstraint(metadata: PhotoMetadata, limits: Limits, codec: 
   const samples = metadata.decodedBytes ?? pixels * channels * sampleBytes
   const bytes = Math.max(4 * pixels, samples)
   const decoded = Math.max(bytes, metadata.decoderBytes ?? 0)
-  if (decoded > limits.maxDecodedBytes) return issue(limits, 'maxDecodedBytes', decoded).message
+  if (decoded > limits.maxDecodedBytes) return issue(limits, 'maxDecodedBytes', decoded)
   if (!codec[sourceFacts]?.streamsRows && bytes > limits.maxWorkingBytes)
-    return issue(limits, 'maxWorkingBytes', bytes).message
+    return issue(limits, 'maxWorkingBytes', bytes)
   return undefined
 }
 

@@ -3,7 +3,7 @@ import type { ImageCodec } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
 import { deliver, TrialSink } from '../encode-trials.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import { fillAlpha, observeVariant } from '../execution-plan-contract.ts'
 import type { PipelineExecutionOptions } from '../executor.ts'
 import type { ImageExecutionPlanDescription } from '../explain.ts'
@@ -142,7 +142,7 @@ async function planPhoto(
       : metadata
   if (page !== metadata) file.metadata = page
   const issue = imageConstraint(page, limits, codec)
-  if (issue) throw limitExceeded(issue)
+  if (issue) throw issue
   const geometry = photoGeometry(page)
   const { width, height } = geometry
   const area = region ?? { x: 0, y: 0, width, height }

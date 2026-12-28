@@ -432,6 +432,20 @@ it('suggests checking a forced reader before looking for a companion', async () 
   })
 })
 
+it('keeps the canvas limit in inspection and view errors', async () => {
+  const { run } = shell()
+  for (const limit of ['maxWorkingBytes', 'maxDecodedBytes']) {
+    const limits = { [limit]: 1024, maxPixels: 100000 }
+    const file = join(folder, 'photo.png')
+    const inspected = await run(['inspect', file], { limits })
+    const report = JSON.parse(inspected.stdout)
+    expect(report.details).toMatchObject({ limit, unit: 'bytes', allowed: 1024 })
+    const view = await run(['view', file], { limits })
+    expect(JSON.parse(view.stderr).error.details).toEqual(report.details)
+    expect(message(view)).toContain(limit)
+  }
+})
+
 it('stops when it is cancelled, and touches no file after that', async () => {
   const photo = join(folder, 'photo.png')
   const { files } = shell()
