@@ -1,5 +1,4 @@
 import { type Row, readResult, record, type Status } from '../../../benchmark/isolates/result.ts'
-import { example } from '../data/runtime-example.ts'
 
 export const tasks = [
   ['cite', 'PDF citation', 'Find 23.4 in a 768 byte PDF and return a 279 × 45 crop.'],
@@ -84,14 +83,23 @@ export function reading(rows: Row[], key: Metric) {
   }
 }
 
-// Only the fixed example has one configuration per host and task. Local trials stay separate.
-export function groups(job: string) {
-  return Array.from(
-    Map.groupBy(
-      example.rows.filter((row) => row.job === job),
-      (row) => row.mode,
-    ).values(),
-  )
+export function columns(rows: Row[]) {
+  const shown = metrics.filter(([key]) => rows.some((row) => values(row, key).length > 0))
+  const missing = metrics.filter((metric) => !shown.includes(metric)).map(([, name]) => name)
+  return {
+    shown,
+    note:
+      missing.length && rows.length ? `Not measured for this table · ${missing.join(', ')}.` : '',
+  }
+}
+
+export function runtime(row: Row) {
+  const limit = row.settings?.limitMB
+  return typeof limit === 'number' ? `${row.mode} (${limit} MB)` : row.mode
+}
+
+export function groups(rows: Row[]) {
+  return Array.from(Map.groupBy(rows, runtime).values())
 }
 
 function sameTrial(a: Row, b: Row) {
@@ -160,29 +168,47 @@ export function startMatrix() {
   const local = element('local-results')
   let rows: Row[] = []
   let selection = 0
-  const show = (group: Row[], index: number, imported = false) => {
+  let opening = 0
+  let recorded: Row[] | undefined
+  const show = async (index: number, source: number | Row) => {
+    const token = ++opening
+    if (!recorded) {
+      try {
+        const response = await fetch('/benchmarks/memory/results.json')
+        if (!response.ok) throw Error()
+        recorded = readResult(await response.json()).rows
+      } catch {
+        if (token === opening) notice.textContent = 'Could not load the recorded trials. Try again.'
+        return
+      }
+    }
+    if (token !== opening) return
+    const imported = typeof source !== 'number'
+    const group = imported
+      ? [source]
+      : (groups(recorded.filter((row) => row.job === task.value))[source] ?? [])
     const first = group[0]
     const metric = metrics[index]
     if (!metric || !first) return
     const [key, label, scope] = metric
-    element('measure').textContent = `${first.mode} · ${first.job} · ${label}`
+    element('measure').textContent = `${runtime(first)} · ${first.job} · ${label}`
     element('range').textContent = reading(group, key).detail
     element('scope').textContent = scope
+    element('pair').hidden = !columns(group).shown.some(
+      ([key]) => key === 'guestSampleBytes' || key === 'hostSampleBytes',
+    )
     element('pair').textContent =
       `Guest · ${reading(group, 'guestSampleBytes').value}   /   Host · ${reading(group, 'hostSampleBytes').value} (MiB)`
-    const matches = imported ? example.rows.filter((row) => sameTrial(row, first)) : []
+    const matches = imported ? recorded.filter((row) => sameTrial(row, first)) : []
     element('matched').textContent = imported
       ? matches.length
-        ? `Matching pilot example. ${reading(matches, key).detail}`
-        : 'No matching pilot trial. Check the input, bundle, settings and output.'
+        ? `Matching recorded trial. ${reading(matches, key).detail}`
+        : 'No matching recorded trial. Check the input, bundle, settings and output.'
       : ''
     const command = element('reproduce')
     command.hidden = imported
     element('input-info').textContent =
-      `${first.input.id} · ${first.input.bytes.toLocaleString('en-US')} bytes · ${first.location}${first.bundle?.version ? ` · ${first.bundle.version}` : ''}`
-    if (!imported)
-      element('command').textContent =
-        `npm run bench:isolates -- --jobs ${first.job} --modes ${first.mode} --trials 3 --calls 3`
+      `${first.input.id} · ${first.input.bytes.toLocaleString('en-US')} bytes · ${first.location}${first.bundle?.version ? ` · ${imported ? 'package' : 'checkout package'} version ${first.bundle.version}` : ''}`
     element('copy-status').textContent = ''
     try {
       element('raw').textContent = JSON.stringify(group, null, 2)
@@ -193,8 +219,7 @@ export function startMatrix() {
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-metric]')) {
     button.disabled = false
-    button.onclick = () =>
-      show(groups(task.value)[Number(button.dataset.group)] ?? [], Number(button.dataset.metric))
+    button.onclick = () => show(Number(button.dataset.metric), Number(button.dataset.group))
   }
   element('copy').onclick = async () => {
     try {
@@ -205,6 +230,7 @@ export function startMatrix() {
     }
   }
   const update = () => {
+    opening++
     for (const section of document.querySelectorAll<HTMLElement>('[data-task]'))
       section.hidden = section.dataset.task !== task.value
     local.hidden = rows.length === 0
@@ -214,12 +240,21 @@ export function startMatrix() {
     element('local-title').textContent = selected.length
       ? 'Local trials · select a reading to check for a match'
       : 'No local trials for this task.'
+    const { shown, note } = columns(selected)
+    element('local-note').textContent = note
+    const headings = element('local-head')
+    headings.replaceChildren()
+    for (const label of ['Runtime', 'Result', ...shown.map(([, label]) => label)]) {
+      const cell = document.createElement('th')
+      cell.scope = 'col'
+      cell.textContent = label
+      headings.append(cell)
+    }
     for (const row of selected) {
       const tr = document.createElement('tr')
       const name = document.createElement('th')
       name.scope = 'row'
-      const limit = row.settings?.limitMB
-      name.textContent = `${row.mode}${typeof limit === 'number' ? ` (${limit} MB)` : ''} · ${row.location} · ${row.pass} ${row.trial}`
+      name.textContent = `${runtime(row)} · ${row.location} · ${row.pass} ${row.trial}`
       tr.append(name)
       tr.insertCell().textContent = [
         statusText[row.status],
@@ -228,18 +263,35 @@ export function startMatrix() {
       ]
         .filter(Boolean)
         .join(' · ')
-      metrics.forEach(([key, label], index) => {
+      shown.forEach((metric) => {
+        const [key, label] = metric
         const button = document.createElement('button')
         button.textContent = reading([row], key).value
         button.classList.toggle('missing', button.textContent.includes('Missing'))
         button.setAttribute('aria-label', `${row.mode} ${label} ${button.textContent}`)
-        button.onclick = () => show([row], index, true)
-        tr.insertCell().append(button)
+        button.onclick = () => show(metrics.indexOf(metric), row)
+        const cell = tr.insertCell()
+        cell.classList.toggle('sample', key === 'guestSampleBytes' || key === 'hostSampleBytes')
+        cell.append(button)
       })
       body.append(tr)
     }
   }
-  task.onchange = update
+  const restoreTask = () => {
+    const job = location.hash.slice(1)
+    if (!rows.length && tasks.some(([id]) => id === job)) task.value = job
+    update()
+  }
+  task.onchange = () => {
+    history.replaceState(history.state, '', `#${task.value}`)
+    update()
+  }
+  window.addEventListener('pageshow', restoreTask)
+  window.addEventListener('pagehide', () => {
+    selection++
+    opening++
+    dialog.close()
+  })
   file.onchange = async () => {
     const token = ++selection
     const input = file.files?.[0]
@@ -274,7 +326,8 @@ export function startMatrix() {
     task.value = 'cite'
     element('raw').textContent = ''
     element('input-info').textContent = ''
-    notice.textContent = 'Restored the example.'
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
+    notice.textContent = 'Restored the recorded run.'
     update()
     task.focus()
   }
@@ -288,5 +341,5 @@ export function startMatrix() {
   element('controls').hidden = false
   element('design').hidden = false
   element('binding').hidden = true
-  update()
+  restoreTask()
 }

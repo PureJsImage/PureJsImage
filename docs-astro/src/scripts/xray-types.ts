@@ -5,6 +5,7 @@ import type {
 } from '../../../src/evidence.ts'
 
 export type XrayInput =
+  | { readonly type: 'open-tiles' }
   | { readonly type: 'open-local'; readonly file: File }
   | { readonly type: 'open-remote'; readonly url: string }
   | { readonly type: 'open-ome-zarr'; readonly url: string }
@@ -27,6 +28,7 @@ export const isXrayRequest = (value: unknown): value is XrayRequest => {
   if (!isRecord(value) || typeof value.type !== 'string') return false
   if (value.type === 'cancel') return hasExactKeys(value, ['type'])
   if (!Number.isSafeInteger(value.requestId)) return false
+  if (value.type === 'open-tiles') return hasExactKeys(value, ['type', 'requestId'])
   if (value.type === 'open-local') {
     return (
       hasExactKeys(value, ['type', 'requestId', 'file']) &&
@@ -73,6 +75,7 @@ export type XrayAnswer =
         readonly bitDepth?: number
       }
       readonly plan: ImageExecutionPlanDescription | XrayScientificPlan
+      readonly region?: { count: number; sum: number; maximum: number }
       readonly decodedPreviewTile: boolean
       readonly report: ExecutionEvidenceReport
     }

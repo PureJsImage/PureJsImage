@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import sharp from 'sharp'
 
 const route = '/tools/image-memory-calculator/#live'
 
@@ -18,6 +20,9 @@ test('resizes on demand, refuses collection and verifies a drained JPEG separate
   await expect(status).toContainText('Refused')
   await expect(status).toBeFocused()
   await expect(status).toContainText('maxManagedBytes')
+  await expect(status).toContainText(
+    /Needs [0-9.]+ MiB with 8 MiB available\..*The resize needs \d+ bytes, above maxManagedBytes \(8388608\)\./,
+  )
   await expect(page.locator('#memory-buffers tr:last-child td')).toHaveText(['over', 'fits'])
   await expect(page.locator('#memory-code')).toContainText('8388608')
   await page.getByRole('button', { name: 'Retry with a draining sink' }).press('Enter')
@@ -99,4 +104,60 @@ test('cancels and discards a stale request on edits', async ({ page }) => {
   await run.click()
   resume()
   await expect(page.locator('#memory-status')).toContainText('Collected')
+})
+
+const progressive = 'benchmark/corpus/files/wpt-webcodecs-mozjpeg-yuv420.jpg'
+
+test('counts an embedded profile and fixed-size JPEG quality trials', async ({ page }) => {
+  await page.goto(route)
+  const buffer = await sharp(progressive).withIccProfile('srgb').jpeg().toBuffer()
+  await page
+    .locator('#memory-file')
+    .setInputFiles({ name: 'profile.jpg', mimeType: 'image/jpeg', buffer })
+  await page.getByLabel('Target width').fill('160')
+  await page.getByText('Limit the JPEG file size').press('Enter')
+  await page.getByLabel('Fixed height').fill('120')
+  await page.locator('#memory-run').press('Enter')
+  await expect(page.getByLabel('File limit')).toBeFocused()
+  await page.getByLabel('File limit').fill('2048')
+  await page.locator('#memory-run').press('Enter')
+  await expect(page.locator('#memory-status')).toContainText('Collected')
+  await expect(page.locator('#memory-buffers')).toContainText('Color profile (ICC)')
+  await expect(page.locator('#memory-buffers')).toContainText('Quality trials')
+  await expect(page.locator('#memory-code')).toContainText('maxBytes: 2048')
+  const output = await page.locator('#memory-preview').evaluate(async (image) => {
+    if (!(image instanceof HTMLImageElement)) throw Error('Missing preview')
+    return Array.from(new Uint8Array(await (await fetch(image.src)).arrayBuffer()))
+  })
+  expect(output.length).toBeLessThanOrEqual(2048)
+  expect(await sharp(Buffer.from(output)).metadata()).toMatchObject({ width: 160, height: 120 })
+})
+
+test('offers a new file for a damaged progressive scan', async ({ page }) => {
+  await page.goto(route)
+  await page.locator('#memory-file').setInputFiles({
+    name: 'damaged.jpg',
+    mimeType: 'image/jpeg',
+    buffer: readFileSync(progressive).subarray(0, -2),
+  })
+  await page.getByLabel('Target width').fill('160')
+  await page.locator('#memory-run').click()
+  await expect(page.locator('#memory-status')).toContainText('damaged. Choose an intact copy')
+  await expect(page.locator('#memory-status')).not.toContainText('tolerantDecoding')
+})
+
+test('uses a bounded PNG resize for a sample or a local file', async ({ page }) => {
+  await page.goto(route)
+  await page.locator('#memory-sample').selectOption({ index: 2 })
+  await page.locator('#memory-run').press('Enter')
+  await expect(page.locator('#memory-status')).toContainText('Collected')
+  await expect(page.locator('#memory-source-info')).toContainText('1200 × 630 PNG')
+  await expect(page.locator('#memory-result-info')).toContainText('400 × 210')
+  await expect(page.locator('#memory-code')).toContainText('format: "png"')
+  await page
+    .locator('#memory-file')
+    .setInputFiles('docs-astro/public/assets/ome-zarr-open-graph.png')
+  await page.getByLabel('Target width').fill('200')
+  await page.locator('#memory-run').press('Enter')
+  await expect(page.locator('#memory-result-info')).toContainText('200 × 105')
 })

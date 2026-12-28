@@ -2,16 +2,66 @@ import { createImageLibrary } from '../../../src/browser.ts'
 import { allCodecs } from '../../../src/codec-entries/all.ts'
 import {
   createEvidenceSession,
+  type EvidenceContext,
   explainImage,
   instrumentImageSource,
 } from '../../../src/evidence.ts'
 import { createOmeZarrHttpContext } from '../../../src/scientific/ome-zarr-http.ts'
 import { ScientificReaderRegistry } from '../../../src/scientific/reader.ts'
 import { omeZarrReader } from '../../../src/scientific/readers/ome-zarr.ts'
-import { BlobSource, drainSourceEvidenceDependencies } from '../../../src/source.ts'
+import { tiffReader } from '../../../src/scientific/readers/tiff.ts'
+import {
+  BlobSource,
+  drainSourceEvidenceDependencies,
+  type ImageSource,
+  readLength,
+  sourceReadEvidenceDependencies,
+} from '../../../src/source.ts'
 import { HttpRangeSource } from '../../../src/sources/http-range.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 import { isXrayRequest, type XrayAnswer, type XrayResponse } from './xray-types.ts'
+
+// Ask for exactly what the TIFF reader requests, including overlapping reads.
+async function tileSource(context: EvidenceContext, signal: AbortSignal): Promise<ImageSource> {
+  const url = '/xray/tiles.tif'
+  const head = await fetch(url, { method: 'HEAD', signal })
+  const size = Number(head.headers.get('content-length'))
+  if (!head.ok || !Number.isSafeInteger(size) || size <= 0)
+    throw Error('Could not read the sample TIFF size.')
+  return {
+    size,
+    async read(start, length, options) {
+      const end = start + readLength(size, start, length)
+      if (end === start) return new Uint8Array()
+      const range = `${start}-${end - 1}`
+      const before = context.nowMicroseconds()
+      const response = await fetch(url, {
+        headers: { Range: `bytes=${range}` },
+        signal,
+        cache: 'no-store',
+      })
+      if (
+        response.status !== 206 ||
+        response.headers.get('content-range') !== `bytes ${range}/${size}`
+      ) {
+        await response.body?.cancel()
+        throw Error('The server did not return the requested TIFF range.')
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.length !== end - start) throw Error('The TIFF range is incomplete.')
+      const id = context.physicalTransfer({
+        start,
+        end,
+        transferredBytes: bytes.length,
+        status: response.status,
+        durationMicroseconds: context.nowMicroseconds() - before,
+        outcome: 'complete',
+      })
+      if (id) options?.[sourceReadEvidenceDependencies]?.([id])
+      return bytes
+    },
+  }
+}
 
 const images = createImageLibrary(allCodecs)
 let activeAbort: AbortController | undefined
@@ -105,12 +155,76 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
       const source =
         request.type === 'open-local'
           ? new BlobSource(request.file)
-          : await HttpRangeSource.open(request.url, {
-              evidence: session.context,
-              openSignal: abort.signal,
-              lifetimeSignal: abort.signal,
-            })
+          : request.type === 'open-tiles'
+            ? await tileSource(session.context, abort.signal)
+            : await HttpRangeSource.open(request.url, {
+                evidence: session.context,
+                openSignal: abort.signal,
+                lifetimeSignal: abort.signal,
+              })
       const instrumented = instrumentImageSource(source, session.context.child('source'))
+      if (request.type === 'open-tiles') {
+        const doc = await new ScientificReaderRegistry([tiffReader]).open({
+          primary: { id: 'tiles', name: 'tiles.tif', source: instrumented },
+        })
+        const requestedRegion = { x: 2020, y: 2020, width: 64, height: 64 }
+        const region = { count: 0, sum: 0, maximum: 0 }
+        try {
+          const dataset = await doc.openDataset('series-0', { signal: abort.signal })
+          for await (const block of dataset.readPlane({
+            displayAxes: ['x', 'y'],
+            fixedIndices: [],
+            ...requestedRegion,
+            signal: abort.signal,
+          })) {
+            try {
+              if (block.format.sampleType !== 'uint16') throw Error('Expected 16-bit TIFF samples.')
+              const view = new DataView(
+                block.data.buffer,
+                block.data.byteOffset,
+                block.data.byteLength,
+              )
+              for (let y = 0; y < block.height; y++)
+                for (let x = 0; x < block.width; x++) {
+                  const value = view.getUint16(y * block.stride + x * 2)
+                  region.count++
+                  region.sum += value
+                  region.maximum = Math.max(region.maximum, value)
+                }
+            } finally {
+              block.release?.()
+            }
+          }
+        } finally {
+          await doc.close?.()
+        }
+        session.context.dependency({
+          outputId: 'region:0',
+          inputIds: instrumented[drainSourceEvidenceDependencies]?.() ?? [],
+          granularity: 'block',
+        })
+        unsubscribe()
+        post({
+          type: 'report',
+          source: { kind: 'remote', size: source.size },
+          metadata: { format: doc.format, width: 4096, height: 4096, bitDepth: 16 },
+          plan: {
+            kind: 'scientific-tile',
+            reader: doc.reader.id,
+            datasetId: 'series-0',
+            displayAxes: ['x', 'y'],
+            fixedIndices: [],
+            resolutionLevel: 0,
+            requestedRegion,
+            precision: 'native',
+            workingMemory: 'bounded-blocks-and-chunks',
+          },
+          report: session.finalize(),
+          decodedPreviewTile: true,
+          region,
+        })
+        return
+      }
       const image = await images.open(instrumented, { signal: abort.signal })
       const metadata = await image.metadata({ signal: abort.signal })
       const metadataDependencies = instrumented[drainSourceEvidenceDependencies]?.() ?? []

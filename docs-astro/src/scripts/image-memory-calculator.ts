@@ -116,12 +116,16 @@ function showPlans(collect: Plan, drain: Plan) {
     body.append(line)
   }
   const kinds = new Set([...collect.buffers, ...drain.buffers].map((b) => b.kind))
+  const names: Partial<Record<Plan['buffers'][number]['kind'], string>> = {
+    icc: 'Color profile (ICC)',
+    trials: 'Quality trials',
+  }
   for (const kind of kinds) {
     const amount = (plan: Plan) => {
       const buffers = plan.buffers.filter((b) => b.kind === kind)
       return buffers.length ? formatMiB(buffers.reduce((sum, b) => sum + b.bytes, 0)) : 'None'
     }
-    row(kind.replaceAll('-', ' '), amount(collect), amount(drain))
+    row(names[kind] ?? kind.replaceAll('-', ' '), amount(collect), amount(drain))
   }
   const total = (plan: Plan) =>
     plan.requiredBytes === undefined ? 'Unknown' : formatMiB(plan.requiredBytes)
@@ -130,11 +134,11 @@ function showPlans(collect: Plan, drain: Plan) {
   resultField('plans').hidden = false
 }
 
-function exampleCode(bytes: number, width: number, drain: boolean) {
+function exampleCode(bytes: number, recipe: string, drain: boolean) {
   return `import { convert } from 'purejsimage/convert'
 
-// file is a JPEG File or Blob
-const recipe = { format: 'jpeg', width: ${width}, quality: 80 }
+// file is a File or Blob
+const recipe = ${recipe}
 const options = {
   maxManagedBytes: ${bytes},
   limits: { maxPixels: 32000000, maxInputBytes: 33554432 }
@@ -157,10 +161,14 @@ function startResize() {
   const choice = resultField('sample')
   const limit = resultField('limit')
   const target = resultField('target')
+  const height = resultField('height')
+  const fileLimit = resultField('file-limit')
   const preview = resultField('preview')
   const run = resultField('run')
   if (
     !(
+      height instanceof HTMLInputElement &&
+      fileLimit instanceof HTMLInputElement &&
       target instanceof HTMLInputElement &&
       choice instanceof HTMLSelectElement &&
       form instanceof HTMLFormElement &&
@@ -183,6 +191,8 @@ function startResize() {
   let digest = ''
   let canDrain = false
   let unknown = false
+  let format = ''
+  let recipe = ''
 
   const stop = () => {
     current?.abort()
@@ -211,8 +221,15 @@ function startResize() {
     const maxManagedBytes = action === 'reference' ? referenceBudget : limit.valueAsNumber * mib
     const input = file.files?.[0]
     if (input && (!input.size || input.size > 32 * mib)) {
-      status.textContent = 'Choose a nonempty JPEG up to 32 MiB.'
+      status.textContent = 'Choose a nonempty JPEG or PNG up to 32 MiB.'
       file.focus()
+      return
+    }
+    if (Boolean(height.value) !== Boolean(fileLimit.value)) {
+      status.textContent = 'Set both the fixed height and file limit, or clear both fields.'
+      const missing = height.value ? fileLimit : height
+      missing.closest('details')?.setAttribute('open', '')
+      missing.focus()
       return
     }
     const controller = new AbortController()
@@ -233,7 +250,7 @@ function startResize() {
         status.textContent = 'Loading the sample…'
         const response = await fetch(choice.value, { signal })
         if (!response.ok)
-          throw new Error('Could not load the sample. Retry or choose your own JPEG.')
+          throw new Error('Could not load the sample. Retry or choose your own file.')
         const blob = await response.blob()
         if (signal.aborted) return
         sample = blob
@@ -242,7 +259,7 @@ function startResize() {
         action === 'reference'
           ? 'Collecting a separate reference…'
           : action === 'drain'
-            ? 'Draining and hashing the JPEG…'
+            ? 'Draining and hashing the image…'
             : 'Checking both memory plans…'
       const worker = new Worker(new URL('./image-memory-worker.ts', import.meta.url), {
         type: 'module',
@@ -256,6 +273,9 @@ function startResize() {
         const { data } = event
         if (data.type === 'plans') {
           resultField('source-info').textContent = data.source
+          recipe = data.recipe
+          format = data.format
+          code.textContent = exampleCode(maxManagedBytes, recipe, false)
           showPlans(data.collect, data.drain)
           canDrain = data.drain.status === 'fits'
           unknown = data.collect.status === 'unknown'
@@ -265,7 +285,7 @@ function startResize() {
               Math.ceil((data.collect.requiredBytes ?? 0) / mib),
               maxManagedBytes / mib + 1,
             ) * mib
-          status.textContent = 'Trying to collect the JPEG…'
+          status.textContent = 'Trying to collect the image…'
           return
         }
         if (data.type === 'error') {
@@ -273,11 +293,19 @@ function startResize() {
           const advice = !retry.hidden
             ? 'Retry without keeping the output.'
             : unknown
-              ? 'Choose a smaller target or another JPEG.'
+              ? 'Choose a smaller target or another image.'
               : data.refused
-                ? 'Increase the budget or choose a smaller JPEG.'
-                : 'Try another JPEG.'
-          finish(`${data.refused ? 'Refused' : 'Resize failed'}. ${data.message} ${advice}`)
+                ? 'Increase the budget or choose a smaller image.'
+                : ''
+          const sizes =
+            data.required === undefined
+              ? ''
+              : `Needs ${formatMiB(data.required)} with ${formatMiB(maxManagedBytes)} available.`
+          finish(
+            [data.refused ? 'Refused.' : 'Resize failed.', sizes, advice, data.message]
+              .filter(Boolean)
+              .join(' '),
+          )
           return
         }
         if (data.preview) {
@@ -285,13 +313,13 @@ function startResize() {
           preview.hidden = false
           preview.alt =
             action === 'reference'
-              ? 'JPEG from the separate reference resize'
-              : 'Preview of the collected JPEG'
+              ? `${format} from the separate reference resize`
+              : `Preview of the collected ${format}`
         }
         const size = `${data.dimensions} px · ${data.bytes.toLocaleString('en-US')} bytes`
         if (action === 'reference') {
           finish(
-            `Reference at ${formatMiB(maxManagedBytes)} · ${size}. ${data.digest === digest ? 'SHA-256 matches the drained JPEG.' : 'SHA-256 differs from the drained JPEG.'}`,
+            `Reference at ${formatMiB(maxManagedBytes)} · ${size}. ${data.digest === digest ? 'SHA-256 matches the drained image.' : 'SHA-256 differs from the drained image.'}`,
           )
           return
         }
@@ -300,7 +328,7 @@ function startResize() {
           digest = data.digest
           verify.hidden = referenceBudget > 128 * mib
           resultField('cost').textContent =
-            `Run again at ${formatMiB(referenceBudget)} to compare SHA-256 and preview the reference. This collects the whole JPEG and uses extra browser memory for display.`
+            `Run again at ${formatMiB(referenceBudget)} to compare SHA-256 and preview the reference. This collects the whole image and uses extra browser memory for display.`
           finish(
             verify.hidden
               ? 'Drained. The reference needs more than the 128 MiB demo limit.'
@@ -309,11 +337,19 @@ function startResize() {
         } else finish('Collected. The browser uses extra memory to display this preview.')
       }
       const source = input ?? sample
-      if (!source) throw Error('Choose a JPEG or a sample.')
+      if (!source) throw Error('Choose a file or a sample.')
       const width = target.valueAsNumber
-      if (action !== 'reference')
-        code.textContent = exampleCode(maxManagedBytes, width, action === 'drain')
-      worker.postMessage({ action, file: source, maxManagedBytes, width } satisfies Resize)
+      if (action === 'drain') code.textContent = exampleCode(maxManagedBytes, recipe, true)
+      const fixed = height.value
+        ? { height: height.valueAsNumber, maxBytes: fileLimit.valueAsNumber }
+        : undefined
+      worker.postMessage({
+        action,
+        file: source,
+        maxManagedBytes,
+        width,
+        ...(fixed && { fixed }),
+      } satisfies Resize)
     } catch (error) {
       if (!signal.aborted)
         finish(error instanceof Error ? error.message : 'Could not start the resize.')
@@ -338,7 +374,7 @@ function startResize() {
     if (event.target === choice) {
       file.value = ''
       sample = undefined
-      target.value = choice.selectedIndex === 1 ? '160' : '800'
+      target.value = choice.selectedIndex === 1 ? '160' : choice.selectedIndex === 2 ? '400' : '800'
     }
     if (event.target === file && file.files?.length) {
       choice.selectedIndex = -1
