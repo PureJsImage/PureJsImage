@@ -1,0 +1,37 @@
+docs/convert.md
+  s_8ccd3553d86d61::t_0aa31c5057dc16 135,139-140
+docs/image-pipeline.md
+  s_8ccd3553d86d61::t_45d3238d27bcab 698-700
+src/codecs/jpeg-baseline.ts
+  s_8ccd3553d86d61::t_7f081cd4c66e7b 488,492-497,499,502,701,731,3505,3526-3529,3549
+src/codecs/jpeg-decode.ts
+  s_8ccd3553d86d61::t_355163ff79c4db 290
+src/codecs/jpeg-metadata.ts
+  s_8ccd3553d86d61::t_4c42b247620f8f 1
+src/decode-scale.ts
+  s_8ccd3553d86d61::t_4f9ed704f7a2ab 53,60
+src/explain.ts
+  s_8ccd3553d86d61::t_8cf75f6ea249ac 231
+src/variants.ts
+  s_8ccd3553d86d61::t_aae2e11318c99f 722
+src/working-memory.ts
+  s_8ccd3553d86d61::t_9955f8fb442b58 1,18,203-211,293-300,323
+tests/working-memory.test.ts
+  s_8ccd3553d86d61::t_9b24bb2459c598 16-24,245,517-554
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4292f942ecead489257a9d75ffb85900180f9a9b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
