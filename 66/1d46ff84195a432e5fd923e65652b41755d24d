@@ -1,0 +1,19 @@
+docs/architecture/runtime-memory-0.33.md
+  s_8ccd3553d86d61::t_7e322f8b465df0 910-912,981-982
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "661d46ff84195a432e5fd923e65652b41755d24d",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
