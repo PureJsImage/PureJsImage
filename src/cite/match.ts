@@ -435,15 +435,18 @@ const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
 /** A dash beyond the aligned right edge can start the next column, even if it is empty. */
 function inNextColumn(words: readonly Word[], end: Word, sign: Word, next?: Word) {
   if (signOf(sign) !== '-' || gapOf(end, sign) < 1 || /^\p{L}/u.test(next?.text ?? '')) return false
+  // Before a distant amount, the dash needs its own column at the same position.
+  const distant = next && numeric.test(next.text) && gapOf(sign, next) > 2
   const edge = end.x + end.width
   return words.some((word, i) => {
-    const next = words[i + 1]
+    const other = words[i + 1]
     return (
       word.line !== end.line &&
-      next?.line === word.line &&
+      other?.line === word.line &&
       Math.abs(word.y - end.y) <= 8 * end.height &&
       Math.abs(word.x + word.width - edge) < 0.15 * end.height &&
-      next.x >= sign.x - 0.15 * end.height
+      other.x >= sign.x - 0.15 * end.height &&
+      (!distant || (numeric.test(other.text) && other.x <= sign.x + 0.15 * end.height))
     )
   })
 }

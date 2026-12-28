@@ -51,12 +51,9 @@ export function placed(words: readonly Word[], page: Grid): readonly Placed[] {
   const sideways = (counts.get(270) ?? 0) > (counts.get(90) ?? 0) ? 270 : 90
   const result: Placed[] = []
   for (const word of words) {
-    // An amount on a line of its own gives no clue which way is up.
+    // A single word on a horizontal line gives no clue which way is up.
     const turn =
-      usual === 180 &&
-      turns[word.line] === 0 &&
-      lines[word.line]?.length === 1 &&
-      /^[$€£¥]?[.,]?\d/u.test(word.text)
+      usual === 180 && turns[word.line] === 0 && lines[word.line]?.length === 1
         ? usual
         : (turns[word.line] ?? (isTall(word) && usual % 180 === 0 ? sideways : usual))
     result.push({ ...word, ...upright(word, page, turn), turn })
