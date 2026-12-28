@@ -1,0 +1,33 @@
+src/scientific/formats/deflate-block.ts
+  s_8ccd3553d86d61::t_4c1faa1225a78e 2-3,5,14-21,64-65
+src/scientific/formats/fits-compression.ts
+  s_8ccd3553d86d61::t_1f96c8e894ec7f 4,167-168
+src/scientific/formats/fits-tile-writer.ts
+  s_8ccd3553d86d61::t_6b2c44c9d8107a 3,123-124
+src/scientific/formats/gzip-prefix.ts
+  s_8ccd3553d86d61::t_fd341427b2c93d 1-43
+src/scientific/formats/mat5.ts
+  s_8ccd3553d86d61::t_56c71f1108319e 96
+src/scientific/formats/paged-gzip.ts
+  s_8ccd3553d86d61::t_147161c56f9914 2-3,27-36,38-59,62-71
+src/scientific/readers/nifti.ts
+  s_8ccd3553d86d61::t_4dafacab2f7845 8,487
+tests/fits-compression.test.ts
+  s_8ccd3553d86d61::t_6e7c274accc01e 179-181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e81a0426d895d1d4e80beff74f7a6984ab7661f6",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
