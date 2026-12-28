@@ -114,7 +114,7 @@ page. The answer names these pages. Words from text recognition can be wrong, an
 In your own Pi extension, call the default export as `purejsimage(pi, { words: readScan })`.
 Only the extension chooses the [reader](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md)
 that `find` uses for scans. Add `hiddenWords: 'replace'` to read pages with invisible text again.
-These options need a version of PureJsImage after 0.31.0.
+These options need PureJsImage 0.32.0 or newer.
 
 ## Compatibility
 

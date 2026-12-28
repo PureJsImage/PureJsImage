@@ -134,7 +134,8 @@ test('the time limit stops the work, and nothing is written later', async () => 
     cwd: '/work',
     fs: new Watched(files),
     customCommands: [purejsimage()],
-    executionLimits: { maxExecutionTimeMs: 100 },
+    // A fast computer needs less than 100 ms for the picture.
+    executionLimits: { maxExecutionTimeMs: 20 },
   })
   const before = late.length
   const { exitCode, stderr } = await bash.exec('purejsimage convert photo.jpg a.png --width 200')
@@ -145,7 +146,7 @@ test('the time limit stops the work, and nothing is written later', async () => 
 
   const stop = new AbortController()
   const long = shell().exec('purejsimage convert photo.jpg a.png', { signal: stop.signal })
-  setTimeout(() => stop.abort(), 50)
+  setTimeout(() => stop.abort(), 20)
   const stopped = await Promise.race([
     long.then(
       ({ exitCode }) => exitCode,

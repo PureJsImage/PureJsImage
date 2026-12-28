@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/pi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "View PDF pages, TIFF, PSD, DICOM and microscopy images in Pi, find text in a PDF, and crop and zoom into large photos",
   "license": "MIT",
   "keywords": [

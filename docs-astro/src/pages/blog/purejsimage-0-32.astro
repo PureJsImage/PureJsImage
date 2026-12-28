@@ -1,0 +1,158 @@
+---
+import LampTable from '../../components/LampTable.astro'
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import { job, lampLines } from '../../data/lamp-guides.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'New in PureJsImage 0.32: one table from a folder of PDF reports'
+const description =
+  'Ask every PDF in a folder for the same values and check each one against a small picture. Also new: PDF tables as CSV, scans with Tesseract and folder comparison.'
+const guide = (path: string) => `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${path}`
+const files = '/demo-data/app/lamps'
+
+const run = 'npx purejsimage evidence reports --job lamps.json --output result'
+const tables = `npx purejsimage tables report.pdf
+npx purejsimage tables reports --names 'power'`
+const names = `npx purejsimage cite report.pdf --row 'Fan A' --heading 'Output power'`
+const near = `npx purejsimage cite report.pdf --row 'Fan A' --heading Power --near '115 V'`
+const compare = `npx purejsimage compare photos-2025 photos-2026 --sheet changes.png
+npx purejsimage compare manual-1.pdf manual-2.pdf`
+const short = ['file', 'name', 'state', 'value', 'unit', 'max', 'within']
+
+const counts = [
+  ['9 sets of made reports with known numbers', '172', '0'],
+  ['394 real reports, 12 questions about names, dates and types', '225', '2'],
+] as const
+---
+
+<SiteLayout title={`${title} | PureJsImage`} description={description} canonical="https://purejsimage.com/blog/purejsimage-0-32/" current="blog/">
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    datePublished: '2026-12-27',
+    url: 'https://purejsimage.com/blog/purejsimage-0-32/',
+    author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+  })} />
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · December 27, 2026</p>
+      <h1>New in PureJsImage 0.32: one table from a folder of PDF reports</h1>
+      <p class="page-lede">You have a folder of test reports and need the power of every lamp. Ask once and get one table, with a picture of the place for each number.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="New in 0.32"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#reports">One table from many reports</a>
+        <a href="#wrong">How often it is wrong</a>
+        <a href="#names">Ask by names</a>
+        <a href="#tables">PDF tables as CSV</a>
+        <a href="#scans">Scanned pages</a>
+        <a href="#compare">Compare folders and PDFs</a>
+        <a href="#sandboxes">V8 isolates and agents</a>
+        <a href="#speed">Speed</a>
+        <a href="#limits">What it can’t do</a>
+        <a href="#upgrade">Upgrade</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Version 0.32.0 adds <code>evidence</code>. It asks many files the same questions and writes a CSV table. Each value has its page, a small picture and a <a href="/cite/">citation</a> that you can open again later. Values that need a person are marked.</p>
+          <p>There are also commands for <a href="#tables">the tables of a PDF</a> and for <a href="#compare">two folders or two PDF files</a>. <strong>One picture changes:</strong> <a href="#upgrade">drawing on a gray image</a> now gives a color image.</p>
+        </section>
+
+        <section id="reports">
+          <h2>How do you get one table from many reports?</h2>
+          <p>Write the questions once, in a JSON file:</p>
+          <RecipeCode id="evidence-job" label="lamps.json" code={job} />
+          <RecipeCode id="evidence-run" label="Terminal" code={run} />
+          <p>These are the first lines of <code>result/table.csv</code>, with seven of its columns:</p>
+          <LampTable lines={lampLines.slice(0, 4)} columns={short} />
+          <p>This is the picture for the second report. 12.6 W is above the limit of 12 W, so <code>within</code> is <code>no</code>.</p>
+          <figure>
+            <img src={`${files}/result/pictures/lamp-102.pdf/power.png`} width="338" height="50" loading="lazy" decoding="async" alt="The row Power at full load with 12.6 W under the heading Measured value" />
+            <figcaption>We made the reports for this example. All names and numbers are invented.</figcaption>
+          </figure>
+          <p>A value in doubt is never compared with a limit. It says <code>look</code> or <code>unclear</code>, with the reason. <a href="/guides/one-table-from-many-reports/">Try it with eight sample reports</a>.</p>
+        </section>
+
+        <section id="wrong">
+          <h2>How often is it wrong?</h2>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Files</th><th scope="col">Values with “yes”</th><th scope="col">Wrong</th></tr></thead>
+              <tbody>{counts.map(([set, all, wrong]) => <tr><th scope="row">{set}</th><td>{all}</td><td>{wrong}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <p>Most answers about the real reports were <code>no</code>, because each author names the same thing in another way. Look at some of the pictures before you use a table.</p>
+        </section>
+
+        <section id="names">
+          <h2>Can you ask by the names in a table?</h2>
+          <p>Yes. You no longer need to know the number first:</p>
+          <RecipeCode id="names-code" label="Terminal" code={names} />
+          <p>Does the report have one table for 115 V and one for 230 V? Say which one with <code>near</code>. It compares the sign, the number and the unit together, so 115 mV or 115 Hz does not count. Without a clear match, the answer is <code>unclear</code>.</p>
+          <RecipeCode id="near-code" label="Terminal" code={near} />
+        </section>
+
+        <section id="tables">
+          <h2>Can it print the tables of a PDF?</h2>
+          <p><code>tables</code> prints every table with the names of its rows and columns, also over several pages. With <code>--names</code> it lists the names that a folder of files uses for one word, which helps to write the questions.</p>
+          <RecipeCode id="tables-code" label="Terminal" code={tables} />
+          <p>The <a href={guide('tables.md')}>guide to tables</a> has three scripts.</p>
+        </section>
+
+        <section id="scans">
+          <h2>What about scanned pages?</h2>
+          <p>Add <code>--words tesseract</code> to <code>cite</code>, <code>text</code> or <code>compare</code>. In code, pass your own function. The answer names the program that read the page. A reader can take a 3 for an 8, so look at the picture. <a href="/guides/read-scanned-pdf/">Find a value in a scanned PDF</a>.</p>
+        </section>
+
+        <section id="compare">
+          <h2>What changed between two folders?</h2>
+          <RecipeCode id="compare-code" label="Terminal" code={compare} />
+          <p><code>compare</code> says for each picture whether it is the same, edited, moved, turned, new or gone. For two PDF files it also lists the words and values that changed. The <a href={guide('compare.md')}>guide to comparisons</a> explains the answers.</p>
+        </section>
+
+        <section id="sandboxes">
+          <h2>Does it run in a V8 isolate?</h2>
+          <p>Yes. A JPEG thumbnail needs only JavaScript, and the <a href="/guides/isolates/">guide to isolates</a> names what PDF and TIFF files need. The packages for <a href="/integrations/just-bash/">just-bash</a>, <a href="/integrations/pi/">Pi</a> and the <a href="/integrations/ai-sdk/">AI SDK</a> can now take your reader for scans.</p>
+        </section>
+
+        <section id="speed">
+          <h2>Is it faster?</h2>
+          <ul>
+            <li><strong>Citations:</strong> PDF pages with many lines take about a third of the time. The slowest map in our tests takes about 9 seconds instead of 40.</li>
+            <li><strong>FITS tables:</strong> nine of 16 columns of a 53 MB file from the TESS telescope take 0.3 seconds from the disk. Before, they took 2.4 to 4.6 seconds.</li>
+          </ul>
+        </section>
+
+        <section id="limits">
+          <h2>What can’t it do?</h2>
+          <ul>
+            <li><strong>Be sure about every name:</strong> the names of rows and headings are experimental. In a found value, they can be wrong without a note.</li>
+            <li><strong>Read text on its own:</strong> it has no text recognition. You choose the program for scans.</li>
+            <li><strong>Read a limit in a footnote:</strong> put that number into the job.</li>
+            <li><strong>Keep its name for sure:</strong> the command <code>evidence</code> can still get another name.</li>
+          </ul>
+        </section>
+
+        <section id="upgrade">
+          <h2>How do you upgrade?</h2>
+          <RecipeCode id="upgrade-code" label="Terminal" code="npm install purejsimage@latest" />
+          <p>Do you draw on gray images with <code>composite()</code> or <code>text()</code>? The result is now RGB, so a red logo stays red. Before, it turned gray. Call <code>grayscale()</code> after the last overlay to get a gray file.</p>
+          <p>Every change is in the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md">changelog</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  table { font-variant-numeric: tabular-nums; }
+  th[scope="row"] { font-size: inherit; letter-spacing: 0; text-transform: none; }
+  figure { margin: 21px 0 29px; }
+  figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; }
+  figcaption { margin-top: 9px; color: var(--text-soft); font-size: 14px; }
+</style>

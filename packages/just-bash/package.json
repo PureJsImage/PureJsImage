@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/just-bash",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A command for just-bash that inspects, views, converts and crops images and PDF pages. Agents get TIFF, PSD, DICOM, WebP and PDF files in the sandbox without native programs",
   "license": "MIT",
   "keywords": [
