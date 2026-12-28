@@ -1,0 +1,23 @@
+browser-tests/host-job.ts
+  s_812ca3e89ca9c9::t_7964f3dcb5d410 1-3,10,12-28,31-38,41-54
+  s_812ca3e89ca9c9::t_c7e62839cafadc 4-9,11,29-30,39-40
+browser-tests/hosts.pw.ts
+  s_812ca3e89ca9c9::t_c7e62839cafadc 2-3,5,58,66
+  s_812ca3e89ca9c9::t_1e5c09387372c5 1,4,6-57,59-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6cde1aa5dc1c31a96cd9e9fc3ad44bb770baa0d6",
+  "prompts": {},
+  "sessions": {
+    "s_812ca3e89ca9c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459e-72a0-8c2d-42471a2d3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
