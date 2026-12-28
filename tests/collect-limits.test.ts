@@ -520,4 +520,10 @@ it('checks a trailing minus before a column of text', async () => {
         reason.includes('sign') && page.lines[line]?.[word]?.[0] === '15.16',
     ),
   ).toBe(true)
+
+  // The reader puts this minus on a line of its own.
+  const values = { power: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } }
+  const found = await collect([{ name: 'ledger.pdf', input: file }], { values }).next()
+  expect(found.value?.lines[0]).toMatchObject({ state: 'look' })
+  expect(found.value?.lines[0]?.value).toBeUndefined()
 })

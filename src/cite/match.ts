@@ -431,10 +431,8 @@ const numeric = /^[$€£¥(+−-]?[.,]?\d/u
 const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
 
 /** A dash beyond the aligned right edge can start the next column, even if it is empty. */
-function inNextColumn(words: readonly Word[], end: Word, sign: Word) {
-  if (signOf(sign) !== '-' || gapOf(end, sign) < 1) return false
-  const following = words[words.indexOf(sign) + 1]
-  if (following?.line === end.line && /^\p{L}/u.test(following.text)) return false
+function inNextColumn(words: readonly Word[], end: Word, sign: Word, next?: Word) {
+  if (signOf(sign) !== '-' || gapOf(end, sign) < 1 || /^\p{L}/u.test(next?.text ?? '')) return false
   const edge = end.x + end.width
   return words.some((word, i) => {
     const next = words[i + 1]
@@ -446,6 +444,20 @@ function inNextColumn(words: readonly Word[], end: Word, sign: Word) {
       next.x >= sign.x - 0.15 * end.height
     )
   })
+}
+
+/** The nearest word to the right on the page. A reader can put it on a line of its own. */
+function rightOf(words: readonly Word[], own: Word) {
+  let nearest: Word | undefined
+  for (const word of words)
+    if (
+      word.x >= own.x + own.width &&
+      word.x < (nearest?.x ?? Infinity) &&
+      word.y < own.y + own.height &&
+      word.y + word.height > own.y
+    )
+      nearest = word
+  return nearest
 }
 
 /** A cell can stop just short of a separate sign, even when a search includes it. */
@@ -460,16 +472,19 @@ export function signApart(
   const unit = words[last + 1]
   if (unit && unit.line === words[last]?.line && isUnit(unit.text)) last++
   const end = words[last]
-  const after = words[last + 1]
-  const next = words[last + 2]
+  const beside = (word: Word | undefined, at: number) => {
+    if (allLines) return word && rightOf(words, word)
+    return words[at]?.line === end?.line ? words[at] : undefined
+  }
+  const after = beside(end, last + 1)
+  const next = beside(after, last + 2)
   if (
     end &&
     after &&
-    after.line === end.line &&
     /^[-+±∓)]$/u.test(signOf(after)) &&
     gapOf(end, after) <= 2 &&
-    (next?.line !== end.line || gapOf(end, after) <= gapOf(after, next)) &&
-    !inNextColumn(words, end, after) &&
+    (!next || gapOf(end, after) <= gapOf(after, next)) &&
+    !inNextColumn(words, end, after, next) &&
     !emptyColumn(words, after, own)
   )
     return { sign: after.text, side: 'after' }
