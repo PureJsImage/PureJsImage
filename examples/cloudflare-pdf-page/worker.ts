@@ -10,10 +10,12 @@ const convert = createConvert({ codecs: [jpegCodec, pngCodec] })
 const maxInputBytes = 12_000_000
 const maxWorkingBytes = 32 * 1024 * 1024
 const maxWidth = 1200
+const maxUploadMs = 30_000
 
-// Requests in one isolate share its memory, so draw one page at a time. The time runs out by
-// itself in case a request ends without its finally block.
-let busyUntil = 0
+// Requests in one isolate share its memory, so read and draw one page at a time. Each turn has an
+// end in case a request stops without its finally block. The upload and the CPU limit in
+// wrangler.jsonc end before it.
+let turn = { until: 0 }
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -36,19 +38,21 @@ export default {
     }
     if (length > maxInputBytes) return refuse(413, `Send at most ${maxInputBytes} bytes`)
 
-    if (Date.now() < busyUntil) {
+    if (Date.now() < turn.until) {
       return new Response('Busy with another page', {
         status: 503,
         headers: { 'Retry-After': '2' },
       })
     }
-    const lease = Date.now() + 30_000
-    busyUntil = lease
+    const mine = { until: Date.now() + 2 * maxUploadMs }
+    turn = mine
     try {
       const pdf = await read(request.body, length)
-      return pdf ? await draw(pdf, page, width, format) : refuse(400, 'The upload is incomplete')
+      if (!pdf) return refuse(400, 'The upload is incomplete or took too long')
+      mine.until = Date.now() + 60_000
+      return await draw(pdf, page, width, format)
     } finally {
-      if (busyUntil === lease) busyUntil = 0
+      mine.until = 0
     }
   },
 }
@@ -59,17 +63,25 @@ function refuse(status: number, message: string) {
 
 async function read(body: ReadableStream<Uint8Array>, length: number) {
   const bytes = new Uint8Array(length)
+  const reader = body.getReader()
   let used = 0
+  const late = Promise.withResolvers<undefined>()
+  const timer = setTimeout(() => late.resolve(undefined), maxUploadMs)
   try {
-    for await (const chunk of body) {
-      if (used + chunk.length > length) return undefined
-      bytes.set(chunk, used)
-      used += chunk.length
+    for (;;) {
+      const part = await Promise.race([reader.read(), late.promise])
+      if (!part) return undefined
+      if (part.done) return used === length ? bytes : undefined
+      if (used + part.value.length > length) return undefined
+      bytes.set(part.value, used)
+      used += part.value.length
     }
   } catch {
     return undefined
+  } finally {
+    clearTimeout(timer)
+    reader.cancel().catch(() => {})
   }
-  return used === length ? bytes : undefined
 }
 
 async function draw(pdf: Uint8Array, number: number, width: number, format: 'png' | 'jpeg') {

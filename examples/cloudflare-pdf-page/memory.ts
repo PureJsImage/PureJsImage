@@ -11,7 +11,8 @@ const [path = '', page = '1', width = '800'] = process.argv.slice(2)
 const pdf = readFileSync(path)
 
 // The inspector cannot interrupt code that runs. This stops the Worker after each 2 MB of new
-// arrays, so that it can answer. The arrays and the result stay the same.
+// arrays, so that it can answer. The arrays and the result stay the same. A small page may never
+// stop, so there is also one sample before and one after it.
 const stops = `{ let made = 0
 for (const name of ['ArrayBuffer', 'Uint8Array', 'Uint8ClampedArray', 'Int8Array', 'Uint16Array',
   'Int16Array', 'Uint32Array', 'Int32Array', 'Float32Array', 'Float64Array']) {
@@ -27,7 +28,9 @@ const plain = await measure(false)
 const stopped = await measure(true)
 assert.equal(stopped.answer, plain.answer)
 console.log(`${path}, page ${page}, ${width} pixels wide: ${plain.answer}`)
-console.log(`Peak of the JavaScript heap and ArrayBuffers: ${(stopped.peak / 1e6).toFixed(1)} MB`)
+console.log(
+  `JavaScript heap and ArrayBuffers, highest of ${stopped.samples} samples: ${(stopped.peak / 1e6).toFixed(1)} MB`,
+)
 console.log(`Process memory above an idle Worker: ${(plain.memory / 1e6).toFixed(0)} MB`)
 console.log(`CPU time: ${plain.cpu.toFixed(1)} s`)
 
@@ -50,14 +53,21 @@ async function measure(stop: boolean) {
       return (Number(fields[11]) + Number(fields[12])) / 100
     }
 
-    let peak = 0
+    let [peak, samples] = [0, 0]
     const inspector = stop ? await inspect(inspectorPort) : undefined
-    inspector?.on('Debugger.paused', async () => {
-      const { usedSize = 0, backingStorageSize = 0 } = await inspector.send('Runtime.getHeapUsage')
+    const sample = async () => {
+      if (!inspector) return
+      const { usedSize, backingStorageSize } = await inspector.send('Runtime.getHeapUsage')
+      assert(usedSize !== undefined && backingStorageSize !== undefined)
       peak = Math.max(peak, usedSize + backingStorageSize)
+      samples++
+    }
+    inspector?.on('Debugger.paused', async () => {
+      await sample()
       await inspector.send('Debugger.resume')
     })
     await inspector?.send('Debugger.enable')
+    await sample()
 
     const [idle, before] = [status('VmRSS'), cpu()]
     const query = new URLSearchParams({ page, width })
@@ -68,10 +78,12 @@ async function measure(stop: boolean) {
       })
     const body = await response.arrayBuffer()
     const text = response.ok ? `${body.byteLength} bytes` : Buffer.from(body).toString()
+    await sample()
     inspector?.close()
     return {
       answer: `HTTP ${response.status}, ${text}`,
       peak,
+      samples,
       memory: status('VmHWM') - idle,
       cpu: cpu() - before,
     }

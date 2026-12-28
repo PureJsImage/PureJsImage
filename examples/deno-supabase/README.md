@@ -58,5 +58,6 @@ photo ID to replace the previews. Each user can write their own files, so
 treat previews as user content.
 
 See the [Deno and Supabase guide](https://purejsimage.com/guides/deno-supabase/)
-for the upload commands. We tested with local Deno mocks. Verify your project’s
+for the upload commands. We tested with local Deno mocks and called the function
+directly, without the JWT check in front of it. Verify that check, your project’s
 policies, CPU use and memory under load before accepting uploads.

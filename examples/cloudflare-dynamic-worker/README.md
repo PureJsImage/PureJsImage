@@ -35,9 +35,11 @@ block local workerd. The test uses a separate watchdog.
 
 [local.ts](local.ts) starts workerd with a Worker Loader named `LOADER`. It sends a POST to
 [worker.ts](worker.ts) with the UTF-8 module followed by the file. `Agent-Bytes` gives the byte
-length of the module. `Content-Length` covers both. The host sends a new request to the Dynamic
-Worker without the caller's headers. It gives it no outbound network access. Only the test starts
-both hosts at once.
+length of the module. `Content-Length` covers both. The module can have 16,384 bytes, the file
+12,000,000 and the answer 1,000,000 with its base64 pictures. A larger one gets HTTP 413. A client
+that is still sending can lose that answer, so check the size first. The host sends a new request to
+the Dynamic Worker without the caller's headers. It gives it no outbound network access. Only the
+test starts both hosts at once.
 
 ## Check it
 

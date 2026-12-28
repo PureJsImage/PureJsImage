@@ -84,7 +84,7 @@ Deno.test('create photo previews with local Auth and Storage', async (t) => {
       handle(
         new Request(`http://localhost/previews?photo=${encodeURIComponent(id)}`, {
           method: 'POST',
-          headers: { Authorization: token },
+          headers: { apikey: key, Authorization: token },
         }),
       )
     await t.step('reject bad sessions, paths and blocked reads before encoding', async () => {

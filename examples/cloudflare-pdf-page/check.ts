@@ -24,9 +24,9 @@ const post = (query: string, body: Uint8Array = pdf) =>
   workerd.dispatchFetch(new URL(`/?${query}`, url), { method: 'POST', body })
 
 /** Start an upload and send only its headers. */
-function start(query: string, headers: Record<string, string | number>) {
+function start(query: string, headers: Record<string, string | number>, base = url) {
   const signal = AbortSignal.timeout(10_000)
-  const upload = request(new URL(`/?${query}`, url), { method: 'POST', headers, signal })
+  const upload = request(new URL(`/?${query}`, base), { method: 'POST', headers, signal })
   upload.on('error', () => {})
   upload.flushHeaders()
   return upload
@@ -101,6 +101,30 @@ try {
   console.log('One page at a time: 503, then 200')
 } finally {
   await workerd.dispose()
+}
+
+// The same Worker with a clock that runs 30 times as fast, so an upload may take 1 s.
+const fast = await localWorker({
+  before: `{ const { setTimeout: wait } = globalThis, { now } = Date
+globalThis.setTimeout = (run, ms) => wait(run, ms / 30)
+Date.now = () => now() * 30 }`,
+})
+try {
+  const url = await fast.workerd.ready
+  const upload = start('', { 'Content-Length': 1_000 }, url)
+  const stopped = once(upload, 'response') as Promise<[IncomingMessage]>
+  upload.write('%')
+  await setTimeout(500)
+  const send = () => fast.workerd.dispatchFetch(url, { method: 'POST', body: small })
+  assert.equal((await send()).status, 503)
+  const [answer] = await stopped
+  assert.equal(answer.statusCode, 400)
+  // The client still holds its connection open.
+  assert.equal((await send()).status, 200)
+  upload.destroy()
+  console.log('Slow upload: 400, then the next page')
+} finally {
+  await fast.workerd.dispose()
 }
 
 /** A PDF with one page of 200 x 100 points for each text of drawing commands. */
