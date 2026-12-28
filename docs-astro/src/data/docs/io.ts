@@ -402,7 +402,7 @@ await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
   async abort() { hash.destroy() },
 })`,
     expected:
-      'Prints a 64-character SHA-256 digest beginning with `e511f06d` for the resized sample.',
+      'Prints a 64-character SHA-256 digest beginning with `398d7e78` for the resized sample.',
     pitfall:
       'Earlier writes may have succeeded when a later write fails. Discard partial output in `abort()` and publish only after `close()` succeeds.',
     memory:

@@ -159,7 +159,7 @@ const thumbnail = await upright
 
 console.log(width, height, thumbnail.length)`,
         expected:
-          'The sample prints `1400 864 17737`. The first two numbers are the upright input dimensions. The last is the byte length of the 320 × 197 JPEG in `thumbnail`.',
+          'The sample prints `1400 864 17846`. The first two numbers are the upright input dimensions. The last is the byte length of the 320 × 197 JPEG in `thumbnail`.',
       },
       {
         id: 'response',
