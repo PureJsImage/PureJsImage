@@ -50,7 +50,7 @@ With a PDF available, also run `sh /path/to/sandboxes/check.sh "$PWD/geyser.jpg"
 inside the network namespace. The installer can use the local pack without changing the
 release pins. A local install checks only that step of an image build.
 
-## Optional hosted checks for Aaron
+## Optional hosted checks
 
 Both providers are **untested**. Use a disposable project only after cost approval.
 Use the same `thumbnail` job and fresh writable folder in each VM. Use a short lifetime,
