@@ -9,12 +9,15 @@ import {
 } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
 import { browserRuntime } from '../src/browser-runtime.ts'
-import { createDeflateEncoder, zlibDeflate } from '../src/compression/deflate.ts'
+import { inflateWebPng } from '../src/codecs/png-inflate.ts'
+import { zlibDeflate } from '../src/compression/deflate.ts'
+import { createDeflateEncoder } from '../src/compression/deflate-stream.ts'
 import { inflateChunks } from '../src/compression/inflate.ts'
+import { enableCompression } from '../src/compression/portable.ts'
 import { inflate } from '../src/readers/pdf/filters.ts'
-import { inflateBytes } from '../src/stream-inflate.ts'
+import { inflateBytes, portable } from '../src/stream-inflate.ts'
 
-async function* parts(data: Uint8Array, step = 997) {
+async function* parts<T extends ArrayBufferLike>(data: Uint8Array<T>, step = 997) {
   for (let offset = 0; offset < data.length; offset += step)
     yield data.subarray(offset, offset + step)
 }
@@ -177,6 +180,8 @@ it('bounds output before copying matches, stops the feed and preserves cancellat
   })
 })
 it('uses the portable streams for TIFF, PDF and PNG output without web APIs', async () => {
+  const previous = portable.inflate
+  enableCompression()
   vi.stubGlobal('Blob', undefined)
   try {
     const data = deflateSync('hello')
@@ -196,6 +201,9 @@ it('uses the portable streams for TIFF, PDF and PNG output without web APIs', as
     await encoder.abort(reason)
     await expect(encoder.finish()).rejects.toThrow()
   } finally {
+    portable.inflate = previous
+    delete portable.deflate
+    delete portable.png
     vi.unstubAllGlobals()
   }
 })
@@ -219,5 +227,46 @@ it('keeps an allocation failure in the platform stream and makes no second attem
     expect(calls).toBe(2)
   } finally {
     vi.unstubAllGlobals()
+  }
+})
+
+it('names the missing stream when only the reader or codec is loaded', async () => {
+  vi.stubGlobal('DecompressionStream', undefined)
+  vi.stubGlobal('CompressionStream', undefined)
+  try {
+    const data = deflateSync('hello')
+    const error = {
+      name: 'ImageError',
+      code: 'UNSUPPORTED_OPERATION',
+      details: { missing: 'DecompressionStream' },
+    }
+    await expect(inflateBytes(data, 'deflate', 5, 'test')).rejects.toMatchObject(error)
+    await expect(read(inflateWebPng(parts(data), 5))).rejects.toMatchObject(error)
+    await expect(read(inflate(data, 5))).rejects.toMatchObject(error)
+    expect(() =>
+      browserRuntime.createDeflateEncoder({ level: 6, strategy: 'default' }, async () => {}),
+    ).toThrow(expect.objectContaining({ ...error, details: { missing: 'CompressionStream' } }))
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('does not retry a platform stream in JavaScript after a failed checksum', async () => {
+  const fallback = vi.spyOn(portable, 'inflate')
+  try {
+    const bytes = deflateSync(random(65536))
+    bytes[bytes.length - 1] = (bytes.at(-1) ?? 0) ^ 1
+    let sent = 0
+    const decode = async () => {
+      for await (const part of inflateWebPng(parts(bytes, 2048), 65536)) sent += part.length
+    }
+    await expect(decode()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(sent).toBeGreaterThan(0)
+    await expect(inflateBytes(bytes, 'deflate', 65536, 'test')).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+    expect(fallback).not.toHaveBeenCalled()
+  } finally {
+    fallback.mockRestore()
   }
 })

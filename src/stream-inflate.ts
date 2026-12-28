@@ -2,6 +2,19 @@ import { throwIfAborted, waitForPromise } from './abort.ts'
 import { ImageError, invalidInput, limitExceeded } from './errors.ts'
 import { cancelReader } from './stream-cancel.ts'
 
+export function missingStream(missing: string): never {
+  throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, { details: { missing } })
+}
+
+export const portable: {
+  inflate: (
+    missing: 'Blob' | 'DecompressionStream',
+    ...args: Parameters<typeof import('./compression/inflate.ts').inflateBuffer>
+  ) => Promise<void>
+  png?: (input: AsyncIterable<Uint8Array>, maximum: number) => AsyncIterable<Uint8Array>
+  deflate?: (onData: (chunk: Uint8Array) => Promise<void>) => import('./runtime.ts').DeflateEncoder
+} = { inflate: missingStream }
+
 /** Pass every chunk to `write`, like `pipeTo()`, but stop safely after an error or an abort. */
 export const drainStream = async (
   stream: ReadableStream<Uint8Array>,
@@ -34,43 +47,38 @@ export const inflateBytes = async (
   expected = 0,
 ): Promise<Uint8Array<ArrayBuffer>> => {
   throwIfAborted(signal)
-  if (expected > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
+  const check = (n: number) => {
+    if (n > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
+  }
+  check(expected)
   const known = new Uint8Array(expected)
   const extra: Uint8Array[] = []
   let filled = 0
   let length = 0
   const write = (chunk: Uint8Array) => {
     length += chunk.length
-    if (length > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
+    check(length)
     if (length > expected) extra.push(chunk)
     else {
       known.set(chunk, filled)
       filled = length
     }
   }
-  if (typeof DecompressionStream !== 'function') {
-    const { inflateChunks } = await import('./compression/inflate.ts')
-    async function* input() {
-      yield encoded
-    }
-    for await (const chunk of inflateChunks(input(), format, maximum, label, signal)) write(chunk)
+  const missing =
+    typeof DecompressionStream !== 'function'
+      ? 'DecompressionStream'
+      : typeof Blob !== 'function'
+        ? 'Blob'
+        : undefined
+  if (missing) {
+    await portable.inflate(missing, encoded, format, maximum, label, write, signal)
   } else {
     try {
-      const stream = new DecompressionStream(format)
-      if (typeof Blob === 'function') {
-        await drainStream(
-          new Blob([Uint8Array.from(encoded)]).stream().pipeThrough(stream),
-          write,
-          signal,
-        )
-      } else {
-        const writer = stream.writable.getWriter()
-        await Promise.all([
-          drainStream(stream.readable, write, signal),
-          writer.write(Uint8Array.from(encoded)),
-          writer.close(),
-        ])
-      }
+      await drainStream(
+        new Blob([Uint8Array.from(encoded)]).stream().pipeThrough(new DecompressionStream(format)),
+        write,
+        signal,
+      )
     } catch (error) {
       throwIfAborted(signal)
       if (error instanceof RangeError) throw error

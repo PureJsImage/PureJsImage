@@ -1,8 +1,6 @@
-import type { DeflateEncoder } from '../runtime.ts'
-
 // Deflate with a zlib header (RFC 1950 and 1951), for JavaScript engines without a compressor.
 
-const windowSize = 32768
+export const windowSize = 32768
 const longest = 258
 const tokensPerBlock = 32768
 /** A block can then also be stored as it is. */
@@ -170,7 +168,7 @@ function runLengths(lengths: Uint8Array) {
   return output.subarray(0, at)
 }
 
-function compressor() {
+export function compressor() {
   const head = new Int32Array(windowSize)
   const previous = new Int32Array(windowSize)
   const tokens = new Uint32Array(tokensPerBlock)
@@ -325,7 +323,7 @@ function compressor() {
   }
 }
 
-function adler(data: Uint8Array, initial: number) {
+export function adler(data: Uint8Array, initial: number) {
   const end = data.length
   let low = initial & 65535
   let high = initial >>> 16
@@ -340,7 +338,7 @@ function adler(data: Uint8Array, initial: number) {
   return (high << 16) | low
 }
 
-function trailer(output: Uint8Array, at: number, sum: number) {
+export function trailer(output: Uint8Array, at: number, sum: number) {
   output.set([sum >>> 24, sum >>> 16, sum >>> 8, sum], at)
 }
 
@@ -358,48 +356,3 @@ const hashAt = (data: Uint8Array, i: number) =>
 // 384 KiB for hash chains and tokens, 32 KiB input, 32 KiB + 32 bytes output,
 // and under 64 KiB for frequencies and block-local Huffman tables.
 export const deflateWorkingBytes = 524288
-
-export function createDeflateEncoder(onData: (chunk: Uint8Array) => Promise<void>): DeflateEncoder {
-  const encode = compressor()
-  const block = new Uint8Array(windowSize)
-  let count = 0,
-    sum = 1,
-    header = true,
-    finished = false
-  async function flush(last: boolean) {
-    const input = block.subarray(0, count)
-    const output = new Uint8Array(count + 32)
-    const at = encode(input, output, header, last)
-    sum = adler(input, sum)
-    if (last) trailer(output, at, sum)
-    count = 0
-    header = false
-    await onData(output.subarray(0, last ? at + 4 : at))
-  }
-  function check() {
-    if (finished) throw Error('Deflate encoder is already finished')
-  }
-  return {
-    async write(data) {
-      check()
-      for (let i = 0; i < data.length; ) {
-        if (count === windowSize) {
-          await flush(false)
-          check()
-        }
-        const n = Math.min(windowSize - count, data.length - i)
-        block.set(data.subarray(i, i + n), count)
-        count += n
-        i += n
-      }
-    },
-    async finish() {
-      check()
-      finished = true
-      await flush(true)
-    },
-    async abort() {
-      finished = true
-    },
-  }
-}

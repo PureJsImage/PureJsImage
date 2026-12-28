@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { enableCompression } from '../compression/portable.ts'
 import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
@@ -8,6 +9,8 @@ import { createImageSource, type ImageSource, readExactly, withSourceSession } f
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
 import type { OpenInput } from '../view/open-file.ts'
 import type { Citation, PictureOptions } from './types.ts'
+
+enableCompression()
 
 /** How a runtime opens an input. */
 export type Host = Omit<OpenInput, 'select'>

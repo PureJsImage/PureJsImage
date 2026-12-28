@@ -284,3 +284,17 @@ export async function* inflateChunks(
     if (!bits.done) await bits.input.return?.()
   }
 }
+
+export async function inflateBuffer(
+  bytes: Uint8Array,
+  format: CompressionFormat,
+  maximum: number,
+  label: string,
+  write: (chunk: Uint8Array) => void,
+  signal?: AbortSignal,
+) {
+  async function* input() {
+    yield bytes
+  }
+  for await (const chunk of inflateChunks(input(), format, maximum, label, signal)) write(chunk)
+}

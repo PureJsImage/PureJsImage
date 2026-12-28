@@ -1,4 +1,5 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { enableCompression } from '../compression/portable.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
@@ -24,6 +25,8 @@ import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
 import { opened } from './stored.ts'
+
+enableCompression()
 
 export type { DrawnPage } from '../picture.ts'
 
