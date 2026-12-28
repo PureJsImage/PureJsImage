@@ -82,8 +82,8 @@ function checkLimit(
   unit: 'bytes' | 'pixels' | 'frames' = 'pixels',
   stage: 'open' | 'decode' | 'plan' = 'decode',
 ) {
-  const allowed = limits[limit]
-  if (allowed === undefined || required <= allowed) return
+  const allowed = positiveInteger(limit, limits[limit])
+  if (required <= allowed) return
   const message =
     limit === 'maxWidth' || limit === 'maxHeight' || limit === 'maxFrames'
       ? `${subject} ${required} exceeds ${limit} ${allowed}`

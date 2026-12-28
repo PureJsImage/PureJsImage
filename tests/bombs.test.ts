@@ -118,6 +118,14 @@ describe('decompression bomb limits', () => {
     )
   })
 
+  it('rejects a missing pixel limit on a direct call', () => {
+    const limits = { ...defaultImageLimits }
+    Reflect.deleteProperty(limits, 'maxPixels')
+    expect(() => validateImageDimensions(3, 2, 1, limits)).toThrow(
+      'maxPixels must be a positive safe integer',
+    )
+  })
+
   it('keeps an unsafe pixel count exact in the message and out of JSON numbers', () => {
     const check = () =>
       validateImageDimensions(100000001, 100000001, 1, {
