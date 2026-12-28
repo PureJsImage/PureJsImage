@@ -1469,6 +1469,27 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     consumerDirectory,
     publicPaths(packageJson.exports, new Set(files.map((path) => `./${path}`))),
   )
+  await writeFile(
+    join(consumerDirectory, 'browser-citations.ts'),
+    `import { findTableNames } from 'purejsimage/cite'
+import { findTableNames as pdfNames } from 'purejsimage/cite/pdf'
+declare const files: FileList
+await findTableNames(files)
+await pdfNames(files)
+`,
+  )
+  await writeFile(
+    join(consumerDirectory, 'tsconfig.browser-citations.json'),
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: {
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        customConditions: ['browser'],
+      },
+      include: ['browser-citations.ts'],
+    }),
+  )
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),
@@ -1494,6 +1515,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   for (const project of [
     'tsconfig.json',
     'tsconfig.worker.json',
+    'tsconfig.browser-citations.json',
     'tsconfig.measurement-node.json',
   ]) {
     run(

@@ -13,9 +13,14 @@ import { assertPortableInputs } from './check-packed-browser.ts'
 import { type PackageExports, resolveExport } from './package-exports.ts'
 
 const exports: PackageExports = packageJson.exports
-const specifiers = [...Object.keys(published), './cite', './cite/pdf'].map(
-  (path) => `purejsimage${path.slice(1)}`,
-)
+const specifiers = [
+  ...Object.keys(published),
+  './cite',
+  './cite/pdf',
+  './collect',
+  './convert',
+  './changes',
+].map((path) => `purejsimage${path.slice(1)}`)
 const privatePaths = [
   ...Object.keys(exports).filter((path) => exports[path] === null && !path.includes('*')),
   './image-core',
@@ -136,6 +141,8 @@ export async function checkPackageExports(consumerDirectory: string) {
   )
   for (const [module, moduleResolution, conditions] of [
     ['NodeNext', 'NodeNext', ['types', 'import', 'node']],
+    ['Node16', 'Node16', ['types', 'import', 'node']],
+    ['ESNext', 'Bundler', ['types', 'import', 'browser']],
     ['ESNext', 'Bundler', ['types', 'import']],
   ] as const) {
     const config = `tsconfig.resolve-${moduleResolution}.json`
@@ -148,6 +155,7 @@ export async function checkPackageExports(consumerDirectory: string) {
           noEmit: true,
           strict: true,
           types: [],
+          customConditions: conditions.filter((name) => name === 'browser'),
           traceResolution: true,
           skipLibCheck: true,
         },
