@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import * as general from '../src/cite/node.ts'
 import * as pdf from '../src/cite/pdf/node.ts'
 import { ImageError } from '../src/errors.ts'
@@ -55,6 +55,18 @@ const figure = pageFile('100 0 0 100 0 0 cm /X Do', '/XObject<</X 5 0 R>>', [
     'abcd'.repeat(4),
   ),
 ])
+
+it('names a missing decoder when opening a PDF figure', async () => {
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    await expect(pdf.cite(figure, { dataset: 0 })).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      details: { missing: 'TextDecoder' },
+    })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('keeps figures and their samples in the PDF entry', async () => {
   await compare(figure, { dataset: 0 })

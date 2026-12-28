@@ -55,6 +55,7 @@ export function failure(error: unknown, state: Discovery) {
       code: 'READ_FAILED',
       message: 'Could not read the input. Check access and retry.',
     } as const
+  if (error.details?.missing) throw error
   if (error.code === 'LIMIT_EXCEEDED')
     return {
       status: 'limit-exceeded',

@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { enviPlace } from '../../envi-map.ts'
 import { invalidInput } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openEnvi } from '../formats/envi.ts'
@@ -25,9 +26,10 @@ const enviProbeBytes = 1_024
 export { enviReaderDescriptor }
 
 const isEnviHeader = (bytes: Uint8Array): boolean => {
+  const decoder = decoderFor('utf-8', { fatal: true })
   let text: string
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    text = decoder.decode(bytes)
   } catch {
     return false
   }

@@ -1,13 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createEvidenceSession, instrumentImageSource } from '../src/evidence.ts'
 import type { RasterBlock } from '../src/raster.ts'
-import {
-  MemorySource,
-  type ImageSource,
-  sourceSessionEnd,
-  sourceSessionStart,
-} from '../src/source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificCompanionRequest,
@@ -25,6 +19,40 @@ import {
   ScientificReaderRegistry,
 } from '../src/scientific/index.ts'
 import { singleDatasetDocument } from '../src/scientific/readers/shared.ts'
+import {
+  type ImageSource,
+  MemorySource,
+  sourceSessionEnd,
+  sourceSessionStart,
+} from '../src/source.ts'
+
+import { npyFile } from './helpers/engine-job.ts'
+
+it('imports readers without a decoder and names it when reading a header', async () => {
+  const encoder = new TextEncoder()
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    const { fitsReader } = await import('../src/scientific/readers/fits.ts')
+    const { npyReader } = await import('../src/scientific/readers/npy.ts')
+    const { enviReader } = await import('../src/scientific/readers/envi.ts')
+    for (const [reader, name, bytes] of [
+      [fitsReader, 'cube.fits', encoder.encode('SIMPLE  =                    T'.padEnd(2880))],
+      [npyReader, 'cube.npy', npyFile(2, new Uint8Array(4))],
+      [enviReader, 'bsq.hdr', encoder.encode('ENVI\nsamples = 2\nlines = 2\nbands = 1\n')],
+    ] as const) {
+      const registry = new ScientificReaderRegistry([reader])
+      const primary = { id: name, name, source: new MemorySource(bytes) }
+      for (const options of [{}, { readerId: reader.descriptor.id }]) {
+        await expect(registry.open({ primary, ...options }), name).rejects.toMatchObject({
+          code: 'UNSUPPORTED_OPERATION',
+          details: { missing: 'TextDecoder' },
+        })
+      }
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 const descriptor = normalizeScientificDatasetDescriptor({
   schemaVersion: 1,

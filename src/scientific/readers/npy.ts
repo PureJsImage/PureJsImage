@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -11,7 +12,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
-import { createContiguousArrayDataset, type ContiguousArrayLimits } from './interchange-shared.ts'
+import { type ContiguousArrayLimits, createContiguousArrayDataset } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const magic = Uint8Array.of(0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59)
@@ -164,12 +165,7 @@ const parseNpy = async (
     headerLength,
     context.signal === undefined ? {} : { signal: context.signal },
   )
-  let header: string
-  try {
-    header = new TextDecoder(major === 3 ? 'utf-8' : 'latin1', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('NPY header text is invalid')
-  }
+  const header = headerText(bytes, 'NPY header text is invalid', major === 3 ? 'utf-8' : 'latin1')
   if (!header.endsWith('\n')) throw invalidInput('NPY header must end with a newline')
   const descriptorMatch = header.match(/['"]descr['"]\s*:\s*['"]([^'"]+)['"]/u)
   const orderMatch = header.match(/['"]fortran_order['"]\s*:\s*(True|False)/u)
