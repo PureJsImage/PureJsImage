@@ -8,6 +8,7 @@ import type {
   PixelTransferFunction,
 } from '../color.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { utf8Text } from '../host-globals.ts'
 import type { ImageLimits } from '../limits.ts'
 import { validateImageDimensions } from '../limits.ts'
 import {
@@ -173,7 +174,9 @@ const readName = (reader: JpegXlBitReader): string => {
   const bytes = new Uint8Array(length)
   for (let index = 0; index < length; index++) bytes[index] = reader.readBits(8)
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return typeof TextDecoder === 'function'
+      ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      : utf8Text(bytes)
   } catch {
     throw invalidJpegXlInput('name is not UTF-8')
   }

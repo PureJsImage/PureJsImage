@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
+import { utf8Text } from '../src/host-globals.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
 
@@ -118,3 +119,23 @@ it.each([
     expect(hash.digest('hex')).toBe(expected)
   },
 )
+
+it('reads the names in a file without TextDecoder', async () => {
+  const input = await readFile(
+    new URL('./fixtures/jpegxl/m8-static/custom-filters-lossless.jxl', import.meta.url),
+  )
+  const layer = 'Ebene für 日本 𠀀'
+  const encoded = new TextEncoder().encode(layer)
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    const decoder = await jpegxlCodec.createDecoder?.(new MemorySource(input), defaultImageLimits, {
+      frame: 0,
+    })
+    expect(decoder?.width).toBe(32)
+    expect(utf8Text(encoded)).toBe(layer)
+    // A damaged name still fails.
+    expect(() => utf8Text(encoded.subarray(0, -1))).toThrow(URIError)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

@@ -359,6 +359,7 @@ it('suggests PackBits when the runtime cannot open ZIP streams', async () => {
       name: 'ImageError',
       code: 'UNSUPPORTED_OPERATION',
       message: expect.stringMatching(/DecompressionStream.*PackBits/),
+      details: { missing: 'DecompressionStream' },
     })
     expect((await pixelsOf(packed)).pixels.length).toBe(count * 3)
   } finally {
