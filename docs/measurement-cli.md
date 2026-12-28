@@ -22,22 +22,22 @@ npx purejsimage cite fans-1.pdf --row High --heading 'Power (W)' --near 'Fan A'
 npx purejsimage compare fans-1.pdf fans-2.pdf
 ```
 
-The last two need a version after 0.31.0.
+The last two need version 0.32.0 or newer.
 
 | Command | What it does |
 | --- | --- |
 | `text PDF` | Prints the stored words of one page. |
-| `tables PDF` | Prints [every table](https://github.com/PureJsImage/PureJsImage/blob/main/docs/tables.md) with the names of each row and column. A folder gives CSV. Needs a version after 0.31.0. |
+| `tables PDF` | Prints [every table](https://github.com/PureJsImage/PureJsImage/blob/main/docs/tables.md) with the names of each row and column. A folder gives CSV. Needs version 0.32.0 or newer. |
 | `cite PDF --find TEXT` | Finds a value and saves its picture and a [citation](/cite/). |
-| `cite PDF --row NAME --heading NAME` | Gives the value that stands there. Needs a version after 0.31.0. |
-| `cite FILE --point X,Y` | Cites a stored sample of measured data. `--measure mean` cites a mean, and `minimum` and `maximum` work too. Needs a version after 0.31.0. |
+| `cite PDF --row NAME --heading NAME` | Gives the value that stands there. Needs version 0.32.0 or newer. |
+| `cite FILE --point X,Y` | Cites a stored sample of measured data. `--measure mean` cites a mean, and `minimum` and `maximum` work too. Needs version 0.32.0 or newer. |
 | `cite CITATION.json FILE` | Checks whether the place still says the same. |
-| `evidence FOLDER --job JOB.json --output RESULT` | Asks all files the same questions and writes [one table](/guides/one-table-from-many-reports/). `evidence RESULT --check` checks it again. Needs a version after 0.31.0. |
-| `compare OLD NEW` | [Compares two pictures](/compare/). With a version after 0.31.0, it also takes two folders or two PDF files. |
+| `evidence FOLDER --job JOB.json --output RESULT` | Asks all files the same questions and writes [one table](/guides/one-table-from-many-reports/). `evidence RESULT --check` checks it again. Needs version 0.32.0 or newer. |
+| `compare OLD NEW` | [Compares two pictures](/compare/). With version 0.32.0 or newer, it also takes two folders or two PDF files. |
 
 `text`, `cite` and `compare` take `--words tesseract` to [read a scanned PDF](/guides/read-scanned-pdf/)
 with Tesseract, which you install yourself. `--hidden-words replace` also reads pages whose invisible
-words are poor. Both need a version after 0.31.0.
+words are poor. Both need version 0.32.0 or newer.
 
 Read `found` in the answer of `cite`. A search ends with exit code 0, also when it finds nothing. `evidence`
 ends with 2 when a line needs a person, and with 1 when a value is missing or a citation does not fit.

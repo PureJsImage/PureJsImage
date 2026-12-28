@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/ai-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Show a model PDF pages, photos, TIFF, PSD and DICOM files. A Vercel AI SDK tool that also finds text in PDFs and crops large images",
   "license": "MIT",
   "keywords": [

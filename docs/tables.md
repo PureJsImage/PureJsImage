@@ -12,7 +12,7 @@ npx purejsimage tables reports --row High --output power.csv --pictures power
 2. The second one reads a folder. It writes one line for each row of all files, and a small picture of each row.
 3. Read the column `sure`. Look at the picture of a line that says `no`.
 
-It works for PDF files with stored words. This needs a version after 0.31.0.
+It works for PDF files with stored words. This needs version 0.32.0 or newer.
 
 Add [`--names "power"`](evidence.md#find-the-names-first) to find names across files and draft a job, or
 [`--check check.png`](evidence.md#check-the-pictures) to see doubtful cells in one picture.

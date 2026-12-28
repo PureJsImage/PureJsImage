@@ -38,5 +38,9 @@
   "0.30.0": {
     "api.md": "eabb05c4310e102e2d4ebe43043bc5f61968bd1815744322bebbe12c42033c1e",
     "index.json": "83dffb850c3cfa04ae027c4c8b915f27154d7c6a7e73aa0e4caa7e925afeb098"
+  },
+  "0.31.0": {
+    "api.md": "52804a01dc935fc2805f057f5ddf5625ab8bf538c2636a4e193878b01d59a0bd",
+    "index.json": "17040c0cac3da64ed6eec2ae0ba9f8e0ced501453c6042d28fea33cb5c662d2e"
   }
 }

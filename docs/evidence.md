@@ -14,7 +14,7 @@ npx purejsimage evidence result/ --check
 2. Open `report.html` in a browser. The lines that need a person come first.
 3. The second command checks the table, source files, citations and pictures. It lists what changed.
 
-This needs a version after 0.31.0. The name of the command can still change.
+This needs version 0.32.0 or newer. The name of the command can still change.
 
 This is `power.json` for a report with a table of fans:
 

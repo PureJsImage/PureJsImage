@@ -60,7 +60,7 @@ HEIC pictures do not open here. `purejsimage --help` lists the commands in 7 lin
 
 For scanned PDFs, register `purejsimage({ words: readScan })`. The host chooses the
 [reader](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) for `text` and `cite`.
-The shell refuses `--words`. This needs a version of PureJsImage after 0.31.0.
+The shell refuses `--words`. This needs PureJsImage 0.32.0 or newer.
 
 A file named `-` is a pipe:
 

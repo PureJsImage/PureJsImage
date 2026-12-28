@@ -150,7 +150,7 @@ await writeFile('close.png', close.bytes)
 
 `x`, `y`, `width`, `height` and `area` in a table count pixels of the source image at full
 resolution, also after a crop and on a smaller `level`. So `image.region(table.row(0))` is the first
-object. With a version after 0.31.0, use its `label` to [cite the area](cite.md#cite-a-number).
+object. With version 0.32.0 or newer, use its `label` to [cite the area](cite.md#cite-a-number).
 Pass `{ measure: spots, object: 1, column: 'area' }` to `cite` for object 1.
 
 With matching axis units you also get `physicalArea`, such as m².

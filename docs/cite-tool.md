@@ -84,7 +84,7 @@ fans-2.pdf no This is another file. The place says "24.1" there, and the citatio
 The number 23.4 stands in two rows of the report. Without `near`, `found` is `unclear` and `citations`
 holds both places. Show them to the person who asked. Do not pick one.
 
-With a version after 0.31.0, `cite` also takes the names: `{ row: 'High', heading: 'Power (W)', near: 'Fan A' }`.
+With version 0.32.0 or newer, `cite` also takes the names: `{ row: 'High', heading: 'Power (W)', near: 'Fan A' }`.
 
 In a terminal:
 

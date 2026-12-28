@@ -110,9 +110,12 @@ function originals(format: Format): readonly (readonly [name: string, data: Uint
   ]
   const files = folders
     .flatMap((folder) => globSync(`${folder}/**/*`))
-    .filter(
-      (file) => endings[extname(file).toLowerCase()] === format && statSync(file).size < 400_000,
-    )
+    .filter((file) => {
+      if (endings[extname(file).toLowerCase()] !== format) return false
+      // The results of a folder job have a folder for each PDF, with its name.
+      const stats = statSync(file)
+      return stats.isFile() && stats.size < 400_000
+    })
     .sort()
   return [
     ...made[format],
