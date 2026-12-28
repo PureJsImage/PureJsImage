@@ -1,0 +1,33 @@
+docs/evidence.md
+  s_6c66c728ae6491::t_d55e7b1527de11 5,56-58,144,158,194
+  s_6c66c728ae6491::t_3779ddad37302e 49-50,157
+  s_6c66c728ae6491::t_c0436c210400bf 12-15,19,39-40,99-100,125-126,132-133,148,151,156,159-160
+docs/cite.md
+  s_6c66c728ae6491::t_c0436c210400bf 10,13,19-20,93,141
+docs/measurement-raman.md
+  s_6c66c728ae6491::t_d55e7b1527de11 44
+docs/tables.md
+  s_6c66c728ae6491::t_d55e7b1527de11 84,107-108,128-131
+  s_6c66c728ae6491::t_3779ddad37302e 10-12,14,126
+  s_6c66c728ae6491::t_e5271f2a3fa2f2 21,47,66,92,99,121-125
+docs/convert.md
+  s_6c66c728ae6491::t_d55e7b1527de11 25,44,123,240
+  s_6c66c728ae6491::t_e5271f2a3fa2f2 28,132,147,176-177
+  s_6c66c728ae6491::t_3779ddad37302e 146,226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d7eb10138b14466c164428ef9fc64acee367f1f",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
