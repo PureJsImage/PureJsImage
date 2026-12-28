@@ -144,6 +144,7 @@ it('checks gzip fields, header CRC, payload checksum, size and trailing bytes', 
     await expect(unpack(broken, 'gzip', 1)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   }
 })
+const nodeMajor = Number(process.versions.node.split('.')[0])
 it('rejects the same invalid streams as DecompressionStream', async () => {
   // Reserved block, invalid stored length, distance before start, oversubscribed and incomplete code lengths.
   for (const raw of [
@@ -166,7 +167,9 @@ it('rejects the same invalid streams as DecompressionStream', async () => {
       Buffer.concat([data, Buffer.of(1)]),
       Buffer.concat([data, data]),
     ]) {
-      await expect(platform(broken, format)).rejects.toThrow()
+      // The standard rejects extra data. Some versions of Node.js 22 and 24 accept it.
+      if (broken.length < data.length || nodeMajor >= 26)
+        await expect(platform(broken, format)).rejects.toThrow()
       await expect(unpack(broken, format, 1)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     }
   }

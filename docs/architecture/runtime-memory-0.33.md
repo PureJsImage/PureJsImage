@@ -325,7 +325,7 @@ In the [stress run](../../benchmark/isolates/stress.mts), the same local Dynamic
 50 warm calls and 100 sequential images. The guest call count reached 160. No requests remained
 active between stages. Both instance IDs stayed the same. Up to four reads overlapped.
 JPEG processing stayed serial. Cancelling one request spared its neighbor. The fifth concurrent
-upload received HTTP 429. Process RSS reached 168.2 MiB. Check retention over a longer run.
+upload received HTTP 429. Process RSS reached 175.5 MiB. Check retention over a longer run.
 
 The [local Lambda handler](../../benchmark/aws-lambda/README.md) resized Old Faithful
 and a 4000 × 3000 RGBA gradient and rendered a PDF. Node 26.15.1 ran three fresh processes
