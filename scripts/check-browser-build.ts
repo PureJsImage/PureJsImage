@@ -83,7 +83,8 @@ for (const input of bundled) {
     throw new Error(`Default browser bundle contains the optional helper ${input}`)
 }
 
-await build({
+const optional = await build({
+  metafile: true,
   entryPoints: [
     'src/text/index.ts',
     'src/svg/index.ts',
@@ -112,6 +113,13 @@ await build({
   platform: 'browser',
   write: false,
 })
+
+const pdf = optional.metafile.outputs['dist/cite/pdf/index.js']
+if (!pdf) throw new Error('Missing PDF citation bundle')
+for (const [input, { bytesInOutput }] of Object.entries(pdf.inputs)) {
+  if (bytesInOutput && /^src\/(scientific|geo)\/readers\//u.test(input))
+    throw new Error(`PDF citations include the unrelated reader ${input}`)
+}
 
 const hdrResult = await build({
   bundle: true,

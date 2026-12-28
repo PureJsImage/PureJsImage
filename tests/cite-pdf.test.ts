@@ -49,15 +49,34 @@ it('opens the same words, row and page region in either entry', async () => {
   await compare(report, { page: 1, region: { x: 50, y: 120, width: 200, height: 50 } })
 })
 
+const figure = pageFile('100 0 0 100 0 0 cm /X Do', '/XObject<</X 5 0 R>>', [
+  streamObject(
+    '/Subtype/Image/Width 4/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray',
+    'abcd'.repeat(4),
+  ),
+])
+
 it('keeps figures and their samples in the PDF entry', async () => {
-  const figure = pageFile('100 0 0 100 0 0 cm /X Do', '/XObject<</X 5 0 R>>', [
-    streamObject(
-      '/Subtype/Image/Width 4/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray',
-      'abcd'.repeat(4),
-    ),
-  ])
   await compare(figure, { dataset: 0 })
+  await compare(figure, { dataset: 0, component: 0, measure: 'mean' })
   await compare(figure, { dataset: 0, component: 0, point: { x: 1, y: 2 } })
+})
+
+it('points spectral measurements to the general entry', async () => {
+  await expect(
+    pdf.cite(figure, {
+      measure: {
+        schemaVersion: 1,
+        operation: 'ndvi',
+        datasetId: 'B04',
+        roi: { x: 0, y: 0, width: 1, height: 1 },
+        maskClouds: false,
+      },
+    }),
+  ).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    message: expect.stringContaining('purejsimage/cite'),
+  })
 })
 
 it('keeps table readings and every pixel of a check sheet', async () => {
