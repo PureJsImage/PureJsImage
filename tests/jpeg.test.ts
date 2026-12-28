@@ -25,6 +25,7 @@ import {
   verifyJpegTerminalRestart,
   withJpegTerminalSuffix,
 } from './helpers/jpeg-terminal-restart.ts'
+import { reusedSource } from './hostile-source.ts'
 import {
   channelSwappingRgbProfile,
   constantGrayCmykProfile,
@@ -697,6 +698,25 @@ describe('JPEG pixel pipeline', () => {
       expect(createHash('sha256').update(scaled.data).digest('hex')).toBe(digest)
     },
   )
+
+  it('reads a large baseline scan once when the source reuses its page', async () => {
+    const file = await readFile('benchmark/agent-tasks/inputs/geyser.jpg')
+    const source = reusedSource(file, new Uint8Array(262_144))
+    let next = 0
+    const image = await Image.open({
+      size: file.length,
+      async read(offset, length) {
+        expect(offset).toBe(next)
+        next += length
+        return source.read(offset, length)
+      },
+    })
+    const bytes = await image.resize({ width: 800 }).jpeg().toUint8Array()
+    expect(next).toBe(file.length)
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+      '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9',
+    )
+  })
 
   it('keeps exact 1/8 baseline pixels across entropy buffer refills', async () => {
     const input = await readFile('benchmark/corpus/files/hdr-surgery-synthetic-12mp.jpg')
