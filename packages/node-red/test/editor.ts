@@ -83,13 +83,16 @@ test('load the sample in the Node-RED editor and inspect the compression dialog'
   const address = server.address()
   assert.ok(address && typeof address === 'object')
   t.after(() => RED.stop())
-  const information = new Promise<unknown>((resolve, reject) => {
+  const information = new Promise<{ image: unknown; payload: Buffer }>((resolve, reject) => {
     const failures = new Set<string>()
-    let details: unknown
+    let details: { image: unknown; payload: Buffer } | undefined
     const timeout = setTimeout(() => reject(new Error('Missing sample image output')), 20000)
     t.after(() => clearTimeout(timeout))
     RED.hooks.add('onReceive', ({ destination, msg }) => {
-      if (destination.node.name === 'Upload details') details = msg.image
+      if (destination.node.name === 'Upload details') {
+        assert.ok(Buffer.isBuffer(msg.payload))
+        details = { image: msg.image, payload: msg.payload }
+      }
       if (destination.node.name === 'Unexpected success')
         reject(new Error('Accepted a multi-picture JPEG'))
       if (destination.node.name === 'Expected errors') {
@@ -148,10 +151,13 @@ test('load the sample in the Node-RED editor and inspect the compression dialog'
   await examples.getByText('photo', { exact: true }).click()
   assert.ok(await page.locator('#red-ui-clipboard-dialog-ok').isEnabled())
   assert.deepEqual(errors, [])
-  assert.deepEqual(await information, {
+  const { image, payload } = await information
+  assert.ok(payload.length <= 100_000)
+  assert.equal(payload.readUInt16BE(0), 0xffd8)
+  assert.deepEqual(image, {
     inputBytes: 231879,
     maxBytes: 100000,
-    bytes: 87611,
+    bytes: payload.length,
     width: 640,
     height: 395,
     quality: 90,
