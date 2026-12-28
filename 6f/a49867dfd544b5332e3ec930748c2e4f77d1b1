@@ -1,0 +1,24 @@
+sandboxes/REQUESTS.md
+  s_6619566bbf0d23::t_1dd11505b834a8 52
+  s_6619566bbf0d23::t_0fea480a9e47aa 20-21,51
+docs-astro/src/pages/guides/isolates.astro
+  s_6619566bbf0d23::t_1dd11505b834a8 114
+docs/isolates.md
+  s_6619566bbf0d23::t_0fea480a9e47aa 304-306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6fa49867dfd544b5332e3ec930748c2e4f77d1b1",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
