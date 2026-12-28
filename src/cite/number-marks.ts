@@ -130,12 +130,16 @@ function markOn(
     while (i >= -2 * h && !ink(i, j)) i--
     if (i < -2 * h) continue
     const end = i
-    while (i >= end - h && ink(i, j)) i--
+    while (i >= end - 1.2 * h && ink(i, j)) i--
     const length = end - i
-    if (length < h * 0.28 || length > h * 0.9) continue
+    if (length < h * 0.2 || length > h * 1.2) continue
     const mid = (end + i) >> 1
-    const pad = Math.ceil(h * 0.2)
-    if (ink(mid, j - pad) || ink(mid, j + pad)) continue
+    // Include the opposite edge of a hollow bullet when measuring its height.
+    let top = 0,
+      bottom = h - 1
+    while (top < j && !ink(mid, top)) top++
+    while (bottom > j && !ink(mid, bottom)) bottom--
+    if (length < 2 * (bottom - top + 1)) continue
     let continues = false
     for (let k = i; k >= i - length; k--) {
       if (ink(k, j)) {
