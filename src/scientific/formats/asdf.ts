@@ -1,6 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeLz4Block } from '../../compression/lz4/block.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, decoderFor } from '../../host-globals.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificCompanionResolver, ScientificResource } from '../reader.ts'
 import { decodeAsdfBzip2 } from './asdf-bzip2.ts'
@@ -8,7 +9,7 @@ import { type AsdfArray, type AsdfTreeLimits, parseAsdfTree } from './asdf-tree.
 import { inflateBlock } from './deflate-block.ts'
 
 // https://www.asdf-format.org/projects/asdf-standard/en/latest/file_layout.html
-export const asdfSignature = new TextEncoder().encode('#ASDF ')
+export const asdfSignature = asciiBytes('#ASDF ')
 const blockMagic = 0xd3424c4b
 const minimumHeader = 54
 
@@ -43,8 +44,8 @@ const readTree = async (source: ImageSource, maxHeaderBytes: number, options: Ab
         bytes[lineStart + 1] === 46 &&
         bytes[lineStart + 2] === 46
       ) {
+        const decoder = decoderFor('utf-8', { fatal: true, ignoreBOM: true })
         try {
-          const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
           return { text: decoder.decode(bytes.subarray(0, lineStart)), end: i + 1 }
         } catch {
           throw invalidInput('ASDF tree is not valid UTF-8')

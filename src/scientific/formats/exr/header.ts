@@ -1,10 +1,12 @@
 import type { AbortOptions } from '../../../abort.ts'
 import {
+  ImageError,
   invalidInput,
   limitExceeded,
   truncatedInput,
   unsupportedOperation,
 } from '../../../errors.ts'
+import { savedDecoder } from '../../../host-globals.ts'
 import { type ImageSource, readExactly } from '../../../source.ts'
 
 export const isExr = (b: Uint8Array) => b[0] === 118 && b[1] === 47 && b[2] === 49 && b[3] === 1
@@ -29,12 +31,13 @@ export interface Level {
 }
 
 const more = Symbol()
-const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+const utf8 = savedDecoder('utf-8', { fatal: true, ignoreBOM: true })
 function text(bytes: Uint8Array) {
   if (bytes.length > 255 || bytes.includes(0)) throw invalidInput('Invalid OpenEXR name')
   try {
     return utf8.decode(bytes)
-  } catch {
+  } catch (error) {
+    if (error instanceof ImageError) throw error
     throw invalidInput('Invalid OpenEXR UTF-8 name')
   }
 }

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, headerText } from '../../host-globals.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import type {
   ScientificAxisDescriptor,
@@ -13,7 +14,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
-import { createContiguousArrayDataset, type ContiguousArrayLimits } from './interchange-shared.ts'
+import { type ContiguousArrayLimits, createContiguousArrayDataset } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export interface EbsdTextReaderLimits extends ContiguousArrayLimits {
@@ -334,7 +335,7 @@ export const createEbsdTextReader = (
         Math.min(context.primary.source.size, 8_192),
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      const text = new TextDecoder().decode(bytes)
+      const text = decoderFor().decode(bytes)
       const dialect = text.startsWith('Channel Text File')
         ? 'CTF'
         : /^#.*(?:GRID|XSTEP|NCOLS_ODD)/mu.test(text)
@@ -363,12 +364,7 @@ export const createEbsdTextReader = (
         context.primary.source.size,
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      let text: string
-      try {
-        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-      } catch {
-        throw invalidInput('EBSD text is not valid UTF-8')
-      }
+      const text = headerText(bytes, 'EBSD text is not valid UTF-8')
       const parsed = text.startsWith('Channel Text File')
         ? parseCtf(text, limits)
         : parseAng(text, limits)

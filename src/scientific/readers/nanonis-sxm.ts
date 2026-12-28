@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, headerText } from '../../host-globals.ts'
 import type { ImageSource } from '../../source.ts'
 import type {
   ScientificAxisDescriptor,
@@ -19,8 +20,8 @@ import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits, topLineFirst } from './microscopy-shared.ts'
 import { resourceHasHint } from './shared.ts'
 
-const signature = new TextEncoder().encode(':NANONIS_VERSION:')
-const endMarker = new TextEncoder().encode(':SCANIT_END:')
+const signature = asciiBytes(':NANONIS_VERSION:')
+const endMarker = asciiBytes(':SCANIT_END:')
 const binaryMarker = Uint8Array.of(0x1a, 0x04)
 
 export interface NanonisSxmReaderLimits {
@@ -180,14 +181,10 @@ const parseSxm = async (
   }
   const marker = findBytes(prefix, binaryMarker, end + endMarker.byteLength)
   if (marker < 0) throw truncatedInput('Nanonis SXM binary marker is missing')
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(
-      prefix.subarray(0, end + endMarker.byteLength),
-    )
-  } catch {
-    throw invalidInput('Nanonis SXM header is not valid UTF-8')
-  }
+  const text = headerText(
+    prefix.subarray(0, end + endMarker.byteLength),
+    'Nanonis SXM header is not valid UTF-8',
+  )
   const sections = parseSections(text)
   const version = required(sections, 'NANONIS_VERSION').trim()
   if (version !== '2') throw unsupportedOperation(`Nanonis SXM version ${version} is unsupported`)

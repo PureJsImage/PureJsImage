@@ -1,4 +1,5 @@
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, savedDecoder } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument } from '../../xml.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -6,7 +7,7 @@ import { inflateBlock } from './deflate-block.ts'
 
 const memberLimit = 16 * 1024 * 1024
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-const ascii = new TextDecoder()
+const ascii = savedDecoder()
 
 export const isBcfContainer = (bytes: Uint8Array) =>
   ascii.decode(bytes.subarray(0, 8)) === 'AAMVHFSS' &&
@@ -131,7 +132,7 @@ export const readBcfDatabase = async (context: Readonly<ScientificOpenContext>) 
   const { header: bytes, readMap } = await openDirectory(context)
   const declaration = ascii.decode(bytes.subarray(0, 128))
   const decoder = /encoding=['"]windows-1252['"]/i.test(declaration)
-    ? new TextDecoder('windows-1252')
+    ? decoderFor('windows-1252')
     : ascii
   const root = parseXmlDocument(decoder.decode(bytes), {
     maxElements: 100000,

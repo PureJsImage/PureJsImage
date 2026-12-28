@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedEncoder } from '../../host-globals.ts'
 import { defaultOutputBytes } from '../../limits.ts'
 import { deflateBlock } from '../formats/deflate-block.ts'
 import { nativeLittleEndian } from '../numeric-tile.ts'
@@ -58,7 +59,7 @@ export interface XisfWriteOptions extends AbortOptions {
   readonly maxOutputBytes?: number
 }
 
-const encoder = new TextEncoder()
+const encoder = savedEncoder()
 const maxHeaderBytes = 4_194_304
 const align = (n: number) => Math.ceil(n / 4096) * 4096
 

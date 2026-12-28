@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
 import { normalizeScientificRelativeName, type ScientificResource } from '../reader.ts'
@@ -13,12 +14,7 @@ const readXml = async (resource: ScientificResource, limit: number, options: Abo
   const { source } = resource
   if (source.size > limit) throw limitExceeded('Sentinel-1 XML exceeds its metadata budget')
   const bytes = await readExactly(source, 0, source.size, options)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('Invalid UTF-8 in Sentinel-1 XML')
-  }
+  const text = headerText(bytes, 'Invalid UTF-8 in Sentinel-1 XML')
   return parseXmlDocument(text, { maxCharacters: limit, maxElements: 100000 })
 }
 

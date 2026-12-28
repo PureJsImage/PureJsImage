@@ -1,6 +1,6 @@
 import { crc32 } from '../../codecs/crc32.ts'
-
-import { invalidInput } from '../../errors.ts'
+import { ImageError, invalidInput } from '../../errors.ts'
+import { savedDecoder, savedEncoder } from '../../host-globals.ts'
 
 // This is a bounded transport for the labs' own files. No compression, links,
 // directory entries, extra fields, data descriptors, disk splits or ZIP64.
@@ -11,8 +11,8 @@ const utf8 = 0x0800
 const localSignature = 0x04034b50
 const centralSignature = 0x02014b50
 const endSignature = 0x06054b50
-const encoder = new TextEncoder()
-const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+const encoder = savedEncoder()
+const decoder = savedDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 function check(condition: boolean, reason: string): void {
   if (!condition) throw invalidInput(`Invalid lab ZIP. ${reason}`)
@@ -162,7 +162,8 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
     let name: string
     try {
       name = decoder.decode(encoded)
-    } catch {
+    } catch (error) {
+      if (error instanceof ImageError) throw error
       throw invalidInput('Invalid lab ZIP. Invalid UTF-8 name.')
     }
     addPath(paths, name)

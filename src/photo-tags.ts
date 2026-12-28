@@ -1,6 +1,7 @@
 import { invalidInput, limitExceeded } from './errors.ts'
+import { savedEncoder } from './host-globals.ts'
 
-const utf8 = new TextEncoder()
+const utf8 = savedEncoder()
 export interface JpegTags {
   readonly description?: string
   readonly artist?: string

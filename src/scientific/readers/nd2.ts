@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../../source.ts'
 import { inflateBlock } from '../formats/deflate-block.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -27,7 +28,7 @@ const signature = 'ND2 FILE SIGNATURE CHUNK NAME01!'
 const footer = 'ND2 CHUNK MAP SIGNATURE 0000001!'
 const mapName = 'ND2 FILEMAP SIGNATURE NAME 0001!'
 const magic = 0x0abeceda
-const ascii = new TextDecoder()
+const ascii = savedDecoder()
 const metadataKeys = new Set([
   'ImageAttributes!',
   'ImageAttributesLV!',

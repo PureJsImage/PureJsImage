@@ -6,6 +6,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
@@ -319,6 +320,7 @@ const readHeader = async (
   options: Readonly<AbortOptions>,
 ): Promise<{ readonly cards: readonly FitsHeaderCard[]; readonly nextOffset: number }> => {
   const cards: FitsHeaderCard[] = []
+  const decoder = decoderFor('ascii')
   for (let block = 0; block < maxHeaderBlocks; block += 1) {
     const blockOffset = offset + block * blockBytes
     if (blockOffset + blockBytes > source.size)
@@ -327,7 +329,7 @@ const readHeader = async (
     for (const byte of bytes) {
       if (byte < 0x20 || byte > 0x7e) throw invalidInput('FITS header contains non-ASCII content')
     }
-    const text = new TextDecoder('ascii').decode(bytes)
+    const text = decoder.decode(bytes)
     for (let card = 0; card < blockBytes / cardBytes; card += 1) {
       const parsed = parseCard(text.slice(card * cardBytes, (card + 1) * cardBytes))
       cards.push(parsed)

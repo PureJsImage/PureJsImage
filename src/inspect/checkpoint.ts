@@ -4,7 +4,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url'
 import { throwIfAborted } from '../abort.ts'
 import { readBounded } from '../analysis/measurements/directory.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { savedDecoder } from '../host-globals.ts'
 import { recordValue } from '../scientific/input-values.ts'
 import { checkedEntry } from './cache-entry.ts'
 import {
@@ -43,7 +44,7 @@ async function fingerprint() {
 }
 
 let build: Promise<string> | undefined
-const text = new TextDecoder('utf-8', { fatal: true })
+const text = savedDecoder('utf-8', { fatal: true })
 async function read(path: string, max: number, options: ScanOptions) {
   const file = await fileInfo(path)
   if (!file) return
@@ -57,7 +58,8 @@ async function fields(path: string, max: number, options: ScanOptions) {
   if (!buffer) return
   try {
     return recordValue(JSON.parse(text.decode(buffer)), 'Scan checkpoint')
-  } catch {
+  } catch (error) {
+    if (error instanceof ImageError && error.details?.missing) throw error
     throw invalidInput('Invalid scan checkpoint. Choose a fresh output.')
   }
 }

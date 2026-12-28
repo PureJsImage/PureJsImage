@@ -1,10 +1,11 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { checkExtent, indexAxis, viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
 
 export const opdxReaderDescriptor = instrument('opdx', 'Bruker OPDx', ['opdx'])
-const text = new TextDecoder()
+const text = savedDecoder()
 const signature = 'VCA DATA\x01\0\0U'
 interface Item {
   type: number

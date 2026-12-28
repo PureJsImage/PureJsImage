@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { FitsHdu, FitsHeaderValue } from './fits.ts'
@@ -260,7 +261,7 @@ const physicalReal = (raw: number, column: FitsTableColumn): number | null => {
   return raw * Number(column.scale) + Number(column.zero)
 }
 
-const decoder = new TextDecoder()
+const decoder = savedDecoder()
 
 const readText = (
   view: DataView,

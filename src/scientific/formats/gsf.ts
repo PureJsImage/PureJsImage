@@ -1,5 +1,6 @@
 import { canvasRegion } from '../../codecs/rgba-frame.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
+import { asciiBytes, headerText } from '../../host-globals.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import {
   defaultOutputBytes,
@@ -25,7 +26,7 @@ import type {
 } from '../legacy-dataset.ts'
 
 const magic = 'Gwyddion Simple Field 1.0\n'
-const magicBytes = new TextEncoder().encode(magic)
+const magicBytes = asciiBytes(magic)
 const initialHeaderBytes = 2048
 const fieldNamePattern = /^[A-Za-z_][A-Za-z0-9_]*$/
 const reservedFields = new Set([
@@ -185,12 +186,7 @@ const parseGsfHeader = async (
   for (let index = nul; index < dataOffset; index += 1) {
     if (padded[index] !== 0) throw invalidInput('GSF header padding must contain only NUL bytes')
   }
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(padded.subarray(0, nul))
-  } catch {
-    throw invalidInput('GSF header is not valid UTF-8')
-  }
+  const text = headerText(padded.subarray(0, nul), 'GSF header is not valid UTF-8')
   return parseHeaderText(text, dataOffset)
 }
 

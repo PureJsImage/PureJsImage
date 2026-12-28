@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -160,7 +161,7 @@ async function prepare(
         meter.measure(bindImageSourceSignal(raw, signal)),
         signal,
       )
-      const prefix = new TextDecoder().decode(header.subarray(0, 32))
+      const prefix = decoderFor().decode(header.subarray(0, 32))
       enviHeader = /^\s*ENVI[\r\n]/u.test(prefix)
       const { names, resolver } = companionSet(options.companions)
       context = {

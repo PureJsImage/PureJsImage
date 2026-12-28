@@ -1,5 +1,9 @@
 import { normalizeOperationJsonObject } from '../../operations/descriptor.ts'
-import { createOperationRegistry, createValueTypeRegistry } from '../../operations/registry.ts'
+import {
+  createOperationRegistry,
+  createValueTypeRegistry,
+  type OperationRegistry,
+} from '../../operations/registry.ts'
 import type { NormalizedScientificDatasetDescriptor } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { scientificDatasetValueTypeDefinition } from '../builtins.ts'
@@ -28,7 +32,7 @@ const operation = defineOperation('registered-spectrum', 'Registered native coun
   selectionHash: token,
   direction: token,
 })
-const operations = createOperationRegistry([operation])
+let operations: OperationRegistry | undefined
 
 export async function registeredProject(
   image: ScientificDatasetIdentity,
@@ -99,6 +103,7 @@ export async function registeredProject(
     providerPolicy: measurementPolicy,
     createdWith,
   }
+  operations ??= createOperationRegistry([operation])
   const valueTypes = createValueTypeRegistry([
     scientificDatasetValueTypeDefinition,
     ...createRoiValueTypeDefinitions(descriptor),
