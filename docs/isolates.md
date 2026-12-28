@@ -171,12 +171,18 @@ Write an ES module with one default async function.
 With a binding, call tools.run() once and keep the answer and pictures.
 With file bytes, import from './image.js' and use only the supplied bytes.
 Return { answer, pictures } with pictures as an array of Uint8Array.
-Keep the result below 1 MB after base64. Use a small region if needed.
+Keep the result below 1 MB after base64. Ask before reducing the picture.
 Keep notes and citations. If found is unclear or no, say why.
 There is no shell, npm or network. Timers cannot stop a loop.
 ```
 
 ## Checks and limits
+
+The citation uses `limits.maxWorkingBytes` and `limits.maxPageSteps`. They cover work inside
+the job. The host must still budget for the module, upload, response and concurrent requests.
+For a photo, [limit one conversion](image-memory.md) with `maxManagedBytes`. If the plan
+refuses before writing, retry once with a sink only when it offers `sameOutput: true`.
+Otherwise stop, report the requirement or reason and ask.
 
 **A timer cannot stop a running loop.** In local workerd, 100 million square roots took 185 ms
 on both clocks. A 1 ms abort timer had still not fired. With `Date.now()` and `performance.now()`
@@ -205,7 +211,8 @@ The counts are in bytes. Run `node sizes.ts` in the example folder to repeat the
 
 ## Local measurements
 
-On 27 December 2026 we ran the checkout on a shared Linux machine with an Intel Core i7-10700,
+On 27 December 2026 we ran the development checkout for 0.32.0 on a shared Linux machine
+with an Intel Core i7-10700,
 Node.js 26.15.1, Miniflare 5.20261208.1 and workerd 1.20261208.1. It was busy. Each cell gives
 the median of seven runs and the full range. The order of the designs alternated.
 

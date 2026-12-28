@@ -15,9 +15,9 @@ See the [manifest](capabilities/manifest.json) for the exact formats and limits.
 
 ## Current plan
 
-[Will this image job fit?](docs/architecture/runtime-memory-0.33.md) is the plan for 0.33.
-It starts with resizing a large photo on a small server. The [checklist](docs/architecture/runtime-memory-0.33.md#progress)
-covers memory limits, retries that keep the same output and measurements across runtimes.
+For 0.33, [check whether a photo resize fits](docs/image-memory.md) and retry with a sink
+when it can write the same file. Compare the buffer limit with peak memory on the host.
+The [checklist](docs/architecture/runtime-memory-0.33.md#progress) tracks the work and local measurements.
 
 ## Previous plan
 

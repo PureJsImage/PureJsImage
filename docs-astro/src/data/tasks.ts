@@ -21,6 +21,12 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
       'browser upload jpeg jpg target file size bytes reduce compress 100kb 500kb limit_exceeded images too large before uploading fit under shrink',
   },
   {
+    topic: 'Uploads',
+    title: 'Will this image job fit?',
+    href: '/guides/image-memory/',
+    keywords: 'memory limit upload resize convert maxManagedBytes sink retry lambda worker rss',
+  },
+  {
     topic: 'Pixels',
     title: 'Convert Canvas or RGBA to PNG',
     href: '/raw-pixels/',
