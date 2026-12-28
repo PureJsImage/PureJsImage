@@ -25,7 +25,7 @@ All notable changes to PureJsImage are documented in this file.
   `explainVariants` can refuse a damaged JPEG that it planned before.
 - TypeScript with the `browser` condition no longer accepts file paths in `convert`, `inspect` and other imports
   that also open paths in Node.js. Browsers never could open them.
-- The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams.
+- The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams. A damaged PDF page is shown up to the damage there too.
 - [Folder jobs](docs/evidence.md) reuse table readings and pictures across questions about the same PDF page. We asked
   for three table rows four times each on page 55 of a 150-page annual report. After a first run in the same process,
   the twelve questions took 0.83 s. 0.32.0 took 5.2 s. The answers and pictures matched. We did not compare `value`
@@ -46,7 +46,6 @@ All notable changes to PureJsImage are documented in this file.
 - PDF tables warn about a separate sign inside a ruled cell and about a drawn sign on either side of an amount.
 - Repeated answers have their own picture coordinates and file details. Changing one answer leaves the others as they are.
 - PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
-- Readers that need a missing API now name it in `details.missing` so the host can supply it.
 - Closing a PDF document or image view releases its input buffers.
 - Reloading an image worker removes its previous message listener and releases the old library.
 

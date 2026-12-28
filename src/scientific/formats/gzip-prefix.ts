@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
-import { missingGlobal, portable } from '../../host-globals.ts'
+import { ImageError } from '../../errors.ts'
+import { portable } from '../../host-globals.ts'
 import { drainStream } from '../../stream-inflate.ts'
 
 /**
@@ -31,13 +32,10 @@ export async function gzipPrefix(input: Uint8Array, length: number, signal?: Abo
         write,
         signal,
       )
-  } catch {
+  } catch (error) {
     throwIfAborted(signal)
-    if (filled < length) {
-      // A fallback can lose the bytes before a cut. Only the host can tell if the file is damaged.
-      if (missing) missingGlobal(missing)
-      return
-    }
+    if (error instanceof ImageError && error.details?.missing) throw error
+    if (filled < length) return
   }
   return output.subarray(0, filled)
 }

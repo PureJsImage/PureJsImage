@@ -1,9 +1,15 @@
 import { throwIfAborted } from '../abort.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 
 // 32 KiB history, one 32 KiB output chunk and under 4 KiB for the two trees and lengths.
 // Input belongs to the caller.
 export const inflateWorkingBytes = 69632
+
+// Let timers and events of the host run before the chunk goes on. Bare V8 has no timer.
+const afterTurn = <T>(chunk: T): T | Promise<T> =>
+  typeof setTimeout === 'function'
+    ? new Promise((resolve) => setTimeout(() => resolve(chunk), 0))
+    : chunk
 
 function bad(): never {
   throw invalidInput('Invalid or incomplete Deflate stream')
@@ -178,6 +184,9 @@ export async function* inflateChunks(
 ): AsyncGenerator<Uint8Array<ArrayBuffer>> {
   throwIfAborted(signal)
   const bits = new Bits(compressed, signal)
+  const window = new Uint8Array(Math.min(32768, maximum))
+  let total = 0,
+    open = true
   try {
     if (format === 'deflate') {
       const cmf = await bits.read(8),
@@ -189,42 +198,51 @@ export async function* inflateChunks(
     const literal = new Tree(),
       distance = new Tree()
     const lengths = new Uint8Array(320)
-    const window = new Uint8Array(Math.min(32768, maximum))
-    let total = 0,
-      low = 1,
+    let low = 1,
       high = 0,
       crc = 0xffffffff
-    const output = (size: number) => {
+    const output = (size: number, turn = false) => {
       const chunk = window.slice(0, size)
       if (format === 'gzip') {
         for (let i = 0; i < size; i++) crc = crcByte(crc, chunk[i] ?? 0)
       }
       if (format === 'deflate') {
+        let a = low,
+          b = high
         for (let i = 0; i < size; i++) {
-          low += chunk[i] ?? 0
-          high += low
+          a += chunk[i] ?? 0
+          b += a
         }
-        low %= 65521
-        high %= 65521
+        low = a % 65521
+        high = b % 65521
       }
-      return chunk
+      // The yield waits for this promise. An await in the loop below would cost 10% time.
+      return turn ? afterTurn(chunk) : chunk
     }
-    let last = 0
+    let last = 0,
+      fixed = false
     do {
       throwIfAborted(signal)
-      last = await bits.read(1)
-      const kind = await bits.read(2)
+      if (!bits.fill(3)) await bits.more(3)
+      last = bits.take(1)
+      const kind = bits.take(2)
       let stored = 0
       if (kind === 0) {
         bits.take(bits.left & 7)
         stored = await bits.read(16)
         if ((stored ^ (await bits.read(16))) !== 65535) bad()
       } else if (kind === 1) {
-        lengths.fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280, 288).fill(5, 288)
-        literal.build(lengths, 0, 288, 'literal')
-        distance.build(lengths, 288, 320, 'distance')
-      } else if (kind === 2) await dynamic(bits, lengths, literal, distance)
-      else bad()
+        // A fixed block can have only ten bits. Keep the codes for the next one.
+        if (!fixed) {
+          lengths.fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280, 288).fill(5, 288)
+          literal.build(lengths, 0, 288, 'literal')
+          distance.build(lengths, 288, 320, 'distance')
+          fixed = true
+        }
+      } else if (kind === 2) {
+        fixed = false
+        await dynamic(bits, lengths, literal, distance)
+      } else bad()
       while (kind || stored) {
         let value: number
         if (!kind) {
@@ -261,13 +279,15 @@ export async function* inflateChunks(
           window[total & 32767] = back ? (window[(total - back) & 32767] ?? 0) : value
           if ((++total & 32767) === 0) {
             throwIfAborted(signal)
-            yield output(32768)
+            // Give the host a turn after each 8 MiB.
+            yield output(32768, (total & 0x7fffff) === 0)
           }
         }
       }
     } while (!last)
     bits.take(bits.left & 7)
     throwIfAborted(signal)
+    open = false
     if (total & 32767) yield output(total & 32767)
     if (format === 'deflate') {
       for (const byte of [high >>> 8, high & 255, low >>> 8, low & 255])
@@ -280,6 +300,11 @@ export async function* inflateChunks(
     await bits.more(1)
     if (bits.left) bad()
     throwIfAborted(signal)
+  } catch (error) {
+    // Hand out the bytes before the damage, like a native stream.
+    if (open && total & 32767 && error instanceof ImageError && error.code === 'INVALID_INPUT')
+      yield window.slice(0, total & 32767)
+    throw error
   } finally {
     if (!bits.done) await bits.input.return?.()
   }
