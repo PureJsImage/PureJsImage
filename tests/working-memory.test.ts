@@ -10,6 +10,7 @@ import { Uint8ArraySink } from '../src/sink.ts'
 import { sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { encodeWithBudget, explainVariants, variants } from '../src/variants.ts'
 
+import { encoderStorage } from '../src/working-memory.ts'
 import { jpegWithExifOrientation } from './helpers/jpegxl-untagged-input.ts'
 
 const images = createImageLibrary([jpegCodec, pngCodec])
@@ -23,6 +24,38 @@ const fixture = (progressive = false) =>
     .toBuffer()
 
 describe('JPEG working memory', () => {
+  it.each([1, 50, 80, 95, 100])('bounds stuffed JPEG scans at quality %i', async (quality) => {
+    const width = 97
+    const height = 49
+    // Full DC swings, alternating signs at the highest frequency, and
+    // saturated colors. The last strip and the right edge need padding.
+    const pixels = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const pixel = Math.floor(i / 3)
+      const x = pixel % width
+      const y = Math.floor(pixel / width)
+      if (y < 16) return x & 8 ? 0 : 255
+      if (y < 32) return (x + y) & 1 ? 255 : 0
+      return ((i * 977) ^ (i >> 2)) & 128 ? 255 : 0
+    })
+    const image = images.fromRaw(pixels, { width, height, format: 'rgb8' })
+    for (const chromaSubsampling of ['420', '422', '444'] as const) {
+      for (const optimize of [false, true]) {
+        for (const progressive of [false, true]) {
+          const options = { quality, chromaSubsampling, optimize, progressive, restartInterval: 1 }
+          const bytes = await image.jpeg(options).toBuffer()
+          const { file } = encoderStorage({ width, height, options })
+          expect(bytes.length).toBeLessThanOrEqual(file)
+          expect(bytes.indexOf(Buffer.from([255, 208]))).toBeGreaterThan(0)
+          const blocks =
+            Math.ceil(width / (chromaSubsampling === '444' ? 8 : 16)) *
+            Math.ceil(height / (chromaSubsampling === '420' ? 16 : 8)) *
+            (chromaSubsampling === '444' ? 3 : chromaSubsampling === '422' ? 4 : 6)
+          expect(file).toBeLessThan(4096 + blocks * (progressive ? 1024 : 512))
+        }
+      }
+    }
+  })
+
   it.each([false, true])(
     'plans and enforces the exact pass boundary, progressive=%s',
     async (progressive) => {
@@ -85,9 +118,10 @@ describe('JPEG working memory', () => {
       small: { width: 80, format: 'jpeg', sink },
       large: { width: 3000, format: 'jpeg' },
     } as const
-    const plan = await explainVariants(image, requests, budget)
+    const tight = { maxWorkingBytes: 32 * 1024 * 1024 }
+    const plan = await explainVariants(image, requests, tight)
     expect(plan.map((pass) => pass.workingMemory?.fits)).toEqual([true, false])
-    await expect(variants(image, requests, budget)).rejects.toMatchObject({
+    await expect(variants(image, requests, tight)).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     })
     expect(write).not.toHaveBeenCalled()
