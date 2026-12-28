@@ -76,7 +76,7 @@ async function main() {
       runtimes.every((mode) => mode === 'node' || mode === 'agent'),
       'Stress supports node and agent',
     )
-  const trials = Number(v.trials ?? 1),
+  const trials = Number(v.trials ?? (v.baseline ? 7 : 1)),
     calls = v.stress ? 158 : Number(v.calls ?? (v.smoke ? 1 : 2))
   assert(
     Number.isSafeInteger(trials) &&

@@ -91,7 +91,8 @@ check these versions and the picture before changing the pin.
 
 ```sh
 npm run bench:isolates -- --package "$TMPDIR/release.tgz" --label release --modes node,node-public
-npm run bench:isolates -- --baseline "$TMPDIR/release.tgz" --checkout . --label candidate --jobs cite --modes agent,binding --trials 7
+npm run bench:isolates -- --baseline "$TMPDIR/purejsimage-0.32.0.tgz" --checkout . \
+  --jobs thumbnail,thumbnail-sink,cite --modes node --trials 7 --calls 3 --out "$TMPDIR/paired.json"
 ```
 
 Use trusted local packages and checkouts. The controller extracts a tarball with tar and never
@@ -100,7 +101,16 @@ modules. It rejects sources newer than the build. The cache key includes the bui
 source, bundler version and preparation code. Each cell verifies the fixture and bundle hashes.
 Browser jobs must resolve inside the chosen dist directory and have no external imports.
 For node-public the bundle size covers only the job script. The package loads separately.
-The order of modes and of the two builds reverses on even trials.
+Run on an idle machine. With `--baseline` the default is seven trials. The order of modes and
+of the two builds reverses on even trials.
+
+The second table compares the baseline (before) and candidate (after). Each line shows a
+median and the minimum and maximum. Only successful pairs with the same input, runtime,
+operation, call count, limits and check contribute. See the first table for failures.
+The warm value for each trial is the median after the first call. The delta is calculated
+within each pair before taking the median. A `~` marks a difference within the observed
+noise when the range of paired differences includes zero. This rule does not test statistical
+significance. A `<5` means fewer than five pairs supplied that metric.
 
 ## Read a result
 

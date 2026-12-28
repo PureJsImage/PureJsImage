@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { outcome } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
-import { csv } from './report.mts'
+import { csv, paired } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
 
 const example = readResult(
@@ -146,4 +146,41 @@ test('requires both instance IDs for a Dynamic Worker stress run', () => {
   expect(run({ hostInstance: 'h' }).status).toBe('failed')
   const ids = { hostInstance: 'h', guestInstance: 'g' }
   expect(run(ids)).toMatchObject({ status: 'ok', settings: ids })
+})
+
+test('pairs alternating trials and marks changes that cross zero', () => {
+  const rows: Row[] = []
+  for (let trial = 1; trial <= 6; trial++) {
+    for (const build of trial % 2 ? ['baseline', 'candidate'] : ['candidate', 'baseline']) {
+      const before = build === 'baseline'
+      rows.push({
+        ...row,
+        trial,
+        settings: { build, calls: 3 },
+        timing: {
+          loadMs: null,
+          firstMs: before ? 10 : trial + 7,
+          warmMs: before ? [2, 4] : [1, 2],
+        },
+      })
+    }
+  }
+  const last = rows.at(-1)
+  if (!last) throw Error('No trial')
+  last.status = 'failed'
+  const [first, warm] = paired(rows)
+  expect(first).toMatchObject({ pairs: 5, omitted: 1, mark: '~', delta: '0.0 [-2.0,2.0]' })
+  expect(warm).toMatchObject({
+    metric: 'warm ms',
+    before: '3.0 [3.0,3.0]',
+    after: '1.5 [1.5,1.5]',
+    mark: '',
+  })
+  expect(paired(rows.slice(0, 9))[0]).toMatchObject({ pairs: 4, omitted: 1, mark: '<5' })
+  expect(
+    paired([
+      { ...last, status: 'ok', settings: { build: 'candidate', calls: 2 } },
+      { ...last, status: 'ok' },
+    ]),
+  ).toEqual([])
 })
