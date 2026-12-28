@@ -1,0 +1,33 @@
+src/working-memory.ts
+  s_c67e2d86952571::t_ca82c396a1264e 40
+  s_c67e2d86952571::t_cc02281de1e3e4 15
+src/convert/photo.ts
+  s_c67e2d86952571::t_ca82c396a1264e 1,5,8,21-30,66,83,409-412,415-416,420-477,479,481,484-544,651-652,689-695,698-703,711
+  s_c67e2d86952571::t_2df7ed8b01ed4c 407-408,413-414,417-419,478,480,482-483,688
+src/convert/node.ts
+  s_c67e2d86952571::t_cc02281de1e3e4 80
+src/convert/index.ts
+  s_c67e2d86952571::t_cc02281de1e3e4 48
+src/convert/convert.ts
+  s_c67e2d86952571::t_ca82c396a1264e 167,255-265,268-278,283-287,289-295,327-333,335,340-341,362-376,382,440,443-449,452-458,476-481,514-519,522,615,623-631
+  s_c67e2d86952571::t_cc02281de1e3e4 14,23,44-45,119,182,200,253-254,266-267,279-282,288,296-300,361,543,557,604,613-614,616-622,632
+  s_c67e2d86952571::t_720a5efe6445fe 4,112-118,120-126,173,179-181,197-199,248-252,316-319,438-439,441-442,532-537,611
+tests/working-memory.test.ts
+  s_c67e2d86952571::t_ace80fc543a0eb 5-6,10,238-479
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c118e41abb2050fea9a296a0a8b64ea354b2801c",
+  "prompts": {},
+  "sessions": {
+    "s_c67e2d86952571": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-45ed-70c2-8df2-a59e42cedf0b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
