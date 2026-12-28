@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
-import { build } from 'esbuild'
+import { build, type Metafile } from 'esbuild'
 import { measurePackageFootprint } from '../benchmark/lib/package-footprint.ts'
 import type { EngineKind, EngineMetadata, PackageFootprint } from '../benchmark/types.ts'
 import {
@@ -48,6 +48,12 @@ export interface BundleEntry {
   readonly sourceEntries?: readonly string[]
 }
 
+export interface LoadSize {
+  readonly brotliBytes: number
+  readonly gzipBytes: number
+  readonly minifiedJsBytes: number
+}
+
 export interface PackageMetric {
   readonly category: 'competitor' | 'purejsimage-entry'
   readonly codecs?: readonly string[]
@@ -56,6 +62,11 @@ export interface PackageMetric {
   readonly gzipBytes: number
   readonly id: string
   readonly implementation: BundleTarget['implementation']
+  /**
+   * Everything that a browser loads before the first call: the entry file and the chunks behind
+   * its static imports. The size limits check `minifiedJsBytes`, which is the entry file alone.
+   */
+  readonly initialLoad?: LoadSize
   /** Bytes occupied by the package after npm extracts it. This is not the compressed .tgz size. */
   readonly unpackedPackageBytes: number
   readonly minifiedJsBytes: number
@@ -240,6 +251,15 @@ export const applyRecordedNativeWrapperFootprints = (
   }),
 })
 
+const parseLoadSize = (value: unknown, label: string): LoadSize => {
+  if (!isRecord(value)) throw new Error(`${label} must be an object`)
+  return {
+    brotliBytes: numberOf(value.brotliBytes, `${label}.brotliBytes`),
+    gzipBytes: numberOf(value.gzipBytes, `${label}.gzipBytes`),
+    minifiedJsBytes: numberOf(value.minifiedJsBytes, `${label}.minifiedJsBytes`),
+  }
+}
+
 const parseTarget = (value: unknown, index: number, host: HostPackageMetric): PackageMetric => {
   const label = `targets[${index}]`
   if (!isRecord(value)) throw new Error(`${label} must be an object`)
@@ -273,6 +293,9 @@ const parseTarget = (value: unknown, index: number, host: HostPackageMetric): Pa
     gzipBytes: numberOf(value.gzipBytes, `${label}.gzipBytes`),
     id: stringOf(value.id, `${label}.id`),
     implementation: implementationOf(value.implementation, `${label}.implementation`),
+    ...(value.initialLoad === undefined
+      ? {}
+      : { initialLoad: parseLoadSize(value.initialLoad, `${label}.initialLoad`) }),
     unpackedPackageBytes,
     minifiedJsBytes: numberOf(value.minifiedJsBytes, `${label}.minifiedJsBytes`),
     name: stringOf(value.name, `${label}.name`),
@@ -566,6 +589,67 @@ const measureBundle = async (
   return { ...(await compressedSizes(output)), minifiedBytes }
 }
 
+/** The output files that load with an entry, because they are behind static imports. */
+export const filesLoadedFirst = (
+  outputs: Metafile['outputs'],
+  entry: string,
+): readonly string[] => {
+  const loaded = new Set([entry])
+  for (const path of loaded) {
+    for (const { external, kind, path: chunk } of outputs[path]?.imports ?? []) {
+      if (kind === 'import-statement' && !external) loaded.add(chunk)
+    }
+  }
+  return [...loaded]
+}
+
+/**
+ * Measure what a browser loads before the first call. This bundles the built package, because
+ * scripts/join-modules.ts puts code in one file there that has its own chunks in a build of `src`.
+ */
+const measureInitialLoad = async (
+  target: BundleTarget,
+  repositoryDirectory: string,
+): Promise<LoadSize> => {
+  const { metafile, outputFiles } = await build({
+    absWorkingDir: repositoryDirectory,
+    bundle: true,
+    charset: 'utf8',
+    entryNames: 'entry',
+    format: 'esm',
+    legalComments: 'none',
+    logLevel: 'silent',
+    metafile: true,
+    minify: true,
+    outdir: 'bundle-size',
+    platform: 'browser',
+    splitting: true,
+    stdin: { contents: `export * from '${target.packageExport}'`, resolveDir: repositoryDirectory },
+    target: 'es2024',
+    // The paths in tsconfig.json lead to `src`.
+    tsconfigRaw: {},
+    write: false,
+  })
+  // Without a build, the name leads to the published package in node_modules.
+  const other = Object.keys(metafile.inputs).find((path) => !/^(?:dist\/|<stdin>$)/u.test(path))
+  if (other !== undefined)
+    throw new Error(`${target.name} loads ${other}. Run npm run build first.`)
+  const sizes = await Promise.all(
+    filesLoadedFirst(metafile.outputs, 'bundle-size/entry.js').map(async (path) => {
+      const file = outputFiles.find((output) => output.path === join(repositoryDirectory, path))
+      if (file === undefined) throw new Error(`esbuild produced no ${path} for ${target.name}`)
+      // Each file has its own response, so compress each one alone.
+      return { ...(await compressedSizes(file.contents)), minifiedJsBytes: file.contents.length }
+    }),
+  )
+  const total = (key: keyof LoadSize) => sizes.reduce((sum, size) => sum + size[key], 0)
+  return {
+    brotliBytes: total('brotliBytes'),
+    gzipBytes: total('gzipBytes'),
+    minifiedJsBytes: total('minifiedJsBytes'),
+  }
+}
+
 const measureWasmAsset = async (
   target: WasmAssetTarget,
   repositoryDirectory: string,
@@ -606,8 +690,9 @@ const targetMetric = async (
   footprintCache: Map<string, Promise<PackageFootprint>>,
   versionCache: Map<string, Promise<string>>,
 ): Promise<PackageMetric> => {
-  const [bundle, details] = await Promise.all([
+  const [bundle, initialLoad, details] = await Promise.all([
     measureBundle(target, repositoryDirectory),
+    target.splitOutput === 'entry' ? measureInitialLoad(target, repositoryDirectory) : undefined,
     packageDetails(target, repositoryDirectory, footprintCache, versionCache),
   ])
   return {
@@ -618,6 +703,7 @@ const targetMetric = async (
     gzipBytes: bundle.gzipBytes,
     id: target.id,
     implementation: target.implementation,
+    ...(initialLoad === undefined ? {} : { initialLoad }),
     unpackedPackageBytes: details.footprint.bytes,
     minifiedJsBytes: bundle.minifiedBytes,
     name: target.name,
@@ -924,6 +1010,7 @@ const compactTarget = (target: PackageMetric, host: HostPackageMetric): Record<s
     gzipBytes: target.gzipBytes,
     id: target.id,
     implementation: target.implementation,
+    ...(target.initialLoad === undefined ? {} : { initialLoad: target.initialLoad }),
     minifiedJsBytes: target.minifiedJsBytes,
     name: target.name,
     recordedBaselineMinifiedBytes: target.recordedBaselineMinifiedBytes,
@@ -971,6 +1058,9 @@ export const packageMetricById = (metrics: PackageMetricsDocument, id: string): 
   if (target === undefined) throw new Error(`Package metrics target is missing: ${id}`)
   return target
 }
+
+/** The size to publish. An entry that loads the rest on use counts everything loaded before that. */
+export const loadSize = (target: PackageMetric): LoadSize => target.initialLoad ?? target
 
 export const formatKibibytes = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KiB`
 export const formatMebibytes = (bytes: number): string =>

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import type { ImportKind } from 'esbuild'
 import { describe, expect, it } from 'vitest'
 import packageMetricsJson from '../benchmark/generated/package-metrics.json' with { type: 'json' }
 import geoManifestJson from '../capabilities/geo-manifest.json' with { type: 'json' }
@@ -6,6 +7,8 @@ import capabilityManifestJson from '../capabilities/manifest.json' with { type: 
 import packageJson from '../package.json' with { type: 'json' }
 import {
   applyRecordedNativeWrapperFootprints,
+  filesLoadedFirst,
+  loadSize,
   packageMetricsPath,
   parsePackageMetrics,
   serializePackageMetrics,
@@ -110,15 +113,45 @@ describe('generated package metrics contract', () => {
   it('lists components in the README with their import and measured size', () => {
     const readme = readFileSync('README.md', 'utf8')
     const components = readme.split('\n## Components\n')[1]?.split('\n## ')[0] ?? ''
-    const rows = [...components.matchAll(/^\| \[[^|]+\| `([^`]+)` \|.+\| ([\d.]+)&nbsp;KiB \|$/gmu)]
+    const rows = [
+      ...components.matchAll(
+        /^\| \[[^|]+\| `([^`]+)` \|.+\| ([\d.]+)&nbsp;KiB \| ([\d.]+)&nbsp;KiB \|$/gmu,
+      ),
+    ]
     expect(rows.length).toBeGreaterThan(15)
-    for (const [, path = '', gzip] of rows) {
+    for (const [, path = '', minified, gzip] of rows) {
       expect(isPublic(packageJson.exports, path), path).toBe(true)
       const sizes = metrics.targets
         .filter(({ entry }) => entry.packageExports?.includes(path))
-        .map(({ gzipBytes }) => (gzipBytes / 1024).toFixed(1))
-      expect(sizes, path).toContain(gzip)
+        .map(loadSize)
+        .map((size) => [size.minifiedJsBytes, size.gzipBytes].map((n) => (n / 1024).toFixed(1)))
+      expect(sizes, path).toContainEqual([minified, gzip])
     }
+  })
+
+  it('counts the files behind static imports for entries that load the rest on use', () => {
+    const file = (...imports: readonly (readonly [string, ImportKind, boolean?])[]) => ({
+      bytes: 1,
+      exports: [],
+      inputs: {},
+      imports: imports.map(([path, kind, external = false]) => ({ path, kind, external })),
+    })
+    const outputs = {
+      entry: file(['a', 'import-statement'], ['late', 'dynamic-import']),
+      a: file(['b', 'import-statement'], ['node:fs', 'import-statement', true]),
+      b: file(['a', 'import-statement']),
+      late: file(['onlyLate', 'import-statement']),
+      onlyLate: file(),
+    }
+    expect(filesLoadedFirst(outputs, 'entry')).toEqual(['entry', 'a', 'b'])
+
+    const split = pureTargets.filter(({ splitOutput }) => splitOutput === 'entry')
+    expect(split.map(({ id }) => id)).toEqual(expect.arrayContaining(['core', 'convert', 'blocks']))
+    const measured = metrics.targets.filter(({ initialLoad }) => initialLoad !== undefined)
+    expect(measured.map(({ id }) => id)).toEqual(split.map(({ id }) => id))
+    // The size limits still check the entry file alone.
+    for (const target of measured)
+      expect(loadSize(target).gzipBytes, target.id).toBeGreaterThan(target.gzipBytes)
   })
 
   it('keeps scientific reader exports, all-readers, and measured targets aligned', async () => {

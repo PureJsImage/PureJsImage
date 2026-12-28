@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import {
   formatKibibytes,
   formatMebibytes,
+  loadSize,
   type PackageMetric,
   type PackageMetricsDocument,
   packageMetricsPath,
@@ -52,14 +53,15 @@ const renderBundle = (metrics: PackageMetricsDocument): string => {
   return [
     '### Bundle size and npm package size',
     '',
-    `Generated for ${metrics.package.name} ${metrics.package.version}. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below. Core counts \`openImage()\` and \`run()\`, but not the code that they, \`inspect()\` and \`convert()\` load on use. The other entries leave out \`openImage()\` and \`run()\`, because a bundler drops them when an app does not call them.`,
+    `Generated for ${metrics.package.name} ${metrics.package.version}. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below. Core counts every file that a browser loads before the first call, with \`openImage()\` and \`run()\`. It leaves out the code that they, \`inspect()\` and \`convert()\` load on use. The other entries leave out \`openImage()\` and \`run()\`, because a bundler drops them when an app does not call them.`,
     '',
     '| Bundle | Import | Minified JS | gzip | Brotli |',
     '| --- | --- | ---: | ---: | ---: |',
-    ...rows.map(
-      (target) =>
-        `| ${target.name} | \`${target.entry.packageExports?.join('; ') ?? target.entry.sourceEntries?.join(' + ') ?? '—'}\` | ${formatKibibytes(target.minifiedJsBytes)} | ${formatKibibytes(target.gzipBytes)} | ${formatKibibytes(target.brotliBytes)} |`,
-    ),
+    ...rows.map((target) => {
+      const { minifiedJsBytes, gzipBytes, brotliBytes } = loadSize(target)
+      const name = target.initialLoad === undefined ? target.name : 'Core API'
+      return `| ${name} | \`${target.entry.packageExports?.join('; ') ?? target.entry.sourceEntries?.join(' + ') ?? '—'}\` | ${formatKibibytes(minifiedJsBytes)} | ${formatKibibytes(gzipBytes)} | ${formatKibibytes(brotliBytes)} |`
+    }),
     '',
     `The ${metrics.wasmAssets.length} optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total ${formatKibibytes(wasmRawBytes)} raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.`,
     '',
@@ -221,11 +223,12 @@ const renderComponents = (metrics: PackageMetricsDocument): string => {
         const target = targetById(metrics, id)
         const path = target.entry.packageExports?.[0]
         if (path === undefined) throw new Error(`Component ${id} has no public import`)
-        return `| [${name}](${guide}) | \`${path}\` | ${use} | ${size(target.minifiedJsBytes)} | ${size(target.gzipBytes)} |`
+        const { minifiedJsBytes, gzipBytes } = loadSize(target)
+        return `| [${name}](${guide}) | \`${path}\` | ${use} | ${size(minifiedJsBytes)} | ${size(gzipBytes)} |`
       }),
       '',
     ]),
-    `The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package is ${formatMebibytes(whole.unpackedPackageBytes)} unpacked and installs no other package. The ${metrics.wasmAssets.length} optional WASM files are ${formatMebibytes(wasmBytes)} together and load only when you import them.`,
+    `Core, Convert and Blocks count all files that load before the first call. Code for a format or a step loads on use. The whole package is ${formatMebibytes(whole.unpackedPackageBytes)} unpacked and installs no other package. The ${metrics.wasmAssets.length} optional WASM files are ${formatMebibytes(wasmBytes)} together and load only when you import them.`,
   ].join('\n')
 }
 

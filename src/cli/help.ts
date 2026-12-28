@@ -325,7 +325,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. Errors use JSON on stderr.'
+  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. If a command fails, its error is JSON on stderr. For a file that text cannot read, it prints a sentence on stderr, or a JSON line with --json, and exits with 2.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,

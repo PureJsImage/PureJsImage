@@ -22,7 +22,8 @@ const { npy, sidecar } = await extract(src, {
   region: { x: 143, y: 81, width: 3, height: 2 }
 })
 await writeFile('heights.npy', npy, { flag: 'wx' })
-console.log(sidecar.shape, sidecar.dtype)
+const { shape, dtype } = JSON.parse(sidecar)
+console.log(shape, dtype) // [ 2, 3 ] <f4
 ```
 
 For a browser, pass a local File and offer the bytes as a download. Keep the sidecar when positions and units matter. Use `preview` only to visualize the region. Follow the installed `docs/inspect.md` for `dataset`, `at`, `channel` and paged datasets. Do not silently accept a suggested plane.

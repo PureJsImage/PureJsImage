@@ -22,7 +22,10 @@ All notable changes to PureJsImage are documented in this file.
 - The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams.
 - [Folder jobs](docs/evidence.md) reuse table readings and pictures across questions about the same PDF page. We asked
   for three table rows four times each on page 55 of a 150-page annual report. After a first run in the same process,
-  the twelve questions took 0.83 s. 0.32.0 took 5.2 s and gave the same answers.
+  the twelve questions took 0.83 s. 0.32.0 took 5.2 s. The answers and pictures matched. We did not compare `value`
+  for numbers in parentheses.
+- The [package size table](README.md#components) counts all files that a browser loads before the first call of Core,
+  Convert and Blocks. In 0.32.0 it counted only the first file, so these sizes look larger now.
 - Resizing a whole baseline JPEG over 1 MiB from a file keeps one 256 KiB page of input in memory after the header. 0.32.0 kept up to four.
 - In browsers, PNGs with at least 4 MiB of pixel data and 8:1 compression go to the decompressor in 8 KiB pieces, so fewer decoded rows wait in memory.
 

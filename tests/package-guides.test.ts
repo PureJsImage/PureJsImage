@@ -1,5 +1,6 @@
 import { globSync, readdirSync, readFileSync } from 'node:fs'
 import { posix, relative } from 'node:path'
+import { format } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import { withFullLinks } from '../docs-astro/src/data/docs/markdown.ts'
@@ -9,6 +10,7 @@ import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides
 import { packedFiles, packedManifest } from '../scripts/stage-package.ts'
 import { describeBlocks } from '../src/blocks/index.ts'
 import type { ConvertRecipe } from '../src/convert/recipe.ts'
+import { extract, inspect, readPoint } from '../src/inspect/node.ts'
 
 const text = Object.fromEntries(
   Object.entries(packedFiles).map(([name, source]) => [name, readFileSync(source, 'utf8')]),
@@ -107,6 +109,22 @@ describe('packed guides', () => {
           'u',
         ),
       )
+  })
+
+  it('has a sample of the skills that prints what it promises', async () => {
+    const guide = text['skills/image-processing-with-purejsimage/references/samples.md'] ?? ''
+    const [sample] = guidePrograms('samples', guide)
+    const file = 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf'
+    const body = sample?.code.replace(/^import .*$/gmu, '').replace('hela-z.gsf', file)
+    const lines: string[] = []
+    const console = { log: (...values: unknown[]) => lines.push(format(...values)) }
+    const run = new Function(
+      'inspect, readPoint, extract, writeFile, console',
+      `return (async () => {${body}})()`,
+    )
+    await run(inspect, readPoint, extract, async () => {}, console)
+    expect(sample?.output).toHaveLength(1)
+    expect(lines).toEqual([expect.stringMatching(/^-?[\d.e-]+ m$/u), ...(sample?.output ?? [])])
   })
 
   it('show AGENTS.md in a first look that is cut to 10,000 characters', async () => {
