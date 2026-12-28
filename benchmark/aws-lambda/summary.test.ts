@@ -83,6 +83,13 @@ test('summarizes warm medians per trial and keeps failure statuses without priva
       },
     ],
   })
+  // A trial without a result lowers the count of trials and is no failure of the job.
+  const open = rows.map(
+    (row): Row => (row.status === 'timeout' ? { ...row, status: 'untested' } : row),
+  )
+  const { status: _status, ...counted } = cell
+  expect(summarize({ ...run, rows: open }, 'abcdef1').rows[0]).toMatchObject({ bundled: counted })
+  expect(summarize({ ...run, rows: open }, 'abcdef1').rows[0]?.bundled).not.toHaveProperty('status')
   rows[0] = trial('baseline', 2)
   expect(() => summarize(run, 'abcdef1')).toThrow(/duplicate trial/)
   rows.pop()

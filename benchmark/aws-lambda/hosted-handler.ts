@@ -9,6 +9,7 @@ const {
   BENCHMARK_JOB: job,
   BENCHMARK_INPUT: expected,
   BENCHMARK_WARMUP: warmup = '0',
+  BENCHMARK_RUN: settings,
 } = process.env
 const started = performance.now()
 const file = `./${job}.mjs`
@@ -47,6 +48,7 @@ export async function handler(_event: unknown, { awsRequestId }: { awsRequestId:
     ),
   )
   return {
+    settings,
     instance,
     call,
     answer,

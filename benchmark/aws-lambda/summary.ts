@@ -26,7 +26,7 @@ function cell(rows: Row[], trials: number) {
     const peak = row.measurements?.maxMemoryBytes
     if (peak !== undefined) maxMemoryBytes = Math.max(maxMemoryBytes ?? 0, peak)
     if (row.status !== 'ok') {
-      errors.add(row.status)
+      if (row.status !== 'untested') errors.add(row.status)
       continue
     }
     const time = row.timing
@@ -43,12 +43,8 @@ function cell(rows: Row[], trials: number) {
         Number(n.toFixed(3)),
       )
     : null
-  return {
-    trials: warm.length,
-    ms,
-    maxMemoryBytes,
-    ...(errors.size && { status: [...errors].sort().join(', ') }),
-  }
+  const status = [...errors].sort().join(', ') || (warm.length ? '' : 'untested')
+  return { trials: warm.length, ms, maxMemoryBytes, ...(status && { status }) }
 }
 
 export function summarize(value: unknown, commit: string) {

@@ -963,11 +963,11 @@ A reference to part of an item only covers that part. A reference to its number 
 
 ## Optional hosted work
 
-Local runs cannot establish hosted limits or prices.
+Local runs cannot establish hosted limits or prices. The last column lists what is still to record.
 
 | Service | Status | What to record |
 | --- | --- | --- |
-| [AWS Lambda](../../benchmark/aws-lambda/README.md) | Untested | D31 tiers, region, architecture, runtime, package size, init, billed duration, reuse, peak memory, errors and storage time |
+| [AWS Lambda](../../benchmark/aws-lambda/README.md#results) | Five trials of 11 jobs on 28 December 2026 with 128 to 1769 MB on x86_64 and 256 MB on arm64 | Concurrent requests, larger files and D31's 1024 MB |
 | [Cloudflare Workers](../../benchmark/isolates/hosted/README.md) | Untested | D32 modes, CPU, overlap, output and provider limits |
 | [Web servers](../../examples/image-endpoints/README.md) | Untested | Express, Next.js and Workers behind a login, with status, headers and picture |
 | [Supabase](../../examples/deno-supabase/README.md) | Untested | Upload, JWT check, previews, storage rules, CPU and memory |

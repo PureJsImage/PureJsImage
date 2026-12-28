@@ -1,8 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs'
 import {
   App,
   CfnOutput,
-  LegacyStackSynthesizer,
   Duration,
+  LegacyStackSynthesizer,
   RemovalPolicy,
   Size,
   Stack,
@@ -13,7 +14,6 @@ import * as lambda from 'aws-cdk-lib/aws-lambda'
 import * as logs from 'aws-cdk-lib/aws-logs'
 import * as s3 from 'aws-cdk-lib/aws-s3'
 import type { Construct } from 'constructs'
-import { existsSync, readFileSync } from 'node:fs'
 
 const stackName = 'PureJsImageLambdaBenchmark'
 const functionConfigurations = [

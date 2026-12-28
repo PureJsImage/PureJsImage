@@ -143,11 +143,11 @@ In [local tests](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/
 compare RSS and the Linux cgroup peak separately. Lambda gives more CPU with more memory.
 
 <!-- numbers: lambda-results.json -->
-On AWS Lambda, start at 256 MB. In [one x86_64 trial](https://purejsimage.com/benchmarks/memory/#lambda)
-the warm thumbnail took 2002 ms there. At 1769 MB it took about a sixth as long (328 ms).
-At 128 MB it used 117 MiB.
+On AWS Lambda, start at 256 MB. In [our x86_64 trials](https://purejsimage.com/benchmarks/memory/#lambda)
+the warm thumbnail took 2202 ms there. At 1769 MB it took about a seventh as long (322 ms).
+At 128 MB it took 3363 ms and used up to 118 MiB.
 Import `purejsimage/convert` for thumbnails. Install the package and mark it external if you
-bundle your code. At 256 MB the thumbnail peaked at 141 MiB installed and 199 MiB in one file.
+bundle your code. At 256 MB the thumbnail peaked at 148 MiB installed and 200 MiB in one file.
 
 ## Which limit applies?
 

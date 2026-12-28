@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buffer } from 'node:stream/consumers'
+import { setTimeout } from 'node:timers/promises'
 import {
   InvokeCommand,
   LambdaClient,
@@ -128,6 +129,7 @@ function number(value: unknown) {
 }
 
 const warmCalls = 5
+const oldSettings = 'An environment with older settings answered'
 const warmKeys = ['durationMs', 'billedMs', 'readMs', 'operationMs', 'cpuMs', 'writeMs'] as const
 
 /** One first call and several warm calls in a new environment. All of them have to reuse it. */
@@ -138,6 +140,7 @@ async function cell(
   name: string,
   expected: string,
 ): Promise<Row> {
+  const settings = randomUUID()
   await lambda.send(
     new UpdateFunctionConfigurationCommand({
       FunctionName: name,
@@ -147,7 +150,7 @@ async function cell(
           BENCHMARK_JOB: job,
           BENCHMARK_INPUT: base.input.sha256,
           BENCHMARK_WARMUP: String(warmupOf(job)),
-          BENCHMARK_RUN: randomUUID(),
+          BENCHMARK_RUN: settings,
         },
       },
     }),
@@ -162,7 +165,14 @@ async function cell(
   let instance: unknown
   let last: Record<string, unknown> = {}
   for (let call = 1; call <= 1 + warmCalls; call++) {
-    const { report, failure, value } = await invoke(name)
+    let answer = await invoke(name)
+    // For a moment Lambda can still answer from an environment with the settings of the last job.
+    for (let i = 0; answer.value && answer.value.settings !== settings; i++) {
+      if (i === 15) return problem({ ...base, measurements }, 'untested', oldSettings)
+      await setTimeout(2000)
+      answer = await invoke(name)
+    }
+    const { report, failure, value } = answer
     if (!value) {
       const { status, reason } = failure ?? failureOf('')
       return problem({ ...base, measurements }, status, `Call ${call}: ${reason}`)
@@ -179,7 +189,7 @@ async function cell(
     measurements.maxMemoryBytes = number(maxMemoryMB) * 2 ** 20
     measurements.memorySizeBytes = number(memoryMB) * 2 ** 20
     if (value.instance !== instance || value.call !== call)
-      return problem({ ...base, measurements }, 'failed', `Call ${call} got a new environment`)
+      return problem({ ...base, measurements }, 'untested', `Call ${call} got a new environment`)
     assert(Array.isArray(value.outputs))
     const pictures = await Promise.all(
       value.outputs.map(async (Key: unknown) => {
