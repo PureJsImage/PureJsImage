@@ -1,0 +1,31 @@
+docs/offline-install.md
+  s_d4ca00bc3d30aa::t_3c1614bcee0ef2 9-11,45-46
+sandboxes/claude-code/setup.sh
+  s_d4ca00bc3d30aa::t_dfb3f656ace794 9-11
+sandboxes/codex-cloud/setup.sh
+  s_d4ca00bc3d30aa::t_d92d5378e71317 8-10
+sandboxes/dev-container/purejsimage/devcontainer-feature.json
+  s_d4ca00bc3d30aa::t_9b14fde36050dd 11
+sandboxes/dev-container/purejsimage/purejsimage.sh
+  s_d4ca00bc3d30aa::t_3911729a50dcb2 9-10
+sandboxes/github-copilot/copilot-setup-steps.yml
+  s_d4ca00bc3d30aa::t_fab8302ff32e54 38-40
+sandboxes/install.sh
+  s_d4ca00bc3d30aa::t_6cd83f1cab687d 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "44eef2e6d8bd5c21ac69b48d8835f8048a6b58ef",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
