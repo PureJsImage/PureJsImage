@@ -45,7 +45,7 @@ function directWorker(text: string, inspectorPort: number) {
   })
   return worker
 }
-function counters() {
+export function counters() {
   if (process.platform !== 'linux') return {}
   try {
     const pid = execFileSync('ps', ['-o', 'pid=,comm=', '--ppid', String(process.pid)], {
@@ -56,7 +56,7 @@ function counters() {
     return {}
   }
 }
-function version(name: string) {
+export function version(name: string) {
   const pkg: unknown = requireExample(`${name}/package.json`)
   assert(record(pkg) && typeof pkg.version === 'string')
   return pkg.version
@@ -138,4 +138,4 @@ async function run() {
     await worker.dispose()
   }
 }
-await run().catch(failure)
+if (import.meta.main) await run().catch(failure)

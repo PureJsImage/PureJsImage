@@ -13,6 +13,15 @@ import { encodeWithBudget, explainVariants, variants } from '../src/variants.ts'
 import { encoderStorage } from '../src/working-memory.ts'
 import { jpegWithExifOrientation } from './helpers/jpegxl-untagged-input.ts'
 
+import {
+  adobeRgbProfile,
+  displayP3RgbProfile,
+  grayGammaProfile,
+  rgbLegacyLutProfile,
+  rgbLutOnlyProfile,
+  sampledSrgbProfile,
+} from './icc-fixtures.ts'
+
 const images = createImageLibrary([jpegCodec, pngCodec])
 const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
 const fixture = (progressive = false) =>
@@ -232,9 +241,8 @@ describe('JPEG working memory', () => {
     const bytes = await fixture()
     const image = await images.open(bytes)
     const custom = await createImageLibrary([{ ...jpegCodec }]).open(bytes)
-    const tagged = await images.open(await sharp(bytes).withIccProfile('srgb').jpeg().toBuffer())
     const png = await images.open(await sharp(bytes).png().toBuffer())
-    for (const source of [image.keepExif(), image.grayscale(), custom, tagged, png]) {
+    for (const source of [image.keepExif(), image.grayscale(), custom, png]) {
       const request = source.resize({ width: 40 }).jpeg()
       await expect(explainImage(request, budget)).rejects.toMatchObject({
         code: 'UNSUPPORTED_OPERATION',
@@ -506,10 +514,44 @@ describe('managed conversion', () => {
       expect(sink.write).not.toHaveBeenCalled()
       expect(sink.close).not.toHaveBeenCalled()
     }
-    const tagged = await sharp(input).withIccProfile('srgb').jpeg().toBuffer()
-    expect(
-      (await explainConvert(tagged, recipe, { maxManagedBytes })).managedMemory?.reason,
-    ).toMatch(/ICC/)
+  })
+
+  it.each([
+    ['Display P3', displayP3RgbProfile()],
+    ['sRGB', sampledSrgbProfile()],
+    ['Adobe RGB', adobeRgbProfile()],
+    ['gray', grayGammaProfile('XYZ ', 2.2)],
+    ['mft1', rgbLegacyLutProfile(1)],
+    ['mft2', rgbLegacyLutProfile(2)],
+    ['mAB', rgbLutOnlyProfile()],
+  ] as const)('reserves the %s profile before decoding', async (name, profile) => {
+    const jpeg =
+      name === 'gray'
+        ? await sharp(await fixture())
+            .toColourspace('b-w')
+            .jpeg()
+            .toBuffer()
+        : await fixture(name === 'Adobe RGB')
+    const length = profile.length + 16
+    const input = Buffer.concat([
+      jpeg.subarray(0, 2),
+      Buffer.from([255, 226, length >> 8, length & 255]),
+      Buffer.from('ICC_PROFILE\0\x01\x01'),
+      profile,
+      jpeg.subarray(2),
+    ])
+    const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+    const required = managedMemory?.requiredBytes
+    if (!required) throw new Error(managedMemory?.reason)
+    expect(managedMemory?.buffers.find((b) => b.kind === 'icc')?.bytes).toBeGreaterThan(
+      2 * profile.length,
+    )
+    const exact = await convert(input, recipe, { maxManagedBytes: required })
+    expect(exact).toEqual(await convert(input, recipe))
+    await expect(convert(input, recipe, { maxManagedBytes: required - 1 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { required, bytesWritten: 0 },
+    })
   })
 
   it('rejects bad budgets and stops before reading under a tiny budget', async () => {

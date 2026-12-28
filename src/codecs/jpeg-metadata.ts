@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { invalidInput, limitExceeded } from '../errors.ts'
 import { exifOrientation } from '../metadata.ts'
 
 const xmpHeader = 'http://ns.adobe.com/xap/1.0/\0'
@@ -217,10 +217,8 @@ export const parseJpegIccChunk = (
   data: Uint8Array,
   start: number,
   end: number,
-  budgeted = false,
 ): JpegIccChunk | undefined => {
   if (end - start < 14 || !segmentHasName(data, 'ICC_PROFILE\0', start)) return undefined
-  if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
   const sequence = data[start + 12] ?? 0
   const count = data[start + 13] ?? 0
   if (sequence < 1 || count < 1 || sequence > count) {

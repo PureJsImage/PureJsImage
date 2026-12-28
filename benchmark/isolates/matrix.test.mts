@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { outcome } from './cell.mts'
-import { proofs, verify } from './check.mts'
-import { csv } from './report.mts'
+import { proofs, stressChecks, verify } from './check.mts'
+import { scanSource } from './pictures.mts'
+import { csv, paired } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
 
 const example = readResult(
@@ -115,4 +116,76 @@ test('preserves separate cgroup readings and rejects fractional bytes', () => {
   }
   expect(read({ ...adapter, memory }).memory).toMatchObject(memory)
   expect(read({ ...adapter, memory: { ...memory, cgroupFileBytes: 1.5 } }).status).toBe('failed')
+})
+
+test('checks native sample sums and refuses a full-file tiled read', () => {
+  const value = [4096, 137226496, 35092]
+  const read = (readBytes: number) =>
+    verify('tiled-roi', { answer: { value, readBytes }, pictures: [] })
+  expect(read(14494)).toMatchObject({ readBytes: 14494 })
+  expect(() => read(664517)).toThrow('Full read')
+  value[1] = 0
+  expect(() => read(14494)).toThrow()
+})
+test('requires the sink to finish and check the complete JPEG', () => {
+  const drain = (value: unknown) =>
+    verify('thumbnail-sink', { answer: { value, readBytes: 1534636 }, pictures: [] })
+  expect(drain([83318, 829731178, true]).bytes).toBe(83318)
+  expect(() => drain([83318, 829731178, false])).toThrow()
+  expect(() => drain([83317, 829731178, true])).toThrow()
+})
+
+test('requires both instance IDs for a Dynamic Worker stress run', () => {
+  const stress = { ...row, job: 'stress', mode: 'agent', settings: { calls: stressChecks.length } }
+  const data = {
+    ...adapter,
+    timing: { ...adapter.timing, warmMs: stressChecks.slice(1).map(() => 1) },
+    checks: stressChecks,
+  }
+  const run = (instances: unknown) =>
+    outcome(stress, 'thumbnail', { ...response, stdout: JSON.stringify({ ...data, instances }) })
+  expect(run({ hostInstance: 'h' }).status).toBe('failed')
+  const ids = { hostInstance: 'h', guestInstance: 'g' }
+  expect(run(ids)).toMatchObject({ status: 'ok', settings: ids })
+})
+
+test('pairs alternating trials and marks changes that cross zero', () => {
+  const rows: Row[] = []
+  for (let trial = 1; trial <= 6; trial++) {
+    for (const build of trial % 2 ? ['baseline', 'candidate'] : ['candidate', 'baseline']) {
+      const before = build === 'baseline'
+      rows.push({
+        ...row,
+        trial,
+        settings: { build, calls: 3 },
+        timing: {
+          loadMs: null,
+          firstMs: before ? 10 : trial + 7,
+          warmMs: before ? [2, 4] : [1, 2],
+        },
+      })
+    }
+  }
+  const last = rows.at(-1)
+  if (!last) throw Error('No trial')
+  last.status = 'failed'
+  const [first, warm] = paired(rows)
+  expect(first).toMatchObject({ pairs: 5, omitted: 1, mark: '~', delta: '0.0 [-2.0,2.0]' })
+  expect(warm).toMatchObject({
+    metric: 'warm ms',
+    before: '3.0 [3.0,3.0]',
+    after: '1.5 [1.5,1.5]',
+    mark: '',
+  })
+  expect(paired(rows.slice(0, 9))[0]).toMatchObject({ pairs: 4, omitted: 1, mark: '<5' })
+  expect(
+    paired([
+      { ...last, status: 'ok', settings: { build: 'candidate', calls: 2 } },
+      { ...last, status: 'ok' },
+    ]),
+  ).toEqual([])
+})
+
+test('rejects a substitute scan before decoding it', () => {
+  expect(() => scanSource(import.meta.filename)).toThrow('Wrong Haeckel scan')
 })

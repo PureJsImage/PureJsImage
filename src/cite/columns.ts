@@ -242,7 +242,27 @@ function partsOf(block: readonly Line[], look: Look, zone: Span, place: Area): r
         at < bottomOf(lines.at(-1) ?? { y: 0, height: 0 }) + 2 * letters,
     )
     if (crossed && !repeats) continue
-    const again = repeats || (heads[i] !== '' && heads[i] === head)
+    // Two equal blocks can repeat the name of the item in every row instead
+    // of printing headings. Require different labels and readings on both sides.
+    const parallel =
+      top === 0 &&
+      2 * i === columns.length &&
+      lines.length >= 2 &&
+      lines.every(({ cells }) => {
+        const left = cells[0]
+        const right = cells[i]
+        return (
+          cells.length === columns.length &&
+          left &&
+          right &&
+          left.text !== right.text &&
+          left.words.length > 1 &&
+          right.words.length > 1 &&
+          left.words[0]?.text === right.words[0]?.text &&
+          cells.every((cell, j) => cell.value === (j !== 0 && j !== i))
+        )
+      })
+    const again = repeats || parallel || (heads[i] !== '' && heads[i] === head)
     // Rows of two tables rarely stand at the same heights.
     const values = lines.map(({ cells }) => ({
       left: cells.some((cell) => cell.value && sideOf(cell) === 'left'),

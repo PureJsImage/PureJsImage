@@ -118,6 +118,13 @@ describe('decompression bomb limits', () => {
     )
   })
 
+  it('reports a used up budget of an inner step as an exceeded limit', () => {
+    for (const maxDecodedBytes of [0, -5])
+      expect(() =>
+        validateImageDimensions(3, 2, 1, { ...defaultImageLimits, maxDecodedBytes }),
+      ).toThrow(expect.objectContaining({ code: 'LIMIT_EXCEEDED' }))
+  })
+
   it('rejects a missing pixel limit on a direct call', () => {
     const limits = { ...defaultImageLimits }
     Reflect.deleteProperty(limits, 'maxPixels')

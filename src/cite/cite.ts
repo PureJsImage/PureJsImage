@@ -78,10 +78,14 @@ const chosen = (options: CiteOptions): PictureChoice =>
   )
 
 /** Find a value in a PDF, or name a part of any picture, and keep where it is. */
-export const citeWith = (host: Host, options: CiteOptions): Promise<CiteAnswer> => {
+export const citeWith = (
+  host: Host,
+  options: CiteOptions,
+  open = openFile,
+): Promise<CiteAnswer> => {
   if (typeof options !== 'object' || options === null || Array.isArray(options))
     throw invalidInput('Pass the options as an object, such as { find: "23.41" }.')
-  return cancellable(answer(host, options), options.signal)
+  return cancellable(answer(host, options, open), options.signal)
 }
 
 /** One part of a picture, with a number when one was asked for. */
@@ -94,9 +98,13 @@ export interface Seen {
   readonly notes?: readonly string[]
 }
 
-async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
+async function answer(
+  host: Host,
+  options: CiteOptions,
+  open: typeof openFile,
+): Promise<CiteAnswer> {
   const question = await questionOf(options)
-  return askFile(await openFile(host, options), question, options)
+  return askFile(await open(host, options), question, options)
 }
 
 /** Check a question. Wrong options fail here, before a file is read. */

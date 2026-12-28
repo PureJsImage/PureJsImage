@@ -287,7 +287,7 @@ export const createJpegDecoder = async (
   const baseline = await parseBaselineJpegSource(
     source,
     applyIcc,
-    !!budget,
+    budget,
     options.pdfColorTransform,
     false,
     damage.report,

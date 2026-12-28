@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { ImageError } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { encodeShown, type Flat } from '../view/encode-shown.ts'
+import { type EncodedPicture, encodeShown, type Flat } from '../view/encode-shown.ts'
 import { type ModelSize, modelSize, type SizeOptions, tokensOf } from '../view/model-sizes.ts'
 import {
   formulas,
@@ -12,6 +12,7 @@ import {
 } from '../view/positions.ts'
 import { type Composition, compose, gap } from './compose.ts'
 import { showNearby, strikeNote } from './crossed.ts'
+import { namesOnly } from './page-search.ts'
 import { type Paper, textsOf, unionOf, type Word } from './paper.ts'
 import { mostPixels, type Rgb, readRgb } from './pixels.ts'
 import { type Turn, turnPixels, upright, uprightSize } from './turn.ts'
@@ -149,12 +150,47 @@ async function drawPieces(
   return { parts, warnings }
 }
 
+// Different cells of a row can show exactly the same strips. Only the encoded
+// pixels and drawing warnings are shared. Each citation keeps its own coordinates.
+interface Drawing extends EncodedPicture {
+  readonly warnings: readonly string[]
+}
+const pictures = new WeakMap<Paper, { page: number; left: number; saved: Map<string, Drawing> }>()
+
+async function encoded(
+  composition: Composition,
+  turn: Turn,
+  { parts, warnings }: { parts: readonly Rgb[]; warnings: readonly string[] },
+  platform: FormatPlatform,
+  format: PictureOptions['format'],
+): Promise<Drawing> {
+  const { width, height, pieces } = composition
+  const data = new Uint8Array(3 * width * height).fill(gapColor)
+  for (const [i, { at }] of pieces.entries()) {
+    const flat = parts[i]
+    if (!flat) continue
+    const part = turnPixels(flat, turn)
+    for (let row = 0; row < at.height; row++)
+      data.set(
+        part.data.subarray(3 * row * at.width, 3 * (row + 1) * at.width),
+        3 * ((at.y + row) * width + at.x),
+      )
+  }
+  const { bytes, mimeType } = await encodeShown(
+    flatOf({ width, height, data }),
+    composition,
+    platform,
+    format,
+  )
+  return { bytes, mimeType, warnings }
+}
+
 /** Draw the parts of a citation of a page, below each other. */
 export async function drawCited(
   paper: Paper,
   citation: Pick<Citation, 'file' | 'picture' | 'regions' | 'turn' | 'notes'>,
   platform: FormatPlatform,
-  options: SizeOptions & Pick<PictureOptions, 'format'>,
+  options: SizeOptions & Pick<PictureOptions, 'format' | 'fonts'>,
   signal?: AbortSignal,
 ): Promise<Made> {
   const { picture, regions, turn = 0 } = citation
@@ -175,35 +211,48 @@ export async function drawCited(
   // A very large picture of the page opens only when it is drawn much smaller. Otherwise the drawing
   // stops, or leaves the picture out and says that a smaller width shows it.
   const larger = composition.across > grid.width
-  const first = await drawPieces(paper, page, composition, signal).catch((error: unknown) => {
-    const isLimit =
-      error instanceof ImageError &&
-      (error.code === 'LIMIT_EXCEEDED' || error.code === 'UNSUPPORTED_OPERATION')
-    if (!isLimit || !larger) throw error
-    return undefined
-  })
-  const leftOut = first?.warnings.some((text) => text.includes('at a smaller width'))
-  const drawn = larger && leftOut ? undefined : first
-  if (!drawn) composition = composed(grid.width)
-  const { parts, warnings } = drawn ?? (await drawPieces(paper, page, composition, signal))
-  const { width, height, pieces } = composition
-  const data = new Uint8Array(3 * width * height).fill(gapColor)
-  for (const [i, { at }] of pieces.entries()) {
-    const flat = parts[i]
-    if (!flat) continue
-    const part = turnPixels(flat, turn)
-    for (let row = 0; row < at.height; row++)
-      data.set(
-        part.data.subarray(3 * row * at.width, 3 * (row + 1) * at.width),
-        3 * ((at.y + row) * width + at.x),
-      )
+  let cache = options.fonts ? undefined : pictures.get(paper)
+  if (!options.fonts && namesOnly.has(paper) && cache?.page !== page) {
+    cache = { page, left: 512 * 1024, saved: new Map() }
+    pictures.set(paper, cache)
   }
-  const { bytes, mimeType } = await encodeShown(
-    flatOf({ width, height, data }),
-    composition,
-    platform,
-    options.format,
-  )
+  const key =
+    cache &&
+    JSON.stringify([
+      turn,
+      options.format,
+      composition.across,
+      composition.width,
+      composition.height,
+      composition.pieces.map(({ draw, at }) => [draw, at]),
+    ])
+  let image = key ? cache?.saved.get(key) : undefined
+  let capped = false
+  if (image) image = { ...image, bytes: image.bytes.slice() }
+  else {
+    const first = await drawPieces(paper, page, composition, signal).catch((error: unknown) => {
+      const isLimit =
+        error instanceof ImageError &&
+        (error.code === 'LIMIT_EXCEEDED' || error.code === 'UNSUPPORTED_OPERATION')
+      if (!isLimit || !larger) throw error
+      return undefined
+    })
+    const leftOut = first?.warnings.some((text) => text.includes('at a smaller width'))
+    const drawn = larger && leftOut ? undefined : first
+    capped = !drawn
+    if (capped) composition = composed(grid.width)
+    const pixels = drawn ?? (await drawPieces(paper, page, composition, signal))
+    image = await encoded(composition, turn, pixels, platform, options.format)
+    if (!capped && cache && key && cache.saved.size < 32) {
+      const cost = image.bytes.length + 2 * (key.length + image.warnings.join('').length)
+      if (cost <= cache.left) {
+        cache.saved.set(key, image)
+        cache.left -= cost
+      }
+    }
+  }
+  const { bytes, mimeType, warnings } = image
+  const { width, height, pieces } = composition
   const flat = uprightSize(grid, turn)
   const shown = positions(flat, grid, turn, pieces)
   return {
@@ -215,7 +264,7 @@ export async function drawCited(
       height,
       tokens: tokensOf(width, height, size),
       place: placeIn(composition, upright(regions[0] ?? { x: 0, y: 0, ...grid }, grid, turn)),
-      shows: sentence(composition, !drawn, citation),
+      shows: sentence(composition, capped, citation),
       ...shown,
     }),
   }

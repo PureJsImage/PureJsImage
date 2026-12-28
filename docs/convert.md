@@ -132,12 +132,12 @@ writing. A later failure can leave a partial file. Discard it.
 
 The bound covers the built-in baseline and progressive JPEG decoder, one resize and
 JPEG output. It includes file probes, read buffers, metadata, progressive coefficients,
-EXIF turns, resize filters, rows, encoder storage and collection. It leaves out caller
+ICC profiles, EXIF turns, resize filters, rows, encoder storage and collection. It leaves out caller
 input and source storage, bytes retained by the sink, JavaScript objects and code,
 runtime internals and other calls. Leave room for these when setting a process limit.
 
-Use a file, bytes or a source you provide. A URL adds an HTTP cache. Embedded ICC profiles,
-a region, other codecs, `accept` and recipes without a resize have no bound here.
+Use a file, bytes or a source you provide. A URL adds an HTTP cache. A region,
+other codecs, `accept` and recipes without a resize have no bound here.
 
 With `maxBytes` or `maxBase64Bytes`, set both dimensions and choose `cover`, `contain`
 or `fill`. The search keeps the best file while it tries the next quality. Both files

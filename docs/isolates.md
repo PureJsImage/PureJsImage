@@ -42,14 +42,17 @@ uses the file once. The host removes it from the map before starting work.
 
 ## Make one file for the isolate
 
+For PDFs only, use `purejsimage/cite/pdf` in the 0.33 build (2.13 MB minified for this job).
+Use `purejsimage/cite` for photos or other files too (5.54 MB minified).
+
 With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
 module. The [five commands](https://purejsimage.com/guides/isolates/#build) each replace `image.js`.
 
 ```sh
-npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
-import { cite } from 'purejsimage/cite'
+npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --tsconfig-raw='{}' --outfile=image.js <<'TS'
+import { cite } from 'purejsimage/cite/pdf'
 
-export { cite, openCitation } from 'purejsimage/cite'
+export { cite, openCitation } from 'purejsimage/cite/pdf'
 
 export async function run(file: Uint8Array) {
   const { picture, ...answer } = await cite(file, {
@@ -64,7 +67,8 @@ export async function run(file: Uint8Array) {
 TS
 ```
 
-In the example folder, the shorter command is `npm run module -- cite image.js`.
+In the example folder, use `npm run module -- cite-pdf image.js --checkout` after building the
+checkout. The example pins an older release. For that release use `npm run module -- cite image.js`.
 Read `image.js` as UTF-8 outside
 the isolate and set `modules['image.js']` to that string. Use the raw text. Gzip is useful for
 storage. There is no install step inside the isolate.
@@ -73,7 +77,7 @@ storage. There is no install step inside the isolate.
 exports, ESM and no code splitting. It checks for imports left after bundling. To use a checkout,
 run `npm run build` at the repository root first and add `--checkout` after the output path.
 
-Use `run(file)` for thumbnail, page, cite and plane. For `runCommand`, supply `stat`, `read`,
+Use `run(file)` for thumbnail, page, cite, cite-pdf and plane. For `runCommand`, supply `stat`, `read`,
 `list` and `write` over a private map of files.
 
 ## What the agent can reach
@@ -111,7 +115,7 @@ need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane
 | --- | --- |
 | thumbnail | None |
 | page | None |
-| cite | None |
+| cite, cite-pdf | None |
 | plane | None |
 | command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder |
 
@@ -120,7 +124,7 @@ JavaScript compression on demand. Allow up to 512 KiB per Deflate encoder and 68
 decoder for buffers, including one output chunk. Count the input and any output you keep
 separately. A PNG can have different compressed bytes with the same pixels.
 
-In the example folder of a built checkout, run `npm run module -- cite image.js --checkout`.
+In the example folder of a built checkout, run `npm run module -- cite-pdf image.js --checkout`.
 Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
 
 ```js

@@ -5,12 +5,13 @@ import { sourceFor } from '../inspect/source.ts'
 import { type OpenOptions, openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
 import type { Gray } from '../pdf-pages/marks.ts'
 import { shrink } from '../pdf-pages/shrink.ts'
-import { readExactly } from '../source.ts'
+import { type ImageSource, readExactly } from '../source.ts'
 import { pageHeight } from '../view/page-grid.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import type { Strip } from './check-places.ts'
 import { outward } from './page.ts'
 import { type Grid, unionOf } from './paper.ts'
+import { otherFile } from './pdf/only.ts'
 import { type Rgb, readRgb } from './pixels.ts'
 import { turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
 
@@ -156,8 +157,10 @@ async function drawPage(pdf: PdfPages, number: number, views: Window[], signal?:
   }
 }
 
+export type Pictures = typeof import('../pdf-pages/text-picture.ts').grayPages
+
 /** One display list per page. Only the strips are read as pixels, even on a very wide page. */
-export async function cropsOf(strips: Strip[], options: OpenOptions) {
+export async function cropsOf(strips: Strip[], options: OpenOptions, picturesOf?: Pictures) {
   const { signal } = options
   const crops = new Map<Strip, Crop>()
   const notes = new Set<string>()
@@ -171,19 +174,26 @@ export async function cropsOf(strips: Strip[], options: OpenOptions) {
       )
   }
   for (const [file, parts] of Map.groupBy(strips, (s) => s.file)) {
+    let source: ImageSource
+    let isPdf: boolean
+    try {
+      source = await sourceFor(await file.open(), signal)
+      const head = await readExactly(source, 0, Math.min(1024, source.size), options)
+      isPdf = String.fromCharCode(...head).includes('%PDF-')
+    } catch (e) {
+      warn(file.name, e)
+      continue
+    }
+    if (!isPdf && !picturesOf) throw otherFile()
     let pdf: PdfPages | undefined
     try {
-      const source = await sourceFor(await file.open(), signal)
-      const head = await readExactly(source, 0, Math.min(1024, source.size), options)
-      if (String.fromCharCode(...head).includes('%PDF-'))
+      if (isPdf)
         pdf = await openPdfPages(source, {
           ...(signal && { signal }),
           ...(options.fonts && { fonts: options.fonts }),
           ...(options.limits && { limits: options.limits }),
         })
-      const pictures = pdf
-        ? undefined
-        : await (await import('../pdf-pages/text-picture.ts')).grayPages(source, options)
+      const pictures = pdf ? undefined : await picturesOf?.(source, options)
       for (const [number, lines] of Map.groupBy(parts, (s) => s.page)) {
         throwIfAborted(signal)
         const name = `${file.name} p. ${number}`

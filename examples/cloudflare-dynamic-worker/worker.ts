@@ -46,7 +46,7 @@ interface Host {
   SESSION?: string
 }
 
-export default {
+const host = {
   async fetch(
     request: Request,
     env: Host,
@@ -116,6 +116,28 @@ export default {
       return refuse(422, 'Check the module imports and reduce the work per request')
     } finally {
       files.delete(id)
+    }
+  },
+}
+
+// The local stress example admits at most four uploads per host isolate.
+// A slot covers reading the input and draining the agent's response.
+let active = 0
+let instance: string | undefined
+export default {
+  async fetch(...args: Parameters<typeof host.fetch>) {
+    const [request, env] = args
+    if (env.SESSION !== 'stress') return host.fetch(...args)
+    instance ??= crypto.randomUUID()
+    if (request.method === 'GET') return Response.json({ instance, active })
+    if (active >= 4) return refuse(429, 'Four jobs are active. Try again when one finishes.')
+    active++
+    try {
+      const response = await host.fetch(...args)
+      response.headers.set('X-Host-Instance', instance)
+      return response
+    } finally {
+      active--
     }
   },
 }

@@ -5,9 +5,13 @@ import { PNG } from 'pngjs'
 import { record } from './result.ts'
 
 export const hash = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
-export const jobs = ['empty', 'thumbnail', 'page', 'cite', 'plane'] as const
+
+import { extra, optional, verifyExtra } from './extra.mts'
+export const defaults = ['empty', 'thumbnail', 'page', 'cite', 'plane'] as const
+export const jobs = [...defaults, ...Object.keys(extra).filter(optional)]
 export type Job = (typeof jobs)[number]
 export const proofs = {
+  ...extra,
   empty: { kind: 'answer', digest: hash(JSON.stringify('ok')) },
   thumbnail: {
     kind: 'answer+jpeg',
@@ -30,6 +34,7 @@ export const proofs = {
 export function verify(job: Job, result: unknown) {
   assert(record(result) && Array.isArray(result.pictures))
   const { answer, pictures } = result
+  if (optional(job)) return verifyExtra(job, answer, pictures)
   const sum = createHash('sha256').update(JSON.stringify(answer))
   if (job === 'empty' || job === 'plane') {
     assert.equal(pictures.length, 0)

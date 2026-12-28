@@ -1,17 +1,94 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { cgroupKeys, memoryKeys, type Result, type Row, readResult } from './result.ts'
 
-function range(values: number[], unit = 1) {
-  if (!values.length) return '-'
+function median(values: number[]) {
   const sorted = values.toSorted((a, b) => a - b)
-  const first = sorted.at(0) ?? 0,
-    last = sorted.at(-1) ?? 0
-  const median =
-    ((sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) +
-      (sorted[Math.floor(sorted.length / 2)] ?? 0)) /
-    2
+  const middle = Math.floor(sorted.length / 2)
+  const high = sorted[middle]
+  if (high === undefined) return null
+  return sorted.length % 2 ? high : ((sorted[middle - 1] ?? high) + high) / 2
+}
+function range(values: number[], unit = 1) {
+  const mid = median(values)
+  if (mid === null) return '-'
+  const first = Math.min(...values),
+    last = Math.max(...values)
   const fmt = (n: number) => (n / unit).toFixed(1)
-  return values.length === 1 ? fmt(median) : `${fmt(median)} [${fmt(first)},${fmt(last)}]`
+  return values.length === 1 ? fmt(mid) : `${fmt(mid)} [${fmt(first)},${fmt(last)}]`
+}
+const mib = 1048576
+
+export function paired(rows: Row[]) {
+  const table: {
+    group: string
+    metric: string
+    pairs: number
+    omitted: number
+    before: string
+    after: string
+    delta: string
+    mark: string
+  }[] = []
+  const groups = Map.groupBy(rows, (r) =>
+    [r.job, r.mode, r.settings?.limitMB, r.pass].filter(Boolean).join(' '),
+  )
+  for (const [group, cells] of groups) {
+    const trials = Map.groupBy(cells, (r) => r.trial)
+    const pairs: { before: Row; after: Row }[] = []
+    for (const trial of trials.values()) {
+      const before = trial.find((r) => r.settings?.build === 'baseline')
+      const after = trial.find((r) => r.settings?.build === 'candidate')
+      if (
+        trial.length === 2 &&
+        before?.status === 'ok' &&
+        after?.status === 'ok' &&
+        before.api === after.api &&
+        before.destination === after.destination &&
+        before.location === after.location &&
+        before.settings?.calls === after.settings?.calls &&
+        before.settings?.warmup === after.settings?.warmup &&
+        before.settings?.cpuLimitMs === after.settings?.cpuLimitMs &&
+        before.settings?.subRequests === after.settings?.subRequests &&
+        isDeepStrictEqual(before.input, after.input) &&
+        isDeepStrictEqual(before.versions, after.versions) &&
+        isDeepStrictEqual(before.check, after.check)
+      )
+        pairs.push({ before, after })
+    }
+    function metric(name: string, get: (r: Row) => number | null | undefined, unit = 1) {
+      const baseline: number[] = [],
+        candidate: number[] = [],
+        changes: number[] = []
+      for (const pair of pairs) {
+        const a = get(pair.before),
+          b = get(pair.after)
+        if (a == null || b == null) continue
+        baseline.push(a)
+        candidate.push(b)
+        changes.push(b - a)
+      }
+      if (!changes.length) return
+      const noise = Math.min(...changes) <= 0 && Math.max(...changes) >= 0
+      table.push({
+        group,
+        metric: name,
+        pairs: changes.length,
+        omitted: trials.size - changes.length,
+        before: range(baseline, unit),
+        after: range(candidate, unit),
+        delta: range(changes, unit),
+        mark: changes.length < 5 ? '<5' : noise ? '~' : '',
+      })
+    }
+    metric('first ms', (r) => r.timing?.firstMs)
+    metric('warm ms', (r) => median(r.timing?.warmMs ?? []))
+    metric('RSS MiB', (r) => r.memory?.processPeakRssBytes, mib)
+    metric('host MiB', (r) => r.memory?.hostSampleBytes, mib)
+    metric('guest MiB', (r) => r.memory?.guestSampleBytes, mib)
+    metric('cgroup MiB', (r) => r.memory?.cgroupPeakBytes, mib)
+  }
+  return table
 }
 function quote(value: unknown) {
   if (value === undefined || value === null) return ''
@@ -84,7 +161,6 @@ export function report(file: string, csvFile?: string, site?: string) {
       .filter(Boolean)
       .join(' '),
   )
-  const mib = 1048576
   const summary = []
   for (const [group, rows] of groups) {
     const metric = (get: (r: Row) => number | null | undefined, unit = 1) =>
@@ -105,6 +181,19 @@ export function report(file: string, csvFile?: string, site?: string) {
     })
   }
   console.table(summary)
+  if (result.rows.some((r) => r.settings?.build === 'baseline')) {
+    const comparison = paired(result.rows)
+    for (const build of ['baseline', 'candidate']) {
+      const row = result.rows.find((r) => r.settings?.build === build && r.bundle)
+      if (row) console.log(build, row.settings?.source, row.bundle?.version, row.settings?.sha256)
+    }
+    console.log('Matched trials. Median [min,max]. Warm uses one median per trial.')
+    console.log(
+      'Delta is after minus before. ~ includes zero in the paired range. <5 needs more pairs.',
+    )
+    if (comparison.length) console.table(comparison)
+    else console.log('No matching measurements.')
+  }
   const planned = result.configuration?.planned
   const incomplete = typeof planned === 'number' && planned !== result.rows.length
   console.log(

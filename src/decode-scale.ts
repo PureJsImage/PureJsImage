@@ -50,12 +50,14 @@ export interface JpegWorkingFrame {
     readonly horizontalSampling: number
     readonly verticalSampling: number
   }[]
+  readonly iccBytes?: number
   readonly storage: 'bands' | 'progressive' | 'sequential'
 }
 export const jpegWorkingFrame = Symbol('purejsimage.jpegWorkingFrame')
 export interface JpegFrameCheck {
   readonly header?: import('./codec.ts').ImageDecoder
   readonly inspectOnly: boolean
+  checkProfile(bytes: number): void
   check(frame: JpegWorkingFrame): void
 }
 export const referenceJpegCodecs = new WeakMap<

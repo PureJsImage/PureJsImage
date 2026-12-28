@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 import {
@@ -29,9 +29,9 @@ const file = (high: string) =>
     '0.2 0.5 0.9 RG 0.4 w 60 652 m 420 716 l S 0.93 0.95 1 rg 60 654 360 16 re f 0 g',
   )
 
-const bundled = async () => {
+const bundled = async (entry = 'src/cite/index.ts') => {
   const { outputFiles } = await build({
-    entryPoints: ['src/cite/index.ts'],
+    entryPoints: [entry],
     platform: 'browser',
     format: 'iife',
     globalName: 'citations',
@@ -41,10 +41,16 @@ const bundled = async () => {
   return outputFiles[0]?.text ?? ''
 }
 
-test('finds a value and opens a citation in a browser with the pixels of Node.js', async ({
-  page,
-}) => {
-  await page.addScriptTag({ content: await bundled() })
+function pdfTest(title: string, run: (page: Page) => Promise<void>) {
+  for (const entry of ['src/cite/index.ts', 'src/cite/pdf/index.ts']) {
+    test(`${entry} ${title}`, async ({ page }) => {
+      await page.addScriptTag({ content: await bundled(entry) })
+      await run(page)
+    })
+  }
+}
+
+pdfTest('finds and reopens a PDF value with the pixels of Node.js', async (page) => {
   const [first, later] = [file('23.4'), file('24.1')]
   const node = await citeInNode(first, { find: '23.4', name: 'fans.pdf' })
   const [citation] = node.citations
@@ -154,8 +160,7 @@ test('calculates the numbers of Node.js in a browser, and calculates them again'
   }
 })
 
-test('cites a scan whose words a function of the page reads from the PNG', async ({ page }) => {
-  await page.addScriptTag({ content: await bundled() })
+pdfTest('cites a scan whose words a function of the page reads from the PNG', async (page) => {
   const typed = sheet(
     rows.flatMap((row, i) => row.map((text, j) => [text, columns[j] ?? 0, 700 - 20 * i] as const)),
   )
@@ -233,8 +238,7 @@ test('keeps small terms and 64-bit extrema when reopening a number', async ({ pa
   ])
 })
 
-test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) => {
-  await page.addScriptTag({ content: await bundled() })
+pdfTest('reads the tables of a PDF in a browser as Node.js does', async (page) => {
   const pdf = powerReport()
   const node = await tablesInNode(pdf)
   expect(node.tables[0]?.rows).toHaveLength(4)

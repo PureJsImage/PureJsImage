@@ -1,3 +1,4 @@
+import { MAX_ICC_PROFILE_BYTES } from './codecs/icc-limits.ts'
 import {
   type JpegSamplingInfo,
   type JpegWorkingFrame,
@@ -14,6 +15,7 @@ export interface WorkingMemoryBuffer {
   readonly kind:
     | 'headers'
     | 'decoder'
+    | 'icc'
     | 'coefficients'
     | 'decode-bands'
     | 'orientation'
@@ -198,6 +200,15 @@ export const measurePass = (
   add('previous-outputs', previousOutputs, [])
   add('previous-filters', previousFilters, [])
   add('decoder', decoderBytes)
+  if (frame.iccBytes !== undefined) {
+    // Keep the chunks and assembled profile. A byte grid can double in Uint16.
+    // The RGB table path also covers matrix curves (12 x 256 floats), gray
+    // and CMYK axes. The color cache is reused one band at a time.
+    const curves = (3 * 256 + 6 * 4096) * 4
+    const colorCache = 2 * 16384 * 4
+    const matrix = 3 * 9 * 8
+    add('icc', 4 * frame.iccBytes + curves + colorCache + matrix + 4096 + 4 * frame.width)
+  }
   const horizontal = Math.max(...frame.components.map((c) => c.horizontalSampling))
   const vertical = Math.max(...frame.components.map((c) => c.verticalSampling))
   const columns = Math.ceil(frame.width / (8 * horizontal))
@@ -279,6 +290,14 @@ export const measurePass = (
 // frame again before allocating, even for caller-provided mutable sources.
 export class WorkingFrame {
   #frame?: JpegWorkingFrame
+  #iccBytes?: number
+  checkProfile(bytes: number) {
+    if (bytes > MAX_ICC_PROFILE_BYTES)
+      throw limitExceeded(`JPEG ICC profile exceeds ${MAX_ICC_PROFILE_BYTES} bytes`)
+    if (this.inspectOnly) this.#iccBytes = Math.max(bytes, this.#iccBytes ?? 0)
+    else if (this.#iccBytes === undefined || bytes > this.#iccBytes)
+      throw invalidInput('JPEG ICC profile grew after memory planning')
+  }
   inspectOnly = true
   get header(): (import('./codec.ts').ImageDecoder & JpegSamplingInfo) | undefined {
     if (!this.inspectOnly || !this.#frame) return undefined
@@ -301,7 +320,7 @@ export class WorkingFrame {
   }
   get frame() {
     if (!this.#frame) throw unsupportedOperation('Decoder did not supply a working memory bound')
-    return this.#frame
+    return this.#iccBytes === undefined ? this.#frame : { ...this.#frame, iccBytes: this.#iccBytes }
   }
   check(frame: JpegWorkingFrame) {
     const before = this.#frame

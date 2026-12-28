@@ -228,6 +228,7 @@ const explainImageInSession = async (
         ? workingMemory.buffers.reduce(
             (bytes, buffer) =>
               buffer.kind === 'decoder' ||
+              buffer.kind === 'icc' ||
               buffer.kind === 'coefficients' ||
               buffer.kind === 'decode-bands'
                 ? bytes + buffer.bytes
