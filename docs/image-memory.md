@@ -108,13 +108,11 @@ metadata, decoder and encoder storage, resize filters, rows and collection. A me
 `requiredBytes` fits. A damaged file, a failed write or a color profile hidden after the
 first scan of a progressive JPEG can still stop the job. Discard partial output on failure.
 
-With `maxManagedBytes` and a sink, every `ImageError` from `convert` includes the number of
-bytes sent to the sink. Check `error.details?.bytesWritten`. A refusal before writing gives
-zero. A later failure, such as compressed PNG output exceeding its reservation, can leave
-bytes in the sink. If your sink or source throws, its own error stays unchanged. A read
-failure can appear as the cause of a library error. Count completed writes yourself if
-the error has no count. If the sink is still open, `convert` calls `abort` once and keeps
-the first error even if `abort` fails.
+With `maxManagedBytes` and a sink, `error.details?.bytesWritten` counts the bytes sent to the
+sink. It is zero for a refusal before writing. A later failure, such as a PNG that outgrows its
+reservation, can leave bytes there. When your own sink or source throws, you get your error
+back without a count, so count finished writes yourself. A failed read can also be the `cause`
+of a library error. `convert` calls `abort` once and keeps the first error.
 
 - For `over` (`LIMIT_EXCEEDED`) with no alternative, report `details.required` in bytes. If even a sink
   exceeds the limit, this is the sink bound. A refusal before reading headers can omit it.
