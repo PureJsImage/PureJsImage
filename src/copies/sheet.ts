@@ -1,3 +1,4 @@
+import { isFile } from '../host-globals.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import { splitPicture } from '../picture.ts'
@@ -25,7 +26,7 @@ const same = (a: Place<unknown>['picture'], b: Place<unknown>['picture']) =>
 
 function titleOf({ picture }: Place<unknown>) {
   const { file, ...choice } = picture
-  const name = typeof file === 'string' ? file : file instanceof File ? file.name : 'picture'
+  const name = typeof file === 'string' ? file : isFile(file) ? file.name : 'picture'
   // The end of a path says most, and a long line would lose it.
   return label({ ...choice, file: name.split(/[\\/]/u).at(-1) ?? name })
 }

@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { isFile } from '../host-globals.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
@@ -35,10 +36,10 @@ export const isList = <T>(files: Listed | Iterable<T>): files is Iterable<T> =>
 export async function inputOf(item: Listed, i = 0): Promise<Input> {
   if (!item || typeof item !== 'object')
     throw invalidInput('Pass a File, a Blob, bytes or a named input for each picture.')
-  if (!(item instanceof File) && !('input' in item))
+  if (!isFile(item) && !('input' in item))
     return { file: `picture-${i + 1}`, source: await sourceFor(item) }
   const { name, input } = namedInput(item)
-  const chosen = item instanceof File && item.webkitRelativePath
+  const chosen = isFile(item) && item.webkitRelativePath
   return { file: chosen ? name.slice(name.indexOf('/') + 1) : name, source: await sourceFor(input) }
 }
 

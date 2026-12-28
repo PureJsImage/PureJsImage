@@ -1,6 +1,7 @@
 import { type AbortOptions, combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import { resolveLimits } from '../limits.ts'
 import {
   foldersIn,
@@ -69,10 +70,6 @@ function httpError(error: unknown, size?: number) {
   if (size !== undefined && total && Number(total) !== size)
     return new ChangedSource('INVALID_INPUT', 'HTTP range source size changed during reading')
   return invalidInput('Could not read the HTTP source. Check access or download the file first.')
-}
-
-function isUrl(input: ImageInput | URL): input is URL {
-  return typeof URL === 'function' && input instanceof URL
 }
 
 export async function inspectionInput<T extends InspectionOptions>(

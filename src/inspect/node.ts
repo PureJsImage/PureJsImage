@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import type { ImageInput } from '../node-source.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import { scan as scanFiles } from './collection.ts'
@@ -108,7 +109,7 @@ export async function openInspection(
   options: InspectionOptions = {},
 ): Promise<InspectionSession> {
   checkOptions('openInspection', options)
-  if (input instanceof URL) {
+  if (isUrl(input)) {
     const remote = await httpInput(input, options)
     return (await import('./session.ts')).openUrlSession(remote, openInspection)
   }

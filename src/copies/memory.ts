@@ -1,4 +1,5 @@
 import { limitExceeded } from '../errors.ts'
+import { isFile } from '../host-globals.ts'
 import { damaged, type Store } from './lists.ts'
 
 // Keep a File as slices until the caller actually asks for bytes.
@@ -26,7 +27,7 @@ export class MemoryStore implements Store {
   }
   async write(offset: number, bytes: Uint8Array) {
     this.size = Math.max(this.size, offset + bytes.length)
-    if (!(this.initial instanceof File) && this.size > 384 * 1024 * 1024)
+    if (!isFile(this.initial) && this.size > 384 * 1024 * 1024)
       throw limitExceeded('Give a file for the index. Its bytes exceed 384 MiB.')
     this.pages.push({ offset, bytes })
   }
@@ -40,7 +41,7 @@ export class MemoryStore implements Store {
     return out
   }
   file() {
-    if (!(this.initial instanceof File)) throw limitExceeded('Read the index as bytes.')
+    if (!isFile(this.initial)) throw limitExceeded('Read the index as bytes.')
     let file = this.initial
     for (const { offset, bytes } of this.pages)
       file = new File(
