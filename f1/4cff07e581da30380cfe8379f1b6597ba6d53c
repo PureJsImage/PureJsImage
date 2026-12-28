@@ -1,0 +1,67 @@
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_6c77b80e99b032 7
+CITATION.cff
+  s_d4ca00bc3d30aa::t_d90cd0ca06cb2f 11
+codemeta.json
+  s_d4ca00bc3d30aa::t_ada6257a856f16 40
+docs-astro/public/demo-data/app/lamps/full-load.json
+  s_d4ca00bc3d30aa::t_80fee274e8d4e8 75
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/power.json
+  s_d4ca00bc3d30aa::t_35688b6ac5eb2b 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_f8ae8f95958fea 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/power.json
+  s_d4ca00bc3d30aa::t_a6eacd0004e3a5 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_be559a11223d18 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/power.json
+  s_d4ca00bc3d30aa::t_09d181da9c43ea 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_5f38f410061c0e 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/power.json
+  s_d4ca00bc3d30aa::t_1f0d9340c61952 70
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_146f26ee83d32d 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-105.pdf/power.json
+  s_d4ca00bc3d30aa::t_4f9d4a23e93ce1 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/power.json
+  s_d4ca00bc3d30aa::t_8604c8cc0dc95c 72
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/temperature.json
+  s_d4ca00bc3d30aa::t_d901ad1ab5992b 73
+docs-astro/public/demo-data/app/lamps/result/report.html
+  s_d4ca00bc3d30aa::t_438e970ec94a4c 40
+docs-astro/public/demo-data/app/lamps/result/table.csv
+  s_d4ca00bc3d30aa::t_79edd88a33c8b0 2-10,12-13
+docs-astro/src/data/lamp-answers.json
+  s_d4ca00bc3d30aa::t_e3ff51ab15b001 2,4
+docs-astro/src/pages/blog/purejsimage-0-32.astro
+  s_d4ca00bc3d30aa::t_9486065067006c 35,41
+docs-astro/src/pages/guides/read-scanned-pdf.astro
+  s_d4ca00bc3d30aa::t_81eac50c00f08a 66
+packages/ai-sdk/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_3379bc4b4b2715 5
+packages/just-bash/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_f6ec9903a4414a 5
+packages/pi/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_f57795a0b7a39a 5
+scripts/prepare-release.ts
+  s_d4ca00bc3d30aa::t_ff0e498f5d4bbe 138-139
+tests/lamp-guides.test.ts
+  s_d4ca00bc3d30aa::t_ed33f0b77d76db 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f14cff07e581da30380cfe8379f1b6597ba6d53c",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
