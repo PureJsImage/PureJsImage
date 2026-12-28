@@ -42,7 +42,7 @@ if (workingMemory.fits) {
   console.log(bytes.byteLength)
 }`,
         expected:
-          'The sample prints `4709976 true` for the buffers, then `20518` for the encoded JPEG. Change 8 to 4 and it prints `4709976 false` and skips the encode.',
+          'With a version after 0.32.0 the sample prints `3337792 true` for the buffers, then `20518` for the encoded JPEG. Change 8 to 3 and it prints `3337792 false` and skips the encode.',
       },
       {
         id: 'capacity',
