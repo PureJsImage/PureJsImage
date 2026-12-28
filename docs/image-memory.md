@@ -102,7 +102,8 @@ metadata, decoder and encoder storage, resize filters, rows and collection. A me
 ## When to stop
 
 `managedMemory.status` describes the requested destination. With `fits`, the upper bound in
-`requiredBytes` fits. A damaged file or a failed write can still stop the job. A refusal
+`requiredBytes` fits. A damaged file, a failed write or a color profile hidden after the
+first scan of a progressive JPEG can still stop the job. A refusal
 aborts the sink once before writing. A later failure, including compressed PNG output
 exceeding its reservation, can leave a partial file. Check `error.details.bytesWritten`
 and discard partial output. When your own sink throws, you get your error back without this
