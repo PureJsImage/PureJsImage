@@ -91,6 +91,10 @@ export function paired(rows: Row[]) {
     metric('host MiB', (r) => r.memory?.hostSampleBytes, mib)
     metric('guest MiB', (r) => r.memory?.guestSampleBytes, mib)
     metric('cgroup MiB', (r) => r.memory?.cgroupPeakBytes, mib)
+    metric('init ms', (r) => r.measurements?.firstInitMs)
+    metric('first billed ms', (r) => r.measurements?.firstBilledMs)
+    metric('warm billed ms', (r) => r.measurements?.warmBilledMs)
+    metric('Lambda MiB', (r) => r.measurements?.warmMaxMemoryBytes, mib)
   }
   return table
 }

@@ -2,27 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { isUint8Array } from 'node:util/types'
-import { hash, proofs, verify } from '../isolates/check.mts'
+import { hash, proofs } from '../isolates/check.mts'
 import { type Row, readResult, record } from '../isolates/result.ts'
-
-export const jobs = ['thumbnail', 'png-resize-jpeg', 'page'] as const
-type Job = (typeof jobs)[number]
-const pngProof = {
-  kind: 'jpeg',
-  digest: 'a9ba0567f97ff893275600066b9a783f7fac4269aae192ff1580d7192bce5879',
-}
-
-function checkedOutput(job: Job, result: unknown) {
-  assert(record(result) && Array.isArray(result.pictures) && result.pictures.length === 1)
-  const output: unknown = result.pictures[0]
-  assert(isUint8Array(output))
-  if (job === 'png-resize-jpeg') {
-    assert.equal(result.answer, 'image/jpeg')
-    assert.equal(hash(output), pngProof.digest)
-  } else verify(job, result)
-  return output
-}
+import { checkedOutput, type Job, jobs, pngProof } from './jobs.ts'
 
 export function limits(read: (file: string) => string, limit: number) {
   const cgroupMaxBytes = Number(read('memory.max'))

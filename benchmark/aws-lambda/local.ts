@@ -1,58 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { cpus, release } from 'node:os'
-import { join, relative, resolve } from 'node:path'
-import { build } from 'esbuild'
+import { join } from 'node:path'
 import { problem } from '../isolates/cell.mts'
-import { hash } from '../isolates/check.mts'
-import { description, prepare, type Target, target } from '../isolates/prepare.mts'
+import { target } from '../isolates/prepare.mts'
 import { type Result, type Row, readResult, schema } from '../isolates/result.ts'
-import { jobs } from './local-handler.ts'
+import { apis, jobs, prepareJob } from './jobs.ts'
 
 const tiers = [128, 256, 512, 1024, 1769, 2048]
-
-async function png(t: Target, input: string) {
-  const data = readFileSync(input)
-  const sha256 = hash(data)
-  assert.equal(
-    sha256,
-    '3cb67d0ce361dbbf1d44b8e280db8a7bb68fe4e33566837ddfe64809d38e60c5',
-    'Expected rgba-gradient-4000x3000.png',
-  )
-  const assets = t.consumer
-  symlinkSync(resolve(input), join(assets, 'png-resize-jpeg.bin'))
-  const file = join(assets, 'png-resize-jpeg.mjs')
-  const result = await build({
-    entryPoints: [join(import.meta.dirname, 'png.ts')],
-    outfile: file,
-    tsconfigRaw: {},
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    packages: 'external',
-    metafile: true,
-  })
-  const code = readFileSync(file)
-  const imports = Object.values(result.metafile.outputs).flatMap((output) => output.imports)
-  assert(imports.length)
-  const entries = imports.map((item) => {
-    const path = relative(t.root, createRequire(file).resolve(item.path))
-    assert(path.startsWith('dist/'), 'PNG job resolved outside candidate')
-    return path
-  })
-  return {
-    assets,
-    bundle: {
-      version: t.version,
-      path: entries.join(', '),
-      sha256: hash(code),
-      bytes: code.length,
-    },
-    input: { id: 'rgba-gradient-4000x3000', bytes: data.length, sha256 },
-  }
-}
 
 function scope(base: Row, dir: string, out: string): Row {
   const result = spawnSync(
@@ -120,10 +76,7 @@ try {
   }
   const assets = await Promise.all(
     jobs.map(async (job) => {
-      const prepared =
-        job === 'png-resize-jpeg'
-          ? await png(t, gradient)
-          : { ...(await prepare(t, job, true)), input: description(job) }
+      const prepared = await prepareJob(t, job, gradient)
       console.error(job, t.version, prepared.bundle.path, t.sourceHash)
       return { job, ...prepared }
     }),
@@ -137,12 +90,7 @@ try {
           location: 'local',
           pass: 'time',
           trial,
-          api:
-            job === 'page'
-              ? 'purejsimage/pdf-pages'
-              : job === 'thumbnail'
-                ? 'purejsimage/browser'
-                : 'purejsimage',
+          api: apis[job],
           destination: 'collect',
           input,
           bundle,

@@ -5,6 +5,7 @@ import { imageDimensionsFromData } from 'image-dimensions'
 import { PNG } from 'pngjs'
 import { expect, test } from 'vitest'
 import { hash } from '../isolates/check.mts'
+import { failureOf, readReport } from './hosted-plan.ts'
 import { handler, limits } from './local-handler.ts'
 import { run } from './png.ts'
 
@@ -54,4 +55,19 @@ test('a changed input or wrong answer never reaches the destination', async () =
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('reads the report of a Lambda call and why a call failed', () => {
+  const report =
+    'REPORT RequestId: 1f\tDuration: 812.52 ms\tBilled Duration: 1251 ms\tMemory Size: 256 MB\tMax Memory Used: 141 MB\t'
+  const log = (end: string) => `START RequestId: 1f\nEND RequestId: 1f\n${report}${end}\n`
+  const warm = { durationMs: 812.52, billedMs: 1251, memoryMB: 256, maxMemoryMB: 141 }
+  expect(readReport(log(''))).toEqual(warm)
+  expect(readReport(log('Init Duration: 438.11 ms\t'))).toEqual({ ...warm, initMs: 438.11 })
+  expect(readReport('START RequestId: 1f\n')).toBeUndefined()
+  expect(
+    failureOf('{"errorType":"Runtime.ExitError","errorMessage":"signal: killed"}').status,
+  ).toBe('killed')
+  expect(failureOf('Task timed out after 120.00 seconds').status).toBe('timeout')
+  expect(failureOf('arn:aws:lambda:us-east-1:123456789012:function').reason).not.toContain('1234')
 })

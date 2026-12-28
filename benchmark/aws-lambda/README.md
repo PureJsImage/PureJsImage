@@ -34,7 +34,7 @@ by job and tier. The matrix field `settings.limitMB` gives the local limit in Mi
 
 ## Read a local result
 
-**These are local cgroups. Lambda is untested.** Each job starts a fresh Node process per
+**These are local cgroups, not Lambda.** Each job starts a fresh Node process per
 trial at 128, 256, 512, 1024, 1769 and 2048 MiB. The process checks the memory ceiling,
 zero swap allowance and a quota of one CPU. Each scope gets a new network namespace.
 The quota allows one CPU worth of work across cores. Lambda changes CPU with memory.
@@ -48,41 +48,46 @@ The quota allows one CPU worth of work across cores. Lambda changes CPU with mem
   file cache. Keep the two counters separate. For several trials report medians for times
   and the highest observed peaks. Keep failures in the table.
 
-## Optional AWS Lambda checklist
+## Run it on AWS Lambda
 
-Hosted status is **untested**. Only run with separate approval and a cost cap. The existing
-[stack](stack.ts) and [runner](run.ts) cover a different set of jobs and sizes. They import
-source code and lack the PDF job. Do not use their output for this comparison.
+[The hosted runner](hosted.ts) compares two packed versions on real functions in `us-east-1`.
+It creates resources in your AWS account and they cost money, so get approval for the account
+first. A run with three trials stayed under one US dollar for us.
 
-1. Pick one region and one supported Node runtime. Record date, runtime patch, architecture,
-   commit, package and input hashes, zipped and unzipped sizes, timeout and storage settings.
-   In a disposable directory install the same tarball offline with scripts disabled. Place
-   the [thumbnail](../../examples/cloudflare-dynamic-worker/jobs/thumbnail.ts),
-   [page](../../examples/cloudflare-dynamic-worker/jobs/page.ts) and [PNG](png.ts) modules
-   beside that install. Compile each to ESM with esbuild for Node with `packages: 'external'`.
-   Include [resize.ts](resize.ts) in the PNG build. Check each public import from the staged
-   module against the installed package. Include the install in the zip.
-2. Wrap each `run(bytes)` in a separate handler. Keep the module in memory between calls.
-   Read a fixed input key, check its hash, call the job and write the one picture to a
-   per-request key. Return the answer, key, byte count, SHA-256, process peak RSS and separate
-   read, compute, check and write times. Record a module UUID and invocation number. Keep S3
-   outside compute. Use the same SDK version throughout. Validate the saved file on the client.
-3. Use a private temporary bucket in the same region. Block public access. Precreate short-lived
-   log groups. Allow the function role only `s3:GetObject` on its input, `s3:PutObject` on its
-   output prefix and log stream creation and writes in its group. Grant the caller invoke
-   access to the test functions and read access to their outputs and reports. Use synchronous
-   calls, no public URL or triggers. Bound concurrency, calls and timeouts before starting.
-4. On x86_64 start with the narrow thumbnail at 128 MB. Try each job at 256, 512 and 1024 MB.
-   Include 128 MB for the other jobs if testing the floor. Optionally add 1769 MB.
-   Repeat 512 MB on arm64 with identical artifacts. AWS documents one vCPU equivalent
-   at 1769 MB in [Lambda memory settings](https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html).
-5. For each cell request a fresh version and invoke twice in series. Repeat for three pairs.
-   Match request IDs to [REPORT fields](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-logging.html).
-   Record Init Duration when present, Duration, Billed Duration, Memory Size and Max Memory Used.
-   Missing init stays null. Verify reuse by UUID and sequence. Separate replaced environments.
-   Provider memory can cover earlier calls in that environment. Keep errors and timeouts.
-6. Check all answers, dimensions and hashes against the local controls, including page RGBA.
-   Record total latency and actual cost by region and architecture including storage and calls.
-   Report the smallest tested tier that passed separately from the lowest measured cost.
-7. Even on failure, remove test functions, versions, aliases, log groups, test objects and
-   versions, bucket, policies and role. Verify the inventory is empty and billing has stopped.
+```sh
+AWS_PROFILE=your-profile node benchmark/aws-lambda/hosted.ts \
+  "$TMPDIR/baseline.tgz" "$TMPDIR/$pack" \
+  benchmark/corpus/files/rgba-gradient-4000x3000.png "$TMPDIR/hosted" 3
+node benchmark/isolates/matrix.mts --report "$TMPDIR/hosted/result.json"
+```
+
+It makes one private bucket and one [stack](hosted-stack.ts) with a role, twelve functions and
+their log groups. All names start with `pji-lambda-bench-`. Each version gets functions with
+128, 256, 512, 1024 and 1769 MB on x86_64 and 512 MB on arm64. No function has a public URL.
+The role can read the inputs, write outputs and write its own logs. The runner calls each
+function one call at a time and stops a call after two minutes.
+
+Each trial changes a setting of the function, so that Lambda starts a new environment. It then
+calls the function twice. The [handler](hosted-handler.ts) reads the input from the bucket, runs
+the job and saves the picture. The runner downloads that picture and applies the same check as
+the local run. It also checks that both calls ran in the same environment.
+
+At the end, and after an error, the runner deletes everything it made. If the runner itself is
+stopped, use the command it printed at the start:
+
+```sh
+AWS_PROFILE=your-profile node benchmark/aws-lambda/hosted.ts --cleanup pji-lambda-bench-NAME
+```
+
+## Read a hosted result
+
+- `timing` has the compute times without the bucket. `loadMs` is the import of the job.
+- `measurements` has the values that Lambda reports for each call: `InitMs`, `DurationMs`,
+  `BilledMs` and `MaxMemoryBytes`. Duration includes reading and writing the bucket.
+- Lambda reports the highest memory use of the environment, so the second value covers both calls.
+- Lambda gives a function less CPU below 1769 MB. Times at different sizes are not comparable
+  with one CPU on a desktop computer.
+- A function that runs out of memory stays in the table as `killed` or `failed`.
+
+The older [stack](stack.ts) and [runner](run.ts) cover other jobs. They import source code and
+have no PDF job, so do not use them to compare two packages.
