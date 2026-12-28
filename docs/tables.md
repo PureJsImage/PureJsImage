@@ -7,10 +7,10 @@ npx purejsimage tables report.pdf --page 2
 npx purejsimage tables reports --row High --output power.csv --pictures power
 ```
 
-1. The first command prints each table. Every row has the names of its merged cells. A `?` marks a value that is not sure, and
-   the reason stands below the table.
-2. The second one reads a folder. It writes one line for each row of all files, and a small picture of each row.
-3. Read the column `sure`. Look at the picture of a line that says `no`.
+1. The first command prints each table. Every row has the names of its merged cells. A `?` marks a doubt, with the reason
+   below the table.
+2. The second one reads a folder. It writes a line and a small picture for each row.
+3. Look at the picture of each line with `no` under `sure`.
 
 It works for PDF files with stored words. This needs version 0.32.0 or newer.
 
@@ -45,7 +45,7 @@ console.log(notes) // []
 1 Standby power > Full load Unit 3 530 true 0
 ```
 
-All values of one column of many files, as CSV:
+One column of many files, as CSV:
 
 ```js
 import { readdir, writeFile } from 'node:fs/promises'
@@ -64,7 +64,7 @@ await writeFile('values.csv', lines.map((line) => line.map(quoted).join(',')).jo
 console.log(lines.length) // 13
 ```
 
-The largest value of a column, with a picture of its place:
+The largest value of a column, with its picture:
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -115,12 +115,12 @@ We made PDF files with known values and compared every cell.
 | Wrong, without a note | 0 | 0 |
 | Missing | 73 | 50 |
 
-The 360 tables are only for this count. Real files have more designs. Look at some pictures.
+Real files have more designs. Look at some pictures.
 
 - Tables without lines have more notes, and most of the wrong and missing values.
-- **Headings:** check the headings on each page. A drawn table with one data row can have headings when two or more columns hold readings. A mark such as "NOTE 2" stays with its heading.
+- **Headings:** check them on each page, also for a table with one row of data.
 - **The next page:** a table that goes on there keeps its headings and its group. `headingsOn`, `goesOnFrom` and `goesOnTo` name
-  the pages. If the next page has no headings, check the table notes before using the column names. Turned pages and shifted columns lose them, with a note.
+  the pages. Without headings there, read the notes first. Turned pages and shifted columns lose them, with a note.
 - **Texts without a place:** `notes` of the table names texts in no row, such as a remark.
 - **No table:** `pagesWithoutTables` lists pages with words and no table. `pagesWithoutWords` lists scans.
   [Read a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md) shows how to get their words.

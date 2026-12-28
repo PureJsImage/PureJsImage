@@ -105,7 +105,8 @@ metadata, decoder and encoder storage, resize filters, rows and collection. A me
 `requiredBytes` fits. A damaged file or a failed write can still stop the job. A refusal
 aborts the sink once before writing. A later failure, including compressed PNG output
 exceeding its reservation, can leave a partial file. Check `error.details.bytesWritten`
-and discard partial output.
+and discard partial output. When your own sink throws, you get your error back without this
+count, so count the finished writes yourself.
 
 - For `over` (`LIMIT_EXCEEDED`) with no alternative, report `details.required` in bytes. If even a sink
   exceeds the limit, this is the sink bound. A refusal before reading headers can omit it.

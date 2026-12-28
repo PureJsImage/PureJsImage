@@ -94,7 +94,8 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | `min`, `max` | A number, the name of another value, or a heading of the same row. They need `unit` |
 
 - `each: "object"` gives a line for each object that a [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
-- A question with `each: "value"` and `heading: "Power (W)"` can also find "Power limit (W)". Those extra readings get `look` and a note with the printed heading. Use `each: "row"` for the closest heading in each row.
+- `each: "value"` with `heading: "Power (W)"` also finds "Power limit (W)", as `look` with a note. Use `each: "row"` for
+  the closest heading.
 - `each: "value"` takes every value of a row or a column, such as three units under three loads. Give `row`, `heading` or both. The
   limit can stand in the same row, also as one merged cell for several rows:
   `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with
@@ -119,7 +120,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 - A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
-- Written numbers and integers compare exactly, while fractional samples and calculations count as equal within twice `Number.EPSILON` times the larger absolute value.
+- Written and whole numbers compare exactly. Calculated fractions can differ by twice `Number.EPSILON` times the larger one.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
 - JSON rounds whole numbers beyond 2^53. Write such a limit in quotes. If a conversion would give zero or infinity for a nonzero
   number, the table keeps the digits and gives `look`.
@@ -144,12 +145,12 @@ We counted wrong answers with `yes`:
 | 9 sets of made reports with known numbers | 172 | 0 |
 | 394 real reports, 12 questions about names, dates and types | 225 | 2. One name lost its second line, and one ID has extra spaces |
 
-Real reports have many names for the same thing, so most of these answers were `no`. Try the
-job on a few of your files first, and add the names that they use to `ask`.
+Real reports use many names for the same thing, so most answers were `no`. Try the job on a few files
+first, and add their names to `ask`.
 
 ## Many files
 
-- After a stop, run the same command again. Finished files are not read again, and the table is the same as without the stop.
+- After a stop, run the same command again. It skips finished files and gives the same table.
 - After a change in the job, all files are read again. The next run reads new and changed files, including a header whose data file changed.
 - One file at a time is in memory. A run over 1,000 real reports with 4 questions used at most 460 MB. It took 28 minutes on a
   busy computer, and the slowest file took 2 minutes. In code, a run can use more, because the command makes Node.js free memory earlier.
@@ -187,4 +188,4 @@ input.onchange = async () => {
 
 ## Compare two versions
 
-A table of values does not show which pictures of a folder changed. Use [`compare OLD NEW`](compare.md) for that.
+To see which pictures of a folder changed, use [`compare OLD NEW`](compare.md).
