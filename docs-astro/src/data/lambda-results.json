@@ -1,0 +1,1086 @@
+{
+  "date": "2026-12-28",
+  "runtime": "nodejs24.x",
+  "node": "v24.24.0",
+  "baseline": "0.32.0",
+  "candidate": "0.32.0",
+  "commit": "fb882d686",
+  "rows": [
+    {
+      "job": "cite",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [4921.039, 4921.039, 4921.039, 15002.326],
+        "maxMemoryBytes": 133169152
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [5000.346, 5000.346, 5000.346, 15142.307],
+        "maxMemoryBytes": 133169152
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [4459.969, 4459.969, 4459.969, 12982.792],
+        "maxMemoryBytes": 132120576
+      }
+    },
+    {
+      "job": "cite",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [2119.98, 2119.98, 2119.98, 7282.021],
+        "maxMemoryBytes": 181403648
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [2199.443, 2199.443, 2199.443, 7124.583],
+        "maxMemoryBytes": 188743680
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2121.757, 2121.757, 2121.757, 6622.729],
+        "maxMemoryBytes": 175112192
+      }
+    },
+    {
+      "job": "cite",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [1173.782, 1173.782, 1173.782, 3500.914],
+        "maxMemoryBytes": 207618048
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1038.239, 1038.239, 1038.239, 3619.294],
+        "maxMemoryBytes": 203423744
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1009.048, 1009.048, 1009.048, 3222.663],
+        "maxMemoryBytes": 196083712
+      }
+    },
+    {
+      "job": "cite",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [331.787, 331.787, 331.787, 1238.258],
+        "maxMemoryBytes": 249561088
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [261.003, 261.003, 261.003, 950.121],
+        "maxMemoryBytes": 246415360
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [283.388, 283.388, 283.388, 856.189],
+        "maxMemoryBytes": 230686720
+      }
+    },
+    {
+      "job": "cite",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [2761.826, 2761.826, 2761.826, 8422.989],
+        "maxMemoryBytes": 189792256
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [2519.186, 2519.186, 2519.186, 7983.145],
+        "maxMemoryBytes": 192937984
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2281.525, 2281.525, 2281.525, 7622.86],
+        "maxMemoryBytes": 175112192
+      }
+    },
+    {
+      "job": "compare",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [5300.426, 5300.426, 5300.426, 16100.86],
+        "maxMemoryBytes": 122683392
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [3020.084, 3020.084, 3020.084, 12201.447],
+        "maxMemoryBytes": 123731968
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [5301.057, 5301.057, 5301.057, 10380.265],
+        "maxMemoryBytes": 134217728
+      }
+    },
+    {
+      "job": "compare",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [2962.008, 2962.008, 2962.008, 8400.941],
+        "maxMemoryBytes": 153092096
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1655.087, 1655.087, 1655.087, 6161.865],
+        "maxMemoryBytes": 150994944
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1672.626, 1672.626, 1672.626, 4502.663],
+        "maxMemoryBytes": 198180864
+      }
+    },
+    {
+      "job": "compare",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [1543.237, 1543.237, 1543.237, 4100.137],
+        "maxMemoryBytes": 168820736
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [880.589, 880.589, 880.589, 2960.927],
+        "maxMemoryBytes": 161480704
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [777.735, 777.735, 777.735, 2419.032],
+        "maxMemoryBytes": 211812352
+      }
+    },
+    {
+      "job": "compare",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [404.092, 404.092, 404.092, 1022.647],
+        "maxMemoryBytes": 188743680
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [189.68, 189.68, 189.68, 845.056],
+        "maxMemoryBytes": 186646528
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [163.542, 163.542, 163.542, 529.757],
+        "maxMemoryBytes": 210763776
+      }
+    },
+    {
+      "job": "compare",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [3220.874, 3220.874, 3220.874, 8719.93],
+        "maxMemoryBytes": 147849216
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1121.791, 1121.791, 1121.791, 6201.546],
+        "maxMemoryBytes": 144703488
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1921.296, 1921.296, 1921.296, 5440.588],
+        "maxMemoryBytes": 199229440
+      }
+    },
+    {
+      "job": "limit",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": { "trials": 0, "ms": null, "maxMemoryBytes": null, "status": "skipped" },
+      "candidate": {
+        "trials": 1,
+        "ms": [4841.196, 4841.196, 4841.196, 14082.344],
+        "maxMemoryBytes": 122683392
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [6359.851, 6359.851, 6359.851, 10960.904],
+        "maxMemoryBytes": 134217728
+      }
+    },
+    {
+      "job": "limit",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": { "trials": 0, "ms": null, "maxMemoryBytes": null, "status": "skipped" },
+      "candidate": {
+        "trials": 1,
+        "ms": [2462.354, 2462.354, 2462.354, 6962.04],
+        "maxMemoryBytes": 152043520
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1841.017, 1841.017, 1841.017, 4583.114],
+        "maxMemoryBytes": 208666624
+      }
+    },
+    {
+      "job": "limit",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": { "trials": 0, "ms": null, "maxMemoryBytes": null, "status": "skipped" },
+      "candidate": {
+        "trials": 1,
+        "ms": [1199.674, 1199.674, 1199.674, 3361.165],
+        "maxMemoryBytes": 163577856
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1222.252, 1222.252, 1222.252, 2407.841],
+        "maxMemoryBytes": 207618048
+      }
+    },
+    {
+      "job": "limit",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": { "trials": 0, "ms": null, "maxMemoryBytes": null, "status": "skipped" },
+      "candidate": {
+        "trials": 1,
+        "ms": [335.82, 335.82, 335.82, 903.016],
+        "maxMemoryBytes": 188743680
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [333.478, 333.478, 333.478, 665.28],
+        "maxMemoryBytes": 219152384
+      }
+    },
+    {
+      "job": "limit",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": { "trials": 0, "ms": null, "maxMemoryBytes": null, "status": "skipped" },
+      "candidate": {
+        "trials": 1,
+        "ms": [2363.859, 2363.859, 2363.859, 7366.847],
+        "maxMemoryBytes": 155189248
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1562.907, 1562.907, 1562.907, 4609.05],
+        "maxMemoryBytes": 207618048
+      }
+    },
+    {
+      "job": "locate",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [12763.574, 12763.574, 12763.574, 34562.365],
+        "maxMemoryBytes": 128974848
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [12243.175, 12243.175, 12243.175, 31202.175],
+        "maxMemoryBytes": 127926272
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [14421.427, 14421.427, 14421.427, 30422.546],
+        "maxMemoryBytes": 134217728
+      }
+    },
+    {
+      "job": "locate",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [6262.757, 6262.757, 6262.757, 16142.518],
+        "maxMemoryBytes": 170917888
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [5839.857, 5839.857, 5839.857, 15640.667],
+        "maxMemoryBytes": 171966464
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [6999.508, 6999.508, 6999.508, 14861.655],
+        "maxMemoryBytes": 211812352
+      }
+    },
+    {
+      "job": "locate",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [3063.075, 3063.075, 3063.075, 7340.332],
+        "maxMemoryBytes": 193986560
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [3021.426, 3021.426, 3021.426, 7361.653],
+        "maxMemoryBytes": 185597952
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [3345.192, 3345.192, 3345.192, 6941.335],
+        "maxMemoryBytes": 202375168
+      }
+    },
+    {
+      "job": "locate",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [880.514, 880.514, 880.514, 2048.901],
+        "maxMemoryBytes": 213909504
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [854.557, 854.557, 854.557, 1910.216],
+        "maxMemoryBytes": 211812352
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [939.558, 939.558, 939.558, 1898.65],
+        "maxMemoryBytes": 208666624
+      }
+    },
+    {
+      "job": "locate",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [6140.772, 6140.772, 6140.772, 17162.919],
+        "maxMemoryBytes": 171966464
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [4740.546, 4740.546, 4740.546, 14901.148],
+        "maxMemoryBytes": 170917888
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [5503.093, 5503.093, 5503.093, 12900.885],
+        "maxMemoryBytes": 209715200
+      }
+    },
+    {
+      "job": "page",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [1201.181, 1201.181, 1201.181, 8661.54],
+        "maxMemoryBytes": 123731968
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [921.271, 921.271, 921.271, 8620.587],
+        "maxMemoryBytes": 122683392
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1800.79, 1800.79, 1800.79, 8340.025],
+        "maxMemoryBytes": 134217728
+      }
+    },
+    {
+      "job": "page",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [454.038, 454.038, 454.038, 4462.583],
+        "maxMemoryBytes": 150994944
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [514.293, 514.293, 514.293, 4140.633],
+        "maxMemoryBytes": 145752064
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [398.476, 398.476, 398.476, 2219.759],
+        "maxMemoryBytes": 203423744
+      }
+    },
+    {
+      "job": "page",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [316.63, 316.63, 316.63, 2282.359],
+        "maxMemoryBytes": 158334976
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [222.323, 222.323, 222.323, 1999.569],
+        "maxMemoryBytes": 159383552
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [197.327, 197.327, 197.327, 1285.473],
+        "maxMemoryBytes": 209715200
+      }
+    },
+    {
+      "job": "page",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [55.944, 55.944, 55.944, 587.975],
+        "maxMemoryBytes": 176160768
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [75.989, 75.989, 75.989, 726.823],
+        "maxMemoryBytes": 174063616
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [58.302, 58.302, 58.302, 290.395],
+        "maxMemoryBytes": 212860928
+      }
+    },
+    {
+      "job": "page",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [524.156, 524.156, 524.156, 4465.415],
+        "maxMemoryBytes": 146800640
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [421.888, 421.888, 421.888, 4384.768],
+        "maxMemoryBytes": 147849216
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [472.626, 472.626, 472.626, 2545.033],
+        "maxMemoryBytes": 199229440
+      }
+    },
+    {
+      "job": "plane",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [2742.921, 2742.921, 2742.921, 5543.018],
+        "maxMemoryBytes": 133169152
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [2240.555, 2240.555, 2240.555, 5281.895],
+        "maxMemoryBytes": 132120576
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2202.92, 2202.92, 2202.92, 5362.697],
+        "maxMemoryBytes": 132120576
+      }
+    },
+    {
+      "job": "plane",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [1123.057, 1123.057, 1123.057, 2902.057],
+        "maxMemoryBytes": 190840832
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1123.242, 1123.242, 1123.242, 2821.882],
+        "maxMemoryBytes": 202375168
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [981.661, 981.661, 981.661, 2539.299],
+        "maxMemoryBytes": 199229440
+      }
+    },
+    {
+      "job": "plane",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [473.225, 473.225, 473.225, 1498.566],
+        "maxMemoryBytes": 191889408
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [423.712, 423.712, 423.712, 1441.237],
+        "maxMemoryBytes": 177209344
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [556.057, 556.057, 556.057, 1359.063],
+        "maxMemoryBytes": 203423744
+      }
+    },
+    {
+      "job": "plane",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [153.787, 153.787, 153.787, 345.912],
+        "maxMemoryBytes": 202375168
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [162.295, 162.295, 162.295, 439.219],
+        "maxMemoryBytes": 195035136
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [156.526, 156.526, 156.526, 266.146],
+        "maxMemoryBytes": 186646528
+      }
+    },
+    {
+      "job": "plane",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [1088.487, 1088.487, 1088.487, 3161.653],
+        "maxMemoryBytes": 190840832
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1208.357, 1208.357, 1208.357, 3527.53],
+        "maxMemoryBytes": 203423744
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [944.014, 944.014, 944.014, 2447.635],
+        "maxMemoryBytes": 201326592
+      }
+    },
+    {
+      "job": "png-resize-jpeg",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [13042.468, 13042.468, 13042.468, 17800.278],
+        "maxMemoryBytes": 134217728
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [12142.229, 12142.229, 12142.229, 18119.874],
+        "maxMemoryBytes": 130023424
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [11763.375, 11763.375, 11763.375, 16060.207],
+        "maxMemoryBytes": 133169152
+      }
+    },
+    {
+      "job": "png-resize-jpeg",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [6623.265, 6623.265, 6623.265, 9320.794],
+        "maxMemoryBytes": 178257920
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [6743.415, 6743.415, 6743.415, 9378.571],
+        "maxMemoryBytes": 189792256
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [6542.62, 6542.62, 6542.62, 8581.342],
+        "maxMemoryBytes": 175112192
+      }
+    },
+    {
+      "job": "png-resize-jpeg",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [3462.875, 3462.875, 3462.875, 4755.7],
+        "maxMemoryBytes": 209715200
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [3260.41, 3260.41, 3260.41, 4543.434],
+        "maxMemoryBytes": 218103808
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [3340.558, 3340.558, 3340.558, 4638.97],
+        "maxMemoryBytes": 200278016
+      }
+    },
+    {
+      "job": "png-resize-jpeg",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [968.718, 968.718, 968.718, 1277.062],
+        "maxMemoryBytes": 212860928
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1197.83, 1197.83, 1197.83, 1637.553],
+        "maxMemoryBytes": 214958080
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [924.156, 924.156, 924.156, 1205.686],
+        "maxMemoryBytes": 200278016
+      }
+    },
+    {
+      "job": "png-resize-jpeg",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [6225.937, 6225.937, 6225.937, 9219.87],
+        "maxMemoryBytes": 176160768
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [6307.058, 6307.058, 6307.058, 9589.245],
+        "maxMemoryBytes": 187695104
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [7169.545, 7169.545, 7169.545, 9460.239],
+        "maxMemoryBytes": 178257920
+      }
+    },
+    {
+      "job": "questions",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [28940.771, 28940.771, 28940.771, 49062.335],
+        "maxMemoryBytes": 134217728
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [10722.237, 10722.237, 10722.237, 27581.04],
+        "maxMemoryBytes": 134217728
+      },
+      "bundled": { "trials": 0, "ms": null, "maxMemoryBytes": null, "status": "timeout" }
+    },
+    {
+      "job": "questions",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [14331.769, 14331.769, 14331.769, 24363.072],
+        "maxMemoryBytes": 210763776
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [5179.583, 5179.583, 5179.583, 13181.882],
+        "maxMemoryBytes": 202375168
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [4820.779, 4820.779, 4820.779, 12622.781],
+        "maxMemoryBytes": 240123904
+      }
+    },
+    {
+      "job": "questions",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [5773.241, 5773.241, 5773.241, 11301.847],
+        "maxMemoryBytes": 227540992
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1902.78, 1902.78, 1902.78, 6280.97],
+        "maxMemoryBytes": 230686720
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2277.663, 2277.663, 2277.663, 5957.005],
+        "maxMemoryBytes": 250609664
+      }
+    },
+    {
+      "job": "questions",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [1506.329, 1506.329, 1506.329, 3438.682],
+        "maxMemoryBytes": 301989888
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [669.204, 669.204, 669.204, 2087.54],
+        "maxMemoryBytes": 301989888
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [600.532, 600.532, 600.532, 1605.434],
+        "maxMemoryBytes": 305135616
+      }
+    },
+    {
+      "job": "questions",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [14380.085, 14380.085, 14380.085, 26782.71],
+        "maxMemoryBytes": 207618048
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [5070.882, 5070.882, 5070.882, 14088.468],
+        "maxMemoryBytes": 188743680
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [5241.92, 5241.92, 5241.92, 13281.931],
+        "maxMemoryBytes": 247463936
+      }
+    },
+    {
+      "job": "sizes",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [23340.601, 23340.601, 23340.601, 30443.504],
+        "maxMemoryBytes": 123731968
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [15020.148, 15020.148, 15020.148, 23722.912],
+        "maxMemoryBytes": 122683392
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [17121.44, 17121.44, 17121.44, 25581.646],
+        "maxMemoryBytes": 122683392
+      }
+    },
+    {
+      "job": "sizes",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [11781.244, 11781.244, 11781.244, 14780.391],
+        "maxMemoryBytes": 158334976
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [7482.17, 7482.17, 7482.17, 11461.247],
+        "maxMemoryBytes": 155189248
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [6860.979, 6860.979, 6860.979, 10560.06],
+        "maxMemoryBytes": 159383552
+      }
+    },
+    {
+      "job": "sizes",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [5542.855, 5542.855, 5542.855, 7142.285],
+        "maxMemoryBytes": 168820736
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [3476.806, 3476.806, 3476.806, 5416.9],
+        "maxMemoryBytes": 180355072
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [4162.813, 4162.813, 4162.813, 5839.255],
+        "maxMemoryBytes": 163577856
+      }
+    },
+    {
+      "job": "sizes",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [1536.645, 1536.645, 1536.645, 2044.399],
+        "maxMemoryBytes": 178257920
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [988.864, 988.864, 988.864, 1523.589],
+        "maxMemoryBytes": 180355072
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1176.363, 1176.363, 1176.363, 1678.598],
+        "maxMemoryBytes": 170917888
+      }
+    },
+    {
+      "job": "sizes",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [11147.653, 11147.653, 11147.653, 14987.219],
+        "maxMemoryBytes": 154140672
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [7145.388, 7145.388, 7145.388, 11062.563],
+        "maxMemoryBytes": 158334976
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [7925.696, 7925.696, 7925.696, 12565.198],
+        "maxMemoryBytes": 149946368
+      }
+    },
+    {
+      "job": "thumbnail",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [6843.024, 6843.024, 6843.024, 14163.655],
+        "maxMemoryBytes": 122683392
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [4203.665, 4203.665, 4203.665, 11722.384],
+        "maxMemoryBytes": 122683392
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [5180.968, 5180.968, 5180.968, 10820.315],
+        "maxMemoryBytes": 134217728
+      }
+    },
+    {
+      "job": "thumbnail",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [3182.132, 3182.132, 3182.132, 7720.93],
+        "maxMemoryBytes": 147849216
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [2002.223, 2002.223, 2002.223, 5860.472],
+        "maxMemoryBytes": 147849216
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2320.198, 2320.198, 2320.198, 4901.636],
+        "maxMemoryBytes": 208666624
+      }
+    },
+    {
+      "job": "thumbnail",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [1678.874, 1678.874, 1678.874, 3367.279],
+        "maxMemoryBytes": 165675008
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1181.022, 1181.022, 1181.022, 2962.946],
+        "maxMemoryBytes": 163577856
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [999.266, 999.266, 999.266, 2322.261],
+        "maxMemoryBytes": 212860928
+      }
+    },
+    {
+      "job": "thumbnail",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [467.156, 467.156, 467.156, 999.956],
+        "maxMemoryBytes": 165675008
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [328.362, 328.362, 328.362, 810.107],
+        "maxMemoryBytes": 175112192
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [334.65, 334.65, 334.65, 666.701],
+        "maxMemoryBytes": 205520896
+      }
+    },
+    {
+      "job": "thumbnail",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [2169.458, 2169.458, 2169.458, 6580.334],
+        "maxMemoryBytes": 150994944
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1520.396, 1520.396, 1520.396, 5841.981],
+        "maxMemoryBytes": 152043520
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1463.807, 1463.807, 1463.807, 3223.871],
+        "maxMemoryBytes": 203423744
+      }
+    },
+    {
+      "job": "thumbnail-warmup",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "baseline": {
+        "trials": 1,
+        "ms": [6220.336, 6220.336, 6220.336, 9141.69],
+        "maxMemoryBytes": 123731968
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [4022.536, 4022.536, 4022.536, 6603.415],
+        "maxMemoryBytes": 123731968
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [4502.23, 4502.23, 4502.23, 6681.888],
+        "maxMemoryBytes": 134217728
+      }
+    },
+    {
+      "job": "thumbnail-warmup",
+      "architecture": "x86_64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [3081.987, 3081.987, 3081.987, 4540.819],
+        "maxMemoryBytes": 159383552
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1942.472, 1942.472, 1942.472, 3420.13],
+        "maxMemoryBytes": 164626432
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2143.441, 2143.441, 2143.441, 3362.661],
+        "maxMemoryBytes": 196083712
+      }
+    },
+    {
+      "job": "thumbnail-warmup",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "baseline": {
+        "trials": 1,
+        "ms": [1700.598, 1700.598, 1700.598, 2363.532],
+        "maxMemoryBytes": 161480704
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1120.464, 1120.464, 1120.464, 1599.811],
+        "maxMemoryBytes": 166723584
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [1204.861, 1204.861, 1204.861, 1661.453],
+        "maxMemoryBytes": 206569472
+      }
+    },
+    {
+      "job": "thumbnail-warmup",
+      "architecture": "x86_64",
+      "memoryMB": 1769,
+      "baseline": {
+        "trials": 1,
+        "ms": [466.773, 466.773, 466.773, 685.955],
+        "maxMemoryBytes": 164626432
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [320.443, 320.443, 320.443, 463.76],
+        "maxMemoryBytes": 180355072
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [347.976, 347.976, 347.976, 524.893],
+        "maxMemoryBytes": 217055232
+      }
+    },
+    {
+      "job": "thumbnail-warmup",
+      "architecture": "arm64",
+      "memoryMB": 256,
+      "baseline": {
+        "trials": 1,
+        "ms": [2946.266, 2946.266, 2946.266, 4769.482],
+        "maxMemoryBytes": 156237824
+      },
+      "candidate": {
+        "trials": 1,
+        "ms": [1906.288, 1906.288, 1906.288, 3529.366],
+        "maxMemoryBytes": 154140672
+      },
+      "bundled": {
+        "trials": 1,
+        "ms": [2188.467, 2188.467, 2188.467, 3549.07],
+        "maxMemoryBytes": 206569472
+      }
+    }
+  ]
+}
