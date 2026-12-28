@@ -690,3 +690,55 @@ it('keeps one heading when row names stand alone on an upside-down page', async 
     [-866.49, 'W'],
   ])
 })
+
+it('does not count a sign in the next row as another column', async () => {
+  const file = sheet(
+    rowsOfWords([9, 57, 115, 160], 65, [
+      ['Device', 'Load', 'Power (W)'],
+      ['Alpha', '11.21', '344.51', '-'],
+      ['Beta', '22.21', '125.55', '+'],
+      ['Gamma', '33.21', '365.19'],
+    ]),
+    '',
+    '',
+    '180 80',
+  )
+  const [line] = await linesOf(file, {
+    power: { row: 'Alpha', heading: 'Power', unit: 'W', min: 0 },
+  })
+  expect([line?.state, line?.value, line?.within]).toEqual(['look', undefined, undefined])
+  expect(line?.notes.join(' ')).toContain('Check the sign')
+})
+
+it('checks a trailing minus even when the next cell holds a dash', async () => {
+  const file = sheet(
+    rowsOfWords([9, 57, 115, 160, 224], 65, [
+      ['Device', 'Load', 'Power (W)', '', 'Peak (W)'],
+      ['Alpha', '11.21', '344.51', '-', '-'],
+      ['Beta', '22.21', '125.55', '', '56.12'],
+      ['Gamma', '33.21', '365.19', '', '52.91'],
+    ]),
+    '',
+    '',
+    '275 80',
+  )
+  const answer = await cite(file, { row: 'Alpha', heading: 'Power (W)' })
+  expect(answer.citations[0]?.value).toBeUndefined()
+  expect(answer.citations[0]?.notes.join(' ')).toContain('Check the sign')
+})
+
+it('keeps a stamp upright on a page turned by 180 degrees', async () => {
+  const file = sheet(
+    rowsOfWords([10, 85], 78, [
+      ['Name', 'Power'],
+      ['Alpha', '15.16'],
+      ['Beta', '41.20'],
+    ]),
+    'BT /F 10 Tf -1 0 0 -1 120 10 Tm (PAID) Tj ET',
+    '/Rotate 180',
+    '160 95',
+  )
+  const answer = await cite(file, { find: 'PAID' })
+  expect(answer.found).toBe('yes')
+  expect(answer.citations[0]?.turn).toBeUndefined()
+})

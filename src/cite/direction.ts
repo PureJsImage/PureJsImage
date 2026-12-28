@@ -51,11 +51,23 @@ export function placed(words: readonly Word[], page: Grid): readonly Placed[] {
   const sideways = (counts.get(270) ?? 0) > (counts.get(90) ?? 0) ? 270 : 90
   const result: Placed[] = []
   for (const word of words) {
-    // A single word on a horizontal line gives no clue which way is up.
-    const turn =
-      usual === 180 && turns[word.line] === 0 && lines[word.line]?.length === 1
-        ? usual
-        : (turns[word.line] ?? (isTall(word) && usual % 180 === 0 ? sideways : usual))
+    let turn = turns[word.line] ?? (isTall(word) && usual % 180 === 0 ? sideways : usual)
+    // One word reads as upright. A row name or amount has a neighbor in the turned row, but a stamp
+    // has none.
+    if (
+      usual === 180 &&
+      turns[word.line] === 0 &&
+      lines[word.line]?.length === 1 &&
+      words.some(
+        (other) =>
+          other.line !== word.line &&
+          other.y < word.y + word.height &&
+          word.y < other.y + other.height &&
+          (other.x + other.width <= word.x || word.x + word.width <= other.x) &&
+          (turns[other.line] ?? (isTall(other) ? sideways : usual)) === 180,
+      )
+    )
+      turn = usual
     result.push({ ...word, ...upright(word, page, turn), turn })
   }
   return result
