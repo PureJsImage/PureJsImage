@@ -19,6 +19,21 @@ const short = ({ row, heading, text }: TableValue) =>
   `${row.join('/')} | ${heading.join('/')} | ${text}`
 
 describe('readTables', () => {
+  it('keeps parallel sets of row labels apart without inventing headings', async () => {
+    const file = sheet(
+      rowsOfWords([24, 140, 209, 290, 407, 476], 700, [
+        ['Motor A1', '10', '20', 'Motor B1', '30', '40'],
+        ['Motor A2', '11', '21', 'Motor B2', '31', '41'],
+      ]),
+    )
+    const { tables } = await readTables(file)
+    expect(tables.map((table) => valuesOf(table).map(short))).toEqual([
+      ['Motor A1 |  | 10', 'Motor A1 |  | 20', 'Motor A2 |  | 11', 'Motor A2 |  | 21'],
+      ['Motor B1 |  | 30', 'Motor B1 |  | 40', 'Motor B2 |  | 31', 'Motor B2 |  | 41'],
+    ])
+    expect(tables.flatMap(valuesOf).every((value) => !value.sure)).toBe(true)
+  })
+
   it('joins a merged name and a merged limit to each row', async () => {
     const answer = await readTables(powerReport(), { row: 'Standby power' })
     const table = only(answer)
