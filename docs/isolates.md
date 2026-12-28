@@ -118,11 +118,11 @@ need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane
 | Browser import | What the sample needs beyond ECMAScript |
 | --- | --- |
 | `purejsimage/browser` with a codec | None for the JPEG thumbnail or TIFF plane |
-| `purejsimage/convert` | None for a plain PNG, collected or sent to a sink |
-| `purejsimage/pdf-pages`, `purejsimage/cite`, `purejsimage/cite/pdf` | None for the sample page or citation |
+| `purejsimage/convert` | None for a plain PNG, collected or sent to a sink. TextDecoder for data files such as FITS, DICOM and NumPy |
+| `purejsimage/pdf-pages`, `purejsimage/cite`, `purejsimage/cite/pdf` | None for the sample page or citation. TextDecoder for a Chinese, Japanese or Korean font without ToUnicode |
 | `openView` from `purejsimage/browser` | AbortController, AbortSignal and TextDecoder for a PNG |
 | `purejsimage/command` | AbortController, AbortSignal, TextEncoder and TextDecoder |
-| A reader, codec or `purejsimage/tools` alone | DecompressionStream to inflate, Blob for compressed buffers, CompressionStream to stream PNG output |
+| A reader, codec or `purejsimage/tools` alone | TextDecoder for text in a header, DecompressionStream to inflate, Blob for compressed buffers, CompressionStream to stream PNG output |
 
 Complete imports use the host streams first. When a stream is absent they load JavaScript
 compression on demand. The page sample combines `pdf-pages` with `tools` in one bundle.
