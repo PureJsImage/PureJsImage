@@ -194,7 +194,7 @@ The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimag
 | `limits` | Exceeding `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }` gives `LIMIT_EXCEEDED`. |
 | `maxManagedBytes` | [Bytes per call](image-memory.md). |
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
-| `signal` | Cancel with an `AbortSignal`. Your own sink must obey it. |
+| `signal` | An `AbortSignal` to cancel. Your sink must obey it. |
 | `sink` | `new FileSink('out.webp')` from `purejsimage` replaces returned `bytes`. With `accept` or a size limit the file stays in memory first. |
 | `codecs` | Extra codecs, such as HEIC. |
 
