@@ -1209,13 +1209,16 @@ export const createPngDecoder = async (
   options: Readonly<DecoderOptions> = {},
   decoding: PngDecoding = defaultDecoding,
   inflate?: PngInflater,
+  planned?: PngDescription,
 ): Promise<ImageDecoder> => {
-  const description = await parsePng(
-    source,
-    limits,
-    'decode',
-    decoding.recoverPalette && options.tolerantDecoding !== false,
-  )
+  const description =
+    planned ??
+    (await parsePng(
+      source,
+      limits,
+      'decode',
+      decoding.recoverPalette && options.tolerantDecoding !== false,
+    ))
   const { frame } = options
   if (frame !== undefined) {
     if (!Number.isSafeInteger(frame) || frame < 0 || frame >= description.frames)
