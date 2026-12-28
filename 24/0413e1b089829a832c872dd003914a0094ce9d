@@ -1,0 +1,19 @@
+src/analysis/measurements/build-id.generated.ts
+  s_ca688f5e93e44c::t_2d0d902d6d145e 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "240413e1b089829a832c872dd003914a0094ce9d",
+  "prompts": {},
+  "sessions": {
+    "s_ca688f5e93e44c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-47b1-7100-becb-64888103bf73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
