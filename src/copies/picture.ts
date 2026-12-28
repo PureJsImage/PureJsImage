@@ -130,8 +130,7 @@ async function photograph(
   const digest = platform.sha256?.() ?? new IncrementalSha256()
   let type = ''
   let gray: (Gray & { detail?: Uint8Array }) | undefined
-  const comparing = { ...options, compare: true }
-  await image[readPixels](comparing, async (blocks, width, height, format) => {
+  await image[readPixels](options, true, async (blocks, width, height, format) => {
     const boxes = grayBoxes(width, height, edge)
     const { line } = boxes
     const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
@@ -324,11 +323,7 @@ async function plane(
       width: edge,
       height: edge,
     })
-    const { result: raw } = await image[readPixels]({
-      format: 'rgba8',
-      ...options,
-      compare: true,
-    })
+    const { result: raw } = await image[readPixels]({ format: 'rgba8', ...options }, true)
     if (!raw) throw invalidInput('Expected pixels to compare')
     const values = new Float32Array(raw.width * raw.height)
     const d = raw.data

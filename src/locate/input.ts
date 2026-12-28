@@ -55,7 +55,7 @@ async function picture({ input, options }: Source, platform: FormatPlatform, nat
           ? selectPlane(session, await selectedDataset(session, options), options).selection.region
           : result.selection.region
       const { signal } = options
-      const read = await result.image[readPixels]({ compare: true, ...(signal && { signal }) })
+      const read = await result.image[readPixels](signal ? { signal } : {}, true)
       if (result.image.damage) throw invalidInput(result.image.damage.message)
       if (!read.result) throw invalidInput('Expected pixels for locate')
       const { width, height, data } = read.result

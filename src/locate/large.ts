@@ -191,7 +191,7 @@ export async function closerView(
           .flatten({ background: '#ffffff' })
           .grayscale()
           .resize({ width, height: band.height, fit: 'fill', kernel: 'mitchell' })
-          [readPixels]({ ...options, compare: true })
+          [readPixels](options, true)
         if (image.damage) throw invalidInput(image.damage.message)
         if (result) view.data.set(result.data, band.top * width)
       }

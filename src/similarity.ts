@@ -24,7 +24,7 @@ export async function perceptualHash<Input, Output extends Uint8Array>(
   throwIfAborted(signal)
   const { result: pixels } = await image
     .resize({ width: side, height: side, fit: 'fill', kernel: 'lanczos3' })
-    [readPixels]({ format: 'rgba8', compare: true, ...(signal && { signal }) })
+    [readPixels]({ format: 'rgba8', ...(signal && { signal }) }, true)
   throwIfAborted(signal)
   if (pixels?.format !== 'rgba8') throw invalidInput('Expected RGBA8 perceptual hash pixels')
   return fingerprint(pixels.data)

@@ -377,6 +377,7 @@ export async function trim<Input, Output extends Uint8Array>(
   let measured: { region: CropOptions; empty: boolean } | undefined
   await image[readPixels](
     signal ? { signal } : {},
+    false,
     async (blocks, width, height, format, limits, _options, semantics, depths) => {
       if (
         !isByteColorFormat(format) ||
