@@ -143,7 +143,7 @@ export async function doubtsOf(
   const { crossing, drawnThrough } = colors ? await import('../cite/crossed.ts') : {}
   const visibility = colors && (await import('../cite/visibility.ts'))
   const separate =
-    words.length <= 3000 && words.some((word) => /^[-−–—+<>≤≥~≈±∓()]$/u.test(word.text))
+    words.length <= 3000 && words.some((word) => /^[-\u00ad\u2010−–—+<>≤≥~≈±∓()]$/u.test(word.text))
   const upright =
     separate || strokes.size ? (await import('../cite/direction.ts')).placed(words, result) : []
   const { numberMark, possibleMinus, separateSign } = upright.length

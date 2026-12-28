@@ -3,6 +3,8 @@ import { cite, openCitation, readTables } from '../src/cite/index.ts'
 import { collect, type Job } from '../src/collect/index.ts'
 import { readText } from '../src/pdf-pages/node.ts'
 import { drawn, sheet } from './helpers/cite.ts'
+import { streamObject } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 import { readerOf, scanOf } from './helpers/scan.ts'
 
 function report(heading: string, text: string, column = '', title = '', second = '') {
@@ -363,4 +365,78 @@ it('leaves a leader, a border and an underline out of the amount', async () => {
   const [one] = (await cite(file, { row: 'Alpha', heading: 'Power' })).citations
   expect(one?.value?.value).toBe(23.41)
   expect(one?.notes.join(' ')).not.toContain('sign')
+})
+
+it('keeps a minus under the first word of a heading', async () => {
+  const file = sheet(
+    [
+      ['Device', 32, 110, 14],
+      ['Net', 140, 110, 14],
+      ['Power', 172, 110, 14],
+      ['Alpha', 32, 80, 14],
+      ['-', 159, 80, 14],
+      ['23.41', 172, 80, 14],
+      ['Beta', 32, 50, 14],
+      ['15.17', 172, 50, 14],
+    ],
+    '120 30 m 120 130 l S 220 30 m 220 130 l S',
+    '',
+    '260 140',
+  )
+  const [line] = await linesOf(file, { q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } })
+  expect(line?.value).toBeUndefined()
+  expect(line?.notes.join(' ')).toContain('sign')
+})
+
+it('checks a minus nearer to the amount in the preceding column', async () => {
+  const file = sheet(
+    [
+      ['Device', 32, 110, 14],
+      ['Low', 120, 110, 14],
+      ['Power', 172, 110, 14],
+      ['Alpha', 32, 80, 14],
+      ['18', 130, 80, 14],
+      ['-', 152, 80, 14],
+      ['23.41', 172, 80, 14],
+      ['Beta', 32, 50, 14],
+      ['18', 130, 50, 14],
+      ['15.17', 172, 50, 14],
+    ],
+    '148 30 m 148 130 l S',
+    '',
+    '260 140',
+  )
+  const [line] = await linesOf(file, { q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } })
+  expect([line?.state, line?.value, line?.within]).toEqual(['look', undefined, undefined])
+  expect(line?.notes.join(' ')).toContain('sign')
+})
+
+it('checks short and long thin strokes and leaves out a square bullet', async () => {
+  for (const length of [3.5, 14, 5]) {
+    const square = length === 5
+    const file = spaced('', 90, false, `${166 - length} 313 ${length} ${square ? 5 : 1.2} re f`)
+    const [line] = await linesOf(file, { q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } })
+    expect(line?.value).toBe(square ? 23.41 : undefined)
+    expect(line?.notes.some((n) => n.includes('sign'))).toBe(!square)
+  }
+})
+
+it.each(['00AD', '2010'])('checks a standalone printed U+%s on a turned page', async (code) => {
+  const file = pageFile(
+    'BT /F 14 Tf 15 80 Td (Name) Tj 125 0 Td (Power) Tj -125 -30 Td (Alpha) Tj 110 0 Td (-) Tj 15 0 Td (23.41) Tj -125 -30 Td (Beta) Tj 125 0 Td (15.17) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding/ToUnicode 5 0 R>>>>',
+    [streamObject('', `1 beginbfchar <2D> <${code}> endbfchar`)],
+    '/Rotate 90',
+    '',
+    '220 110',
+  )
+  const { value: page } = await readText([{ name: 'sign.pdf', input: file }]).next()
+  if (!page || !('lines' in page)) throw new Error('Missing page')
+  expect(page.lines.flat().map((w) => w[0])).toContain(
+    String.fromCharCode(Number.parseInt(code, 16)),
+  )
+  expect(page.doubts.some((d) => d.reason.includes('sign'))).toBe(true)
+  const [line] = await linesOf(file, { q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } })
+  expect(line?.notes.join(' ')).toContain('sign')
+  expect(line?.value).toBeUndefined()
 })

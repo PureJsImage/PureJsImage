@@ -425,6 +425,10 @@ function isNotChosen(words: readonly Placed[], index: number) {
 
 // In accounts a sign can stand at the left edge of its cell. The unit is the height of a word.
 const farthestSign = 6
+const numeric = /^[$€£¥(+−-]?[.,]?\d/u
+
+// A soft hyphen inside a word can disappear. A separate printed one is a dash.
+const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
 
 /** A cell can stop just short of a separate sign, even when a search includes it. */
 export function signApart(
@@ -444,7 +448,7 @@ export function signApart(
     end &&
     after &&
     after.line === end.line &&
-    /^[-+±∓)]$/u.test(plain(after.text)) &&
+    /^[-+±∓)]$/u.test(signOf(after)) &&
     gapOf(end, after) <= 2 &&
     (next?.line !== end.line || gapOf(end, after) <= gapOf(after, next)) &&
     !emptyColumn(words, after, own)
@@ -475,29 +479,37 @@ export function signApart(
   if (
     !sign ||
     (!allLines && sign.line !== own.line) ||
-    (sign.text !== '(' && !signs.test(plain(sign.text)))
+    (sign.text !== '(' && !signs.test(signOf(sign)))
   )
     return
   const gap = gapOf(sign, own)
+  if (gap > farthestSign) return
   const before = words[at - 1]
-  if (gap > farthestSign || (before?.line === sign.line && gapOf(before, sign) < gap)) return
+  if (before?.line === sign.line && gapOf(before, sign) < gap) {
+    // A name can end in a dash. Between amounts check the column on either side,
+    // since a merged cell can leave a reading on only one of the rows.
+    if (!numeric.test(before.text) || emptyColumn(words, sign, before)) return
+  }
   return emptyColumn(words, sign, own) ? undefined : { sign: sign.text, side: 'before' }
 }
 
 /** Look for two neighboring rows with both amounts, or headings over both columns. */
 export function emptyColumn(words: readonly Word[], sign: Word, own: Word) {
-  if (plain(sign.text) !== '-') return false
+  if (signOf(sign) !== '-') return false
   const over = (a: Word, b: Word) => a.x < b.x + b.width && b.x < a.x + a.width
-  const numeric = /^[$€£¥(+−-]?[.,]?\d/u
-  const beside = new Map<number, string>()
+  const beside = new Map<number, Word>()
+  let between = false
   for (const word of words) {
+    // Between two amounts the left heading can belong to the first amount.
+    if (word.line === own.line && word.x < sign.x && sign.x < own.x)
+      between = numeric.test(word.text)
     if (
       word.line !== own.line &&
       Math.abs(word.y - own.y) <= 8 * own.height &&
       over(word, own) &&
       !over(word, sign)
     )
-      beside.set(word.line, word.text)
+      beside.set(word.line, word)
   }
   let first: number | undefined
   for (let i = 0; i < words.length; i++) {
@@ -506,13 +518,15 @@ export function emptyColumn(words: readonly Word[], sign: Word, own: Word) {
     const neighbor = beside.get(word.line)
     if (!neighbor) continue
     if (
+      !between &&
       word.y < own.y &&
+      gapOf(word, neighbor) > 1 &&
       gapOf(word, sign) < 0.35 &&
       /^\p{L}/u.test(word.text) &&
-      /^\p{L}/u.test(neighbor)
+      /^\p{L}/u.test(neighbor.text)
     )
       return true
-    if (!over(word, sign) || !numeric.test(neighbor)) continue
+    if (!over(word, sign) || !numeric.test(neighbor.text)) continue
     // A right-aligned dash can stand under the unit of another reading.
     const amount = words[i - 1]
     if (
