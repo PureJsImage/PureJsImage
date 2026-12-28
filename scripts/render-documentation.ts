@@ -3,7 +3,7 @@ import { basename, dirname, join, relative } from 'node:path'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { formatKibibytes, formatMebibytes, parsePackageMetrics } from './bundle-size.ts'
+import { formatKibibytes, formatMebibytes, loadSize, parsePackageMetrics } from './bundle-size.ts'
 import { readCapabilityManifest } from './capability-manifest.ts'
 
 const readmeAssetLibrary = createImageLibrary([jpegCodec, pngCodec])
@@ -710,7 +710,7 @@ const target = (id: string) => {
   if (metric === undefined) throw new Error(`Package metrics omit ${id}`)
   return metric
 }
-const coreSize = target('core')
+const coreSize = loadSize(target('core'))
 const allCodecSize = target('codecs-all')
 const webCodecSize = target('codecs-web')
 const scientificSize = target('scientific')
