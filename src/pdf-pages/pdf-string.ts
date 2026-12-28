@@ -1,4 +1,5 @@
-import { missingGlobal, utf8Text, utf16Text } from '../host-globals.ts'
+import { utf8Text, utf16Text } from '../codecs/plain-text.ts'
+import { missingGlobal } from '../host-globals.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { bad, bound, type Value } from '../readers/pdf/syntax.ts'
 import type { Room } from './path.ts'

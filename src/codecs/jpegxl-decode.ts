@@ -8,7 +8,6 @@ import type {
   PixelTransferFunction,
 } from '../color.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { utf8Text } from '../host-globals.ts'
 import type { ImageLimits } from '../limits.ts'
 import { validateImageDimensions } from '../limits.ts'
 import {
@@ -38,6 +37,7 @@ import { type JpegXlFrameFeatures, readJpegXlFrameFeatures } from './jpegxl-fram
 import { readJpegXlIcc } from './jpegxl-icc.ts'
 import { defaultJpegXlLimits, type JpegXlLimits } from './jpegxl-limits.ts'
 import { applyJpegXlSplines } from './jpegxl-splines.ts'
+import { utf8Text } from './plain-text.ts'
 
 type JpegXlIccLimits = Pick<JpegXlLimits, 'maxIccCompressedBytes' | 'maxIccBytes'> &
   Partial<Pick<JpegXlLimits, 'maxInternalFrames'>>

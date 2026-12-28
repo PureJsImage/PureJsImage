@@ -1,11 +1,14 @@
 import { ImageError, invalidInput } from './errors.ts'
 
+// Every page downloads this file first, so keep it small.
+
 export function missingGlobal(missing: string): never {
   throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, { details: { missing } })
 }
 
-// The classes and objects of the host that some files need, such as AbortController or TextDecoder.
-const hostNames = /\b(?:Abort|Blob|Compression|crypto|Decompression|Readable|Response|Text|URL)\w*/u
+// The classes and objects of the host that some files need.
+const hostNames =
+  /\b(?:Abort(?:Controller|Signal)|Blob|crypto|File|ReadableStream|Response|Text\w+coder|URL|\w+ressionStream)\b/u
 
 /**
  * Throw an error that names what this host lacks, when that is the reason behind `error`. Every
@@ -17,7 +20,8 @@ export function checkHost(error: unknown) {
   for (let depth = 0; depth < 9 && cause instanceof Error; depth++) {
     if (cause instanceof ImageError && cause.details?.missing) throw cause
     const missing = cause instanceof ReferenceError && hostNames.exec(cause.message)?.[0]
-    if (missing) missingGlobal(missing)
+    // A function of the caller can fail with the same words on a complete host.
+    if (missing && Reflect.get(globalThis, missing) === undefined) missingGlobal(missing)
     cause = cause.cause
   }
 }
@@ -28,11 +32,16 @@ export function needsHost(...names: readonly string[]) {
     if (typeof Reflect.get(globalThis, name) !== 'function') missingGlobal(name)
 }
 
-/** A host without the class has no such value, so bytes need neither class. */
+/** A host without the class has no such value. */
 export const isFile = (value: unknown): value is File =>
   typeof File === 'function' && value instanceof File
 export const isUrl = (value: unknown): value is URL =>
   typeof URL === 'function' && value instanceof URL
+
+/** Check the host before a reader catches errors in the text itself. */
+export function decoderFor(...args: ConstructorParameters<typeof TextDecoder>) {
+  return typeof TextDecoder === 'function' ? new TextDecoder(...args) : missingGlobal('TextDecoder')
+}
 
 // A complete entry puts JavaScript compression here. Keep it out of stream-inflate.ts, so the
 // browser runtime loads no decompression code before a file needs it.
@@ -48,13 +57,6 @@ export const portable: {
 /** File signatures below 128 are the same bytes in ASCII and UTF-8. */
 export function asciiBytes(text: string) {
   return Uint8Array.from(text, (letter) => letter.charCodeAt(0))
-}
-
-const noDecoder = (): never => missingGlobal('TextDecoder')
-
-/** Check the host before a reader catches errors in the text itself. */
-export function decoderFor(...args: ConstructorParameters<typeof TextDecoder>) {
-  return typeof TextDecoder === 'function' ? new TextDecoder(...args) : noDecoder()
 }
 
 /**
@@ -76,23 +78,6 @@ export function savedEncoder() {
           return new TextEncoder().encode(text)
         },
       }
-}
-
-/** Short UTF-8 text without TextDecoder. Damaged text throws. */
-export function utf8Text(bytes: Uint8Array) {
-  let text = ''
-  for (const byte of bytes) text += `%${byte.toString(16).padStart(2, '0')}`
-  return decodeURIComponent(text).replace(/^\uFEFF/u, '')
-}
-
-/** Short big-endian UTF-16 text without its byte order mark. The answer is the one of TextDecoder. */
-export function utf16Text(bytes: Uint8Array) {
-  let text = ''
-  for (let i = 0; i + 1 < bytes.length; i += 2)
-    text += String.fromCharCode((bytes[i] ?? 0) * 256 + (bytes[i + 1] ?? 0))
-  // Half of a letter at the end gives one replacement character.
-  if (bytes.length % 2) text = `${text.replace(/[\ud800-\udbff]$/u, '')}\ufffd`
-  return text.replace(/\p{Cs}/gu, '\ufffd')
 }
 
 export function headerText(bytes: Uint8Array, reason: string, encoding = 'utf-8') {

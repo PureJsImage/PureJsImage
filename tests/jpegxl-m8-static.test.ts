@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, it, vi } from 'vitest'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
-import { utf8Text } from '../src/host-globals.ts'
+import { utf8Text } from '../src/codecs/plain-text.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
 
