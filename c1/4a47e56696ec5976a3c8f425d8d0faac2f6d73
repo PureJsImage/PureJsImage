@@ -1,0 +1,21 @@
+src/analysis/measurements/build-id.generated.ts
+  s_8ccd3553d86d61::t_41be6eb9bece67 5
+tests/bombs.test.ts
+  s_8ccd3553d86d61::t_34948e604b22cb 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c14a47e56696ec5976a3c8f425d8d0faac2f6d73",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
