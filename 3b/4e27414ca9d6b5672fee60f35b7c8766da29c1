@@ -1,0 +1,22 @@
+tests/collect-limits.test.ts
+  s_0670a1203ba462::t_e057b2ef43bd06 443-495
+src/cite/match.ts
+  s_0670a1203ba462::t_dc1a350e3ddf3c 433-438,442-444,446-448,470,508,513,527
+  s_0670a1203ba462::t_e057b2ef43bd06 439-441,445,509-512
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b4e27414ca9d6b5672fee60f35b7c8766da29c1",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
