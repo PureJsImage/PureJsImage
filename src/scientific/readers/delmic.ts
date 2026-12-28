@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import type { ImageSource } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -76,6 +77,7 @@ const matchesVendor = async (context: Readonly<ScientificOpenContext>) => {
     }
   } catch (error) {
     throwIfAborted(context.signal)
+    throwMissing(error)
     if (error instanceof ImageError) return false
     throw error
   }

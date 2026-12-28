@@ -1,6 +1,7 @@
 import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
+import { hostClass } from '../host-globals.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../source.ts'
 import {
   drainSourceEvidenceDependencies,
@@ -81,9 +82,10 @@ const positiveInteger = (value: number, label: string): number => {
 }
 
 export const normalizeZarrStoreUrl = (input: string | URL): NormalizedZarrStoreUrl => {
+  const Url = hostClass('URL')
   let url: URL
   try {
-    url = new URL(String(input))
+    url = new Url(String(input))
   } catch (cause) {
     throw new ImageError('INVALID_INPUT', 'Zarr store URL is invalid', { cause })
   }

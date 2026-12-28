@@ -1,4 +1,5 @@
 import { invalidInput } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { xmlRootPrefix } from '../../xml-prefix.ts'
 import type { GeoRasterReader } from './index.ts'
@@ -10,7 +11,7 @@ const reader: GeoRasterReader = {
     const { name, source } = context.primary
     if (name?.split('/').pop() !== 'MTD_MSIL2A.xml') return { confidence: 0 }
     const prefix = xmlRootPrefix(
-      new TextDecoder().decode(await readExactly(source, 0, Math.min(source.size, 2048), context)),
+      decoderFor().decode(await readExactly(source, 0, Math.min(source.size, 2048), context)),
     )
     return { confidence: /^<(?:[\w.-]+:)?Level-2A_User_Product[\s>]/u.test(prefix) ? 0.99 : 0 }
   },

@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
-import { headerText } from '../../host-globals.ts'
+import { headerText, throwMissing } from '../../host-globals.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
@@ -370,6 +370,7 @@ export const createMibReader = (options: Readonly<MibReaderOptions> = {}): Scien
           reason: `MIB ${header.dataCode} frame structure matches`,
         })
       } catch (error) {
+        throwMissing(error)
         if (error instanceof Error && error.message.includes('R64')) {
           const hinted = resourceHasHint(
             context.primary,

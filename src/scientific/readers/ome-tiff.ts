@@ -4,6 +4,7 @@ import { openTiffDocument } from '../../codecs/tiff.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { readGdalValues } from '../../geotiff.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import type { ImageSource } from '../../source.ts'
 import { gdalValues } from '../../tiff/gdal-values.ts'
@@ -46,7 +47,7 @@ const isTiffPrefix = (bytes: Uint8Array): boolean =>
     (bytes[0] === 0x4d && bytes[1] === 0x4d && bytes[2] === 0 && bytes[3] === 0x2b))
 
 const containsOmeXml = (bytes: Uint8Array): boolean => {
-  const text = new TextDecoder('utf-8').decode(bytes)
+  const text = decoderFor('utf-8').decode(bytes)
   return /<(?:(?:[A-Za-z_][\w.-]*):)?OME\b/u.test(text)
 }
 

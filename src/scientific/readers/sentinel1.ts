@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { xmlRootPrefix } from '../../xml-prefix.ts'
 import {
@@ -236,7 +237,7 @@ async function openIwPair(context: ScientificOpenContext, match: RegExpExecArray
 }
 
 const manifestPrefix = (prefix: Uint8Array) => {
-  const text = new TextDecoder().decode(prefix).trimStart()
+  const text = decoderFor().decode(prefix).trimStart()
   return (
     !text ||
     text.startsWith('<?') ||
@@ -251,7 +252,7 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
   async probe(context: Readonly<ScientificOpenContext>) {
     const { source } = context.primary
     const bytes = await readExactly(source, 0, Math.min(source.size, 1536), context)
-    const text = xmlRootPrefix(new TextDecoder().decode(bytes))
+    const text = xmlRootPrefix(decoderFor().decode(bytes))
     if (
       iwFile(context.primary.name) &&
       /^<product[\s>]/u.test(text) &&

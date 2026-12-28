@@ -35,11 +35,14 @@ export const openPagedGzip = async (
       size += count
     }
   }
-  if (typeof DecompressionStream !== 'function') {
+  const missing = (['DecompressionStream', 'ReadableStream'] as const).find(
+    (name) => !globalThis[name],
+  )
+  if (missing) {
     // The fallback of a complete entry takes the whole compressed file.
     const data = await readExactly(source, 0, source.size, options)
     const label = `${format} gzip`
-    await portable.inflate('DecompressionStream', data, 'gzip', maximum, label, write, signal)
+    await portable.inflate(missing, data, 'gzip', maximum, label, write, signal)
   } else {
     let readError: unknown
     const compressed = new ReadableStream<Uint8Array<ArrayBuffer>>({

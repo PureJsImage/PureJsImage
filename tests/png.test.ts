@@ -1436,6 +1436,14 @@ describe('Node PNG inflate', () => {
     }
   })
 
+  it('names AbortController when a host lacks it', async () => {
+    const image = await Image.open(rgbaPng(6, 4))
+    vi.stubGlobal('AbortController', undefined)
+    await expect(image.toRaw().finally(() => vi.unstubAllGlobals())).rejects.toMatchObject({
+      details: { missing: 'AbortController' },
+    })
+  })
+
   it.each(['reusable', 'shared', 'mutable'])(
     'snapshots %s input before handing it to zlib',
     async (kind) => {

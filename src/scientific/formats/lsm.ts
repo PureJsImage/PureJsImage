@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { defaultImageLimits, validateImageDimensions } from '../../limits.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -138,7 +139,7 @@ const channelInfo = async (context: ScientificOpenContext, offset: number, chann
     (names && (names !== channels || label < 24))
   )
     throw invalidInput('LSM color or name table disagrees with channel count')
-  const decoder = new TextDecoder('windows-1252')
+  const decoder = decoderFor('windows-1252')
   return Array.from({ length: channels }, (_, index) => {
     let name: string | undefined
     if (names) {

@@ -1,5 +1,4 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import { change } from '../convert/report.ts'
 import { Engine, refusalOf } from '../engine/engine.ts'
 import { NoRoom } from '../engine/memory.ts'
 import type { Plan, Work } from '../engine/plan.ts'
@@ -239,7 +238,10 @@ export function answerOf(
     if (!(finding instanceof Finding)) continue
     findings.set(fact.step, [...(findings.get(fact.step) ?? []), finding])
   }
-  const found = foundOnceRead(step).map((message) => change('SOURCE_SHORTENED', message))
+  // Written here, because the helper for it would load the wording of convert.
+  const found = foundOnceRead(step).map(
+    (message): Change => ({ code: 'SOURCE_SHORTENED', message }),
+  )
   const changes = [
     ...('changes' in value && ('output' in value || 'layout' in value) ? value.changes : []),
     ...found,

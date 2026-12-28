@@ -6,9 +6,9 @@ import type {
   PixelTransferFunction,
 } from '../color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
-import { utf16Text } from '../host-globals.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
+import { utf16Text } from './plain-text.ts'
 
 export { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
 

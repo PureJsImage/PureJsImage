@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import {
   eigerMarker,
@@ -191,7 +192,7 @@ export const createEigerReader = ({
         (await probeHdf5Signature(primary.source, context)) === undefined
       )
         return { confidence: 0 }
-      const header = new TextDecoder().decode(await primary.source.read(0, 16384, context))
+      const header = decoderFor().decode(await primary.source.read(0, 16384, context))
       const matches =
         header.includes('NXentry') && header.includes('NXdetector') && eigerMarker.test(header)
       return { confidence: matches ? 0.96 : 0 }

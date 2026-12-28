@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
@@ -27,7 +28,7 @@ export const odimH5Reader: ScientificReader = Object.freeze({
       (await probeHdf5Signature(primary.source, context)) === undefined
     )
       return { confidence: 0 }
-    const header = new TextDecoder().decode(await primary.source.read(0, 2048, context))
+    const header = decoderFor().decode(await primary.source.read(0, 2048, context))
     return {
       confidence: header.includes('Conventions') && /ODIM_H5\/V2_[234]/.test(header) ? 0.96 : 0,
     }

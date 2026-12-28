@@ -1,4 +1,5 @@
 import { invalidInput } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
@@ -26,7 +27,7 @@ export const minc2Reader: ScientificReader = Object.freeze({
       (await probeHdf5Signature(primary.source, context)) === undefined
     )
       return { confidence: 0 }
-    const prefix = new TextDecoder().decode(await primary.source.read(0, 2048, context))
+    const prefix = decoderFor().decode(await primary.source.read(0, 2048, context))
     return { confidence: prefix.includes('minc-2.0') ? 0.96 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {

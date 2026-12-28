@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import {
@@ -112,7 +113,7 @@ export const createIsis3Reader = (options: Readonly<Isis3ReaderOptions> = {}): S
       const { primary } = context
       if (!resourceHasHint(primary, descriptor.extensions, descriptor.mediaTypes))
         return { confidence: 0 }
-      const prefix = new TextDecoder().decode(
+      const prefix = decoderFor().decode(
         await primary.source.read(0, Math.min(4096, primary.source.size), context),
       )
       return { confidence: /^\s*object\s*=\s*["']?IsisCube\b/imu.test(prefix) ? 0.98 : 0 }

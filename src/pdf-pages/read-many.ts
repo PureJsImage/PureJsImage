@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, type ImageErrorCode, invalidInput } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { inspectionLimits, maxPages } from '../inspect/limits.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
@@ -238,12 +239,14 @@ export async function* readMany(
           )
         } catch (error) {
           throwIfAborted(signal)
+          checkHost(error)
           queue.push(Promise.resolve(failed(error, page)))
         }
         if (queue.length >= (batch.jobs ?? 1)) yield await next()
       }
     } catch (error) {
       throwIfAborted(signal)
+      checkHost(error)
       queue.push(Promise.resolve(failure(file.name, error)))
       if (queue.length >= (batch.jobs ?? 1)) yield await next()
     } finally {

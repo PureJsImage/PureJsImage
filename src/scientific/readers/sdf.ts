@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { numeric } from './instrument-xml.ts'
 import { viewOf } from './microscopy-shared.ts'
@@ -6,7 +7,7 @@ import { heightField } from './surface-array.ts'
 export const sdfReaderDescriptor = instrument('sdf', 'ISO 25178 SDF', ['sdf'])
 export const sdfReader = arrayReader(
   sdfReaderDescriptor,
-  (b) => /^[ab]ISO-1\.0/u.test(new TextDecoder().decode(b)),
+  (b) => /^[ab]ISO-1\.0/u.test(decoderFor().decode(b)),
   (bytes) => {
     const v = viewOf(bytes)
     if (bytes[0] === 98) {
@@ -27,7 +28,9 @@ export const sdfReader = arrayReader(
         v.getFloat64(62, true) * 1e6,
       )
     }
-    const [head, body] = new TextDecoder().decode(bytes).split(/^\*\s*$/mu, 2)
+    const [head, body] = decoderFor()
+      .decode(bytes)
+      .split(/^\*\s*$/mu, 2)
     if (!head || !body || head.length > 65536) throw invalidInput('Missing SDF array')
     const fields = new Map(
       head.split(/\r?\n/u).map((line) => {

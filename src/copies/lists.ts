@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
 import { ImageError } from '../errors.ts'
+import { savedEncoder } from '../host-globals.ts'
 import { type Features, pop } from '../locate/features.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import type { Entry } from './types.ts'
@@ -194,7 +195,7 @@ export function signatures({ digest, pixels, hash, facts }: Entry) {
   // in the same file would then get the votes of an exact copy.
   if (facts.format === 'PDF' && facts.reduced) {
     const key = new IncrementalSha256()
-    key.update(new TextEncoder().encode(digest))
+    key.update(savedEncoder().encode(digest))
     digest = key.digest()
   }
   const data = new Uint32Array(16)

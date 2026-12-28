@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import { cfAxisMeaning, cfPixelToModel, cfProjection, cfReferenceSystem } from '../../netcdf/cf.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ZarrArrayMetadata, ZarrStore } from '../../zarr/core.ts'
@@ -79,6 +80,7 @@ export const createZarrPlaces = (
       if (isRecord(attributes)) found = attributes
     } catch (error) {
       throwIfAborted(signal)
+      throwMissing(error)
       if (!(error instanceof ImageError)) throw error
     }
     nodes.set(path, found)
@@ -140,6 +142,7 @@ export const createZarrPlaces = (
         found = await readVector(path, name, length)
       } catch (error) {
         throwIfAborted(signal)
+        throwMissing(error)
         if (!(error instanceof ImageError)) throw error
       }
       vectors.set(key, found)

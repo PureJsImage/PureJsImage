@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { throwMissing } from '../host-globals.ts'
 import type { ScientificCalibrationEvidenceKind } from '../scientific/dataset.ts'
 import { plainUnit } from '../units.ts'
 import type { TiffProfile, TiffProfileContext } from './profiles.ts'
@@ -137,7 +138,8 @@ const readTag = async (
   if (info === undefined || info.byteLength > maximumBytes) return undefined
   try {
     return await directory.getTag(tag, { maxBytes: maximumBytes })
-  } catch {
+  } catch (error) {
+    throwMissing(error)
     return undefined
   }
 }
@@ -195,6 +197,11 @@ const acquisitionMetadata = async (
     ...(software === undefined ? {} : { software }),
     ...(acquisitionDate === undefined ? {} : { acquisitionDate }),
   })
+}
+
+const withAcquisition = async (directory: TiffDirectory) => {
+  const acquisition = await acquisitionMetadata(directory)
+  return acquisition === undefined ? {} : { acquisition }
 }
 
 const standardResolutionUnit = async (
@@ -345,9 +352,7 @@ const openStandardTiffCalibration = async (
   return Object.freeze({
     profileId: 'standard-tiff-calibration',
     directories: Object.freeze(directories),
-    ...(await acquisitionMetadata(directory).then((value) =>
-      value === undefined ? {} : { acquisition: value },
-    )),
+    ...(await withAcquisition(directory)),
     rawMetadata: Object.freeze({
       namespace: 'purejsimage:tiff-standard',
       value: Object.freeze({
@@ -543,9 +548,7 @@ const openImageJTiffCalibration = async (
       : {}),
     directories: Object.freeze(directories),
     ...(pageAxis === undefined ? {} : { pageAxis }),
-    ...(await acquisitionMetadata(directory).then((value) =>
-      value === undefined ? {} : { acquisition: value },
-    )),
+    ...(await withAcquisition(directory)),
     rawMetadata: Object.freeze({
       namespace: 'purejsimage:imagej',
       value: Object.freeze(raw),
@@ -774,9 +777,7 @@ const openDigitalMicrographTiffCalibration = async (
     profileId: 'digital-micrograph-tiff-calibration',
     directories: Object.freeze(directories),
     ...(pageAxis === undefined ? {} : { pageAxis }),
-    ...(await acquisitionMetadata(directory).then((value) =>
-      value === undefined ? {} : { acquisition: value },
-    )),
+    ...(await withAcquisition(directory)),
     rawMetadata: Object.freeze({
       namespace: 'purejsimage:digital-micrograph',
       value: await digitalMicrographRawMetadata(directory),

@@ -6,6 +6,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { bindImageSourceSignal, MemorySource, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor, ScientificMetadataObject } from '../dataset.ts'
 import type {
@@ -105,7 +106,7 @@ const loopOrder = (comment: string) => {
 
 const headerLines = (reader: SourceReader) => {
   const scratch = new Uint8Array(8192)
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   return async () => {
     let length = 0
     for (;;) {
@@ -126,7 +127,7 @@ const samples = async (reader: SourceReader, size: number, count: number, signal
   if (2 * count - 1 > size - reader.position) throw truncatedInput('Truncated Cube field')
   const data = new Uint8Array(count * 8)
   const output = new DataView(data.buffer)
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   let partial = ''
   let written = 0
   while (reader.position < size) {
@@ -175,7 +176,7 @@ export const createGaussianCubeReader = (
         return { confidence: 0 }
       const source = context.primary.source
       const prefix = await source.read(0, Math.min(source.size, 4096), context)
-      const lines = new TextDecoder().decode(prefix).split('\n', 7)
+      const lines = decoderFor().decode(prefix).split('\n', 7)
       if (lines.length < 7) return { confidence: 0 }
       try {
         geometry(lines)

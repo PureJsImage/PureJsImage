@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
 import { limitExceeded } from '../errors.ts'
+import { checkHost, decoderFor, savedEncoder } from '../host-globals.ts'
 import { arrayValue, recordValue, requiredString } from '../scientific/input-values.ts'
 import { type Failure, failure, index, load, readLink, save } from './cache.ts'
 import { addPart, buildPart, capacity, damaged, type Part, type Store } from './lists.ts'
@@ -103,10 +104,7 @@ const header = 64
 const maxManifest = 16 * 1024 * 1024
 
 function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
-  const raw = recordValue(
-    JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(bytes)),
-    'catalog',
-  )
+  const raw = recordValue(JSON.parse(decoderFor('utf8', { fatal: true }).decode(bytes)), 'catalog')
   // Earlier group reports did not check for separate shots.
   if (raw.grouped === true && raw.linked === undefined) damaged()
   const parts = arrayValue(raw.parts, 'parts').map((value) => {
@@ -252,7 +250,7 @@ export async function commit(store: Store, catalog: Catalog, signal?: AbortSigna
 }
 
 async function write(store: Store, catalog: Catalog, signal?: AbortSignal) {
-  const bytes = new TextEncoder().encode(JSON.stringify(catalog))
+  const bytes = savedEncoder().encode(JSON.stringify(catalog))
   if (bytes.length > maxManifest)
     throw limitExceeded('Split the collection. The list of groups and files exceeds 16 MiB.')
   const offset = store.size
@@ -309,7 +307,8 @@ export async function readBlock(store: Store, block: Block, wanted?: number[]) {
     const entries = load(data, store, start, start + (block.views ?? 0), wanted)
     if (entries.length !== block.count) damaged()
     return entries
-  } catch {
+  } catch (error) {
+    checkHost(error)
     damaged()
   }
 }

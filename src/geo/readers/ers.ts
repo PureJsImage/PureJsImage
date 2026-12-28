@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import {
   normalizeScientificMetadataObject,
   type ScientificDataset,
@@ -91,7 +92,7 @@ const reader: GeoRasterReader = {
   async probe(context) {
     const { name, source } = context.primary
     if (!name || !/^.+\.ers$/iu.test(name)) return { confidence: 0 }
-    const prefix = new TextDecoder().decode(
+    const prefix = decoderFor().decode(
       await readExactly(source, 0, Math.min(4096, source.size), context),
     )
     return {
@@ -108,7 +109,7 @@ const reader: GeoRasterReader = {
     const stem = normalizeScientificRelativeName(name.slice(0, -4))
     if (source.size > 65536) throw limitExceeded('ERS header exceeds 64 KiB')
     const header = parseErsHeader(
-      new TextDecoder().decode(await readExactly(source, 0, source.size, context)),
+      decoderFor().decode(await readExactly(source, 0, source.size, context)),
     )
     const payload = await context.companions?.resolve(
       { kind: 'relative-name', name: stem },

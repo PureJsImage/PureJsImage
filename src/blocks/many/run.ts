@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
-import { isFile, isUrl } from '../../host-globals.ts'
+import { checkHost, isFile, isUrl } from '../../host-globals.ts'
 import { axisKey } from '../../inspect/describe.ts'
 import { InspectionError, type Session, withInput } from '../../inspect/inspect.ts'
 import { inspectionLimits } from '../../inspect/limits.ts'
@@ -309,6 +309,7 @@ export async function runMany<Source>(
     const { file } = item
     const fail = (error: unknown, position?: number) => {
       throwIfAborted(signal)
+      checkHost(error)
       const place = { file, ...(position === undefined ? {} : { position }) }
       made.push({ ...place, ...failureOf(error, program) })
     }

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createEvidenceSession, instrumentImageSource } from '../src/evidence.ts'
@@ -65,7 +66,10 @@ it('names a class of the host that a probe or a reader uses, and keeps other err
     ['TextEncoder is not defined', 'TextEncoder'],
     ["Can't find variable: AbortController", 'AbortController'],
     ['myTable is not defined', undefined],
+    // A function of the caller failed. This host has the class.
+    ['URL is not defined', undefined],
   ] as const) {
+    if (missing) vi.stubGlobal(missing, undefined)
     const cause = new ReferenceError(text)
     const lost = async (): Promise<never> => {
       throw new Error('The read failed', { cause })
@@ -74,7 +78,51 @@ it('names a class of the host that a probe or a reader uses, and keeps other err
       await expect(
         new ScientificReaderRegistry([{ ...npyReader, ...part }]).open({ primary }),
       ).rejects.toMatchObject(missing ? { details: { missing } } : { cause })
+    vi.unstubAllGlobals()
   }
+})
+
+it('never leaves out a part of a file because the host lacks a class', async () => {
+  const { edfReader } = await import('../src/scientific/readers/edf.ts')
+  const { hdf5Reader } = await import('../src/scientific/readers/hdf5.ts')
+  const { matReader } = await import('../src/scientific/readers/mat.ts')
+  const { mghReader } = await import('../src/scientific/readers/mgh.ts')
+  const { mibReader } = await import('../src/scientific/readers/mib.ts')
+  const { tiffReader } = await import('../src/scientific/readers/tiff.ts')
+  const { wdfReader } = await import('../src/scientific/readers/wdf.ts')
+  const { zspyReader } = await import('../src/scientific/readers/zspy.ts')
+  const folder = new URL('fixtures/scientific-containers/', import.meta.url)
+  for (const [reader, name, missing] of [
+    // The number of channels, depths and times is in the text of the first page.
+    [tiffReader, 'imagej.tif', 'TextDecoder'],
+    // The reader lists the arrays that it cannot read.
+    [hdf5Reader, 'climate.nc', 'TextDecoder'],
+    [edfReader, 'frames.edf', 'TextDecoder'],
+    [matReader, 'matrix.mat', 'TextDecoder'],
+    [wdfReader, 'raman.wdf', 'TextDecoder'],
+    [zspyReader, 'spectra.zspy', 'AbortController'],
+    [mghReader, 'anatomy.mgz', 'ReadableStream'],
+  ] as const) {
+    const source = new MemorySource(await readFile(new URL(name, folder)))
+    const primary = { id: name, name, source }
+    const registry = new ScientificReaderRegistry([reader])
+    const jobs = [() => reader.open({ primary }), () => registry.open({ primary })]
+    for (const open of jobs) {
+      // Load every module before the class is gone.
+      await (await open()).close?.()
+      vi.stubGlobal(missing, undefined)
+      await expect(
+        open().finally(() => vi.unstubAllGlobals()),
+        name,
+      ).rejects.toMatchObject({ details: { missing } })
+    }
+  }
+  // A probe alone must not say that the file has another format.
+  vi.stubGlobal('TextDecoder', undefined)
+  const probe = mibReader.probe({
+    primary: { id: 'a', name: 'a.mib', source: new MemorySource(new Uint8Array(2048).fill(77)) },
+  })
+  await expect(probe.finally(() => vi.unstubAllGlobals())).rejects.toThrow('Provide TextDecoder.')
 })
 
 const descriptor = normalizeScientificDatasetDescriptor({

@@ -1,5 +1,6 @@
 import { combineAbortSignals, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { hostClass } from '../../host-globals.ts'
 import { parseZarrArrayMetadata, type ZarrArrayMetadata, type ZarrStore } from '../../zarr/core.ts'
 import { type AstroRegion, type AstroSource, validateAstroRegion } from '../astronomy/frame.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -147,7 +148,7 @@ export async function readXradio(
       name === undefined
         ? undefined
         : await beamArray(store, field(name, 'BEAM_FIT_PARAMS'), image, signal)
-    const lifetime = new AbortController()
+    const lifetime = new (hostClass('AbortController'))()
     const width = image.shape[3] ?? 0,
       height = image.shape[4] ?? 0
     const f32 = image.dataType === 'float32'

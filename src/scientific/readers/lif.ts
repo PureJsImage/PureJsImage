@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChild, xmlChildren } from '../../xml.ts'
@@ -32,7 +33,7 @@ export const lifReaderDescriptor = Object.freeze({
 })
 const signature = (bytes: Uint8Array) =>
   bytes.length >= 13 && viewOf(bytes).getUint32(0, true) === 112 && bytes[8] === 42
-const decode = (bytes: Uint8Array) => new TextDecoder('utf-16le').decode(bytes)
+const decode = (bytes: Uint8Array) => decoderFor('utf-16le').decode(bytes)
 const integer = (node: XmlElement, key: string) => {
   const value = Number(node.attributes[key])
   if (!node.attributes[key]?.trim() || !Number.isSafeInteger(value) || value < 0)

@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
+import { decoderFor } from '../host-globals.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../source.ts'
 import { encodeIsoGainMapMetadata, exactIso } from '../gain-map-iso.ts'
@@ -86,10 +87,8 @@ const stripHdrMetadata = (jpeg: Uint8Array): Uint8Array => {
       marker === 0xe1 &&
       (asciiPrefix(payload, EXTENDED_XMP_HEADER) ||
         (asciiPrefix(payload, XMP_HEADER) &&
-          (new TextDecoder().decode(payload).includes('http://ns.adobe.com/hdr-gain-map/1.0/') ||
-            new TextDecoder()
-              .decode(payload)
-              .includes('http://ns.google.com/photos/1.0/container/'))))
+          (decoderFor().decode(payload).includes('http://ns.adobe.com/hdr-gain-map/1.0/') ||
+            decoderFor().decode(payload).includes('http://ns.google.com/photos/1.0/container/'))))
     const isHdrApp2 =
       marker === 0xe2 && (asciiPrefix(payload, 'MPF\0') || asciiPrefix(payload, ISO_HEADER))
     if (isHdrXmp || isHdrApp2) {

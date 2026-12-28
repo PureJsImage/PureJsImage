@@ -5,7 +5,7 @@ import { walkJpegMarkers } from './codecs/jpeg-marker-walk.ts'
 import { isPng } from './codecs/png-common.ts'
 import { inflateWebPng } from './codecs/png-inflate.ts'
 import { parseWebp } from './codecs/webp-input.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import { asciiBytes, decoderFor, savedEncoder } from './host-globals.ts'
 import { writeJpegMetadata } from './jpeg-metadata.ts'
 import { defaultImageLimits } from './limits.ts'
@@ -152,7 +152,9 @@ export async function readXmp(
     const part = index(data, options.signal).xmp
     if (!part?.compressed) return part && decode(part.body)
     if (typeof DecompressionStream !== 'function')
-      throw unsupportedOperation('Compressed XMP requires DecompressionStream')
+      throw new ImageError('UNSUPPORTED_OPERATION', 'Compressed XMP requires DecompressionStream', {
+        details: { missing: 'DecompressionStream' },
+      })
     const compressed = part.body
     if (compressed.length > 131072) throw limitExceeded('Compressed XMP exceeds 128 KiB')
     async function* chunks() {

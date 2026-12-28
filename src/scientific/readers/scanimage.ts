@@ -2,6 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import type { TiffTags } from '../../codecs/tiff-read.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { defaultImageLimits, validateImageDimensions } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { scanImageFrame, scanImageSettings } from '../formats/scanimage.ts'
@@ -55,7 +56,7 @@ const hasStaticSettings = async (
   )
     throw invalidInput('Inconsistent ScanImage static header lengths')
   const block = await readExactly(context.primary.source, 32, settingsBytes + roiBytes, context)
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   if (
     decoder.decode(block.subarray(0, settingsBytes)) !== `${software}\0` ||
     (roiBytes > 0 && decoder.decode(block.subarray(settingsBytes)) !== `${roi}\0`)

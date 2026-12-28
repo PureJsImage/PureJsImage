@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { rasGeometry, type VolumeShape } from './brain-volume.ts'
 
@@ -10,11 +11,11 @@ type Attributes = Map<string, Attribute>
 const parseAttributes = (bytes: Uint8Array) => {
   // AFNI counts bytes after the opening quote, including each terminating
   // tilde. A one-byte view lets us skip free-form multiline history strings.
-  const text = new TextDecoder('latin1').decode(bytes)
+  const text = decoderFor('latin1').decode(bytes)
   const definition = /type\s*=\s*([a-z]+)-attribute\s+name\s*=\s*(\S+)\s+count\s*=\s*(\d+)\s+/y
   const token = /\S+/y
   const whitespace = /\s*/y
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   const attrs: Attributes = new Map()
   let offset = 0
   const skip = () => {

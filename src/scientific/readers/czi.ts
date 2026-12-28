@@ -1,6 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeZstd } from '../../compression/zstd/decode.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, throwMissing } from '../../host-globals.ts'
 import { type DecodeCounter, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChild, xmlChildren } from '../../xml.ts'
@@ -58,7 +59,7 @@ const readSpacing = async (
   const length = viewOf(head).getUint32(32, true)
   if (length > used - 256) throw invalidInput('CZI metadata exceeds its segment')
   if (length > maxMetadataBytes) throw limitExceeded('CZI metadata exceeds 16 MiB')
-  const text = new TextDecoder().decode(await readExactly(source, position + 288, length, options))
+  const text = decoderFor().decode(await readExactly(source, position + 288, length, options))
   let node: XmlElement | undefined = parseXmlDocument(text.replace(/\0+$/u, ''), {
     maxCharacters: maxMetadataBytes,
     maxElements: 500_000,
@@ -373,6 +374,7 @@ export const cziReader: ScientificReader = Object.freeze({
       } catch (error) {
         // Unreadable text must not block the pixels.
         throwIfAborted(context.signal)
+        throwMissing(error)
         if (!(error instanceof ImageError)) throw error
         calibrationWarning = error.message
       }

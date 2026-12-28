@@ -1,4 +1,5 @@
 import { unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
@@ -8,7 +9,7 @@ export const pluReader = arrayReader(
   (b) =>
     b.length >= 508 &&
     /^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d/u.test(
-      new TextDecoder().decode(b.subarray(0, 24)),
+      decoderFor().decode(b.subarray(0, 24)),
     ),
   (bytes) => {
     const v = viewOf(bytes)

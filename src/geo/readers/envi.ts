@@ -2,6 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { coordinateType, type EnviMapInfo, knownCode, list, parseMapInfo } from '../../envi-map.ts'
 import { invalidInput } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import type {
   ScientificDocument,
@@ -269,7 +270,7 @@ export const geoEnviReader: GeoRasterReader = Object.freeze({
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
     let header: ScientificResource = context.primary
-    if (!/^(?:\uFEFF)?\s*ENVI(?:\r?\n|\r)/u.test(new TextDecoder().decode(primaryBytes))) {
+    if (!/^(?:\uFEFF)?\s*ENVI(?:\r?\n|\r)/u.test(decoderFor().decode(primaryBytes))) {
       const name = context.primary.name
       const slash = name?.lastIndexOf('/') ?? -1
       const leaf = name === undefined ? undefined : name.slice(slash + 1)
@@ -294,7 +295,7 @@ export const geoEnviReader: GeoRasterReader = Object.freeze({
     const bytes = await header.source.read(0, length, {
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
-    const text = new TextDecoder().decode(bytes)
+    const text = decoderFor().decode(bytes)
     return /(?:^|\n)\s*map\s+info\s*=/iu.test(text)
       ? Object.freeze({ confidence: result.confidence, reason: 'ENVI header contains map info' })
       : Object.freeze({ confidence: 0, reason: 'ENVI header probe has no map info' })

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor, throwMissing } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -32,7 +33,7 @@ const matchesHeader = (b: Uint8Array) =>
 const readHeader = (bytes: Uint8Array) => {
   if (!matchesHeader(bytes)) throw invalidInput('Invalid DSN6 or BRIX signature')
   if (brix(bytes)) {
-    const tokens = new TextDecoder()
+    const tokens = decoderFor()
       .decode(bytes)
       .replaceAll('\0', ' ')
       .trim()
@@ -141,7 +142,8 @@ export const dsn6Reader: ScientificReader = Object.freeze({
     if (!matchesHeader(bytes)) return { confidence: 0 }
     try {
       geometry(readHeader(bytes), source.size)
-    } catch {
+    } catch (error) {
+      throwMissing(error)
       return { confidence: 0 }
     }
     return { confidence: 1 }

@@ -41,7 +41,10 @@ All notable changes to PureJsImage are documented in this file.
 - Cancelling with `signal` ends a conversion that waits for a blocked output stream.
 - When your sink fails, you get its first error, also if its `abort` fails or the job is cancelled during the clean-up. `convert` calls `abort` once.
 - PDF text and `cite` read UTF-16 text on hosts without `TextDecoder`.
-- `inspect`, `convert` and the scientific readers name a missing host API in `error.details.missing`. Some reported a damaged file before.
+- `inspect`, `convert` and the scientific readers name a missing host API in `error.details.missing`. Some reported a damaged file before,
+  or left out channels, axes, calibration or other descriptions.
+- Pictures with their orientation only in XMP are turned on hosts without `TextDecoder` too.
+- `findCopies`, `findChanges` and `runMany` stop at a missing host API. Before, they listed good files as failed.
 - `openImage`, `findChanges`, `findCopies` and `openInspection` take bytes on hosts without `File`, `Blob` or `URL`.
 - PDF tables and searches with `find` warn about a separate sign inside a ruled cell, also on turned pages, and about a drawn sign on either side of an amount. A table keeps an amount with a separate plus and adds a warning.
 - Repeated answers have their own picture coordinates and file details. Changing one answer leaves the others as they are.

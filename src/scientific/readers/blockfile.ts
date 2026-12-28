@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type {
@@ -88,7 +89,7 @@ const parseBlockfile = async (
   signal?: AbortSignal,
 ): Promise<ParsedBlockfile> => {
   const bytes = await readExactly(source, 0, 240, signal === undefined ? {} : { signal })
-  const id = new TextDecoder('latin1').decode(bytes.subarray(0, 6))
+  const id = decoderFor('latin1').decode(bytes.subarray(0, 6))
   if (id !== 'IMGBLO') throw invalidInput('BLO ID is missing')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const littleEndian = view.getUint16(6, true) === 0x0102
@@ -123,7 +124,7 @@ const parseBlockfile = async (
     dataOffset1 - 240,
     signal === undefined ? {} : { signal },
   )
-  const note = new TextDecoder('latin1').decode(noteBytes).replaceAll('\0', '').trim()
+  const note = decoderFor('latin1').decode(noteBytes).replaceAll('\0', '').trim()
   return Object.freeze({
     littleEndian,
     dataOffset1,
@@ -319,7 +320,7 @@ export const createBlockfileReader = (
         context.signal === undefined ? {} : { signal: context.signal },
       )
       const matches =
-        new TextDecoder('latin1').decode(bytes.subarray(0, 6)) === 'IMGBLO' &&
+        decoderFor('latin1').decode(bytes.subarray(0, 6)) === 'IMGBLO' &&
         ((bytes[6] === 0x02 && bytes[7] === 0x01) || (bytes[6] === 0x01 && bytes[7] === 0x02))
       if (!matches) return Object.freeze({ confidence: 0, reason: 'BLO ID/magic is absent' })
       const hinted = resourceHasHint(

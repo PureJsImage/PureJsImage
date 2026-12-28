@@ -13,6 +13,7 @@ import type { LastSide } from '../cite/table-sides.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { commonUnit, unitColumn, unitsIn } from '../cite/units.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { type CheckedAsk, type CheckedJob, type CheckedValue, isInRow } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
 import { compareNumbers, moved, stepsBetween } from './units.ts'
@@ -694,6 +695,7 @@ export async function answersOf(
   }
   const why = (error: unknown) => {
     outer?.throwIfAborted()
+    checkHost(error)
     return clock.aborted
       ? `This file takes longer than ${maxSeconds} seconds. Give it more time, or split it.`
       : reasonOf(error)

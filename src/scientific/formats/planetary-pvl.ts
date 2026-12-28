@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { normalizeScientificRelativeName, type ScientificOpenContext } from '../reader.ts'
 
@@ -97,7 +98,7 @@ export const readPvl = async (context: ScientificOpenContext) => {
     }
     return false
   }
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   const limit = 4 * 1024 * 1024
   let consumed = 0,
     pending = ''

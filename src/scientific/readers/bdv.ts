@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument, xmlChild, xmlChildren } from '../../xml.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
@@ -23,7 +24,7 @@ const companion = async (context: Readonly<ScientificOpenContext>) => {
   const { primary, companions } = context
   if (primary.source.size > 4_194_304) throw limitExceeded('BigDataViewer XML exceeds 4 MiB')
   const bytes = await readExactly(primary.source, 0, primary.source.size, context)
-  const root = parseXmlDocument(new TextDecoder().decode(bytes), {
+  const root = parseXmlDocument(decoderFor().decode(bytes), {
     maxCharacters: 4_194_304,
     maxElements: 100000,
   })
@@ -60,7 +61,7 @@ export const bdvReader: ScientificReader = Object.freeze({
     const { source } = context.primary
     const { leaf, extension, mediaType } = scientificResourceHints(context.primary)
     if (extension === 'xml') {
-      const text = new TextDecoder().decode(await source.read(0, 2048, context))
+      const text = decoderFor().decode(await source.read(0, 2048, context))
       return {
         confidence:
           /<SpimData[\s>]/.test(text) &&

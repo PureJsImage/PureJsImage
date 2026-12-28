@@ -1,11 +1,12 @@
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
 export const frtReaderDescriptor = instrument('frt', 'FRT MicroProf', ['frt'], '1.2.0')
 export const frtReader = arrayReader(
   frtReaderDescriptor,
-  (b) => new TextDecoder().decode(b.subarray(0, 16)) === 'FRTM_GLIDERV1.00',
+  (b) => decoderFor().decode(b.subarray(0, 16)) === 'FRTM_GLIDERV1.00',
   (bytes) => {
     const view = viewOf(bytes)
     const blocks = new Map<number, Uint8Array>()

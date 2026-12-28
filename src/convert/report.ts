@@ -106,7 +106,7 @@ export const framesChange = (frames: number, frame: number) =>
   change('FRAMES_DROPPED', `The file has ${count(frames)} frames. The output holds frame ${frame}.`)
 
 export function metadataChanges(
-  { exif, icc, xmp, position }: Held,
+  { exif, icc, xmp, position, missing }: Held,
   /** Were the colors converted? Adding the old profile again would change them. */
   srgb = false,
 ): Change[] {
@@ -134,7 +134,7 @@ export function metadataChanges(
       ? [
           change(
             'METADATA_NOT_CHECKED',
-            `Could not check if the file holds ${listed(open)}. The output has none.`,
+            `Could not check if the file holds ${listed(open)}${missing ? ` without ${missing}` : ''}. The output has none.`,
           ),
         ]
       : []),

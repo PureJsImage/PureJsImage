@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { openZipArchive } from '../../archive/zip.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, throwMissing } from '../../host-globals.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import {
@@ -811,8 +812,9 @@ async function looksLikeEmdArchive(context: ScientificOpenContext, options: Velo
   if (len < 5 || len > 4096 || 30 + len > source.size) return undefined
   if (
     !options.archiveMember &&
-    new TextDecoder().decode(await readExactly(source, 30 + len - 4, 4, context)).toLowerCase() !==
-      '.emd'
+    decoderFor()
+      .decode(await readExactly(source, 30 + len - 4, 4, context))
+      .toLowerCase() !== '.emd'
   )
     return undefined
   return true
@@ -902,6 +904,7 @@ const openDocument = async (
         entries.push(streamEntry(file, context, stream, limits.maxOutputBytes))
       } catch (error) {
         throwIfAborted(context.signal)
+        throwMissing(error)
         if (
           !(error instanceof ImageError) ||
           (error.code !== 'UNSUPPORTED_OPERATION' && error.code !== 'INVALID_INPUT')
@@ -996,6 +999,7 @@ export const createVeloxEmdReader = (
         })
       } catch (error: unknown) {
         throwIfAborted(context.signal)
+        throwMissing(error)
         if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
         if (!(error instanceof ImageError)) throw error
         return Object.freeze({ confidence: 0, reason: 'Velox EMD hierarchy is absent' })

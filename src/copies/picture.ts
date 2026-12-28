@@ -3,6 +3,7 @@ import { sourceFacts } from '../codec.ts'
 import { nextTurn } from '../engine/turn.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
+import { checkHost } from '../host-globals.ts'
 import { displayPicture } from '../inspect/display-picture.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -343,6 +344,7 @@ async function plane(
         : '',
     }
   } catch (error) {
+    checkHost(error)
     if (!pixels || !(error instanceof ImageError) || options.signal?.aborted) throw error
     return {
       width,
@@ -508,6 +510,7 @@ export async function describe(
           picked = { facts, gray, pixels, hash: hash(gray) }
         } catch (error) {
           throwIfAborted(options.signal)
+          checkHost(error)
           if (only || file === name) throw error
           if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') meter.beginExecution()
           skipped.push({

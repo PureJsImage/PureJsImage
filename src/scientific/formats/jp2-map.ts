@@ -1,6 +1,7 @@
 import { createIsobmffReader, type IsobmffBox } from '../../codecs/isobmff.ts'
 import { describeContainer } from '../../codecs/jpeg2000-metadata.ts'
 import { ImageError } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { resolveLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -95,7 +96,7 @@ export async function jp2Map(
   height: number,
 ): Promise<ScientificSpatialReference | undefined> {
   const reader = createIsobmffReader(source, 'JP2')
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   async function association(box: IsobmffBox, label: string) {
     if (box.type !== 'asoc') return
     const [first, ...rest] = await reader.boxes(box.contentStart, box.end)

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, throwMissing } from '../../host-globals.ts'
 import type { ImageSource } from '../../source.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import {
@@ -45,7 +46,7 @@ const axisValue = (attr: Hdf5Attribute) => {
 async function hyperSpyContainer(context: ScientificOpenContext) {
   const { source } = context.primary
   const prefix = await source.read(0, Math.min(source.size, 1024), context)
-  if (!new TextDecoder().decode(prefix).includes('Experiments\0')) return false
+  if (!decoderFor().decode(prefix).includes('Experiments\0')) return false
   let remaining = 16384,
     reads = 16
   const bounded: ImageSource = {
@@ -83,6 +84,7 @@ async function hyperSpyContainer(context: ScientificOpenContext) {
     }
   } catch (error) {
     throwIfAborted(context.signal)
+    throwMissing(error)
     if (error instanceof ImageError) return false
     throw error
   }

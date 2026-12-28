@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import { type DecoderOptions, type ImageCodec, type ImageDecoder, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { throwMissing } from '../host-globals.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { Pictures } from '../inspect/pictures.ts'
 import type { InspectedLayer, InspectedLayers } from '../inspect/types.ts'
@@ -63,6 +64,7 @@ export async function createMergedDecoder(
       return true
     } catch (error) {
       options.signal?.throwIfAborted()
+      throwMissing(error)
       // A layer can be unreadable even when the merged picture is intact.
       if (!(error instanceof ImageError)) throw error
       return false

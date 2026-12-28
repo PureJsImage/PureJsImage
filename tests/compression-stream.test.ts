@@ -16,7 +16,10 @@ import { inflateChunks } from '../src/compression/inflate.ts'
 import { enableCompression } from '../src/compression/portable.ts'
 import { ImageError } from '../src/errors.ts'
 import { portable } from '../src/host-globals.ts'
+import { defaultImageLimits } from '../src/limits.ts'
 import { inflate } from '../src/readers/pdf/filters.ts'
+import { openPagedGzip } from '../src/scientific/formats/paged-gzip.ts'
+import { MemorySource } from '../src/source.ts'
 import { inflateBytes } from '../src/stream-inflate.ts'
 
 async function* parts<T extends ArrayBufferLike>(data: Uint8Array<T>, step = 997) {
@@ -273,6 +276,9 @@ it('uses the portable streams for TIFF, PDF and PNG output without web APIs', as
   try {
     const data = deflateSync('hello')
     expect(Buffer.from(await inflateBytes(data, 'deflate', 5, 'test')).toString()).toBe('hello')
+    vi.stubGlobal('ReadableStream', undefined)
+    const pages = await openPagedGzip(new MemorySource(gzipSync('hello')), defaultImageLimits)
+    expect(Buffer.from(await pages.read(1, 4)).toString()).toBe('ello')
     vi.stubGlobal('DecompressionStream', undefined)
     vi.stubGlobal('CompressionStream', undefined)
     expect(Buffer.from(await inflateBytes(data, 'deflate', 5, 'test')).toString()).toBe('hello')

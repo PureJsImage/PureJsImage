@@ -1,3 +1,4 @@
+import { checkHost } from '../host-globals.ts'
 import type {
   OperationJsonObject,
   OperationJsonValue,
@@ -369,6 +370,7 @@ export const validateGraph = (
       context.issue('limit-exceeded', '', 'Graph exceeds maxGraphJsonBytes')
     }
   } catch (error) {
+    checkHost(error)
     const message = error instanceof Error ? error.message : 'Graph is not JSON-safe'
     context.issue(message.includes('exceeds') ? 'limit-exceeded' : 'invalid-graph', '', message)
   }
@@ -517,6 +519,7 @@ export const validateGraph = (
               maxBytes: resolvedLimits.maxParameterBytes,
             })
           } catch (error) {
+            checkHost(error)
             context.issue(
               'limit-exceeded',
               `${path}/parameters`,

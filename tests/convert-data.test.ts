@@ -15,7 +15,6 @@ import { inspect } from '../src/inspect/node.ts'
 import type { OutputOptions, Program } from '../src/programs/types.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
-import { parseBoundedXml } from '../src/xmp-xml.ts'
 import { answerOf, npyFile, npyPlane } from './helpers/engine-job.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 import { tiledGeoTiff } from './helpers/stac-cog.ts'
@@ -444,20 +443,6 @@ describe('a photo', () => {
   })
 })
 
-it('reads a photo with a color profile without TextDecoder', async () => {
-  const create = { width: 16, height: 16, channels: 3, background: '#3a7' } as const
-  const photo = await sharp({ create }).withIccProfile('p3').avif().toBuffer()
-  const recipe = { format: 'png', width: 8 } as const
-  const expected = await convert(photo, recipe)
-  vi.stubGlobal('TextDecoder', undefined)
-  try {
-    expect((await convert(photo, recipe)).bytes).toEqual(expected.bytes)
-    expect(() => parseBoundedXml(new Uint8Array(9))).toThrow('Provide TextDecoder.')
-  } finally {
-    vi.unstubAllGlobals()
-  }
-})
-
 it('names what the host lacks for data files and for a memory limit', async () => {
   const inputs = { npy: npyFile(2, new Uint8Array(4)), dcm: new Uint8Array(200) }
   inputs.dcm.set([68, 73, 67, 77], 128)
@@ -465,12 +450,21 @@ it('names what the host lacks for data files and for a memory limit', async () =
   const png = await sharp(Uint8Array.of(1, 2, 3, 4), { raw })
     .png()
     .toBuffer()
+  const exif = { IFD0: { Artist: 'A' } }
+  const jpeg = await sharp(png).withExif(exif).jpeg().toBuffer()
   try {
     vi.stubGlobal('TextDecoder', undefined)
     for (const [name, input] of Object.entries(inputs))
       await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
         details: { missing: 'TextDecoder' },
       })
+    // The metadata is left out in any case, so the picture is still good.
+    const { changes } = await convert(jpeg, { format: 'png', width: 1 })
+    expect(changes).toContainEqual({
+      code: 'METADATA_NOT_CHECKED',
+      message:
+        'Could not check if the file holds EXIF, ICC and XMP without TextDecoder. The output has none.',
+    })
     vi.unstubAllGlobals()
     vi.stubGlobal('CompressionStream', undefined)
     await expect(
@@ -478,6 +472,24 @@ it('names what the host lacks for data files and for a memory limit', async () =
     ).rejects.toMatchObject({ details: { missing: 'CompressionStream' } })
     const plan = await explainConvert(png, { format: 'png', width: 1 }, { maxManagedBytes: 8e6 })
     expect(JSON.stringify(plan)).toContain('Provide CompressionStream.')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('reads the color profile and the orientation in XMP without TextDecoder', async () => {
+  const create = { width: 16, height: 8, channels: 3, background: '#3a7' } as const
+  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""
+    xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Make="日本" tiff:Orientation="6"
+    /></rdf:RDF></x:xmpmeta>`
+  const photo = await sharp({ create }).withIccProfile('p3').withXmp(xmp).avif().toBuffer()
+  const recipe = { format: 'png', width: 4 } as const
+  const expected = await convert(photo, recipe)
+  expect(expected).toMatchObject({ width: 4, height: 8 })
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    expect((await convert(photo, recipe)).bytes).toEqual(expected.bytes)
   } finally {
     vi.unstubAllGlobals()
   }

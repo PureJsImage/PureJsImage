@@ -1,10 +1,11 @@
 import { unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 export const geDetectorReaderDescriptor = instrument('ge-detector', 'GE ADEPT detector', ['ge'])
 export const geDetectorReader = arrayReader(
   geDetectorReaderDescriptor,
-  (b) => b.length >= 30 && new TextDecoder().decode(b.subarray(0, 6)) === 'ADEPT\0',
+  (b) => b.length >= 30 && decoderFor().decode(b.subarray(0, 6)) === 'ADEPT\0',
   (bytes) => {
     const v = viewOf(bytes)
     const offset = v.getUint32(12, true) + v.getUint32(18, true)

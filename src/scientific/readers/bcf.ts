@@ -1,4 +1,5 @@
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import { MemorySource } from '../../source.ts'
 import { type XmlElement, xmlChild } from '../../xml.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -194,6 +195,7 @@ export const bcfReader: ScientificReader = Object.freeze({
       } catch (error) {
         // The independently stored image and summed spectrum remain usable
         // for unsupported spatial profiles. Never hide corrupt records or aborts.
+        throwMissing(error)
         if (
           !(error instanceof ImageError) ||
           context.signal?.aborted ||

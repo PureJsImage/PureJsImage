@@ -4,6 +4,7 @@ import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
+import { throwMissing } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import {
   type RasterBlock,
@@ -14,6 +15,7 @@ import {
 import {
   bindImageSourceSignal,
   type ImageSource,
+  isSessionManagedSource,
   openFileOf,
   sourceSessionEnd,
   sourceSessionStart,
@@ -74,11 +76,6 @@ import {
 
 const defaultMaximumMetadataBytes = 64 * 1024
 const defaultMaximumMetadataTagBytes = 16 * 1024
-
-interface SessionManagedSource extends ImageSource {
-  [sourceSessionStart](): void
-  [sourceSessionEnd](): Promise<void>
-}
 
 interface TiffLevelDescription {
   readonly level: number
@@ -193,12 +190,6 @@ const positiveInteger = (value: number | undefined, fallback: number, label: str
   }
   return normalized
 }
-
-const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
-  sourceSessionStart in source &&
-  typeof source[sourceSessionStart] === 'function' &&
-  sourceSessionEnd in source &&
-  typeof source[sourceSessionEnd] === 'function'
 
 const sameRasterFormat = (left: RasterFormat, right: RasterFormat): boolean =>
   left.sampleType === right.sampleType &&
@@ -423,7 +414,8 @@ const directoryMetadata = async (
       if (value === undefined) continue
       budget.remaining -= estimate
       tags.push({ ...base, value: tagValueMetadata(value) })
-    } catch {
+    } catch (error) {
+      throwMissing(error)
       tags.push({ ...base, omitted: 'unreadable' })
     }
   }
@@ -712,6 +704,7 @@ const inspectSpatialReference = async (
     })
   } catch (error: unknown) {
     throwIfAborted(signal)
+    throwMissing(error)
     return Object.freeze({ warning: errorMessage(error) })
   }
 }

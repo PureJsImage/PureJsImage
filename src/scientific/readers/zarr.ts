@@ -1,5 +1,6 @@
 import { type AbortOptions, combineAbortSignals, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, hostClass, throwMissing } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import {
   createZarrStore,
@@ -173,7 +174,7 @@ const openZarr = async (
     format,
   )
   try {
-    const lifetime = new AbortController()
+    const lifetime = new (hostClass('AbortController'))()
     const active = combineAbortSignals(lifetime.signal, signal)
     if (nodeType === 'group') await store.openGroup('', active)
     const listing =
@@ -200,6 +201,7 @@ const openZarr = async (
         described = await describeArray(image, format, place)
       } catch (error) {
         throwIfAborted(active)
+        throwMissing(error)
         if (!listing || !(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION')
           throw error
         omitted.push(`${path} (${error.message})`)
@@ -292,7 +294,7 @@ export const createZarrReader = (options: Readonly<ZarrReaderOptions> = {}): Sci
       const bytes = await readExactly(source, 0, length, context)
       if (!jsonPrefix(bytes)) return { confidence: 0 }
       if (length < source.size) {
-        const text = new TextDecoder().decode(bytes)
+        const text = decoderFor().decode(bytes)
         if (/"node_type"\s*:\s*"group"/u.test(text) || /"consolidated_metadata"\s*:/u.test(text))
           return { confidence: listed ? 0.1 : 0 }
         const array =
