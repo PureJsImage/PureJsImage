@@ -263,38 +263,41 @@ describe('JPEG working memory', () => {
   })
 })
 
-const upload = () =>
+const upload = (format: 'jpeg' | 'png' = 'jpeg') =>
   sharp({
     create: { width: 960, height: 48, channels: 3, background: 'orange' },
   })
-    .jpeg()
+    .toFormat(format)
     .toBuffer()
 
-it('saves the same upload once and stops when even a sink is over budget', async () => {
-  const input = await upload()
-  const ordinary = await convert(input, uploadRecipe)
-  const { managedMemory } = await explainConvert(input, uploadRecipe, {
-    maxManagedBytes: 1,
-    destination: 'sink',
-  })
-  const required = managedMemory?.requiredBytes
-  if (!required) throw new Error('Missing sink bound')
-  for (const limit of [undefined, required]) {
+it.each([uploadRecipe, { format: 'png', width: 480 } as const])(
+  'saves the same $format upload once and stops when even a sink is over budget',
+  async (recipe) => {
+    const input = await upload(recipe.format)
+    const ordinary = await convert(input, recipe)
+    const { managedMemory } = await explainConvert(input, recipe, {
+      maxManagedBytes: 1,
+      destination: 'sink',
+    })
+    const required = managedMemory?.requiredBytes
+    if (!required) throw new Error('Missing sink bound')
+    for (const limit of [undefined, required]) {
+      const output = new Uint8ArraySink()
+      const close = vi.spyOn(output, 'close')
+      const result = await thumbnail(input, output, limit, recipe)
+      expect(close).toHaveBeenCalledOnce()
+      expect({ ...result, bytes: output.toUint8Array() }).toEqual(ordinary)
+    }
     const output = new Uint8ArraySink()
-    const close = vi.spyOn(output, 'close')
-    const result = await thumbnail(input, output, limit)
-    expect(close).toHaveBeenCalledOnce()
-    expect({ ...result, bytes: output.toUint8Array() }).toEqual(ordinary)
-  }
-  const output = new Uint8ArraySink()
-  const write = vi.spyOn(output, 'write')
-  const abort = vi.spyOn(output, 'abort')
-  await expect(thumbnail(input, output, required - 1)).rejects.toMatchObject({
-    details: { required, bytesWritten: 0 },
-  })
-  expect(write).not.toHaveBeenCalled()
-  expect(abort).toHaveBeenCalledOnce()
-})
+    const write = vi.spyOn(output, 'write')
+    const abort = vi.spyOn(output, 'abort')
+    await expect(thumbnail(input, output, required - 1, recipe)).rejects.toMatchObject({
+      details: { required, bytesWritten: 0 },
+    })
+    expect(write).not.toHaveBeenCalled()
+    expect(abort).toHaveBeenCalledOnce()
+  },
+)
 
 it('aborts a failed upload write without retrying', async () => {
   const output = new Uint8ArraySink()
