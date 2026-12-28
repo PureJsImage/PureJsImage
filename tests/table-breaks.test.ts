@@ -87,6 +87,20 @@ describe('two tables on two pages', () => {
 describe('a table that goes on', () => {
   const start: Rows = [head, ...[1, 2, 3].map((i) => [`Port A${i}`, `1${i}.2`, `1${i}.7`])]
 
+  it('asks for a check when the numbers start over without headings or a continuation mark', async () => {
+    const next = [
+      ['Port B1', '20.2', '20.7'],
+      ['Port B2', '21.2', '21.7'],
+    ]
+    const { tables } = await readTables(pages(start.slice(0, 3), next))
+    expect(tables.at(-1)).toMatchObject({
+      headingsOn: 1,
+      notes: [expect.stringContaining('Check that this is the same table')],
+    })
+    const marked = await readTables(pages(start.slice(0, 3), [['Continued'], ...next]))
+    expect(marked.tables.at(-1)?.notes.join(' ')).not.toContain('Check that this is the same table')
+  })
+
   it('keeps its headings when a column is empty on the next page', async () => {
     const tables = await read(
       pages(

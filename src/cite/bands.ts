@@ -386,6 +386,26 @@ function holdsRows({ cells }: Band, borders: readonly number[]) {
   const isNumber = ({ value, text }: Cell) => value && !/^[([±]/u.test(text)
   const stacked = columns.filter((column) => column.filter(isNumber).length > 1)
   if (stacked.length > 1) return true
+  // Two conditions and two readings can line up even when a third column has a gap.
+  const readings = stacked[0]
+  if (
+    readings &&
+    columns.some(
+      (column) =>
+        column !== readings &&
+        column.length === readings.length &&
+        readings.every((value, i) => {
+          const cell = column[i]
+          return (
+            cell &&
+            !cell.value &&
+            sameLine(cell, value) &&
+            (i === 0 || value.y > bottomOf(readings[i - 1] ?? value))
+          )
+        }),
+    )
+  )
+    return true
   const [names = [], ...others] = columns
   const [one, ...more] = others.filter((column) => column.length)
   // With a single column behind the names, several lines beside one name are one value.

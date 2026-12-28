@@ -5,7 +5,7 @@ import { answersOf } from '../src/collect/file.ts'
 import { checkedJob } from '../src/collect/job.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { browserInput } from '../src/view/browser-input.ts'
-import { drawn, sheet, sheets } from './helpers/cite.ts'
+import { drawn, rowsOfWords, sheet, sheets } from './helpers/cite.ts'
 import { mergedTable, powerReport, powerTable, twoPages } from './helpers/merged-table.ts'
 
 const only = ({ tables }: TablesAnswer): PageTable => {
@@ -315,6 +315,63 @@ describe('a table whose rows have a background in turn', () => {
       [row, ...values.map(({ heading, text }) => `${heading.join(' ')}=${text}`)].join(' | '),
     )
 
+  it('checks the gap between headings when most readings span two columns', async () => {
+    const file = small(
+      7.5,
+      [54, 114, 158, 202, 246, 290],
+      [
+        ['Test', 'Sample 1', 'Sample 2', 'Sample 3', 'Sample 4', 'Limit'],
+        ['Before storage'],
+        ['Leakage', ['9.2', 136], ['3.6', 180], ['7.9', 268], ['6.7', 300]],
+        ['Speed', ['4.31', 220], ['9.15', 264], ['9.88', 296]],
+        ['Noise', ['710.92', 168], ['134.74', 256], ['774.20', 288]],
+        ['Torque', ['8.40', 145], ['7.36', 233], ['7.99', 296]],
+        ['After storage'],
+        ['Leakage', ['895.3', 143], ['118.6', 216], ['390.0', 260], ['372.1', 292]],
+        ['Speed', ['142.65', 124], ['672.62', 212], ['964.98', 256], ['543.29', 288]],
+        ['Noise', ['2.2', 191], ['1.4', 268], ['5.1', 300]],
+        ['Torque', ['5120', 144], ['8847', 218], ['6936', 262], ['6602', 294]],
+      ],
+      '0.9 g 48 647 280 16 re f 48 615 280 16 re f 48 583 280 16 re f 48 551 280 16 re f 48 519 280 16 re f 0 g 48 679 m 328 679 l S',
+    )
+    const table = only(await readTables(file))
+    for (const text of ['8.40', '895.3', '5120']) {
+      expect(valuesOf(table).filter((v) => v.text === text)).toMatchObject([
+        { heading: ['Sample 1'], sure: false },
+        { heading: ['Sample 2'], sure: false },
+      ])
+    }
+  })
+
+  it('keeps separate conditions in a shaded band when one reading is missing', async () => {
+    const words = rowsOfWords([50, 160, 260, 350, 440], 700, [
+      ['Test', 'Condition', 'Limit', 'X', 'Y'],
+      ['Power', 'Low', '22', '17', '18'],
+      ['', 'Middle', '', '15', '21'],
+      ['Noise', 'Low', '15', '15', '11'],
+      ['', 'Middle', '', '8', '13'],
+      ['Width', 'Low', '78', '18', '82'],
+      ['', 'Middle', '', '54', '63'],
+      ['Error', 'Low', '44', '', '41'],
+      ['', 'Middle', '', '26', '38'],
+    ])
+    const file = sheet(
+      words.map(([s, x, y]) => [s, s === 'Middle' ? 135 : x, y]),
+      '0.9 g 40 621 450 36 re f 40 549 450 36 re f 0 g 40 693 m 490 693 l S',
+    )
+    const rows = only(await readTables(file)).rows.slice(-2)
+    expect(rows.map(({ row, values }) => [row, values.map((v) => v.text)])).toEqual([
+      [
+        ['Error', 'Low'],
+        ['Low', '44', '', '41'],
+      ],
+      [
+        ['Error', 'Middle'],
+        ['Middle', '44', '26', '38'],
+      ],
+    ])
+  })
+
   it('takes no value of a row for a heading, although it looks like a year', async () => {
     const file = small(
       7.8,
@@ -475,4 +532,31 @@ describe('the decimal mark', () => {
     expect(await read(plain('See section 5.1 and table 5.2 for the room.'))).toBeUndefined()
     expect(await read(table('3,188', '12,5')('The rooms had 23.5 and 41.25 degrees.'))).toBe(3.188)
   })
+})
+
+it('reads a single row under the headings printed on its own page', async () => {
+  const page = (heading: string, value: string) =>
+    drawn([72, 172, 302, 442], 700, [
+      ['Device', heading, 'Limit'],
+      ['Alpha', value, '60'],
+    ])
+  const file = sheets([page('Power (W)', '12'), page('Noise (dB)', '22')])
+  const { tables } = await readTables(file)
+  expect(tables.map((t) => valuesOf(t).map(short))).toEqual([
+    ['Alpha | Power (W) | 12', 'Alpha | Limit | 60'],
+    ['Alpha | Noise (dB) | 22', 'Alpha | Limit | 60'],
+  ])
+})
+
+it('keeps a note number with the heading it follows', async () => {
+  const file = sheets([
+    drawn([72, 172, 302, 442], 700, [
+      ['Device', 'Power (W) NOTE 2', 'Limit'],
+      ['Alpha', '12', '60'],
+      ['Beta', '17', '40'],
+    ]),
+  ])
+  const [value] = valuesOf(only(await readTables(file)))
+  expect(value).toMatchObject({ heading: ['Power (W) NOTE 2'], text: '12', sure: false })
+  expect(value?.notes.length).toBeGreaterThan(0)
 })

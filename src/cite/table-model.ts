@@ -824,9 +824,27 @@ function bothColumns(
   isFree: (column: Column) => boolean,
 ): { readonly columns: Column[]; readonly sure: boolean } | undefined {
   const edge = edges(own)
-  if (!edge || edge.off(cell) < 0.6 * letters || saysNothing(cell.text)) return
+  if (!edge || saysNothing(cell.text)) return
   const at = columns.indexOf(own)
   const middle = middleX(cell)
+  if (edge.off(cell) < 0.6 * letters) {
+    // Many merged cells can set the usual edge. Check the gap between equal headings.
+    const head = own.heading.at(-1)
+    const next = columns[at + 1]
+    const other = next?.heading.at(-1)
+    if (
+      head &&
+      other &&
+      next &&
+      middle > rightOf(head) &&
+      middle < other.x &&
+      Math.abs(head.width - other.width) < 0.2 * letters &&
+      Math.abs(middle - (rightOf(head) + other.x) / 2) < 0.2 * letters &&
+      isFree(next)
+    )
+      return { columns: [own, next], sure: false }
+    return
+  }
   const isLeft = middle > middleOf(edge.span)
   const other = columns[isLeft ? at + 1 : at - 1]
   if (!other || !isFree(other)) return

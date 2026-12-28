@@ -24,8 +24,9 @@ const mostDeep = 3
 /** The whole answer to a question. The heading of a column asks it. */
 const answer = /^(?:yes|no|pass(?:ed)?|fail(?:ed)?|[✓✔✗✘☐☑☒])$/iu
 
-/** Whether a text has a number of its own. "CH1" has none. */
-const holdsNumber = (text: string) => /(?:^|\s)[<>≤≥~±+−-]?\d/u.test(text)
+// Keep the printed note in the citation. Its number does not make this heading a reading.
+const holdsNumber = (text: string) =>
+  /(?:^|\s)[<>≤≥~±+−-]?\d/u.test(text.replace(/\s+note\s+\d+$/iu, ''))
 const withoutNumber = (text: string) => text.replace(/\d+/gu, '')
 const isWhole = (text: string) => /^\d{1,3}$/u.test(text)
 
@@ -170,6 +171,12 @@ export function headsOf(
     /^\p{L}{2}/u.test(text) &&
     all.some((other) => other !== text && withoutNumber(other) === withoutNumber(text))
   const lowest = rowOf(grid, last).map(textOf)
+  // A single row has no second reading to confirm the heading. Look across the row too.
+  const single =
+    column.length === 1 &&
+    !below.length &&
+    rowOf(grid, own).slice(1).filter(isValue).length >= 2 &&
+    columns.every((box) => !isValue(box) && hasLetters(box))
   const isNamed = (box: Box) => {
     const lower = grid.walk(box, 'down', (box.left + box.right) / 2)
     const [name, ...others] = [
@@ -182,7 +189,7 @@ export function headsOf(
       !!name &&
       (!holdsNumber(name) || isCountedName(name, lowest)) &&
       // The rows of an earlier page have shown already that these are headings.
-      texts.length > (body ? 0 : 1) &&
+      texts.length > (body || single ? 0 : 1) &&
       [/\d/u, answer].some(
         (kind) => texts.filter((text) => kind.test(text)).length > 0.8 * texts.length,
       )
