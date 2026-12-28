@@ -102,14 +102,18 @@ const startsWith = (data: Uint8Array, signature: readonly number[], offset = 0):
 }
 
 const svgFormat = (data: Uint8Array): RecognizedInputFormat | undefined => {
-  // TextDecoder consumes a leading UTF-8 BOM. Skip XML whitespace in the
-  // decoded string throughout, including between comments and declarations.
-  const text = new TextDecoder().decode(data).toLowerCase()
+  // Every mark that counts here is ASCII, so the bytes need no decoder. Skip a UTF-8 BOM. Skip
+  // XML whitespace throughout, including between comments and declarations.
+  let start = startsWith(data, [0xef, 0xbb, 0xbf]) ? 3 : 0
+  while ([9, 10, 13, 32].includes(data[start] ?? 0)) start++
+  if (data[start] !== 60) return undefined
+  let text = ''
+  for (const byte of data.subarray(start)) text += String.fromCharCode(byte)
+  text = text.toLowerCase()
   let element = 0
   const skipWhitespace = (): void => {
     while (element < text.length && ' \t\r\n'.includes(text.charAt(element))) element++
   }
-  skipWhitespace()
   while (element < text.length) {
     if (text.startsWith('<?', element)) {
       const end = text.indexOf('?>', element + 2)

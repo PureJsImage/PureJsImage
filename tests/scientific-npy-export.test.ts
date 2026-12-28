@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   exportScientificNpy,
   normalizeScientificDatasetDescriptor,
@@ -118,7 +118,10 @@ describe('native NPY exports', () => {
       },
       3,
     )
-    const { npy, sidecar } = await exportScientificNpy(dataset, { ...plane, x: 1 })
+    vi.stubGlobal('TextEncoder', undefined)
+    const { npy, sidecar } = await exportScientificNpy(dataset, { ...plane, x: 1 }).finally(() =>
+      vi.unstubAllGlobals(),
+    )
     expect([...npy.slice(-8)]).toEqual([1, 5, 2, 6, 3, 7, 4, 8])
     expect(JSON.parse(sidecar)).toMatchObject({
       shape: [2, 2, 2],

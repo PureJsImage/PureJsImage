@@ -54,6 +54,29 @@ it('imports readers without a decoder and names it when reading a header', async
   }
 })
 
+it('names a class of the host that a probe or a reader uses, and keeps other errors', async () => {
+  const { npyReader } = await import('../src/scientific/readers/npy.ts')
+  const primary = {
+    id: 'a',
+    name: 'a.npy',
+    source: new MemorySource(npyFile(2, new Uint8Array(4))),
+  }
+  for (const [text, missing] of [
+    ['TextEncoder is not defined', 'TextEncoder'],
+    ["Can't find variable: AbortController", 'AbortController'],
+    ['myTable is not defined', undefined],
+  ] as const) {
+    const cause = new ReferenceError(text)
+    const lost = async (): Promise<never> => {
+      throw new Error('The read failed', { cause })
+    }
+    for (const part of [{ probe: lost }, { open: lost }])
+      await expect(
+        new ScientificReaderRegistry([{ ...npyReader, ...part }]).open({ primary }),
+      ).rejects.toMatchObject(missing ? { details: { missing } } : { cause })
+  }
+})
+
 const descriptor = normalizeScientificDatasetDescriptor({
   schemaVersion: 1,
   axes: [

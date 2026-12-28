@@ -53,8 +53,17 @@ export async function pngWorkingMemory(
 
   if (ihdr[28]) return { reason: 'Interlaced PNG retains rows between passes.' }
   if (ihdr[24] === 16) return { reason: '16-bit PNG samples need larger rows and color tables.' }
-  if (typeof DecompressionStream !== 'function' || typeof CompressionStream !== 'function')
-    return { reason: 'The PNG bound requires runtime compression streams.' }
+  const missing =
+    typeof DecompressionStream !== 'function'
+      ? 'DecompressionStream'
+      : typeof CompressionStream !== 'function'
+        ? 'CompressionStream'
+        : undefined
+  if (missing)
+    return {
+      missing,
+      reason: `Provide ${missing}. The PNG bound requires runtime compression streams.`,
+    }
   const headers = probe + 3 * packet + sourceReadSize
   if (args.length === 2) {
     args[1](headers)

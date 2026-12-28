@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import { decoderFor } from '../host-globals.ts'
+import { checkHost, decoderFor } from '../host-globals.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -383,6 +383,9 @@ export async function withInput<T>(
       throwIfAborted(options.signal)
       session.meter.snapshot()
       return value
+    } catch (error) {
+      checkHost(error)
+      throw error
     } finally {
       if (session.opened.kind === 'native') await session.opened.document.close?.()
     }

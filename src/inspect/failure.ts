@@ -1,4 +1,5 @@
 import { ImageError } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { requiresOptIn } from '../input-format.ts'
 import type { Discovery } from './discover.ts'
 
@@ -41,6 +42,7 @@ function reasonOf({ message }: ImageError) {
 }
 
 export function failure(error: unknown, state: Discovery) {
+  checkHost(error)
   const { recognized, selected } = state
   if (requiresOptIn(recognized?.registeredFormat))
     return {
@@ -55,7 +57,6 @@ export function failure(error: unknown, state: Discovery) {
       code: 'READ_FAILED',
       message: 'Could not read the input. Check access and retry.',
     } as const
-  if (error.details?.missing) throw error
   if (error.code === 'LIMIT_EXCEEDED')
     return {
       status: 'limit-exceeded',
