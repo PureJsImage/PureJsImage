@@ -13,9 +13,6 @@ class BrowserDeflateEncoder implements DeflateEncoder {
   #finished = false
 
   constructor(onData: (chunk: Uint8Array) => Promise<void>) {
-    if (typeof CompressionStream !== 'function') {
-      throw unsupportedOperation('Provide CompressionStream to write Deflate data.')
-    }
     const stream = new CompressionStream('deflate')
     this.#writer = stream.writable.getWriter()
     const reader = stream.readable.getReader()
@@ -102,7 +99,13 @@ export const browserRuntime: ImageRuntime = Object.freeze({
     onData: (chunk: Uint8Array) => Promise<void>,
   ): DeflateEncoder {
     validateBrowserDeflateOptions(options)
-    return new BrowserDeflateEncoder(onData)
+    if (typeof CompressionStream === 'function') return new BrowserDeflateEncoder(onData)
+    const ready = import('./compression/deflate.ts').then((m) => m.createDeflateEncoder(onData))
+    return {
+      write: async (data) => (await ready).write(data),
+      finish: async () => (await ready).finish(),
+      abort: async (reason) => (await ready).abort(reason),
+    }
   },
   async deflate(data: Uint8Array, options: DeflateOptions): Promise<Uint8Array> {
     validateBrowserDeflateOptions(options)

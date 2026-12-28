@@ -1,5 +1,5 @@
 import { throwIfAborted, waitForPromise } from './abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { ImageError, invalidInput, limitExceeded } from './errors.ts'
 import { cancelReader } from './stream-cancel.ts'
 
 /** Pass every chunk to `write`, like `pipeTo()`, but stop safely after an error or an abort. */
@@ -33,30 +33,49 @@ export const inflateBytes = async (
   signal?: AbortSignal,
   expected = 0,
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation(`Provide DecompressionStream to read ${label}.`)
-  if (typeof Blob !== 'function') throw unsupportedOperation(`Provide Blob to read ${label}.`)
+  throwIfAborted(signal)
+  if (expected > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
   const known = new Uint8Array(expected)
   const extra: Uint8Array[] = []
   let filled = 0
   let length = 0
-  try {
-    await drainStream(
-      new Blob([Uint8Array.from(encoded)]).stream().pipeThrough(new DecompressionStream(format)),
-      (chunk) => {
-        length += chunk.length
-        if (length > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
-        if (length > expected) extra.push(chunk)
-        else {
-          known.set(chunk, filled)
-          filled = length
-        }
-      },
-      signal,
-    )
-  } catch (error) {
-    throwIfAborted(signal)
-    throw error instanceof ImageError ? error : invalidInput(`${label} stream is invalid`)
+  const write = (chunk: Uint8Array) => {
+    length += chunk.length
+    if (length > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
+    if (length > expected) extra.push(chunk)
+    else {
+      known.set(chunk, filled)
+      filled = length
+    }
+  }
+  if (typeof DecompressionStream !== 'function') {
+    const { inflateChunks } = await import('./compression/inflate.ts')
+    async function* input() {
+      yield encoded
+    }
+    for await (const chunk of inflateChunks(input(), format, maximum, label, signal)) write(chunk)
+  } else {
+    try {
+      const stream = new DecompressionStream(format)
+      if (typeof Blob === 'function') {
+        await drainStream(
+          new Blob([Uint8Array.from(encoded)]).stream().pipeThrough(stream),
+          write,
+          signal,
+        )
+      } else {
+        const writer = stream.writable.getWriter()
+        await Promise.all([
+          drainStream(stream.readable, write, signal),
+          writer.write(Uint8Array.from(encoded)),
+          writer.close(),
+        ])
+      }
+    } catch (error) {
+      throwIfAborted(signal)
+      if (error instanceof RangeError) throw error
+      throw error instanceof ImageError ? error : invalidInput(`${label} stream is invalid`)
+    }
   }
   if (length === expected) return known
   const output = new Uint8Array(length)

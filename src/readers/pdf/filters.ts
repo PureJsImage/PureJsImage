@@ -196,13 +196,17 @@ export const isDamage = (error: unknown): error is ImageError =>
 // Some writers include the line ending in Length. A checksum can also end
 // in whitespace. Retry only on failure and never emit the same prefix twice.
 export async function* inflate(b: Uint8Array, max: number) {
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation('Use a runtime with DecompressionStream for Flate PDF streams.')
+  const chunks =
+    typeof DecompressionStream === 'function'
+      ? undefined
+      : (await import('../../compression/inflate.ts')).inflateChunks
   let sent = 0
   for (let end = b.length; ; end--) {
     let skip = sent
     try {
-      for await (const chunk of inflateWebPng(pieces(b, end), max)) {
+      const input = pieces(b, end)
+      const stream = !chunks ? inflateWebPng(input, max) : chunks(input, 'deflate', max, 'PDF')
+      for await (const chunk of stream) {
         if (skip >= chunk.length) {
           skip -= chunk.length
           continue
@@ -214,7 +218,10 @@ export async function* inflate(b: Uint8Array, max: number) {
       if (skip) bad()
       return
     } catch (error) {
-      if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') bound(false)
+      if (!isDamage(error)) {
+        if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') bound(false)
+        throw error
+      }
       if (b.length - end === 2 || !space(b[end - 1] ?? 1)) throw damagedData()
     }
   }
