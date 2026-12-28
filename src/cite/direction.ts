@@ -25,6 +25,8 @@ function turnOf(line: readonly Word[]): Turn | undefined {
   if (!first || !last) return
   const text = line.map((word) => word.text).join('')
   if (ideographs.test(text)) return 0
+  // A sign on a line of its own follows the page. Its width says little about the turn.
+  if (line.length === 1 && /^[-−–—+±<>≤≥~]$/u.test(text)) return
   if (line.length === 1) return !isTall(first) && first.width > 1.2 * first.height ? 0 : undefined
   const across = last.x + last.width / 2 - first.x - first.width / 2
   const down = last.y + last.height / 2 - first.y - first.height / 2

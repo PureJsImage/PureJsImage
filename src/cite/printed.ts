@@ -3,7 +3,7 @@ import { type Again, compareValues } from './compare-value.ts'
 import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { isQualified, type NumberContext } from './number-context.ts'
-import { marks, possibleMinus } from './number-marks.ts'
+import { marks, possibleMinus, separateSign } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import type { CitedValue, CitedWords } from './types.ts'
@@ -153,7 +153,10 @@ export function printed(
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   // A separate sign can also mean an empty cell. Do not compare the bare digits.
   if (apart) return { why: `${noNumber(text, `has ${quoted(apart.sign)} beside it`)} ${signNote}` }
-  if (mark === possibleMinus) return { why: `${noNumber(text, mark)} ${signNote}` }
+  // A check on the first word sees the dash in a range such as "20 - 23".
+  if (mark === separateSign && /\d *[-+±∓] *\d/u.test(amountText)) mark = undefined
+  if (mark === possibleMinus || mark === separateSign)
+    return { why: `${noNumber(text, mark)} ${signNote}` }
   if (qualified.test(amountText)) return { why: noNumber(text, 'is not one plain number') }
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
     if (longer && isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
