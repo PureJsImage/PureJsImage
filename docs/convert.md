@@ -91,6 +91,77 @@ console.log(small.size <= 8_000, small.recipe.quality) // true 63
 Quality drops to 50 before shrinking. `cover`, `contain` and `fill` keep the size, and quality can
 drop to 1. If nothing fits, the error gives the smallest size.
 
+## Limit memory for one JPEG resize
+
+In the development build, pass `maxManagedBytes` in the third argument. Use a positive
+whole number of bytes. The limit applies to one call. In Node.js, this example checks
+the space for a file sink and then writes the photo from the top of this page.
+
+```js
+import { FileSink } from 'purejsimage'
+import { convert, explainConvert } from 'purejsimage/convert'
+
+const recipe = { format: 'jpeg', width: 480, quality: 80 }
+const maxManagedBytes = 8 * 1024 * 1024
+const plan = await explainConvert('galaxy.jpg', recipe, { maxManagedBytes, destination: 'sink' })
+console.log(plan.managedMemory)
+if (plan.managedMemory?.status === 'fits') {
+  const sink = new FileSink('small.jpg')
+  const result = await convert('galaxy.jpg', recipe, { maxManagedBytes, sink })
+  console.log(result.width, result.height, result.size)
+}
+```
+
+Leave out `destination` to plan a collected result. Leave out `sink` to receive `result.bytes`.
+Collection reserves space for the encoded chunks and a contiguous copy. A sink receives
+the same file in chunks. Each write waits for the previous one.
+
+| `managedMemory.status` | What happens when you pass the same limit to `convert` |
+| --- | --- |
+| `fits` | The upper bound in `requiredBytes` fits. A damaged file or a failed write can still stop the job. |
+| `over` | The bound exceeds the limit. The error code is `LIMIT_EXCEEDED`. Check the sink plan before raising the limit. |
+| `unknown` | Read `reason`. The error code is `UNSUPPORTED_OPERATION`. There is no `requiredBytes`. |
+
+The plan reads headers without decoding pixels. The limit you pass to `explainConvert` is
+for the proposed conversion. `convert` checks the actual input again. A tiny limit can
+stop it before it reads the header. In that case the error gives the space needed for
+inspection. A refusal aborts the sink once without writing. A later failure can leave a
+partial file. Discard it.
+
+The bound covers the built-in baseline and progressive JPEG decoder, one resize and
+JPEG output. It includes file probes, read buffers, metadata, progressive coefficients,
+EXIF turns, resize filters, rows, encoder storage and collection. It leaves out caller
+input and source storage, bytes retained by the sink, JavaScript objects and code,
+runtime internals and other calls. Leave room for these when setting a process limit.
+
+Use a file, bytes or a source you provide. A URL adds an HTTP cache. Embedded ICC profiles,
+a region, other codecs and recipes without a resize have no bound here. `accept`, `maxBytes`
+and `maxBase64Bytes` can require several encodes. A memory limit never changes quality or
+size to make the recipe fit.
+
+### Which limit applies?
+
+The defaults below apply to conversion unless another API is named. A MiB is 1,048,576 bytes.
+The ordinary photo path reads its own headers. The read counters apply to inspection sessions.
+
+| Option | Default | Who checks it and when |
+| --- | --- | --- |
+| `limits.maxInputBytes` | 256 MiB | The image codec checks the compressed file size when opening a photo. |
+| `limits.maxPixels` | 268,435,456 pixels | The reader checks the canvas before resizing. |
+| `limits.maxDecodedBytes` | 1 GiB | The reader checks decoded storage, including at least four bytes per canvas pixel for a photo. The JPEG decoder also checks coefficient storage. |
+| `limits.maxWorkingBytes` | 512 MiB, at most 1 GiB | Inspection checks preview canvases and scientific display buffers. Streaming JPEG bypasses the canvas check for this limit. |
+| `limits.maxMetadataBytes`, `limits.maxMetadataReads` | 64 MiB, 16,384 reads | Inspection counts bytes and requests across sources while reading metadata. |
+| `limits.maxExecutionBytes`, `limits.maxExecutionReads` | 512 MiB, 65,536 reads | The measurement reader counts bytes and requests during numerical work. |
+| `limits.maxIdentityBytes` | 512 MiB | The identity check counts bytes across resources in one complete hash pass. |
+| `limits.maxPageSteps` | 600,000,000 steps | The PDF renderer counts work while drawing one page. |
+| `maxManagedBytes` | Off | `convert` checks the managed buffers of one job before writing. |
+| Recipe `maxPixels` | Off | The resize step limits output pixels. |
+| Recipe `maxBytes` | Off | The encoder checks the finished file in bytes and can try other qualities or sizes. |
+| Recipe `maxBase64Bytes` | Off | The encoder allows three file bytes per four whole Base64 characters. The tighter file limit wins. |
+| [JPEG pass `maxWorkingBytes`](image-pipeline.md#limit-jpeg-working-memory) | Required by `encodeWithBudget`, optional for variants | The pipeline checks managed buffers for the JPEG pass after opening the source. |
+| Variant `maxBatchBytes` | 64 MiB | Variants group outputs by area at four or more bytes per pixel. A larger output runs alone. |
+| Simultaneous calls | No shared limit | The application chooses how many conversions to start together. Allow space for each. |
+
 ## Send a picture to a service or a model
 
 ```js
@@ -183,6 +254,8 @@ The CLI exits 2 for a choice or 1 for failure. Import `ChoiceError` and types fr
 | Option | Use |
 | --- | --- |
 | `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The code is `LIMIT_EXCEEDED`. |
+| `maxManagedBytes` | [Limit buffers for one JPEG resize](#limit-memory-for-one-jpeg-resize). |
+| `destination` | In `explainConvert`, plan to collect bytes (`collect`) or write chunks (`sink`). |
 | `signal` | An `AbortSignal` to stop the work. |
 | `sink` | Write there and return no `bytes`, such as `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
 | `codecs` | Extra codecs, such as HEIC. |
