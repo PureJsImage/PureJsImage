@@ -1,0 +1,33 @@
+docs-astro/src/pages/tools/image-memory-calculator.astro
+  s_6619566bbf0d23::t_8a7196c01872e6 142
+  s_6619566bbf0d23::t_f533f302556a90 127
+tests/image-memory-calculator.test.ts
+  s_6619566bbf0d23::t_9f0f30360dc446 28-29,38-39,44-48,52-53
+  s_6619566bbf0d23::t_70733e399e1b6e 1,9,11-27,30-37,40-43,49-51,54-56
+docs-astro/src/scripts/image-memory-calculator.ts
+  s_6619566bbf0d23::t_156abe0831fe25 373-374
+  s_6619566bbf0d23::t_8a7196c01872e6 172,361,367-370,372
+docs-astro/src/utils/image-memory-calculator.ts
+  s_6619566bbf0d23::t_156abe0831fe25 124-125
+  s_6619566bbf0d23::t_8a7196c01872e6 110-123,126-129
+browser-tests/site/image-memory.spec.ts
+  s_6619566bbf0d23::t_70733e399e1b6e 157,161
+docs-astro/src/scripts/image-memory-worker.ts
+  s_6619566bbf0d23::t_8a7196c01872e6 2,127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42f7acd1da82fd3be788f1e71f1e45d97869be6f",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
