@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { blocks } from '../src/blocks/check.ts'
 import { Engine, type Request, refusalOf } from '../src/engine/engine.ts'
 import { Course, Memory } from '../src/engine/memory.ts'
@@ -387,3 +387,23 @@ it('refuses more tiles than it can plan, and counts a shared input once', () => 
   expect(plan(image)).toBeUndefined()
   expect(performance.now() - start).toBeLessThan(2000)
 })
+
+it.each(['AbortController', 'AbortSignal'])(
+  'requires %s only for a cancellable request',
+  async (missing) => {
+    const { signal } = new AbortController()
+    vi.stubGlobal(missing, undefined)
+    try {
+      const engine = new Engine(megabyte)
+      expect(() => engine.run([{ values: [], signal }])).toThrow(
+        expect.objectContaining({
+          code: 'UNSUPPORTED_OPERATION',
+          details: { missing },
+        }),
+      )
+      expect(await Promise.all(engine.run([{ values: [] }]))).toEqual([[]])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  },
+)

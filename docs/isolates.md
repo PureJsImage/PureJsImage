@@ -103,20 +103,24 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-This table describes the checkout. Version 0.32.0 also needs TextDecoder for page and cite. Start with the browser bundle. Give it a Uint8Array
-made in its own context. The table lists the extra globals needed for the exact inputs below.
-A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
+Use a browser bundle from the checkout. Give it a Uint8Array made in its own context.
+These results apply to the four sample inputs. Other fonts, metadata or embedded pictures can
+need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane.
 
 | Job | Globals beyond ECMAScript |
 | --- | --- |
 | thumbnail | None |
-| page | CompressionStream, AbortController, AbortSignal, structuredClone |
-| cite | CompressionStream |
-| plane | Blob, DecompressionStream |
-| command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream |
+| page | None |
+| cite | None |
+| plane | None |
+| command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder |
 
-In the example folder, run `npm run module -- cite image.js` with the installed package.
-With a built checkout, use `npm run module -- cite image.js --checkout`.
+The browser uses its compression streams when available. Without them the checkout loads
+JavaScript compression on demand. Allow up to 512 KiB per Deflate encoder and 68 KiB per
+decoder for buffers, including one output chunk. Count the input and any output you keep
+separately. A PNG can have different compressed bytes with the same pixels.
+
+In the example folder of a built checkout, run `npm run module -- cite image.js --checkout`.
 Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
 
 ```js
@@ -124,7 +128,7 @@ import { createContext, runInContext, SourceTextModule } from 'node:vm'
 import { readFileSync } from 'node:fs'
 import { report } from './sample.ts'
 
-const context = createContext({ CompressionStream })
+const context = createContext()
 const image = new SourceTextModule(readFileSync('image.js', 'utf8'), { context })
 await image.link(() => { throw Error('Bundle every import') })
 await image.evaluate()
@@ -156,8 +160,8 @@ writeFileSync('thumb.jpg', pictures[0])
 
 If a job reports `UNSUPPORTED_OPERATION`, supply the named API or keep the job in the host.
 For commands check the exit code and read `stderr` too. None of the jobs needs a timer,
-`Response` or `crypto`. The JPEG finishes on microtasks alone. For the other jobs let the host
-run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
+`Response` or `crypto`. All four samples finish on microtasks alone in the bare context. When the host provides
+compression streams, let it run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
 
 `engine/turn.ts` uses Date when there is no performance clock. It uses MessageChannel to yield.
 Without it, the code uses a timer if available, or a resolved promise. The last choice lets other microtasks run.
@@ -187,8 +191,8 @@ gives a CPU bound here. Keep byte, pixel and step limits and use a runtime that 
 In the [bare context test](../benchmark/isolates/bare.mts), all four jobs and the command module
 matched Node.js with the globals above. Each ran in a fresh worker with
 `maxOldGenerationSizeMb: 128`. This limits the old generation of the V8 heap. Array buffers can
-live outside it. It gives no bound on total memory. Only the thumbnail finished before the first
-`setImmediate` callback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+live outside it. It gives no bound on total memory. All four samples finished before the first
+`setImmediate` callback with the JavaScript fallback. See the [test commands](../benchmark/isolates/README.md#bare-context).
 
 ## Module sizes
 

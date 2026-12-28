@@ -2,7 +2,7 @@ import { measurementBuild } from '../analysis/measurements/build-id.generated.ts
 import { answered, refused } from '../cli/answer.ts'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
 import type { CommandHost } from '../cli/host.ts'
-import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { cliReport, inputArgument, sourceOptions } from '../inspect/flags.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { Inspection } from '../inspect/types.ts'
@@ -106,10 +106,12 @@ export async function runCommand(
   files: CommandFiles,
   options: CommandOptions = {},
 ): Promise<CommandAnswer> {
-  if (typeof AbortController !== 'function' || typeof AbortSignal !== 'function')
-    throw unsupportedOperation('Provide AbortController and AbortSignal to run commands.')
-  if (typeof TextDecoder !== 'function' || typeof TextEncoder !== 'function')
-    throw unsupportedOperation('Provide TextDecoder and TextEncoder to run commands.')
+  for (const missing of ['AbortController', 'AbortSignal', 'TextDecoder', 'TextEncoder']) {
+    if (typeof Reflect.get(globalThis, missing) !== 'function')
+      throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing} to run commands.`, {
+        details: { missing },
+      })
+  }
   const signal = options.signal ?? new AbortController().signal
   // A wrong limit is a mistake of the host, not of the command.
   const { maxOutputBytes, ...reading } = options.limits ?? {}

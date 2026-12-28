@@ -5,10 +5,10 @@ import { constants, createContext, runInContext, SourceTextModule } from 'node:v
 export const globals = {
   empty: {},
   thumbnail: {},
-  page: { CompressionStream, AbortController, AbortSignal, structuredClone },
-  cite: { CompressionStream },
-  plane: { Blob, DecompressionStream },
-  command: { TextDecoder, TextEncoder, AbortController, AbortSignal, CompressionStream },
+  page: {},
+  cite: {},
+  plane: {},
+  command: { TextDecoder, TextEncoder, AbortController, AbortSignal },
 }
 
 // A compatibility check for trusted code. A Node context gives no security boundary.
