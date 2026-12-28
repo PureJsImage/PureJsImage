@@ -1,0 +1,39 @@
+src/cli/node-host.ts
+  s_ca688f5e93e44c::t_c3cd85c81f5bde 11,69-70,79-84
+src/cli/answer.ts
+  s_ca688f5e93e44c::t_b989aca3c472fc 2,33-54,64,66,79-80
+src/cli/help.ts
+  s_ca688f5e93e44c::t_b989aca3c472fc 356-357
+  s_ca688f5e93e44c::t_c3cd85c81f5bde 109,355,358
+src/cli/host.ts
+  s_ca688f5e93e44c::t_c3cd85c81f5bde 2,44-50,55
+tests/command.test.ts
+  s_ca688f5e93e44c::t_b1f8c5ccba2a7d 395,397-412
+  s_ca688f5e93e44c::t_7e488d41389b48 388-394,396
+src/cli/endings.ts
+  s_ca688f5e93e44c::t_b989aca3c472fc 2
+  s_ca688f5e93e44c::t_c3cd85c81f5bde 1,30-37
+tests/convert.test.ts
+  s_ca688f5e93e44c::t_b1f8c5ccba2a7d 2,4,8-10,14,24,841-972
+  s_ca688f5e93e44c::t_6523b91ecc0141 973
+src/convert/command.ts
+  s_ca688f5e93e44c::t_b989aca3c472fc 134-135,155-162
+  s_ca688f5e93e44c::t_c3cd85c81f5bde 2,22-23,112-117,126,133,136,145-147,149-154,166-173,187-193,201
+  s_ca688f5e93e44c::t_e05ceeba90d1bd 163-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09a88dc4601d3299fb630c47c8c3db8fdaf9fe8d",
+  "prompts": {},
+  "sessions": {
+    "s_ca688f5e93e44c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-47b1-7100-becb-64888103bf73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
