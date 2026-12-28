@@ -658,14 +658,15 @@ export function reasonOf(error: unknown) {
 
 const failed = (note: string): Draft => ({ state: 'failed', notes: [note], citations: [] })
 
-/** Only the headings of limits in the row affect the reading. Other limits are compared later. */
+/**
+ * The whole question, so that a new option cannot share an answer by mistake. Of the limits, only
+ * the headings in the row affect the reading. Other limits are compared later.
+ */
 function rowKey({ asks, unit, min, max }: CheckedValue) {
   const [ask] = asks
   if (asks.length !== 1 || ask?.each !== 'row') return
   return JSON.stringify([
-    ask.options.page,
-    ask.options.near,
-    ask.question.named?.heading,
+    ask.options,
     unit,
     isInRow(min) ? min.heading : undefined,
     isInRow(max) ? max.heading : undefined,
