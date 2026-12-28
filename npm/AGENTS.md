@@ -43,10 +43,11 @@ After `npx purejsimage` use `view FILE`, `text FOLDER`, `tables PDF`, `cite PDF 
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
-Limit buffers with `convert(file, recipe, { maxManagedBytes })` from `purejsimage/convert`.
-If refused before writing, retry once with `sink` if `details.alternatives`
-offers it with `sameOutput: true`. Otherwise stop, report `details.required` or the reason and ask.
-Never reduce quality or size without consent. See `npx purejsimage convert --help`.
+[Limit buffers](docs/image-memory.md) with `convert(file, recipe, { maxManagedBytes })`
+from `purejsimage/convert`.
+On refusal before writing, retry once if `details.alternatives`
+offers `sink` with `sameOutput: true`. Otherwise stop, report `details.required` or the reason and ask.
+Ask before reducing size or quality. See `npx purejsimage convert --help`.
 
 - Request results together to read once. `runMany` takes a folder.
 - Browsers take File, Blob, Uint8Array or URL.

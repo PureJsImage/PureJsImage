@@ -17,7 +17,7 @@ Start with the user's input, required output and constraints. Keep the original 
 | --- | --- |
 | Identify a file, read dimensions or check orientation | `inspect(input)` from `purejsimage`. Use display dimensions for upright photos. |
 | Resize, convert, fit an upload limit or handle a browser File | `convert` from `purejsimage`. See [photos and uploads](references/photos.md). |
-| Limit memory per conversion | Use `purejsimage/convert` with `{ maxManagedBytes }` as the third argument. This needs a version after 0.32.0. On refusal before writing, retry once with the offered `sameOutput: true` sink. Otherwise stop, report `details.required` or the reason and ask. Never reduce size or quality without consent. |
+| Limit memory per conversion | Use `purejsimage/convert` with `{ maxManagedBytes }` as the third argument. Check the installed `docs/image-memory.md` for support. On refusal before writing, retry once with the offered `sameOutput: true` sink. Otherwise stop, report `details.required` or the reason and ask. Never reduce size or quality without consent. |
 | Preview a stack, extract original values or measure an area | [Scientific samples](references/samples.md). Confirm axes, units and calibration. |
 | Find copies of a picture, or group pictures that belong together | `findCopies(folder, { of: picture })`, or `findCopies(folder)` for groups. Before you say that a picture is nowhere, check `truncated`, `failed` and `unchecked`. Read `docs/find-copies.md`. Needs 0.30.0. |
 | Find one picture in another, or list what changed | `locate`, or `openImage(after).compare({ with: before, align: 'auto' })`. Read `docs/locate.md`. Needs 0.30.0. |

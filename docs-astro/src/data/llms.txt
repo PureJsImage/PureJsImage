@@ -6,7 +6,7 @@ Run `npm ls purejsimage`. From 0.29.0 read `node_modules/purejsimage/AGENTS.md` 
 
 [Agent guide](https://purejsimage.com/docs/agents.md) · [Full guide](https://purejsimage.com/llms-full.txt) · [Setup](https://purejsimage.com/docs/agents/#skill) · [Skills](https://github.com/PureJsImage/skills)
 
-[Will this image job fit?](https://purejsimage.com/guides/image-memory.md) After 0.32.0 use `maxManagedBytes` with `purejsimage/convert`. On refusal before writing, retry once with the offered `sameOutput: true` sink. Otherwise stop, report `details.required` or the reason and ask. Never reduce size or quality without consent.
+[Will this image job fit?](https://purejsimage.com/guides/image-memory.md) Using `maxManagedBytes` with `purejsimage/convert` needs a version after 0.32.0. On refusal before writing, retry once with the offered `sameOutput: true` sink. Otherwise stop, report `details.required` or the reason and ask. Never reduce size or quality without consent.
 
 [Give an agent one file in a V8 isolate](https://purejsimage.com/guides/isolates/).
 
