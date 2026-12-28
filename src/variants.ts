@@ -738,7 +738,6 @@ const run = async <Input, Output extends Uint8Array>(
       await writeBatch(context, decoder, pass, results, metadata, options)
       context.decoded.damage = decoder.damage
     }
-    throwIfAborted(signal)
     return { plan, results }
   })
 }
