@@ -1,0 +1,19 @@
+docs/image-memory.md
+  s_2e136a7ec9be99::t_91d29f9c7f0658 105-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3dc11b73c90ab36f729b78cef7a0967e44b7fe27",
+  "prompts": {},
+  "sessions": {
+    "s_2e136a7ec9be99": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb8e-7b95-7781-bd3a-5083b04e2e1e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
