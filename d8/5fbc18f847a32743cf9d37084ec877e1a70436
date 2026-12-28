@@ -1,0 +1,19 @@
+docs/architecture/runtime-memory-0.33.md
+  s_9c3dbf6fb3c2bb::t_cacbe729859ac1 187,434,929-930
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d85fbc18f847a32743cf9d37084ec877e1a70436",
+  "prompts": {},
+  "sessions": {
+    "s_9c3dbf6fb3c2bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-453e-7c50-820a-60436a83cbeb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
