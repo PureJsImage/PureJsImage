@@ -190,6 +190,11 @@ export function report(file: string, csvFile?: string, site?: string) {
         forcedGC: true,
       }),
       rssMiB: metric((r) => r.memory?.processPeakRssBytes, mib),
+      ...(rows.some((r) => r.measurements?.splitMs) && {
+        'in+run+out ms': ['splitInMs', 'splitRunMs', 'splitOutMs']
+          .map((key) => median(rows.flatMap((r) => r.measurements?.[key] ?? []))?.toFixed(1))
+          .join(' + '),
+      }),
       hostMiB: metric((r) => r.memory?.hostSampleBytes, mib),
       guestMiB: metric((r) => r.memory?.guestSampleBytes, mib),
       cgroupMiB: metric((r) => r.memory?.cgroupPeakBytes, mib),

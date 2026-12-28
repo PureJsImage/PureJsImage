@@ -11,20 +11,24 @@ export const globals = {
   command: { TextDecoder, TextEncoder, AbortController, AbortSignal },
 }
 
+// instanceof must see the reader's own Uint8Array.
+function copy(context: object, input: Uint8Array) {
+  const bytes: unknown = runInContext(`new Uint8Array(${input.length})`, context)
+  assert(isUint8Array(bytes))
+  bytes.set(input)
+  return bytes
+}
+
 // A compatibility check for trusted code. A Node context gives no security boundary.
 export async function load(code: string, input: Uint8Array, supplied?: object) {
   const context = supplied && createContext(constants.DONT_CONTEXTIFY)
-  let file = input
   if (context) {
     for (const key of ['console', 'WebAssembly', 'Intl'])
       assert(Reflect.deleteProperty(context, key))
     Object.assign(context, supplied)
-    // instanceof must see the reader's own Uint8Array.
-    const bytes: unknown = runInContext(`new Uint8Array(${input.length})`, context)
-    assert(isUint8Array(bytes))
-    bytes.set(input)
-    file = bytes
   }
+  const copyIn = () => (context ? copy(context, input) : input)
+  const file = copyIn()
   const module = new SourceTextModule(code, { context })
   await module.link(() => {
     throw Error('Bundle all imports before loading the module')
@@ -32,5 +36,5 @@ export async function load(code: string, input: Uint8Array, supplied?: object) {
   await module.evaluate()
   const exports: unknown = module.namespace
   assert(exports && typeof exports === 'object')
-  return { exports, file }
+  return { exports, file, copyIn }
 }

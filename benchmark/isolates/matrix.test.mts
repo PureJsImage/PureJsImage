@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { outcome, trialEnvironment } from './cell.mts'
+import { invoke, outcome, trialEnvironment } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
 import { scanSource } from './pictures.mts'
 import { completion, csv, paired } from './report.mts'
@@ -114,6 +116,46 @@ test('checks every inspector call without attributing its duration to the job', 
     outcome(memory, 'cite', { ...response, stdout: JSON.stringify({ ...answer, checks: [] }) })
       .status,
   ).toBe('wrong')
+})
+
+test('times the input, the job and the answer apart in one more call', () => {
+  const assets = mkdtempSync(join(tmpdir(), 'split-'))
+  try {
+    writeFileSync(join(assets, 'empty.bin'), Uint8Array.of(0))
+    writeFileSync(
+      join(assets, 'empty.mjs'),
+      `export function run() {
+        const end = Date.now() + 20
+        while (Date.now() < end);
+        return { answer: 'ok', pictures: [] }
+      }`,
+    )
+    const cell = invoke({ ...row, job: 'empty', mode: 'bare' }, 'empty', assets)
+    expect(cell).toMatchObject({ status: 'ok', timing: { warmMs: [expect.any(Number)] } })
+    const { splitInMs = NaN, splitRunMs = NaN, splitOutMs = NaN, splitMs } = cell.measurements ?? {}
+    expect(splitInMs).toBeGreaterThan(0)
+    expect(splitRunMs).toBeGreaterThan(18)
+    expect(splitOutMs).toBeGreaterThan(0)
+    expect(splitInMs + splitRunMs + splitOutMs).toBeLessThanOrEqual((splitMs ?? NaN) + 1e-6)
+  } finally {
+    rmSync(assets, { recursive: true })
+  }
+})
+test('rejects steps above their total and keeps the split call out of the adapter time', () => {
+  const measurements = { splitInMs: 1, splitRunMs: 3, splitOutMs: 1, splitMs: 5 }
+  const run = (change: object) =>
+    outcome(
+      row,
+      'cite',
+      { ...response, stdout: JSON.stringify({ ...adapter, measurements, afterMs: 30, ...change }) },
+      100,
+    )
+  expect(run({})).toMatchObject({ status: 'ok', measurements: { ...measurements, adapterMs: 70 } })
+  expect(run({ measurements: { ...measurements, splitRunMs: 4 } }).status).toBe('failed')
+  expect(run({ measurements: { splitInMs: 1, splitMs: 5 } }).status).toBe('failed')
+  const none = run({ measurements: {}, unavailable: { splitMs: 'No memory at /tmp/x' } })
+  expect(none).toMatchObject({ status: 'ok', unavailable: { splitMs: 'No memory at [path]' } })
+  expect(none.measurements?.splitMs).toBeUndefined()
 })
 
 test('rejects missing APIs now covered by the portable fallback', () => {

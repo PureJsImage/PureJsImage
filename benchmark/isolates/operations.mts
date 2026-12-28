@@ -224,6 +224,29 @@ export async function webp(file: Uint8Array) {
   const image = await createImageLibrary([webpCodec, jpegCodec]).open(source())
   return result('jpeg', await image.resize({ width: 256 }).jpeg().toUint8Array())
 }
+// The accelerator reads its .wasm file beside the installed module, so this job needs
+// node-public. The library falls back to TypeScript without a word. Check that WASM started.
+let started = 0
+export async function webpWasm(file: Uint8Array) {
+  const { source, result } = counted(file)
+  const { instantiate } = WebAssembly
+  Reflect.set(WebAssembly, 'instantiate', (...values: unknown[]) => {
+    started++
+    return Reflect.apply(instantiate, WebAssembly, values)
+  })
+  try {
+    const { wasmWebpAccelerator } = await import('purejsimage/accelerators/wasm/webp')
+    const codecs = [webpCodec, jpegCodec]
+    const image = await createImageLibrary({ codecs, accelerators: [wasmWebpAccelerator] }).open(
+      source(),
+    )
+    const bytes = await image.resize({ width: 256 }).jpeg().toUint8Array()
+    if (!started) throw Error('The WASM codec did not start')
+    return result('jpeg', bytes)
+  } finally {
+    WebAssembly.instantiate = instantiate
+  }
+}
 export async function frame(file: Uint8Array) {
   const animation = openGifAnimation(file)
   for await (const current of animation.frames())

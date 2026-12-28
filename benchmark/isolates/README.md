@@ -56,12 +56,13 @@ for other Node versions.
 ## Optional jobs
 
 Name these jobs explicitly. Both `--full` and `--jobs all` keep the five original jobs.
-Except for the Node PNG sink, these jobs run on Node, Deno, Bun and the three local workerd modes. The separate
+Except for the Node PNG sink and `webp-wasm`, these jobs run on Node, Deno, Bun and the three local workerd modes. The separate
 host adapters accept only the original jobs. Their other rows say skipped.
 
 ```sh
 npm run bench:isolates -- --jobs progressive,exif-rotated,png-alpha,png-interlaced
 npm run bench:isolates -- --jobs thumbnail,thumbnail-sink,tiled-roi,high-depth
+npm run bench:isolates -- --jobs webp,webp-wasm --modes node-public --trials 5 --calls 3
 node benchmark/isolates/references.mts
 ```
 
@@ -83,6 +84,7 @@ API takes the whole file. The 4K pair has a four-byte length prefix outside the 
 | stack-plane | Sum red samples of the second plane in the reference stack. |
 | tiled-roi, high-depth | Read 64 or 512 px squares of a generated 4,096 px tiled Gray16 TIFF. Check count, sum and maximum from the sample formula. The small crop must read less than the file. |
 | webp, frame | Resize the portrait to a 256 px JPEG. Check the fifth frame of the box GIF against ImageMagick with `-coalesce`. |
+| webp-wasm | The `webp` job with `purejsimage/accelerators/wasm/webp`. It must give the same JPEG. It runs only in `node-public`, because the accelerator reads its `.wasm` file beside the installed module. The first call includes that. A run without WASM fails. |
 | compare-4k | Resize both settings screenshots to 3,840 by 2,160 and check the edited verdict. |
 | model-prep | Prepare a 768 by 512 JPEG under 100,000 bytes. |
 
@@ -91,6 +93,9 @@ The runner checks pinned bytes on every call. See [the original input credits](.
 for the geyser, portrait and GIF. The report and screenshots come from the website demos.
 [The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
 check these versions and the picture before changing the pin.
+
+The `frame` job has no accelerated version. The GIF decoder has no accelerator, and
+`openWebpAnimation` does not accept one.
 
 For document jobs `pageOperations` counts completed public text, draw or citation calls.
 It does not count the PDF interpreter steps. For `tiled-roi` the preview checks every
@@ -174,6 +179,8 @@ then the JPEG bytes or the text `WIDTHxHEIGHT:` followed by the decoded PNG pixe
 [The answer checks](check.mts) pin the full answer, including the version in a citation.
 Review changes before updating a digest. On failure return an `error` object with
 `code`, `message` and optionally `missing`.
+An adapter can also return `measurements`, the time of its split call in `afterMs` and a reason
+in `unavailable.splitMs`.
 
 Exit 1 means an unexpected outcome, wrong output or incomplete report. Exit 2 means a setup
 or argument error. A signal gives `killed` with the signal name. It cannot establish the cause.
@@ -298,6 +305,10 @@ all five jobs in isolated-vm 7.0.3 using [its own adapter](hosts/isolated.ts).
 At `91baba655` on Linux, the citation and TIFF plane failed at 16 MB. All five jobs passed
 at 32, 64 and 128 MB. We have no result for secure-exec.
 
+At `661d46ff8` on Linux, the five browser bundles also gave the right answers in GJS 1.88.0, the
+JavaScript host of GNOME. It uses the engine of Firefox and has no CompressionStream,
+DecompressionStream, Blob or AbortController.
+
 After approval, use a separate empty directory for the host packages. Keep the example tools in the checkout.
 Start at the repository root with the checkout built. Make a single script for a host that
 cannot import modules. The checkout's JPEG job needs no browser globals.
@@ -414,11 +425,49 @@ is unexpected. To inspect an interrupted run, use `--report FILE`. It prints the
 row count and exits 1 for an incomplete round. Rows already saved remain readable.
 
 In timing passes `adapterMs` includes process startup, calls, verification and shutdown.
+It leaves out the split call below.
 For workerd, `startupMs` ends at the first readiness response. `toHeadersMs` includes
 upload, execution and the wait for response headers. `drainMs` covers reading the response
-text after headers. These two values are sums over calls. The transport overlaps the job,
-so the runner cannot isolate the upload time. Request and response sizes count the last
-body before JSON decoding. The browser and raw V8 adapters have no separate transfer timer.
+text after headers. These two values are sums over calls. Request and response sizes count
+the last body before JSON decoding.
+
+## Time the copies apart from the job
+
+```sh
+npm run bench:isolates -- --jobs empty,thumbnail,cite --trials 5 --calls 3 --no-instrument \
+  --modes direct,agent,binding,bare,isolated-vm,chromium-page,chromium-worker,firefox,webkit
+```
+
+After the timed calls and the memory reading, these hosts run the job once more in three steps.
+This split call does not count in `firstMs`, `warmMs`, `callsPerSecond`, CPU or RSS. Its answer
+must match too. The table prints the medians as `in+run+out ms`. Find the values in `measurements`.
+
+| Field | What it times |
+| --- | --- |
+| splitInMs | Bring the input into the guest. |
+| splitRunMs | Run the job on that input. |
+| splitOutMs | Bring the answer and the pictures back. |
+| splitMs | All three steps on the runner's clock. The parts never add up to more. |
+| splitFirstRunMs | Workerd only. The job alone in the first call of the split worker. |
+
+| Host | In | Out |
+| --- | --- | --- |
+| direct, agent, binding | Upload, and in agent mode the copy to the agent. | Base64 and the response. In binding mode the job step holds the RPC that brings the picture to the agent. |
+| bare | Copy into an array of the context. | `structuredClone` into the runner. The timed calls read the pictures without this copy. |
+| isolated-vm | Copy into the isolate. | Copy out of the isolate. |
+| chromium-page, chromium-worker, firefox, webkit | `fetch` of the input. | Base64 and the message to the runner. |
+
+For browsers and `bare`, `firstMs` and `warmMs` hold only the job. For isolated-vm and workerd they
+hold the copies too. Browser copies pass through Playwright. They show the cost of this runner.
+Use the `empty` job for the fixed cost of the steps. Node, Deno, Bun and cgroup have no guest and
+no split call. If the call fails, for example at a memory limit, `unavailable.splitMs` says why.
+
+In workerd the host reads the whole upload before it starts the job. The guest can therefore take
+the time before and after the job. A second worker does this in its second request, so the timed requests
+keep their code and size. A Worker's clock may stand still during CPU work, so the guest waits for a
+timer before it reads the end. The guest clock has a resolution of 1 ms. As a check, three requests
+for the upload, the job and the answer were timed from outside. The photo job took 289 ms that way
+and 286 ms by the guest clock (medians of 12 calls).
 
 ## Check the inputs
 

@@ -1,5 +1,16 @@
+import assert from 'node:assert/strict'
 import { chromium, firefox, webkit } from '@playwright/test'
-import { digest, failure, type Trial, timing } from './result.ts'
+import { record } from '../result.ts'
+import { digest, failure, split, type Trial, timing } from './result.ts'
+
+function decode(value: unknown) {
+  assert(record(value) && Array.isArray(value.pictures))
+  const pictures = value.pictures.map((text: unknown) => {
+    assert(typeof text === 'string')
+    return Buffer.from(text, 'base64')
+  })
+  return { answer: value.answer, pictures }
+}
 
 // Supply the prepared module and fixture locally. Keep Playwright out of the job clock.
 export async function browserTrial(
@@ -46,7 +57,23 @@ export async function browserTrial(
       const ms = performance.now() - start
       if (!job || typeof job !== 'object' || !('run' in job) || typeof job.run !== 'function')
         throw Error('Missing run export')
-      Object.assign(globalThis, { runJob: job.run, input })
+      function encode(value: unknown) {
+        if (!value || typeof value !== 'object' || !('answer' in value))
+          throw Error('Missing answer')
+        const pictures = 'pictures' in value ? value.pictures : []
+        if (!Array.isArray(pictures)) throw Error('Missing pictures')
+        return {
+          answer: value.answer,
+          pictures: pictures.map((bytes: unknown) => {
+            if (!(bytes instanceof Uint8Array)) throw Error('Missing picture bytes')
+            let text = ''
+            for (let offset = 0; offset < bytes.length; offset += 8192)
+              text += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
+            return btoa(text)
+          }),
+        }
+      }
+      Object.assign(globalThis, { runJob: job.run, input, encode })
       return ms
     })
     const checks: string[] = []
@@ -67,37 +94,45 @@ export async function browserTrial(
           throw error
         }
         const ms = performance.now() - start
-        if (!value || typeof value !== 'object' || !('answer' in value))
-          throw Error('Missing answer')
-        const pictures = 'pictures' in value ? value.pictures : []
-        if (!Array.isArray(pictures)) throw Error('Missing pictures')
-        return {
-          ms,
-          answer: value.answer,
-          pictures: pictures.map((bytes: unknown) => {
-            if (!(bytes instanceof Uint8Array)) throw Error('Missing picture bytes')
-            let text = ''
-            for (let offset = 0; offset < bytes.length; offset += 8192)
-              text += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
-            return btoa(text)
-          }),
-        }
+        const encode: unknown = Reflect.get(globalThis, 'encode')
+        if (typeof encode !== 'function') throw Error('Missing encoder')
+        const encoded: unknown = encode(value)
+        return { ms, encoded }
       })
       if (result.error) return failure(result.error)
       times.push(result.ms)
-      checks.push(
-        digest(trial.job, {
-          answer: result.answer,
-          pictures: result.pictures.map((s) => Buffer.from(s, 'base64')),
-        }),
-      )
+      checks.push(digest(trial.job, decode(result.encoded)))
     }
-    return {
+    const result = {
       timing: timing(loadMs, times),
       memory: { processPeakRssBytes: null, guestSampleBytes: null },
       checks,
       versions: { [browser.browserType().name()]: browser.version() },
     }
+    // The same steps as above, each in its own round trip through Playwright.
+    return await split(trial, result, {
+      input: () =>
+        target.evaluate(async () => {
+          const input = new Uint8Array(await (await fetch('/input')).arrayBuffer())
+          Object.assign(globalThis, { input })
+        }),
+      run: () =>
+        target.evaluate(async () => {
+          const run: unknown = Reflect.get(globalThis, 'runJob')
+          if (typeof run !== 'function') throw Error('Missing job')
+          const value: unknown = await run(Reflect.get(globalThis, 'input'))
+          Object.assign(globalThis, { value })
+        }),
+      output: async () =>
+        decode(
+          await target.evaluate(async () => {
+            const encode: unknown = Reflect.get(globalThis, 'encode')
+            if (typeof encode !== 'function') throw Error('Missing encoder')
+            const encoded: unknown = encode(Reflect.get(globalThis, 'value'))
+            return encoded
+          }),
+        ),
+    })
   } finally {
     await browser.close()
   }

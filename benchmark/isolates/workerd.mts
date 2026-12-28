@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { local, post } from '../../examples/cloudflare-dynamic-worker/local.ts'
 import { Miniflare } from '../../examples/cloudflare-dynamic-worker/node_modules/miniflare/dist/src/index.js'
 import { argumentsForCell, failure, rss, samples } from './adapter.mts'
-import { hash } from './check.mts'
+import { hash, type Job, verify } from './check.mts'
 import { inputs } from './inputs.mts'
 import { inspect, meter, port, stops } from './memory.mts'
 import { record } from './result.ts'
@@ -23,7 +23,7 @@ export default {async fetch(request){
    return btoa(s)
  })})
 }}`
-function directWorker(text: string, inspectorPort: number) {
+function directWorker(text: string, inspectorPort = 0, agent = '') {
   const worker: Awaited<ReturnType<typeof local>> = new Miniflare({
     cf: false,
     telemetry: { enabled: false },
@@ -37,7 +37,13 @@ function directWorker(text: string, inspectorPort: number) {
           manifest: {
             mainModule: 'host.js',
             modules: {
-              'host.js': { type: 'esm', contents: directHost },
+              'host.js': {
+                type: 'esm',
+                contents: agent
+                  ? directHost.replace("{run} from './image.js'", "run from './agent.js'")
+                  : directHost,
+              },
+              ...(agent && { 'agent.js': { type: 'esm', contents: agent } }),
               'image.js': { type: 'esm', contents: text },
             },
           },
@@ -62,6 +68,51 @@ export function version(name: string) {
   const pkg: unknown = requireExample(`${name}/package.json`)
   assert(record(pkg) && typeof pkg.version === 'string')
   return pkg.version
+}
+// The host reads the whole upload before the job starts, so the guest can take the time
+// around the job. A Worker's clock may stand still during CPU work. It is right again after
+// a timer. A second worker leaves the code and size of the timed requests unchanged.
+async function split(mode: string, job: Job, text: string, input: Uint8Array) {
+  const start = performance.now()
+  const bound = mode === 'binding'
+  const code = `${bound ? '' : "import {run} from './image.js'\n"}export default async input => {
+  const from = Date.now()
+  const {answer, pictures} = await ${bound ? 'input.run()' : 'run(input)'}
+  await new Promise(resolve => setTimeout(resolve, 0))
+  return {answer: {answer, from, to: Date.now()}, pictures}
+}`
+  const direct = mode === 'direct'
+  const worker = direct ? directWorker(text, 0, code) : await local(text, bound, 'split')
+  try {
+    await (await worker.dispatchFetch(await worker.ready)).text()
+    async function invoke() {
+      const sent = performance.now()
+      const response = direct
+        ? await worker.dispatchFetch('http://host/', { method: 'POST', body: input })
+        : await post(worker, code, input)
+      const body = await response.text()
+      const splitMs = performance.now() - sent
+      if (!response.ok) return
+      const value: unknown = JSON.parse(body)
+      assert(record(value) && record(value.answer) && Array.isArray(value.pictures))
+      const { answer, from, to } = value.answer
+      assert(typeof from === 'number' && typeof to === 'number')
+      const pictures = value.pictures.map((p: unknown) => Buffer.from(String(p), 'base64'))
+      verify(job, { answer, pictures })
+      // The guest clock has whole ms. Keep the steps inside the total.
+      const splitInMs = Math.min(splitMs, Math.max(0, from - performance.timeOrigin - sent))
+      const splitRunMs = Math.min(splitMs - splitInMs, to - from)
+      return { splitInMs, splitRunMs, splitOutMs: splitMs - splitInMs - splitRunMs, splitMs }
+    }
+    const first = await invoke()
+    const warm = await invoke()
+    const afterMs = performance.now() - start
+    return first && warm
+      ? { measurements: { ...warm, splitFirstRunMs: first.splitRunMs }, afterMs }
+      : { unavailable: { splitMs: 'The second worker refused the job' }, afterMs }
+  } finally {
+    await worker.dispose()
+  }
 }
 async function run() {
   const { mode, job, file, bytes, calls, debug, inputMs } = argumentsForCell()
@@ -143,7 +194,12 @@ async function run() {
       workerd: version('workerd'),
       node: process.version,
     }
-    console.log(JSON.stringify({ timing, memory, measurements, versions, checks }))
+    const parts = debug ? null : await split(mode, job, text, bytes)
+    Object.assign(measurements, parts?.measurements)
+    const { unavailable, afterMs } = parts ?? {}
+    console.log(
+      JSON.stringify({ timing, memory, measurements, versions, checks, unavailable, afterMs }),
+    )
   } finally {
     await worker.dispose()
   }

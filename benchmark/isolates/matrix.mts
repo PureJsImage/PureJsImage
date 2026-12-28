@@ -202,6 +202,8 @@ async function main() {
     try {
       if (optional(job) && hosts.includes(mode))
         return problem(base, 'skipped', 'This host adapter accepts only reference jobs')
+      if (job === 'webp-wasm' && mode !== 'node-public')
+        return problem(base, 'skipped', 'The WASM accelerator is measured only in node-public')
       if (job === 'filing' && !process.env.PJI_FILING)
         return problem(base, 'untested', 'Set PJI_FILING to the 2024 report')
       if (job === 'scan-page' && !process.env.PJI_SCAN_PNG)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
-import { failure, measure, type Trial } from './result.ts'
+import { failure, measure, split, type Trial } from './result.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -20,6 +20,11 @@ async function invoke(run: (input: Uint8Array) => Promise<unknown>, input: Uint8
       },
     }
   }
+}
+
+function answer(value: unknown) {
+  if (value && typeof value === 'object' && 'error' in value) throw value.error
+  return value
 }
 
 export async function isolated(trial: Trial, memoryLimit: number) {
@@ -47,7 +52,11 @@ export async function isolated(trial: Trial, memoryLimit: number) {
     const context: unknown = await isolate.createContext()
     const job: unknown = await isolate.compileModule(trial.code)
     const mod: unknown = await isolate.compileModule(
-      `import {run} from "job"; export const call = input => (${invoke})(run, input)`,
+      `import {run} from "job"; export const call = input => (${invoke})(run, input)
+       let file, value
+       export const input = bytes => { file = bytes }
+       export const compute = async () => { value = await call(file) }
+       export const output = () => value`,
     )
     assert(
       mod &&
@@ -63,22 +72,24 @@ export async function isolated(trial: Trial, memoryLimit: number) {
     await mod.evaluate({ timeout: 15000, promise: true })
     assert('namespace' in mod && mod.namespace && typeof mod.namespace === 'object')
     assert('get' in mod.namespace && typeof mod.namespace.get === 'function')
-    const ref: unknown = await mod.namespace.get('call', { reference: true })
-    assert(ref && typeof ref === 'object' && 'apply' in ref && typeof ref.apply === 'function')
-    const apply = ref.apply.bind(ref)
-    const stats = isolate.getHeapStatisticsSync.bind(isolate)
-    const result = await measure(
-      trial,
-      start,
-      async () => {
-        const value: unknown = await apply(undefined, [trial.input], {
+    const get = mod.namespace.get.bind(mod.namespace)
+    async function guest(name: string) {
+      const ref: unknown = await get(name, { reference: true })
+      assert(ref && typeof ref === 'object' && 'apply' in ref && typeof ref.apply === 'function')
+      const apply = ref.apply.bind(ref)
+      return (...input: Uint8Array[]): unknown =>
+        apply(undefined, input, {
           timeout: 15000,
           arguments: { copy: true },
           result: { promise: true, copy: true },
         })
-        if (value && typeof value === 'object' && 'error' in value) throw value.error
-        return value
-      },
+    }
+    const call = await guest('call')
+    const stats = isolate.getHeapStatisticsSync.bind(isolate)
+    const result = await measure(
+      trial,
+      start,
+      async () => answer(await call(trial.input)),
       () => {
         const s: unknown = stats()
         assert(
@@ -91,7 +102,17 @@ export async function isolated(trial: Trial, memoryLimit: number) {
         return s.used_heap_size + s.externally_allocated_size
       },
     )
-    return { ...result, versions: { ...result.versions, 'isolated-vm': pkg.version } }
+    const input = await guest('input')
+    const compute = await guest('compute')
+    const output = await guest('output')
+    return {
+      ...(await split(trial, result, {
+        input: () => input(trial.input),
+        run: () => compute(),
+        output: async () => answer(await output()),
+      })),
+      versions: { ...result.versions, 'isolated-vm': pkg.version },
+    }
   } catch (error) {
     const result = failure(error)
     if (/array buffer allocation failed/i.test(result.error.message))
