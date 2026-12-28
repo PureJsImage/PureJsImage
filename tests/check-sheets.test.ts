@@ -230,3 +230,27 @@ it('keeps tables and saved evidence, including a resumed job and bare --check', 
   ).toMatchObject({ pictures: expect.stringContaining('1 place not shown') })
   expect(await readdir(folder)).not.toContain('changed.png')
 })
+
+it('marks digits beside a separate minus on a text check sheet', async () => {
+  for (const drawn of [true, false]) {
+    const input = sheet(
+      [
+        ['Alpha', 32, 60, 14],
+        [drawn ? '' : '-', 159, 60, 14],
+        ['23.41', 172, 60, 14],
+      ],
+      drawn ? '1.2 w 165 64 m 171 64 l S' : '',
+      '',
+      '240 100',
+    )
+    const name = 'signed.pdf'
+    const files = [{ name, input }]
+    for await (const page of readText(files)) {
+      if (!('lines' in page)) throw new Error('Missing page')
+      const [doubt] = page.doubts
+      expect(doubt?.reason).toContain('sign')
+      expect(doubt && page.lines[doubt.line]?.[doubt.word]?.[0]).toBe('23.41')
+    }
+    expect((await checkSheets(input, readText(files), { name })).shown).toBe(1)
+  }
+})

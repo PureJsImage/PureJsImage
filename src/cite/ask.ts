@@ -568,7 +568,7 @@ async function showCell(
   const key = job && JSON.stringify([page, first.turn, first.regions, strikeNote(first.notes)])
   if (job?.last && job.last.key === key) {
     const { picture, more } = job.last
-    return { picture: { ...picture, bytes: picture.bytes.slice() }, more }
+    return { picture: { ...picture, bytes: new Uint8Array(picture.bytes) }, more }
   }
   const regions = first.regions.filter((part) => part.page === undefined)
   const { picture, warnings } = await drawCited(

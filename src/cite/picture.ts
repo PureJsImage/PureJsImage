@@ -228,7 +228,7 @@ export async function drawCited(
     ])
   let image = key ? cache?.saved.get(key) : undefined
   let capped = false
-  if (image) image = { ...image, bytes: image.bytes.slice() }
+  if (image) image = { ...image, bytes: new Uint8Array(image.bytes) }
   else {
     const first = await drawPieces(paper, page, composition, signal).catch((error: unknown) => {
       const isLimit =

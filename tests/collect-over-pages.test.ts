@@ -2,6 +2,7 @@ import { beforeAll, expect, it, vi } from 'vitest'
 import { openCitation } from '../src/cite/index.ts'
 import { Paper } from '../src/cite/paper.ts'
 import { collect, type JobValue } from '../src/collect/index.ts'
+import { collect as collectNode } from '../src/collect/node.ts'
 import { drawn, rowsOfWords, sheet, sheets } from './helpers/cite.ts'
 
 const x = [10, 90, 175, 255]
@@ -379,4 +380,35 @@ it('draws identical strips once and keeps the place and bytes of each answer sep
   } finally {
     draw.mockRestore()
   }
+})
+
+it('keeps each Node picture and repeated row citation independent', async () => {
+  const a = { row: 'P1', heading: 'Power (W)' }
+  const rows = { each: 'row', heading: a.heading }
+  const values = {
+    a,
+    again: a,
+    other: { ...a, row: 'P2' },
+    back: a,
+    rows,
+    repeat: rows,
+    watts: { ...rows, unit: 'W' },
+  }
+  const result = await collectNode([{ name: 'pumps.pdf', input: file(first) }], { values }).next()
+  if (result.done) throw new Error('Missing report')
+  const line = (name: string) => result.value.lines.find((one) => one.name === name)
+  for (const [name, others] of [
+    ['a', ['again', 'back']],
+    ['rows', ['repeat', 'watts']],
+  ] as const) {
+    const bytes = line(name)?.picture?.bytes
+    if (!bytes) throw new Error('Missing picture')
+    bytes[0] = 0
+    for (const other of others) expect(line(other)?.picture?.bytes[0]).toBe(137)
+  }
+  const original = line('rows')?.citations[0]
+  const repeat = line('repeat')?.citations[0]
+  expect(repeat).toEqual(original)
+  expect(repeat).not.toBe(original)
+  expect(repeat?.regions[0]).not.toBe(original?.regions[0])
 })

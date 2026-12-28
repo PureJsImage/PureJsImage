@@ -8,7 +8,7 @@ import { type Placed, placed } from './direction.ts'
 import { fieldNote } from './field.ts'
 import { type Asked, closestOf, compared, isFit, type Read } from './fits.ts'
 import { isDrawn } from './ink.ts'
-import { type Match, Search } from './match.ts'
+import { type Match, Search, signApart } from './match.ts'
 import { aloneIn, besideOf, Tables } from './name-search.ts'
 import { notesOfNames } from './names-notes.ts'
 import { type NumberContext, numberContext } from './number-context.ts'
@@ -196,7 +196,11 @@ export function matchOf(words: readonly Placed[], indexes: readonly number[]): M
   const found = new Search(text)
     .in(words)
     .matches.find((one) => one.words.join() === indexes.join())
-  return found ? { ...found, text, likeness: 'same' } : plain
+  if (found) return { ...found, text, likeness: 'same' }
+  // Search can include a sign outside the cell. Keep its warning when taking only the cell.
+  const apart =
+    /^[$€£¥]?[.,]?\d/u.test(text) && signApart(words, indexes[0] ?? -1, indexes.at(-1) ?? -1)
+  return apart ? { ...plain, apart } : plain
 }
 
 /** What is known about the page breaks of a file, for all questions about it. */

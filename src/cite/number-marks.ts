@@ -7,12 +7,23 @@ import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
 import type { Look } from './table.ts'
+import { type Turn, upright, uprightSize } from './turn.ts'
+
+export const possibleMinus = 'has a stroke before it that can be a minus sign'
 
 /** Check a short number on the drawing already used for table lines. */
-function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[], stride = 1) {
+export function markOn(
+  plane: Plane,
+  word: Word,
+  scale: number,
+  words: readonly Word[],
+  stride = 1,
+  turn: Turn = 0,
+) {
   const { text } = word
   if (!/^[-+−$]?\d[\d.,]*%?$/u.test(text) || text.length > 20 || word.confidence !== undefined)
     return
+  const size = uprightSize(plane, turn)
   const x = Math.round(word.x * scale)
   const y = Math.round(word.y * scale)
   const w = Math.round(word.width * scale)
@@ -23,20 +34,32 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
     w < 5 ||
     w > 1024 ||
     x < 0 ||
-    x + w > plane.width ||
+    x + w > size.width ||
     y < 0 ||
-    y + h > plane.height
+    y + h > size.height
   )
     return
-  const { data, width } = plane
+  const { data, width, height } = plane
+  // Walk the original pixels in reading order. A turned page needs no copy.
+  const right = stride * (turn === 90 ? -width : turn === 270 ? width : turn === 180 ? -1 : 1)
+  const down = stride * (turn === 90 ? 1 : turn === 270 ? -1 : turn === 180 ? -width : width)
+  const origin =
+    turn === 90
+      ? (height - 1) * width
+      : turn === 270
+        ? width - 1
+        : turn === 180
+          ? width * height - 1
+          : 0
+  const start = origin * stride + x * right + y * down
   // The color that most samples have is the background. A cell can be dark, and a number red.
   const bin = (at: number) =>
     ((data[at] ?? 0) >> 4) | (((data[at + 1] ?? 0) >> 4) << 4) | (((data[at + 2] ?? 0) >> 4) << 8)
   const counts = new Uint32Array(4096)
   let ground = 0
   for (let j = 0; j < h; j++) {
-    let at = stride * ((y + j) * width + x)
-    for (let i = 0; i < w; i++, at += stride) {
+    let at = start + j * down
+    for (let i = 0; i < w; i++, at += right) {
       const color = stride === 1 ? (data[at] ?? 0) >> 4 : bin(at)
       const count = (counts[color] ?? 0) + 1
       counts[color] = count
@@ -52,11 +75,14 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
   let strongest = 0
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++)
-      strongest = Math.max(strongest, contrast(stride * ((y + j) * width + x + i)))
+      strongest = Math.max(strongest, contrast(start + j * down + i * right))
   // Type without contrast is for the check of hidden words.
   if (strongest < 48) return
   const ink = (i: number, j: number, least = 0.37) =>
-    x + i >= 0 && x + i < width && contrast(stride * ((y + j) * width + x + i)) > least * strongest
+    x + i >= 0 &&
+    x + i < size.width &&
+    y + j < size.height &&
+    contrast(start + j * down + i * right) > least * strongest
 
   // A white patch can erase just the sign or one digit. Leave room for the
   // narrower sign in a proportional font, and for a minus that is thin and pale.
@@ -111,7 +137,7 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
             (other.x + other.width) * scale > x + mid,
         )
       )
-        return 'has a stroke before it that can be a minus sign'
+        return possibleMinus
     }
   }
 }
@@ -119,10 +145,24 @@ function markOn(plane: Plane, word: Word, scale: number, words: readonly Word[],
 /** Keep the warning with its word, so opening the same place checks the drawing too.
  * Drawing a second page can evict the first. Keep no pixels here. */
 export const marks = new WeakMap<Word, string>()
-export function checkDrawing(drawing: Colors, words: readonly Word[], place: Area) {
+export function checkDrawing(
+  drawing: Colors,
+  words: readonly Word[],
+  place: Area,
+  turn: Turn = 0,
+  placed?: readonly Word[],
+) {
+  const grid = {
+    width: drawing.rgb.width / drawing.scale,
+    height: drawing.rgb.height / drawing.scale,
+  }
+  const oriented =
+    placed ?? (turn ? words.map((word) => ({ ...word, ...upright(word, grid, turn) })) : words)
   let count = 0
-  for (const word of words) {
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
     if (
+      !word ||
       word.x < place.x - 1 ||
       word.y < place.y - 1 ||
       word.x + word.width > place.x + place.width + 1 ||
@@ -130,7 +170,7 @@ export function checkDrawing(drawing: Colors, words: readonly Word[], place: Are
     )
       continue
     if (++count > 8) break
-    const mark = markOn(drawing.rgb, word, drawing.scale, words, 3)
+    const mark = markOn(drawing.rgb, oriented[i] ?? word, drawing.scale, oriented, 3, turn)
     if (mark) marks.set(word, mark)
   }
 }

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { cite, openCitation, readTables } from '../src/cite/index.ts'
 import { collect, type Job } from '../src/collect/index.ts'
 import { drawn, sheet } from './helpers/cite.ts'
+import { readerOf, scanOf } from './helpers/scan.ts'
 
 function report(heading: string, text: string, column = '', title = '', second = '') {
   const table = drawn([60, 150, 280, 400, 520], 700, [
@@ -116,4 +117,118 @@ it.each([
     expect(line?.within).toBeUndefined()
     expect(line?.notes.join(' ')).toContain('Use 50 W')
   }
+})
+
+function spaced(sign: string, angle = 0, after = false, stroke = '') {
+  const rows = [
+    ['Device', 'Power', 'Limit'],
+    ['Alpha', '23.41', '40'],
+    ['Beta', '15.17', '52'],
+    ['Gamma', '33.77', '44'],
+  ]
+  const words = rows.flatMap((row, i) =>
+    row.map((text, j) => [text, 32 + j * 140, 340 - i * 30, 14] as const),
+  )
+  return sheet(
+    [...words, [sign, after ? 215 : 159, 310, 14]],
+    stroke,
+    `/Rotate ${angle}`,
+    '500 400',
+  )
+}
+
+it('keeps the words but never compares digits separated from their sign', async () => {
+  const file = spaced('-')
+  const name = { row: 'Alpha', heading: 'Power' }
+  const q = { ...name, unit: '1', min: 0 }
+  const lines = await linesOf(file, {
+    q,
+    name,
+    all: { ...q, each: 'value' },
+    rows: { heading: 'Power', each: 'row', unit: '1', max: 50 },
+    devices: { heading: 'Power', each: 'Device', unit: 'W' },
+    limit: { ...q, each: 'value', heading: 'Limit', min: { heading: 'Power' } },
+  })
+  const readings = lines.filter((line) => line.text === '23.41')
+  expect(readings).toHaveLength(5)
+  for (const line of readings) {
+    expect([line.value, line.state, line.within]).toEqual([undefined, 'look', undefined])
+    expect(line.notes.join(' ')).toContain('sign')
+    expect(line.citations[0]?.value).toBeUndefined()
+    expect(line.picture).toBeDefined()
+  }
+  const bound = lines.find((line) => line.name === 'limit')
+  expect(bound?.notes.join(' ')).toContain('sign')
+  expect([bound?.min, bound?.within]).toEqual([undefined, undefined])
+  const cell = (await readTables(file)).tables[0]?.rows[0]?.values.find((v) => v.text === '23.41')
+  expect([cell?.sure, cell?.number]).toEqual([false, undefined])
+  expect(cell?.notes.join(' ')).toContain('sign')
+})
+
+it('checks separate signs on both sides and a drawn minus on a turned page', async () => {
+  for (const file of [
+    spaced('-', 90),
+    spaced('-', 180, true),
+    spaced('\\261'),
+    spaced('<'),
+    spaced('', 270, false, '1.2 w 165 314 m 171 314 l S'),
+  ]) {
+    for (const query of [{ row: 'Alpha', heading: 'Power' }, { find: '23.41' }]) {
+      const [citation] = (await cite(file, query)).citations
+      expect(citation?.value).toBeUndefined()
+      expect(citation?.notes.join(' ')).toContain('No number')
+    }
+  }
+})
+
+it('checks a sign returned as a separate word by a scan reader', async () => {
+  const original = spaced('-')
+  const scan = await scanOf(original)
+  for (const sign of ['−', '≤']) {
+    const words = readerOf(original, (word) => (word.text === '-' ? { ...word, text: sign } : word))
+    const [one] = (await cite(scan, { row: 'Alpha', heading: 'Power', words })).citations
+    if (sign === '−') expect(one?.value?.value).toBe(-23.41)
+    else {
+      expect(one?.value).toBeUndefined()
+      expect(one?.notes.join(' ')).toContain('No number')
+    }
+    const cells = (await readTables(scan, { words })).tables.flatMap((t) =>
+      t.rows.flatMap((row) => row.values),
+    )
+    const cell = cells.find((v) => v.text.includes('23.41'))
+    if (sign === '−') expect(cell?.number).toBe(-23.41)
+    else {
+      expect(cell?.number).toBeUndefined()
+      expect(cell?.notes.join(' ')).toContain('No number')
+    }
+  }
+})
+
+it('leaves a dash in a separate column aligned with the units above', async () => {
+  const file = sheet(
+    [
+      ['Device', 10, 100],
+      ['Min', 70, 100],
+      ['Power', 122, 100],
+      ['Beta', 10, 80],
+      ['27.1 Nm', 70, 80],
+      ['21.9 Nm', 122, 80],
+      ['Alpha', 10, 60],
+      ['-', 99, 60],
+      ['16.8 Nm', 122, 60],
+      ['Gamma', 10, 40],
+      ['13.8 Nm', 70, 40],
+      ['42.0 Nm', 122, 40],
+    ],
+    '',
+    '',
+    '210 130',
+  )
+  const cells = (await readTables(file)).tables[0]?.rows.find((r) =>
+    r.row.includes('Alpha'),
+  )?.values
+  expect(cells?.map((v) => [v.text, v.number])).toEqual([
+    ['-', undefined],
+    ['16.8 Nm', 16.8],
+  ])
 })
