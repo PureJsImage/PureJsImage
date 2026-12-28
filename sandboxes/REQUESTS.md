@@ -17,7 +17,8 @@ answers. Lead with these facts:
 - **TIFF and scientific files.** The same package reads TIFF stacks, DICOM, FITS, GeoTIFF and microscopy files, with
   their stored values.
 
-It is one npm package with an MIT license, no dependencies and no install scripts. It takes 23 MB.
+It is one npm package with an MIT license, no dependencies and no install scripts.
+The files in version 0.32.0 total 24.54 MiB unpacked.
 
 ## 1. Skill directories of Claude and OpenAI
 
@@ -47,7 +48,8 @@ It is one npm package with an MIT license, no dependencies and no install script
 > The image has coding agents and no tool that shows them a PDF page or a TIFF file. `purejsimage` is one npm package
 > without dependencies or install scripts. `purejsimage view paper.pdf --page 1` draws a page, and `--zoom` draws one
 > table row at a larger size, so the agent does not need the whole page. It also reads TIFF, DICOM, FITS and GeoTIFF.
-> It adds 23 MB and works without a network. This Dockerfile adds it to your image today: (link)
+> It works without a network. The files in version 0.32.0 total 24.54 MiB unpacked.
+> This Dockerfile adds it to your image today: (link)
 
 ## 4. Dev Containers: list of community Features
 
