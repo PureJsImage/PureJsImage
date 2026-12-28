@@ -907,6 +907,9 @@ A reference to part of an item only covers that part. A reference to its number 
       These sums on a shared machine exceed the 3 s target. Measure CI time separately.
 - [ ] G03 (P0, needs G01, G02). Target less than 10 s added to a comparable small PR. Keep costly runs optional.
       Check for new required jobs, services, downloads or timing thresholds.
+      On an idle machine the 38 changed or new test files took 37.3 s with two workers. The 31
+      older ones took 31.5 s before, so 5.9 s were added. No workflow, lockfile or test
+      configuration changed. CI has yet to confirm this.
 - [ ] G04 (P0, needs G03). Compare matched scopes, selected jobs, test times, last finish and runner time.
       Separate local estimates from CI. Recheck after removing avoidable overhead.
 - [x] G05a (P0, needs A03b). Inspect packed files and dependency graph for duplicate data, benchmarks,
@@ -975,7 +978,8 @@ Local runs cannot establish hosted limits or prices.
   decoded plane stays live. At `1cbdc67d4`, ten pairs with one call gave +1.5 MiB
   [-1.3, +2.9]. Ten pairs with six calls gave +5.1 MiB [-4.6, +17.4].
 - In the 256 MiB cgroup the warm PDF page took 17.3% longer and peak RSS rose 7.9%.
-  Repeat across limits. Neither earlier run showed this slowdown.
+  Both builds settle near 109 MiB and 30 ms or near 121 MiB and 34 ms. Over four runs
+  0.32.0 reached the higher state in 13 of 30 trials, the change in 21 of 30.
 - In one Bun citation pair, RSS rose by 101 MiB. Repeat with both citation imports.
 - E02b missed the 20% goal. Limiting PNG inflater writes cut sampled browser storage.
   Node CPU for two alpha resizes went from 183 to 185 ms. Peak RSS barely changed.
