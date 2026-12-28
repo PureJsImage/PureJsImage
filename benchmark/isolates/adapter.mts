@@ -43,8 +43,7 @@ export function samples(job: Job) {
     try {
       const checked = verify(job, answer)
       const { digest, bytes } = checked
-      if ('readBytes' in checked && typeof checked.readBytes === 'number')
-        measurements.readBytes = checked.readBytes
+      if ('counters' in checked) Object.assign(measurements, checked.counters)
       checks.push(digest)
       measurements.outputBytes = bytes
     } catch {

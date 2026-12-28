@@ -54,7 +54,7 @@ for other Node versions.
 ## Optional jobs
 
 Name these jobs explicitly. Both `--full` and `--jobs all` keep the five original jobs.
-The optional jobs run on Node, Deno, Bun and the three local workerd modes. The separate
+Except for the Node PNG sink, these jobs run on Node, Deno, Bun and the three local workerd modes. The separate
 host adapters accept only the original jobs. Their other rows say skipped.
 
 ```sh
@@ -74,6 +74,8 @@ API takes the whole file. The 4K pair has a four-byte length prefix outside the 
 | png-alpha, png-interlaced | The same 3,072 by 2,048 pattern with four alpha levels. Check all pixels against ImageMagick with `-sample 384x256!`. |
 | thumbnail-sink | Count and checksum chunks as they arrive. The reference script checks the collected JPEG and the same checksum. |
 | scan-page | Render a PDF with a scan of a 1904 title page. Compare with Sharp at 637 by 978 pixels. |
+| filing | Read the BNSF row and draw its crop on page 55 of a 150-page annual report. |
+| ambiguous | Ask for 23.4 on page 2. Check the unclear result, both fan and speed labels and the 737 by 118 PNG crop. |
 | report-rows | Read page 2 of the fans report once. Look up 18 values and both matches for 23.4 W. Check against `pdftotext -layout`. |
 | figure | Draw the box of Figure 1 on page 1. Check the pixels after comparing with `pdftoppm -r 72 -x 60 -y 264 -W 480 -H 162`. |
 | stack-plane | Sum red samples of the second plane in the reference stack. |
@@ -87,6 +89,21 @@ The runner checks pinned bytes on every call. See [the original input credits](.
 for the geyser, portrait and GIF. The report and screenshots come from the website demos.
 [The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
 check these versions and the picture before changing the pin.
+
+For document jobs `pageOperations` counts completed public text, draw or citation calls.
+It does not count the PDF interpreter steps. For `tiled-roi` the preview checks every
+RGB channel against the Gray16 formula. Source reads must be (offset, length) in bytes
+`(0,4) (0,4096) (309906,5198) (351488,5196)` in that order. These cover two header
+reads and two adjacent pairs of compressed tiles. A change in read strategy needs review.
+
+### Use the optional filing
+
+Download [Berkshire Hathaway's 2024 report](https://www.berkshirehathaway.com/2024ar/2024ar.pdf)
+for local verification. Set `PJI_FILING` to that PDF. The runner skips measurement without
+the file. Check page 55 with `pdftotext -layout -f 55 -l 55 "$PJI_FILING" -`. Compare
+the crop with `pdftoppm -f 55 -l 55 -r 72 -x 40 -y 147 -W 520 -H 25 -singlefile -png "$PJI_FILING" "$TMPDIR/row"`.
+The three BNSF figures are 5,031, 5,087 and 5,946. The PDF stays outside the repository.
+I found no redistribution grant for this report.
 
 ### Use the optional scan
 
@@ -329,3 +346,143 @@ JS
 
 Record the engine and package versions, which globals it supplies, the result and the first
 error. Passing the JPEG alone leaves the stream jobs open.
+
+## Compare imports and sample managed buffers
+
+Run the four photo jobs once with the narrow codec imports and once with the
+browser convenience functions. The runner checks the same dimensions and JPEG
+digests in both cases. The PNG sink hashes each chunk as it arrives. After the
+timed calls it compares every digest with a collected file from the same runtime
+and checks its decoded pixels. That extra conversion is outside the RSS reading.
+
+```sh
+photos=inspect-large,thumbnail,progressive,exif-rotated
+npm run bench:isolates -- --jobs "$photos"
+npm run bench:isolates -- --convenience --jobs "$photos"
+outputs=thumbnail,thumbnail-sink,png-alpha,png-alpha-sink
+npm run bench:isolates -- --convenience --jobs "$outputs"
+npm run bench:isolates -- --managed --jobs "$outputs"
+```
+
+These options and the PNG sink use Node. The separate managed pass forces
+garbage collection. It records no times. It calls `explainConvert` for the
+destination, then passes the exact reservation as `maxManagedBytes`. A fresh
+process wraps typed array and ArrayBuffer constructors for one conversion.
+It counts each observed backing store once and excludes the original input.
+At the first 16 reads, each sink write and return, it waits a turn, requests GC
+and sums the live stores through weak references. `managedSampleBytes` is the
+largest sample. `managedRequiredBytes` is the reservation. Short-lived stores
+between samples and allocations that bypass the constructors can be missed.
+Runtime buffers exposed through views can be included. The sample cannot prove
+an upper bound or predict process RSS.
+
+## Check the binding with two callers
+
+Run `node benchmark/isolates/workerd.mts --users`. The local example gives each upload
+a fresh agent and a tool bound to a random host-side file ID. Two different agent modules
+supply different display names. The host waits for both calls to enter, then returns only
+the hash of the file to each caller. The test checks each exact reply including the name
+and size. The names are test labels. The example does not authenticate callers.
+
+Only `size()` and `run()` cross the binding. The former returns a byte count before use
+and nothing after. The latter consumes the file once and rejects a second attempt.
+In the citation job the host reads the PDF and returns the answer and picture bytes by
+RPC. The agent encodes the bytes in base64. The host buffers up to 1 MB of response
+before returning it. The client reads text and decodes the pictures for verification.
+The upload, RPC result, text and decoded images may coexist. These copies are outside
+the managed conversion reservation.
+
+The full reference jobs now supply their own fallbacks. A missing API in isolated-vm
+is unexpected. To inspect an interrupted run, use `--report FILE`. It prints the saved
+row count and exits 1 for an incomplete round. Rows already saved remain readable.
+
+In timing passes `adapterMs` includes process startup, calls, verification and shutdown.
+For workerd, `startupMs` ends at the first readiness response. `toHeadersMs` includes
+upload, execution and the wait for response headers. `drainMs` covers reading the response
+text after headers. These two values are sums over calls. The transport overlaps the job,
+so the runner cannot isolate the upload time. Request and response sizes count the last
+body before JSON decoding. The browser and raw V8 adapters have no separate transfer timer.
+
+## Check the inputs
+
+Print each input ID, byte count and complete SHA-256 pin from the runner. This also
+covers the four examples on the runtime memory page and the two binding uploads.
+The first-party generators use the [project license](../../LICENSE).
+
+```sh
+node --input-type=module <<'JS'
+import { jobs } from './benchmark/isolates/check.mts'
+import { description } from './benchmark/isolates/prepare.mts'
+for (const job of jobs) {
+  const { id, bytes, sha256 } = description(job)
+  console.log(job, id, bytes, sha256)
+}
+JS
+```
+
+| ID | Source and permission |
+| --- | --- |
+| one-byte, sample-report | A zero byte and the [example's invented PDF](../../examples/cloudflare-dynamic-worker/sample.ts). MIT. The test crop and the site's citation image come from that PDF. |
+| geyser, progressive, rotated | [Old Faithful](https://commons.wikimedia.org/wiki/File:Old_Faithful_(121394).jpg), USGS Communications and Publishing, public domain. The [staged JPEG](../agent-tasks/README.md) uses quality 40. The generator resizes it and changes the JPEG scan or orientation. Stress reuses its first thumbnail and truncates a copy to 12 bytes. |
+| portrait | [Brian Driscoll](https://commons.wikimedia.org/wiki/File:Acting_FBI_Director_Brian_Driscoll.webp), FBI, public domain. Unchanged 1600 × 2000 WebP. |
+| box | [Box animation](https://commons.wikimedia.org/wiki/File:Square_box_accelerating_trial_animation_2.gif), Maschen, CC0 1.0. Unchanged 200 × 200 GIF. |
+| deflate-stack, tiles, alpha, adam7 | Generated numeric patterns in [inputs.mts](inputs.mts) and [pictures.mts](pictures.mts). MIT. |
+| fans | [Two-page fan report](../../scripts/cite-sample.ts). Original MIT text and graphics, Lato by Łukasz Dziedzic under SIL OFL 1.1. |
+| screens | [Settings demo](../../scripts/compare-samples.ts), MIT. Two 800 × 520 screenshots scaled and padded to 4K. See [site credits](../../docs-astro/public/demo-data/app/SOURCES.md) for both demos. |
+| haeckel | Public domain scan credited above. The runner pins the generated PDF and separately checks the source PNG. |
+| filing | Berkshire Hathaway Inc., 2024 annual report, unchanged. External local file only. Redistribution terms unconfirmed. |
+
+These additional files feed the runtime examples or fixture generators. The live calculator's
+second JPEG comes from the [web-platform-tests contributors](../corpus/manifest.json), BSD 3-Clause.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Haeckel PNG | 2223566 | `e36e9b0a0769ab467ad19f30e267944cc5746406c8dea143f1994d445b03b417` |
+| settings-before.png | 63425 | `e0fb9f6302da34da315eb4adf819b1d71d1d901074938dc49350501f4bae35d3` |
+| settings-after.png | 62608 | `56e6a66e2bb9cd52a5be286c7b19cc72ea2c06081fcfa68edb5d4ead63a5a415` |
+| runtime-citation.png | 2449 | `2e148cf6c7ed63309c75fa068a09924f9fa125b8df35cfe2ab8ef9652892f786` |
+| wpt-webcodecs-mozjpeg-yuv420.jpg | 1006 | `226671d7fcd032a237d7e195e936545f0b492628fd96b21e1b062ccbc40e2a6e` |
+
+## Repeat with clean installations
+
+Use a fresh directory for each archive and the locked dependencies in a clean checkout.
+Set `TMPDIR` outside the checkout and `RELEASE` to the absolute path of the published
+tarball. The example uses Node installations managed by nvm. The first check imports
+the installed modules. The matrix then reads the same archives directly.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm ci --prefix examples/cloudflare-dynamic-worker --no-audit --no-fund
+npm run build
+run=$(mktemp -d "$TMPDIR/isolates.XXXXXX")
+candidate="$run/$(npm pack ./.tmp/package --ignore-scripts --pack-destination "$run" --silent)"
+for build in release candidate; do
+  pack=$RELEASE
+  if [ "$build" = candidate ]; then pack=$candidate; fi
+  root="$run/$build"
+  mkdir "$root"
+  npm install --prefix "$root" --no-save --ignore-scripts --package-lock=false --offline --no-audit --no-fund "$pack"
+  for version in 22.21.1 24.22.1 26.15.1; do
+    bin="$HOME/.nvm/versions/node/v$version/bin/node"
+    (cd "$root" && "$bin" --input-type=module <<'JS'
+for (const name of ['browser','cite','pdf-pages','codecs/jpeg','codecs/tiff']) {
+  const url = import.meta.resolve('purejsimage/' + name)
+  if (!url.startsWith('file://' + process.cwd() + '/node_modules/purejsimage/dist/')) throw Error(url)
+  await import(url)
+  console.log(process.version, url)
+}
+JS
+    )
+    "$bin" benchmark/isolates/matrix.mts --package "$pack" --jobs thumbnail,page,cite,plane \
+      --modes node,node-public --calls 1 --out "$run/$build-$version.json"
+  done
+done
+npm run bench:isolates -- --smoke
+npm run bench:isolates -- --jobs cite --modes agent,binding --site "$run/site.json"
+npm run bench:isolates -- --stress --modes node,agent
+npm run bench:isolates -- --full --calls 1 --out "$run/full.json" --csv "$run/full.csv"
+```
+
+For the full matrix use Chrome, the Playwright Firefox and WebKit builds, Bun, Deno,
+a user systemd session with cgroup v2 and the matching isolated-vm build. Set
+`DENO_DIR` inside `TMPDIR`. Inspect all rows even if a small isolate refuses a job.

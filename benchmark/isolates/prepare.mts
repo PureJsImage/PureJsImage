@@ -51,6 +51,7 @@ async function fixture(job: Job) {
   const file = join(cache, `${sha256}.bin`)
   if (!optional(job) && job !== 'plane')
     assert.equal(hash(inputs[job]), sha256, 'Source fixture changed')
+  if (job === 'filing') assert.equal(hash(await picture(id)), sha256, 'Wrong filing')
   if (!existsSync(file)) {
     const data = optional(job) ? await picture(id) : inputs[job]
     assert.equal(hash(data), sha256, 'Fixture changed')
@@ -125,17 +126,26 @@ export function target(source: string) {
 }
 export type Target = ReturnType<typeof target>
 
-export async function prepare(t: Target, job: Job | 'stress', native: boolean) {
-  const contents = optional(job)
-    ? extra[job].operation + hash(readFileSync(join(import.meta.dirname, 'operations.mts')))
-    : job === 'empty'
-      ? "export function run(){return {answer:'ok',pictures:[]}}"
-      : readFileSync(
-          job === 'stress'
-            ? join(import.meta.dirname, 'stress-job.ts')
-            : join(example, 'jobs', `${job}.ts`),
-          'utf8',
-        )
+export async function prepare(
+  t: Target,
+  job: Job | 'stress',
+  native: boolean,
+  convenience = false,
+) {
+  const contents = convenience
+    ? job === 'inspect-large'
+      ? "export {inspect} from 'purejsimage/browser'"
+      : "export {convert,explainConvert,Uint8ArraySink} from 'purejsimage/browser'"
+    : optional(job)
+      ? extra[job].operation + hash(readFileSync(join(import.meta.dirname, 'operations.mts')))
+      : job === 'empty'
+        ? "export function run(){return {answer:'ok',pictures:[]}}"
+        : readFileSync(
+            job === 'stress'
+              ? join(import.meta.dirname, 'stress-job.ts')
+              : join(example, 'jobs', `${job}.ts`),
+            'utf8',
+          )
   const key = hash(
     JSON.stringify([
       t.identity,
@@ -152,7 +162,7 @@ export async function prepare(t: Target, job: Job | 'stress', native: boolean) {
     const result = await build({
       absWorkingDir: t.root,
       stdin: {
-        contents: optional(job) ? await operation(extra[job].operation) : contents,
+        contents: !convenience && optional(job) ? await operation(extra[job].operation) : contents,
         loader: 'ts',
         resolveDir: t.root,
       },

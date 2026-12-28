@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { outcome } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
 import { scanSource } from './pictures.mts'
-import { csv, paired } from './report.mts'
+import { completion, csv, paired } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
 
 const example = readResult(
@@ -96,7 +96,7 @@ test('checks every inspector call without attributing its duration to the job', 
   ).toBe('wrong')
 })
 
-test('expects only the known missing API on a bare isolated-vm citation', () => {
+test('rejects missing APIs now covered by the portable fallback', () => {
   const missing = (name: string) =>
     outcome({ ...row, mode: 'isolated-vm' }, 'cite', {
       ...response,
@@ -104,7 +104,7 @@ test('expects only the known missing API on a bare isolated-vm citation', () => 
         error: { code: 'UNSUPPORTED_OPERATION', missing: name, message: 'Missing API' },
       }),
     })
-  expect(missing('TextDecoder').expected).toBe(true)
+  expect(missing('TextDecoder').expected).toBe(false)
   expect(missing('CompressionStream').expected).toBe(false)
 })
 test('preserves separate cgroup readings and rejects fractional bytes', () => {
@@ -120,10 +120,19 @@ test('preserves separate cgroup readings and rejects fractional bytes', () => {
 
 test('checks native sample sums and refuses a full-file tiled read', () => {
   const value = [4096, 137226496, 35092]
+  const ranges = [
+    [0, 4],
+    [0, 4096],
+    [309906, 5198],
+    [351488, 5196],
+  ]
   const read = (readBytes: number) =>
-    verify('tiled-roi', { answer: { value, readBytes }, pictures: [] })
+    verify('tiled-roi', { answer: { value, readBytes, ranges }, pictures: [] })
   expect(read(14494)).toMatchObject({ readBytes: 14494 })
   expect(() => read(664517)).toThrow('Full read')
+  ranges.reverse()
+  expect(() => read(14494)).toThrow()
+  ranges.reverse()
   value[1] = 0
   expect(() => read(14494)).toThrow()
 })
@@ -170,6 +179,13 @@ test('pairs alternating trials and marks changes that cross zero', () => {
   if (!last) throw Error('No trial')
   last.status = 'failed'
   const [first, warm] = paired(rows)
+  expect(paired(rows).some((r) => r.metric === 'CPU ms per pass')).toBe(false)
+  for (const item of rows)
+    item.measurements = { cpuMs: item.settings?.build === 'baseline' ? 12 : 11 }
+  expect(paired(rows).find((r) => r.metric === 'CPU ms per pass')).toMatchObject({
+    pairs: 5,
+    delta: '-1.0 [-1.0,-1.0]',
+  })
   expect(first).toMatchObject({ pairs: 5, omitted: 1, mark: '~', delta: '0.0 [-2.0,2.0]' })
   expect(warm).toMatchObject({
     metric: 'warm ms',
@@ -188,4 +204,56 @@ test('pairs alternating trials and marks changes that cross zero', () => {
 
 test('rejects a substitute scan before decoding it', () => {
   expect(() => scanSource(import.meta.filename)).toThrow('Wrong Haeckel scan')
+})
+
+test('keeps forced GC samples separate from the reservation and timing', () => {
+  const measured: Row = {
+    ...row,
+    mode: 'node',
+    pass: 'memory',
+    settings: { calls: 1, forcedGC: true },
+  }
+  const run = (managedSampleBytes: number) =>
+    outcome(measured, 'cite', {
+      ...response,
+      stdout: JSON.stringify({
+        ...adapter,
+        checks: [proofs.cite.digest],
+        timing: { loadMs: null, firstMs: null, warmMs: [] },
+        memory: { managedRequiredBytes: 100 },
+        measurements: { managedSampleBytes, forcedCollections: 3 },
+      }),
+    })
+  expect(run(0).status).toBe('failed')
+  expect(run(80)).toMatchObject({
+    status: 'ok',
+    settings: { maxManagedBytes: 100 },
+    measurements: { managedSampleBytes: 80 },
+    timing: { firstMs: null },
+  })
+})
+
+test('keeps completed rows and rejects incomplete rounds and unexpected statuses', () => {
+  const ok = read(adapter)
+  expect(ok.unavailable.cpuMs).toBeTruthy()
+  expect(ok.measurements?.callsPerSecond).toBeCloseTo(2000 / 3)
+  const result = { schema, configuration: { planned: 2 }, rows: [ok] } as const
+  expect(completion({ ...result, rows: [ok] })).toMatchObject({ incomplete: true, failed: true })
+  for (const [code, status, expected] of [
+    ['SKIPPED', 'skipped', true],
+    ['UNTESTED', 'untested', true],
+    ['WRONG', 'wrong', false],
+    ['REFUSED', 'refused', false],
+    ['FAILED', 'failed', false],
+    ['MISSING_CAPABILITY', 'missing-capability', false],
+    ['KILLED', 'killed', false],
+    ['TIMEOUT', 'timeout', false],
+  ] as const) {
+    const item = read({ error: { code, message: 'Example' } })
+    expect(item).toMatchObject({ status, expected })
+    expect(completion({ ...result, rows: [ok, item] })).toMatchObject({
+      incomplete: false,
+      failed: !expected,
+    })
+  }
 })

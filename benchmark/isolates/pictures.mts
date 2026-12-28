@@ -57,6 +57,9 @@ export async function picture(id: string) {
       return inputs.thumbnail
     case 'deflate-stack':
       return inputs.plane
+    case 'filing':
+      if (!process.env.PJI_FILING) throw Error('Set PJI_FILING to the 2024 report')
+      return readFileSync(process.env.PJI_FILING)
     case 'fans':
       return readFileSync(
         new URL('../../docs-astro/public/demo-data/app/cite/fans-1.pdf', import.meta.url),
