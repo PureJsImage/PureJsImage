@@ -125,7 +125,9 @@ the same file in chunks. Each write waits for the previous one.
 The plan reads headers without decoding pixels. The limit you pass to `explainConvert` is
 for the proposed conversion. `convert` checks the actual input again. A tiny limit can
 stop it before it reads the header. In that case the error gives the space needed for
-inspection. A refusal aborts the sink once without writing. A later failure can leave a
+inspection. Use `explainConvert` or `--explain` to get the full bound. When neither
+destination fits, the error gives the smaller limit needed with a sink. The plan still
+shows the bound for the requested destination. A refusal aborts the sink once without writing. A later failure can leave a
 partial file. Discard it.
 
 The bound covers the built-in baseline and progressive JPEG decoder, one resize and

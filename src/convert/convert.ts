@@ -278,23 +278,25 @@ export function reserveHeaders(budget: Budget, bytes: number) {
 export function refuse(memory: ManagedMemory): never {
   const { requiredBytes, maxBytes, reason, buffers } = memory
   const collection = buffers.find((b) => b.kind === 'collection')
+  const sink = requiredBytes === undefined ? undefined : requiredBytes - (collection?.bytes ?? 0)
+  const noneFit = sink !== undefined && sink > maxBytes
+  const required = noneFit ? sink : requiredBytes
+  const message = noneFit
+    ? `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes.`
+    : reason
   const details = {
     stage: 'plan',
     limit: 'maxManagedBytes',
     unit: 'bytes',
     allowed: maxBytes,
     bytesWritten: 0,
-    ...(requiredBytes === undefined ? {} : { required: requiredBytes }),
-    ...(collection && requiredBytes !== undefined
-      ? {
-          alternatives: [
-            { change: 'sink', sameOutput: true, requiredBytes: requiredBytes - collection.bytes },
-          ],
-        }
+    ...(required === undefined ? {} : { required }),
+    ...(collection && sink !== undefined && sink <= maxBytes
+      ? { alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }] }
       : {}),
   }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw Object.assign(new ImageError(code, reason), { details })
+  throw Object.assign(new ImageError(code, message), { details })
 }
 
 type Job = Omit<PhotoJob, 'sink'> & Pick<DataRequest, 'sink'>

@@ -298,6 +298,27 @@ describe('managed conversion', () => {
     expect(exact.toUint8Array()).toEqual(ordinary.bytes)
   })
 
+  it('offers a sink only when its whole pass fits', async () => {
+    const input = await fixture()
+    const { managedMemory } = await explainConvert(input, recipe, {
+      maxManagedBytes,
+      destination: 'sink',
+    })
+    const sink = managedMemory?.requiredBytes
+    if (!sink) throw new Error('Missing sink bound')
+    const collect = await explainConvert(input, recipe, { maxManagedBytes: sink - 1 })
+    expect(collect.managedMemory?.requiredBytes).toBeGreaterThan(sink)
+    const refused = convert(input, recipe, { maxManagedBytes: sink - 1 })
+    await expect(refused).rejects.toMatchObject({
+      message: expect.stringContaining(`A sink needs ${sink} bytes`),
+      details: { required: sink, allowed: sink - 1 },
+    })
+    await expect(refused).rejects.not.toHaveProperty('details.alternatives')
+    await expect(convert(input, recipe, { maxManagedBytes: sink })).rejects.toMatchObject({
+      details: { alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }] },
+    })
+  })
+
   it('counts the coefficient planes and both copies of the collected output', async () => {
     const input = await fixture(true)
     const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes })
