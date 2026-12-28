@@ -67,9 +67,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 110.9 KiB | 45.8 KiB | 41.1 KiB |
-| Common web codecs | 948.0 KiB | 364.7 KiB | 301.7 KiB |
-| All stable codecs | 1849.4 KiB | 676.0 KiB | 544.7 KiB |
+| Core API | 110.9 KiB | 45.9 KiB | 41.1 KiB |
+| Common web codecs | 947.9 KiB | 364.7 KiB | 301.9 KiB |
+| All stable codecs | 1849.3 KiB | 676.0 KiB | 544.1 KiB |
 | Scientific platform | 281.9 KiB | 96.3 KiB | 82.0 KiB |
 | All scientific readers | 2312.6 KiB | 762.0 KiB | 599.0 KiB |
 | Geo raster platform | 157.3 KiB | 45.8 KiB | 39.3 KiB |
@@ -86,9 +86,9 @@ Generated for purejsimage 0.32.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API | `purejsimage` | 110.9 KiB | 45.8 KiB | 41.1 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 948.0 KiB | 364.7 KiB | 301.7 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1849.4 KiB | 676.0 KiB | 544.7 KiB |
+| Core API | `purejsimage` | 110.9 KiB | 45.9 KiB | 41.1 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 947.9 KiB | 364.7 KiB | 301.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1849.3 KiB | 676.0 KiB | 544.1 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 281.9 KiB | 96.3 KiB | 82.0 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 2312.6 KiB | 762.0 KiB | 599.0 KiB |
 
