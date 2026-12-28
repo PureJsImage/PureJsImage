@@ -253,12 +253,14 @@ export const prepareDecode = (
   format: string,
   operations: readonly PipelineOperation[],
   sourceOrientation: ExifOrientation,
+  internal = false,
 ) => {
   let jpegPlan: OutputPlan | undefined
   let fullSizeCrop = false
   return {
     options: format === 'jpeg' && {
-      matchChroma: true,
+      // A comparison needs colors averaged as other software does for its small copies.
+      matchChroma: !internal,
       [plannedDecodeScale](
         width: number,
         height: number,
@@ -838,7 +840,12 @@ export const executePipeline = async (
     const sourceOrientation = await readOrientation(context, operations, signal)
     reportOperation(evidence, 'decoder-open', 'start')
     const raw = sink instanceof RawOutput
-    const planning = prepareDecode(codec.format, operations, sourceOrientation)
+    const planning = prepareDecode(
+      codec.format,
+      operations,
+      sourceOrientation,
+      raw && sink.internal,
+    )
     const decoder: ImageDecoder & GainMapSource = await codec.createDecoder(source, limits, {
       preserveIcc: icc !== undefined,
       ...planning.options,

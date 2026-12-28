@@ -181,6 +181,34 @@ describe('evidence that is not enough', () => {
     expect(pair).toEqual(await findChanges([before], [after], options))
   })
 
+  it('sees a small edit in a reduced copy of a JPEG with strong colors', async () => {
+    const [width, height] = [384, 256]
+    const boxes = Uint8Array.from(
+      { length: width * height * 3 },
+      (_, i) => ((Math.floor(i / 39) + Math.floor(i / (width * 57)) + (i % 3)) % 2) * 255,
+    )
+    const large = await sharp(boxes, { raw: { width, height, channels: 3 } })
+      .jpeg({ quality: 96, chromaSubsampling: '4:2:0' })
+      .toBuffer()
+    // Decode the whole photo first. Sharp would otherwise use reduced JPEG samples.
+    const copy = await sharp(await sharp(large).raw().toBuffer(), {
+      raw: { width, height, channels: 3 },
+    })
+      .resize(96, 64, { kernel: 'mitchell' })
+      .raw()
+      .toBuffer()
+    const png = (data: Uint8Array) =>
+      saved(sharp(data, { raw: { width: 96, height: 64, channels: 3 } }))
+    const edited = Uint8Array.from(copy)
+    for (let y = 22; y < 30; y++)
+      for (let i = 3 * (96 * y + 36); i < 3 * (96 * y + 44); i++) {
+        const level = copy[i] ?? 0
+        edited[i] = level < 128 ? level + 100 : level - 100
+      }
+    expect((await verdict(large, await png(copy)))?.verdict).toBe('same')
+    expect((await verdict(large, await png(edited)))?.verdict).toBe('edited')
+  })
+
   it('calls a faint mark between equal pixels unclear, and one visible pixel an edit', async () => {
     const plain = await saved(scene(20))
     const marked = (levels: number, size: number) =>
