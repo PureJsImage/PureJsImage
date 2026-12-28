@@ -18,7 +18,13 @@ All notable changes to PureJsImage are documented in this file.
 ### Changed
 
 - Check rows marked `look` for a separate sign beside a PDF number. When the reading is uncertain, `value` and `within` are missing. In 0.32.0 the number could lose its minus sign without a warning.
+- Limit errors have shorter texts and the same codes. Read `code` and `details` in your program, not the text.
+  A class of yours that extends `ImageError` with its own `details` must fit the new type.
 - Inspection errors name `maxWorkingBytes` when that budget sets the pixel limit.
+- With `maxWorkingBytes`, `variants` and `explainVariants` accept JPEGs with a color profile and need fewer bytes.
+  `explainVariants` can refuse a damaged JPEG that it planned before.
+- TypeScript with the `browser` condition no longer accepts file paths in `convert`, `inspect` and other imports
+  that also open paths in Node.js. Browsers never could open them.
 - The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams.
 - [Folder jobs](docs/evidence.md) reuse table readings and pictures across questions about the same PDF page. We asked
   for three table rows four times each on page 55 of a 150-page annual report. After a first run in the same process,
@@ -31,6 +37,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `convert` with `maxBytes` no longer tries the same size forever when a picture is only a few pixels wide.
 - PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
 - Readers that need a missing API now name it in `details.missing` so the host can supply it.
 - Closing a PDF document or image view releases its input buffers.
