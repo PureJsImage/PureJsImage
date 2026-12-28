@@ -418,7 +418,7 @@ beat the 50% goal in every pair. Median warm time for single cells fell by 39%.
 ## Progress
 
 P0 marks required work. P1 is the next priority. P2 and hosted measurements are optional.
-116 of 132 items have evidence for the full outcome.
+117 of 132 items have evidence for the full outcome.
 Test names refer to [unit tests](../../tests/), [browser cases](../../browser-tests/),
 [site tests](../../browser-tests/site/), [runner checks](../../benchmark/isolates/),
 [Lambda](../../benchmark/aws-lambda/) or [sandboxes](../../sandboxes/).
