@@ -1,4 +1,4 @@
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { positiveInteger } from '../limits.ts'
 
 export interface CanonicalJsonLimits {
@@ -95,7 +95,9 @@ const hex = (bytes: Uint8Array): string => {
 
 export const sha256Text = async (domain: string, text: string): Promise<string> => {
   if (typeof globalThis.crypto?.subtle?.digest !== 'function') {
-    throw invalidInput('SHA-256 requires the Web Crypto API')
+    throw new ImageError('UNSUPPORTED_OPERATION', 'SHA-256 requires the Web Crypto API', {
+      details: { missing: 'crypto' },
+    })
   }
   const bytes = new TextEncoder().encode(`${domain}\u0000${text}`)
   return hex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)))

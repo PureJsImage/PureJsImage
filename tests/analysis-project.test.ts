@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createBuiltInAnalysisValueTypeRegistry,
   executeGraph,
@@ -120,6 +120,22 @@ const validProject = async (): Promise<AnalysisProjectV1> => {
 }
 
 describe('AnalysisProject V1', () => {
+  it('does not call a good project invalid when the host lacks a class', async () => {
+    const project = await validProject()
+    for (const missing of ['crypto', 'TextEncoder']) {
+      vi.stubGlobal(missing, undefined)
+      Reflect.deleteProperty(globalThis, missing)
+      try {
+        await expect(validateAnalysisProjectV1(project, options)).rejects.toMatchObject({
+          code: 'UNSUPPORTED_OPERATION',
+          details: { missing },
+        })
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    }
+  })
+
   it('normalizes the normative envelope and resolves source and ROI references', async () => {
     const project = await validProject()
     const validation = await validateAnalysisProjectV1(project, options)

@@ -1,6 +1,5 @@
-import { ImageError, limitExceeded, unsupportedFormat, unsupportedOperation } from '../errors.ts'
+import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
 import { inflateWebPng } from '../codecs/png-inflate.ts'
-import { throwMissing } from '../host-globals.ts'
 import { badFont, checkOutlines, maxFontBytes, Table } from './tables.ts'
 
 const align4 = (n: number) => 4 * Math.ceil(n / 4)
@@ -22,7 +21,6 @@ async function inflateTable(
       total += chunk.byteLength
     }
   } catch (error) {
-    throwMissing(error)
     if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')
       throw badFont('WOFF table expands beyond its declared length')
     throw badFont('invalid WOFF zlib stream')
@@ -102,7 +100,11 @@ export async function woffTables(root: Table): Promise<Map<string, Table>> {
   if (priv) block(priv, privLen, false)
   if (end !== root.length) throw badFont('unexpected WOFF trailing bytes')
   if (compressed && typeof DecompressionStream !== 'function')
-    throw unsupportedOperation('Compressed WOFF tables require DecompressionStream')
+    throw new ImageError(
+      'UNSUPPORTED_OPERATION',
+      'Compressed WOFF tables require DecompressionStream',
+      { details: { missing: 'DecompressionStream' } },
+    )
 
   const tables = new Map<string, Table>()
   for (const r of records) {

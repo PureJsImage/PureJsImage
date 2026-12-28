@@ -308,7 +308,11 @@ const writePixel = (
 
 const inflate = async (data: Uint8Array, encoding: 'deflate' | 'zlib'): Promise<Uint8Array> => {
   if (typeof DecompressionStream !== 'function') {
-    throw unsupportedOperation('HEIF generic compression requires DecompressionStream')
+    throw new ImageError(
+      'UNSUPPORTED_OPERATION',
+      'HEIF generic compression requires DecompressionStream',
+      { details: { missing: 'DecompressionStream' } },
+    )
   }
   const inflateOnce = async (format: CompressionFormat): Promise<Uint8Array> => {
     const stream = new Blob([data.slice()]).stream().pipeThrough(new DecompressionStream(format))
