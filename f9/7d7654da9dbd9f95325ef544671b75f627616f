@@ -1,0 +1,21 @@
+docs/measurement-raman.md
+  s_6619566bbf0d23::t_3a083fee78b121 44
+docs-astro/src/pages/guides/isolates.astro
+  s_6619566bbf0d23::t_0cfcfca5f92e40 76-77,88,99,104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f97d7654da9dbd9f95325ef544671b75f627616f",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
