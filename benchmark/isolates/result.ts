@@ -29,7 +29,9 @@ export const memoryKeys = [
   'managedRequiredBytes',
   'cgroupPeakBytes',
 ] as const
-export type Memory = Record<(typeof memoryKeys)[number], number | null>
+export const cgroupKeys = ['cgroupMaxBytes', 'cgroupAnonBytes', 'cgroupFileBytes'] as const
+export type Memory = Record<(typeof memoryKeys)[number], number | null> &
+  Partial<Record<(typeof cgroupKeys)[number], number | null>>
 type Fields = Record<string, string | number | boolean>
 export interface Row {
   job: string
@@ -84,7 +86,13 @@ export function isTiming(v: unknown): v is Timing {
   )
 }
 export function isMemory(v: unknown): v is Memory {
-  return record(v) && memoryKeys.every((k) => v[k] === null || count(v[k]))
+  return (
+    record(v) &&
+    memoryKeys.every((k) => v[k] === null || count(v[k])) &&
+    cgroupKeys.every(
+      (k) => v[k] === undefined || v[k] === null || (metric(v[k]) && Number.isSafeInteger(v[k])),
+    )
+  )
 }
 export function measurements(v: unknown): v is Record<string, number> {
   return (

@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { outcome } from './cell.mts'
+import { proofs, verify } from './check.mts'
+import { csv } from './report.mts'
+import { type Row, readResult, schema } from './result.ts'
+
+const example = readResult(
+  JSON.parse(readFileSync(new URL('./example.json', import.meta.url), 'utf8')),
+)
+const base = example.rows[0]
+if (!base) throw Error('Missing sample')
+const row: Row = { ...base, pass: 'time', settings: { calls: 2 } }
+const adapter = {
+  timing: { loadMs: null, firstMs: 1, warmMs: [2] },
+  memory: { processPeakRssBytes: 1234 },
+  checks: [proofs.cite.digest, proofs.cite.digest],
+  versions: { node: process.version },
+}
+const response = { status: 0, signal: null, stdout: JSON.stringify(adapter), stderr: '' }
+const read = (value: unknown) =>
+  outcome(row, 'cite', { ...response, stdout: `progress\n${JSON.stringify(value)}\n` })
+
+test('checks every warm result and count before reporting times', () => {
+  const ok = read(adapter)
+  expect(ok.status).toBe('ok')
+  expect(ok.memory?.guestSampleBytes).toBeNull()
+  expect(ok.unavailable.guestSampleBytes).toBeTruthy()
+  for (const checks of [[proofs.cite.digest], [proofs.cite.digest, 'wrong']]) {
+    expect(read({ ...adapter, checks })).toMatchObject({ expected: false, status: 'wrong' })
+  }
+  expect(read({ ...adapter, timing: { ...adapter.timing, warmMs: [] } }).status).toBe('failed')
+  expect(read({ ...adapter, memory: { processPeakRssBytes: 1.25 } }).status).toBe('failed')
+})
+test('reports signals, timeout, refusal and missing tools separately', () => {
+  expect(outcome(row, 'cite', { ...response, signal: 'SIGKILL' })).toMatchObject({
+    status: 'killed',
+    reason: 'SIGKILL',
+    expected: false,
+  })
+  expect(
+    outcome(row, 'cite', {
+      ...response,
+      error: Object.assign(Error(), { code: 'ETIMEDOUT' }),
+      signal: 'SIGKILL',
+    }).status,
+  ).toBe('timeout')
+  expect(read({ error: { code: 'LIMIT_EXCEEDED', message: 'Limit reached' } })).toMatchObject({
+    status: 'refused',
+    expected: false,
+  })
+  expect(read({ error: { code: 'UNTESTED', message: 'Unavailable' } })).toMatchObject({
+    status: 'untested',
+    expected: true,
+  })
+  expect(
+    read({ error: { code: 'UNSUPPORTED_OPERATION', missing: 'TextDecoder', message: 'Missing' } }),
+  ).toMatchObject({ status: 'missing-capability', expected: false })
+})
+test('rejects damaged images and incorrect numbers', () => {
+  expect(() => verify('page', { answer: [], pictures: [Uint8Array.of(0)] })).toThrow()
+  expect(() =>
+    verify('thumbnail', { answer: 'image/jpeg', pictures: [Uint8Array.of(0)] }),
+  ).toThrow()
+  expect(() =>
+    verify('plane', { answer: { width: 2048, height: 2048, sum: 0 }, pictures: [] }),
+  ).toThrow()
+  expect(verify('empty', { answer: 'ok', pictures: [] }).digest).toBe(proofs.empty.digest)
+})
+test('keeps missing rows, empty metrics and quoted labels in CSV', () => {
+  const text = csv({ schema, label: 'a,"b"', rows: example.rows })
+  expect(text.trim().split('\n')).toHaveLength(3)
+  expect(text).toContain('"untested"')
+  expect(text).toContain('"a,""b"""')
+})
+
+test('checks every inspector call without attributing its duration to the job', () => {
+  const memory = { ...row, pass: 'memory', settings: { calls: 1 } } as const
+  const answer = {
+    ...adapter,
+    checks: [proofs.cite.digest],
+    timing: { loadMs: null, firstMs: null, warmMs: [] },
+    memory: { hostSampleBytes: 100, guestSampleBytes: 90 },
+  }
+  const cell = outcome(memory, 'cite', { ...response, stdout: JSON.stringify(answer) })
+  expect(cell.status).toBe('ok')
+  expect(cell.memory).toMatchObject({
+    hostSampleBytes: 100,
+    guestSampleBytes: 90,
+    processPeakRssBytes: null,
+  })
+  expect(
+    outcome(memory, 'cite', { ...response, stdout: JSON.stringify({ ...answer, checks: [] }) })
+      .status,
+  ).toBe('wrong')
+})
+
+test('expects only the known missing API on a bare isolated-vm citation', () => {
+  const missing = (name: string) =>
+    outcome({ ...row, mode: 'isolated-vm' }, 'cite', {
+      ...response,
+      stdout: JSON.stringify({
+        error: { code: 'UNSUPPORTED_OPERATION', missing: name, message: 'Missing API' },
+      }),
+    })
+  expect(missing('TextDecoder').expected).toBe(true)
+  expect(missing('CompressionStream').expected).toBe(false)
+})
+test('preserves separate cgroup readings and rejects fractional bytes', () => {
+  const memory = {
+    cgroupPeakBytes: 17,
+    cgroupMaxBytes: 100,
+    cgroupAnonBytes: 12,
+    cgroupFileBytes: 0,
+  }
+  expect(read({ ...adapter, memory }).memory).toMatchObject(memory)
+  expect(read({ ...adapter, memory: { ...memory, cgroupFileBytes: 1.5 } }).status).toBe('failed')
+})
