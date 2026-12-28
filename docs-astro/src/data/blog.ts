@@ -9,7 +9,7 @@ export const blogPosts = [
     topic: 'New versions',
     title: 'New in PureJsImage 0.32: one table from a folder of PDF reports',
     description:
-      'Ask every PDF in a folder for the same values and check each one against a small picture. Also new: PDF tables as CSV, scans with Tesseract and folder comparison.',
+      'Ask every PDF in a folder for the same values and check each one against a small picture. Also new: PDF tables as CSV, scanned pages and folder comparison.',
   },
   {
     href: '/blog/purejsimage-0-31/',

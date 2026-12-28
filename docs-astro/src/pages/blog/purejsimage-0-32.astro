@@ -7,7 +7,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 
 const title = 'New in PureJsImage 0.32: one table from a folder of PDF reports'
 const description =
-  'Ask every PDF in a folder for the same values and check each one against a small picture. Also new: PDF tables as CSV, scans with Tesseract and folder comparison.'
+  'Ask every PDF in a folder for the same values and check each one against a small picture. Also new: PDF tables as CSV, scanned pages and folder comparison.'
 const guide = (path: string) => `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${path}`
 const files = '/demo-data/app/lamps'
 
@@ -75,7 +75,7 @@ const counts = [
             <img src={`${files}/result/pictures/lamp-102.pdf/power.png`} width="338" height="50" loading="lazy" decoding="async" alt="The row Power at full load with 12.6 W under the heading Measured value" />
             <figcaption>We made the reports for this example. All names and numbers are invented.</figcaption>
           </figure>
-          <p>A value in doubt is never compared with a limit. It says <code>look</code> or <code>unclear</code>, with the reason. <a href="/guides/one-table-from-many-reports/">Try it with eight sample reports</a>.</p>
+          <p>A value in doubt is never compared with a limit. It says <code>look</code> or <code>unclear</code>, with the reason. <a href="/guides/one-table-from-many-reports/">Try it with eight sample reports</a>. The name of the command can still change.</p>
         </section>
 
         <section id="wrong">
@@ -131,10 +131,9 @@ const counts = [
         <section id="limits">
           <h2>What can’t it do?</h2>
           <ul>
-            <li><strong>Be sure about every name:</strong> the names of rows and headings are experimental. In a found value, they can be wrong without a note.</li>
+            <li><strong>Be sure about every name:</strong> the names of rows and headings are experimental. When you search for a number, they can be wrong without a note.</li>
             <li><strong>Read text on its own:</strong> it has no text recognition. You choose the program for scans.</li>
             <li><strong>Read a limit in a footnote:</strong> put that number into the job.</li>
-            <li><strong>Keep its name for sure:</strong> the command <code>evidence</code> can still get another name.</li>
           </ul>
         </section>
 
@@ -152,6 +151,7 @@ const counts = [
 <style>
   table { font-variant-numeric: tabular-nums; }
   th[scope="row"] { font-size: inherit; letter-spacing: 0; text-transform: none; }
+  #tables p code { white-space: nowrap; }
   figure { margin: 21px 0 29px; }
   figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; }
   figcaption { margin-top: 9px; color: var(--text-soft); font-size: 14px; }
