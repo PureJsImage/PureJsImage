@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { outcome } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
 import { scanSource } from './pictures.mts'
-import { csv, paired } from './report.mts'
+import { completion, csv, paired } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
 
 const example = readResult(
@@ -96,7 +96,7 @@ test('checks every inspector call without attributing its duration to the job', 
   ).toBe('wrong')
 })
 
-test('expects only the known missing API on a bare isolated-vm citation', () => {
+test('rejects missing APIs now covered by the portable fallback', () => {
   const missing = (name: string) =>
     outcome({ ...row, mode: 'isolated-vm' }, 'cite', {
       ...response,
@@ -104,7 +104,7 @@ test('expects only the known missing API on a bare isolated-vm citation', () => 
         error: { code: 'UNSUPPORTED_OPERATION', missing: name, message: 'Missing API' },
       }),
     })
-  expect(missing('TextDecoder').expected).toBe(true)
+  expect(missing('TextDecoder').expected).toBe(false)
   expect(missing('CompressionStream').expected).toBe(false)
 })
 test('preserves separate cgroup readings and rejects fractional bytes', () => {
@@ -215,4 +215,29 @@ test('keeps forced GC samples separate from the reservation and timing', () => {
     measurements: { managedSampleBytes: 80 },
     timing: { firstMs: null },
   })
+})
+
+test('keeps completed rows and rejects incomplete rounds and unexpected statuses', () => {
+  const ok = read(adapter)
+  expect(ok.unavailable.cpuMs).toBeTruthy()
+  expect(ok.measurements?.callsPerSecond).toBeCloseTo(2000 / 3)
+  const result = { schema, configuration: { planned: 2 }, rows: [ok] } as const
+  expect(completion({ ...result, rows: [ok] })).toMatchObject({ incomplete: true, failed: true })
+  for (const [code, status, expected] of [
+    ['SKIPPED', 'skipped', true],
+    ['UNTESTED', 'untested', true],
+    ['WRONG', 'wrong', false],
+    ['REFUSED', 'refused', false],
+    ['FAILED', 'failed', false],
+    ['MISSING_CAPABILITY', 'missing-capability', false],
+    ['KILLED', 'killed', false],
+    ['TIMEOUT', 'timeout', false],
+  ] as const) {
+    const item = read({ error: { code, message: 'Example' } })
+    expect(item).toMatchObject({ status, expected })
+    expect(completion({ ...result, rows: [ok, item] })).toMatchObject({
+      incomplete: false,
+      failed: !expected,
+    })
+  }
 })

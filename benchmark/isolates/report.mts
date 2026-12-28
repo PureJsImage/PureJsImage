@@ -154,6 +154,13 @@ export function csv(result: Result) {
   return `${[header.join(','), ...lines].join('\n')}\n`
 }
 
+export function completion(result: Result) {
+  const planned = result.configuration?.planned
+  const incomplete = typeof planned === 'number' && planned !== result.rows.length
+  const failed = incomplete || result.rows.some((r) => !r.expected || r.status === 'wrong')
+  return { planned, incomplete, failed }
+}
+
 export function report(file: string, csvFile?: string, site?: string) {
   const result = readResult(JSON.parse(readFileSync(file, 'utf8')))
   const groups = Map.groupBy(result.rows, (r) =>
@@ -199,8 +206,7 @@ export function report(file: string, csvFile?: string, site?: string) {
     if (comparison.length) console.table(comparison)
     else console.log('No matching measurements.')
   }
-  const planned = result.configuration?.planned
-  const incomplete = typeof planned === 'number' && planned !== result.rows.length
+  const { planned, incomplete, failed } = completion(result)
   console.log(
     file,
     result.rows.length,
@@ -211,6 +217,5 @@ export function report(file: string, csvFile?: string, site?: string) {
   )
   if (csvFile) writeFileSync(csvFile, csv(result), { flag: 'wx' })
   if (site) writeFileSync(site, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' })
-  if (incomplete || result.rows.some((r) => !r.expected || r.status === 'wrong'))
-    process.exitCode = 1
+  if (failed) process.exitCode = 1
 }

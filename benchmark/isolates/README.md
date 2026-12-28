@@ -374,3 +374,14 @@ RPC. The agent encodes the bytes in base64. The host buffers up to 1 MB of respo
 before returning it. The client reads text and decodes the pictures for verification.
 The upload, RPC result, text and decoded images may coexist. These copies are outside
 the managed conversion reservation.
+
+The full reference jobs now supply their own fallbacks. A missing API in isolated-vm
+is unexpected. To inspect an interrupted run, use `--report FILE`. It prints the saved
+row count and exits 1 for an incomplete round. Rows already saved remain readable.
+
+In timing passes `adapterMs` includes process startup, calls, verification and shutdown.
+For workerd, `startupMs` ends at the first readiness response. `toHeadersMs` includes
+upload, execution and the wait for response headers. `drainMs` covers reading the response
+text after headers. These two values are sums over calls. The transport overlaps the job,
+so the runner cannot isolate the upload time. Request and response sizes count the last
+body before JSON decoding. The browser and raw V8 adapters have no separate transfer timer.

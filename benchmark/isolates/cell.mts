@@ -29,14 +29,7 @@ export const modes = ['node', 'node-public', 'deno', 'bun', ...workers, ...hosts
 const here = import.meta.dirname
 
 export function problem(row: Row, status: Status, reason: string): Row {
-  const expected =
-    status === 'untested' ||
-    status === 'skipped' ||
-    (status === 'missing-capability' &&
-      row.mode === 'isolated-vm' &&
-      (row.job === 'plane'
-        ? /\bDecompressionStream\b/.test(reason)
-        : ['page', 'cite'].includes(row.job) && /\bTextDecoder\b/.test(reason)))
+  const expected = status === 'untested' || status === 'skipped'
   return {
     ...row,
     status,
@@ -245,6 +238,7 @@ export function invoke(row: Row, job: Job, assets: string) {
       ? openSync(tmpdir(), 'r')
       : undefined
   try {
+    const start = performance.now()
     const result = spawnSync(bin, [...args, adapter, mode, job, String(calls), row.pass], {
       env: {
         ...process.env,
@@ -257,7 +251,10 @@ export function invoke(row: Row, job: Job, assets: string) {
       encoding: 'utf8',
       maxBuffer: 1024 * 1024,
     })
-    return outcome(row, job, result)
+    const adapterMs = performance.now() - start
+    const cell = outcome(row, job, result)
+    if (cell.pass === 'time' && cell.measurements) cell.measurements.adapterMs = adapterMs
+    return cell
   } finally {
     if (fd !== undefined) closeSync(fd)
   }

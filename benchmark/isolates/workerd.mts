@@ -70,11 +70,13 @@ async function run() {
   const { call, timing, measurements, checks } = samples(job)
   const text = (debug && !bound ? stops : '') + readFileSync(file, 'utf8')
   const socket = debug ? await port() : 0
+  const startup = performance.now()
   const worker = direct
     ? directWorker(text, socket)
     : await local(text, bound, 'trial', socket, debug ? stops : '')
   try {
     await (await worker.dispatchFetch(await worker.ready)).text()
+    if (!debug) measurements.startupMs = performance.now() - startup
     const { pid, cpu } = counters()
     const code = bound
       ? `${debug ? stops : ''}export default async tools => (await tools.size())===1 ? {answer:'ok',pictures:[]} : tools.run()`
@@ -85,8 +87,14 @@ async function run() {
       const response = direct
         ? await worker.dispatchFetch('http://host/', { method: 'POST', body: input })
         : await post(worker, code, input)
+      const headers = performance.now()
       const body = await response.text()
       const ms = performance.now() - start
+      if (!debug) {
+        measurements.toHeadersMs = (measurements.toHeadersMs ?? 0) + headers - start
+        measurements.drainMs = (measurements.drainMs ?? 0) + ms - (headers - start)
+        measurements.requestBytes = input.length + (direct ? 0 : Buffer.byteLength(code))
+      }
       if (cpu && tick !== undefined) measurements.cpuMs = (measurements.cpuMs ?? 0) + cpu() - tick
       if (!response.ok)
         throw Object.assign(Error(`Worker returned HTTP ${response.status}`), {
