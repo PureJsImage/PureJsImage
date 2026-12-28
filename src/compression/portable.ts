@@ -1,6 +1,7 @@
 import { ImageError, invalidInput } from '../errors.ts'
+import { portable } from '../host-globals.ts'
 import type { DeflateEncoder } from '../runtime.ts'
-import { drainStream, portable } from '../stream-inflate.ts'
+import { drainStream } from '../stream-inflate.ts'
 
 // A host may supply DecompressionStream without Blob. Keep its decompressor in that case.
 const inflate: typeof portable.inflate = async (

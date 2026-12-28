@@ -1,18 +1,7 @@
 import { throwIfAborted, waitForPromise } from './abort.ts'
 import { ImageError, invalidInput, limitExceeded } from './errors.ts'
-import { missingGlobal } from './host-globals.ts'
+import { portable } from './host-globals.ts'
 import { cancelReader } from './stream-cancel.ts'
-
-export { missingGlobal as missingStream }
-
-export const portable: {
-  inflate: (
-    missing: 'Blob' | 'DecompressionStream',
-    ...args: Parameters<typeof import('./compression/inflate.ts').inflateBuffer>
-  ) => Promise<void>
-  png?: (input: AsyncIterable<Uint8Array>, maximum: number) => AsyncIterable<Uint8Array>
-  deflate?: (onData: (chunk: Uint8Array) => Promise<void>) => import('./runtime.ts').DeflateEncoder
-} = { inflate: missingGlobal }
 
 /** Pass every chunk to `write`, like `pipeTo()`, but stop safely after an error or an abort. */
 export const drainStream = async (

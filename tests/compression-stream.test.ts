@@ -14,8 +14,9 @@ import { zlibDeflate } from '../src/compression/deflate.ts'
 import { createDeflateEncoder } from '../src/compression/deflate-stream.ts'
 import { inflateChunks } from '../src/compression/inflate.ts'
 import { enableCompression } from '../src/compression/portable.ts'
+import { portable } from '../src/host-globals.ts'
 import { inflate } from '../src/readers/pdf/filters.ts'
-import { inflateBytes, portable } from '../src/stream-inflate.ts'
+import { inflateBytes } from '../src/stream-inflate.ts'
 
 async function* parts<T extends ArrayBufferLike>(data: Uint8Array<T>, step = 997) {
   for (let offset = 0; offset < data.length; offset += step)
