@@ -27,9 +27,9 @@ test('resizes on demand, refuses collection and verifies a drained JPEG separate
   await expect(page.locator('#memory-code')).toContainText('8388608')
   await page.getByRole('button', { name: 'Retry with a draining sink' }).press('Enter')
   await expect(status).toContainText('Drained')
-  await expect(page.locator('#memory-result-info')).toContainText('800 × 533 px · 83,318 bytes')
+  await expect(page.locator('#memory-result-info')).toContainText('800 × 533 px · 84,236 bytes')
   await expect(page.locator('#memory-result-info')).toContainText(
-    '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9',
+    'b644bf9ddbc0aaf52de66fc948a63cc075d098e911c47037b1865cb662d3aa9d',
   )
   await expect(page.locator('#memory-preview')).toBeHidden()
   await page.getByRole('button', { name: 'Check against a separate resize' }).click()

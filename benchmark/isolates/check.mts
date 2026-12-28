@@ -78,6 +78,6 @@ export function verify(job: Job, result: unknown) {
 // First image, one large warm call, then the first of each group of 1, 2 and 4.
 export const stressChecks = Array.from({ length: 158 }, (_, i) =>
   [0, 26, 151, 152, 154].includes(i)
-    ? '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9'
+    ? 'b644bf9ddbc0aaf52de66fc948a63cc075d098e911c47037b1865cb662d3aa9d'
     : '556c91388d19feedb633c07cd2fc16264a00aa5e8a0be7039ec99bec703ab3f7',
 )

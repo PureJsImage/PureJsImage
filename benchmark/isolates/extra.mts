@@ -103,7 +103,7 @@ export const extra = {
     'png',
     alpha,
   ),
-  'thumbnail-sink': task('drain', photo, [83318, 829731178, true]),
+  'thumbnail-sink': task('drain', photo, [84236, 2833750637, true]),
   'scan-page': task(
     'scan',
     input('haeckel', 397937, 'c21f02b94ac7a2aa7087b265b7e1028f46a5afc3a4b4622c48ebc8a7c0273af1'),

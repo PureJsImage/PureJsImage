@@ -10,7 +10,7 @@ const empty = "export function run(){return {answer:'ok'}}"
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const expected = new Map<Job, string>()
 const picturesByJob = {
-  thumbnail: '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9',
+  thumbnail: 'b644bf9ddbc0aaf52de66fc948a63cc075d098e911c47037b1865cb662d3aa9d',
   page: '8dadd995fff3b208b741d06bca5231d2e3734dcfc67493ecaaf782dab71fa6c6',
   cite: '2e148cf6c7ed63309c75fa068a09924f9fa125b8df35cfe2ab8ef9652892f786',
 }

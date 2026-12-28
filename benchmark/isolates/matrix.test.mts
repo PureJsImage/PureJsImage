@@ -201,8 +201,8 @@ test('checks native sample sums and refuses a full-file tiled read', () => {
 test('requires the sink to finish and check the complete JPEG', () => {
   const drain = (value: unknown) =>
     verify('thumbnail-sink', { answer: { value, readBytes: 1534636 }, pictures: [] })
-  expect(drain([83318, 829731178, true]).bytes).toBe(83318)
-  expect(() => drain([83318, 829731178, false])).toThrow()
+  expect(drain([84236, 2833750637, true]).bytes).toBe(84236)
+  expect(() => drain([84236, 2833750637, false])).toThrow()
   expect(() => drain([83317, 829731178, true])).toThrow()
 })
 

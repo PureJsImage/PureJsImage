@@ -343,7 +343,7 @@ try {
     timeout: 15000, promise: true, copy: true
   })
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
-    '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9')
+    'b644bf9ddbc0aaf52de66fc948a63cc075d098e911c47037b1865cb662d3aa9d')
   console.log('JPEG matched')
 } finally {
   isolate.dispose()
@@ -352,7 +352,7 @@ JS
 ```
 
 For secure-exec, check the installed version's NodeRuntime constructor and driver exports
-before running this candidate. Look for a JPEG of 83,318 bytes starting with 255 and 216.
+before running this candidate. Look for a JPEG of 84,236 bytes starting with 255 and 216.
 
 ```sh
 npm install --no-save secure-exec
