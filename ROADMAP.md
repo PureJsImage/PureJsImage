@@ -15,6 +15,12 @@ See the [manifest](capabilities/manifest.json) for the exact formats and limits.
 
 ## Current plan
 
+[Will this image job fit?](docs/architecture/runtime-memory-0.33.md) is the plan for 0.33.
+It starts with resizing a large photo on a small server. The [checklist](docs/architecture/runtime-memory-0.33.md#progress)
+covers memory limits, retries that keep the same output and measurements across runtimes.
+
+## Previous plan
+
 [Answers that can be checked](docs/architecture/evidence.md) is the plan after 0.31.
 The main job is to answer a question across a folder and let someone check each answer.
 The examples are power limits in test reports, peak ratios on a Raman map and changes to a photo catalog.
