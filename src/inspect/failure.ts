@@ -89,8 +89,8 @@ export function failure(error: unknown, state: Discovery) {
           ? 'Supply the same-stem .ibd file containing the matching UUID.'
           : selected?.id === 'purejsimage/ome-tiff'
             ? 'Select the other OME-TIFF files referenced by the image metadata.'
-            : recognized?.registeredFormat && selected?.id === 'purejsimage/envi'
-              ? 'Run inspect without "reader" to check the file type.'
+            : selected?.id === 'purejsimage/envi'
+              ? 'Add the matching .hdr or data file in the same folder, or inspect without "reader" if this is another format.'
               : 'Add the required companion in the same folder and inspect again.',
     } as const
   }
