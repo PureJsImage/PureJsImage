@@ -1,0 +1,28 @@
+docs-astro/src/pages/index.astro
+  s_6619566bbf0d23::t_3a083fee78b121 124,131,343
+docs-astro/src/pages/guides/image-memory.astro
+  s_6619566bbf0d23::t_26daf2ced0012e 12
+  s_6619566bbf0d23::t_0cfcfca5f92e40 3,10-11,14,33-37
+  s_6619566bbf0d23::t_be8fefba94c20c 13
+docs-astro/src/pages/search.json.ts
+  s_6619566bbf0d23::t_3a083fee78b121 64-67
+  s_6619566bbf0d23::t_498e6ba472ae65 63
+browser-tests/site/xray-memory.spec.ts
+  s_6619566bbf0d23::t_4dc40ca1153624 90-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d89e9b2bb542bc8a002f8addbf88fc8b7f231d7b",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
