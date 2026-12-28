@@ -132,6 +132,24 @@ describe('two folders of pictures', () => {
     expect(changes.pictures).toEqual([byName('sign.jpg')])
   })
 
+  it('says in both directions that a file has another number of frames', async () => {
+    const still = await scene(18).gif().toBuffer()
+    const moving = await sharp([still, await scene(19).gif().toBuffer()], {
+      join: { animated: true },
+    })
+      .gif()
+      .toBuffer()
+    const file = (bytes: Buffer) => [new File([new Uint8Array(bytes)], 'a.gif')]
+    for (const [before, after, counts] of [
+      [moving, still, '2 before, 1 now'],
+      [still, moving, '1 before, 2 now'],
+    ] as const)
+      expect((await browserChanges(file(before), file(after))).notes).toEqual([
+        '1 file has several pictures or frames. Only the first of each was compared.',
+        `The number of pictures or frames changed in a.gif (${counts}).`,
+      ])
+  })
+
   it('stops, and refuses what it cannot compare', async () => {
     const stopped = AbortSignal.abort(new Error('enough'))
     await expect(findChanges(old(), next(), { signal: stopped })).rejects.toThrow('enough')

@@ -52,6 +52,7 @@ export function sameNames<T extends { readonly name: string }>(
 
 interface FileItem extends Item {
   readonly input: Input
+  /** 0 until the file is opened. */
   frames: number
 }
 
@@ -65,7 +66,7 @@ function itemOf(input: Input, platform: FormatPlatform, options: ChangeOptions):
   return {
     input,
     name: file,
-    frames: 1,
+    frames: 0,
     async open<T>(use: (picture: Picture) => Promise<T>): Promise<T> {
       const name = file.slice(file.lastIndexOf('/') + 1)
       return withInput(
@@ -129,7 +130,14 @@ export async function compareFiles(
       }),
     )
     .sort((a, b) => compareNames(a.new ?? a.old ?? '', b.new ?? b.old ?? ''))
-  const several = news.filter(({ frames }) => frames > 1).length
+  const several = outcomes.filter(({ old, new: next }) =>
+    [old, next].some((item) => item && item.frames > 1),
+  ).length
+  const other = outcomes.flatMap(({ old, new: next }) =>
+    old?.frames && next?.frames && old.frames !== next.frames
+      ? [`${next.name} (${old.frames} before, ${next.frames} now)`]
+      : [],
+  )
   const report = reportOf(
     pictures,
     [
@@ -141,7 +149,12 @@ export async function compareFiles(
     ],
     several
       ? [
-          `${several === 1 ? '1 new file has' : `${several} new files have`} several pictures or frames. Only the first of each was compared.`,
+          `${several === 1 ? '1 file has' : `${several} files have`} several pictures or frames. Only the first of each was compared.`,
+          ...(other.length
+            ? [
+                `The number of pictures or frames changed in ${other.slice(0, 5).join(', ')}${other.length > 5 ? ` and ${other.length - 5} more` : ''}.`,
+              ]
+            : []),
         ]
       : [],
   )
