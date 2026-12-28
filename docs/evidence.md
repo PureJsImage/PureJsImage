@@ -103,7 +103,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
   table, the group above it is added: `Fan B, 30 cm > High`.
 - Each question in `ask` can have its own `each`. An `each` beside `ask` is for all questions without one.
 - For a limit in another table, use the same row names and the same heading over those names. The rows can be in a different order.
-- Several tables with the same heading: add `near` with words of the title. A table whose title lacks one is `unclear`.
+- Several tables with the same heading: add `near` with words of the title. A title without the same word, sign or unit is `unclear`.
 - A wrong job fails before a file is read. The message names the field and says what to write there.
 
 ## Read the table

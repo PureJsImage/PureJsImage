@@ -11,19 +11,21 @@ export const notSeen =
 const notAround = 'Not found around this place: '
 const inOthers = 'In the names of other rows or columns: '
 const outsideNames = 'Close to this place, but not in its row, headings or title: '
+const alsoHere = 'These other conditions stand here too: '
 
 /** What `near` does not confirm. */
-export const notesOfNear = ({ lacking, elsewhere, outside }: Unmet) =>
+export const notesOfNear = ({ lacking, elsewhere, outside, also }: Unmet) =>
   (
     [
       [notAround, lacking],
       [inOthers, elsewhere],
       [outsideNames, outside],
+      [alsoHere, also],
     ] as const
   ).flatMap(([start, words]) => (words.length ? [`${start}${words.map(quoted).join(', ')}.`] : []))
 /** The words of `near` are not in a citation, so these notes cannot be made again. */
 const isAboutSearch = (note: string) =>
-  [notAround, inOthers, outsideNames].some((start) => note.startsWith(start))
+  [notAround, inOthers, outsideNames, alsoHere].some((start) => note.startsWith(start))
 export const notRead = (reason: string) => `The words of this page could not be read. ${reason}`
 
 export const notesOfMatch = (find: string, { likeness, text, raised, apart, notChosen }: Match) => [

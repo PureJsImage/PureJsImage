@@ -630,6 +630,110 @@ describe('each row', () => {
   })
 })
 
+describe('conditions of "near" with a sign and a unit', () => {
+  const speeds = ['1200', '1300', '1350']
+  /** One table for each title. The first value of the last table is 8.5. */
+  const titled = (...titles: readonly string[]) => {
+    const tables = titles.map((title, i) => {
+      const top = 700 - 170 * i
+      const powers = i === titles.length - 1 ? ['8.5', '9.1', '7.7'] : ['1.5', '2.5', '3.5']
+      const { words, lines } = drawn([42, 142, 242, 342], top, [
+        ['Fan', 'Power (W)', 'Speed (rpm)'],
+        ...['Alpha', 'Beta', 'Gamma'].map((fan, j) => [fan, powers[j] ?? '', speeds[j] ?? '']),
+      ])
+      return { words: [...words, [title, 42, top + 24] as const], lines }
+    })
+    return sheets([
+      {
+        words: tables.flatMap(({ words }) => words),
+        lines: tables.map(({ lines }) => lines).join(' '),
+      },
+    ])
+  }
+  const named = [{ row: 'Alpha' }, { each: 'Fan' }, { each: 'row' }].map((name) => ({
+    ...name,
+    heading: 'Power (W)',
+  }))
+  const modes: readonly JobValue[] = [{ find: '8.5' }, ...named]
+  const answers = async (file: Uint8Array, near: string, all = modes) => {
+    const states: unknown[] = []
+    for (const mode of all) {
+      const [first] = (await ask(file, { power: { ...mode, near } })).lines
+      states.push([first?.state, first?.value])
+    }
+    return states
+  }
+
+  it.each([
+    ['-20 °C', 'at 20 °C'],
+    ['20 °C', 'at -20 °C'],
+    ['\u221215 V', 'at +15 V'],
+    ['115 V', 'at 230 V and 115 Hz'],
+    ['115 V', '115. At 230 V'],
+    ['230 V DC', 'at 230 V AC'],
+    ['230 V DC', 'at 230 V'],
+    ['115 V', 'at 115 mV'],
+    ['5 mW', 'at 5 MW'],
+    ['115 V', 'at 100-115 V'],
+    ['5 V', 'below 5 V'],
+    ['with filter', 'without filter'],
+  ])('does not take %j for a table %j', async (near, title) => {
+    const file = titled(`Table 1. Fan power ${title}`)
+    expect(await answers(file, near)).toEqual(modes.map(() => ['unclear', undefined]))
+  })
+
+  it.each([
+    ['\u221220 °C', 'at -20 °C'],
+    ['minus 20 degrees C', 'at -20 °C'],
+    ['+15 V', 'at 15 V'],
+    ['115 VAC', 'at 115 V a.c.'],
+    ['115 volts, 60 Hz', 'at 115V/60 Hz'],
+    ['100 to 240 V', 'at 100-240 V'],
+    ['1000 V', 'at 1,000 V'],
+    ['802.11 b', 'in mode 802.11b'],
+  ])('takes %j for a table %j', async (near, title) => {
+    const file = titled(`Table 1. Fan power ${title}`)
+    expect(await answers(file, near)).toEqual(modes.map(() => ['yes', 8.5]))
+  })
+
+  it.each([
+    ['-20 °C', 'at 20 °C', 'at -20 °C'],
+    ['115 V', 'at 230 V and 115 Hz', 'at 115 V and 60 Hz'],
+    ['230 VDC', 'at 230 V AC', 'at 230 V DC'],
+  ])('chooses the table for %j after one %j', async (near, other, right) => {
+    const file = titled(`Table 1. Fan power ${other}`, `Table 2. Fan power ${right}`)
+    expect(await answers(file, near, named)).toEqual(named.map(() => ['yes', 8.5]))
+  })
+
+  it('asks to look when a title or a sentence has another amount of the same kind', async () => {
+    const both = titled('Table 1. Fan power at 115 V and 230 V')
+    expect(await answers(both, '115 V')).toEqual(modes.map(() => ['look', 8.5]))
+    const text = sheet([['The fan used 8.5 W at 115 V and 9.1 W at 230 V.', 60, 700]])
+    const [line] = (await ask(text, { power: { find: '8.5', near: '230 V' } })).lines
+    expect(line).toMatchObject({
+      state: 'look',
+      notes: ['These other conditions stand here too: "115 V".'],
+    })
+  })
+
+  it('reads the unit of a condition from the heading over its number', async () => {
+    const { words, lines } = drawn([42, 122, 222, 322, 422], 700, [
+      ['Fan', 'Power (W)', 'Supply (V)', 'Frequency (Hz)'],
+      ['Alpha', '8.5', '115', '60'],
+      ['Beta', '9.1', '230', '115'],
+      ['Gamma', '7.7', '230', '50'],
+    ])
+    const file = sheets([{ words: [...words, ['Table 1. Fans', 42, 724]], lines }])
+    for (const [find, near, state] of [
+      ['8.5', '115 V', 'yes'],
+      ['8.5', '115 Hz', 'unclear'],
+      ['9.1', '115 Hz', 'yes'],
+      ['9.1', '115 V', 'unclear'],
+    ] as const)
+      expect((await ask(file, { power: { find, near } })).lines[0]).toMatchObject({ state })
+  })
+})
+
 it('matches limits by name when two tables put their rows in different orders', async () => {
   const first = drawn([40, 110, 180], 700, [
     ['Fan', 'Power (W)'],

@@ -1,5 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { headLines, withBars } from './bars.ts'
+import { shared, spanOf } from './boxes.ts'
 import { type Cell, linesOf } from './cells.ts'
 import { withCloseCells } from './close-cells.ts'
 import type { Placed } from './direction.ts'
@@ -36,6 +37,8 @@ export interface Context {
   /** Words in the same line that can belong to other values of it. */
   readonly rest: string
   readonly headings: readonly string[]
+  /** The headings over other cells of the row that are wanted. */
+  readonly above: (isWanted: (text: string) => boolean) => readonly string[]
   readonly around: string
   /** The names of the row and the column, each on its own. */
   readonly names: readonly string[]
@@ -210,6 +213,7 @@ export class Surroundings {
         beside: '',
         rest: '',
         headings: [],
+        above: () => [],
         around: '',
         names: [],
         others: noOthers,
@@ -244,6 +248,15 @@ export class Surroundings {
         .join(' '),
       rest: table.rest.map(others).join(' '),
       headings: headings.map(({ text }) => text),
+      above: (isWanted) =>
+        [...label, ...row].flatMap((cell) =>
+          own(cell) || !isWanted(cell.text)
+            ? []
+            : [
+                ...(tableAt(look, cell)?.headings ?? []),
+                ...corner.filter((head) => shared(spanOf(head), spanOf(cell)) > 0),
+              ].map(({ text }) => text),
+        ),
       around: [...new Set([title, context, ...corner].flatMap((cell) => cell?.text ?? []))].join(
         ' ',
       ),

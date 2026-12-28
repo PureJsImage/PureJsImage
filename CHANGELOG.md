@@ -115,6 +115,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `near` in `cite` and `evidence` compares the sign, number and unit of a condition together, and AC or DC. A search for
+  "115 V" no longer takes "230 V, 115 Hz", and "-20 °C" no longer takes "20 °C". Without the asked condition the answer is `unclear`.
 - PDF pages draw shadows from InDesign as dark as other programs do. The mask of a picture now takes the place of the
   soft mask that is set around it. Both were applied before.
 - PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on

@@ -309,7 +309,14 @@ export interface Ranked extends Unmet {
 }
 
 /** A place without `near`. */
-export const unranked = { score: 0, lacking: [], outside: [], elsewhere: [] } as const
+export const unranked = {
+  score: 0,
+  lacking: [],
+  outside: [],
+  elsewhere: [],
+  against: [],
+  also: [],
+} as const
 
 /** Order the places by the words of `near`, as in a search for a value. */
 export function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {

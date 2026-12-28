@@ -1,13 +1,14 @@
 import { throwIfAborted } from '../abort.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { citationOf, namedAt } from './ask.ts'
+import { citationOf, namedAt, unranked } from './ask.ts'
 import { quoted } from './choose.ts'
 import { strikeNote } from './crossed.ts'
+import { Near } from './find.ts'
 import type { Asked } from './fits.ts'
 import { Continuations, type Continued, NamedPage } from './named-page.ts'
 import { fitOf } from './names.ts'
 import { notesOfHeading, severalColumns } from './names-notes.ts'
-import { notesOfDrawing } from './notes.ts'
+import { notesOfDrawing, notesOfNear } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -107,9 +108,13 @@ function nearTitle(
     if (last && table.goesOnFrom === last.at(-1)?.page) last.push(table)
     else groups.push([table])
   }
-  const scores = groups.map((group) =>
-    Math.max(...group.map((table) => (table.title ? fitOf([near], [table.title]).level : 0))),
-  )
+  const asked = new Near(near)
+  const levelOf = (title: string | undefined) => {
+    const found = title === undefined ? undefined : asked.inTitle(title)
+    if (!found) return 0
+    return found.words ? fitOf([found.words], [found.title]).level : 2
+  }
+  const scores = groups.map((group) => Math.max(...group.map(({ title }) => levelOf(title))))
   const best = Math.max(0, ...scores)
   const selected = groups.filter((_, i) => scores[i] === best)
   const next = 'Set "near" to words of one title, or set "page".'
@@ -181,6 +186,7 @@ export async function citeEach(
     const key = `${parts.page} ${middle(value)}`
     return !seen.has(key) && seen.add(key)
   })
+  const near = options.near ? new Near(options.near) : undefined
   const values: EachValue[] = []
   const chain = new Continuations(paper)
   let joined: Continued | undefined
@@ -268,6 +274,10 @@ export async function citeEach(
     const more = [
       ...(isRow ? notesOfHeading(asked.heading, value.heading) : []),
       ...table.notes.filter((note) => !first.notes.includes(note)),
+      ...notesOfNear({
+        ...unranked,
+        also: near?.rivals([...names, ...value.heading], table.title ?? '') ?? [],
+      }),
       ...(await notesOfDrawing(paper, number, own, warnings)),
     ]
     const strike = strikeNote(first.notes) ?? several ?? doubt

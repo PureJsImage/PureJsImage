@@ -6,7 +6,7 @@ import { type Cell, cellOf, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
-import { clear, isPoor, type Unmet, unmetWords } from './find.ts'
+import { clear, isCondition, isPoor, type Unmet, unmetWords } from './find.ts'
 import { type Asked, closestOf } from './fits.ts'
 import {
   type Continued,
@@ -16,7 +16,7 @@ import {
   type NamedPlace,
 } from './named-page.ts'
 import { severalColumns } from './names-notes.ts'
-import { notesOfDrawing } from './notes.ts'
+import { notesOfDrawing, notesOfNear } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -158,25 +158,31 @@ function unmetIn(rows: readonly Row[]): Unmet {
     lacking: [...(first?.lacking ?? []), ...(first?.elsewhere ?? [])].filter(inAll),
     outside: first?.outside.filter(inAll) ?? [],
     elsewhere: [],
+    against: first?.against.filter((one) => others.every((row) => row.against.includes(one))) ?? [],
+    also: [],
   }
 }
 
 /** Keep the table that `near` describes, or all of them without it. */
 function chosen(rows: readonly Row[], near: string | undefined) {
-  if (near === undefined) return { rows, unclear: false, poor: new Map<NamedPlace, string>() }
+  const poor = new Map<NamedPlace, string>()
+  const notes = new Map<NamedPlace, readonly string[]>()
+  if (near === undefined) return { rows, unclear: false, poor, notes }
   const tables = Map.groupBy(rows, ({ place }) => headOf(place.named))
   const scores = [...tables.values()].map((all) => Math.max(...all.map(({ score }) => score)))
   const most = Math.max(...scores)
   const best = [...tables.values()].filter((_, i) => most - (scores[i] ?? 0) < clear)
-  const poor = new Map(
-    best.flatMap((table) => {
-      const unmet = unmetIn(table)
-      return isPoor(near, unmet)
-        ? table.map(({ place }) => [place, unmetWords(unmet).join(' ')] as const)
-        : []
-    }),
-  )
-  return { rows: best.flat(), unclear: best.length > 1, poor }
+  for (const table of best) {
+    const all = unmetIn(table)
+    for (const row of table) {
+      // Another row can have the condition that this one does not have.
+      const isOther = [...row.lacking, ...row.outside, ...row.elsewhere].some(isCondition)
+      if (isPoor(near, all) || isOther || row.against.length)
+        poor.set(row.place, unmetWords(isPoor(near, all) ? all : row).join(' '))
+      else notes.set(row.place, notesOfNear({ ...all, also: row.also }))
+    }
+  }
+  return { rows: best.flat(), unclear: best.length > 1, poor, notes }
 }
 
 /** How many rows have each name. */
@@ -517,7 +523,10 @@ export async function citeRows(
       options,
       signal,
     )
-    const citation = withNotes(cited, await notesOfDrawing(paper, place.page, regions, warnings))
+    const citation = withNotes(cited, [
+      ...(kept.notes.get(place) ?? []),
+      ...(await notesOfDrawing(paper, place.page, regions, warnings)),
+    ])
     const answer = judge(asked, undefined, [{ place, ...unranked }], 1, grids)
     const others = wantedRows.filter(
       (other) =>
