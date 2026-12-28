@@ -43,7 +43,7 @@ export const notesOfMatch = (find: string, { likeness, text, raised, apart, notC
   ...(apart === undefined
     ? []
     : [
-        `A ${quoted(apart)} stands before it with a gap. It can belong to the number or mean an empty cell. Look at the picture.`,
+        `A ${quoted(apart.sign)} stands ${apart.side} it with a gap. It can belong to the number or mean an empty cell. Look at the picture.`,
       ]),
 ]
 

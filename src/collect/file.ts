@@ -6,7 +6,7 @@ import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
 import { isAboutRows } from '../cite/names-notes.ts'
 import { isAboutPicture } from '../cite/notes.ts'
 import { namesOnly } from '../cite/page-search.ts'
-import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
+import { isNoNumber, isUnclearSign, isUnit, printed } from '../cite/printed.ts'
 import { firstRow } from '../cite/support.ts'
 import type { LastSide } from '../cite/table-sides.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
@@ -264,11 +264,14 @@ async function lineOf(
       ],
       citations,
     }
-  const { note, citation, ...number } = await numberOf(opened, first, unit, units)
+  const uncertain = !first.value && first.notes.some((one) => isUnclearSign(one, text))
+  const { note, citation, ...number }: Read = uncertain
+    ? {}
+    : await numberOf(opened, first, unit, units)
   const notes = [
     ...first.notes.filter(
       // The citation keeps these. Without a unit in the job, the words are the answer.
-      (one) => !isAboutPicture(one) && !(unit === undefined && isNoNumber(one)),
+      (one) => !isAboutPicture(one) && !(unit === undefined && isNoNumber(one) && !uncertain),
     ),
     ...(note === undefined ? [] : [note]),
     ...(check ? [check] : []),

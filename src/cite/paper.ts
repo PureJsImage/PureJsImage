@@ -13,7 +13,6 @@ import type { CropOptions } from '../pipeline.ts'
 import { File } from '../readers/pdf/file.ts'
 import { pageSize, readPages } from '../readers/pdf/pages.ts'
 import { type DrawnLines, drawnLines } from './drawn-lines.ts'
-import { checkDrawing } from './number-marks.ts'
 import { colorsOf, type Packed, packed } from './packed.ts'
 import { cropped, isEmpty, mostPixels, pixelsOf, type Rgb, readRgb } from './pixels.ts'
 import type { Rules } from './rules.ts'
@@ -489,7 +488,6 @@ export class Paper {
     const { width } = await this.grid(page)
     const signal = this.#signal
     const whole = this.#wholes.has(page) ? await this.colors(page) : undefined
-    if (whole && parts[0]) checkDrawing(whole, (await this.text(page)).words, parts[0])
     if (whole?.scale === 1)
       return parts.map((part) =>
         seenIn(

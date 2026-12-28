@@ -18,8 +18,8 @@ export interface Match {
   /** Small raised digits right behind the last word. */
   readonly raised?: string
   readonly mark?: string
-  /** A sign that stands before the number with a gap. It can also mean an empty cell. */
-  readonly apart?: string
+  /** A sign that stands beside the number with a gap. It can also mean an empty cell. */
+  readonly apart?: { readonly sign: string; readonly side: 'before' | 'after' }
   /** The words behind an empty check box. They are not chosen. */
   readonly notChosen?: string
 }
@@ -366,7 +366,7 @@ export class Search {
           last.slice(end) === '-'))
     if (joined || otherUnit(this.#given, text)) return { words: all, text, likeness: 'meaning' }
     const raised = digits && end === last.length ? raisedBehind(words, at) : undefined
-    const apart = number && !start ? signApart(words, spelled, index) : undefined
+    const apart = number && !start ? signApart(words, index, at) : undefined
     const raw = text.normalize('NFC')
     const notChosen = isNotChosen(words, index)
       ? index
@@ -422,25 +422,53 @@ function isNotChosen(words: readonly Placed[], index: number) {
   return false
 }
 
-/** A sign that stands nearer to the number behind it than to the word before it. */
-function signApart(words: readonly Placed[], spelled: readonly string[], index: number) {
-  const own = words[index]
-  let at = index - 1
-  while (words[at]?.line === own?.line && /^\p{Sc}+$/u.test(spelled[at] ?? '')) at--
-  const [sign, before] = [words[at], words[at - 1]]
-  if (!own || !sign || sign.line !== own.line || !signs.test(spelled[at] ?? '')) return
-  const gap = gapOf(sign, own)
-  if (gap > 6 || (before?.line === sign.line && gapOf(before, sign) <= gap)) return
-  // Numbers above or below it, and not in the column of the number, say that it is an empty cell.
-  const over = (a: Placed, b: Placed) => a.x < b.x + b.width && b.x < a.x + a.width
-  const isCell = words.some(
-    (word) =>
-      word.turn === own.turn &&
-      over(word, sign) &&
-      !over(word, own) &&
-      /^\P{L}*\d\P{L}*$/u.test(word.text),
+/** A cell can stop just short of a separate sign, even when a search includes it. */
+export function signApart(words: readonly Placed[], first: number, last: number): Match['apart'] {
+  const unit = words[last + 1]
+  if (unit && unit.line === words[last]?.line && isUnit(unit.text)) last++
+  const end = words[last]
+  const after = words[last + 1]
+  const next = words[last + 2]
+  if (
+    end &&
+    after &&
+    after.line === end.line &&
+    /^[-+±∓)]$/u.test(plain(after.text)) &&
+    gapOf(end, after) <= 2 &&
+    (next?.line !== end.line || gapOf(end, after) <= gapOf(after, next)) &&
+    !emptyColumn(words, after, end)
   )
-  return isCell ? undefined : sign.text
+    return { sign: after.text, side: 'after' }
+  const own = words[first]
+  let at = first - 1
+  while (words[at]?.line === own?.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
+  const [sign, before] = [words[at], words[at - 1]]
+  if (!own || !sign || sign.line !== own.line) return
+  if (sign.text !== '(' && !signs.test(plain(sign.text))) return
+  const gap = gapOf(sign, own)
+  if (gap > 6 || (before?.line === sign.line && gapOf(before, sign) < gap)) return
+  return emptyColumn(words, sign, own) ? undefined : { sign: sign.text, side: 'before' }
+}
+
+/** A dash can fill a column of readings. In right-aligned columns it can line up with their units. */
+function emptyColumn(words: readonly Placed[], sign: Placed, own: Placed) {
+  if (plain(sign.text) !== '-') return false
+  const over = (a: Placed, b: Placed) => a.x < b.x + b.width && b.x < a.x + a.width
+  const numeric = /^\P{L}*\d\P{L}*$/u
+  return words.some((word, i) => {
+    if (word.turn !== own.turn || word.line === own.line || !over(word, sign) || over(word, own))
+      return false
+    if (numeric.test(word.text)) return true
+    const amount = words[i - 1]
+    return (
+      amount &&
+      amount.line === word.line &&
+      gapOf(amount, word) < 0.6 &&
+      numeric.test(amount.text) &&
+      !over(amount, own) &&
+      /^[\p{L}%/²³]{1,8}$/u.test(word.text)
+    )
+  })
 }
 
 const units =

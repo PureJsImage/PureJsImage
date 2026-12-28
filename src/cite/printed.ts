@@ -3,7 +3,7 @@ import { type Again, compareValues } from './compare-value.ts'
 import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { isQualified, type NumberContext } from './number-context.ts'
-import { marks } from './number-marks.ts'
+import { marks, possibleMinus } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import type { CitedValue, CitedWords } from './types.ts'
@@ -16,6 +16,11 @@ const start = 'No number is given: '
 /** The note about a text that is no clear number. */
 export const noNumber = (text: string, why: string) => `${start}${quoted(text)} ${why}.`
 export const isNoNumber = (note: string) => note.startsWith(start)
+
+const signNote = 'Check the sign in the picture.'
+const qualified = /^(?:[<>≤≥~≈±∓(] *[$€£¥]? *[.,]?\d|[$€£¥]?\d[\d.,]* *[-+±∓]$)/u
+export const isUnclearSign = (note: string, text = '') =>
+  isNoNumber(note) && (note.endsWith(signNote) || qualified.test(plain(text)))
 
 export { isUnit }
 
@@ -146,6 +151,10 @@ export function printed(
     text = full
   }
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
+  // A separate sign can also mean an empty cell. Do not compare the bare digits.
+  if (apart) return { why: `${noNumber(text, `has ${quoted(apart.sign)} beside it`)} ${signNote}` }
+  if (mark === possibleMinus) return { why: `${noNumber(text, mark)} ${signNote}` }
+  if (qualified.test(amountText)) return { why: noNumber(text, 'is not one plain number') }
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
     if (longer && isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
     // Tables can infer an unfamiliar unit when it occurs in several cells.
@@ -159,7 +168,6 @@ export function printed(
   const no = (why: string) => ({ why: noNumber(text, why) })
   if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
-  if (apart !== undefined) return no('has another mark beside it')
   const [, sign = '', currency = '', inner = '', amount = '', power = '', gap = '', rest = ''] =
     parts.exec(amountText) ?? []
   // The A of 23A can be a part of a name.
