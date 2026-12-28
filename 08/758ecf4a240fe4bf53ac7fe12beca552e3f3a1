@@ -1,0 +1,38 @@
+benchmark/isolates/bare.mts
+  s_812ca3e89ca9c9::t_1c7b731b935f3d 5,9,13-15,112,116-124,128,136
+  s_812ca3e89ca9c9::t_7c426dd77bd657 10-12,142-149
+  s_812ca3e89ca9c9::t_5452190e72d606 139,150
+docs/isolates.md
+  s_812ca3e89ca9c9::t_d738bc60bc7cf9 106-108,113-116,118-123,131,163-164,194-195
+tests/image-engine.test.ts
+  s_812ca3e89ca9c9::t_1afbb58a1bfd18 3,390-407
+  s_812ca3e89ca9c9::t_e6dbb6d2b036ae 408-409
+benchmark/isolates/hosts/context.ts
+  s_812ca3e89ca9c9::t_4110debb9fb1a4 8-11
+src/blocks/chain.ts
+  s_812ca3e89ca9c9::t_886fa2fdf67ca5 130,136-140
+src/command/index.ts
+  s_812ca3e89ca9c9::t_6b396efe9c4873 5,109-114
+src/convert/data.ts
+  s_812ca3e89ca9c9::t_95457f8f0ce56b 19
+src/engine/engine.ts
+  s_812ca3e89ca9c9::t_7c8e89e0641f50 2,30,38,82-83,127,129-134,147,161,259,338,361,366-367,382
+tests/blocks-chain.test.ts
+  s_812ca3e89ca9c9::t_807a8d429531c0 461-472
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "08758ecf4a240fe4bf53ac7fe12beca552e3f3a1",
+  "prompts": {},
+  "sessions": {
+    "s_812ca3e89ca9c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459e-72a0-8c2d-42471a2d3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
