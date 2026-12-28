@@ -84,9 +84,23 @@ async function restricted(trial: Trial, path: string, limit: number) {
   const result = await measure(trial, start, () => run(trial.input))
   const cgroupPeakBytes = Number(read('memory.peak'))
   assert(Number.isSafeInteger(cgroupPeakBytes) && cgroupPeakBytes > 0)
+  // These are end-of-run charges. The kernel records only the combined peak.
+  const stat = read('memory.stat')
+  const charge = (key: string) => {
+    const value = stat.match(new RegExp(`^${key} ([0-9]+)$`, 'm'))?.[1]
+    return value === undefined ? null : Number(value)
+  }
   return {
     ...result,
-    memory: { ...result.memory, cgroupMaxBytes, cgroupSwapMaxBytes, cgroupPeakBytes },
+    memory: {
+      ...result.memory,
+      cgroupMaxBytes,
+      cgroupSwapMaxBytes,
+      cgroupPeakBytes,
+      cgroupAnonBytes: charge('anon'),
+      cgroupFileBytes: charge('file'),
+      cgroupKernelBytes: charge('kernel'),
+    },
   }
 }
 

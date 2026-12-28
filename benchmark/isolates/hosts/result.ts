@@ -37,11 +37,24 @@ export function failure(error: unknown) {
   const problem = error && typeof error === 'object' ? error : {}
   const code = 'code' in problem && typeof problem.code === 'string' ? problem.code : 'FAILED'
   const message = 'message' in problem ? String(problem.message) : String(error)
-  const missing = message.match(
-    /\b(TextDecoder|TextEncoder|CompressionStream|DecompressionStream|Blob|AbortController|AbortSignal|structuredClone)\b/u,
-  )?.[1]
+  const details =
+    'details' in problem && problem.details && typeof problem.details === 'object'
+      ? problem.details
+      : undefined
+  const missing =
+    details && 'missing' in details && typeof details.missing === 'string'
+      ? details.missing
+      : message.match(
+          /\b(TextDecoder|TextEncoder|CompressionStream|DecompressionStream|Blob|AbortController|AbortSignal|structuredClone)\b/u,
+        )?.[1]
   return {
-    error: { code, message, ...(missing && code === 'UNSUPPORTED_OPERATION' && { missing }) },
+    error: {
+      code,
+      message,
+      ...('name' in problem && typeof problem.name === 'string' && { name: problem.name }),
+      ...(details && { details }),
+      ...(missing && code === 'UNSUPPORTED_OPERATION' && { missing }),
+    },
   }
 }
 

@@ -107,20 +107,34 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-These changes need version 0.32.0 or newer. Start with the browser bundle. Give it a Uint8Array
-made in its own context. The table lists the extra globals needed for the exact inputs below.
-A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
+Use a browser bundle from the checkout. Give it a Uint8Array made in its own context.
+These results apply to the four sample inputs. Other fonts, metadata or embedded pictures can
+need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane.
 
-| Job | Globals beyond ECMAScript |
+| Browser import | What the sample needs beyond ECMAScript |
 | --- | --- |
-| thumbnail | None |
-| page | TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone |
-| cite, cite-pdf | TextDecoder, CompressionStream |
-| plane | Blob, DecompressionStream |
-| command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream |
+| `purejsimage/browser` with a codec | None for the JPEG thumbnail or TIFF plane |
+| `purejsimage/convert` | None for a plain PNG, collected or sent to a sink |
+| `purejsimage/pdf-pages`, `purejsimage/cite`, `purejsimage/cite/pdf` | None for the sample page or citation |
+| `openView` from `purejsimage/browser` | AbortController, AbortSignal and TextDecoder for a PNG |
+| `purejsimage/command` | AbortController, AbortSignal, TextEncoder and TextDecoder |
+| A reader, codec or `purejsimage/tools` alone | DecompressionStream to inflate, Blob for compressed buffers, CompressionStream to stream PNG output |
 
-In the example folder, run `npm run module -- cite image.js` with the installed package.
-With a built checkout, use `npm run module -- cite-pdf image.js --checkout`.
+Complete imports use the host streams first. When a stream is absent they load JavaScript
+compression on demand. The page sample combines `pdf-pages` with `tools` in one bundle.
+They share the same compression code. A single reader without it throws an `ImageError`
+at the call. For example, `Provide DecompressionStream.` has code `UNSUPPORTED_OPERATION`
+and `details.missing` is `DecompressionStream`.
+
+Allow up to 512 KiB per JavaScript Deflate encoder and 68 KiB per decoder for buffers,
+including one output chunk. Count the input and any output you keep separately.
+A PNG can have different compressed bytes with the same pixels.
+
+On this machine we ran two calls per job in isolated-vm 7.0.3 with no added globals.
+At 16 MB the thumbnail and page passed. The citation and TIFF plane failed to allocate
+a buffer. At 32, 64 and 128 MB all four passed. Other files can need more memory.
+
+In the example folder of a built checkout, run `npm run module -- cite-pdf image.js --checkout`.
 Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
 
 ```js
@@ -128,7 +142,7 @@ import { createContext, runInContext, SourceTextModule } from 'node:vm'
 import { readFileSync } from 'node:fs'
 import { report } from './sample.ts'
 
-const context = createContext({ TextDecoder, CompressionStream })
+const context = createContext()
 const image = new SourceTextModule(readFileSync('image.js', 'utf8'), { context })
 await image.link(() => { throw Error('Bundle every import') })
 await image.evaluate()
@@ -160,8 +174,8 @@ writeFileSync('thumb.jpg', pictures[0])
 
 If a job reports `UNSUPPORTED_OPERATION`, supply the named API or keep the job in the host.
 For commands check the exit code and read `stderr` too. None of the jobs needs a timer,
-`Response` or `crypto`. The JPEG finishes on microtasks alone. For the other jobs let the host
-run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
+`Response` or `crypto`. All four samples finish on microtasks alone in the bare context. When the host provides
+compression streams, let it run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
 
 `engine/turn.ts` uses Date when there is no performance clock. It uses MessageChannel to yield.
 Without it, the code uses a timer if available, or a resolved promise. The last choice lets other microtasks run.
@@ -197,8 +211,31 @@ gives a CPU bound here. Keep byte, pixel and step limits and use a runtime that 
 In the [bare context test](../benchmark/isolates/bare.mts), all four jobs and the command module
 matched Node.js with the globals above. Each ran in a fresh worker with
 `maxOldGenerationSizeMb: 128`. This limits the old generation of the V8 heap. Array buffers can
-live outside it. It gives no bound on total memory. Only the thumbnail finished before the first
-`setImmediate` callback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+live outside it. It gives no bound on total memory. All four samples finished before the first
+`setImmediate` callback with the JavaScript fallback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+
+### Node compile cache
+
+The [Node module compile cache](https://nodejs.org/api/module.html#module-compile-cache)
+is off by default in Node.js 26.15.1. It saves compiled code on disk. A later process can
+reuse it if the directory and the code are still there.
+
+We ran the 768-byte citation sample twice per process in a fresh Linux cgroup with a
+128 MiB limit and no swap. The median cgroup peak over three trials was 116.7 MiB with
+the cache off, 117.4 MiB on first use and 73.2 MiB on reuse. At the end of each run the
+file charge was zero. The largest change was in anonymous memory.
+
+From the repository root, set `PJI_ASSETS` to the folder with `cite.mjs` and `cite.bin`
+from the same checkout. Run this on Linux with a systemd user session. The second and
+third commands that run Node share a new directory.
+
+```sh
+export PJI_LIMIT_MB=128
+cache=$(mktemp -d "$TMPDIR/compile.XXXXXX")
+env -u NODE_COMPILE_CACHE NODE_DISABLE_COMPILE_CACHE=1 node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+```
 
 ## Module sizes
 

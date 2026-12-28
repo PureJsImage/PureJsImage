@@ -16,7 +16,7 @@ import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { asPicture, sourceFacts } from '../codec.ts'
-import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
 import { axisKey } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -592,10 +592,6 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
 
 /** Convert one input in several ways. The pixels that they share are read once. */
 export async function runAll(requests: readonly DataRequest[]): Promise<Output[]> {
-  if (typeof AbortController !== 'function' || typeof AbortSignal !== 'function')
-    throw unsupportedOperation('Provide AbortController and AbortSignal for conversion.')
-  if (typeof structuredClone !== 'function')
-    throw unsupportedOperation('Provide structuredClone to save the conversion steps.')
   const jobs: Job[] = []
   for (const request of requests) jobs.push(await jobOf(request))
   const { answers } = await runJobs(jobs)

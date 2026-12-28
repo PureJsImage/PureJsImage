@@ -1,3 +1,4 @@
+import { enableCompression } from '../compression/portable.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import { browserHost } from './browser-host.ts'
@@ -13,6 +14,8 @@ import type {
 } from './types.ts'
 
 export * from './public.ts'
+
+enableCompression()
 
 const entry = createConvert<ImageInput>({
   ...browserHost,

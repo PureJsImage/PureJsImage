@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { walkJpegMarkers } from '../codecs/jpeg-marker-walk.ts'
-import { truncatedInput, unsupportedOperation } from '../errors.ts'
+import { ImageError, truncatedInput } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type ImageSource, MemorySource, SourceReader } from '../source.ts'
 
@@ -25,11 +25,15 @@ interface Part {
 
 const maximumParts = 65_536
 const maximumText = 16 * 1024 * 1024
-if (typeof TextDecoder !== 'function')
-  throw unsupportedOperation('Provide TextDecoder to read image metadata.')
-const latin = new TextDecoder('latin1')
-const text = (bytes: Uint8Array, start = 0, end = bytes.length) =>
-  latin.decode(bytes.subarray(start, end))
+let latin: TextDecoder | undefined
+const text = (bytes: Uint8Array, start = 0, end = bytes.length) => {
+  if (typeof TextDecoder !== 'function')
+    throw new ImageError('UNSUPPORTED_OPERATION', 'Provide TextDecoder to read image metadata.', {
+      details: { missing: 'TextDecoder' },
+    })
+  latin ??= new TextDecoder('latin1')
+  return latin.decode(bytes.subarray(start, end))
+}
 const positionText = /GPSL|GPSPos|atitude|geo:lat/u
 
 /** Look for the GPS directory of an EXIF block. A damaged block counts as one that has it. */
@@ -83,7 +87,7 @@ async function* pngParts(reader: SourceReader, size: number): AsyncGenerator<Par
   while (reader.position + 12 <= size) {
     const header = await reader.read(8)
     const length = new DataView(header.buffer, header.byteOffset, 8).getUint32(0)
-    const type = text(header, 4)
+    const type = String.fromCharCode(...header.subarray(4))
     const start = reader.position
     if (type === 'IEND') return
     if (start + length + 4 > size) throw damaged()
@@ -214,7 +218,7 @@ export async function heldMetadata(
 function endsWithImage(format: string, bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   if (format === 'webp') return view.getUint32(4, true) + 8 >= bytes.length
-  if (format === 'png') return text(bytes, bytes.length - 8, bytes.length - 4) === 'IEND'
+  if (format === 'png') return view.getUint32(bytes.length - 8) === 0x49454e44 // IEND
   if (format === 'gif') return bytes.at(-1) === 0x3b
   if (format !== 'jpeg') return true
   let end = 0

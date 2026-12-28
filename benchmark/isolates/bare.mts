@@ -2,10 +2,18 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { isUint8Array } from 'node:util/types'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { build } from 'esbuild'
+import { PNG } from 'pngjs'
 import { type Job, jobs, library } from '../../examples/cloudflare-dynamic-worker/module.ts'
 import { globals, load } from './hosts/context.ts'
 
-async function execute(job: Job, module: Awaited<ReturnType<typeof load>>, supplied?: object) {
+// Deflate encoders can produce different PNG bytes for the same pixels.
+function pixels(bytes: Uint8Array) {
+  const { width, height, data } = PNG.sync.read(Buffer.from(bytes))
+  return Buffer.concat([Buffer.from(`${width}x${height}:`), data])
+}
+
+async function execute(job: Job, module: Awaited<ReturnType<typeof load>>) {
   const { exports, file } = module
   if (job === 'command') {
     assert('runCommand' in exports && typeof exports.runCommand === 'function')
@@ -24,12 +32,6 @@ async function execute(job: Job, module: Awaited<ReturnType<typeof load>>, suppl
     for (const args of [['inspect'], ['text'], ['view', '--output', 'page.png']]) {
       const result: unknown = await exports.runCommand([...args, 'sample.pdf'], files)
       assert(result && typeof result === 'object' && 'exitCode' in result && 'stdout' in result)
-      if (args[0] === 'view' && supplied && !('CompressionStream' in supplied)) {
-        assert.equal(result.exitCode, 1)
-        assert('stderr' in result && typeof result.stderr === 'string')
-        assert.match(result.stderr, /UNSUPPORTED_OPERATION.*CompressionStream/)
-        return []
-      }
       assert.equal(result.exitCode, 0, JSON.stringify(result))
       assert(
         typeof result.stdout === 'string' &&
@@ -49,7 +51,7 @@ async function execute(job: Job, module: Awaited<ReturnType<typeof load>>, suppl
   assert(Array.isArray(pictures))
   assert.equal(pictures.length, job === 'plane' ? 0 : 1)
   const json = JSON.stringify(answer)
-  if (job === 'cite') assert.match(json, /"found":"yes"/)
+  if (job === 'cite' || job === 'cite-pdf') assert.match(json, /"found":"yes"/)
   if (job === 'plane')
     assert.equal(json, JSON.stringify({ width: 2048, height: 2048, sum: 64.5 * 2048 ** 2 }))
   return [
@@ -61,8 +63,55 @@ async function execute(job: Job, module: Awaited<ReturnType<typeof load>>, suppl
   ]
 }
 
+// A complete import must keep its compression loaders after tree shaking.
+async function checkPng() {
+  const { outputFiles, metafile } = await build({
+    stdin: { contents: "export { convert } from 'purejsimage/convert'", resolveDir: process.cwd() },
+    platform: 'browser',
+    format: 'esm',
+    target: 'es2024',
+    tsconfigRaw: {},
+    bundle: true,
+    minify: true,
+    write: false,
+    metafile: true,
+  })
+  const code = outputFiles[0]?.text
+  assert(code && metafile.inputs['dist/convert/index.js'])
+  const png = new PNG({ width: 8, height: 6 })
+  png.data.fill(255)
+  const { file, exports } = await load(code, PNG.sync.write(png), {})
+  assert('convert' in exports && typeof exports.convert === 'function')
+  const recipe = { format: 'png', width: 4 }
+  const result: unknown = await exports.convert(file, recipe)
+  assert(result && typeof result === 'object' && 'bytes' in result && isUint8Array(result.bytes))
+  const chunks: Buffer[] = []
+  let closed = false
+  const sink = {
+    async write(bytes: Uint8Array) {
+      chunks.push(Buffer.from(bytes))
+    },
+    async close() {
+      closed = true
+    },
+    async abort(reason: unknown) {
+      throw reason
+    },
+  }
+  await exports.convert(file, recipe, { sink })
+  assert(closed)
+  assert.deepEqual(Buffer.concat(chunks), Buffer.from(result.bytes))
+  const image = PNG.sync.read(Buffer.concat(chunks))
+  assert.deepEqual([image.width, image.height], [4, 3])
+  assert(image.data.every((byte) => byte === 255))
+  console.log('PNG conversion matched a sink with ECMAScript only')
+}
+
+const requiredGlobals = (job: Job) => globals[job === 'cite-pdf' ? 'cite' : job]
+
 if (isMainThread) {
   const { inputs } = await import('./inputs.mts')
+  await checkPng()
   async function check(job: Job) {
     const worker = new Worker(import.meta.filename, {
       resourceLimits: { maxOldGenerationSizeMb: 128 },
@@ -70,7 +119,7 @@ if (isMainThread) {
         job,
         omissions: process.argv.includes('--omissions'),
         code: await library(job, true),
-        input: job === 'command' ? inputs.page : inputs[job],
+        input: job === 'command' || job === 'cite-pdf' ? inputs.page : inputs[job],
       },
     })
     const timeout = setTimeout(() => void worker.terminate(), 15000)
@@ -85,7 +134,7 @@ if (isMainThread) {
       console.log(
         job,
         'matched Node with',
-        Object.keys(globals[job]).join(', ') || 'ECMAScript only',
+        Object.keys(requiredGlobals(job)).join(', ') || 'ECMAScript only',
       )
     } finally {
       clearTimeout(timeout)
@@ -96,6 +145,7 @@ if (isMainThread) {
     check('thumbnail').then(() => check('command')),
     check('page')
       .then(() => check('cite'))
+      .then(() => check('cite-pdf'))
       .then(() => check('plane')),
   ])
 } else {
@@ -104,19 +154,28 @@ if (isMainThread) {
   const job = jobs.find((name) => name === data.job)
   const { input, code } = data
   assert(job && isUint8Array(input) && typeof code === 'string')
+  const required = requiredGlobals(job)
   let turn = false
   const marker = setImmediate(() => {
     turn = true
   })
-  const actual = await execute(job, await load(code, input, globals[job]), globals[job])
+  const actual = await execute(job, await load(code, input, required))
   clearImmediate(marker)
   console.log(job, turn ? 'needed host work' : 'finished before setImmediate')
   if (job === 'thumbnail') assert(!turn)
-  assert.deepEqual(actual, await execute(job, await load(code, input)))
+  const platform = await execute(job, await load(code, input))
+  if (job === 'thumbnail' || job === 'plane') assert.deepEqual(actual, platform)
+  else {
+    const decoded = (value: string | Buffer) => (typeof value === 'string' ? value : pixels(value))
+    assert.deepEqual(actual.map(decoded), platform.map(decoded))
+    // Keep checking encoded bytes whenever the host supplies the same compressor.
+    const web = { ...globals.command, structuredClone, CompressionStream }
+    assert.deepEqual(await execute(job, await load(code, input, web)), platform)
+  }
   // Keep the short minimum-set test. The full sweep also removes optional globals one at a time.
-  const sets: object[] = [globals[job]]
+  const sets: object[] = [required]
   if (job !== 'command' && 'omissions' in data && data.omissions === true)
-    sets.push({ ...globals.command, ...globals.page, ...globals.plane })
+    sets.push({ ...globals.command, CompressionStream, structuredClone, Blob, DecompressionStream })
   for (const supplied of sets) {
     for (const missing of Object.keys(supplied)) {
       const rest = { ...supplied }
@@ -124,24 +183,24 @@ if (isMainThread) {
       let stage = 'import'
       const attempt: ReturnType<typeof execute> = load(code, input, rest).then((module) => {
         stage = 'call'
-        return execute(job, module, rest)
+        return execute(job, module)
       })
-      if (!(missing in globals[job])) {
-        assert.deepEqual(await attempt, actual)
+      if (!(missing in required)) {
+        assert.deepEqual(await attempt, missing === 'CompressionStream' ? actual : platform)
         continue
       }
-      if (job === 'command' && missing === 'CompressionStream') {
-        assert.deepEqual(await attempt, [])
-        continue
-      }
-      await assert.rejects(attempt, {
-        name: missing === 'CompressionStream' && job === 'page' ? 'StepError' : 'ImageError',
-        code: 'UNSUPPORTED_OPERATION',
-        message: new RegExp(missing),
+      await assert.rejects(attempt, (error: unknown) => {
+        assert(error && typeof error === 'object')
+        assert.equal(Reflect.get(error, 'name'), 'ImageError')
+        assert.equal(Reflect.get(error, 'code'), 'UNSUPPORTED_OPERATION')
+        const details: unknown = Reflect.get(error, 'details')
+        assert(details && typeof details === 'object' && 'missing' in details)
+        assert.equal(details.missing, missing)
+        assert.match(String(error), new RegExp(missing))
+        return true
       })
       console.log(job, 'without', missing, 'failed at', stage)
-      // The metadata reader in the page bundle still creates its decoder at import.
-      if (job !== 'page' || missing !== 'TextDecoder') assert.equal(stage, 'call')
+      assert.equal(stage, 'call')
     }
   }
   parentPort?.postMessage(job)

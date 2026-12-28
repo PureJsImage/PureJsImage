@@ -127,13 +127,17 @@ export function programOf(
   steps: readonly OperationJsonObject[],
   outputs?: Outputs,
 ): Program {
-  const program = structuredClone({
+  const source = {
     version: 1,
     library: measurementBuild.packageVersion,
     ...(Object.keys(open).length ? { open } : {}),
     steps,
     ...(outputs ? { outputs } : {}),
-  })
+  }
+  const program =
+    typeof structuredClone === 'function'
+      ? structuredClone(source)
+      : normalizeOperationJsonObject(source)
   if (!isProgram(program)) throw invalidInput('This program cannot be saved')
   return program
 }

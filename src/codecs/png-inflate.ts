@@ -1,10 +1,15 @@
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { cancelReader } from '../stream-cancel.ts'
+import { missingStream, portable } from '../stream-inflate.ts'
 
 export const inflateWebPng = async function* (
   compressed: AsyncIterable<Uint8Array<ArrayBuffer>>,
   maximumDecodedBytes: number,
 ): AsyncGenerator<Uint8Array> {
+  if (typeof DecompressionStream !== 'function') {
+    if (!portable.png) missingStream('DecompressionStream')
+    return yield* portable.png(compressed, maximumDecodedBytes)
+  }
   const decompressor = new DecompressionStream('deflate')
   const writer = decompressor.writable.getWriter()
   const reader = decompressor.readable.getReader()
