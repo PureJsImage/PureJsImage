@@ -253,18 +253,18 @@ async function lineOf(
     ...(heading ? { heading } : {}),
     ...(picture ? { picture } : {}),
   }
+  const uncertain = !first.value && first.notes.some(isUnclearSign)
   // No number stands for several places.
   if (found === 'unclear')
     return {
       ...facts,
-      state: 'unclear',
+      state: uncertain && citations.length === 1 ? 'look' : 'unclear',
       notes: [
         reason,
         ...first.notes.filter((one) => !isAboutPicture(one) && !reason.includes(one)),
       ],
       citations,
     }
-  const uncertain = !first.value && first.notes.some(isUnclearSign)
   const { note, citation, ...number }: Read = uncertain
     ? {}
     : await numberOf(opened, first, unit, units)

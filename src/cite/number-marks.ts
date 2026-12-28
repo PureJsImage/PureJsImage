@@ -2,17 +2,18 @@ import type { Area } from '../engine/types.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
-import type { Match } from './match.ts'
+import { emptyColumn, type Match, signApart } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
 import type { Look } from './table.ts'
 import { type Turn, upright, uprightSize } from './turn.ts'
 
+export const separateSign = 'has a separate sign beside it'
 export const possibleMinus = 'has a stroke before it that can be a minus sign'
 
 /** Check a short number on the drawing already used for table lines. */
-export function markOn(
+function markOn(
   plane: Plane,
   word: Word,
   scale: number,
@@ -21,7 +22,11 @@ export function markOn(
   turn: Turn = 0,
 ) {
   const { text } = word
-  if (!/^[-+−$]?\d[\d.,]*%?$/u.test(text) || text.length > 20 || word.confidence !== undefined)
+  if (
+    !/^[-+−$€£¥]?[.,]?\d[\d.,]*(?:[eE][-+]?\d+)?[%‰°℃℉\p{L}²³/]*$/u.test(text) ||
+    text.length > 20 ||
+    word.confidence !== undefined
+  )
     return
   const size = uprightSize(plane, turn)
   const x = Math.round(word.x * scale)
@@ -79,6 +84,7 @@ export function markOn(
   // Type without contrast is for the check of hidden words.
   if (strongest < 48) return
   const ink = (i: number, j: number, least = 0.37) =>
+    y + j >= 0 &&
     x + i >= 0 &&
     x + i < size.width &&
     y + j < size.height &&
@@ -116,30 +122,52 @@ export function markOn(
       return 'can be above a fraction bar'
     break
   }
-  // A minus drawn separately ends just before the first digit. A vertical
-  // border or the end of another word can also leave ink here.
-  if (/^\d/u.test(text) && x > h * 0.4) {
-    for (let j = Math.floor(h * 0.22); j < h * 0.65; j++) {
-      let i = -1
-      while (i >= -h * 0.4 && !ink(i, j)) i--
-      if (i < -h * 0.4) continue
-      const end = i
-      while (i >= -h && ink(i, j)) i--
-      if (end - i < h * 0.3 || i < -h) continue
-      const mid = (end + i) >> 1
-      if (ink(mid, j - Math.ceil(0.2 * h)) || ink(mid, j + Math.ceil(0.2 * h))) continue
-      if (
-        !words.some(
-          (other) =>
-            other !== word &&
-            other.line === word.line &&
-            other.x * scale <= x + mid &&
-            (other.x + other.width) * scale > x + mid,
-        )
-      )
-        return possibleMinus
+  // Stop at the first ink. A line through a cell, a border and a row of
+  // leaders all continue beyond the short stroke of a minus.
+  if (!/^[$€£¥]?[.,]?\d/u.test(text)) return
+  for (let j = 0; j < h; j++) {
+    let i = -1
+    while (i >= -2 * h && !ink(i, j)) i--
+    if (i < -2 * h) continue
+    const end = i
+    while (i >= end - h && ink(i, j)) i--
+    const length = end - i
+    if (length < h * 0.28 || length > h * 0.9) continue
+    const mid = (end + i) >> 1
+    const pad = Math.ceil(h * 0.2)
+    if (ink(mid, j - pad) || ink(mid, j + pad)) continue
+    let continues = false
+    for (let k = i; k >= i - length; k--) {
+      if (ink(k, j)) {
+        continues = true
+        break
+      }
     }
+    if (continues) continue
+    const left = (x + i + 1) / scale
+    if (
+      words.some(
+        (other) =>
+          other !== word &&
+          other.x < word.x &&
+          other.x + other.width > left &&
+          other.y < word.y + word.height &&
+          other.y + other.height > word.y,
+      )
+    )
+      continue
+    if (!emptyColumn(words, { ...word, x: left, width: length / scale, text: '-' }, word))
+      return possibleMinus
   }
+}
+
+/** Use the same stored words and ink check for a reading and for a text check sheet. */
+export function numberMark(words: readonly Word[], index: number, turn: Turn, drawing?: Colors) {
+  const word = words[index]
+  if (!word) return
+  if (/^[$€£¥]?[.,]?\d/u.test(word.text) && signApart(words, index, index, true))
+    return separateSign
+  return drawing && markOn(drawing.rgb, word, drawing.scale, words, 3, turn)
 }
 
 /** Keep the warning with its word, so opening the same place checks the drawing too.
@@ -170,7 +198,7 @@ export function checkDrawing(
     )
       continue
     if (++count > 8) break
-    const mark = markOn(drawing.rgb, oriented[i] ?? word, drawing.scale, oriented, 3, turn)
+    const mark = numberMark(oriented, i, turn, drawing)
     if (mark) marks.set(word, mark)
   }
 }

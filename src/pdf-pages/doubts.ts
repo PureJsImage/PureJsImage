@@ -61,14 +61,14 @@ async function drawing(
       )
         needed = true
       // A drawn minus can stop outside the word. Check those pixels too.
-      const pad = 0.5 * Math.min(w, h)
+      const pad = 2 * Math.max(w, h)
       if (
         box.right >= x - pad &&
         box.left <= x + w + pad &&
         box.bottom >= y - pad &&
         box.top <= y + h + pad &&
-        Math.max(box.right - box.left, box.bottom - box.top) <= 2 * pad &&
-        /^\d/u.test(word.text)
+        Math.max(box.right - box.left, box.bottom - box.top) <= Math.max(w, h) &&
+        /^[$€£¥]?[.,]?\d/u.test(word.text)
       ) {
         strokes.add(word)
         needed = true
@@ -146,8 +146,9 @@ export async function doubtsOf(
     words.length <= 3000 && words.some((word) => /^[-−–—+<>≤≥~≈±∓()]$/u.test(word.text))
   const upright =
     separate || strokes.size ? (await import('../cite/direction.ts')).placed(words, result) : []
-  const { signApart } = separate ? await import('../cite/match.ts') : {}
-  const { markOn, possibleMinus } = strokes.size ? await import('../cite/number-marks.ts') : {}
+  const { numberMark, possibleMinus, separateSign } = upright.length
+    ? await import('../cite/number-marks.ts')
+    : {}
   let unchecked = false
   let at = 0
   for (const [line, row] of lines.entries())
@@ -190,13 +191,9 @@ export async function doubtsOf(
           doubts.push({ line, word, kind: issue.kind, reason: issue.reason })
       }
       const own = upright[at - 1]
-      if (own && one && /^\d/u.test(own.text) && doubts.length === count) {
-        const sign = signApart?.(upright, at - 1, at - 1)
-        const mark =
-          colors &&
-          strokes.has(one) &&
-          markOn?.(colors.rgb, own, colors.scale, upright, 3, own.turn)
-        if (sign || (mark && mark === possibleMinus))
+      if (own && one && doubts.length === count) {
+        const mark = numberMark?.(upright, at - 1, own.turn, strokes.has(one) ? colors : undefined)
+        if (mark && (mark === possibleMinus || mark === separateSign))
           doubts.push({
             line,
             word,

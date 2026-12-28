@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { cite, openCitation, readTables } from '../src/cite/index.ts'
 import { collect, type Job } from '../src/collect/index.ts'
+import { readText } from '../src/pdf-pages/node.ts'
 import { drawn, sheet } from './helpers/cite.ts'
 import { readerOf, scanOf } from './helpers/scan.ts'
 
@@ -166,7 +167,7 @@ it('keeps the words but never compares digits separated from their sign', async 
 })
 
 it('keeps the words of a cell that shows its own sign', async () => {
-  for (const text of ['(30)', '<23.41', '23.41-']) {
+  for (const text of ['(30)', '<23.41', '23.41-', '20 - 23']) {
     const file = sheet([
       ['Device', 32, 100],
       ['Power', 132, 100],
@@ -250,4 +251,100 @@ it('leaves a dash in a separate column aligned with the units above', async () =
     ['-', undefined],
     ['16.8 Nm', 16.8],
   ])
+})
+
+it.each([
+  ['page number above the dash', '23.41', '1', 0, 0, ''],
+  ['raised dash', '23.41', '1', 0, 7, ''],
+  ['raised dash on a turned page', '23.41', '1', 90, 7, ''],
+  ['stroke five points away', '23.41', '1', 180, 0, '1.2 w 160 84 m 167 84 l S'],
+  ['stroke before a unit', '23.41W', 'W', 270, 0, '1.2 w 163 84 m 170 84 l S'],
+  ['stroke before dollars', '$23.41', '$', 0, 0, '1.2 w 163 84 m 170 84 l S'],
+  ['dash before dollars', '$23.41', '$', 0, 0, ''],
+] as const)('checks a %s in the table, text and job', async (_, text, unit, turn, lift, stroke) => {
+  const file = sheet(
+    [
+      ['Device', 32, 110, 14],
+      ['Power', 172, 110, 14],
+      ['Alpha', 32, 80, 14],
+      [text, 172, 80, 14],
+      ['Beta', 32, 50, 14],
+      ['15.17', 172, 50, 14],
+      [stroke ? '' : '-', 159, 80 + lift, 14],
+      [!stroke && !lift && unit === '1' ? '7' : '', 159, 135, 14],
+    ],
+    stroke,
+    `/Rotate ${turn}`,
+    '270 160',
+  )
+  const [answer, searched] = await linesOf(file, {
+    q: { row: 'Alpha', heading: 'Power', unit, min: 0 },
+    digits: { find: '23.41', unit, min: 0 },
+  })
+  // A search that includes the sign in its words is an inexact match.
+  if (stroke || (lift && turn === 0)) {
+    expect([searched?.state, searched?.value, searched?.within]).toEqual([
+      'look',
+      undefined,
+      undefined,
+    ])
+    expect(searched?.notes.join(' ')).toContain('sign')
+  } else {
+    expect(searched?.text).toContain('-')
+    expect(searched?.state).toBe('unclear')
+    expect(searched?.value).toBeUndefined()
+  }
+  expect([answer?.state, answer?.value, answer?.within]).toEqual(['look', undefined, undefined])
+  expect(answer?.notes.join(' ')).toContain('sign')
+  const [found] = (await cite(file, { find: '23.41' })).citations
+  expect(found).toBeDefined()
+  expect(found?.value).toBeUndefined()
+  const cell = (await readTables(file)).tables[0]?.rows
+    .flatMap((r) => r.values)
+    .find((v) => v.text === text)
+  expect(cell?.number).toBeUndefined()
+  expect(cell?.notes.join(' ')).toContain('sign')
+  const { value: page } = await readText([{ name: 'test.pdf', input: file }]).next()
+  if (!page || !('lines' in page)) throw new Error('Missing page')
+  expect(
+    page.doubts.some(
+      ({ line, word, reason }) => reason.includes('sign') && page.lines[line]?.[word]?.[0] === text,
+    ),
+  ).toBe(true)
+})
+
+it('needs a heading or two other rows to treat a dash as an empty column', async () => {
+  for (const low of ['', 'Low']) {
+    const file = sheet(
+      [
+        ['Device', 32, 110, 14],
+        [low, 130, 110, 14],
+        ['Power', 172, 110, 14],
+        ['Alpha', 32, 80, 14],
+        ['-', 159, 80, 14],
+        ['23.41', 172, 80, 14],
+        ['Beta', 32, 50, 14],
+        ['22', 148, 50, 14],
+        ['15.17', 172, 50, 14],
+      ],
+      '',
+      '',
+      '270 140',
+    )
+    const { value: page } = await readText([{ name: 'low.pdf', input: file }]).next()
+    if (!page || !('lines' in page)) throw new Error('Missing page')
+    expect(page.doubts.some(({ reason }) => reason.includes('sign'))).toBe(!low)
+  }
+})
+
+it('leaves a leader, a border and an underline out of the amount', async () => {
+  const file = spaced(
+    '',
+    0,
+    false,
+    '1 w 141 314 m 148 314 l 151 314 m 158 314 l 161 314 m 168 314 l S 170 295 m 170 325 l S 172 308 m 210 308 l S',
+  )
+  const [one] = (await cite(file, { row: 'Alpha', heading: 'Power' })).citations
+  expect(one?.value?.value).toBe(23.41)
+  expect(one?.notes.join(' ')).not.toContain('sign')
 })

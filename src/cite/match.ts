@@ -2,6 +2,7 @@ import { limitExceeded } from '../errors.ts'
 import { isRaised } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { touching } from './number-words.ts'
+import type { Word } from './paper.ts'
 
 /** Words of a page that say what was looked for. */
 export interface Match {
@@ -423,7 +424,14 @@ function isNotChosen(words: readonly Placed[], index: number) {
 }
 
 /** A cell can stop just short of a separate sign, even when a search includes it. */
-export function signApart(words: readonly Placed[], first: number, last: number): Match['apart'] {
+export function signApart(
+  words: readonly Word[],
+  first: number,
+  last: number,
+  allLines = false,
+): Match['apart'] {
+  const own = words[first]
+  if (!own) return
   const unit = words[last + 1]
   if (unit && unit.line === words[last]?.line && isUnit(unit.text)) last++
   const end = words[last]
@@ -436,39 +444,90 @@ export function signApart(words: readonly Placed[], first: number, last: number)
     /^[-+±∓)]$/u.test(plain(after.text)) &&
     gapOf(end, after) <= 2 &&
     (next?.line !== end.line || gapOf(end, after) <= gapOf(after, next)) &&
-    !emptyColumn(words, after, end)
+    !emptyColumn(words, after, own)
   )
     return { sign: after.text, side: 'after' }
-  const own = words[first]
   let at = first - 1
-  while (words[at]?.line === own?.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
-  const [sign, before] = [words[at], words[at - 1]]
-  if (!own || !sign || sign.line !== own.line) return
-  if (sign.text !== '(' && !signs.test(plain(sign.text))) return
+  while (words[at]?.line === own.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
+  // Search only needs a hint. Check the whole gap once for each selected reading.
+  if (allLines) {
+    let edge = own.x - 2 * own.height
+    at = -1
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i]
+      if (
+        !word ||
+        word.x >= own.x ||
+        word.x + word.width < edge ||
+        word.y >= own.y + own.height ||
+        word.y + word.height <= own.y ||
+        /^\p{Sc}+$/u.test(word.text)
+      )
+        continue
+      edge = word.x + word.width
+      at = i
+    }
+  }
+  const sign = words[at]
+  if (
+    !sign ||
+    (!allLines && sign.line !== own.line) ||
+    (sign.text !== '(' && !signs.test(plain(sign.text)))
+  )
+    return
   const gap = gapOf(sign, own)
-  if (gap > 6 || (before?.line === sign.line && gapOf(before, sign) < gap)) return
+  const before = words[at - 1]
+  if (gap > 2 || (before?.line === sign.line && gapOf(before, sign) < gap)) return
   return emptyColumn(words, sign, own) ? undefined : { sign: sign.text, side: 'before' }
 }
 
-/** A dash can fill a column of readings. In right-aligned columns it can line up with their units. */
-function emptyColumn(words: readonly Placed[], sign: Placed, own: Placed) {
+/** Look for two neighboring rows with both amounts, or headings over both columns. */
+export function emptyColumn(words: readonly Word[], sign: Word, own: Word) {
   if (plain(sign.text) !== '-') return false
-  const over = (a: Placed, b: Placed) => a.x < b.x + b.width && b.x < a.x + a.width
-  const numeric = /^\P{L}*\d\P{L}*$/u
-  return words.some((word, i) => {
-    if (word.turn !== own.turn || word.line === own.line || !over(word, sign) || over(word, own))
-      return false
-    if (numeric.test(word.text)) return true
-    const amount = words[i - 1]
-    return (
-      amount &&
-      amount.line === word.line &&
-      gapOf(amount, word) < 0.6 &&
-      numeric.test(amount.text) &&
-      !over(amount, own) &&
-      /^[\p{L}%/²³]{1,8}$/u.test(word.text)
+  const over = (a: Word, b: Word) => a.x < b.x + b.width && b.x < a.x + a.width
+  const numeric = /^[$€£¥(+−-]?[.,]?\d/u
+  const beside = new Map<number, string>()
+  for (const word of words) {
+    if (
+      word.line !== own.line &&
+      Math.abs(word.y - own.y) <= 8 * own.height &&
+      over(word, own) &&
+      !over(word, sign)
     )
-  })
+      beside.set(word.line, word.text)
+  }
+  let first: number | undefined
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    if (!word || over(word, own)) continue
+    const neighbor = beside.get(word.line)
+    if (!neighbor) continue
+    if (
+      word.y < own.y &&
+      gapOf(word, sign) < 0.35 &&
+      /^\p{L}/u.test(word.text) &&
+      /^\p{L}/u.test(neighbor)
+    )
+      return true
+    if (!over(word, sign) || !numeric.test(neighbor)) continue
+    // A right-aligned dash can stand under the unit of another reading.
+    const amount = words[i - 1]
+    if (
+      !numeric.test(word.text) &&
+      !(
+        amount &&
+        amount.line === word.line &&
+        gapOf(amount, word) < 0.6 &&
+        numeric.test(amount.text) &&
+        !over(amount, own) &&
+        /^[\p{L}%/²³]{1,8}$/u.test(word.text)
+      )
+    )
+      continue
+    if (first !== undefined && first !== word.line) return true
+    first = word.line
+  }
+  return false
 }
 
 const units =
@@ -520,7 +579,7 @@ function raisedBehind(words: readonly Placed[], at: number) {
 }
 
 /** The gap between two words of a line, where 1 is the height of a word. */
-const gapOf = (a: Placed, b: Placed) =>
+const gapOf = (a: Word, b: Word) =>
   Math.max(b.x - a.x - a.width, a.x - b.x - b.width) / Math.max(1e-6, a.height, b.height)
 
 interface Follower {
