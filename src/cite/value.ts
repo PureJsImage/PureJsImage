@@ -19,7 +19,7 @@ import {
   notesOfWords,
   notSeen,
 } from './notes.ts'
-import { checkGroups, marks } from './number-marks.ts'
+import { checkGroups, markOf, separateSign } from './number-marks.ts'
 import { citePage, outward, pageTokens, withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -273,7 +273,7 @@ export async function citeValue(
   const more = await notesOfDrawing(paper, best.page, first.regions, warnings)
   const text = await paper.text(best.page)
   const word = text.words[best.match.words[0] ?? -1]
-  const mark = word && marks.get(word)
+  const mark = best.match.apart ? separateSign : markOf(word, best.match)
   const strike = strikeNote(first.notes)
   const doubt = mark
     ? `It ${mark}. Look at the picture.`

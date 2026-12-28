@@ -3,7 +3,7 @@ import { type Again, compareValues } from './compare-value.ts'
 import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { isQualified, type NumberContext } from './number-context.ts'
-import { marks, possibleMinus, possiblePlus, separateSign } from './number-marks.ts'
+import { markOf, possibleMinus, possiblePlus, separateSign } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import type { CitedValue, CitedWords } from './types.ts'
@@ -132,14 +132,15 @@ function markedLimit(text: string, symbol: string, words: readonly Word[]) {
 /** Read the whole cell even when the search matched only its digits. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes, mark, trailing }: Match,
+  match: Match,
   words: readonly Word[],
   facts?: NumberContext,
   decimalMark?: DecimalMark,
   table = false,
 ): Printed {
-  const first = words[indexes[0] ?? -1]
-  mark ??= first && marks.get(first)
+  let { text, apart } = match
+  const { likeness, raised, words: indexes } = match
+  let mark = markOf(words[indexes[0] ?? -1], match)
   const full = facts?.cell
   const longer = full && full.length > text.length && full.includes(text) && isNumeric(plain(text))
   const cell = longer ? full : text
@@ -151,12 +152,18 @@ export function printed(
       return { why: noNumber(text, 'can be the end of a range') }
     text = full
   }
-  const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
+  let amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
+  // The last word can be part of the cell text or just outside it.
+  if (table && mark !== possibleMinus) {
+    if (apart?.side === 'after' && apart.sign === '+') {
+      mark = possiblePlus
+      apart = undefined
+    } else if (!apart && amountText.endsWith(' +') && words[indexes.at(-1) ?? -1]?.text === '+') {
+      amountText = amountText.slice(0, -2)
+      mark = possiblePlus
+    }
+  }
   // A separate sign can also mean an empty cell. Do not compare the bare digits.
-  if (trailing === false) {
-    if (apart?.side === 'after') apart = undefined
-    if (mark === separateSign) mark = undefined
-  } else if (trailing) mark = separateSign
   if (apart) return { why: `${noNumber(text, `has ${quoted(apart.sign)} beside it`)} ${signNote}` }
   // A check on the first word sees the dash in a range such as "20 - 23".
   if (mark === separateSign && /\d *[-+±∓] *\d/u.test(amountText)) mark = undefined

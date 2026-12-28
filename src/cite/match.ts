@@ -19,8 +19,8 @@ export interface Match {
   /** Small raised digits right behind the last word. */
   readonly raised?: string
   readonly mark?: string
-  /** Whether a nearby trailing minus is inside the ruled cell. */
-  readonly trailing?: boolean
+  /** Whether the sign check used the vertical rules of the cell. */
+  readonly ruled?: boolean
   /** A sign that stands beside the number with a gap. It can also mean an empty cell. */
   readonly apart?: { readonly sign: string; readonly side: 'before' | 'after' }
   /** The words behind an empty check box. They are not chosen. */
@@ -462,37 +462,36 @@ function rightOf(words: readonly Word[], own: Word) {
   return nearest
 }
 
-/** A rule between an amount and a minus puts the minus in the next cell. */
-export function ruledMinus(words: readonly Word[], last: number, edge: number) {
-  let end = words[last]
-  if (!end) return
-  let after = rightOf(words, end)
-  if (after && isUnit(after.text) && after.x < edge) {
-    end = after
-    after = rightOf(words, end)
-  }
-  if (after && signOf(after) === '-' && gapOf(end, after) <= 2)
-    return after.x + after.width / 2 < edge
-}
-
 /** A cell can stop just short of a separate sign, even when a search includes it. */
 export function signApart(
   words: readonly Word[],
   first: number,
   last: number,
   allLines = false,
+  left = -Infinity,
+  right = Infinity,
 ): Match['apart'] {
   const own = words[first]
   if (!own) return
-  const unit = words[last + 1]
-  if (unit && unit.line === words[last]?.line && isUnit(unit.text)) last++
-  const end = words[last]
+  let end = words[last]
   const beside = (word: Word | undefined, at: number) => {
     if (allLines) return word && rightOf(words, word)
     return words[at]?.line === end?.line ? words[at] : undefined
   }
-  const after = beside(end, last + 1)
-  if (end && after && /^[-+±∓)]$/u.test(signOf(after)) && gapOf(end, after) <= 2) {
+  let after = beside(end, last + 1)
+  if (after && after.x < right && isUnit(after.text)) {
+    end = after
+    last++
+    after = beside(end, last + 1)
+  }
+  if (
+    end &&
+    after &&
+    after.x + after.width / 2 < right &&
+    /^[-+±∓)]$/u.test(signOf(after)) &&
+    gapOf(end, after) <= 2
+  ) {
+    if (right < Infinity && signOf(after) === '-') return { sign: after.text, side: 'after' }
     const next = beside(after, last + 2)
     if (
       (!next || gapOf(end, after) <= gapOf(after, next)) &&
@@ -501,13 +500,14 @@ export function signApart(
     )
       return { sign: after.text, side: 'after' }
   }
-  return signBefore(words, first, allLines)
+  return signBefore(words, first, allLines, left)
 }
 
-export function signBefore(
+function signBefore(
   words: readonly Word[],
   first: number,
   allLines: boolean,
+  left: number,
 ): Match['apart'] {
   const own = words[first]
   if (!own) return
@@ -515,7 +515,7 @@ export function signBefore(
   while (words[at]?.line === own.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
   // Search only needs a hint. Check the whole gap once for each selected reading.
   if (allLines) {
-    let edge = own.x - farthestSign * own.height
+    let edge = Math.max(left, own.x - farthestSign * own.height)
     at = -1
     for (let i = 0; i < words.length; i++) {
       const word = words[i]
@@ -535,14 +535,16 @@ export function signBefore(
   const sign = words[at]
   if (
     !sign ||
+    sign.x + sign.width / 2 < left ||
     (!allLines && sign.line !== own.line) ||
     (sign.text !== '(' && !signs.test(signOf(sign)))
   )
     return
   const gap = gapOf(sign, own)
   if (gap > farthestSign) return
+  // A label or a dash in the preceding cell cannot take this sign.
   const before = words[at - 1]
-  if (before?.line === sign.line && gapOf(before, sign) < gap) {
+  if (before?.line === sign.line && before.x >= left && gapOf(before, sign) < gap) {
     // A name can end in a dash. Between amounts check the column on either side,
     // since a merged cell can leave a reading on only one of the rows.
     const prior = words[at - 2]
@@ -552,7 +554,9 @@ export function signBefore(
         : before
     if (!numeric.test(amount.text) || emptyColumn(words, sign, amount)) return
   }
-  return emptyColumn(words, sign, own) ? undefined : { sign: sign.text, side: 'before' }
+  return left === -Infinity && emptyColumn(words, sign, own)
+    ? undefined
+    : { sign: sign.text, side: 'before' }
 }
 
 /** Look for two neighboring rows with both amounts, or headings over both columns. */

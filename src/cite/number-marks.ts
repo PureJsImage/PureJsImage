@@ -2,7 +2,7 @@ import type { Area } from '../engine/types.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
-import { emptyColumn, type Match, ruledMinus, signApart, signBefore } from './match.ts'
+import { emptyColumn, type Match, signApart } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
@@ -194,14 +194,24 @@ function markOn(
 export function numberMark(words: readonly Word[], index: number, turn: Turn, drawing?: Colors) {
   const word = words[index]
   if (!word) return
+  // A stored dash across a rule must not hide a stroke inside the cell.
+  const mark = drawing && markOn(drawing.rgb, word, drawing.scale, words, 3, turn)
+  if (mark === possibleMinus) return mark
   if (/^[$€£¥]?[.,]?\d/u.test(word.text) && signApart(words, index, index, true))
     return separateSign
-  return drawing && markOn(drawing.rgb, word, drawing.scale, words, 3, turn)
+  return mark
 }
 
 /** Keep the warning with its word, so opening the same place checks the drawing too.
  * Drawing a second page can evict the first. Keep no pixels here. */
-export const marks = new WeakMap<Word, string>()
+const marks = new WeakMap<Word, string>()
+
+/** The drawing check sees the whole row. A ruled cell can exclude a stored sign. */
+export function markOf(word: Word | undefined, match: Match) {
+  const mark = match.mark ?? (word && marks.get(word))
+  return match.ruled && mark === separateSign ? undefined : mark
+}
+
 export function checkDrawing(
   drawing: Colors,
   words: readonly Word[],
@@ -310,6 +320,46 @@ export async function checkGroups(paper: Paper, found: Places): Promise<Places> 
   }
 }
 
+/** The two vertical rules on either side of the number, in drawing pixels. */
+function cellEdges(first: Word, look: Look, scale: number) {
+  const middle = (first.y + first.height / 2) * scale
+  const center = (first.x + first.width / 2) * scale
+  let left = -Infinity,
+    right = Infinity
+  for (const rule of look.rules.down) {
+    if (rule.from > middle || rule.to < middle) continue
+    if (rule.at > center) right = Math.min(right, rule.at)
+    else left = Math.max(left, rule.at)
+  }
+  return { left, right, center, middle }
+}
+
+/** Resolve the sign again with the cell boundaries, which a text search cannot see. */
+export function cellSigns(
+  words: readonly Placed[],
+  match: Match,
+  first: Placed,
+  look: Look,
+  scale: number,
+  { left, right } = cellEdges(first, look, scale),
+) {
+  if (!/^[$€£¥]?[.,]?\d/u.test(first.text)) return match
+  const ruled = left !== -Infinity || right !== Infinity
+  if (!ruled && match.apart) return match
+  const apart = signApart(
+    words,
+    match.words[0] ?? -1,
+    match.words.at(-1) ?? -1,
+    true,
+    left / scale,
+    right / scale,
+  )
+  // A separate plus can be on another text line even without a drawn cell.
+  if (!ruled) return apart ? { ...match, apart } : match
+  const { apart: _hint, ...rest } = match
+  return { ...rest, ruled, ...(apart ? { apart } : {}) }
+}
+
 /** Include the rest of a number before making the box of a named cell. */
 export function cellNumber(
   words: readonly Placed[],
@@ -322,12 +372,8 @@ export function cellNumber(
   const indexes = [...match.words]
   const first = words[indexes[0] ?? -1]
   if (!first || indexes.length > 8) return match
-  const middle = (first.y + first.height / 2) * scale
-  const center = (first.x + first.width / 2) * scale
-  let edge = Infinity
-  for (const rule of look.rules.down) {
-    if (rule.at > center && rule.from <= middle && rule.to >= middle) edge = Math.min(edge, rule.at)
-  }
+  const edges = cellEdges(first, look, scale)
+  const { right: edge, center, middle } = edges
   const from = indexes.at(-1) ?? -1
   let until = continuation(words, match) ?? from
   while (until < from + 5) {
@@ -364,19 +410,9 @@ export function cellNumber(
       if (unit >= 0) indexes.push(unit)
     }
   }
-  // A ruled cell ends at the first vertical line, even if nearby rows align differently.
-  if (edge < Infinity && /^[$€£¥]?[.,]?\d/u.test(first.text)) {
-    const end = indexes.at(-1)
-    const trailing = end === undefined ? undefined : ruledMinus(words, end, edge / scale)
-    if (trailing !== undefined) {
-      // A dash across the rule can hide an earlier warning. Check the left side independently.
-      const before = !trailing && signBefore(words, indexes[0] ?? -1, true)
-      match = { ...match, trailing, ...(before ? { apart: before } : {}) }
-    }
-  }
-  const mark =
-    first.turn || match.trailing === false ? markOn(look.plane, first, scale, words) : undefined
-  if (!mark && indexes.length === match.words.length) return match
-  const text = indexes.map((i) => words[i]?.text).join(' ')
-  return { ...match, text, words: indexes, ...(mark ? { mark } : {}) }
+  if (indexes.length !== match.words.length)
+    match = { ...match, text: indexes.map((i) => words[i]?.text).join(' '), words: indexes }
+  match = cellSigns(words, match, first, look, scale, edges)
+  const mark = first.turn ? markOn(look.plane, first, scale, words) : undefined
+  return mark ? { ...match, mark } : match
 }
