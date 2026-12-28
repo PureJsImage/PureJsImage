@@ -1,0 +1,21 @@
+benchmark/isolates/matrix.mts
+  s_8ccd3553d86d61::t_2d8aea96f952b8 157
+benchmark/isolates/prepare.mts
+  s_8ccd3553d86d61::t_56db65239ff3ac 59,242-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4816d13f07559d16e09467fb93200f705945356e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
