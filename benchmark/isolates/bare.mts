@@ -140,8 +140,7 @@ if (isMainThread) {
         message: new RegExp(missing),
       })
       console.log(job, 'without', missing, 'failed at', stage)
-      // The metadata reader in the page bundle still creates its decoder at import.
-      if (job !== 'page' || missing !== 'TextDecoder') assert.equal(stage, 'call')
+      assert.equal(stage, 'call')
     }
   }
   parentPort?.postMessage(job)

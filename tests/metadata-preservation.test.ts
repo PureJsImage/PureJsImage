@@ -1,7 +1,7 @@
 import jpeg from 'jpeg-js'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { avifCodec } from '../src/codecs/avif.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
@@ -407,4 +407,20 @@ describe('metadata preservation', () => {
       },
     )
   })
+})
+
+it('loads the metadata reader without TextDecoder and names it on use', async () => {
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    const { exifPosition } = await import('../src/convert/metadata.ts')
+    expect(() => exifPosition(Uint8Array.of(73, 73))).toThrow(
+      expect.objectContaining({
+        name: 'ImageError',
+        code: 'UNSUPPORTED_OPERATION',
+        details: { missing: 'TextDecoder' },
+      }),
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

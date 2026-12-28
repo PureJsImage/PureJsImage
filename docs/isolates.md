@@ -103,15 +103,15 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-These changes need version 0.32.0 or newer. Start with the browser bundle. Give it a Uint8Array
+This table describes the checkout. Version 0.32.0 also needs TextDecoder for page and cite. Start with the browser bundle. Give it a Uint8Array
 made in its own context. The table lists the extra globals needed for the exact inputs below.
 A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
 
 | Job | Globals beyond ECMAScript |
 | --- | --- |
 | thumbnail | None |
-| page | TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone |
-| cite | TextDecoder, CompressionStream |
+| page | CompressionStream, AbortController, AbortSignal, structuredClone |
+| cite | CompressionStream |
 | plane | Blob, DecompressionStream |
 | command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream |
 
@@ -124,7 +124,7 @@ import { createContext, runInContext, SourceTextModule } from 'node:vm'
 import { readFileSync } from 'node:fs'
 import { report } from './sample.ts'
 
-const context = createContext({ TextDecoder, CompressionStream })
+const context = createContext({ CompressionStream })
 const image = new SourceTextModule(readFileSync('image.js', 'utf8'), { context })
 await image.link(() => { throw Error('Bundle every import') })
 await image.evaluate()

@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   type Citation,
   type CiteAnswer,
@@ -472,4 +472,13 @@ describe('open a citation', () => {
     }
     expect(answered).toBeGreaterThan(50)
   })
+})
+
+it('recognizes a PDF and cites a value without TextDecoder', async () => {
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    expect((await cite(plain, { find: '23.41', page: 1 })).found).toBe('yes')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

@@ -5,8 +5,8 @@ import { constants, createContext, runInContext, SourceTextModule } from 'node:v
 export const globals = {
   empty: {},
   thumbnail: {},
-  page: { TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone },
-  cite: { TextDecoder, CompressionStream },
+  page: { CompressionStream, AbortController, AbortSignal, structuredClone },
+  cite: { CompressionStream },
   plane: { Blob, DecompressionStream },
   command: { TextDecoder, TextEncoder, AbortController, AbortSignal, CompressionStream },
 }
