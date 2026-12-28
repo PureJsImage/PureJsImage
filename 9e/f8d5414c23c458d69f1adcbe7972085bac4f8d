@@ -1,0 +1,175 @@
+benchmark/isolates/adapter.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 44-47
+sandboxes/README.md
+  s_812ca3e89ca9c9::t_a77c561851443b 1-73
+src/cite/columns.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 245-265
+benchmark/isolates/matrix.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 6-8,68-72,74-79,95,121,152-153,170-173
+scripts/bundle-size-config.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 380-385
+  s_812ca3e89ca9c9::t_820a7f1bb03c31 379
+benchmark/aws-lambda/handler.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 5,10,231
+docs-astro/src/pages/guides/isolates.astro
+  s_812ca3e89ca9c9::t_a77c561851443b 18-24,27,77
+benchmark/aws-lambda/local.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-57
+src/cite/check-crops.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 8,14,160-161,163,177-178,180,182-190,196
+sandboxes/run.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-83
+benchmark/isolates/stress-agent.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-95
+src/cite/folder-node.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 3,8
+src/codecs/jpeg-baseline.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 488,492-497,499,502,701,731,3505,3526-3529,3549
+src/explain.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 231
+src/cite/name-search.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 109-126,267-269,271-286,305-309
+src/codecs/jpeg-metadata.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1
+src/decode-scale.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 53,60
+src/limits.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 85-87
+examples/cloudflare-dynamic-worker/demo.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 17-20,23,32
+scripts/check-package-types.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 409-412,477,811-812
+scripts/render-docs-index.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 142
+src/cite/pdf/node.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-30
+benchmark/isolates/extra.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-177
+src/working-memory.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1,18,203-211,293-300,323
+tests/bombs.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 121-127
+tests/cite-pdf.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-95
+tests/package-exports.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 36
+benchmark/isolates/check.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 8-11,14,37
+tests/working-memory.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 16-24,245,517-554
+benchmark/isolates/report.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 2,5,7-16,18-91,184-196
+src/cite/open.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 28-33
+benchmark/aws-lambda/local.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-173
+benchmark/isolates/references.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-68
+benchmark/isolates/hosted/README.md
+  s_812ca3e89ca9c9::t_a77c561851443b 1-109
+package.json
+  s_812ca3e89ca9c9::t_a77c561851443b 214-218
+examples/cloudflare-dynamic-worker/sizes.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 4,6-7
+benchmark/isolates/stress-job.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 9-58
+docs/convert.md
+  s_812ca3e89ca9c9::t_a77c561851443b 135,139-140
+scripts/bundle-size-budgets.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 20
+benchmark/isolates/stress.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 7,43-53,55-122,124-125
+examples/cloudflare-dynamic-worker/worker.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 49,122-140
+  s_812ca3e89ca9c9::t_c0f53a32098788 141-143
+src/cite/pdf/only.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-4
+benchmark/isolates/operations.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-186
+src/codecs/jpeg-decode.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 290
+benchmark/aws-lambda/README.md
+  s_812ca3e89ca9c9::t_a77c561851443b 1-88
+docs-astro/src/pages/cite.astro
+  s_812ca3e89ca9c9::t_a77c561851443b 276
+examples/cloudflare-dynamic-worker/module.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 7,11-12,16,18-21,36-39
+  s_812ca3e89ca9c9::t_8de6eae04c64c8 40
+src/cite/cite.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 81-85,88,101-105,107
+src/cite/check-sheets.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 9,73-79,81,130-138,171
+tests/collect-over-pages.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 5,347-381
+  s_812ca3e89ca9c9::t_650a7ba87bb91a 382
+browser-tests/cite.pw.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 2,32,34,44-53,163,241
+sandboxes/run.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-14
+benchmark/isolates/pictures.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-142
+benchmark/isolates/workerd.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 48,59,141
+src/cite/node.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 61
+src/cite/pdf/index.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-29
+benchmark/isolates/matrix.test.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 4-6,120-191
+benchmark/isolates/prepare.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 21,23,45,48,50,52-53,55,60,63,129-131,154-158,216,236-252
+  s_812ca3e89ca9c9::t_ba0cfac35432d6 253
+examples/cloudflare-dynamic-worker/README.md
+  s_812ca3e89ca9c9::t_a77c561851443b 17-19
+scripts/check-browser-build.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 92
+src/cite/picture.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 4,15,153-187,193,214-217,219-255,267
+benchmark/isolates/README.md
+  s_812ca3e89ca9c9::t_a77c561851443b 28,54-107,112-113,122-131,179-180,184-192
+docs/isolates.md
+  s_812ca3e89ca9c9::t_a77c561851443b 45-47,52-53,55,70-71,80
+  s_812ca3e89ca9c9::t_d4dd4b1a1c81df 118,127
+src/cite/pdf/shared.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-55
+tsconfig.browser.json
+  s_812ca3e89ca9c9::t_a77c561851443b 48
+tests/read-tables.test.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 22-36
+benchmark/aws-lambda/png.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-11
+benchmark/isolates/cell.mts
+  s_812ca3e89ca9c9::t_a77c561851443b 2-3,117-133,180,230-253
+docs/cite.md
+  s_812ca3e89ca9c9::t_a77c561851443b 19-27
+sandboxes/prepare.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-79
+benchmark/aws-lambda/resize.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-20
+docs/image-pipeline.md
+  s_812ca3e89ca9c9::t_a77c561851443b 698-700
+benchmark/aws-lambda/local-handler.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 1-144
+src/variants.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 722
+scripts/check-package-exports.ts
+  s_812ca3e89ca9c9::t_a77c561851443b 16-18
+src/analysis/measurements/build-id.generated.ts
+  s_812ca3e89ca9c9::t_baa191107be31f 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ef8d5414c23c458d69f1adcbe7972085bac4f8d",
+  "prompts": {},
+  "sessions": {
+    "s_812ca3e89ca9c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459e-72a0-8c2d-42471a2d3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
