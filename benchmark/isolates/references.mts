@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import sharp from 'sharp'
-import { verify } from './check.mts'
+import { proofs, verify } from './check.mts'
 import { prepare, target } from './prepare.mts'
 import { record } from './result.ts'
 
@@ -61,7 +61,7 @@ try {
         pictures: [],
       })
     }
-    verify(job, result)
+    assert.equal(verify(job, result).digest, proofs[job].digest)
   }
 } finally {
   checkout.close()

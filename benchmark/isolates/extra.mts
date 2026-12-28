@@ -78,13 +78,13 @@ export const extra = {
       '527ec5c48282758e5db3de1fde6ac9d9afb2ebd2fca7438627965e64a71c8cb4',
     ),
     'jpeg',
-    '54a392e101b5715065e8147d80d7ce8139fcae97cf6bc0561a435ab4caeb862f',
+    '5a5d545da87b1b9fde2c207477f900a3ea92f96cf705952cd8436abc028926bc',
   ),
   'exif-rotated': task(
     'resizePhoto',
     input('rotated', 563634, 'd51cd8118585df842f47c4dbf11b2a31c855ef1279f47edca187c7c1b8cfd15c'),
     'jpeg',
-    'a6c0a33b1e48f064fd41b0609e0f3bfe16a487e847856cc972f3bea8096d54e9',
+    'c2fb829581b4cffb0be380d77e8184f94b1f7b1105f8a4b2b72cc9b371b80912',
   ),
   'png-alpha': task(
     'alpha',
@@ -181,8 +181,18 @@ export const extra = {
     'model',
     photo,
     'jpeg',
-    '993402eeb8272b8dae51671c12970bb0a544bdda38758401e6b4ec6dba99ae7c',
+    '1bf1e9e9030f04abecab7e78f22662ad04789e64e21e11d955f36a4531934037',
   ),
+}
+/** Pictures of 0.32.0 that have other pixels now. Only an older build may return them. */
+export const earlier: Readonly<Record<string, string | undefined>> = {
+  thumbnail: 'ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3',
+  progressive: hash('["jpeg","54a392e101b5715065e8147d80d7ce8139fcae97cf6bc0561a435ab4caeb862f"]'),
+  'exif-rotated': hash(
+    '["jpeg","a6c0a33b1e48f064fd41b0609e0f3bfe16a487e847856cc972f3bea8096d54e9"]',
+  ),
+  'thumbnail-sink': hash('[[83318,829731178,true],""]'),
+  'model-prep': hash('["jpeg","993402eeb8272b8dae51671c12970bb0a544bdda38758401e6b4ec6dba99ae7c"]'),
 }
 export function optional(name: string): name is keyof typeof extra {
   return Object.hasOwn(extra, name)
@@ -209,7 +219,7 @@ export function verifyExtra(job: keyof typeof extra, answer: unknown, pictures: 
   if (job === 'thumbnail-sink' && Array.isArray(value) && typeof value[0] === 'number')
     bytes = value[0]
   const digest = hash(JSON.stringify([value, picture]))
-  assert.equal(digest, expected.digest)
+  assert(digest === expected.digest || digest === earlier[job])
   const counters: Record<string, number> = { readBytes }
   if (job === 'tiled-roi') {
     const expectedRanges = [

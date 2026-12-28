@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { invoke, outcome, trialEnvironment } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
+import { earlier } from './extra.mts'
 import { scanSource } from './pictures.mts'
 import { completion, csv, paired } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
@@ -262,6 +263,22 @@ test('pairs alternating trials and marks changes that cross zero', () => {
       { ...last, status: 'ok' },
     ]),
   ).toEqual([])
+})
+
+test('accepts the older thumbnail only from the older build and marks the change', () => {
+  const { digest } = proofs.thumbnail
+  const run = (build: string, check?: string) =>
+    outcome({ ...row, trial: 1, settings: { build, calls: 2 } }, 'thumbnail', {
+      ...response,
+      stdout: JSON.stringify({ ...adapter, checks: [check, check] }),
+    })
+  const before = run('baseline', earlier.thumbnail)
+  const after = run('candidate', digest)
+  expect(before).toMatchObject({ status: 'ok', check: { digest: earlier.thumbnail } })
+  expect(run('baseline', digest)).toMatchObject({ status: 'ok', check: { digest } })
+  expect(run('candidate', earlier.thumbnail).status).toBe('wrong')
+  expect(paired([before, after])[0]).toMatchObject({ pairs: 1, output: 'changed' })
+  expect(paired([run('baseline', digest), after])[0]).toMatchObject({ output: 'same' })
 })
 
 test('rejects a substitute scan before decoding it', () => {

@@ -3,6 +3,7 @@ import { closeSync, existsSync, mkdtempSync, openSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hash, type Job, proofs, stressChecks } from './check.mts'
+import { earlier } from './extra.mts'
 import {
   cgroupKeys,
   isMemory,
@@ -96,7 +97,9 @@ export function outcome(
   if ('error' in data) return failure(row, data.error)
   const calls = row.settings?.calls
   const stress = row.job === 'stress'
-  const proof = stress ? { kind: 'jpeg-series', digest: hash(stressChecks.join('')) } : proofs[job]
+  let proof = stress ? { kind: 'jpeg-series', digest: hash(stressChecks.join('')) } : proofs[job]
+  const old = row.settings?.build === 'baseline' && !stress ? earlier[job] : undefined
+  if (old && Array.isArray(data.checks) && data.checks[0] === old) proof = { ...proof, digest: old }
   if (
     !Array.isArray(data.checks) ||
     data.checks.length !== calls ||

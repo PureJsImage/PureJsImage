@@ -6,7 +6,7 @@ import { record } from './result.ts'
 
 export const hash = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
 
-import { extra, optional, verifyExtra } from './extra.mts'
+import { earlier, extra, optional, verifyExtra } from './extra.mts'
 export const defaults = ['empty', 'thumbnail', 'page', 'cite', 'plane'] as const
 export const jobs = [...defaults, ...Object.keys(extra).filter(optional)]
 export type Job = (typeof jobs)[number]
@@ -15,7 +15,7 @@ export const proofs = {
   empty: { kind: 'answer', digest: hash(JSON.stringify('ok')) },
   thumbnail: {
     kind: 'answer+jpeg',
-    digest: 'ab32e9798dbcd3493b18534c1fac7859877531d829e19e7ef1ed53727770bdc3',
+    digest: '9935ac87b1ba90829e6743230a142169df8bc341ee5e7d1f5c16c05cfdd2fab7',
   },
   page: {
     kind: 'answer+rgba',
@@ -71,7 +71,7 @@ export function verify(job: Job, result: unknown) {
     sum.update(`${width}x${height}:`).update(data)
   }
   const digest = sum.digest('hex')
-  assert.equal(digest, proofs[job].digest)
+  assert(digest === proofs[job].digest || digest === earlier[job])
   return { digest, bytes: picture.length }
 }
 

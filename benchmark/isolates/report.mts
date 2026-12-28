@@ -25,6 +25,7 @@ export function paired(rows: Row[], older = 'baseline', newer = 'candidate') {
     metric: string
     pairs: number
     omitted: number
+    output: 'same' | 'changed'
     before: string
     after: string
     delta: string
@@ -52,10 +53,13 @@ export function paired(rows: Row[], older = 'baseline', newer = 'candidate') {
         before.settings?.subRequests === after.settings?.subRequests &&
         isDeepStrictEqual(before.input, after.input) &&
         isDeepStrictEqual(before.versions, after.versions) &&
-        isDeepStrictEqual(before.check, after.check)
+        before.check?.kind === after.check?.kind
       )
         pairs.push({ before, after })
     }
+    const output = pairs.every(({ before, after }) => before.check?.digest === after.check?.digest)
+      ? 'same'
+      : 'changed'
     function metric(name: string, get: (r: Row) => number | null | undefined, unit = 1) {
       const baseline: number[] = [],
         candidate: number[] = [],
@@ -75,6 +79,7 @@ export function paired(rows: Row[], older = 'baseline', newer = 'candidate') {
         metric: name,
         pairs: changes.length,
         omitted: trials.size - changes.length,
+        output,
         before: range(baseline, unit),
         after: range(candidate, unit),
         delta: range(changes, unit),
@@ -215,7 +220,7 @@ export function report(file: string, csvFile?: string, site?: string) {
     }
     console.log('Matched trials. Median [min,max]. Warm uses one median per trial.')
     console.log(
-      'Delta is after minus before. ~ includes zero in the paired range. <5 needs more pairs.',
+      'Delta is after minus before. ~ includes zero in the paired range. <5 needs more pairs. Changed output passed its own check.',
     )
     if (comparison.length) console.table(comparison)
     else console.log('No matching measurements.')
