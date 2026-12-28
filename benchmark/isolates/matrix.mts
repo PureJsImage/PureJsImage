@@ -154,7 +154,7 @@ async function main() {
     readResult({ schema, rows: [row] })
     result.rows.push(row)
     const part = `${output}.part-${process.pid}`
-    writeFileSync(part, `${JSON.stringify(result)}\n`)
+    writeFileSync(part, `${JSON.stringify(result)}\n`, { flag: 'wx' })
     renameSync(part, output)
   }
   async function cell(

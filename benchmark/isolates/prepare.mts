@@ -56,7 +56,7 @@ async function fixture(job: Job) {
     const data = optional(job) ? await picture(id) : inputs[job]
     assert.equal(hash(data), sha256, 'Fixture changed')
     const part = `${file}.${process.pid}`
-    writeFileSync(part, data)
+    writeFileSync(part, data, { flag: 'wx' })
     renameSync(part, file)
   } else if (job === 'scan-page') scanSource()
   const data = readFileSync(file)
@@ -239,8 +239,12 @@ export async function prepare(
       })
       .join(', ')
   }
-  if (!existsSync(dest)) writeFileSync(dest, data)
-  else assert(hash(readFileSync(dest)) === sha256, 'Prepared module changed')
+  try {
+    writeFileSync(dest, data, { flag: 'wx' })
+  } catch (error) {
+    if (!record(error) || error.code !== 'EEXIST') throw error
+    assert(hash(readFileSync(dest)) === sha256, 'Prepared module changed')
+  }
   return { assets, bundle: { bytes: data.length, sha256, path, version: t.version } }
 }
 
