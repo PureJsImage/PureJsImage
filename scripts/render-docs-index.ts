@@ -139,7 +139,7 @@ From \`purejsimage\`. See [compare](compare.md), [copies](find-copies.md), [loca
 
 - To [draw PDF pages](pdf-pages.md), import \`openPdfPages\` from \`purejsimage/pdf-pages\`. Pass \`await paper.draw(3)\` to convert or openView. Read word boxes with \`await paper.text(3)\`. Check notes.
 - cite(file, find near region point measure maxTokens): Find a value in a PDF, or cite a measured number. Gives its row and headings as a small picture and a [citation](cite.md) in JSON. openCitation(citation, { file }) checks the place again. From \`purejsimage/cite\`.
-- For PDFs only, import the same functions and types from \`purejsimage/cite/pdf\`. Either entry can reopen the saved citation.
+- For PDFs only, \`purejsimage/cite/pdf\` has the same functions in a smaller bundle.
 - readTables(file, { page row heading }): Every table of a PDF as data. Each value has the names of its row and column, its place and its doubts. From \`purejsimage/cite\`. See [tables](tables.md).
 - collectFolder(folder, output, job): Ask many files the same questions and write a table with a picture and a citation for each value. See [evidence](evidence.md). \`collect(files, job)\` works without a disk. From \`purejsimage/collect\`.
 - locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
