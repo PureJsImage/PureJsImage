@@ -145,6 +145,71 @@ it('asks for every row of a column, also when two rows have one name', async () 
   ])
 })
 
+it('finds the reading above the limit in any order of the files and tables', async () => {
+  const modes = [30, 130, 250, 370]
+  const tableAt = (top: number, ...rows: string[][]) =>
+    drawn(modes, top, [['Mode', 'Air (m/s)', 'Output power (W)'], ...rows])
+  const table = (...rows: string[][]) => tableAt(700, ...rows)
+  const few = table(['Low', '2.0', '8'], ['Medium', '2.1', 'N/A'], ['High', '2.2', ''])
+  const all = table(['Low', '2.0', '8'], ['Medium', '2.1', '15'], ['High', '2.2', '29'])
+  const low = table(['Low', '2.0', '8'], ['Off', '0.0', ''])
+  const high = tableAt(500, ['High', '2.2', '29'], ['Off', '0.0', ''])
+  const folders = { few: [[few], [all]], all: [[all], [few]], pages: [[low, high]] }
+  for (const [name, files] of Object.entries(folders)) {
+    const folder = at(`order-${name}`)
+    await mkdir(folder)
+    for (const [i, pages] of files.entries())
+      await writeFile(join(folder, `${i}.pdf`), sheets(pages))
+    const { draft } = await findTableNames(folder, { names: ['output power'] })
+    const ask = [{ each: 'row', heading: 'Output power (W)' }]
+    expect(draft?.values, name).toEqual({ 'output power': { ask } })
+    const job = { values: { power: { ask, unit: 'W', max: 20 } } }
+    await collectFolder(folder, at(`order-${name}-out`), job)
+    const csv = await readFile(join(at(`order-${name}-out`), 'table.csv'), 'utf8')
+    // It is not certain that the table of the second page is a new one.
+    expect(csv, name).toContain(name === 'pages' ? ',look,29,W,' : ',yes,29,W,,20,no,')
+  }
+})
+
+it('says when the job cannot give all values of a file', async () => {
+  const folder = at('more-values')
+  await mkdir(folder)
+  let count = 0
+  const said = async (rows: string[][]) => {
+    await writeFile(join(folder, 'a.pdf'), sheets([drawn([30, 150, 300, 450], 700, rows)]))
+    const output = join(folder, `job-${++count}.json`)
+    return tablesCommand([folder, '--names', 'output power', '--output', output], signal)
+  }
+  const more = '"output power" has more values in 1 file than the job asks for.'
+  expect(
+    await said([
+      ['Mode', 'Output power 1 (W)', 'Output power 2 (W)'],
+      ['Low', '8', '9'],
+      ['High', '10', '29'],
+    ]),
+  ).toContain('Names with another number, such as "Output power 2 (W)", have no question.')
+  expect(
+    await said([
+      ['Mode', 'Output power avg (W)', 'Output power peak (W)'],
+      ['Low', '8', '9'],
+      ['High', '10', '29'],
+    ]),
+  ).toContain(more)
+  expect(
+    await said([
+      ['Item', 'Sample A', 'Sample B'],
+      ['Output power (W)', '8', '29'],
+      ['Weight (kg)', '2', '3'],
+    ]),
+  ).toContain(more)
+  const whole = await said([
+    ['Mode', 'Air (m/s)', 'Output power (W)'],
+    ['Low', '2', '8'],
+    ['High', '3', '29'],
+  ])
+  expect(whole).not.toMatch(/more values|another number/u)
+})
+
 it('asks for every row when most readings are texts', async () => {
   const bands = [30, 130, 330]
   await writeFile(

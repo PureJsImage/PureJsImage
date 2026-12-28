@@ -740,6 +740,8 @@ The scope of this release is closed since 2026-12-27. These wait:
 - More answers without a note, at the same or a better share of right ones. Today it is 22% of the questions by name.
 - `each` with the heading over the row names makes more mistakes than `each: "row"`. On 60 made reports, 11 of 625 values without a note were wrong, and 1 of 741.
 - `each: "row"` reads the tables of a page again for each question of a job. In long reports with several questions this takes most of the time.
+- A drawn table with only one row below its headings is read as two rows without headings.
+- A drafted job takes the first answer of a file. When a file has more values for a phrase, the command only says so.
 - `compare`: a report page and `--check`, as folder jobs have them.
 - `tables` in the browser shell and on the website.
 - Read the scale bar of microscope pictures.

@@ -79,6 +79,16 @@ export function namesText(result: TableNames, inputs: readonly string[], output?
         : `Add --output JOB.json to save these questions as a job${more ? `, and${more} for more groups` : ''}. --json gives the full names.`,
     )
     if (output) {
+      const other = result.results.flatMap(({ groups }) => groups).find((group) => group.other)
+      if (other?.other)
+        lines.push(
+          `Names with another number, such as "${short(other.other)}", have no question. Add the ones that you need.`,
+        )
+      for (const { phrase, filesWithMore: count } of result.results)
+        if (count)
+          lines.push(
+            `"${short(phrase, 80)}" has more values in ${count === 1 ? '1 file' : `${count} files`} than the job asks for. It takes the first answer of a file. Give each name that you need a value of its own.`,
+          )
       const paths = inputs.map((path) => quoted(fileArgument(path))).join(' ')
       lines.push(
         `purejsimage evidence ${paths} --job ${quoted(fileArgument(output))} --output RESULT`,

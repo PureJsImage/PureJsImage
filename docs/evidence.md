@@ -41,12 +41,12 @@ Check the questions first. A column with several readings gets one question for 
 If only the table title or the heading over the row names matches, the list shows the columns. Choose a column yourself.
 The draft skips these matches and columns whose values all serve as row names.
 Ranges include other columns and doubtful cells.
-A `?` marks a doubt. Choose a new job file. The command refuses to replace one.
+A `?` marks a doubt. The command does not replace a job file.
 
 All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names. It
 reads up to 30 files and 20 pages of each, spread from first to last. Add `--all` to read every page.
 Use `--max-names 40` for more groups or `--json` for full names, missing files and the draft. A phrase with no match has no question.
-The job uses one example of numbered names like `Channel 1`. Each list of 20 questions starts a new value.
+The job uses one example of numbered names like `Channel 1`. The output says when files have more values than it asks for. Each list of 20 questions starts a new value.
 
 Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'] }`.
 

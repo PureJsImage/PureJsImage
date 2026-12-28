@@ -203,24 +203,6 @@ const question = (path: Path) => (path.length === 1 ? (path[0] ?? '') : path)
 const scoreOf = (label: string, numeric: boolean) =>
   unitColumn.test(label) ? 0 : /\blimits?\b/iu.test(label) ? 1 : numeric ? 3 : 2
 
-/** The headings of a table with more than one reading. A question for one row would hide the others. */
-function longColumns({ rows }: PageTable) {
-  const counts = new Map<string, { numbers: number; texts: number }>()
-  for (const { values } of rows)
-    for (const { isName, text, number, row, heading } of values) {
-      if (isName || !text) continue
-      const score = scoreOf(rowName(row).at(-1) ?? '', number !== undefined)
-      if (score < 2) continue
-      const key = JSON.stringify(heading)
-      const count = counts.get(key) ?? { numbers: 0, texts: 0 }
-      count[score === 3 ? 'numbers' : 'texts']++
-      counts.set(key, count)
-    }
-  // One text beside one number is a remark.
-  const long = [...counts].filter(([, { numbers, texts }]) => numbers > 1 || texts > 1)
-  return new Set(long.map(([key]) => key))
-}
-
 interface Example {
   file: string
   page: number
@@ -228,8 +210,6 @@ interface Example {
   sure: boolean
   row: Path
   heading: Path
-  /** The question is about every row below the heading, and this is one of them. */
-  every: boolean
 }
 interface Count {
   files: number
@@ -239,17 +219,25 @@ interface Pair extends Count {
   example: Example
   chosen: number
   numeric: boolean
+  /** The key of its row or heading in `spellings`. */
+  spelling: string
 }
 interface Group extends Count {
   side: Side
   why: string
   name: string
   numbered: boolean
+  /** A name with another number than the one in the question. */
+  other?: string
   spellings: Map<string, Count & { name: string }>
   pairs: Map<string, Pair>
   best?: { pair: Pair; score: number } | undefined
   ranges: Map<string, { unit: string; min?: number; max?: number }>
   doubts: number
+  /** The readings below each spelling of a heading in the last file. */
+  readings: Map<string, { id: number; numbers: number; texts: number }>
+  /** The spellings with several readings in a file. A question for one row would hide the others. */
+  every: Set<string>
 }
 
 const countFile = (count: Count, id: number) => {
@@ -263,12 +251,17 @@ export class Groups {
   readonly searches: readonly Search[]
   readonly groups: Map<string, Group | Hint>[]
   readonly matched: number[]
+  /** For each search, the files with more values than its questions can give. */
+  readonly more: Count[]
+  /** For each search, the first value of the last file. */
+  readonly #first: { id: number; group: Group; cell: TableValue }[] = []
   omitted = 0
   #left = 50_000
   constructor(phrases: readonly string[]) {
     this.searches = (phrases.length ? phrases : ['']).map(searchFor)
     this.groups = this.searches.map(() => new Map())
     this.matched = this.searches.map(() => 0)
+    this.more = this.searches.map(() => ({ files: 0, last: 0 }))
   }
   #reserve() {
     if (--this.#left < 0)
@@ -280,12 +273,11 @@ export class Groups {
     const { rows, page, title, columns } = table
     const found = new Set<number>()
     const labels: TableValue[] = []
-    const long = longColumns(table)
     for (const { values } of rows)
       for (const cell of values) {
         if (!cell.isName) this.#add(id, file, page, cell, 'row', joins, found)
         if (!cell.isName || cell.number !== undefined)
-          this.#add(id, file, page, cell, 'heading', joins, found, long)
+          this.#add(id, file, page, cell, 'heading', joins, found)
         else if (this.searches[0]?.phrase) labels.push(cell)
       }
     // A text label can have a heading too. Prefer a matching column of readings.
@@ -322,7 +314,6 @@ export class Groups {
     side: Side,
     joins: Joins,
     found: Set<number>,
-    long?: ReadonlySet<string>,
   ) {
     const row = rowName(cell.row)
     const { heading, text, sure } = cell
@@ -365,6 +356,8 @@ export class Groups {
           spellings: new Map(),
           ranges: new Map(),
           doubts: 0,
+          readings: new Map(),
+          every: new Set(),
         }
         groups.set(key, group)
       }
@@ -375,7 +368,10 @@ export class Groups {
         this.#reserve()
         spelling = { name: path.join(' > '), files: 0, last: 0 }
         group.spellings.set(spellingKey, spelling)
-      } else if (spelling.name !== path.join(' > ')) group.numbered = true
+      } else if (spelling.name !== path.join(' > ')) {
+        group.numbered = true
+        group.other ??= path.join(' > ')
+      }
       countFile(spelling, id)
       const fresh = group.last !== id
       countFile(group, id)
@@ -384,7 +380,6 @@ export class Groups {
       const other = side === 'row' ? heading : row
       const pairKey = spellingKey + keyOf(other) + (cell.isName ? 'name' : '')
       const numeric = cell.number !== undefined
-      const every = long?.has(JSON.stringify(heading)) ?? false
       let pair = group.pairs.get(pairKey)
       if (!pair) {
         this.#reserve()
@@ -393,7 +388,8 @@ export class Groups {
           last: 0,
           chosen: 0,
           numeric,
-          example: { file, page, row, heading, text, sure, every },
+          spelling: spellingKey,
+          example: { file, page, row, heading, text, sure },
         }
         group.pairs.set(pairKey, pair)
       } else {
@@ -403,7 +399,7 @@ export class Groups {
             ? numeric
             : (!pair.example.sure && sure) || (!pair.example.text && text)
         ) {
-          pair.example = { file, page, row, heading, text, sure, every }
+          pair.example = { file, page, row, heading, text, sure }
           pair.numeric = numeric
         }
       }
@@ -411,6 +407,21 @@ export class Groups {
       // One crossing per file.
       const score = scoreOf(other.at(-1) ?? '', numeric)
       if (fresh) group.best = undefined
+      const more = this.more[i]
+      if (!cell.isName && text && score > 1 && more) {
+        let count = group.readings.get(spellingKey)
+        if (count?.id !== id) count = { id, numbers: 0, texts: 0 }
+        count[numeric ? 'numbers' : 'texts']++
+        group.readings.set(spellingKey, count)
+        // One text beside one number is a remark.
+        if (count.numbers > 1 || count.texts > 1) {
+          if (side === 'heading') group.every.add(spellingKey)
+          else countFile(more, id)
+        }
+        const first = this.#first[i]
+        if (first?.id !== id) this.#first[i] = { id, group, cell }
+        else if (first.group !== group && first.cell !== cell) countFile(more, id)
+      }
       if (!cell.isName && (!group.best || score > group.best.score)) {
         if (group.best) group.best.pair.chosen--
         group.best = { pair, score }
@@ -443,9 +454,9 @@ interface Asked {
   each?: string
   heading?: string | Path
 }
-function askOf({ row, heading, every }: Example): Asked {
+function askOf({ every }: Group, { spelling, example: { row, heading } }: Pair): Asked {
   return {
-    ...(every ? { each: 'row' } : row.length ? { row: question(row) } : {}),
+    ...(every.has(spelling) ? { each: 'row' } : row.length ? { row: question(row) } : {}),
     ...(heading.length ? { heading: question(heading) } : {}),
   }
 }
@@ -477,23 +488,24 @@ function cellSummary(group: Group, limit: number) {
     (a, b) => b.chosen - a.chosen || mostFirst(a, b),
   )
   if (!first) throw new Error('Missing table cell.')
-  const { row, heading, every, ...example } = first.example
+  const { row, heading, ...example } = first.example
+  const ask = askOf(group, first)
   const spellings = [...group.spellings.values()]
     .sort(mostFirst)
     .slice(0, limit)
     .map(({ name, files }) => ({ name, files }))
   // Every row of a column has the same question.
-  const asked = new Set([JSON.stringify(askOf(first.example))])
+  const asked = new Set([JSON.stringify(ask)])
   const chosen = others.filter((pair) => {
-    const ask = JSON.stringify(askOf(pair.example))
-    if (!pair.chosen || asked.has(ask)) return false
-    asked.add(ask)
+    const key = JSON.stringify(askOf(group, pair))
+    if (!pair.chosen || asked.has(key)) return false
+    asked.add(key)
     return true
   })
-  const alternatives = chosen.slice(0, 19).map(({ example }) => ({
-    ...askOf(example),
-    file: example.file,
-    page: example.page,
+  const alternatives = chosen.slice(0, 19).map((pair) => ({
+    ...askOf(group, pair),
+    file: pair.example.file,
+    page: pair.example.page,
   }))
   const also = others.slice(0, limit).map(({ example, files }) => ({
     name: question(side === 'row' ? example.heading : example.row),
@@ -503,7 +515,7 @@ function cellSummary(group: Group, limit: number) {
     files,
     by: side,
     why,
-    ...askOf(first.example),
+    ...ask,
     ...(!first.chosen ? { nameOnly: true } : {}),
     ...(alternatives.length ? { alternatives } : {}),
     ...(chosen.length > alternatives.length
@@ -513,6 +525,7 @@ function cellSummary(group: Group, limit: number) {
       ? { spellings, moreSpellings: group.spellings.size - spellings.length }
       : {}),
     ...(group.numbered ? { numbered: true } : {}),
+    ...(group.other ? { other: group.other } : {}),
     ...(pairs.size > 1
       ? { pairFiles: first.files, also, morePairs: others.length - also.length }
       : {}),
@@ -523,6 +536,6 @@ function cellSummary(group: Group, limit: number) {
         }
       : {}),
     ...(doubts ? { doubts } : {}),
-    example: { ...example, ...(every && row.length ? { row: question(row) } : {}) },
+    example: { ...example, ...(ask.each && row.length ? { row: question(row) } : {}) },
   }
 }

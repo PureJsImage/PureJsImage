@@ -115,6 +115,8 @@ interface Result {
   files: number
   groups: Match[]
   omitted: number
+  /** Files with more values for the phrase than the draft asks for. It takes the first answer of a file. */
+  filesWithMore: number
   missing: { count: number; files: string[] }
 }
 
@@ -180,6 +182,7 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
     files: 0,
     groups: [],
     omitted: 0,
+    filesWithMore: 0,
     missing: { count: 0, files: [] },
   }))
   const missing: string[] = []
@@ -234,6 +237,8 @@ export async function namesIn(files: readonly Source[], options: TableNameOption
       .slice(0, limit)
       .map((group) => summary(group, Math.max(3, options.maxNames ?? 3)))
     result.omitted = sorted.length - result.groups.length
+    // Without a phrase, each group has a value of its own.
+    if (result.phrase) result.filesWithMore = groups.more[i]?.files ?? 0
   }
   return {
     files: indices.length,
