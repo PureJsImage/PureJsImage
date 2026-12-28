@@ -64,8 +64,10 @@ it.each([false, true])(
     for (const scale of [2, 4, 8]) {
       const resize = { width: size.width / scale }
       expect((await explainImage(image.resize(resize).jpeg())).scaleDenominator).toBe(scale)
-      expect((await explainImage(wasm.resize(resize).jpeg())).scaleDenominator).toBe(scale / 2)
-      expect((await wasm.resize(resize).toRaw()).width).toBe(resize.width)
+      expect((await explainImage(wasm.resize(resize).jpeg())).scaleDenominator).toBe(scale)
+      const actual = await wasm.resize(resize).toRaw()
+      expect(actual.width).toBe(resize.width)
+      expect(actual).toEqual(await image.resize(resize).toRaw())
     }
     for (const option of [{ withoutReduction: true }, { kernel: 'nearest' }] as const) {
       const job = image.resize({ width: 16, ...option })

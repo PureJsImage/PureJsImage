@@ -164,12 +164,13 @@ class JpegDecoder implements ImageDecoder {
   async *decode(request: DecodeRequest & { dcOnly?: boolean } = {}): AsyncGenerator<PixelBlock> {
     const scale = scaleDenominator(request)
     const output = region(Math.ceil(this.width / scale), Math.ceil(this.height / scale), request)
+    const input = request.dcOnly ? { ...this.#jpeg, matchChroma: false } : this.#jpeg
     for (const acceleration of this.#accelerations) {
       if (!acceleration.decode) continue
       let accelerated: AsyncIterable<PixelBlock> | undefined
       try {
         accelerated = await acceleration.decode({
-          jpeg: this.#jpeg,
+          jpeg: input,
           region: output,
           scaleDenominator: scale,
           tolerantDecoding: this.#tolerantDecoding,
@@ -180,10 +181,9 @@ class JpegDecoder implements ImageDecoder {
       }
       if (!accelerated) continue
 
-      yield* acceleratedRows(accelerated, this.#rows(this.#jpeg, output, scale))
+      yield* acceleratedRows(accelerated, this.#rows(input, output, scale))
       return
     }
-    const input = request.dcOnly ? { ...this.#jpeg, matchChroma: false } : this.#jpeg
     const { thumbnail: _thumbnail, ...jpeg } = input
     const rows = this.#rows(jpeg, output, scale, request.counter)
     // The fast path for small pictures cannot go on after damage.
@@ -252,7 +252,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
       let blocks: AsyncIterable<PixelBlock> | undefined
       try {
         blocks = await this.#acceleration.renderCoefficients({
-          jpeg: this.#jpeg,
+          jpeg: input,
           region: output,
           scaleDenominator: scale,
         })
@@ -283,7 +283,7 @@ export const createJpegDecoder = async (
   accelerations: readonly JpegAcceleration[] = [],
   thumbnail?: ThumbnailDecoder,
 ): Promise<ImageDecoder> => {
-  const matchChroma = !!options.matchChroma && !accelerations.length
+  const matchChroma = !!options.matchChroma
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
   const { tolerantDecoding } = options

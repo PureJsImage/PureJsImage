@@ -548,54 +548,127 @@ describe('Rust/WASM JPEG accelerator', () => {
     expect(loads).toBe(0)
   })
 
-  it('resumes progressive reconstruction at the first missing row after a WASM failure', async () => {
-    const { output } = await encodePixels(jpegCodec, 'rgb8', '420', 0, 95, 99, undefined, true)
-    const instance = await instantiate()
-    const next = numberExport(instance, 'jpeg_decoder_next')
-    let emitted = false
-    let failed = false
-    const codec = createWasmJpegAcceleratorWithLoader(
-      async () => ({
+  it.each(['scalar', 'simd'] as const)(
+    'matches reduced 4:2:0 pixels in %s WASM',
+    async (variant) => {
+      const instance = await instantiateArtifact(
+        variant === 'simd' ? simdDecoderArtifactUrl : artifactUrl,
+      )
+      const next = numberExport(instance, 'jpeg_decoder_next')
+      let renders = 0
+      const load = async () => ({
         exports: {
           ...instance.exports,
           jpeg_decoder_next() {
-            if (emitted) {
-              failed = true
-              throw new Error('Injected reconstruction failure')
-            }
             const status = next()
-            emitted = status === 0
+            if (status === 1) renders++
             return status
           },
         },
-      }),
-      { minimumPixels: 1 },
-    ).accelerate(jpegCodec)
-    for (const scaleDenominator of [1, 2, 4] as const) {
-      emitted = false
-      failed = false
-      const options = { tolerantDecoding: false, [plannedDecodeScale]: () => scaleDenominator }
-      const decoder = await codec.createDecoder?.(
-        new MemorySource(output),
-        defaultImageLimits,
-        options,
-      )
-      if (!decoder) throw new Error('Missing progressive JPEG decoder')
-      let expectedY = 0
-      const width = Math.ceil(95 / scaleDenominator)
-      const height = Math.ceil(99 / scaleDenominator)
-      const rgb = new Uint8Array(width * height * 3)
-      for await (const block of decoder.decode({ scaleDenominator })) {
-        expect(block.y).toBe(expectedY)
-        rgb.set(block.data.subarray(0, block.height * block.stride), expectedY * block.stride)
-        expectedY += block.height
-        block.release?.()
+      })
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        variant === 'simd' ? { simdDecoder: load } : { decoder: load },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      for (const progressive of [false, true]) {
+        const { output } = await encodePixels(
+          jpegCodec,
+          'rgb8',
+          '420',
+          3,
+          77,
+          49,
+          undefined,
+          progressive,
+        )
+        for (const scaleDenominator of [2, 4, 8] as const) {
+          const options: DecodeScalePlan = {
+            matchChroma: true,
+            [plannedDecodeScale]: (_w, _h, _crop, sampling) =>
+              sampling?.x === 2 ? 1 : scaleDenominator,
+          }
+          for (const dcOnly of [false, true]) {
+            const request = { scaleDenominator, dcOnly }
+            const expected = await decodeInput(jpegCodec, output, request, options)
+            const ordinary = await decodeInput(jpegCodec, output, request)
+            expect(ordinary.every((byte, index) => byte === expected[index])).toBe(dcOnly)
+            const before = renders
+            expect(await decodeInput(codec, output, request, options)).toEqual(expected)
+            expect(renders - before).toBe(scaleDenominator === 8 ? 0 : 1)
+          }
+        }
       }
-      expect(expectedY).toBe(height)
-      expect(failed).toBe(true)
-      expect(rgb).toEqual(await decodeInput(jpegCodec, output, { scaleDenominator }))
-    }
-  })
+    },
+  )
+
+  it.each([
+    { progressive: true, matchChroma: false },
+    { progressive: true, matchChroma: true },
+    { progressive: false, matchChroma: true },
+  ])(
+    'resumes 4:2:0 after a WASM failure (progressive: $progressive, matchChroma: $matchChroma)',
+    async ({ progressive, matchChroma }) => {
+      const { output } = await encodePixels(
+        jpegCodec,
+        'rgb8',
+        '420',
+        0,
+        95,
+        99,
+        undefined,
+        progressive,
+      )
+      const instance = await instantiate()
+      const next = numberExport(instance, 'jpeg_decoder_next')
+      let emitted = false
+      let failed = false
+      const codec = createWasmJpegAcceleratorWithLoader(
+        async () => ({
+          exports: {
+            ...instance.exports,
+            jpeg_decoder_next() {
+              if (emitted) {
+                failed = true
+                throw new Error('Injected reconstruction failure')
+              }
+              const status = next()
+              emitted = status === 0
+              return status
+            },
+          },
+        }),
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      for (const scaleDenominator of [1, 2, 4] as const) {
+        emitted = false
+        failed = false
+        const options = {
+          matchChroma,
+          tolerantDecoding: false,
+          [plannedDecodeScale]: () => scaleDenominator,
+        }
+        const decoder = await codec.createDecoder?.(
+          new MemorySource(output),
+          defaultImageLimits,
+          options,
+        )
+        if (!decoder) throw new Error('Missing JPEG decoder')
+        let expectedY = 0
+        const width = Math.ceil(95 / scaleDenominator)
+        const height = Math.ceil(99 / scaleDenominator)
+        const rgb = new Uint8Array(width * height * 3)
+        for await (const block of decoder.decode({ scaleDenominator })) {
+          expect(block.y).toBe(expectedY)
+          rgb.set(block.data.subarray(0, block.height * block.stride), expectedY * block.stride)
+          expectedY += block.height
+          block.release?.()
+        }
+        expect(expectedY).toBe(height)
+        expect(failed).toBe(true)
+        expect(rgb).toEqual(await decodeInput(jpegCodec, output, { scaleDenominator }, options))
+      }
+    },
+  )
 
   it.each(['scalar', 'simd'] as const)(
     'preserves reference errors and tolerant recovery for incomplete progressive scans in %s WASM',
@@ -1073,6 +1146,8 @@ describe('Rust/WASM JPEG accelerator', () => {
         0,
         size,
         1,
+        0,
+        8,
       ),
     ).toBe(0)
     expect(call('next')).toBe(2)
