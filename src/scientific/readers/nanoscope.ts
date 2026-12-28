@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -33,7 +34,7 @@ const integer = (raw?: string) => {
 
 const header = async (context: ScientificOpenContext) => {
   const { source } = context.primary
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   const prefix = decoder.decode(await source.read(0, 256, context))
   if (!signature.test(prefix)) throw unsupportedOperation('Expected a NanoScope File list')
   const length = integer(/\r\n\\Data length: (\d+)\r\n/u.exec(prefix)?.[1])
@@ -198,7 +199,7 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
   matchesHeader: (prefix: Uint8Array) => prefix[0] === 92 && prefix[1] === 42,
   async probe(context: Readonly<ScientificOpenContext>) {
     const bytes = await context.primary.source.read(0, 64, context)
-    return { confidence: signature.test(new TextDecoder().decode(bytes)) ? 1 : 0 }
+    return { confidence: signature.test(decoderFor().decode(bytes)) ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const { source, id: resourceId } = context.primary

@@ -1,14 +1,15 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { parseXmlDocument, type XmlElement } from '../../xml.ts'
 import { xmlRootPrefix } from '../../xml-prefix.ts'
 
 export const hasRoot = (name: string) => (prefix: Uint8Array) => {
-  const text = xmlRootPrefix(new TextDecoder().decode(prefix))
+  const text = xmlRootPrefix(decoderFor().decode(prefix))
   return text.startsWith(`<${name}`) && /[\s>]/u.test(text[name.length + 1] ?? '')
 }
 export function instrumentXml(bytes: Uint8Array, root: string, encoding = 'utf-8') {
   if (bytes.length > 8 * 1024 * 1024) throw limitExceeded('Spectroscopy XML exceeds 8 MiB')
-  const doc = parseXmlDocument(new TextDecoder(encoding).decode(bytes), {
+  const doc = parseXmlDocument(decoderFor(encoding).decode(bytes), {
     maxCharacters: 8 * 1024 * 1024,
     maxElements: 65536,
   })

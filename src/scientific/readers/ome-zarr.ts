@@ -1,4 +1,5 @@
 import { invalidInput } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type OmeZarrLimits, openOmeZarr, probeOmeZarr } from '../formats/ome-zarr.ts'
 
 export type {
@@ -124,7 +125,7 @@ export const createOmeZarrReader = (
     descriptor: omeZarrReaderDescriptor,
     matchesHeader(prefix: Uint8Array) {
       if (prefix[0] === 80 && prefix[1] === 75) return true
-      const text = new TextDecoder().decode(prefix).trimStart()
+      const text = decoderFor().decode(prefix).trimStart()
       return text.length === 0 || text.startsWith('{')
     },
     async probe(context: Readonly<ScientificOpenContext>) {

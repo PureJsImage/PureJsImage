@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import { defaultFill } from '../../netcdf/samples.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import type { RasterSampleType } from '../../raster.ts'
@@ -309,6 +310,7 @@ export const hdf5NumericArrays = async (
             meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
           }
         } catch (error) {
+          throwMissing(error)
           // Generic HDF5 arrays can use these names for unrelated attributes.
           if (
             !(error instanceof ImageError) ||
@@ -337,6 +339,7 @@ export const hdf5NumericArrays = async (
     try {
       await visit(path)
     } catch (error) {
+      throwMissing(error)
       const known = error instanceof ImageError && error.code === 'UNSUPPORTED_OPERATION'
       if (!known || path === '/' || !leftOut) throw error
       leftOut.push(`${path} (${error.message})`)

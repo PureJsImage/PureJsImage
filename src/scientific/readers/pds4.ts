@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { readExactly } from '../../source.ts'
 import type {
@@ -165,7 +166,7 @@ export const pds4Reader: ScientificReader = Object.freeze({
     const { primary } = context
     const { extensions, mediaTypes } = pds4ReaderDescriptor
     if (!resourceHasHint(primary, extensions, mediaTypes)) return { confidence: 0 }
-    const prefix = new TextDecoder().decode(
+    const prefix = decoderFor().decode(
       await primary.source.read(0, Math.min(primary.source.size, 8192), context),
     )
     const product = /<(?:[A-Za-z_][\w.-]*:)?Product_Observational[\s>]/u.test(prefix)

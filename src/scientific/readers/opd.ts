@@ -1,11 +1,12 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
 export const opdReaderDescriptor = instrument('opd', 'Wyko OPD', ['opd'], '1.2.0')
 export const opdReader = arrayReader(
   opdReaderDescriptor,
-  (b) => new TextDecoder().decode(b.subarray(2, 12)) === 'Directory\0',
+  (b) => decoderFor().decode(b.subarray(2, 12)) === 'Directory\0',
   (bytes) => {
     const v = viewOf(bytes)
     if (v.byteLength < 26) throw invalidInput('Truncated OPD directory')
@@ -14,7 +15,7 @@ export const opdReader = arrayReader(
       throw invalidInput('Invalid OPD directory size')
     let pos = 2 + size
     const entries = new Map<string, DataView>()
-    const decoder = new TextDecoder('latin1')
+    const decoder = decoderFor('latin1')
     for (let i = 26; i < 2 + size; i += 24) {
       const name = decoder.decode(bytes.subarray(i, i + 16)).split('\0')[0]
       if (!name) break

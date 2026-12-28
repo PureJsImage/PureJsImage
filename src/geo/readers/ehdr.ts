@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import {
   arrayDocument,
@@ -48,7 +49,9 @@ async function companion(context: ScientificOpenContext, suffix: 'hdr' | 'prj') 
 async function text(resource: ScientificResource, context: ScientificOpenContext) {
   const { source } = resource
   if (source.size > 65536) throw limitExceeded('EHdr sidecar exceeds 64 KiB')
-  const value = new TextDecoder().decode(await readExactly(source, 0, source.size, context)).trim()
+  const value = decoderFor()
+    .decode(await readExactly(source, 0, source.size, context))
+    .trim()
   if (!value || value.includes('\0')) throw invalidInput('Expected an EHdr text sidecar')
   return value
 }
@@ -201,7 +204,7 @@ const reader: GeoRasterReader = {
   async probe(context) {
     const hdr = await companion(context, 'hdr')
     if (!hdr) return { confidence: 0 }
-    const prefix = new TextDecoder().decode(
+    const prefix = decoderFor().decode(
       await readExactly(hdr.source, 0, Math.min(4096, hdr.source.size), context),
     )
     const matches =

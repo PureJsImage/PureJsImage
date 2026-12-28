@@ -239,7 +239,7 @@ export const createMetaImageReader = (
         Math.min(context.primary.source.size, 8_192),
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      const text = new TextDecoder('latin1').decode(bytes)
+      const text = decoderFor('latin1').decode(bytes)
       const matches =
         /^\s*ObjectType\s*=\s*Image\s*$/imu.test(text) &&
         /^\s*NDims\s*=\s*\d+\s*$/imu.test(text) &&

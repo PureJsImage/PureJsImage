@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { openFits } from '../formats/fits.ts'
 import { astroPlane } from './frame.ts'
 import { healpixCount, nestedCoordinates } from './healpix-geometry.ts'
@@ -185,7 +186,7 @@ export async function openHips(
   if (typeof request !== 'function') throw unsupportedOperation('HiPS requires fetch')
   const bytes = await download(new URL('properties', base).href, request, 65536, options.signal)
   if (!bytes) throw invalidInput('Missing HiPS properties')
-  const properties = parseHipsProperties(new TextDecoder().decode(bytes))
+  const properties = parseHipsProperties(decoderFor().decode(bytes))
   return Object.freeze({
     properties,
     async tile(order: number, pixel: number, format: HipsFormat, signal?: AbortSignal) {

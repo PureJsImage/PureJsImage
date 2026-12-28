@@ -1,13 +1,14 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { heightField } from './surface-array.ts'
 
 export const miReaderDescriptor = instrument('mi', 'Molecular Imaging MI', ['mi'], '1.1.0')
 export const miReader = arrayReader(
   miReaderDescriptor,
-  (b) => /^fileType +Image/u.test(new TextDecoder().decode(b)),
+  (b) => /^fileType +Image/u.test(decoderFor().decode(b)),
   (bytes) => {
-    const header = new TextDecoder('latin1').decode(bytes.subarray(0, 65536))
+    const header = decoderFor('latin1').decode(bytes.subarray(0, 65536))
     const end = /^data +BINARY(_32)?\r?\n/mu.exec(header)
     if (!end) throw unsupportedOperation('Expected MI BINARY or BINARY_32')
     const fields = header.slice(0, end.index)

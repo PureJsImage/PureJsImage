@@ -1,12 +1,13 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument } from './instrument-array.ts'
 import { heightField } from './surface-array.ts'
 export const al3dReaderDescriptor = instrument('al3d', 'Alicona AL3D', ['al3d'])
 export const al3dReader = arrayReader(
   al3dReaderDescriptor,
-  (b) => new TextDecoder().decode(b.subarray(0, 17)) === 'AliconaImaging\0\r\n',
+  (b) => decoderFor().decode(b.subarray(0, 17)) === 'AliconaImaging\0\r\n',
   (bytes) => {
-    const decoder = new TextDecoder('latin1')
+    const decoder = decoderFor('latin1')
     const text = (start: number, n: number) =>
       decoder
         .decode(bytes.subarray(start, start + n))

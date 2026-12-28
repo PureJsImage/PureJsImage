@@ -1,5 +1,6 @@
 import { openZipArchive } from '../../archive/zip.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { hostClass } from '../../host-globals.ts'
 import {
   createZarrStore,
   normalizeZarrObjectPath,
@@ -153,7 +154,7 @@ export const createZspyReader = (options: Readonly<ZspyReaderOptions> = {}): Sci
       try {
         if (!isZspy((await store.openGroup('', context.signal)).attributes))
           throw invalidInput('Missing ZSpy file_format')
-        const lifetime = new AbortController()
+        const lifetime = new (hostClass('AbortController'))()
         const arrays = []
         for (const id of experiments)
           arrays.push(await readExperiment(store, id, context, lifetime.signal))

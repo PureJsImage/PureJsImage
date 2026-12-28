@@ -24,6 +24,7 @@ import {
 } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
 import { floatToHalf } from '../float16-encode.ts'
+import { decoderFor } from '../host-globals.ts'
 import {
   checkDecodedBytes,
   type ImageLimits,
@@ -50,6 +51,7 @@ import {
   bindImageSourceSignal,
   type ImageSource,
   type ImageSourceReadOptions,
+  isSessionManagedSource,
   MemorySource,
   openFile,
   openFileOf,
@@ -847,7 +849,7 @@ const missingSampleText = async (
     if (error instanceof ImageError) return new Uint8Array()
     throw error
   })
-  const text = new TextDecoder().decode(bytes).split('\0', 1)[0]?.trim()
+  const text = decoderFor().decode(bytes).split('\0', 1)[0]?.trim()
   return text && (/^nan$/i.test(text) || !Number.isNaN(Number(text))) ? text : '0'
 }
 
@@ -2813,17 +2815,6 @@ export interface TiffEncodedCacheStats {
   readonly entries: number
   readonly residentBytes: number
 }
-
-interface SessionManagedSource extends ImageSource {
-  [sourceSessionStart](): void
-  [sourceSessionEnd](): Promise<void>
-}
-
-const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
-  sourceSessionStart in source &&
-  typeof source[sourceSessionStart] === 'function' &&
-  sourceSessionEnd in source &&
-  typeof source[sourceSessionEnd] === 'function'
 
 class TiffEncodedCacheSource implements ImageSource {
   readonly size: number
@@ -5168,10 +5159,10 @@ const readPublicTag = async (
     }
     const text = bytes.subarray(0, end)
     try {
-      return { kind: 'ascii', value: new TextDecoder('utf-8', { fatal: true }).decode(text) }
+      return { kind: 'ascii', value: decoderFor('utf-8', { fatal: true }).decode(text) }
     } catch {
       // Older programs write one byte for each character, such as B5 for the micro sign.
-      return { kind: 'ascii', value: new TextDecoder('latin1').decode(text) }
+      return { kind: 'ascii', value: decoderFor('latin1').decode(text) }
     }
   }
   if (entry.fieldType === 7) return { kind: 'bytes', value: bytes }

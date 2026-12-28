@@ -1,4 +1,5 @@
 import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 
 export interface UncompressedComponent {
   readonly alignSize: number
@@ -346,6 +347,7 @@ const inflate = async (data: Uint8Array, encoding: 'deflate' | 'zlib'): Promise<
     return await inflateOnce(primary)
   } catch (error) {
     if (error instanceof ImageError) throw error
+    checkHost(error)
     try {
       return await inflateOnce(fallback)
     } catch {

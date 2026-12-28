@@ -1,12 +1,13 @@
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis } from './microscopy-shared.ts'
 export const fit2dReaderDescriptor = instrument('fit2d', 'FIT2D array', ['f2d'])
 export const fit2dReader = arrayReader(
   fit2dReaderDescriptor,
-  (b) => new TextDecoder().decode(b.subarray(0, 12)) === '\\$FFF_START:',
+  (b) => decoderFor().decode(b.subarray(0, 12)) === '\\$FFF_START:',
   (bytes) => {
-    const decoder = new TextDecoder('latin1')
+    const decoder = decoderFor('latin1')
     let little: boolean | undefined
     for (let offset = 0; offset + 512 <= bytes.length; ) {
       const line = decoder.decode(bytes.subarray(offset, offset + 512))

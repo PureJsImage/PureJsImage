@@ -72,7 +72,7 @@ const fixedString = (bytes: Uint8Array): string => {
   const content = bytes.subarray(0, nul < 0 ? bytes.byteLength : nul)
   if (content.some((byte) => byte < 0x20 || byte > 0x7e))
     throw invalidInput('IBW fixed string contains non-ASCII data')
-  return new TextDecoder('ascii').decode(content)
+  return decoderFor('ascii').decode(content)
 }
 
 const unit = (inline: Uint8Array, extended: Uint8Array): string | undefined => {
@@ -229,7 +229,7 @@ const parseIbw = async (
   try {
     note = decoder.decode(noteBytes).replaceAll('\r', '\n')
   } catch {
-    note = new TextDecoder('windows-1252').decode(noteBytes).replaceAll('\r', '\n')
+    note = decoderFor('windows-1252').decode(noteBytes).replaceAll('\r', '\n')
   }
   const dataUnit = unit(headers.subarray(waveOffset + 148, waveOffset + 152), dataExtendedUnit)
   const dimensionUnits = dimensions.map((_, index) =>

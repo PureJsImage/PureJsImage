@@ -8,6 +8,7 @@ import {
   limitExceeded,
   unsupportedOperation,
 } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { viewOf } from '../readers/microscopy-shared.ts'
@@ -18,7 +19,7 @@ const memberLimit = 64 * 1024 * 1024
 const prefixLimit = 8192
 
 export const isMat5 = (prefix: Uint8Array) =>
-  new TextDecoder().decode(prefix.subarray(0, 19)) === 'MATLAB 5.0 MAT-file'
+  decoderFor().decode(prefix.subarray(0, 19)) === 'MATLAB 5.0 MAT-file'
 
 export const mat5Order = async (source: ImageSource, options: AbortOptions) => {
   throwIfAborted(options.signal)
@@ -162,7 +163,7 @@ const readMatrix = async (
   const label = await tag(shape.next)
   if (label.type !== 1 || !label.length || label.length > 4096)
     throw invalidInput('Invalid MAT variable name')
-  const name = new TextDecoder().decode(await bytes(label))
+  const name = decoderFor().decode(await bytes(label))
   if (!name.trim() || name.includes('\0') || name.includes('\ufffd'))
     throw invalidInput('Invalid MAT variable name')
   const real = await tag(label.next)

@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificDatasetDescriptor,
@@ -286,6 +287,7 @@ export const createNcemEmdReader = (
         })
       } catch (error: unknown) {
         throwIfAborted(context.signal)
+        throwMissing(error)
         if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
         if (!(error instanceof ImageError)) throw error
         return Object.freeze({ confidence: 0, reason: 'NCEM EMD structure is absent' })

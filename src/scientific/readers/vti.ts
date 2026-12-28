@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { type XmlElement, xmlChildren } from '../../xml.ts'
@@ -135,7 +136,7 @@ const asciiSource = (text: string, type: RasterSampleType, count: number) => {
 
 const signature = (prefix: Uint8Array) =>
   /^<VTKFile(?=\s)[^<>]*\stype\s*=\s*["']ImageData["']/u.test(
-    xmlRootPrefix(new TextDecoder().decode(prefix)),
+    xmlRootPrefix(decoderFor().decode(prefix)),
   )
 
 export const vtiReader: ScientificReader = Object.freeze({

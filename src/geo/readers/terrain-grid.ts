@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
@@ -127,7 +128,7 @@ export function gridSize(width: number, height: number, max = 4194304) {
 }
 export const gridView = (bytes: Uint8Array) =>
   new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-export const ascii = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
+export const ascii = (bytes: Uint8Array) => decoderFor('latin1').decode(bytes)
 export async function gridText(context: ScientificOpenContext) {
   const source = context.primary.source
   if (source.size > 16 * 1024 * 1024) throw limitExceeded('Text grid exceeds 16 MiB')

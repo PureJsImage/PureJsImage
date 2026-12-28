@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
@@ -20,7 +21,7 @@ const signature = async (context: Readonly<ScientificOpenContext>) => {
   const { source } = context.primary
   return (
     source.size >= 520 &&
-    new TextDecoder().decode(await source.read(0, 19, context)) === 'MATLAB 7.3 MAT-file' &&
+    decoderFor().decode(await source.read(0, 19, context)) === 'MATLAB 7.3 MAT-file' &&
     (await probeHdf5Signature(source, {
       maxOffsets: 2,
       ...(context.signal ? { signal: context.signal } : {}),

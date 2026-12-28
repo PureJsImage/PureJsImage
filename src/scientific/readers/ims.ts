@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
 import type { Hdf5File } from '../formats/hdf5-file.ts'
 import {
@@ -12,7 +13,7 @@ import {
 // Imaris stores some attributes as arrays of one-byte ASCII strings.
 const textOf = (attr: Hdf5Attribute) =>
   attr.datatype.kind === 'fixed-string' && attr.datatype.byteLength === 1
-    ? new TextDecoder().decode(attr.data).replace(/\0+$/, '')
+    ? decoderFor().decode(attr.data).replace(/\0+$/, '')
     : hdf5StringAttributeValue(attr)
 const lengthOf = (attr: Hdf5Attribute | undefined, max: number) => {
   if (!attr) return max

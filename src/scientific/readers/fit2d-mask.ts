@@ -1,10 +1,11 @@
 import { checkFileEnd, invalidInput } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 export const fit2dMaskReaderDescriptor = instrument('fit2d-mask', 'FIT2D mask', ['msk'])
 export const fit2dMaskReader = arrayReader(
   fit2dMaskReaderDescriptor,
-  (b) => new TextDecoder().decode(b.subarray(0, 16)) === 'M\0\0\0A\0\0\0S\0\0\0K\0\0\0',
+  (b) => decoderFor().decode(b.subarray(0, 16)) === 'M\0\0\0A\0\0\0S\0\0\0K\0\0\0',
   (bytes) => {
     if (bytes.length < 1024) throw invalidInput('Missing FIT2D mask header')
     const w = viewOf(bytes).getUint32(16, true),

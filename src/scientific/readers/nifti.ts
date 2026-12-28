@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
@@ -94,7 +95,9 @@ const int64 = (view: DataView, offset: number, littleEndian: boolean, label: str
 
 const zeroTerminated = (bytes: Uint8Array): string => {
   const end = bytes.indexOf(0)
-  return new TextDecoder('latin1').decode(end < 0 ? bytes : bytes.subarray(0, end)).trim()
+  return decoderFor('latin1')
+    .decode(end < 0 ? bytes : bytes.subarray(0, end))
+    .trim()
 }
 
 const requireFiniteArray = (values: readonly number[], label: string): readonly number[] => {

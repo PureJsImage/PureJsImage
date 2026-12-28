@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import type { ImageSource } from '../source.ts'
 import { readExactly, SourceReader } from '../source.ts'
 import { parseBoundedXml, xmlAttribute, xmlElements } from '../xmp-xml.ts'
@@ -703,7 +704,7 @@ const allXmp = (
   for (const segment of chunks) {
     const payload = segment.payload.subarray(EXTENDED_XMP_HEADER.length)
     if (payload.byteLength < 40) throw truncatedInput('Extended XMP chunk header is truncated')
-    const chunkGuid = new TextDecoder('ascii').decode(payload.subarray(0, 32))
+    const chunkGuid = decoderFor('ascii').decode(payload.subarray(0, 32))
     if (chunkGuid !== guid)
       throw invalidInput('Extended XMP chunk GUID does not match its declaration')
     const length = uint32BigEndian(payload, 32)

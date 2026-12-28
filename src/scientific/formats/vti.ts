@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { headerText } from '../../host-globals.ts'
+import { decoderFor, headerText, savedEncoder } from '../../host-globals.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren } from '../../xml.ts'
 import { viewOf } from '../readers/microscopy-shared.ts'
@@ -19,7 +19,7 @@ const blockLimit = 8 * 1024 * 1024
 // Raw AppendedData is not valid XML. Find its sentinel using single-byte
 // character offsets so that UTF-8 names do not change the byte position.
 export const readVtiXml = async (source: ImageSource, options: AbortOptions) => {
-  const single = new TextDecoder('latin1')
+  const single = decoderFor('latin1')
   let bytes = new Uint8Array(Math.min(4096, source.size))
   let filled = 0
   let start = 0
@@ -76,7 +76,7 @@ export const vtiSpans = (arrays: readonly XmlElement[], appended?: Span) => {
   for (const array of arrays) {
     if (array.attributes.format === 'appended') offsets.push({ array, offset: offsetOf(array) })
     if (array.attributes.format === 'binary') {
-      const bytes = new TextEncoder().encode(array.text.replaceAll(/\s+/gu, ''))
+      const bytes = savedEncoder().encode(array.text.replaceAll(/\s+/gu, ''))
       spans.set(array, {
         source: new MemorySource(bytes),
         start: 0,
@@ -113,7 +113,7 @@ const checkStream = async (span: Span, length: number, options: AbortOptions) =>
   const extra = span.length - encoded
   if (extra > 1024) throw unsupportedOperation('VTI requires contiguous base64 data')
   const tail = await readExactly(span.source, span.start + encoded - 4, extra + 4, options)
-  const text = new TextDecoder().decode(tail)
+  const text = decoderFor().decode(tail)
   const padding = (3 - (length % 3)) % 3
   if (text.slice(4).trim()) throw unsupportedOperation('VTI requires contiguous base64 data')
   if (
@@ -134,7 +134,7 @@ const readBytes = async (span: Span, offset: number, length: number, options: Ab
   for (let at = Math.floor(offset / 3) * 4; at < end; at += 1048576) {
     const size = Math.min(end - at, 1048576)
     const bytes = await readExactly(span.source, span.start + at, size, options)
-    const text = new TextDecoder().decode(bytes)
+    const text = decoderFor().decode(bytes)
     let decoded: string
     try {
       decoded = atob(text)

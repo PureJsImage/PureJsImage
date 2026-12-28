@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import { arrayDocument } from '../../scientific/reader.ts'
 import { readExactly } from '../../source.ts'
@@ -18,7 +19,7 @@ const descriptor = Object.freeze({
 })
 
 function parse(bytes: Uint8Array, size: number) {
-  const version = new TextDecoder().decode(bytes.subarray(0, 6))
+  const version = decoderFor().decode(bytes.subarray(0, 6))
   if (version === 'HEADER') throw unsupportedOperation('Pre-7.4 LAN header')
   if (version !== 'HEAD74') throw invalidInput('Expected a HEAD74 raster')
   const view = new DataView(bytes.buffer, bytes.byteOffset, 128)
@@ -65,7 +66,7 @@ const reader: GeoRasterReader = {
   async probe(context) {
     const { source, name } = context.primary
     if (source.size < 6) return { confidence: 0 }
-    const tag = new TextDecoder().decode(await readExactly(source, 0, 6, context))
+    const tag = decoderFor().decode(await readExactly(source, 0, 6, context))
     return {
       confidence:
         tag === 'HEAD74' || (tag === 'HEADER' && name?.toLowerCase().endsWith('.lan')) ? 0.98 : 0,

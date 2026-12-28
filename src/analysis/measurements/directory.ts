@@ -3,6 +3,7 @@ import { lstat, mkdir, open, opendir, rmdir, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import { isRegisteredMeasurement, openRegisteredBundle } from '../registered/bundle.ts'
 import {
   bundleNames,
@@ -60,7 +61,8 @@ export async function readJobJson(path: string, options: AbortOptions) {
   const bytes = await readBounded(path, maxJobBytes, options)
   try {
     return parseMeasurementJson(bytes)
-  } catch {
+  } catch (error) {
+    throwMissing(error)
     throw invalidInput('Use UTF-8 JSON with double quotes and no trailing commas.')
   }
 }

@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import {
   type ImageLimitOptions,
   type ImageLimits,
@@ -150,7 +151,7 @@ export const openSer = async (
   validateInputSize(source.size, declared)
   const bytes = await readExactly(source, 0, headerBytes, options)
   throwIfAborted(options.signal)
-  if (new TextDecoder().decode(bytes.subarray(0, 14)) !== signature)
+  if (decoderFor().decode(bytes.subarray(0, 14)) !== signature)
     throw invalidInput('Invalid astronomical SER signature')
   const header = new DataView(bytes.buffer, bytes.byteOffset, headerBytes)
   const layout = layoutFor(header.getInt32(18, true))

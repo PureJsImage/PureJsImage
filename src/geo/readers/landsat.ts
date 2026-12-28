@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import type { GeoColorInterpretation } from '../contracts.ts'
 import { geoTiffReader } from './geotiff.ts'
@@ -179,7 +180,7 @@ const reader: GeoRasterReader = {
   async probe(context) {
     const { source, name } = context.primary
     if (!name?.endsWith('_MTL.txt')) return { confidence: 0 }
-    const prefix = new TextDecoder().decode(
+    const prefix = decoderFor().decode(
       await readExactly(source, 0, Math.min(128, source.size), context),
     )
     return { confidence: /^\s*GROUP\s*=\s*LANDSAT_METADATA_FILE\s/u.test(prefix) ? 0.98 : 0 }

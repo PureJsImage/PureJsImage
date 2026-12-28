@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -211,11 +212,11 @@ const spectrum = (node: XmlElement, groups: Groups, size: number): Spectrum => {
 }
 
 const decodeXml = (bytes: Uint8Array) => {
-  const prefix = new TextDecoder().decode(bytes.subarray(0, 256))
+  const prefix = decoderFor().decode(bytes.subarray(0, 256))
   const encoding = /^<\?xml\s[^?]*encoding\s*=\s*["']([^"']+)["']/i.exec(prefix)?.[1] ?? 'utf-8'
   if (!/^(?:utf-?8|iso-8859-1)$/i.test(encoding))
     throw unsupportedOperation('imzML XML requires UTF-8 or ISO-8859-1')
-  return new TextDecoder(encoding, { fatal: true })
+  return decoderFor(encoding, { fatal: true })
 }
 
 export const readImzmlIndex = async (

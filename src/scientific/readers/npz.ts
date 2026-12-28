@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { openZipArchive, type ZipLimits } from '../../archive/zip.ts'
 import { limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { MemorySource } from '../../source.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createNpyReader, type NpyReaderOptions } from './npy.ts'
@@ -35,7 +36,7 @@ export const createNpzReader = (
       if (length < 5 || length > 4096 || length + 30 > context.primary.source.size)
         return { confidence: 0 }
       const suffix = await context.primary.source.read(30 + length - 4, 4, context)
-      if (new TextDecoder().decode(suffix) !== '.npy') return { confidence: 0 }
+      if (decoderFor().decode(suffix) !== '.npy') return { confidence: 0 }
       return {
         confidence: resourceHasHint(
           context.primary,

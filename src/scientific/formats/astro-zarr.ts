@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { hostClass } from '../../host-globals.ts'
 import { discoverZarrRoot, normalizeZarrObjectPath, type ZarrStoreLimits } from '../../zarr/core.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -118,7 +119,7 @@ export const openAstroZarr = async (
     if (format === 2)
       metadataPaths.push('.zgroup', '.zattrs', `${arrayPath}/.zarray`, `${arrayPath}/.zattrs`)
     else metadataPaths.push('zarr.json', `${arrayPath}/zarr.json`)
-    const lifetime = new AbortController()
+    const lifetime = new (hostClass('AbortController'))()
     const document = await singleDatasetDocument({
       context,
       reader,

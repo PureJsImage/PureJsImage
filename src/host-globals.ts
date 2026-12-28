@@ -6,6 +6,26 @@ export function missingGlobal(missing: string): never {
   throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, { details: { missing } })
 }
 
+type HostName =
+  | 'AbortController'
+  | 'CompressionStream'
+  | 'ReadableStream'
+  | 'TextDecoder'
+  | 'TextEncoder'
+  | 'URL'
+
+/** A class of the host, or an error that names it. */
+export const hostClass = <T extends HostName>(name: T): (typeof globalThis)[T] =>
+  globalThis[name] ?? missingGlobal(name)
+
+/**
+ * Pass on an error that names a missing class. Readers call it before they go on without a damaged
+ * part of a file.
+ */
+export function throwMissing(error: unknown) {
+  if (error instanceof ImageError && error.details?.missing) throw error
+}
+
 // The classes and objects of the host that some files need.
 const hostNames =
   /\b(?:Abort(?:Controller|Signal)|Blob|crypto|File|ReadableStream|Response|Text\w+coder|URL|\w+ressionStream)\b/u
@@ -18,7 +38,7 @@ const hostNames =
 export function checkHost(error: unknown) {
   let cause = error
   for (let depth = 0; depth < 9 && cause instanceof Error; depth++) {
-    if (cause instanceof ImageError && cause.details?.missing) throw cause
+    throwMissing(cause)
     const missing = cause instanceof ReferenceError && hostNames.exec(cause.message)?.[0]
     // A function of the caller can fail with the same words on a complete host.
     if (missing && Reflect.get(globalThis, missing) === undefined) missingGlobal(missing)
@@ -27,9 +47,8 @@ export function checkHost(error: unknown) {
 }
 
 /** Check the host before a `try` whose `catch` blames the file. */
-export function needsHost(...names: readonly string[]) {
-  for (const name of names)
-    if (typeof Reflect.get(globalThis, name) !== 'function') missingGlobal(name)
+export function needsHost(...names: readonly HostName[]) {
+  for (const name of names) hostClass(name)
 }
 
 /** A host without the class has no such value. */
@@ -40,14 +59,14 @@ export const isUrl = (value: unknown): value is URL =>
 
 /** Check the host before a reader catches errors in the text itself. */
 export function decoderFor(...args: ConstructorParameters<typeof TextDecoder>) {
-  return typeof TextDecoder === 'function' ? new TextDecoder(...args) : missingGlobal('TextDecoder')
+  return new (hostClass('TextDecoder'))(...args)
 }
 
 // A complete entry puts JavaScript compression here. Keep it out of stream-inflate.ts, so the
 // browser runtime loads no decompression code before a file needs it.
 export const portable: {
   inflate: (
-    missing: 'Blob' | 'DecompressionStream',
+    missing: 'Blob' | 'DecompressionStream' | 'ReadableStream',
     ...args: Parameters<typeof import('./compression/inflate.ts').inflateBuffer>
   ) => Promise<void>
   png?: (input: AsyncIterable<Uint8Array>, maximum: number) => AsyncIterable<Uint8Array>
@@ -73,10 +92,7 @@ export function savedEncoder() {
   return typeof TextEncoder === 'function'
     ? new TextEncoder()
     : {
-        encode(text: string) {
-          needsHost('TextEncoder')
-          return new TextEncoder().encode(text)
-        },
+        encode: (text: string) => new (hostClass('TextEncoder'))().encode(text),
       }
 }
 

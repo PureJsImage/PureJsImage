@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { TiffDirectory, TiffDocument } from '../../tiff/types.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren } from '../../xml.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -50,7 +51,7 @@ const xmp = async (
   if (tag.byteLength > limit) throw limitExceeded('Ventana XMP exceeds the metadata limit')
   const data = await directory.getTag(700, { ...context, maxBytes: limit })
   if (data?.kind !== 'numbers') throw invalid('invalid XMP tag')
-  return xml(new TextDecoder().decode(Uint8Array.from(data.values)))
+  return xml(decoderFor().decode(Uint8Array.from(data.values)))
 }
 
 const placement = (root: XmlElement, base: TiffDirectory) => {

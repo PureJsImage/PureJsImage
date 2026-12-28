@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -23,7 +24,7 @@ export async function probeBag(context: Readonly<ScientificOpenContext>) {
   )
     return { confidence: 0 }
   const bytes = await readExactly(source, 0, Math.min(source.size, 4096), context)
-  return { confidence: new TextDecoder('latin1').decode(bytes).includes('BAG_root') ? 0.98 : 0 }
+  return { confidence: decoderFor('latin1').decode(bytes).includes('BAG_root') ? 0.98 : 0 }
 }
 
 async function readMetadata(file: Hdf5File, context: ScientificOpenContext) {
@@ -42,7 +43,7 @@ async function readMetadata(file: Hdf5File, context: ScientificOpenContext) {
   const data = new Uint8Array(size)
   for await (const block of file.readDataset(metadataPath, { start: [0], shape: [size] }, context))
     data.set(block.data, block.start[0])
-  const text = new TextDecoder().decode(data).replace(/\0+$/u, '')
+  const text = decoderFor().decode(data).replace(/\0+$/u, '')
   if (text.includes('\0') || text.includes('\uFFFD')) throw invalidInput('Invalid BAG XML encoding')
   return text
 }
@@ -142,7 +143,7 @@ export async function openBagArrays(context: Readonly<ScientificOpenContext>) {
     if (versionAttr?.datatype.kind !== 'fixed-string' || versionAttr.dataspace.elementCount !== 1)
       throw unsupportedOperation('Missing BAG version')
     // Some writers leave bytes after the first NUL in the fixed-size version field.
-    const version = new TextDecoder().decode(versionAttr.data).split('\0')[0]?.trim()
+    const version = decoderFor().decode(versionAttr.data).split('\0')[0]?.trim()
     if (!version || !/^1\.\d+\.\d+$/u.test(version))
       throw unsupportedOperation('Expected BAG version 1')
     const xml = await readMetadata(file, context)

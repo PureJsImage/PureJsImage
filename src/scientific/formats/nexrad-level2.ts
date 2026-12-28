@@ -1,6 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeBzip2Into } from '../../compression/bzip2.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 
 // NOAA Archive II format 6. A compressed record is one independently framed
@@ -130,7 +131,7 @@ export const readNexradSweep = async (source: ImageSource, options: AbortOptions
   const header = await readExactly(source, 0, 28, options)
   if (!nexradHeader(header)) throw unsupportedOperation('Expected NEXRAD AR2V0006')
   const station = view(header).getUint32(20)
-  const site = new TextDecoder().decode(header.subarray(20, 24))
+  const site = decoderFor().decode(header.subarray(20, 24))
   if (!/^[A-Z0-9]{4}$/u.test(site)) throw invalidInput('Invalid NEXRAD station identifier')
   const compressed = view(header).getInt32(24) !== 0
   const rays: Ray[] = []

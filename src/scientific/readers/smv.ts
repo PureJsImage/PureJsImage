@@ -6,6 +6,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { detectorAxis, detectorFields, detectorInteger } from '../formats/edf-smv.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -28,7 +29,7 @@ const readHeader = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   throwIfAborted(context.signal)
   if (source.size < 512) throw truncatedInput('The SMV file is cut off in its header')
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   let text = decoder.decode(await readExactly(source, 0, 512, context))
   const headerBytes = detectorInteger(signature.exec(text)?.[1])
   if (headerBytes > 262_144) throw limitExceeded('SMV header exceeds 256 KiB')
@@ -97,7 +98,7 @@ export const smvReader: ScientificReader = Object.freeze({
   matchesHeader: (bytes: Uint8Array) => bytes[0] === 123,
   async probe(context: Readonly<ScientificOpenContext>) {
     const prefix = await context.primary.source.read(0, 64, context)
-    return { confidence: signature.test(new TextDecoder().decode(prefix)) ? 1 : 0 }
+    return { confidence: signature.test(decoderFor().decode(prefix)) ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const { source, id: resourceId } = context.primary
