@@ -91,7 +91,9 @@ console.log(small.size <= 8_000, small.recipe.quality) // true 63
 Quality drops to 50 before shrinking. `cover`, `contain` and `fill` keep the size, and quality can
 drop to 1. If nothing fits, the error gives the smallest size.
 
-## Limit memory for one JPEG resize
+<a id="limit-memory-for-one-jpeg-resize"></a>
+
+## Limit memory for one JPEG or PNG resize
 
 In the development build, pass `maxManagedBytes` in the third argument. Use a positive
 whole number of bytes. The limit applies to one call. In Node.js, this example checks
@@ -130,16 +132,23 @@ destination fits, the error gives the minimum needed with a sink. The plan still
 shows the bound for the requested destination. A refusal aborts the sink once without
 writing. A later failure can leave a partial file. Discard it.
 
-The bound covers the built-in baseline and progressive JPEG decoder, one resize and
-JPEG output. It includes file probes, read buffers, metadata, progressive coefficients,
-ICC profiles, EXIF turns, resize filters, rows, encoder storage and collection. It leaves out caller
+For JPEG to JPEG, the bound covers baseline and progressive input, ICC profiles,
+EXIF turns and one resize. For PNG to PNG, try `{ format: 'png', width: 480 }`.
+Use a smaller size with `inside` or `fill`. RGB, RGBA, palette and gray images with
+up to 8 bits per sample qualify, including gray with alpha. Interlacing, animation,
+embedded ICC profiles, 16-bit samples, rotation and a background give `unknown`.
+The PNG bound needs runtime compression streams. If compressed output exceeds its reservation, check
+`error.details.bytesWritten` and discard any partial file.
+
+The bound includes file probes, read buffers, metadata, resize filters, rows,
+encoder storage and collection. It leaves out memory inside compression streams, caller
 input and source storage, bytes retained by the sink, JavaScript objects and code,
 runtime internals and other calls. Leave room for these when setting a process limit.
 
 Use a file, bytes or a source you provide. A URL adds an HTTP cache. A region,
 other codecs, `accept` and recipes without a resize have no bound here.
 
-With `maxBytes` or `maxBase64Bytes`, set both dimensions and choose `cover`, `contain`
+Only JPEG has a bound with `maxBytes` or `maxBase64Bytes`. Set both dimensions and choose `cover`, `contain`
 or `fill`. The search keeps the best file while it tries the next quality. Both files
 count toward the budget even with a sink. Each trial decodes the photo again to save
 space. The default `inside` fit can try smaller sizes with different buffers, so its
@@ -260,7 +269,7 @@ The CLI exits 2 for a choice or 1 for failure. Import `ChoiceError` and types fr
 | Option | Use |
 | --- | --- |
 | `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The code is `LIMIT_EXCEEDED`. |
-| `maxManagedBytes` | [Limit buffers for one JPEG resize](#limit-memory-for-one-jpeg-resize). |
+| `maxManagedBytes` | [Limit buffers for one JPEG or PNG resize](#limit-memory-for-one-jpeg-or-png-resize). |
 | `destination` | In `explainConvert`, plan to collect bytes (`collect`) or write chunks (`sink`). |
 | `signal` | An `AbortSignal` to stop the work. |
 | `sink` | Write there and return no `bytes`, such as `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |

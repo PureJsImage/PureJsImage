@@ -1,7 +1,6 @@
 import { type AbortOptions, cancellable, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
-import { referenceJpegCodecs } from '../decode-scale.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
@@ -165,6 +164,7 @@ async function quickPhoto(
   options: ConvertOptions,
   formats: Formats,
   signal: AbortOptions,
+  prepare?: typeof import('./photo.ts').preparePhotoMemory,
   enforce?: Budget,
 ): Promise<PhotoFile | undefined> {
   const { source } = file
@@ -177,10 +177,7 @@ async function quickPhoto(
     (codec) => header.length >= codec.minimumBytes && codec.detect(header),
   )
   const format = recognizeInputFormat(header)?.registeredFormat
-  if (enforce) {
-    if (format !== 'jpeg') refuse(unknownMemory(enforce, jpegReason))
-    reserveHeaders(enforce, jpegHeaders)
-  }
+  if (enforce && (!format || requiresOptIn(format))) refuse(unknownMemory(enforce))
   if (!supplied) {
     if (requiresOptIn(format))
       throw unsupportedFormat(
@@ -188,22 +185,22 @@ async function quickPhoto(
       )
     if (!format) return
   }
+  const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
+  if (!codec) return
+  if (enforce && codec.format !== format) refuse(unknownMemory(enforce))
+  // A budgeted reader can walk chunk headers before opening the picture.
+  if (enforce) validateInputSize(source.size, imageLimits(limits, codec))
+  const planner = prepare ? await prepare(codec, source, enforce) : undefined
   if (format === 'jpeg') {
     if (/\.mrxs$/iu.test(name)) return
     const { probeFlir } = await import('../scientific/formats/flir-probe.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
-  const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
-  if (!codec) return
-  if (enforce) {
-    if (referenceJpegCodecs.get(codec)?.metadata !== codec.metadata)
-      refuse(unknownMemory(enforce, 'Use the reference JPEG codec to bound memory.'))
-  }
-  validateInputSize(source.size, imageLimits(limits, codec))
+  if (!enforce) validateInputSize(source.size, imageLimits(limits, codec))
   const metadata = await pictureMetadata(codec, source, limits, signal)
   if (holdsValues(metadata, codec)) return
   const placed = photoMapImage(name) && (await hasBeside(worldFileNames(name), options, file))
-  return { codec, source, metadata, limits, placed }
+  return { codec, source, metadata, limits, placed, ...(planner && { planner }) }
 }
 
 /** Translate the errors of `inspect` that ask for a choice. */
@@ -255,7 +252,6 @@ export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'>
 
 const readerReason = 'There is no managed memory bound for a reader or a chain.'
 const urlReason = 'The HTTP cache has no conversion bound. Pass the file bytes instead.'
-export const jpegReason = 'The managed memory bound requires JPEG input and JPEG output.'
 
 export function unknownMemory(budget: Budget, reason = readerReason): ManagedMemory {
   return {
@@ -276,28 +272,20 @@ export function reserveHeaders(budget: Budget, bytes: number) {
     })
 }
 
-export function refuse(memory: ManagedMemory): never {
-  const { requiredBytes, maxBytes, reason, buffers } = memory
-  const collection = buffers.find((b) => b.kind === 'collection')
-  const sink = requiredBytes === undefined ? undefined : requiredBytes - (collection?.bytes ?? 0)
-  const noneFit = sink !== undefined && sink > maxBytes
-  const required = noneFit ? sink : requiredBytes
-  const message = noneFit
-    ? `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes.`
-    : reason
+export function refuse(
+  memory: ManagedMemory,
+  retry?: Pick<ImageErrorDetails, 'required' | 'alternatives'>,
+): never {
   const details: ImageErrorDetails = {
     stage: 'plan',
     limit: 'maxManagedBytes',
     unit: 'bytes',
-    allowed: maxBytes,
+    allowed: memory.maxBytes,
     bytesWritten: 0,
-    ...(required === undefined ? {} : { required }),
-    ...(collection && sink !== undefined && sink <= maxBytes
-      ? { alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }] }
-      : {}),
+    ...retry,
   }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw new ImageError(code, message, { details })
+  throw new ImageError(code, memory.reason, { details })
 }
 
 type Job = Omit<PhotoJob, 'sink'> & Pick<DataRequest, 'sink'>
@@ -317,7 +305,7 @@ export const sourceOf = (input: ImageInput, options: AbortOptions) =>
 /** A single conversion and the input handling shared by all three commands. */
 export function createSingleConvert<Source>(
   host: ConvertHost<Source>,
-  managed?: typeof import('./photo.ts').convertManagedPhoto,
+  managed?: () => Promise<typeof import('./photo.ts')>,
 ) {
   /** Open the input once, decide its route and close it again after `use`. */
   const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
@@ -374,6 +362,9 @@ export function createSingleConvert<Source>(
             settings,
             formats,
             abort,
+            maxManagedBytes !== undefined && managed
+              ? (await managed()).preparePhotoMemory
+              : undefined,
             enforce,
           )
           return photo && { result: await use({ photo, stored: true }) }
@@ -476,10 +467,9 @@ export function createSingleConvert<Source>(
 
   async function run(place: Place, recipe: ConvertRecipe, job: Job): Promise<Output> {
     if (job.budget) {
-      if (!managed)
-        refuse(unknownMemory(job.budget, 'Use purejsimage/convert to limit managed memory.'))
-      if (!place.photo || !takesPicture(place.photo, recipe)) refuse(unknownMemory(job.budget))
-      return managed(place.photo, recipe, photoJob(job), job.budget)
+      if (!managed || !place.photo || !takesPicture(place.photo, recipe))
+        refuse(unknownMemory(job.budget))
+      return (await managed()).convertManagedPhoto(place.photo, recipe, photoJob(job), job.budget)
     }
     if (place.photo && takesPicture(place.photo, recipe))
       return (await import('./single-photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
@@ -515,6 +505,8 @@ export function createSingleConvert<Source>(
         const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, 'convert')
         if (job.budget) {
+          if (!managed)
+            refuse(unknownMemory(job.budget, 'Use purejsimage/convert to limit managed memory.'))
           if (isChain(file)) refuse(unknownMemory(job.budget))
           // A buffered source can read a full slot for the initial signature.
           reserveHeaders(job.budget, 262144)
@@ -534,8 +526,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   // Keep the pass planner and variants out of the smaller tools entry.
   const { convert, start, open, dataRequest, chainRequest } = createSingleConvert(
     host,
-    async (file, recipe, job, budget) =>
-      (await import('./photo.ts')).convertManagedPhoto(file, recipe, job, budget),
+    () => import('./photo.ts'),
   )
   return {
     convert,
@@ -612,14 +603,20 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const recipe = checkRecipe(merged)
       const job = await start(options, 'explain')
       const { explainData } = await import('./data.ts')
-      const data = async (request: DataRequest) => {
+      const data = async (request: DataRequest, reason?: string) => {
         const plan = await explainData(request)
-        return job.budget ? { ...plan, managedMemory: unknownMemory(job.budget) } : plan
+        return job.budget ? { ...plan, managedMemory: unknownMemory(job.budget, reason) } : plan
       }
       if (isChain(file)) return data(chainRequest(file, recipe, job))
       return open(file, [recipe], options, async (place) => {
-        if (!place.photo || !takesPicture(place.photo, recipe))
-          return data(await dataRequest(place, recipe, job))
+        if (!place.photo || !takesPicture(place.photo, recipe)) {
+          const opened = place.session?.opened
+          const reason =
+            job.budget && opened?.kind === 'image' && !place.stored
+              ? `The ${opened.metadata.bitDepth}-bit gray samples use a data reader without a memory bound.`
+              : undefined
+          return data(await dataRequest(place, recipe, job), reason)
+        }
         const { explainPhoto } = await import('./photo.ts')
         const plan = await explainPhoto(place.photo, recipe, photoJob(job))
         return job.budget && (place.session || file instanceof URL)
