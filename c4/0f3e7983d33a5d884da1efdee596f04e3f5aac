@@ -1,0 +1,41 @@
+docs-astro/src/scripts/runtime-memory.ts
+  s_6619566bbf0d23::t_d51b9e95e8505e 181,211,309
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 86-93,96-98,102,173,175-180,187-189,197-199,222,243-245,247-250,267,273-274,280-282,286,289-291,293-294,330
+  s_6619566bbf0d23::t_de03325074306b 171,174,185,233,292
+  s_6619566bbf0d23::t_dcadc9b7acbbd1 94-95,99,101,172,182-184,186,194,202,205-206,246,251-252,257,266,272,275,283-285,287-288,331,345
+  s_6619566bbf0d23::t_59c489c94224da 100
+browser-tests/site/runtime-memory.spec.ts
+  s_6619566bbf0d23::t_b388a66be52f79 13-17,24-25,40-44,62-63,66,73,78-82,94-96,99,130,152,159-161,163
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 18-23,37,67-71,107,110-112,131-151,158,162
+  s_6619566bbf0d23::t_1577d22ce44ad4 153-157
+  s_6619566bbf0d23::t_9dd614ed4100d8 164
+docs-astro/src/data/write-runtime-memory.ts
+  s_6619566bbf0d23::t_3b7338276a76e8 1-10,12-17,21,56,58
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 11,18-20,22-55,57,59-79
+docs-astro/src/data/runtime-results.json
+  s_6619566bbf0d23::t_dcadc9b7acbbd1 1-1487
+docs-astro/src/pages/benchmarks/memory/[file].ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 2-5
+  s_6619566bbf0d23::t_5325323118c436 8,12-13
+docs-astro/src/pages/benchmarks/memory.astro
+  s_6619566bbf0d23::t_854fa26e74b954 8-16,31-35
+  s_6619566bbf0d23::t_81ee483a4aa5d3 6,36,39,45-46,64,66,70,74-77,79,84,86-87,89-90,95-97,102-104,106,112,132,136-137,151-152,178,181
+browser-tests/site/runtime-memory.test.ts
+  s_6619566bbf0d23::t_d51b9e95e8505e 1-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c40f3e7983d33a5d884da1efdee596f04e3f5aac",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
