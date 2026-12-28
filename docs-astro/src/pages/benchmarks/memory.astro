@@ -1,0 +1,183 @@
+---
+import { readResult } from '../../../../benchmark/isolates/result.ts'
+import citation from '../../../../benchmark/isolates/site.json'
+import TableWrap from '../../components/TableWrap.astro'
+import crop from '../../data/runtime-citation.png'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import { groups, metrics, reading, statusText, tasks } from '../../scripts/runtime-memory.ts'
+
+const recorded = readResult(citation)
+const designs = [
+  [
+    'agent',
+    'Embedded',
+    'The host sends the PDF and the library to the guest. The guest reads the table, draws the crop and returns both results.',
+  ],
+  [
+    'binding',
+    'Fixed binding',
+    'The host keeps the PDF and the library. The guest calls one function. The host finds the value and returns the answer and crop.',
+  ],
+] as const
+const headings = ['Runtime', 'Result', ...metrics.map(([, name]) => name)]
+---
+<SiteLayout title="Image memory by runtime | PureJsImage"
+  description="Compare guest and host memory, peak RSS and times for a JPEG resize, PDF citation, PDF page and TIFF plane. Explore examples or open a local run."
+  canonical="https://purejsimage.com/benchmarks/memory/" current="performance/" analytics={false}>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/performance/">Benchmarks</a> · Memory</p>
+      <h1>How much memory does one job use?</h1>
+      <p class="page-lede">The guest runs the agent’s code. The host can do the image work for it. Read both samples alongside peak memory for the whole process.</p>
+      <p><strong>Recorded pilot example</strong> · Local Linux x64, 28 Dec 2026. These numbers illustrate the method. They do not describe a published release or a hosted quota.</p>
+    </div></header>
+
+    <div class="container matrix">
+      <div id="controls" hidden>
+        <label>Task
+          <select id="task" autocomplete="off">
+            {tasks.map(([id, title]) => <option value={id}>{title}</option>)}
+          </select>
+        </label>
+        <label>Open a local run <input type="file" id="local-run" accept=".json,application/json" aria-describedby="local-help" /></label>
+        <button class="button secondary" id="restore">Reset</button>
+        <small id="local-help">Runtime matrix JSON up to 2 MiB. Your file stays in this tab.</small>
+        <span id="import-status" role="status"></span>
+      </div>
+      <section hidden id="local-results">
+        <h2 id="local-title"></h2>
+        <p>Readings in MiB and ms. Only trials with matching inputs, settings, build, mode and check are compared.</p>
+        <TableWrap><table aria-labelledby="local-title">
+          <thead><tr>{headings.map(name=><th scope="col">{name}</th>)}</tr></thead>
+          <tbody id="local-body"></tbody>
+        </table></TableWrap>
+      </section>
+      {tasks.map(([job,title,description])=>(
+        <section data-task={job}>
+          <h2 id={job}>{title}</h2>
+          <p>{description}</p>
+          <TableWrap><table aria-labelledby={job}>
+            <caption>Recorded example · medians of 3 trials · memory in MiB · time in ms</caption>
+            <thead><tr>{headings.map(name=><th scope="col">{name}</th>)}</tr></thead>
+            <tbody>
+              {groups(job).map((group, i) => {
+                const first = group[0]
+                if (!first) return null
+                const errors = new Set(group.filter(row => row.status !== 'ok').map(row => statusText[row.status]))
+                return <tr>
+                  <th scope="row">{first.mode}</th>
+                  <td>{errors.size ? [...errors].join(', ') : statusText.ok}</td>
+                  {metrics.map(([key, label], j) => {
+                    const { value } = reading(group, key)
+                    return <td><button data-group={i} data-metric={j} disabled
+                      class:list={{missing:value.includes('Missing')}} aria-label={`${first.mode} ${label} ${value}`}>{value}</button></td>
+                  })}
+                </tr>
+              })}
+            </tbody>
+          </table></TableWrap>
+          {groups(job).map(group=>group[0]?.reason && <p><strong>{group[0].mode}</strong> · {group[0].reason}</p>)}
+        </section>
+      ))}
+      <p id="hint" hidden>Select a reading for the range, method and command. A dot means the measurement is missing.</p>
+      <p class="links">
+        <a href="/benchmarks/memory/example.json" download>Example JSON</a>
+        <a href="/benchmarks/memory/example.csv" download>Example CSV</a>
+        <a href="#method">How to read the numbers</a>
+        <a href="/tools/image-memory-calculator/#live">Try the live JPEG resize</a>
+      </p>
+      <section class="citation" id="citation">
+        <div>
+          <h2>Where does the code run?</h2>
+          <p>What power did the report give at 5.8 GHz? Both designs found <strong>23.4 dBm</strong> on page 1.</p>
+          <img src={crop.src} width="279" height="45" alt="Crop of the report row showing 5.8 GHz and 23.4" />
+          <p>A separate <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/isolates/site.json">recorded run</a> in local workerd, 28 Dec 2026, revision <code>{recorded.label}</code>. Your browser switches views and displays the saved crop.</p>
+        </div>
+        <div>
+          <fieldset id="design" hidden><legend>Run the citation with</legend>
+            {designs.map(([id,name])=><label><input type="radio" name="design" value={id} checked={id==='agent'} autocomplete="off" /> {name}</label>)}
+          </fieldset>
+          <div aria-live="polite">
+            {designs.map(([id,name,text])=>{
+              const group = recorded.rows.filter(row => row.mode === id && row.job === 'cite' && row.pass === 'memory')
+              return <div data-design={id} id={id}>
+                <p><strong>{name}.</strong> {text}</p>
+                <dl>{metrics.slice(0,2).map(([key,label])=><div><dt>{label} sample</dt><dd>{reading(group,key).value} MiB</dd></div>)}</dl>
+              </div>
+            })}
+          </div>
+        </div>
+      </section>
+      <section id="method">
+        <h2>How to read the numbers</h2>
+        <p>The pilot used revision <code>da16c3b</code> on an AMD EPYC 9V74 with Node 24.24.0, Bun 1.5.0, Deno 2.9.10, isolated-vm 7.0.3 (32 MB) and workerd 1.20261208.1. Bare uses a Node VM with selected Web APIs. Direct runs one Worker. Agent and binding use two.</p>
+        <ul>
+          <li><strong>Guest and host.</strong> In a separate run the inspector sampled V8 heap in use and backing storage before and after the job and at pauses after about 2 MB of typed array allocations. Samples can miss short peaks and native memory. The maxima can occur at different times. Do not add them.</li>
+          <li><strong>Peak RSS.</strong> The Linux process high water mark includes startup and all calls. For Workers it covers workerd and excludes its controller. For VM tests it includes Node.</li>
+          <li><strong>Managed.</strong> A plan counts buffers for one library call. The pilot did not record those plans. One MiB is 1,048,576 bytes.</li>
+          <li><strong>Load, first and warm.</strong> Each trial starts a fresh runtime. Module load is separate when available. First includes guest startup for dynamic Workers. Warm includes the next two calls in each trial. Worker requests include the response.</li>
+        </ul>
+        <p>See the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">source and method</a> and the <a href="/guides/isolates/">isolate guide</a>. Check the same input, settings and output on your machine before comparing builds.</p>
+      </section>
+    </div>
+    <dialog id="reading" aria-labelledby="measure">
+      <form method="dialog"><button class="button secondary">Close</button></form>
+      <h2 id="measure"></h2>
+      <strong id="range"></strong>
+      <p id="input-info"></p>
+      <p id="scope"></p>
+      <p id="pair"></p>
+      <p id="matched"></p>
+      <div id="reproduce">
+        <p>Run the same job in a <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">built development checkout</a>. The pilot used an earlier runner.</p>
+        <pre><code id="command"></code></pre>
+        <button id="copy" class="button secondary">Copy command</button> <span role="status" id="copy-status"></span>
+      </div>
+      <details><summary>Trial data and checks</summary><pre id="raw"></pre></details>
+    </dialog>
+  </main>
+  <script>
+    import { startMatrix } from '../../scripts/runtime-memory.ts'
+    startMatrix()
+  </script>
+</SiteLayout>
+<style>
+  .matrix { padding-block: 2rem 4rem; }
+  .matrix, dialog { overflow-wrap: anywhere; }
+  h2 { font-size: 1.5rem; letter-spacing: -.035em; line-height: 1.25; margin: 0 0 .5rem; }
+  p, li { margin: .55rem 0; color: var(--text-soft); }
+  section { margin-top: 1.5rem; scroll-margin-top: 5rem; }
+  #controls:not([hidden]), .links { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.5rem; }
+  label, summary, legend { font-weight: 600; }
+  label, input { max-width: 100%; min-width: 0; }
+  input, select { font: inherit; }
+  input[type="file"], select { display: block; margin-top: .4rem; }
+  select { background: var(--surface); border: 1px solid var(--line-strong); color: var(--text); padding: .55rem .8rem; border-radius: var(--radius-sm); }
+  button, summary, select, input { cursor: pointer; }
+  small { color: var(--text-soft); }
+  caption { padding: .65rem; text-align: left; max-width: calc(100vw - 3rem); }
+  table { min-width: 49rem; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+  .matrix :global(tbody th) { text-transform: none; letter-spacing: normal; font-size: .9rem; background: transparent; }
+  .matrix :global(td), .matrix :global(th) { vertical-align: middle; padding: .55rem .65rem; }
+  .matrix :global(td:nth-child(3)), .matrix :global(td:nth-child(4)) { background: var(--surface-soft); }
+  .matrix :global(td button) { background: none; border: 0; font: inherit; color: var(--brand-strong); font-weight: 600; padding: .3rem 0; white-space: nowrap; }
+  .matrix :global(td button.missing) { color: var(--text-soft); font-weight: 400; }
+  .matrix :global(th:first-child), .matrix :global(td:nth-child(2)) { width: 6rem; min-width: 6rem; overflow-wrap: anywhere; }
+  .matrix :global(tbody th:first-child) { position: sticky; left: 0; background: var(--surface); }
+  .matrix :global(td button:disabled) { color: inherit; cursor: auto; }
+  .matrix :global(td button:hover:enabled) { text-decoration: underline; }
+  .citation { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding-block: 2rem; border-block: 1px solid var(--line); }
+  img { max-width:100%; height:auto; background:white; border:1px solid var(--line); }
+  fieldset { padding:0; border:0; margin:0; min-width:0; }
+  fieldset label { display:inline-block; margin: .5rem 1rem 0 0; }
+  dl { display:grid; grid-template-columns:1fr 1fr; margin:1rem 0 0; }
+  dt { color:var(--text-soft); }
+  dd { margin:0; font-size:clamp(1.2rem, 3vw, 1.8rem); font-weight:700; }
+  #method { max-width: 80ch; }
+  dialog { width:min(92vw,40rem); border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--text); padding:1.5rem; }
+  dialog::backdrop { background:#13132780; }
+  dialog form { float:right; }
+  dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  details { margin-top:1rem; }
+  @media(max-width:720px) { .citation { grid-template-columns:1fr; } }
+</style>
