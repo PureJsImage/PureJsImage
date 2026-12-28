@@ -1,5 +1,6 @@
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
+import { thumbnail, recipe as uploadRecipe } from '../examples/image-memory/thumbnail.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import * as portable from '../src/convert/index.ts'
@@ -260,6 +261,49 @@ describe('JPEG working memory', () => {
       ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     }
   })
+})
+
+const upload = () =>
+  sharp({
+    create: { width: 960, height: 48, channels: 3, background: 'orange' },
+  })
+    .jpeg()
+    .toBuffer()
+
+it('saves the same upload once and stops when even a sink is over budget', async () => {
+  const input = await upload()
+  const ordinary = await convert(input, uploadRecipe)
+  const { managedMemory } = await explainConvert(input, uploadRecipe, {
+    maxManagedBytes: 1,
+    destination: 'sink',
+  })
+  const required = managedMemory?.requiredBytes
+  if (!required) throw new Error('Missing sink bound')
+  for (const limit of [undefined, required]) {
+    const output = new Uint8ArraySink()
+    const close = vi.spyOn(output, 'close')
+    const result = await thumbnail(input, output, limit)
+    expect(close).toHaveBeenCalledOnce()
+    expect({ ...result, bytes: output.toUint8Array() }).toEqual(ordinary)
+  }
+  const output = new Uint8ArraySink()
+  const write = vi.spyOn(output, 'write')
+  const abort = vi.spyOn(output, 'abort')
+  await expect(thumbnail(input, output, required - 1)).rejects.toMatchObject({
+    details: { required, bytesWritten: 0 },
+  })
+  expect(write).not.toHaveBeenCalled()
+  expect(abort).toHaveBeenCalledOnce()
+})
+
+it('aborts a failed upload write without retrying', async () => {
+  const output = new Uint8ArraySink()
+  const failure = new Error('Storage is full')
+  const write = vi.spyOn(output, 'write').mockRejectedValue(failure)
+  const abort = vi.spyOn(output, 'abort')
+  await expect(thumbnail(await upload(), output)).rejects.toBe(failure)
+  expect(write).toHaveBeenCalledOnce()
+  expect(abort).toHaveBeenCalledWith(failure)
 })
 
 it('plans the same JPEG resize for a sink and for collection', async () => {
