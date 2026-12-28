@@ -7,22 +7,24 @@ import type { ImageInput } from '../source.ts'
 import { convertParts } from './convert-parts.ts'
 import { platformOf, type ToolsOptions, withParts } from './formats.ts'
 
+type Options = Omit<ConvertOptions, 'maxManagedBytes'>
+
 export function convertWith(platform: () => Promise<ReturnType<typeof platformOf>>) {
   const entry = createSingleConvert<ImageInput>({ ...browserHost, platform })
   function convert(
     input: ConvertInput<ImageInput>,
     recipe: ConvertRecipe,
-    options: ConvertOptions & SinkOptions,
+    options: Options & SinkOptions,
   ): Promise<ConvertFacts>
   function convert(
     input: ConvertInput<ImageInput>,
     recipe: ConvertRecipe,
-    options?: ConvertOptions,
+    options?: Options,
   ): Promise<ConvertResult>
   function convert(
     input: ConvertInput<ImageInput>,
     recipe: ConvertRecipe,
-    options?: ConvertOptions,
+    options?: Options,
   ): Promise<ConvertFacts> {
     return entry.convert(input, recipe, options)
   }

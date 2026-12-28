@@ -34,6 +34,23 @@ const fixture = (progressive = false) =>
     .toBuffer()
 
 describe('JPEG working memory', () => {
+  it('counts the ICC profile under decoder in the variants plan', async () => {
+    const input = await sharp(await fixture())
+      .withIccProfile('srgb')
+      .jpeg()
+      .toBuffer()
+    const image = await images.open(input)
+    const output = { width: 80, format: 'jpeg' } as const
+    const [pass] = await explainVariants(image, { photo: output }, budget)
+    const { managedMemory } = await explainConvert(input, output, { maxManagedBytes: 1 })
+    const decoder = managedMemory?.buffers.find((b) => b.kind === 'decoder')
+    const icc = managedMemory?.buffers.find((b) => b.kind === 'icc')
+    if (!decoder || !icc || !pass?.workingMemory) throw Error('Missing JPEG memory plan')
+    const { buffers } = pass.workingMemory
+    expect(buffers.map((b) => b.kind)).not.toContain('icc')
+    expect(buffers.find((b) => b.kind === 'decoder')?.bytes).toBe(decoder.bytes + icc.bytes)
+  })
+
   it.each([1, 50, 80, 95, 100])('bounds stuffed JPEG scans at quality %i', async (quality) => {
     const width = 97
     const height = 49

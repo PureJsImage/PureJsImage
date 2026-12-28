@@ -835,6 +835,25 @@ describe('convert choices', () => {
   })
 })
 
+it.each(['maxWorkingBytes', 'maxDecodedBytes'] as const)(
+  'reports the byte limit behind the canvas pixel cap for %s',
+  async (limit) => {
+    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } })
+      .png()
+      .toBuffer()
+    const limits = { maxPixels: 100000, [limit]: 1024 }
+    const recipe = { format: 'png', width: 8 } as const
+    await expect(convert(png, recipe, { limits })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining(limit),
+      details: { stage: 'decode', limit, unit: 'bytes', allowed: 1024, required: 16384 },
+    })
+    await expect(
+      convert(png, recipe, { limits: { ...limits, [limit]: 16384 } }),
+    ).resolves.toMatchObject({ width: 8 })
+  },
+)
+
 it('checks a forced ENVI reader against the file signature before advising a companion', async () => {
   const options = { name: 'photo.jpg', reader: 'envi' }
   const message = (await inspect(files.jpeg, options)).message
@@ -851,6 +870,17 @@ describe('convert command', () => {
   afterAll(() => rm(folder, { recursive: true, force: true }))
   const { signal } = new AbortController()
   const run = (...args: string[]) => convertCommand(args, signal)
+
+  it('names flags for a photo selection and for a managed resize', async () => {
+    const args = [join(folder, 'photo.jpg'), join(folder, 'bad.jpg')]
+    await expect(run(...args, '--page', '1')).rejects.toThrow(
+      'Use --page only for PDF files. In other files set --frame to a page or --dataset',
+    )
+    await expect(run(...args, '--max-base64-bytes', '1')).rejects.toThrow('--max-base64-bytes')
+    await expect(
+      run(...args, '--width', '40', '--max-managed-bytes', '4000000', '--max-bytes', '900'),
+    ).rejects.toThrow('With --fit inside, --max-bytes or --max-base64-bytes')
+  })
 
   it('prints the plan without creating an output', async () => {
     const output = join(folder, 'plan.jpg')

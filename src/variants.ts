@@ -58,14 +58,17 @@ import type { CollectedOutput } from './runtime.ts'
 import { type ImageSink, sinkSignal } from './sink.ts'
 import { bindImageSourceSignal, withSourceSession } from './source.ts'
 import {
-  measurePass,
+  measureVariantPass,
   thumbnail,
   validateBudget,
   WorkingFrame,
-  type WorkingMemoryPlan,
+  type VariantMemoryPlan as WorkingMemoryPlan,
 } from './working-memory.ts'
 
-export type { WorkingMemoryBuffer, WorkingMemoryPlan } from './working-memory.ts'
+export type {
+  VariantBuffer as WorkingMemoryBuffer,
+  VariantMemoryPlan as WorkingMemoryPlan,
+} from './working-memory.ts'
 
 export type ImageVariant = ResizeOptions & { readonly sink?: ImageSink } & (
     | {
@@ -355,7 +358,7 @@ const budgetPasses = (
       }
     }
     const measure = (items: Planned[]) =>
-      measurePass(
+      measureVariantPass(
         layout.frame,
         orientation,
         items.map((item) => ({ ...item, collect: !item.sink, ...thumbnail(item.operations) })),
