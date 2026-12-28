@@ -433,6 +433,8 @@ const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
 /** A dash beyond the aligned right edge can start the next column, even if it is empty. */
 function inNextColumn(words: readonly Word[], end: Word, sign: Word) {
   if (signOf(sign) !== '-' || gapOf(end, sign) < 1) return false
+  const following = words[words.indexOf(sign) + 1]
+  if (following?.line === end.line && /^\p{L}/u.test(following.text)) return false
   const edge = end.x + end.width
   return words.some((word, i) => {
     const next = words[i + 1]

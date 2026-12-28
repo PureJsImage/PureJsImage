@@ -493,3 +493,31 @@ it('keeps a right-aligned count before a dash in the next column', async () => {
     }
   }
 })
+
+it('checks a trailing minus before a column of text', async () => {
+  const file = sheet(
+    [
+      ['Device', 20, 178, 12],
+      ['Power', 337, 178, 12],
+      ['Status', 432, 178, 12],
+      ['Alpha', 20, 154, 12],
+      ['15.16', 362, 154, 12],
+      ['-', 405, 154, 12],
+      ['Done', 432, 154, 12],
+      ['Beta', 20, 130, 12],
+      ['36.57', 362, 130, 12],
+      ['Open', 432, 130, 12],
+    ],
+    '',
+    '/Rotate 270',
+    '621 254',
+  )
+  const { value: page } = await readText([{ name: 'ledger.pdf', input: file }]).next()
+  if (!page || !('lines' in page)) throw new Error('Missing page')
+  expect(
+    page.doubts.some(
+      ({ line, word, reason }) =>
+        reason.includes('sign') && page.lines[line]?.[word]?.[0] === '15.16',
+    ),
+  ).toBe(true)
+})
