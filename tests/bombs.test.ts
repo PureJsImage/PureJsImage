@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { inspectJpegXlStructure } from '../src/codec-entries/jpegxl.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
+import { ImageError } from '../src/errors.ts'
 import type { ImageSource } from '../src/index.ts'
 import {
   canvasLimits,
