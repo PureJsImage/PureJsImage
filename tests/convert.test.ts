@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { Writable } from 'node:stream'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { run as replay } from '../src/blocks/node.ts'
 import { answered, refused } from '../src/cli/answer.ts'
 import type { CommandHost } from '../src/cli/host.ts'
@@ -762,6 +762,34 @@ describe('convert outputs', () => {
     const wrapped = await failure(convert(failed, recipe, { sink, maxManagedBytes }))
     expect(wrapped).toMatchObject({ code: 'INVALID_INPUT', details: { bytesWritten: 0 } })
     expect(wrapped?.cause).toBe(cause)
+  })
+
+  it('names only missing host classes and keeps the caller error as the cause', async () => {
+    const run = (error: ReferenceError) =>
+      convert(
+        files.jpeg,
+        { format: 'jpeg' },
+        {
+          sink: {
+            async write() {
+              throw error
+            },
+            async close() {},
+            async abort() {},
+          },
+        },
+      )
+    const other = new ReferenceError('TextTranscoder is not defined')
+    await expect(run(other)).rejects.toBe(other)
+    const missing = new ReferenceError('TextDecoder is not defined')
+    vi.stubGlobal('TextDecoder', undefined)
+    try {
+      const error = await failure(run(missing))
+      expect(error).toMatchObject({ details: { missing: 'TextDecoder' } })
+      expect(error?.cause).toBe(missing)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('keeps the original cause when a JPEG read fails after output starts', async () => {

@@ -2,8 +2,11 @@ import { ImageError, invalidInput } from './errors.ts'
 
 // Every page downloads this file first, so keep it small.
 
-export function missingGlobal(missing: string): never {
-  throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, { details: { missing } })
+export function missingGlobal(missing: string, cause?: ReferenceError): never {
+  throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, {
+    cause,
+    details: { missing },
+  })
 }
 
 type HostName =
@@ -28,7 +31,7 @@ export function throwMissing(error: unknown) {
 
 // The classes and objects of the host that some files need.
 const hostNames =
-  /\b(?:Abort(?:Controller|Signal)|Blob|crypto|File|ReadableStream|Response|Text\w+coder|URL|\w+ressionStream)\b/u
+  /\b(?:Abort(?:Controller|Signal)|Blob|crypto|File|ReadableStream|Response|Text(?:De|En)coder|URL|CompressionStream|DecompressionStream)\b/u
 
 /**
  * Throw an error that names what this host lacks, when that is the reason behind `error`. Every
@@ -39,9 +42,11 @@ export function checkHost(error: unknown) {
   let cause = error
   for (let depth = 0; depth < 9 && cause instanceof Error; depth++) {
     throwMissing(cause)
-    const missing = cause instanceof ReferenceError && hostNames.exec(cause.message)?.[0]
-    // A function of the caller can fail with the same words on a complete host.
-    if (missing && Reflect.get(globalThis, missing) === undefined) missingGlobal(missing)
+    if (cause instanceof ReferenceError) {
+      const missing = hostNames.exec(cause.message)?.[0]
+      // A function of the caller can fail with the same words on a complete host.
+      if (missing && Reflect.get(globalThis, missing) === undefined) missingGlobal(missing, cause)
+    }
     cause = cause.cause
   }
 }
@@ -71,7 +76,7 @@ export const portable: {
   ) => Promise<void>
   png?: (input: AsyncIterable<Uint8Array>, maximum: number) => AsyncIterable<Uint8Array>
   deflate?: (onData: (chunk: Uint8Array) => Promise<void>) => import('./runtime.ts').DeflateEncoder
-} = { inflate: missingGlobal }
+} = { inflate: (missing) => missingGlobal(missing) }
 
 /** File signatures below 128 are the same bytes in ASCII and UTF-8. */
 export function asciiBytes(text: string) {
