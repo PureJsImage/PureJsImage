@@ -1,0 +1,40 @@
+examples/cloudflare-dynamic-worker/demo.ts
+  s_92b246082e17e2::t_5891f68330d15b 17-20,23,32
+docs-astro/src/pages/cite.astro
+  s_92b246082e17e2::t_775a2f7a831eda 276
+scripts/render-docs-index.ts
+  s_92b246082e17e2::t_775a2f7a831eda 142
+examples/cloudflare-dynamic-worker/README.md
+  s_92b246082e17e2::t_775a2f7a831eda 17-19
+docs/isolates.md
+  s_92b246082e17e2::t_9aa0b04c7e7d5d 80
+  s_92b246082e17e2::t_775a2f7a831eda 45-47,52-53,55,70-71
+  s_92b246082e17e2::t_b166ebd4ddf5d1 118,123
+docs/cite.md
+  s_92b246082e17e2::t_775a2f7a831eda 19-27
+examples/cloudflare-dynamic-worker/module.ts
+  s_92b246082e17e2::t_5891f68330d15b 7,11-12,16,18-21,36-39
+  s_92b246082e17e2::t_d135ac3d5058da 40
+examples/cloudflare-dynamic-worker/sizes.ts
+  s_92b246082e17e2::t_5891f68330d15b 4,6-7
+docs-astro/src/pages/guides/isolates.astro
+  s_92b246082e17e2::t_775a2f7a831eda 77
+  s_92b246082e17e2::t_38cf0d37accab4 18-24
+  s_92b246082e17e2::t_cbd4bc1fe92428 27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26b0254db4c88e95b20135546b52ca05b96fedfc",
+  "prompts": {},
+  "sessions": {
+    "s_92b246082e17e2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb37-db22-7f12-969f-1f9cf45515a0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
