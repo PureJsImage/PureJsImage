@@ -1,0 +1,22 @@
+src/cite/match.ts
+  s_0670a1203ba462::t_54862a68980b2a 436
+  s_0670a1203ba462::t_7bdaa072fe4669 437
+tests/collect-limits.test.ts
+  s_0670a1203ba462::t_193aa1cd457711 496-523
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3353c4764db28c6511c8a4abc4e025172678a017",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
