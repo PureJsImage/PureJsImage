@@ -10,7 +10,8 @@ import { pngCodec } from '../src/codecs/png.ts'
 import { paeth } from '../src/codecs/png-common.ts'
 import { createPngDecoder } from '../src/codecs/png-decode.ts'
 import { getPaethOffsets, paethByte } from '../src/codecs/png-paeth.ts'
-import { convert } from '../src/convert/node.ts'
+import * as portable from '../src/convert/index.ts'
+import { convert, explainConvert } from '../src/convert/node.ts'
 import { explainImage } from '../src/explain.ts'
 import { inspectionLimits } from '../src/inspect/limits.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -18,7 +19,7 @@ import { inflatePng, nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { pngWorkingMemory } from '../src/png-working-memory.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { MemorySource } from '../src/source.ts'
+import { MemorySource, sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { explainVariants, variants } from '../src/variants.ts'
 import { paletteRows } from './helpers/indexed-png.ts'
 import { HostileSource } from './hostile-source.ts'
@@ -1604,8 +1605,87 @@ describe('PNG resize memory', () => {
     return { source, codec: pngCodec, metadata, limits: inspectionLimits({}) }
   }
 
+  it.each([
+    ['RGB', specializedPng(2, 1, 8, 2, Uint8Array.of(0, 2, 3, 4, 5, 6, 7))],
+    ['RGBA', rgbaPng(4, 4)],
+    [
+      'palette',
+      specializedPng(2, 1, 1, 3, Uint8Array.of(0, 64), Uint8Array.of(255, 0, 0, 0, 0, 255)),
+    ],
+    ['gray', specializedPng(2, 1, 1, 0, Uint8Array.of(0, 64))],
+    ['gray with alpha', specializedPng(2, 1, 8, 4, Uint8Array.of(0, 0, 0, 255, 255))],
+  ] as const)(
+    'keeps %s output at both exact limits and refuses one byte below',
+    async (_, bytes) => {
+      const ordinary = await convert(bytes, size)
+      const need = async (destination: 'collect' | 'sink') => {
+        const { managedMemory } = await explainConvert(bytes, size, {
+          maxManagedBytes: 1,
+          destination,
+        })
+        if (!managedMemory?.requiredBytes) throw new Error(managedMemory?.reason)
+        expect(managedMemory.status).toBe('over')
+        expect(managedMemory.reason).toContain('runtime compression')
+        return managedMemory.requiredBytes
+      }
+      const stream = await need('sink')
+      const collect = await need('collect')
+      expect(await convert(bytes, size, { maxManagedBytes: collect })).toEqual(ordinary)
+      await expect(convert(bytes, size, { maxManagedBytes: collect - 1 })).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        details: {
+          required: collect,
+          bytesWritten: 0,
+          alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: stream }],
+        },
+      })
+      const sink = new Uint8ArraySink()
+      await convert(bytes, size, { maxManagedBytes: stream, sink })
+      expect(sink.toUint8Array()).toEqual(ordinary.bytes)
+      const short = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+      await expect(
+        convert(bytes, size, { maxManagedBytes: stream - 1, sink: short }),
+      ).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        details: { required: stream, bytesWritten: 0 },
+      })
+      expect(short.write).not.toHaveBeenCalled()
+      expect(short.abort).toHaveBeenCalledTimes(1)
+      const neither = convert(bytes, size, { maxManagedBytes: stream - 1 })
+      await expect(neither).rejects.toMatchObject({
+        details: { required: stream, bytesWritten: 0 },
+      })
+      await expect(neither).rejects.not.toHaveProperty('details.alternatives')
+    },
+  )
+
+  it('uses the portable planner without reopening a one-shot PNG', async () => {
+    const bytes = rgbaPng(4, 4)
+    const maxManagedBytes = 8 * 1024 * 1024
+    const plan = await portable.explainConvert(bytes, size, { maxManagedBytes })
+    expect(plan.managedMemory?.status).toBe('fits')
+    const source = {
+      size: bytes.length,
+      async read(offset: number, length: number) {
+        return bytes.subarray(offset, offset + length)
+      },
+      [sourceSessionStart]: vi.fn(),
+      [sourceSessionEnd]: vi.fn(async () => {}),
+    }
+    const result = await portable.convert(source, size, { maxManagedBytes })
+    expect(source[sourceSessionStart]).toHaveBeenCalledTimes(1)
+    expect(source[sourceSessionEnd]).toHaveBeenCalledTimes(1)
+    expect(result).toEqual(await portable.convert(bytes, size))
+  })
+
   it('reserves header reads before opening metadata and declines compressed profiles', async () => {
-    const file = await photo(rgbaPng(4, 4))
+    const bytesIn = specializedPng(4, 4, 8, 6, new Uint8Array(68), undefined, [
+      pngChunk('tEXt', Buffer.concat([Buffer.from('Title\0'), Buffer.alloc(40_000, 65)])),
+    ])
+    const refused = convert(bytesIn, size, { maxManagedBytes: 262144 })
+    await expect(refused).rejects.not.toHaveProperty('details.required')
+    await expect(refused).rejects.toThrow('explainConvert')
+    const file = await photo(bytesIn)
     const plan = await pngWorkingMemory(file, size, 'sink')
     const bytes = plan.buffers?.find((b) => b.kind === 'headers')?.bytes
     if (!bytes) throw new Error(plan.reason)
@@ -1689,19 +1769,80 @@ describe('PNG resize memory', () => {
     const cases = [
       [interlaced, 'Interlaced'],
       [animated, 'Animated'],
-      [specializedPng(2, 1, 8, 3, new Uint8Array(3), Uint8Array.of(0, 0, 0)), 'Palette'],
-      [specializedPng(2, 1, 16, 2, new Uint8Array(13)), '8-bit'],
-      [specializedPng(2, 1, 8, 4, new Uint8Array(5)), 'RGB'],
+      [specializedPng(2, 1, 16, 2, new Uint8Array(13)), '16-bit'],
+      [specializedPng(2, 1, 16, 0, new Uint8Array(5)), '16-bit'],
+      [
+        specializedPng(2, 1, 8, 2, new Uint8Array(7), undefined, [
+          pngChunk('iCCP', displayP3IccChunk()),
+        ]),
+        'profile',
+      ],
     ] as const
     for (const [bytes, reason] of cases) {
-      const plan = await pngWorkingMemory(await photo(bytes), size, 'sink')
-      expect(plan.reason).toContain(reason)
-      expect(plan.buffers).toBeUndefined()
+      const maxManagedBytes = 8 * 1024 * 1024
+      const { managedMemory } = await explainConvert(bytes, size, { maxManagedBytes })
+      expect(managedMemory?.reason).toContain(reason)
+      expect(managedMemory?.status).toBe('unknown')
+      expect(managedMemory?.requiredBytes).toBeUndefined()
+      const sink = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+      await expect(convert(bytes, size, { maxManagedBytes, sink })).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        message: expect.stringContaining(reason),
+        details: { bytesWritten: 0 },
+      })
+      expect(sink.write).not.toHaveBeenCalled()
     }
     expect(
       (await pngWorkingMemory(await photo(png), { ...size, maxBytes: 1200 }, 'sink')).reason,
     ).toContain('several')
   })
+
+  it.each(['gray8', 'rgb8'] as const)(
+    'reports the %s prefix on a late compressed output error',
+    async (format) => {
+      const gray = format === 'gray8'
+      const stride = 257 * (gray ? 1 : 3)
+      const bytes = specializedPng(514, 2, 8, gray ? 0 : 2, new Uint8Array(2 * (2 * stride + 1)))
+      const plan = await pngWorkingMemory(await photo(bytes), { format: 'png', width: 257 }, 'sink')
+      if (!plan.codec?.createEncoder) throw new Error(plan.reason)
+      const sink = new Uint8ArraySink()
+      const encoder = await plan.codec.createEncoder(sink, {
+        width: 257,
+        height: 1,
+        pixelFormat: format,
+        options: {},
+        runtime: {
+          ...nodeRuntime,
+          createDeflateEncoder(_options, write) {
+            return {
+              async write() {
+                await write(Uint8Array.of(0x78, 0x9c))
+              },
+              async finish() {
+                await write(new Uint8Array(65_536))
+              },
+              async abort() {},
+            }
+          },
+        },
+      })
+      const data = new Uint8Array(stride)
+      if (!gray)
+        for (let i = 0; i < 257; i++) {
+          data[3 * i] = i
+          data[3 * i + 1] = i >>> 8
+        }
+      await encoder.write({ x: 0, y: 0, width: 257, height: 1, stride, format, data })
+      const bytesWritten = sink.toUint8Array().length
+      // Signature, IHDR and a two-byte IDAT.
+      expect(bytesWritten).toBe(8 + 25 + 14)
+      await expect(encoder.finish()).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        details: { stage: 'encode', bytesWritten },
+      })
+      expect(sink.toUint8Array()).toHaveLength(bytesWritten)
+    },
+  )
 
   it('checks runtime output before copying a chunk into the staged file', async () => {
     const plan = await pngWorkingMemory(await photo(rgbaPng(2, 2)), size, 'collect')
@@ -1735,7 +1876,10 @@ describe('PNG resize memory', () => {
         format: 'rgba8',
         data: new Uint8Array(4),
       }),
-    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { stage: 'encode', bytesWritten: 0 },
+    })
     expect(sink.toUint8Array()).toHaveLength(0)
   })
 })

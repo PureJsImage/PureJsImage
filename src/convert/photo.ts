@@ -1,6 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
+import { referenceJpegCodecs } from '../decode-scale.ts'
 import { deliver, TrialSink } from '../encode-trials.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { fillAlpha, observeVariant } from '../execution-plan-contract.ts'
@@ -20,14 +21,7 @@ import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import { storedBits } from '../stored-bits.ts'
 import type { ImageVariant, VariantOptions } from '../variants.ts'
 import type { WorkingMemoryBuffer } from '../working-memory.ts'
-import {
-  type Budget,
-  jpegHeaders,
-  jpegReason,
-  refuse,
-  reserveHeaders,
-  unknownMemory,
-} from './convert.ts'
+import { type Budget, jpegHeaders, refuse, reserveHeaders, unknownMemory } from './convert.ts'
 import {
   backgroundOf,
   type Encoding,
@@ -75,6 +69,7 @@ export interface PhotoFile {
   readonly limits: Required<InspectionLimits>
   /** The file has a place on a map, in its own tags or in a file next to it. */
   readonly placed?: boolean
+  readonly planner?: PhotoPlanner
   /** The reader that a program names, when it would get samples and no colors otherwise. */
   readonly reader?: string
 }
@@ -408,6 +403,43 @@ interface PhotoBuffers {
   readonly buffers: readonly WorkingMemoryBuffer[]
   readonly explained?: ImageExecutionPlanDescription
   readonly jpeg?: Picture
+  readonly codec?: ImageCodec
+  readonly reason?: string
+}
+
+type PhotoPlanner = (
+  plan: Plan,
+  job: PhotoJob,
+  budget: Budget,
+  enforce: boolean,
+) => Promise<PhotoBuffers | string>
+
+/** Choose once, before a codec can allocate metadata. Only convert enforces the limit. */
+export async function preparePhotoMemory(
+  codec: ImageCodec,
+  source: ImageSource,
+  budget?: Budget,
+): Promise<PhotoPlanner> {
+  if (codec.format === 'png') {
+    const { pngWorkingMemory } = await import('../png-working-memory.ts')
+    if (budget) {
+      const check = await pngWorkingMemory({ codec, source }, (bytes) =>
+        reserveHeaders(budget, bytes),
+      )
+      if (check.reason) refuse(unknownMemory(budget, check.reason))
+    }
+    return async ({ file, recipe }, _job, { destination }) => {
+      const result = await pngWorkingMemory(file, recipe, destination)
+      return result.buffers ? result : (result.reason ?? 'No PNG bound is available.')
+    }
+  }
+  if (codec.format === 'jpeg' && referenceJpegCodecs.get(codec)?.metadata === codec.metadata) {
+    if (budget) reserveHeaders(budget, jpegHeaders)
+    return jpegBuffers
+  }
+  const reason = 'Choose the built-in JPEG or PNG codec for a managed resize.'
+  if (budget) refuse(unknownMemory(budget, reason))
+  return async () => reason
 }
 
 /** Each format plans from the open file and recipe. Return a reason when a buffer is unknown. */
@@ -417,13 +449,21 @@ async function photoBuffers(
   budget: Budget,
   enforce: boolean,
 ): Promise<PhotoBuffers | string> {
-  const { file, recipe, size, limit, signal } = plan
+  const { file, recipe, limit } = plan
   const trials = limit < Infinity
   if (trials && (recipe.fit ?? 'inside') === 'inside')
     return 'With fit "inside", maxBytes or maxBase64Bytes can try smaller sizes with different resize buffers.'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
   if (recipe.region) return 'There is no managed memory bound for a crop.'
-  if (file.codec.format !== 'jpeg' || recipe.format !== 'jpeg') return jpegReason
+  if (!file.planner) return 'There is no managed memory bound for this reader.'
+  if (recipe.format !== file.codec.format)
+    return 'Choose the same input and output format for a managed resize.'
+  return file.planner(plan, job, budget, enforce)
+}
+
+const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
+  const { recipe, size, limit, signal } = plan
+  const trials = limit < Infinity
   if (!size.resize) return 'Choose a smaller size to use the JPEG resize bound.'
   if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
   if (enforce) {
@@ -471,11 +511,12 @@ async function managedPhoto(
   memory: ManagedMemory
   explained?: ImageExecutionPlanDescription
   jpeg?: Picture
+  codec?: ImageCodec
 }> {
   const result = await photoBuffers(plan, job, budget, enforce)
   throwIfAborted(job.signal)
   if (typeof result === 'string') return { memory: unknownMemory(budget, result) }
-  const { buffers, ...execution } = result
+  const { buffers, reason, ...execution } = result
   const requiredBytes = buffers.reduce((sum, buffer) => sum + buffer.bytes, 0)
   if (!Number.isSafeInteger(requiredBytes))
     return { memory: unknownMemory(budget, 'The bound exceeds the safe integer range.') }
@@ -488,8 +529,8 @@ async function managedPhoto(
       requiredBytes,
       status: fits ? 'fits' : 'over',
       reason: fits
-        ? 'The resize fits maxManagedBytes.'
-        : `The resize needs ${requiredBytes} bytes, above maxManagedBytes (${budget.maxBytes}).`,
+        ? (reason ?? 'The resize fits maxManagedBytes.')
+        : `The resize needs ${requiredBytes} bytes, above maxManagedBytes (${budget.maxBytes}).${reason ? ` ${reason}` : ''}`,
     },
   }
 }
@@ -555,6 +596,26 @@ async function managedTrials(plan: Plan, job: PhotoJob, maxBytes: number) {
   })
 }
 
+// Only a complete plan can give a required byte count or suggest another destination.
+function refusePhoto(memory: ManagedMemory): never {
+  const { requiredBytes, maxBytes, buffers } = memory
+  if (requiredBytes === undefined) refuse(memory)
+  const collection = buffers.find((buffer) => buffer.kind === 'collection')
+  const sink = requiredBytes - (collection?.bytes ?? 0)
+  if (sink > maxBytes)
+    refuse(
+      {
+        ...memory,
+        reason: `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes.`,
+      },
+      { required: sink },
+    )
+  refuse(memory, {
+    required: requiredBytes,
+    alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }],
+  })
+}
+
 export async function convertManagedPhoto(
   file: PhotoFile,
   recipe: ConvertRecipe,
@@ -562,15 +623,15 @@ export async function convertManagedPhoto(
   budget: Budget,
 ) {
   const plan = await planPhoto(file, recipe, job)
-  const { memory, jpeg } = await managedPhoto(plan, job, budget, true)
-  if (memory.status !== 'fits') refuse(memory)
+  const { memory, jpeg, codec } = await managedPhoto(plan, job, budget, true)
+  if (memory.status !== 'fits') refusePhoto(memory)
   const metadata = await held(plan)
   const trials = memory.buffers.find((buffer) => buffer.kind === 'trials')
   const written = trials
     ? await managedTrials(plan, job, memory.maxBytes - trials.bytes)
     : jpeg
       ? await writeManagedJpeg(plan, job, jpeg, memory.maxBytes)
-      : await writePhoto(plan, job)
+      : await writePhoto(codec ? { ...plan, file: { ...plan.file, codec } } : plan, job)
   const result = facts(plan, written, metadata)
   return written.bytes ? { ...result, bytes: written.bytes } : result
 }
