@@ -63,15 +63,17 @@ The numbers need a fresh check on each build.
 }
 ```
 
-The optional `ImageErrorDetails` fields describe the failure. Stages are `open`, `plan`, `decode`, `transform`, `encode` and `write`.
-Limits use bytes, pixels, frames or steps. Omit `required` for an unknown bound and give the reason
-in the message. Name an absent global in `missing`. After a failed write, report the bytes already
+The optional `ImageErrorDetails` fields describe the failure. Stages are `open`, `plan`, `decode`,
+`transform`, `encode` and `write`. Limits use bytes, pixels, frames or steps. An unknown bound
+gives `stage: "plan"`, the limit name and allowed bytes. Omit `required` and give the reason in
+the message. Name an absent global in `missing`. After a failed write, report the bytes already
 passed to the sink. Changing the picture needs the caller's consent.
 
 ### 3. Keep the same inputs across hosts
 
 Use the same browser module for each comparison and measure loading it alone too.
-Check these input sizes and SHA-256 prefixes before a run. Save full hashes with the results.
+Check these [inputs](../../benchmark/isolates/inputs.mts) before a run. The sizes and SHA-256
+prefixes below matched on Node 26.15.1. Save full hashes with the results.
 
 | Job | Input | Bytes | SHA-256 prefix | Check on every call |
 | --- | --- | ---: | --- | --- |
@@ -109,12 +111,45 @@ host and guest samples separate. Their peaks can occur at different times.
 
 ## Starting measurements
 
+### A photo with a 1 MiB inspection limit
+
+With the installed 0.32.0 package, pass Old Faithful as bytes to `explainConvert` and `convert`.
+Use the recipe in decision 1 and collect the output. Repeat with
+`{ limits: { maxWorkingBytes: 1048576 } }` as the third argument.
+Both plans gave `decoderBytes: null`, `outputPixelBytes: 1279200` and `wholePicture: false`.
+Both conversions wrote the same 800 × 533 JPEG of 83,318 bytes (SHA-256 prefix `903e780b`).
+
+The [inspection limit](../../src/inspect/limits.ts) allows a decoder to stream rows even when
+the whole picture would exceed that limit. The [photo plan](../../src/convert/photo.ts) gives
+the size of the output pixels. That size says little about how many rows are live at once.
+The [JPEG planner](../../src/working-memory.ts) already counts bands, coefficients and collection.
+[Existing tests](../../tests/working-memory.test.ts) cover sinks and earlier variant outputs.
+The missing step is to check the same bound in a high-level conversion and its plan.
+
+### What we can reuse
+
+| Area | Existing check | Gap |
+| --- | --- | --- |
+| [Ordinary images](../../benchmark/ordinary/README.md) | `npm run bench:ordinary` checks uploads, attachments and every RGBA byte of a 3840 × 2880 screenshot. | The screenshot stays at the same size. Add a transparent downscale. |
+| [Agent tasks](../../benchmark/agent-tasks/README.md) | `node benchmark/agent-tasks/run.ts practice DIR` grades correct and wrong submissions for 20 tasks. | A file grade cannot explain why a caller retried or stopped. |
+| [Isolates](../../benchmark/isolates/README.md) | `node benchmark/isolates/run.mts cite` checks both designs in separate load, timing and memory passes. | Keep this comparison and add a short run across hosts. |
+| [Sandbox install](../../sandboxes/install.sh) | `--tarball` and `--integrity` install a local pack. [The offline check](../../sandboxes/check.sh) opens an image and a PDF. | The templates use the released pin. Test the candidate archive separately. |
+| [Lambda](../../benchmark/aws-lambda/handler.ts) | The handler records input, compute and validation times for JPEG and PNG inputs. | It imports sources and reads S3. A packed local test also needs JPEG to JPEG and a PDF page. |
+
+### Checks before the change
+
 On [f3673534d](https://github.com/PureJsImage/PureJsImage/commit/f3673534d4a73c35647d7a344f21ecbd68106f6d)
 with Node 26.15.1, the 17 steps before `npm test` in `npm run check` passed when split up.
 Build before typechecking. Several benchmark files import `dist`. The same project contract that
 CI runs in its clean checkout passed all 49 tests. Six focused suites passed 62 more tests,
 including the optional Chrome scoring check. This sample covers only part of the fast tier.
-The docs check warned about the 0.30.0 pin in the Deno example. The Dynamic Worker example pins 0.32.0.
+The docs check warned about the [0.30.0 Deno pin](../../examples/deno-supabase/deno.json).
+The [Dynamic Worker example](../../examples/cloudflare-dynamic-worker/package.json) pins 0.32.0.
+
+`npm run package:types` checked 4,074 packed files and ran 73 guide examples. `npm run size:check`
+matched the [recorded sizes](../../benchmark/generated/package-metrics.json). The core entry used
+71,153 of 72,000 minified bytes. The combined scientific readers used 2,371,869 of 2,372,000.
+Check shared imports first if either grows.
 
 ### What a small pull request runs
 
@@ -134,14 +169,17 @@ For PR 139 the seven jobs ran in parallel with CI and took 54 s elapsed and 226 
 With the [main check records](https://github.com/PureJsImage/PureJsImage/actions/runs/52234038272)
 for this commit, a change to `tests/working-memory.test.ts` selects one Node test job on each
 of 22, 24 and 26, four browser jobs and CodeQL in addition to the two regular jobs.
-A change to `src/errors.ts` selects 1,307 of 1,421 recorded tests and browser cases.
+A change to `src/errors.ts` selects 1,307 of 1,421 Node files and browser cases.
+It also selects all seven Imazen formats, all three WASM formats, JPEG XL smoke, integrations,
+benchmark types and the measurement demos. The selector still skips 114 cases.
 These are selections only. The change in elapsed time for this milestone is unknown.
 
 [Selection](../../scripts/ci-select.ts) runs all tests for changes to root `.nvmrc`, `.npmrc`,
 `tsconfig*.json`, `scripts/ci-*`, `.github/workflows/ci.yml`, dependencies or other root package
-settings. It ignores the package's own version. Only `build`, `measurement:build-id:check`,
-`test:all` and `browser:test` select all tests among npm scripts. A new benchmark command
-alone stays scoped. [CI](../ci.md) also selects everything without a usable record.
+settings such as exports. Local package version bumps alone stay scoped. The only npm scripts
+that force a full run are `build`, `measurement:build-id:check`, `test:all` and `browser:test`.
+A new benchmark command alone stays scoped. [CI](../ci.md) also selects everything without
+a usable record. CodeQL checks the PR diff independently.
 
 ## Progress
 
@@ -162,11 +200,12 @@ A reference to part of an item only covers that part. A reference to its number 
 - [ ] A03b (P0, needs A03a). Resolve imports from separate clean installs of both packs. Prove which code the
       Cloudflare example runs with its checkout option. Evidence pending.
 - [ ] A04 (P0, needs A01). Follow the roadmap link here. Check that every item has a priority, prerequisites, a
-      test for completion and room for evidence. Evidence pending.
+      test for completion and room for evidence. Evidence in the [roadmap](../../ROADMAP.md#current-plan)
+      and this checklist.
 - [ ] A05a (P0, needs A01). Trace planning, limits, variants, errors, sources, sinks and command options through
       the current API, tests and guides. Record gaps. Evidence pending.
 - [ ] A05b (P0, needs A01). List reusable benchmarks, examples, site tools and package checks. Record the commands
-      and failures on the unchanged tree. Evidence pending.
+      and failures on the unchanged tree. Evidence in [starting measurements](#starting-measurements).
 
 ### B. A limit for one conversion
 
@@ -428,7 +467,8 @@ A reference to part of an item only covers that part. A reference to its number 
 ### G. CI and installation
 
 - [ ] G01 (P0, needs A01). Record the jobs and durations for recent scoped changes. Replay small edits and
-      identify every full-run trigger without changing selection. Evidence pending.
+      identify every full-run trigger without changing selection.
+      Evidence in [the CI comparison](#what-a-small-pull-request-runs).
 - [ ] G02 (P0, needs A05b). Put small deterministic tests in the nearest suites. Cover exact limits, zero writes,
       missing APIs, alpha, abort and recovery. Reuse browser coverage and check duration. Evidence pending.
 - [ ] G03 (P0, needs G01, G02). Target less than 10 s added to a comparable small PR. Keep costly runs optional.
