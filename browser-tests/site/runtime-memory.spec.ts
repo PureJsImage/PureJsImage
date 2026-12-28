@@ -169,12 +169,17 @@ test('recognizes smoke runs and keeps the selected local trial available offline
   request,
 }) => {
   const { rows } = readResult(await (await request.get(`${path}results.json`)).json())
-  const sample = rows.find(
+  const source = rows.find(
     (row) =>
       row.job === 'thumbnail' && row.status === 'ok' && row.memory?.processPeakRssBytes != null,
   )
-  if (!sample?.settings) throw Error('Missing thumbnail')
-  await page.goto(`${path}#thumbnail`)
+  if (!source?.settings || !source.memory) throw Error('Missing thumbnail')
+  const sample = {
+    ...source,
+    memory: { ...source.memory, guestSampleBytes: null, hostSampleBytes: null },
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(path)
   const load = (records: unknown[]) =>
     page.locator('#local-run').setInputFiles({
       name: 'run.json',
@@ -185,8 +190,12 @@ test('recognizes smoke runs and keeps the selected local trial available offline
   await expect(page.locator('#import-status')).toContainText(
     'npm run bench:isolates -- --jobs thumbnail',
   )
+  await load([sample])
+  await expect(page.locator('#import-status')).toHaveText('Loaded 1 row.')
+  expect(new URL(page.url()).hash).toBe('#thumbnail')
   await load([
     { ...sample, job: 'cite' },
+    { ...sample, mode: 'node', timing: { loadMs: 1, firstMs: 2, warmMs: [3] } },
     { ...sample, mode: 'cgroup', settings: { ...sample.settings, limitMB: 128 } },
     {
       ...sample,
@@ -203,7 +212,20 @@ test('recognizes smoke runs and keeps the selected local trial available offline
   await expect(page.locator('#task')).toHaveValue('thumbnail')
   expect(new URL(page.url()).hash).toBe('#thumbnail')
   await page.route('**/results.json', (r) => r.fulfill({ status: 503, body: '' }))
-  await table.getByRole('button', { name: /Peak RSS [0-9]/ }).press('Enter')
+  await table.getByRole('button', { name: /node Warm/ }).focus()
+  await page.keyboard.press('Tab')
+  const peak = table.getByRole('button', { name: /cgroup Peak RSS [0-9]/ })
+  await expect(peak).toBeFocused()
+  await expect
+    .poll(() =>
+      peak.evaluate((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect()
+        return document.elementFromPoint(left + width / 2, top + height / 2) === button
+      }),
+    )
+    .toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#scope')).toContainText('shared pages')
   await expect(page.locator('#range')).toContainText('MiB')
   await expect(page.locator('#matched')).toContainText('Recorded comparison unavailable')
 })

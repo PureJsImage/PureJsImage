@@ -20,12 +20,12 @@ const designs = [
   [
     'agent',
     'Embedded',
-    'The host sends the PDF and the library to the guest. The guest reads the table, draws the crop and returns both results.',
+    'The host sends the PDF and library to the guest. The guest returns the value and crop.',
   ],
   [
     'binding',
     'Fixed binding',
-    'The host keeps the PDF and the library. The guest calls one function. The host finds the value and returns the answer and crop.',
+    'The host keeps the PDF and library. The guest calls a host function for the value and crop.',
   ],
 ] as const
 const { configuration: config } = run
@@ -110,7 +110,7 @@ const tables = tasks.map(([job, title, description]) => {
           <h2>Where does the code run?</h2>
           <p>At 5.8 GHz both designs found <strong>23.4 dBm</strong> on page 1.</p>
           <img loading="lazy" src={crop.src} width="279" height="45" alt="Crop of the report row showing 5.8 GHz and 23.4" />
-          <p>A separate <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/isolates/site.json">recorded run</a> in local workerd, 28 Dec 2026, revision <code>{recorded.label}</code>. The browser shows the saved crop.</p>
+          <p>Separate <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/isolates/site.json">recorded run</a> in local workerd, 28 Dec 2026, revision <code>{recorded.label}</code>. The crop is from that run.</p>
         </div>
         <div>
           <fieldset id="design" hidden><legend>Run the citation with</legend>
@@ -176,13 +176,14 @@ const tables = tasks.map(([job, title, description]) => {
   small { color: var(--text-soft); }
   caption { padding: .65rem; text-align: left; max-width: calc(100vw - 3rem); }
   table { width: 100%; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+  .matrix :global(.table-wrap-scroller) { scroll-padding-inline: 3rem; }
   .matrix :global(tbody th) { text-transform: none; letter-spacing: normal; font-size: .9rem; background: transparent; }
   .matrix :global(td), .matrix :global(th) { vertical-align: middle; padding: .55rem .65rem; }
   .matrix :global(td.sample) { background: var(--surface-soft); }
   .matrix :global(td button) { background: none; border: 0; font: inherit; color: var(--brand-strong); font-weight: 600; padding: .3rem 0; white-space: nowrap; }
   .matrix :global(td button.missing) { color: var(--text-soft); font-weight: 400; }
   .matrix :global(th:first-child), .matrix :global(td:nth-child(2)) { width: 10rem; min-width: 6rem; overflow-wrap: anywhere; }
-  .matrix :global(tbody th:first-child) { position: sticky; left: 0; background: var(--surface); }
+  @media (min-width: 721px) { .matrix :global(tbody th:first-child) { position: sticky; left: 0; background: var(--surface); } }
   .matrix :global(td button:disabled) { color: inherit; cursor: auto; }
   .matrix :global(td button:hover:enabled) { text-decoration: underline; }
   .citation { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding-block: 2rem; border-block: 1px solid var(--line); }
