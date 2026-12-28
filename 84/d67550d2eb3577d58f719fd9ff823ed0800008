@@ -1,0 +1,22 @@
+tests/changes.test.ts
+  s_52cd46ac031115::t_5225fc32f2f59b 166-183
+src/changes/folders.ts
+  s_52cd46ac031115::t_bd4b64b7502fee 60-65,128-133
+  s_52cd46ac031115::t_2e63f58557fc79 5,8,67,85-96,138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "84d67550d2eb3577d58f719fd9ff823ed0800008",
+  "prompts": {},
+  "sessions": {
+    "s_52cd46ac031115": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be07-dc82-7d32-8d73-f44efdab2d38",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
