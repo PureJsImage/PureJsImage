@@ -3,8 +3,9 @@ import { renameSync, writeFileSync } from 'node:fs'
 import { arch, cpus, platform, release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { invoke, modes, problem, workers } from './cell.mts'
-import { type Job, jobs } from './check.mts'
+import { hosts, invoke, modes, problem, workers } from './cell.mts'
+import { defaults, type Job, jobs } from './check.mts'
+import { extra, optional } from './extra.mts'
 import { description, prepare, type Target, target } from './prepare.mts'
 import { report } from './report.mts'
 import { type Pass, type Result, type Row, readResult, schema } from './result.ts'
@@ -64,10 +65,18 @@ async function main() {
   if (v.report) return report(v.report, v.csv, v.site)
   assert(!(v.package && v.checkout), 'Choose one package or checkout')
   assert([v.full, v.smoke, v.stress].filter(Boolean).length <= 1, 'Choose one preset')
-  if (v.stress) assert(!v.jobs && !v.modes && !v.calls, 'Stress uses a fixed Node JPEG series')
-  const selected = select(v.jobs ?? (v.full ? 'all' : v.smoke ? 'empty' : 'thumbnail'), jobs)
+  if (v.stress) assert(!v.jobs && !v.calls, 'Stress uses a fixed JPEG series')
+  const selected =
+    v.jobs === 'all' || (v.full && !v.jobs)
+      ? defaults
+      : select(v.jobs ?? (v.full ? 'all' : v.smoke ? 'empty' : 'thumbnail'), jobs)
   const runtimes = select(v.modes ?? (v.full ? 'all' : 'node'), modes)
-  const trials = Number(v.trials ?? 1),
+  if (v.stress)
+    assert(
+      runtimes.every((mode) => mode === 'node' || mode === 'agent'),
+      'Stress supports node and agent',
+    )
+  const trials = Number(v.trials ?? (v.baseline ? 7 : 1)),
     calls = v.stress ? 158 : Number(v.calls ?? (v.smoke ? 1 : 2))
   assert(
     Number.isSafeInteger(trials) &&
@@ -83,7 +92,7 @@ async function main() {
   if (v.baseline) targets.push(target(v.baseline))
   targets.push(target(v.package ?? v.checkout ?? '.'))
   const passes = (mode: string): Pass[] =>
-    workers.includes(mode) && !v['no-instrument'] ? ['time', 'memory'] : ['time']
+    !v.stress && workers.includes(mode) && !v['no-instrument'] ? ['time', 'memory'] : ['time']
   const plan = runtimes.flatMap((mode) => {
     const limits =
       mode === 'isolated-vm'
@@ -109,7 +118,7 @@ async function main() {
       trials,
       calls,
       planned,
-      instrument: !v['no-instrument'],
+      instrument: !v.stress && !v['no-instrument'],
       method:
         'Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage.',
     },
@@ -140,8 +149,8 @@ async function main() {
       reason: 'No result',
       expected: false,
       location: 'local',
-      api: api[job],
-      destination: 'collect',
+      api: optional(job) ? extra[job].api : api[job],
+      destination: job === 'thumbnail-sink' ? 'sink' : 'collect',
       input: description(job),
       timing: null,
       memory: null,
@@ -158,6 +167,10 @@ async function main() {
       },
     }
     try {
+      if (optional(job) && hosts.includes(mode))
+        return problem(base, 'skipped', 'This host adapter accepts only reference jobs')
+      if (job === 'scan-page' && !process.env.PJI_SCAN_PNG)
+        return problem(base, 'untested', 'Set PJI_SCAN_PNG to the Haeckel scan')
       const { assets, bundle } = await prepare(t, v.stress ? 'stress' : job, mode === 'node-public')
       base.bundle = bundle
       return invoke(base, job, assets)

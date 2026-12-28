@@ -25,6 +25,7 @@ npm run bench:isolates -- --jobs page --modes all --trials 3 --calls 3
 npm run bench:isolates -- --full --out "$TMPDIR/local.json"
 npm run bench:isolates -- --report "$TMPDIR/local.json" --csv "$TMPDIR/local.csv" --site "$TMPDIR/site.json"
 npm run bench:isolates -- --stress
+npm run bench:isolates -- --stress --modes agent
 ```
 
 The default is one Node thumbnail trial with two calls. Smoke runs a one-byte control once.
@@ -50,11 +51,66 @@ Deno restricts access to Linux process memory even with read permission. The run
 blank. Use `node` from the desired installation to run `benchmark/isolates/matrix.mts` directly
 for other Node versions.
 
+## Optional jobs
+
+Name these jobs explicitly. Both `--full` and `--jobs all` keep the five original jobs.
+The optional jobs run on Node, Deno, Bun and the three local workerd modes. The separate
+host adapters accept only the original jobs. Their other rows say skipped.
+
+```sh
+npm run bench:isolates -- --jobs progressive,exif-rotated,png-alpha,png-interlaced
+npm run bench:isolates -- --jobs thumbnail,thumbnail-sink,tiled-roi,high-depth
+node benchmark/isolates/references.mts
+```
+
+`measurements.readBytes` counts the bytes returned by source reads during the last call,
+including repeated reads. The fixture is already in memory. For the GIF, the animation
+API takes the whole file. The 4K pair has a four-byte length prefix outside the two readers.
+
+| Job | Input and check |
+| --- | --- |
+| inspect-large | Read the dimensions of the 6,000 by 4,000 geyser JPEG. Fail on a full read. |
+| progressive, exif-rotated | Sharp makes a 3,000 px progressive photo and a 1,800 px photo with orientation 6. Check the 512 px JPEGs against Sharp. |
+| png-alpha, png-interlaced | The same 3,072 by 2,048 pattern with four alpha levels. Check all pixels against ImageMagick with `-sample 384x256!`. |
+| thumbnail-sink | Count and checksum chunks as they arrive. The reference script checks the collected JPEG and the same checksum. |
+| scan-page | Render a PDF with a scan of a 1904 title page. Compare with Sharp at 637 by 978 pixels. |
+| report-rows | Read page 2 of the fans report once. Look up 18 values and both matches for 23.4 W. Check against `pdftotext -layout`. |
+| figure | Draw the box of Figure 1 on page 1. Check the pixels after comparing with `pdftoppm -r 72 -x 60 -y 264 -W 480 -H 162`. |
+| stack-plane | Sum red samples of the second plane in the reference stack. |
+| tiled-roi, high-depth | Read 64 or 512 px squares of a generated 4,096 px tiled Gray16 TIFF. Check count, sum and maximum from the sample formula. The small crop must read less than the file. |
+| webp, frame | Resize the portrait to a 256 px JPEG. Check the fifth frame of the box GIF against ImageMagick with `-coalesce`. |
+| compare-4k | Resize both settings screenshots to 3,840 by 2,160 and check the edited verdict. |
+| model-prep | Prepare a 768 by 512 JPEG under 100,000 bytes. |
+
+The JPEG reference script checks dimensions and a normalized RMS error under 0.03.
+The runner checks pinned bytes on every call. See [the original input credits](../agent-tasks/README.md)
+for the geyser, portrait and GIF. The report and screenshots come from the website demos.
+[The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
+check these versions and the picture before changing the pin.
+
+### Use the optional scan
+
+The scan is page 0007 of Ernst Haeckel's [Kunstformen der Natur](https://archive.org/details/kunstformenderna00haec)
+(1904, University of Illinois and Biodiversity Heritage Library). The public
+[corpus manifest](https://codec-corpus.r2.imazen.org/imazen-26-unprocessed/6800-ia-scans-manuscript-text/MANIFEST.tsv)
+lists it as public domain. Use the 2,223,566 byte PNG from that manifest. An earlier copy
+with the same name has a different hash. The runner checks the SHA-256 digest and adds
+three white rows before wrapping the JPEG in a one-page PDF. The reference script resizes
+the padded PNG directly. Without `PJI_SCAN_PNG`, the runner marks the job untested.
+
+```sh
+export PJI_SCAN_PNG="$TMPDIR/haeckel.png"
+curl -fsS https://codec-corpus.r2.imazen.org/imazen-26-unprocessed/6800-ia-scans-manuscript-text/6800_scans-text_haeckel-de-title_p0007_2548x3909.png -o "$PJI_SCAN_PNG"
+npm run bench:isolates -- --jobs scan-page
+node benchmark/isolates/references.mts
+```
+
 ## Compare builds
 
 ```sh
 npm run bench:isolates -- --package "$TMPDIR/release.tgz" --label release --modes node,node-public
-npm run bench:isolates -- --baseline "$TMPDIR/release.tgz" --checkout . --label candidate --jobs cite --modes agent,binding --trials 7
+npm run bench:isolates -- --baseline "$TMPDIR/purejsimage-0.32.0.tgz" --checkout . \
+  --jobs thumbnail,thumbnail-sink,cite --modes node --trials 7 --calls 3 --out "$TMPDIR/paired.json"
 ```
 
 Use trusted local packages and checkouts. The controller extracts a tarball with tar and never
@@ -63,7 +119,16 @@ modules. It rejects sources newer than the build. The cache key includes the bui
 source, bundler version and preparation code. Each cell verifies the fixture and bundle hashes.
 Browser jobs must resolve inside the chosen dist directory and have no external imports.
 For node-public the bundle size covers only the job script. The package loads separately.
-The order of modes and of the two builds reverses on even trials.
+Run on an idle machine. With `--baseline` the default is seven trials. The order of modes and
+of the two builds reverses on even trials.
+
+The second table compares the baseline (before) and candidate (after). Each line shows a
+median and the minimum and maximum. Only successful pairs with the same input, runtime,
+operation, call count, limits and check contribute. See the first table for failures.
+The warm value for each trial is the median after the first call. The delta is calculated
+within each pair before taking the median. A `~` marks a difference within the observed
+noise when the range of paired differences includes zero. This rule does not test statistical
+significance. A `<5` means fewer than five pairs supplied that metric.
 
 ## Read a result
 
@@ -111,10 +176,20 @@ unavailable. Inspect each row for the reason. Bytes are integers. One MiB is 1,0
   encoders can write different compressed bytes. Picture sizes refer to the last checked call.
 - Stress uses one Node process and one JPEG library. After the first resize it runs 50 warm
   resizes with a large photo among small ones. It also checks a truncated input and cancellation
-  during a read, then recovery. It runs 100 sequential pictures and groups of 1, 2 and 4 with
+  during a read. A second read overlaps the cancelled call and must still succeed. After
+  recovery it runs 100 sequential pictures and groups of 1, 2 and 4 with
   independent inputs, signals and outputs. It counts simultaneous pending reads. Synchronous
   computation still shares one thread. Memory and active resource counts follow a turn of
   the event loop and an explicit GC request. These readings cannot prove absence of leaks.
+- Agent stress runs the same series through the example's private stress session. Each isolate
+  makes a UUID at first use. The runner checks the host and agent IDs, each request number
+  and each output. Each call has its own abort controller. The agent holds the first read until
+  the group has entered. Four reads stay open for another 100 ms so the client can check that
+  a fifth upload gets HTTP 429. This wait counts in the stress times. The requests overlap
+  while waiting. JPEG computation runs serially on one thread in the agent.
+  The four-request limit applies to that host isolate. A slot covers upload and response
+  collection. The client checks for zero active requests between stages and samples workerd
+  RSS without forcing collection.
 
 ## Run the seven-round Dynamic Worker benchmark
 
