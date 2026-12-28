@@ -24,6 +24,7 @@ import { checkRecipe } from '../src/convert/recipe.ts'
 import { ImageError } from '../src/errors.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { discover } from '../src/inspect/discover.ts'
+import { inspect } from '../src/inspect/index.ts'
 import { type Session, withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import type { ImageSink } from '../src/sink.ts'
@@ -832,6 +833,13 @@ describe('convert choices', () => {
       convert(Buffer.concat([heic, Buffer.alloc(64)]), { format: 'png' }),
     ).rejects.toThrow('purejsimage/codecs/experimental/heic')
   })
+})
+
+it('checks a forced ENVI reader against the file signature before advising a companion', async () => {
+  const options = { name: 'photo.jpg', reader: 'envi' }
+  const message = (await inspect(files.jpeg, options)).message
+  expect(message).toContain('inspect without "reader"')
+  await expect(convert(files.jpeg, { format: 'png' }, options)).rejects.toThrow(message)
 })
 
 describe('convert command', () => {

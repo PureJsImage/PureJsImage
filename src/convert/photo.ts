@@ -566,7 +566,18 @@ async function writeManagedJpeg(
         }
       : {}),
   }
-  const bytes = await encodeWithBudget(jpeg, options)
+  const bytes = await encodeWithBudget(jpeg, options).catch((error: unknown) => {
+    // A progressive scan can reveal a profile that the headers did not include.
+    if (
+      !length &&
+      !seen &&
+      job.budget &&
+      error instanceof ImageError &&
+      error.code === 'UNSUPPORTED_OPERATION'
+    )
+      refuse(unknownMemory(job.budget, error.message))
+    throw error
+  })
   if (seen) seen.damage = jpeg.damage?.message
   return {
     encoding: encodingFor('jpeg', plan.recipe),
