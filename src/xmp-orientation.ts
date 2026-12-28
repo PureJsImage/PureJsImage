@@ -1,4 +1,3 @@
-import { throwMissing } from './host-globals.ts'
 import { type BoundedXmlElement, parseBoundedXml } from './xmp-xml.ts'
 
 export const maxOrientationPacketBytes = 65536
@@ -25,9 +24,7 @@ export function xmpOrientation(packet: Uint8Array): number | undefined {
   try {
     if (packet.byteLength > maxOrientationPacketBytes || !mayHaveOrientation(packet)) return
     root = parseBoundedXml(packet, { maxBytes: maxOrientationPacketBytes, maxElements: 2048 })
-  } catch (error) {
-    // Without the class the picture could come out turned.
-    throwMissing(error)
+  } catch {
     // Optional metadata must not make an otherwise readable image fail.
     return
   }

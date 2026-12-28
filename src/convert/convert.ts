@@ -341,6 +341,7 @@ export function createSingleConvert<Source>(
     file: unknown,
     progress?: Progress,
   ) => ReturnType<typeof photoMemory> = toolsBudget,
+  newProgress?: () => Progress,
 ) {
   /** Open the input once, decide its route and close it again after `use`. */
   const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
@@ -521,7 +522,7 @@ export function createSingleConvert<Source>(
       options: ConvertOptions & Partial<SinkOptions> = {},
     ): Promise<Output> {
       const progress =
-        options.sink && options.maxManagedBytes !== undefined ? new Progress() : undefined
+        options.sink && options.maxManagedBytes !== undefined ? newProgress?.() : undefined
       // Cancellation during cleanup must not replace the failure that started it.
       let first: { reason: unknown } | undefined
       const sink =
@@ -639,8 +640,12 @@ function photoMemory(budget?: Budget, file?: unknown, progress?: Progress) {
 
 export function createConvert<Source>(host: ConvertHost<Source>) {
   const explainOptions = [...optionNames, 'destination', 'maxManagedBytes']
-  // Keep the pass planner and variants out of the smaller tools entry.
-  const { convert, start, open, dataRequest, chainRequest } = createSingleConvert(host, photoMemory)
+  // Keep the byte count, the pass planner and variants out of the smaller tools entry.
+  const { convert, start, open, dataRequest, chainRequest } = createSingleConvert(
+    host,
+    photoMemory,
+    () => new Progress(),
+  )
   return {
     convert,
     async convertMany<K extends string>(
