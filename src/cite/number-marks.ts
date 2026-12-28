@@ -2,7 +2,7 @@ import type { Area } from '../engine/types.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
-import { emptyColumn, type Match, signApart } from './match.ts'
+import { emptyColumn, type Match, ruledMinus, signApart, signBefore } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
@@ -10,7 +10,8 @@ import type { Look } from './table.ts'
 import { type Turn, upright, uprightSize } from './turn.ts'
 
 export const separateSign = 'has a separate sign beside it'
-export const possibleMinus = 'has a stroke before it that can be a minus sign'
+export const possibleMinus = 'has a stroke beside it that can be a minus sign'
+export const possiblePlus = 'has a stroke beside it that can be a plus sign'
 
 /** Check a short number on the drawing already used for table lines. */
 function markOn(
@@ -60,7 +61,7 @@ function markOn(
   // The color that most samples have is the background. A cell can be dark, and a number red.
   const bin = (at: number) =>
     ((data[at] ?? 0) >> 4) | (((data[at + 1] ?? 0) >> 4) << 4) | (((data[at + 2] ?? 0) >> 4) << 8)
-  const counts = new Uint32Array(4096)
+  const counts = new Uint32Array(stride === 1 ? 16 : 4096)
   let ground = 0
   for (let j = 0; j < h; j++) {
     let at = start + j * down
@@ -71,14 +72,17 @@ function markOn(
       if (count > (counts[ground] ?? 0)) ground = color
     }
   }
+  const red = (ground & 15) * 17
+  const green = ((ground >> 4) & 15) * 17
+  const blue = (ground >> 8) * 17
   const contrast = (at: number) => {
-    let most = 0
-    for (let c = 0; c < stride; c++)
-      most = Math.max(most, Math.abs((data[at + c] ?? 0) - ((ground >> (4 * c)) & 15) * 17))
-    return most
+    const first = Math.abs((data[at] ?? 0) - red)
+    return stride === 1
+      ? first
+      : Math.max(first, Math.abs((data[at + 1] ?? 0) - green), Math.abs((data[at + 2] ?? 0) - blue))
   }
   let strongest = 0
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h && strongest < 255; j++)
     for (let i = 0; i < w; i++)
       strongest = Math.max(strongest, contrast(start + j * down + i * right))
   // Type without contrast is for the check of hidden words.
@@ -125,43 +129,64 @@ function markOn(
   // Stop at the first ink. A line through a cell, a border and a row of
   // leaders all continue beyond the short stroke of a minus.
   if (!/^[$€£¥]?[.,]?\d/u.test(text)) return
-  for (let j = 0; j < h; j++) {
-    let i = -1
-    while (i >= -2 * h && !ink(i, j)) i--
-    if (i < -2 * h) continue
-    const end = i
-    while (i >= end - 1.2 * h && ink(i, j)) i--
-    const length = end - i
-    if (length < h * 0.2 || length > h * 1.2) continue
-    const mid = (end + i) >> 1
-    // Include the opposite edge of a hollow bullet when measuring its height.
-    let top = 0,
-      bottom = h - 1
-    while (top < j && !ink(mid, top)) top++
-    while (bottom > j && !ink(mid, bottom)) bottom--
-    if (length < 2 * (bottom - top + 1)) continue
-    let continues = false
-    for (let k = i; k >= i - length; k--) {
-      if (ink(k, j)) {
-        continues = true
-        break
+  for (const step of [-1, 1]) {
+    const edge = step < 0 ? 0 : w - 1
+    const reach = Math.min(2 * h, step < 0 ? x : size.width - x - w)
+    const threshold = 0.37 * strongest
+    for (let j = 0; j < h; j++) {
+      // Most of the gap is blank. Check the image bounds once for the row.
+      let at = start + (edge + step) * right + j * down
+      let gap = 1
+      while (gap <= reach && contrast(at) <= threshold) {
+        gap++
+        at += step * right
       }
-    }
-    if (continues) continue
-    const left = (x + i + 1) / scale
-    if (
-      words.some(
-        (other) =>
-          other !== word &&
-          other.x < word.x &&
-          other.x + other.width > left &&
-          other.y < word.y + word.height &&
-          other.y + other.height > word.y,
+      if (gap > reach) continue
+      let i = edge + step * gap
+      if (i === edge + step && ink(edge, j)) continue
+      const near = i
+      while (Math.abs(i - near) <= 1.2 * h && ink(i, j)) i += step
+      const length = Math.abs(i - near)
+      if (length < h * 0.2 || length > h * 1.2) continue
+      const left = Math.min(near, i - step)
+      const mid = left + (length >> 1)
+      // Include the opposite edge of a hollow bullet when measuring its height.
+      let top = 0,
+        bottom = h - 1
+      while (top < j && !ink(mid, top)) top++
+      while (bottom > j && !ink(mid, bottom)) bottom--
+      const high = bottom - top + 1
+      const plus = length < 2 * high
+      if (plus) {
+        if (high > 1.3 * length || j - top < length / 4 || bottom - j < length / 4) continue
+        const arm = Math.round(length / 4)
+        if (ink(mid - arm, top + arm) || ink(mid + arm, bottom - arm)) continue
+        let k = top
+        while (k <= bottom && ink(mid, k)) k++
+        if (k <= bottom) continue
+      }
+      let k = 0
+      while (k <= length && !ink(i + step * k, j)) k++
+      // Another dash continues a leader. A vertical border ends the cell.
+      if (k <= length && !(ink(i + step * k, 0) && ink(i + step * k, h - 1))) continue
+      const x0 = (x + left) / scale
+      const x1 = x0 + length / scale
+      const level = (y + j + 0.5) / scale
+      if (
+        words.some(
+          (other) =>
+            other !== word &&
+            other.x < (step < 0 ? word.x : x1) &&
+            other.x + other.width > (step < 0 ? x0 : word.x + word.width) &&
+            other.y < level &&
+            other.y + other.height > level,
+        )
       )
-    )
-      continue
-    if (!emptyColumn(words, { ...word, x: left, width: length / scale, text: '-' }, word))
-      return possibleMinus
+        continue
+      if (plus) return possiblePlus
+      if (!emptyColumn(words, { ...word, x: x0, width: length / scale, text: '-' }, word))
+        return possibleMinus
+    }
   }
 }
 
@@ -339,7 +364,18 @@ export function cellNumber(
       if (unit >= 0) indexes.push(unit)
     }
   }
-  const mark = first.turn ? markOn(look.plane, first, scale, words) : undefined
+  // A ruled cell ends at the first vertical line, even if nearby rows align differently.
+  if (edge < Infinity && /^[$€£¥]?[.,]?\d/u.test(first.text)) {
+    const end = indexes.at(-1)
+    const trailing = end === undefined ? undefined : ruledMinus(words, end, edge / scale)
+    if (trailing !== undefined) {
+      // A dash across the rule can hide an earlier warning. Check the left side independently.
+      const before = !trailing && signBefore(words, indexes[0] ?? -1, true)
+      match = { ...match, trailing, ...(before ? { apart: before } : {}) }
+    }
+  }
+  const mark =
+    first.turn || match.trailing === false ? markOn(look.plane, first, scale, words) : undefined
   if (!mark && indexes.length === match.words.length) return match
   const text = indexes.map((i) => words[i]?.text).join(' ')
   return { ...match, text, words: indexes, ...(mark ? { mark } : {}) }

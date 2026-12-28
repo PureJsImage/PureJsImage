@@ -252,6 +252,7 @@ export class CellReader {
             text.words,
             /\d/u.test(match.text) ? numberContext(look, cell, table, title) : undefined,
             mark,
+            true,
           )
         : undefined
     const all = match?.text ?? cell.text

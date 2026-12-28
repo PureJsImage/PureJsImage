@@ -43,6 +43,8 @@ All notable changes to PureJsImage are documented in this file.
 - PDF text and `cite` read UTF-16 text on hosts without `TextDecoder`.
 - `inspect`, `convert` and the scientific readers name a missing host API in `error.details.missing`. Some reported a damaged file before.
 - `openImage`, `findChanges`, `findCopies` and `openInspection` take bytes on hosts without `File`, `Blob` or `URL`.
+- PDF tables warn about a separate sign inside a ruled cell and about a drawn sign on either side of an amount.
+- Repeated answers have their own picture coordinates and file details. Changing one answer leaves the others as they are.
 - PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
 - Readers that need a missing API now name it in `details.missing` so the host can supply it.
 - Closing a PDF document or image view releases its input buffers.

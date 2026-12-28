@@ -397,18 +397,30 @@ it('keeps each Node picture and repeated row citation independent', async () => 
   const result = await collectNode([{ name: 'pumps.pdf', input: file(first) }], { values }).next()
   if (result.done) throw new Error('Missing report')
   const line = (name: string) => result.value.lines.find((one) => one.name === name)
+  const original = line('rows')?.citations[0]
+  const repeat = line('repeat')?.citations[0]
+  expect(repeat).toEqual(original)
+  expect(repeat?.file).not.toBe(original?.file)
+  expect(repeat).not.toBe(original)
+  expect(repeat?.regions[0]).not.toBe(original?.regions[0])
   for (const [name, others] of [
     ['a', ['again', 'back']],
     ['rows', ['repeat', 'watts']],
   ] as const) {
-    const bytes = line(name)?.picture?.bytes
-    if (!bytes) throw new Error('Missing picture')
-    bytes[0] = 0
-    for (const other of others) expect(line(other)?.picture?.bytes[0]).toBe(137)
+    const picture = line(name)?.picture
+    const citation = line(name)?.citations[0]
+    if (!picture?.position[0] || !citation) throw new Error('Missing picture or citation')
+    picture.bytes[0] = 0
+    Reflect.set(picture.place, 'x', -1)
+    Reflect.set(picture.position[0], 'x', 'edited')
+    const nameBefore = citation.file.name
+    Reflect.set(citation.file, 'name', 'edited.pdf')
+    for (const other of others) {
+      const answer = line(other)
+      expect(answer?.picture?.bytes[0]).toBe(137)
+      expect(answer?.picture?.place.x).not.toBe(-1)
+      expect(answer?.picture?.position[0]?.x).not.toBe('edited')
+      expect(answer?.citations[0]?.file.name).toBe(nameBefore)
+    }
   }
-  const original = line('rows')?.citations[0]
-  const repeat = line('repeat')?.citations[0]
-  expect(repeat).toEqual(original)
-  expect(repeat).not.toBe(original)
-  expect(repeat?.regions[0]).not.toBe(original?.regions[0])
 })

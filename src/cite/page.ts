@@ -121,7 +121,7 @@ export async function citePage(
   })
   return {
     citation: 1,
-    file,
+    file: { ...file },
     picture: { page },
     size: { width: size.width, height: size.height },
     regions,

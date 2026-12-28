@@ -146,7 +146,7 @@ export async function doubtsOf(
     words.length <= 3000 && words.some((word) => /^[-\u00ad\u2010−–—+<>≤≥~≈±∓()]$/u.test(word.text))
   const upright =
     separate || strokes.size ? (await import('../cite/direction.ts')).placed(words, result) : []
-  const { numberMark, possibleMinus, separateSign } = upright.length
+  const { numberMark, possibleMinus, possiblePlus, separateSign } = upright.length
     ? await import('../cite/number-marks.ts')
     : {}
   let unchecked = false
@@ -193,7 +193,7 @@ export async function doubtsOf(
       const own = upright[at - 1]
       if (own && one && doubts.length === count) {
         const mark = numberMark?.(upright, at - 1, own.turn, strokes.has(one) ? colors : undefined)
-        if (mark && (mark === possibleMinus || mark === separateSign))
+        if (mark && (mark === possibleMinus || mark === possiblePlus || mark === separateSign))
           doubts.push({
             line,
             word,
