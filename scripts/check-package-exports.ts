@@ -20,6 +20,7 @@ const specifiers = [
   './collect',
   './convert',
   './changes',
+  './pdf-pages',
 ].map((path) => `purejsimage${path.slice(1)}`)
 const privatePaths = [
   ...Object.keys(exports).filter((path) => exports[path] === null && !path.includes('*')),
@@ -70,7 +71,13 @@ export async function checkPackageExports(consumerDirectory: string) {
   }
   compare('Node.js', byNode, ['node', 'import'])
 
-  for (const platform of ['browser', 'node'] as const) {
+  for (const [platform, ...extra] of [
+    ['browser'],
+    ['neutral'],
+    ['node'],
+    ['node', 'browser'],
+  ] as const) {
+    const options = { platform, ...(extra.length && { conditions: extra }) }
     const found = new Map<string, string | undefined>()
     const result = await build({
       absWorkingDir: directory,
@@ -80,7 +87,7 @@ export async function checkPackageExports(consumerDirectory: string) {
       },
       bundle: true,
       format: 'esm',
-      platform,
+      ...options,
       metafile: true,
       write: false,
       logLevel: 'silent',
@@ -97,14 +104,15 @@ export async function checkPackageExports(consumerDirectory: string) {
           absWorkingDir: directory,
           stdin: { resolveDir: directory, contents: `import ${JSON.stringify(path)}` },
           bundle: true,
-          platform,
+          ...options,
           write: false,
           logLevel: 'silent',
         }),
         /Could not resolve/u,
       )
     }
-    compare(`esbuild for ${platform}`, found, ['import', platform])
+    const conditions = [platform, ...extra]
+    compare(`esbuild for ${conditions.join('+')}`, found, ['import', ...conditions])
   }
 
   const server = await createServer({
@@ -141,6 +149,7 @@ export async function checkPackageExports(consumerDirectory: string) {
   )
   for (const [module, moduleResolution, conditions] of [
     ['NodeNext', 'NodeNext', ['types', 'import', 'node']],
+    ['NodeNext', 'NodeNext', ['types', 'import', 'node', 'browser']],
     ['Node16', 'Node16', ['types', 'import', 'node']],
     ['ESNext', 'Bundler', ['types', 'import', 'browser']],
     ['ESNext', 'Bundler', ['types', 'import']],
@@ -277,8 +286,15 @@ const { reader } = await inspect(process.argv[2])
 const { width } = await (await openImage(process.argv[2])).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
 console.log(JSON.stringify({ reader: reader?.id, width }))`,
   )
-  for (const file of ['one-import-run.mjs', 'one-import-bundle.mjs']) {
-    const run = spawnSync(process.execPath, [file, imagePath], { cwd: directory, encoding: 'utf8' })
+  for (const args of [
+    ['one-import-run.mjs'],
+    ['--conditions=browser', 'one-import-run.mjs'],
+    ['one-import-bundle.mjs'],
+  ]) {
+    const run = spawnSync(process.execPath, [...args, imagePath], {
+      cwd: directory,
+      encoding: 'utf8',
+    })
     assert.equal(run.status, 0, run.stderr)
     const facts: unknown = JSON.parse(run.stdout)
     assert.deepEqual(facts, { reader: 'purejsimage/png', width: 2 })
@@ -306,7 +322,11 @@ export async function checkWebpackExports(consumerDirectory: string) {
   const root = join(directory, 'node_modules/purejsimage')
   const webpack: unknown = createRequire(import.meta.url)('webpack')
   assert(isWebpack(webpack))
-  for (const target of ['web', 'node'] as const) {
+  for (const [target, conditions] of [
+    ['web', ['browser']],
+    ['node', ['node']],
+    ['electron-renderer', ['node', 'browser']],
+  ] as const) {
     const resolver = webpack({
       context: directory,
       mode: 'production',
@@ -320,10 +340,6 @@ export async function checkWebpackExports(consumerDirectory: string) {
       })
       found.set(path, file && relative(root, file).replaceAll('\\', '/'))
     }
-    compare(`webpack for ${target}`, found, [
-      'import',
-      'module',
-      target === 'web' ? 'browser' : 'node',
-    ])
+    compare(`webpack for ${target}`, found, ['import', 'module', ...conditions])
   }
 }

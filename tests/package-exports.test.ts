@@ -59,9 +59,13 @@ describe('package exports', () => {
 
   it('opens file paths from the same import in Node.js', () => {
     for (const path of oneImport) {
-      expect(resolveExport(exports, path, ['node', 'import'])).toBe(
-        `./dist${path.slice(1)}/node.js`,
-      )
+      for (const set of everySet.filter((set) => set.includes('node'))) {
+        const file = `./dist${path.slice(1)}/node.js`
+        expect(
+          typed(resolveExport(exports, path, set), set),
+          `${path} with ${set.join(', ')}`,
+        ).toBe(typed(file, set))
+      }
       expect(resolveExport(exports, path, ['browser', 'import'])).toBe(
         `./dist${path.slice(1)}/index.js`,
       )

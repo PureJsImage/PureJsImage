@@ -1473,6 +1473,8 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     join(consumerDirectory, 'browser-citations.ts'),
     `import { findTableNames } from 'purejsimage/cite'
 import { findTableNames as pdfNames } from 'purejsimage/cite/pdf'
+import { convert } from 'purejsimage/convert'
+const acceptsPath: string extends Parameters<typeof convert>[0] ? true : false = false
 declare const files: FileList
 await findTableNames(files)
 await pdfNames(files)
