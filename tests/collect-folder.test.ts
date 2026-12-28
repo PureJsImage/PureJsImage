@@ -103,6 +103,37 @@ describe('a folder of files', () => {
     expect(await all(out('second'))).toEqual(await all(out('first')))
   })
 
+  it('checks only the named files of a folder with too many others', async () => {
+    const project = out('project')
+    const pdf = await readFile(join(input, 'one.pdf'))
+    for (const name of ['modules', 'a', 'b']) await mkdir(join(project, name), { recursive: true })
+    const names = ['.report.pdf', 'one.pdf', 'a/two.pdf', 'b/three.pdf']
+    for (const name of names) await writeFile(join(project, name), pdf)
+    await symlink('two.pdf', join(project, 'a', 'link.pdf'))
+    for (let i = 0; i <= 8192; i += 512)
+      await Promise.all(
+        Array.from({ length: 512 }, (_, j) => writeFile(join(project, 'modules', `${i + j}`), '')),
+      )
+    const inputs = ['.report.pdf', 'one.pdf', 'a', 'b'].map((name) => join(project, name))
+    await collectFolder(inputs, out('named'), job)
+    const right = { open: [], gone: [], changed: [], added: [], table: true }
+    expect(await checkFolder(out('named'))).toEqual({
+      ...right,
+      same: { yes: 12, unclear: 0, no: 0 },
+    })
+
+    await rm(join(project, '.report.pdf'))
+    await writeFile(join(project, 'one.pdf'), page('40.0', 'other'))
+    await rm(join(project, 'a', 'link.pdf'))
+    await writeFile(join(project, 'a', 'link.pdf'), pdf)
+    expect(await checkFolder(out('named'))).toMatchObject({
+      gone: ['.report.pdf'],
+      changed: ['a/link.pdf', 'one.pdf'],
+      added: [],
+    })
+    await rm(project, { recursive: true })
+  })
+
   it('reads again what changed, and drops what is gone', async () => {
     const folder = out('third')
     await collectFolder(input, folder, job)

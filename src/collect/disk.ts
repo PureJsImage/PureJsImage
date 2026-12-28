@@ -113,6 +113,25 @@ export interface Done {
   readonly skipped?: SkippedInput['reason']
   readonly lines: readonly SavedLine[]
 }
+/**
+ * Where a file of a result is now, or why it was not read. This looks at nothing else in its folder,
+ * which can have too many files.
+ */
+export async function placeOf(
+  base: string,
+  { file, skipped }: Done,
+): Promise<{ readonly path?: string; readonly reason?: SkippedInput['reason'] }> {
+  // The result has another text in the place of such a name.
+  if (skipped === 'invalid-name') return { reason: skipped }
+  const path = join(base, ...relativeName(file).split('/'))
+  const info = await fileInfo(path).catch(() => undefined)
+  if (!info) return {}
+  if (skipped === 'hidden' || skipped === 'depth') return { reason: skipped }
+  if (info.isSymbolicLink()) return { reason: 'symlink' }
+  if (!info.isFile()) return { reason: skipped ?? 'special' }
+  const isClosed = skipped === 'unreadable' && !(await FileSource.open(path).catch(() => undefined))
+  return isClosed ? { reason: skipped } : { path }
+}
 /** `job.json` of a result. */
 export interface Head {
   readonly collected: 2

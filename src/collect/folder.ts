@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, open } from 'node:fs/promises'
+import { mkdir, open, stat } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { checkCitation } from '../cite/check.ts'
@@ -13,10 +13,10 @@ import type { ReopenedCitation } from '../cite/types.ts'
 import { lock } from '../copies/lock.ts'
 import { invalidInput } from '../errors.ts'
 import { compareNames, type SkippedInput } from '../inspect/collection.ts'
-import { pathResolver } from '../inspect/node-input.ts'
+import { namedPath, pathResolver } from '../inspect/node-input.ts'
 import { FileSource } from '../node-source.ts'
 import { nodeInput } from '../view/node.ts'
-import { type Done, Folder, hashOf, keyOf, type SavedLine, sourcesOf } from './disk.ts'
+import { type Done, Folder, hashOf, keyOf, placeOf, type SavedLine, sourcesOf } from './disk.ts'
 import { answersOf, reasonOf } from './file.ts'
 import type { CheckedJob } from './job.ts'
 import {
@@ -469,8 +469,13 @@ export async function checkFolder(
   const at = input ?? (head.files === undefined ? undefined : folder.at(head.files))
   if (at === undefined)
     throw invalidInput('This result does not say where its files are. Name their folder too.')
-  const { files, skipped } = await sourcesOf([at], output, signal ? { signal } : {})
-  const missing = new Map(skipped.map((one) => [one.path, one.reason]))
+  // A result about single files needs only these. Its folder can be a whole project.
+  const base = await namedPath(at)
+  const isNamed = !head.whole && (await stat(base)).isDirectory()
+  const { files, skipped } = isNamed
+    ? { files: [], skipped: [] }
+    : await sourcesOf([base], output, signal ? { signal } : {})
+  const reasons = new Map(skipped.map((one) => [one.path, one.reason]))
   const paths = new Map(files.map(({ name, path }) => [name, path]))
   const same = { yes: 0, unclear: 0, no: 0 }
   const open: Checked['open'][number][] = []
@@ -485,7 +490,9 @@ export async function checkFolder(
     if (!done) continue
     known.add(name)
     table.update(tableLines(done.lines, done.sha256))
-    const path = paths.get(name)
+    const { path, reason } = isNamed
+      ? await placeOf(base, done)
+      : { path: paths.get(name), reason: reasons.get(name) }
     const matches =
       path !== undefined &&
       done.job === job &&
@@ -495,8 +502,8 @@ export async function checkFolder(
       plan.notes.add('Restore missing or changed files before checking their pictures.')
     }
     if (path === undefined) {
-      if (!missing.has(name)) gone.push(name)
-      else if (done.skipped !== missing.get(name) || done.job !== job) changed.push(name)
+      if (!reason) gone.push(name)
+      else if (done.skipped !== reason || done.job !== job) changed.push(name)
       continue
     }
     if (!matches) changed.push(name)
