@@ -3,26 +3,36 @@ import { build } from 'esbuild'
 import { PNG } from 'pngjs'
 import { report } from '../examples/cloudflare-dynamic-worker/sample.ts'
 
+test.describe.configure({ mode: 'default' })
+
+async function hostBundle() {
+  const { outputFiles, metafile } = await build({
+    entryPoints: ['browser-tests/host-job.ts'],
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    platform: 'browser',
+    write: false,
+    tsconfigRaw: {},
+    metafile: true,
+  })
+  const code = outputFiles[0]?.text
+  if (
+    !code ||
+    !Object.keys(metafile.inputs).some((path) => path.startsWith('dist/')) ||
+    Object.keys(metafile.inputs).some((path) => path.includes('node_modules'))
+  )
+    throw Error('Missing host test bundle')
+  return code
+}
+
+let bundle: Promise<string> | undefined
 for (const host of ['page', 'worker']) {
   test(`${host} transfers both buffers and draws again after cancellation and refusal`, async ({
     page,
   }) => {
-    const { outputFiles, metafile } = await build({
-      entryPoints: ['browser-tests/host-job.ts'],
-      bundle: true,
-      format: 'esm',
-      platform: 'browser',
-      write: false,
-      tsconfigRaw: {},
-      metafile: true,
-    })
-    const code = outputFiles[0]?.text
-    if (
-      !code ||
-      !Object.keys(metafile.inputs).some((path) => path.startsWith('dist/')) ||
-      Object.keys(metafile.inputs).some((path) => path.includes('node_modules'))
-    )
-      throw Error('Missing host test bundle')
+    bundle ??= hostBundle()
+    const code = await bundle
     await page.route('/host.html', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
     )
@@ -79,6 +89,7 @@ test('decodes a PNG and writes it again without compression streams', async ({ p
     platform: 'browser',
     format: 'iife',
     globalName: 'portable',
+    minify: true,
     write: false,
   })
   const content = outputFiles[0]?.text

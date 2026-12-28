@@ -6,6 +6,7 @@ import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { drawn, sheet } from './helpers/cite.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
+import { readerOf, scanOf } from './helpers/scan.ts'
 
 const table = drawn([42, 180, 280, 380], 700, [
   ['Test', 'Power', 'Limit'],
@@ -55,6 +56,38 @@ const figure = pageFile('100 0 0 100 0 0 cm /X Do', '/XObject<</X 5 0 R>>', [
     'abcd'.repeat(4),
   ),
 ])
+
+it('checks the covered digit again even when the saved warning was removed', async () => {
+  const file = sheet([], 'BT /F 10 Tf 80 50 Td (45) Tj ET 1 g 79 48 6 12 re f', '', '800 100')
+  for (const entry of [general, pdf]) {
+    const answer = await entry.cite(file, { find: '45', maxEdge: 128 })
+    const [saved] = answer.citations
+    if (!saved) throw Error('Missing citation')
+    const opened = await entry.openCitation({ ...saved, notes: [] }, { file, maxEdge: 128 })
+    expect(answer.found).toBe('unclear')
+    expect(opened.notes.join()).toContain('covered')
+  }
+})
+
+it('reports a missing reader and names a word outside the scan', async () => {
+  const typed = sheet([['23.4', 8, 12]], '', '', '64 32')
+  const file = await scanOf(typed)
+  for (const entry of [general, pdf]) {
+    const answer = await entry.cite(file, { find: '23.4', words: readerOf(typed) })
+    const [saved] = answer.citations
+    if (!saved) throw Error('Missing citation')
+    expect((await entry.openCitation(JSON.stringify(saved), { file })).same).toBe('unclear')
+    await expect(
+      entry.cite(file, {
+        find: '23.4',
+        words: () => ({
+          by: 'reader',
+          words: [{ text: 'far', x: -90, y: 0, width: 9, height: 9 }],
+        }),
+      }),
+    ).rejects.toThrow('far')
+  }
+})
 
 it('names a missing decoder when opening a PDF figure', async () => {
   vi.stubGlobal('TextDecoder', undefined)
