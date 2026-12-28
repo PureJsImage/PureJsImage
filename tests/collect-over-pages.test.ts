@@ -2,7 +2,7 @@ import { beforeAll, expect, it, vi } from 'vitest'
 import { openCitation } from '../src/cite/index.ts'
 import { Paper } from '../src/cite/paper.ts'
 import { collect, type JobValue } from '../src/collect/index.ts'
-import { drawn, sheets } from './helpers/cite.ts'
+import { drawn, rowsOfWords, sheet, sheets } from './helpers/cite.ts'
 
 const x = [10, 90, 175, 255]
 const head = ['Pump', 'Power (W)', 'Limit (W)']
@@ -342,5 +342,41 @@ it('stops between repeated row questions and closes the document', async () => {
   } finally {
     read.mockRestore()
     close.mockRestore()
+  }
+})
+
+it('draws identical strips once and keeps the place and bytes of each answer separate', async () => {
+  const input = sheet(
+    rowsOfWords([40, 174, 245, 314], 680, [
+      ['Pump', '2024', '2023', '2022'],
+      ['Alpha', '1010', '1111', '1201'],
+      ['Beta', '1212', '1313', '1401'],
+      ['Gamma', '1414', '1515', '1601'],
+    ]),
+  )
+  const values = {
+    first: { row: 'Alpha', heading: '2024' },
+    second: { row: 'Alpha', heading: '2023' },
+    other: { row: 'Beta', heading: '2024' },
+    last: { row: 'Alpha', heading: '2022' },
+  }
+  const draw = vi.spyOn(Paper.prototype, 'draw')
+  try {
+    const { value } = await collect([{ name: 'pumps.pdf', input }], { values }).next()
+    if (!value) throw new Error('Missing answers')
+    expect(value.lines.map((line) => line.text)).toEqual(['1010', '1111', '1212', '1201'])
+    const [a, b, other, last] = value.lines.map((line) => line.picture)
+    expect(a).toBeDefined()
+    expect(a?.place).not.toEqual(b?.place)
+    expect(a?.bytes).toEqual(b?.bytes)
+    expect(a?.bytes).not.toBe(b?.bytes)
+    expect(last?.bytes).toEqual(a?.bytes)
+    expect(other?.bytes).not.toEqual(a?.bytes)
+    // The entire page and checks of individual words are separate drawings.
+    expect(draw.mock.calls.filter(([, , area, exact]) => !exact && !('role' in area))).toHaveLength(
+      2,
+    )
+  } finally {
+    draw.mockRestore()
   }
 })
