@@ -7,6 +7,7 @@ import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
 import { shapeWarnings } from '../pdf-pages/page-reader.ts'
 import { clippedWords, paintOrder } from '../pdf-pages/paint-order.ts'
 import { pictureNote } from '../pdf-pages/picture-cover.ts'
+import { stripDrawings } from '../pdf-pages/program.ts'
 import type { TextOfPage } from '../pdf-pages/text.ts'
 import { lookAtPicture } from '../pdf-pages/unread.ts'
 import type { DrawnPage } from '../picture.ts'
@@ -144,6 +145,10 @@ export class Paper {
   readonly rules = new Map<string, Rules>()
   /** Checks of parts that were drawn before a citation asks for them. */
   readonly #seen = new Map<string, SeenPixels>()
+  /** Checks of the same heading or row in different answers. */
+  readonly #checks = new Map<string, SeenPixels>()
+  #strips: { page: number; drawn: DrawnPage; pieces: Map<string, Rgb>; left: number } | undefined
+  readonly #share: boolean
   #scans: Promise<readonly (Grid | undefined)[]> | undefined
   /** Words that can still stay in memory for the next question, and the pages whose words do. */
   #left: number
@@ -155,7 +160,9 @@ export class Paper {
     shown: PdfPages,
     signal: AbortSignal | undefined,
     keep: number,
+    share = false,
   ) {
+    this.#share = share
     this.#left = keep
     // A single page stays in memory anyway. Packing it would make another copy.
     this.#packedLeft = keep && plain.pages.length > 1 ? mostPacked : 0
@@ -176,7 +183,7 @@ export class Paper {
     const plain = await openPdfPages(bytes, { ...shared, words, hiddenWords }, kept)
     // Pixels are compared in letters that are the same on every computer.
     const shown = fonts ? await openPdfPages(bytes, { ...shared, fonts }) : plain
-    return new Paper(bytes, plain, shown, signal, keep)
+    return new Paper(bytes, plain, shown, signal, keep, !!keep && !fonts && !limits)
   }
 
   /** A PDF that a caller has open. It stays open. */
@@ -320,6 +327,8 @@ export class Paper {
     this.#colors = undefined
     this.rules.clear()
     this.#seen.clear()
+    this.#checks.clear()
+    this.#strips = undefined
     return true
   }
 
@@ -435,7 +444,11 @@ export class Paper {
       const rgb = await readRgb(drawn, { ...region, y: 0 }, this.#signal)
       const scale = width / (await this.grid(page)).width
       const { words } = await this.text(page)
-      const lines = drawnLines(paintOrder.get(drawn.dataset) ?? [], words, { rgb, scale }, from)
+      const marks = paintOrder.get(drawn.dataset) ?? []
+      if (this.#share && !from && halves === 2 && stripDrawings.has(marks)) {
+        this.#strips = { page, drawn, pieces: new Map(), left: 256 << 10 }
+      }
+      const lines = drawnLines(marks, words, { rgb, scale }, from)
       const hidden = obstacles(drawn.dataset, region)
       return [{ data: rgb.data, notes: textsOf(drawn), obstacles: hidden, lines }]
     } catch (error) {
@@ -453,6 +466,46 @@ export class Paper {
   /** A part of the page at some width of the whole page. */
   async draw(page: number, width: number, region: CropOptions, exact = false): Promise<DrawnPage> {
     return (exact ? this.#plain : this.#shown).draw(page, { width, region })
+  }
+
+  /**
+   * Keep the drawing commands of one simple page. At a different width check again that
+   * every strip can use them. Only paint the strips, keeping up to 256 KiB for shared headings.
+   */
+  async strips(page: number, width: number, areas: readonly CropOptions[]) {
+    if (this.#strips?.page !== page || width > mostWhole) return
+    if (this.#strips.drawn.width !== width) {
+      const points = this.points(page)
+      if ((width * width * points.height) / points.width > 2_000_000) return
+      this.#strips = undefined
+      try {
+        const drawn = await this.#plain.draw(page, { width })
+        const marks = paintOrder.get(drawn.dataset)
+        if (!marks || !stripDrawings.has(marks)) return
+        this.#strips = { page, drawn, pieces: new Map(), left: 256 << 10 }
+      } catch (error) {
+        throwIfAborted(this.#signal)
+        if (!isGone(error)) throw error
+        return
+      }
+    }
+    const saved = this.#strips
+    const parts: Rgb[] = []
+    for (const area of areas) {
+      throwIfAborted(this.#signal)
+      const key = keyOf(page, area)
+      let part = saved.pieces.get(key)
+      if (!part) {
+        part = await readRgb(saved.drawn, area, this.#signal)
+        const cost = part.data.length + 256
+        if (cost <= saved.left) {
+          saved.left -= cost
+          saved.pieces.set(key, part)
+        }
+      }
+      parts.push(part)
+    }
+    return parts
   }
 
   /**
@@ -491,12 +544,15 @@ export class Paper {
     const signal = this.#signal
     const whole = this.#wholes.has(page) ? await this.colors(page) : undefined
     if (whole?.scale === 1)
-      return parts.map((part) =>
-        seenIn(
-          part.width * part.height > mostPixels ? undefined : cropped(whole.rgb, part),
-          platform,
-        ),
-      )
+      return parts.map((part) => {
+        if (part.width * part.height > mostPixels) return seenIn(undefined, platform)
+        const key = this.#share && keyOf(page, part)
+        const old = key && this.#checks.get(key)
+        if (old) return { empty: old.empty, check: old.check && { ...old.check } }
+        const made = seenIn(cropped(whole.rgb, part), platform)
+        if (key && this.#checks.size < 128) this.#checks.set(key, made)
+        return made
+      })
     const known = parts.flatMap((part) =>
       part.width * part.height > mostPixels
         ? seenIn(undefined, platform)
@@ -556,6 +612,7 @@ export class Paper {
   }
 
   close() {
+    this.#strips = undefined
     this.#plain.close()
     this.#shown.close()
   }
