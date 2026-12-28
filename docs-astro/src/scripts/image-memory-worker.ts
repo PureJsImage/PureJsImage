@@ -15,7 +15,9 @@ export type Reply =
       collect: ManagedMemory
       drain: ManagedMemory
       source: string
-      recipe: string
+      code: string
+      drainCode: string
+      advice: string
       format: string
     }
   | { type: 'done'; digest: string; bytes: number; dimensions: string; preview?: Blob }
@@ -49,8 +51,54 @@ self.onmessage = async (event: MessageEvent<Resize>) => {
   }
 }
 
+function exampleCode(bytes: number, recipe: string, drain: boolean) {
+  return `import { convert } from 'purejsimage/convert'
+
+// file is a File or Blob
+const recipe = ${recipe}
+const options = {
+  maxManagedBytes: ${bytes},
+  limits: { maxPixels: 32000000, maxInputBytes: 33554432 }
+}
+${
+  drain
+    ? `let size = 0
+const sink = {
+  async write(chunk) { size += chunk.length },
+  async close() {}, async abort() {}
+}
+await convert(file, recipe, { ...options, sink })`
+    : `const { bytes } = await convert(file, recipe, options)`
+}`
+}
+
+function help(reason: string, width: number, height: number) {
+  if (reason.startsWith('Animated PNG')) return 'This PNG is animated. Choose a still PNG.'
+  if (reason.startsWith('Interlaced PNG'))
+    return 'This PNG is interlaced. Save it without interlacing.'
+  if (reason.startsWith('16-bit PNG'))
+    return 'This PNG has 16 bits per channel. Save it with 8 bits per channel.'
+  if (reason.startsWith('PNG profile'))
+    return 'This PNG contains a color profile. Save a copy without it.'
+  if (reason.includes('compression streams'))
+    return 'This browser lacks compression streams. Try a browser that supports them.'
+  if (reason.startsWith('Choose a smaller')) {
+    if (width === 1) return 'This image is only one pixel wide. Choose a wider image.'
+    if (height === 1) return 'This image has one row. Choose a taller image.'
+    return `Choose a smaller width, below ${width} px.`
+  }
+  return reason
+}
+
 async function resize({ file, action, maxManagedBytes, width, fixed }: Resize) {
-  const header = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+  const header = await file
+    .slice(0, 8)
+    .arrayBuffer()
+    .then(
+      (bytes) => new Uint8Array(bytes),
+      () => undefined,
+    )
+  if (!header?.length) throw Error('Cannot read the file. Select it again or choose another file.')
   const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => header[i] === byte)
   if (png && fixed) throw Error('Clear the JPEG height and file limit to resize a PNG.')
   if (!png && (header[0] !== 255 || header[1] !== 216 || header[2] !== 255))
@@ -83,15 +131,18 @@ async function resize({ file, action, maxManagedBytes, width, fixed }: Resize) {
     })
     if (!collect || !drain) throw Error('No image memory plan is available.')
     const source = plan.reads.region
+    const text = JSON.stringify(recipe)
+      .replace(/"([a-zA-Z]+)":/g, '$1: ')
+      .replaceAll(',', ', ')
     send({
       type: 'plans',
       collect,
       drain,
       format,
-      recipe: JSON.stringify(recipe)
-        .replace(/"([a-zA-Z]+)":/g, '$1: ')
-        .replaceAll(',', ', '),
-      source: `${source.width} × ${source.height} ${format} · ${file.size.toLocaleString('en-US')} bytes`,
+      code: exampleCode(maxManagedBytes, text, false),
+      drainCode: exampleCode(maxManagedBytes, text, true),
+      advice: collect.status === 'unknown' ? help(collect.reason, source.width, source.height) : '',
+      source: `${source.width} × ${source.height} ${format} · ${file.size.toLocaleString('en-US')} bytes · Planned output ${plan.width} × ${plan.height} px`,
     })
   }
   const hash = new IncrementalSha256()

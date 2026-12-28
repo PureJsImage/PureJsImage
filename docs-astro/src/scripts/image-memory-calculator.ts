@@ -134,27 +134,6 @@ function showPlans(collect: Plan, drain: Plan) {
   resultField('plans').hidden = false
 }
 
-function exampleCode(bytes: number, recipe: string, drain: boolean) {
-  return `import { convert } from 'purejsimage/convert'
-
-// file is a File or Blob
-const recipe = ${recipe}
-const options = {
-  maxManagedBytes: ${bytes},
-  limits: { maxPixels: 32000000, maxInputBytes: 33554432 }
-}
-${
-  drain
-    ? `let size = 0
-const sink = {
-  async write(chunk) { size += chunk.length },
-  async close() {}, async abort() {}
-}
-await convert(file, recipe, { ...options, sink })`
-    : `const { bytes } = await convert(file, recipe, options)`
-}`
-}
-
 function startResize() {
   const form = resultField('live')
   const file = resultField('file')
@@ -190,9 +169,9 @@ function startResize() {
   let referenceBudget = 0
   let digest = ''
   let canDrain = false
-  let unknown = false
+  let advice = ''
   let format = ''
-  let recipe = ''
+  let drainCode = ''
 
   const stop = () => {
     current?.abort()
@@ -212,7 +191,7 @@ function startResize() {
     info.textContent = ''
     digest = ''
     canDrain = false
-    unknown = false
+    advice = ''
     status.textContent = message
   }
   const start = async (action: Action) => {
@@ -220,8 +199,8 @@ function startResize() {
     if (action === 'collect') clear('')
     const maxManagedBytes = action === 'reference' ? referenceBudget : limit.valueAsNumber * mib
     const input = file.files?.[0]
-    if (input && (!input.size || input.size > 32 * mib)) {
-      status.textContent = 'Choose a nonempty JPEG or PNG up to 32 MiB.'
+    if (input && input.size > 32 * mib) {
+      status.textContent = 'Choose a file up to 32 MiB.'
       file.focus()
       return
     }
@@ -273,12 +252,12 @@ function startResize() {
         const { data } = event
         if (data.type === 'plans') {
           resultField('source-info').textContent = data.source
-          recipe = data.recipe
+          drainCode = data.drainCode
           format = data.format
-          code.textContent = exampleCode(maxManagedBytes, recipe, false)
+          code.textContent = data.code
           showPlans(data.collect, data.drain)
           canDrain = data.drain.status === 'fits'
-          unknown = data.collect.status === 'unknown'
+          advice = data.advice
           referenceBudget =
             Math.max(
               16,
@@ -290,19 +269,21 @@ function startResize() {
         }
         if (data.type === 'error') {
           retry.hidden = !(action === 'collect' && data.refused && canDrain)
-          const advice = !retry.hidden
+          if (advice && data.refused) {
+            finish(`Refused. ${advice}`)
+            return
+          }
+          const next = !retry.hidden
             ? 'Retry without keeping the output.'
-            : unknown
-              ? 'Choose a smaller target or another image.'
-              : data.refused
-                ? 'Increase the budget or choose a smaller image.'
-                : ''
+            : data.refused
+              ? 'Increase the budget or choose a smaller image.'
+              : ''
           const sizes =
             data.required === undefined
               ? ''
               : `Needs ${formatMiB(data.required)} with ${formatMiB(maxManagedBytes)} available.`
           finish(
-            [data.refused ? 'Refused.' : 'Resize failed.', sizes, advice, data.message]
+            [data.refused ? 'Refused.' : 'Resize failed.', sizes, next, data.message]
               .filter(Boolean)
               .join(' '),
           )
@@ -339,7 +320,7 @@ function startResize() {
       const source = input ?? sample
       if (!source) throw Error('Choose a file or a sample.')
       const width = target.valueAsNumber
-      if (action === 'drain') code.textContent = exampleCode(maxManagedBytes, recipe, true)
+      if (action === 'drain') code.textContent = drainCode
       const fixed = height.value
         ? { height: height.valueAsNumber, maxBytes: fileLimit.valueAsNumber }
         : undefined
@@ -353,6 +334,16 @@ function startResize() {
     } catch (error) {
       if (!signal.aborted)
         finish(error instanceof Error ? error.message : 'Could not start the resize.')
+    }
+  }
+  for (const field of [height, fileLimit]) {
+    field.oninvalid = (event) => {
+      event.preventDefault()
+      if (form.querySelector(':invalid') !== field) return
+      field.closest('details')?.setAttribute('open', '')
+      requestAnimationFrame(() => field.focus())
+      const name = field === height ? 'Fixed height' : 'File limit'
+      status.textContent = `${name} must be a whole number from ${field.min} to ${field.max}.`
     }
   }
   form.onsubmit = (event) => {
