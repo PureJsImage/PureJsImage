@@ -20,7 +20,7 @@ test('shows the four tasks and the measured scopes even with scripting disabled'
       )
       if (index < 2) continue
       const cells = await table.locator(`tbody td:nth-child(${index + 1})`).allTextContents()
-      expect(cells.some((text) => !text.includes('Missing'))).toBe(true)
+      expect(cells.some((text) => !text.includes('No reading'))).toBe(true)
     }
   }
   await expect(page.locator('#citation')).toContainText('23.4 dBm')
@@ -72,6 +72,10 @@ test('downloads per-pass values and matches only comparable local rows', async (
   )
   if (!recorded) throw Error('Missing timing pass')
   const local = page.locator('#local-run')
+  // The page has one picture that loads late. Load it before counting requests.
+  const picture = page.getByAltText('Crop of the report row')
+  await picture.scrollIntoViewIfNeeded()
+  await expect(picture).toHaveJSProperty('complete', true)
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
   const rows = [
@@ -159,7 +163,7 @@ test('shows both samples together and keeps limits and missing capabilities dist
   const table = page.locator('#local-results')
   await expect(table).toContainText('16 MB')
   await expect(table).toContainText('! Missing capability')
-  await expect(table.getByRole('row').last()).toContainText('· Missing')
+  await expect(table.getByRole('row').last()).toContainText('· No reading')
   await table.getByRole('button', { name: /Guest 1.00/ }).press('Enter')
   await expect(page.locator('#pair')).toContainText('Guest · 1.00 / Host · 2.00')
 })
@@ -212,9 +216,9 @@ test('recognizes smoke runs and keeps the selected local trial available offline
   await expect(page.locator('#task')).toHaveValue('thumbnail')
   expect(new URL(page.url()).hash).toBe('#thumbnail')
   await page.route('**/results.json', (r) => r.fulfill({ status: 503, body: '' }))
-  await table.getByRole('button', { name: /node Warm/ }).focus()
+  await table.getByRole('button', { name: /Node.js, one file Warm/ }).focus()
   await page.keyboard.press('Tab')
-  const peak = table.getByRole('button', { name: /cgroup Peak RSS [0-9]/ })
+  const peak = table.getByRole('button', { name: /cgroup .*Peak RSS [0-9]/ })
   await expect(peak).toBeFocused()
   await expect
     .poll(() =>

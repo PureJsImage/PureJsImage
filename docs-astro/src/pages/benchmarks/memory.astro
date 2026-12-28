@@ -87,7 +87,7 @@ const tables = tasks.map(([job, title, description]) => {
                     const [key,label] = metric
                     const { value } = reading(group, key)
                     return <td class:list={{sample:key==='guestSampleBytes'||key==='hostSampleBytes'}}><button data-group={i} data-metric={metrics.indexOf(metric)} disabled
-                      class:list={{missing:value.includes('Missing')}} aria-label={`${runtime(first)} ${label} ${value}`}>{value}</button></td>
+                      class:list={{missing:value.includes('No reading')}} aria-label={`${runtime(first)} ${label} ${value}`}>{value}</button></td>
                   })}
                 </tr>
               })}
@@ -129,7 +129,7 @@ const tables = tasks.map(([job, title, description]) => {
       </section>
       <section id="method">
         <h2>How to read the numbers</h2>
-        <p>{config.cpu} · {config.platform} {config.arch} {config.kernel} · Node {config.node}. Each timing trial made {config.calls} {config.calls===1?'call':'calls'}. Bare uses a Node VM. Direct runs one Worker. Agent and binding use two.</p>
+        <p>{config.cpu} · {config.platform} {config.arch} {config.kernel} · Node {config.node}. Each timing trial made {config.calls} {config.calls===1?'call':'calls'}. One file means a bundle made with esbuild. The npm import loads the installed package. The vm context has no web APIs. The first Worker row uses one Worker. The other two use a host and a guest.</p>
         <ul>
           <li><strong>Guest and host.</strong> A separate run samples V8 heap and backing storage before and after the job and about every 2 MB of typed array allocations. It can miss brief peaks and native memory. Peaks can occur at different times. Do not add them.</li>
           <li><strong>Peak RSS.</strong> Linux counts startup and all calls. For Workers it measures workerd alone. VM tests include Node.</li>

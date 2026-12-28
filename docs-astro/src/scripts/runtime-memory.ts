@@ -49,7 +49,10 @@ export function reading(rows: Row[], key: Metric) {
   const max = all.at(-1)
   if (min === undefined || max === undefined) {
     const reasons = new Set(rows.map((row) => row.reason ?? row.unavailable[key]).filter(Boolean))
-    return { value: '· Missing', detail: [...reasons].join('. ') || 'No reading for this measure.' }
+    return {
+      value: '· No reading',
+      detail: [...reasons].join('. ') || 'No reading for this measure.',
+    }
   }
   const center = Math.floor(all.length / 2)
   const median =
@@ -73,11 +76,23 @@ export function columns(rows: Row[]) {
   }
 }
 
+const names = new Map([
+  ['node', 'Node.js, one file'],
+  ['node-public', 'Node.js, npm import'],
+  ['bun', 'Bun'],
+  ['deno', 'Deno'],
+  ['bare', 'Node.js vm'],
+  ['direct', 'Worker'],
+  ['agent', 'Worker, guest runs it'],
+  ['binding', 'Worker, host runs it'],
+])
+
 export function runtime(row: Row) {
+  const name = names.get(row.mode) ?? row.mode
   const limit = row.settings?.limitMB
   return typeof limit === 'number'
-    ? `${row.mode} (${limit} ${row.mode === 'cgroup' ? 'MiB' : 'MB'})`
-    : row.mode
+    ? `${name} (${limit} ${row.mode === 'cgroup' ? 'MiB' : 'MB'})`
+    : name
 }
 
 export function groups(rows: Row[]) {
@@ -270,8 +285,8 @@ export function startMatrix() {
         const [key, label] = metric
         const button = document.createElement('button')
         button.textContent = reading([row], key).value
-        button.classList.toggle('missing', button.textContent.includes('Missing'))
-        button.setAttribute('aria-label', `${row.mode} ${label} ${button.textContent}`)
+        button.classList.toggle('missing', button.textContent.includes('No reading'))
+        button.setAttribute('aria-label', `${runtime(row)} ${label} ${button.textContent}`)
         button.onclick = () => show(metrics.indexOf(metric), row)
         const cell = tr.insertCell()
         cell.classList.toggle('sample', key === 'guestSampleBytes' || key === 'hostSampleBytes')

@@ -44,9 +44,9 @@ uses the file once. The host removes it from the map before starting work.
 
 For PDFs only, use `purejsimage/cite/pdf`. This needs a version after 0.32.0.
 For other files or earlier versions, use `purejsimage/cite` in both imports.
-For the test recorded at `26b0254db`, we ran esbuild on Node.js 26.15.1 to bundle the
+For the test recorded at `1cbdc67d4`, we ran esbuild on Node.js 26.15.1 to bundle the
 [citation job](../examples/cloudflare-dynamic-worker/jobs/cite.ts) for browsers. After
-minification the PDF bundle was 2.13 MB and the general bundle was 5.54 MB.
+minification the PDF bundle was 1.76 MB and the general bundle was 5.56 MB.
 
 With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
 module. The [five commands](https://purejsimage.com/guides/isolates/#build) each replace `image.js`.
