@@ -2,7 +2,7 @@
 // tests/release-wording.test.ts checks that nothing false is left after that.
 import { globSync, readFileSync } from 'node:fs'
 
-/** Notes for contributors. They describe a plan or a past release. */
+/** Notes for contributors. They may also speak about later work, so only their versions change. */
 const plans = [
   'developer-adoption',
   'inspect-preview-scan',
@@ -13,6 +13,7 @@ const plans = [
   'scientific-dicom-roadmap',
   'scientific-measurement-site',
 ].map((name) => `docs/${name}.md`)
+export const isPlan = (path: string): boolean => plans.includes(path)
 
 /** The files that people and agents read about the library, with their text. */
 export const readProse = (): Map<string, string> =>
@@ -25,7 +26,7 @@ export const readProse = (): Map<string, string> =>
       'capabilities/manifest.json',
       'docs-astro/src/**/*.{astro,ts,txt}',
     ])
-      .filter((path) => !plans.includes(path) && !/release-notes/u.test(path))
+      .filter((path) => !/release-notes/u.test(path))
       .map((path) => [path, readFileSync(path, 'utf8')]),
   )
 

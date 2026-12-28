@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
 import packageJson from '../package.json' with { type: 'json' }
-import { readProse, releasedText, waitingLines } from './release-wording.ts'
+import { isPlan, readProse, releasedText, waitingLines } from './release-wording.ts'
 
 const root = resolve(import.meta.dirname, '..')
 process.chdir(root)
@@ -41,7 +41,9 @@ const edit = (path: string, changes: readonly (readonly [string | RegExp, string
 
 // A guide must not say that a call is missing from the version that has it.
 const left = [...readProse()].flatMap(([path, text]) =>
-  waitingLines(releasedText(text, old, version)).map((line) => `  ${path}:${line}`),
+  isPlan(path)
+    ? []
+    : waitingLines(releasedText(text, old, version)).map((line) => `  ${path}:${line}`),
 )
 if (left.length)
   throw new Error(`These lines would be wrong once ${version} is on npm:\n${left.join('\n')}`)
