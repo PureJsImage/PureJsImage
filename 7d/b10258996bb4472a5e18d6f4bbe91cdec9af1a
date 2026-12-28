@@ -1,0 +1,19 @@
+benchmark/isolates/hosts/run.mts
+  s_812ca3e89ca9c9::t_00d12f3dc2b847 87-92,95-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7db10258996bb4472a5e18d6f4bbe91cdec9af1a",
+  "prompts": {},
+  "sessions": {
+    "s_812ca3e89ca9c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459e-72a0-8c2d-42471a2d3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
