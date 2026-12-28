@@ -2,6 +2,12 @@
 
 This is the full guide. Start with the [short agent guide](https://purejsimage.com/docs/agents.md), or [set up a project for an agent](https://purejsimage.com/docs/agents/#skill). In an existing project run `npm ls purejsimage` first. From 0.29.0 on, `node_modules/purejsimage/AGENTS.md` has the shortest calls for the installed version. The opening examples use [purejsimage {{version}}](https://purejsimage.com/docs/v/{{version}}/index.json). Check the installed version before using code from main.
 
+## Will this image job fit?
+
+[Example and limits](https://purejsimage.com/guides/image-memory.md). This needs a version after 0.32.0. Import `convert` and `explainConvert` from `purejsimage/convert`. Pass `{ maxManagedBytes }` as the third argument to limit library buffers for one call. The host also pays for input, sink storage, code, runtime memory and other jobs.
+
+If `convert` refuses at `details.stage === 'plan'` with `details.bytesWritten === 0`, check `details.alternatives`. For `change: 'sink'` with `sameOutput: true`, retry once with the same file, recipe and limit plus a draining `sink`. Otherwise stop, report `details.required` in bytes or the reason and ask. Never lower quality or size without consent. The Node CLI already uses a sink with `--max-managed-bytes N`. Add `--explain` to read `plan.managedMemory` without writing.
+
 ## Short Markdown examples
 
 - [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
