@@ -1,0 +1,19 @@
+browser-tests/compatibility-harness.ts
+  s_e29153d464dcab::t_56fa38fb2854c4 921,1394-1395,1397-1398,1411,1413,1415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ace11a262da33536bd297deb924ba8f7dd291c1f",
+  "prompts": {},
+  "sessions": {
+    "s_e29153d464dcab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be80-eeec-7a80-a3ea-136a9504b5a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
