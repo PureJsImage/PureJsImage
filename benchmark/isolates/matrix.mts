@@ -135,6 +135,7 @@ async function main() {
       kernel: release(),
       cpu: cpus()[0]?.model ?? 'unknown',
       node: process.version,
+      nodeCompileCache: false,
       created: new Date().toISOString(),
       jobs: v.stress ? 'stress' : selected.join(','),
       modes: runtimes.join(','),

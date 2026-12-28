@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { outcome } from './cell.mts'
+import { outcome, trialEnvironment } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
 import { scanSource } from './pictures.mts'
 import { completion, csv, paired } from './report.mts'
@@ -21,6 +21,26 @@ const adapter = {
 const response = { status: 0, signal: null, stdout: JSON.stringify(adapter), stderr: '' }
 const read = (value: unknown) =>
   outcome(row, 'cite', { ...response, stdout: `progress\n${JSON.stringify(value)}\n` })
+
+test('isolates child runtime settings without changing the parent', () => {
+  const parent = {
+    NODE_COMPILE_CACHE: 'shared',
+    NODE_DISABLE_COMPILE_CACHE: '0',
+    NODE_OPTIONS: '--jitless',
+    BUN_JSC_useJIT: 'false',
+    DENO_DIR: 'shared',
+    DENO_V8_FLAGS: '--jitless',
+    UV_THREADPOOL_SIZE: '1',
+    PATH: 'bin',
+    PJI_ISOLATED_VM: 'host',
+  }
+  expect(trialEnvironment(parent)).toEqual({
+    NODE_DISABLE_COMPILE_CACHE: '1',
+    PATH: 'bin',
+    PJI_ISOLATED_VM: 'host',
+  })
+  expect(parent.NODE_COMPILE_CACHE).toBe('shared')
+})
 
 test('checks every warm result and count before reporting times', () => {
   const ok = read(adapter)
