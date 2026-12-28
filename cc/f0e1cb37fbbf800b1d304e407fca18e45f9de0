@@ -1,0 +1,51 @@
+benchmark/isolates/stress.mts
+  s_9162065fdd0c22::t_91d6ba57f95eef 2-87
+  s_9162065fdd0c22::t_dd4fb682875a28 1,88-89
+benchmark/isolates/result.ts
+  s_9162065fdd0c22::t_beb4af14a5f1f7 32-34,89-95
+benchmark/isolates/matrix.test.mts
+  s_9162065fdd0c22::t_fa7f89998d60c6 7,19,23,34,59,69,75
+  s_9162065fdd0c22::t_fbc2a04ad7ac71 109-117
+  s_9162065fdd0c22::t_77f5b32d3dabe2 77-107
+  s_9162065fdd0c22::t_91d6ba57f95eef 1-6,8-18,20-22,24-33,35-58,60-68,70-74
+  s_9162065fdd0c22::t_d15c497f1f6c42 108,118
+  s_9162065fdd0c22::t_270f171b1127cf 76
+benchmark/isolates/stress-job.ts
+  s_9162065fdd0c22::t_91d6ba57f95eef 1-7
+  s_9162065fdd0c22::t_c035296a1f2e01 8
+benchmark/isolates/matrix.mts
+  s_9162065fdd0c22::t_e8d6ff04019c14 31-53,56-57,106,145,154-155
+  s_9162065fdd0c22::t_beb4af14a5f1f7 8,87-96,126-133,151,161,163,170-173
+  s_9162065fdd0c22::t_91d6ba57f95eef 2-7,9-30,54-55,58-86,97-105,107-125,134-144,146-150,152-153,156-160,162,164-169,174-185
+  s_9162065fdd0c22::t_ed06be1f1edaf6 1
+benchmark/isolates/report.mts
+  s_9162065fdd0c22::t_91d6ba57f95eef 1,4-33,35-59,61-82,86-118,120-121
+  s_9162065fdd0c22::t_77f5b32d3dabe2 119
+  s_9162065fdd0c22::t_beb4af14a5f1f7 2,34,60,83-85
+  s_9162065fdd0c22::t_eccaa53511f788 3,122
+package.json
+  s_9162065fdd0c22::t_db960274d19d8b 287
+benchmark/isolates/cell.mts
+  s_9162065fdd0c22::t_77f5b32d3dabe2 43-47,218
+  s_9162065fdd0c22::t_db960274d19d8b 16,29,49,75-76,167-168,224
+  s_9162065fdd0c22::t_beb4af14a5f1f7 6,131,169,177-179,204,213-217
+  s_9162065fdd0c22::t_e8d6ff04019c14 127,136-137,142-146,184-185
+  s_9162065fdd0c22::t_91d6ba57f95eef 1-5,7-15,17-28,30-42,48,50-74,77-126,132-135,138-141,147-166,170-176,180-183,186-203,205-212,219-223
+  s_9162065fdd0c22::t_fbc2a04ad7ac71 128-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ccf0e1cb37fbbf800b1d304e407fca18e45f9de0",
+  "prompts": {},
+  "sessions": {
+    "s_9162065fdd0c22": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459c-7122-8f3a-5461572eb885",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
