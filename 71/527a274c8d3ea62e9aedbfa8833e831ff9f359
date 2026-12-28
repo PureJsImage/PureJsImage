@@ -1,0 +1,33 @@
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_41574b49e8d5e8::t_828281d5958a0e 114
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_41574b49e8d5e8::t_828281d5958a0e 76-77
+docs-astro/src/data/docs/basics.ts
+  s_41574b49e8d5e8::t_828281d5958a0e 162
+docs/image-inspector.md
+  s_41574b49e8d5e8::t_8ce18a8564c2f6 107-109
+docs-astro/src/data/docs/encoders.ts
+  s_41574b49e8d5e8::t_828281d5958a0e 577
+docs-astro/src/data/docs/io.ts
+  s_41574b49e8d5e8::t_828281d5958a0e 405
+docs-astro/src/data/docs/pixels.ts
+  s_41574b49e8d5e8::t_828281d5958a0e 184
+docs-astro/src/data/docs/workflows.ts
+  s_41574b49e8d5e8::t_828281d5958a0e 327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71527a274c8d3ea62e9aedbfa8833e831ff9f359",
+  "prompts": {},
+  "sessions": {
+    "s_41574b49e8d5e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be6b-a7bd-7991-ac16-b1c6dd3296df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
