@@ -1,0 +1,29 @@
+docs-astro/src/pages/quality.astro
+  s_6619566bbf0d23::t_8357f46465c1d6 143-144
+docs-astro/src/pages/guides/isolates.astro
+  s_6619566bbf0d23::t_8357f46465c1d6 96
+docs-astro/src/pages/tools/index.astro
+  s_6619566bbf0d23::t_8357f46465c1d6 7-8
+docs-astro/src/data/docs/production.ts
+  s_6619566bbf0d23::t_8357f46465c1d6 52-53
+docs-astro/src/pages/performance.astro
+  s_6619566bbf0d23::t_8357f46465c1d6 202
+docs-astro/src/pages/index.astro
+  s_6619566bbf0d23::t_8357f46465c1d6 342
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73ac1c249c601850dbe10e925b7440ccd645075e",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
