@@ -305,6 +305,10 @@ all five jobs in isolated-vm 7.0.3 using [its own adapter](hosts/isolated.ts).
 At `91baba655` on Linux, the citation and TIFF plane failed at 16 MB. All five jobs passed
 at 32, 64 and 128 MB. We have no result for secure-exec.
 
+At `661d46ff8` on Linux, the five browser bundles also gave the right answers in GJS 1.88.0, the
+JavaScript host of GNOME. It uses the engine of Firefox and has no CompressionStream,
+DecompressionStream, Blob or AbortController.
+
 After approval, use a separate empty directory for the host packages. Keep the example tools in the checkout.
 Start at the repository root with the checkout built. Make a single script for a host that
 cannot import modules. The checkout's JPEG job needs no browser globals.
