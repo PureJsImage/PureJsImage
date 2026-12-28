@@ -1565,6 +1565,7 @@ describe('PNG scanline arithmetic', () => {
     for (const [type, channels] of [
       [0, 1],
       [2, 3],
+      [4, 2],
       [6, 4],
     ] as const) {
       for (const width of [1, 63, 64, 65, 66, 67]) {

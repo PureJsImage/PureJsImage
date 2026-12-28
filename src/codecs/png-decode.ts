@@ -177,6 +177,14 @@ const scanlineChunks = async function* (
   }
 }
 
+// A web stream can queue all the rows from one write before its reader runs.
+// Split the checked input without changing which bytes are read or copied.
+async function* smallWrites(input: AsyncIterable<Uint8Array<ArrayBuffer>>) {
+  for await (const chunk of input) {
+    for (let i = 0; i < chunk.length; i += 8192) yield chunk.subarray(i, i + 8192)
+  }
+}
+
 // Masking the high bits prevents carries across lanes. Restore the high
 // bits modulo 256 using parity, including the carry from the low seven bits.
 const addBytes = (a: number, b: number): number =>
@@ -512,68 +520,47 @@ const convertRow = (
   outputOffset: number,
 ): void => {
   const { bitDepth, colorType, palette, transparency } = description
-  if (bitDepth === 16) {
-    if (colorType === 0 && transparency === undefined) {
-      output.set(row.subarray(cropX * 2, (cropX + width) * 2), outputOffset)
-      return
-    }
-    if (colorType === 2 && transparency === undefined) {
-      output.set(row.subarray(cropX * 6, (cropX + width) * 6), outputOffset)
-      return
-    }
-    if (colorType === 6) {
-      output.set(row.subarray(cropX * 8, (cropX + width) * 8), outputOffset)
-      return
-    }
-    let nativeTarget = outputOffset
-    for (let x = cropX; x < cropX + width; x += 1) {
-      if (colorType === 0) {
-        const source = x * 2
-        const gray = uint16(row, source)
-        output[nativeTarget++] = row[source] ?? 0
-        output[nativeTarget++] = row[source + 1] ?? 0
-        output[nativeTarget++] = row[source] ?? 0
-        output[nativeTarget++] = row[source + 1] ?? 0
-        output[nativeTarget++] = row[source] ?? 0
-        output[nativeTarget++] = row[source + 1] ?? 0
-        const transparent = gray === uint16(transparency ?? new Uint8Array(), 0)
-        output[nativeTarget++] = transparent ? 0 : 0xff
-        output[nativeTarget++] = transparent ? 0 : 0xff
-        continue
-      }
-      if (colorType === 2) {
-        const source = x * 6
-        output.set(row.subarray(source, source + 6), nativeTarget)
-        nativeTarget += 6
-        const transparent =
-          uint16(row, source) === uint16(transparency ?? new Uint8Array(), 0) &&
-          uint16(row, source + 2) === uint16(transparency ?? new Uint8Array(), 2) &&
-          uint16(row, source + 4) === uint16(transparency ?? new Uint8Array(), 4)
-        output[nativeTarget++] = transparent ? 0 : 0xff
-        output[nativeTarget++] = transparent ? 0 : 0xff
-        continue
-      }
-      if (colorType === 4) {
-        const source = x * 4
-        output[nativeTarget++] = row[source] ?? 0
-        output[nativeTarget++] = row[source + 1] ?? 0
-        output[nativeTarget++] = row[source] ?? 0
-        output[nativeTarget++] = row[source + 1] ?? 0
-        output[nativeTarget++] = row[source] ?? 0
-        output[nativeTarget++] = row[source + 1] ?? 0
-        output[nativeTarget++] = row[source + 2] ?? 0
-        output[nativeTarget++] = row[source + 3] ?? 0
-      }
-    }
-    return
-  }
   if (
-    bitDepth === 8 &&
+    bitDepth >= 8 &&
     transparency === undefined &&
     (colorType === 0 || colorType === 2 || colorType === 6)
   ) {
-    const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : 4
-    output.set(row.subarray(cropX * channels, (cropX + width) * channels), outputOffset)
+    const stride = (colorType === 0 ? 1 : colorType === 2 ? 3 : 4) * (bitDepth / 8)
+    output.set(row.subarray(cropX * stride, (cropX + width) * stride), outputOffset)
+    return
+  }
+  if (bitDepth === 16) {
+    // Only gray with alpha and color keys need expansion at this depth.
+    const step = colorType === 4 ? 4 : colorType === 2 ? 6 : 2
+    let target = outputOffset
+    const end = (cropX + width) * step
+    for (let source = cropX * step; source < end; source += step) {
+      if (colorType === 2) {
+        output.set(row.subarray(source, source + 6), target)
+        target += 6
+      } else {
+        const high = row[source] ?? 0
+        const low = row[source + 1] ?? 0
+        output[target++] = high
+        output[target++] = low
+        output[target++] = high
+        output[target++] = low
+        output[target++] = high
+        output[target++] = low
+      }
+      if (transparency) {
+        const transparent =
+          uint16(row, source) === uint16(transparency, 0) &&
+          (colorType === 0 ||
+            (uint16(row, source + 2) === uint16(transparency, 2) &&
+              uint16(row, source + 4) === uint16(transparency, 4)))
+        output[target++] = transparent ? 0 : 0xff
+        output[target++] = transparent ? 0 : 0xff
+      } else {
+        output[target++] = row[source + 2] ?? 0
+        output[target++] = row[source + 3] ?? 0
+      }
+    }
     return
   }
   let target = outputOffset
@@ -716,11 +703,11 @@ class PngDecoder implements ImageDecoder {
   #inflatedChunks(scanlineBytes: number): AsyncIterable<Uint8Array> {
     const { imageData } = this.#description
     if (!imageData) throw invalidInput('PNG is missing image data')
-    const chunks = this.#inflate(
-      // The Node adapter drains its write before advancing, so it can share one input buffer.
-      readImageData(this.#source, imageData, this.#description, this.#inflate !== inflateWebPng),
-      this.#limits.maxDecodedBytes,
-    )
+    const web = this.#inflate === inflateWebPng
+    const input = readImageData(this.#source, imageData, this.#description, !web)
+    const compact =
+      web && scanlineBytes >= 4 * 1024 * 1024 && scanlineBytes >= 8 * this.#source.size
+    const chunks = this.#inflate(compact ? smallWrites(input) : input, this.#limits.maxDecodedBytes)
     return this.#maxExtraInflatedBytes > 0
       ? scanlineChunks(chunks, scanlineBytes, this.#maxExtraInflatedBytes)
       : chunks
