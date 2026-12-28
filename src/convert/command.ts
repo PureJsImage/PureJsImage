@@ -63,15 +63,18 @@ const numbers = {
   'max-bytes': 'maxBytes',
   'max-base64-bytes': 'maxBase64Bytes',
 } as const
-const flagNames: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(numbers).map(([flag, field]) => [field, flag]),
-)
-
-/** Recipe messages quote field names. Show them as flags. */
+/** Recipe errors quote fields. Budget errors also name the limits in plain text. */
 const flagMessage = (message: string) =>
-  cliMessage(message).replace(/"([a-zA-Z0-9]+)"/gu, (quoted, name: string) =>
-    Object.hasOwn(options, name) || flagNames[name] ? `--${flagNames[name] ?? name}` : quoted,
-  )
+  cliMessage(message)
+    .replace(/"([a-zA-Z0-9]+)"/gu, (quoted, name: string) => {
+      const flag = name.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)
+      return Object.hasOwn(options, flag) ? `--${flag}` : quoted
+    })
+    .replace(/\bmaxManagedBytes\b/gu, '--max-managed-bytes')
+    .replace(
+      'With fit "inside", maxBytes or maxBase64Bytes',
+      'With --fit inside, --max-bytes or --max-base64-bytes',
+    )
 
 const argumentsFor = (args: readonly string[]) => commandArguments('convert', args, options)
 
@@ -109,12 +112,7 @@ function readRecipe(
     throw invalidInput(
       `Set --format, or end the output name in ${Object.keys(endings).join(', ')}.`,
     )
-  try {
-    return checkRecipe(fields)
-  } catch (error) {
-    if (error instanceof ImageError) error.message = flagMessage(error.message)
-    throw error
-  }
+  return checkRecipe(fields)
 }
 
 /** `purejsimage convert INPUT OUTPUT [options]`. A needed choice is a result, not an error. */
@@ -199,13 +197,17 @@ export async function convertWith<File>(
     return { schemaVersion: 1, output, ...facts }
   } catch (error) {
     signal.throwIfAborted()
+    if (error instanceof ImageError) {
+      const message = flagMessage(error.message)
+      if (message !== error.message) error.message = message
+    }
     if (error instanceof ChoiceError) {
       const { code, choices, suggested } = error
       return {
         schemaVersion: 1,
         status: 'choice-needed',
         code,
-        message: flagMessage(error.message),
+        message: error.message,
         choices,
         ...(suggested ? { suggested } : {}),
       }

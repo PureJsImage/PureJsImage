@@ -42,15 +42,9 @@ export const resolveImageLimit = (
   name: keyof typeof defaults,
 ): number => positiveInteger(name, options[name] ?? defaults[name])
 
-const limitNames = [
-  'maxWidth',
-  'maxHeight',
-  'maxPixels',
-  'maxInputBytes',
-  'maxFrames',
-  'maxWebpHuffmanBytes',
-  'maxDecodedBytes',
-] as const
+const limitNames = Object.keys(defaults).filter(
+  (key): key is keyof typeof defaults => key in defaults,
+)
 
 export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits> => {
   if (options === undefined) return defaults
@@ -74,9 +68,13 @@ export const resolveDeclaredLimits = (options: ImageLimitOptions = {}): Readonly
   return resolveLimits(limits)
 }
 
-function checkLimit(
-  limit: keyof ImageLimits,
-  limits: ImageLimits,
+// A codec can receive a tighter pixel count to protect a full preview canvas.
+export const canvasLimits = Symbol()
+type CanvasLimits = Pick<ImageLimits, 'maxPixels' | 'maxDecodedBytes'> & { maxWorkingBytes: number }
+
+function checkLimit<Name extends keyof ImageLimits | 'maxWorkingBytes'>(
+  limit: Name,
+  limits: Partial<Record<Name, number>>,
   required: number | bigint,
   subject: string,
   unit: 'bytes' | 'pixels' | 'frames' = 'pixels',
@@ -86,10 +84,9 @@ function checkLimit(
   const left: unknown = limits[limit]
   const allowed = typeof left === 'number' && left < 1 ? 0 : positiveInteger(limit, left)
   if (required <= allowed) return
-  const message =
-    limit === 'maxWidth' || limit === 'maxHeight' || limit === 'maxFrames'
-      ? `${subject} ${required} exceeds ${limit} ${allowed}`
-      : `${subject} ${required} ${unit}; ${limit} is ${allowed}`
+  const message = /^max(Width|Height|Frames)$/u.test(limit)
+    ? `${subject} ${required} exceeds ${limit} ${allowed}`
+    : `${subject} ${required} ${unit}; ${limit} is ${allowed}`
   throw new ImageError('LIMIT_EXCEEDED', message, {
     details: {
       stage,
@@ -123,7 +120,7 @@ export const validateImageDimensions = (
   width: number,
   height: number,
   frames: number,
-  limits: ImageLimits,
+  limits: ImageLimits & { [canvasLimits]?: CanvasLimits },
   decodedBytesPerPixel = 4,
 ): void => {
   positiveInteger('Decoded bytes per pixel', decodedBytesPerPixel)
@@ -136,8 +133,15 @@ export const validateImageDimensions = (
   checkLimit('maxFrames', limits, frames, 'Image frame count', 'frames')
 
   const pixels = BigInt(width) * BigInt(height)
-  checkLimit('maxPixels', limits, pixels, 'Image has')
+  const canvas = limits[canvasLimits]
+  const original = canvas ?? limits
+  checkLimit('maxPixels', original, pixels, 'Image has')
 
-  const decodedBytes = pixels * BigInt(decodedBytesPerPixel)
-  checkLimit('maxDecodedBytes', limits, decodedBytes, 'Worst-case decoded size is', 'bytes')
+  const decodedBytes =
+    pixels * BigInt(canvas ? Math.max(4, decodedBytesPerPixel) : decodedBytesPerPixel)
+  const limit =
+    canvas && canvas.maxWorkingBytes < canvas.maxDecodedBytes
+      ? 'maxWorkingBytes'
+      : 'maxDecodedBytes'
+  checkLimit(limit, original, decodedBytes, 'Image needs', 'bytes')
 }

@@ -1,9 +1,9 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
-import { limitExceeded } from '../errors.ts'
+import { ImageError, limitExceeded } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { limitNames } from '../limit-names.ts'
-import { defaultImageLimits, resolveLimits } from '../limits.ts'
+import { canvasLimits, defaultImageLimits, resolveLimits } from '../limits.ts'
 import { positiveInteger, recordValue } from '../scientific/input-values.ts'
 import type { PhotoMetadata } from './discover.ts'
 import type { InspectionLimits } from './types.ts'
@@ -44,38 +44,57 @@ export function inspectionLimits(value: unknown): Limits {
 
 /** JPEG and PSD stream rows. JPEG XL limits the display canvas and the decoder's private storage separately. */
 export function imageLimits(limits: Limits, codec: ImageCodec) {
+  const facts = codec[sourceFacts]
+  if (facts?.streamsRows || facts?.separateDecoderBudget) return resolveLimits(limits)
   const { maxInputBytes, maxPixels, maxDecodedBytes, maxWorkingBytes } = limits
-  if (codec[sourceFacts]?.streamsRows || codec[sourceFacts]?.separateDecoderBudget)
-    return resolveLimits({ maxInputBytes, maxPixels, maxDecodedBytes })
   const bytes = Math.min(maxWorkingBytes, maxDecodedBytes)
-  return resolveLimits({
+  return Object.freeze({
+    ...defaultImageLimits,
+    [canvasLimits]: limits,
     maxInputBytes,
     maxPixels: Math.min(maxPixels, Math.max(1, Math.floor(bytes / 4))),
     maxDecodedBytes: bytes,
-    ...(codec[sourceFacts]?.frameGeometry ? { maxFrames: maxPages } : {}),
+    ...(facts?.frameGeometry ? { maxFrames: maxPages } : {}),
   })
+}
+
+function issue(
+  limits: Limits,
+  limit: 'maxPixels' | 'maxDecodedBytes' | 'maxWorkingBytes',
+  required: number,
+) {
+  const allowed = limits[limit]
+  const unit = limit === 'maxPixels' ? 'pixels' : 'bytes'
+  return new ImageError(
+    'LIMIT_EXCEEDED',
+    `Image needs ${required} ${unit}. Raise ${limit} (${allowed}).`,
+    {
+      details: {
+        stage: 'decode',
+        limit,
+        allowed,
+        unit,
+        ...(Number.isSafeInteger(required) && { required }),
+      },
+    },
+  )
 }
 
 export function imageConstraint(metadata: PhotoMetadata, limits: Limits, codec: ImageCodec) {
   const { width, height, bitDepth = 8, hasAlpha } = metadata
   const pixels = width * height
   if (!Number.isSafeInteger(pixels) || pixels > limits.maxPixels)
-    return `Image has ${pixels} pixels. Raise maxPixels (${limits.maxPixels}) or use a smaller source.`
+    return issue(limits, 'maxPixels', pixels).message
   const colors = metadata.colorSpace === 'gray' ? 1 : 3
   const channels = metadata.channels ?? metadata.components ?? colors + Number(hasAlpha)
   const deep = codec[sourceFacts]?.deepSamples && bitDepth > 8
   const sampleBytes = metadata.sampleFormat === 'floating-point' ? 4 : deep ? 2 : 1
   const samples = metadata.decodedBytes ?? pixels * channels * sampleBytes
   const bytes = Math.max(4 * pixels, samples)
-  if (bytes > limits.maxDecodedBytes)
-    return `Image needs ${bytes} decoded bytes. Raise maxDecodedBytes (${limits.maxDecodedBytes}) or use a smaller source.`
-  if (metadata.decoderBytes && metadata.decoderBytes > limits.maxDecodedBytes)
-    return `The decoder needs at least ${metadata.decoderBytes} bytes. Raise maxDecodedBytes (${limits.maxDecodedBytes}) or use a smaller source.`
-  if (!codec[sourceFacts]?.streamsRows && bytes > limits.maxWorkingBytes) {
-    const needed = bytes.toLocaleString('en-US')
-    const allowed = limits.maxWorkingBytes.toLocaleString('en-US')
-    return `This image needs a preview budget of ${needed} bytes even for a crop. Use a smaller source or raise maxWorkingBytes (currently ${allowed}) in "limits".`
-  }
+  const decoded = Math.max(bytes, metadata.decoderBytes ?? 0)
+  if (decoded > limits.maxDecodedBytes) return issue(limits, 'maxDecodedBytes', decoded).message
+  if (!codec[sourceFacts]?.streamsRows && bytes > limits.maxWorkingBytes)
+    return issue(limits, 'maxWorkingBytes', bytes).message
   return undefined
 }
 
