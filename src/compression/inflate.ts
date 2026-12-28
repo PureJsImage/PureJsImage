@@ -1,4 +1,4 @@
-import { throwIfAborted } from '../abort.ts'
+import { throwIfAborted, waitForPromise } from '../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 
 // 32 KiB history, one 32 KiB output chunk and under 4 KiB for the two trees and lengths.
@@ -6,10 +6,11 @@ import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 export const inflateWorkingBytes = 69632
 
 // Let timers and events of the host run before the chunk goes on. Bare V8 has no timer.
-const afterTurn = <T>(chunk: T): T | Promise<T> =>
-  typeof setTimeout === 'function'
-    ? new Promise((resolve) => setTimeout(() => resolve(chunk), 0))
-    : chunk
+const afterTurn = async <T>(chunk: T, signal?: AbortSignal) => {
+  if (typeof setTimeout === 'function') await new Promise((resolve) => setTimeout(resolve, 0))
+  throwIfAborted(signal)
+  return chunk
+}
 
 function bad(): never {
   throw invalidInput('Invalid or incomplete Deflate stream')
@@ -21,6 +22,7 @@ class Bits {
   bytes: Uint8Array = new Uint8Array(0)
   at = 0
   done = false
+  busy = false
   left = 0
   value = 0
   readonly signal: AbortSignal | undefined
@@ -39,8 +41,9 @@ class Bits {
 
   async more(n: number) {
     while (!this.done && !this.fill(n)) {
-      const next = await this.input.next()
-      throwIfAborted(this.signal)
+      this.busy = true
+      const next = await waitForPromise(this.input.next(), this.signal)
+      this.busy = false
       if (next.done) this.done = true
       else {
         this.bytes = next.value
@@ -217,7 +220,7 @@ export async function* inflateChunks(
         high = b % 65521
       }
       // The yield waits for this promise. An await in the loop below would cost 10% time.
-      return turn ? afterTurn(chunk) : chunk
+      return turn ? afterTurn(chunk, signal) : chunk
     }
     let last = 0,
       fixed = false
@@ -306,7 +309,12 @@ export async function* inflateChunks(
       yield window.slice(0, total & 32767)
     throw error
   } finally {
-    if (!bits.done) await bits.input.return?.()
+    if (!bits.done) {
+      const closed = bits.input.return?.()
+      // A generator closes only after its open read. An abort does not wait for that.
+      if (bits.busy && signal?.aborted) closed?.catch(() => undefined)
+      else await closed
+    }
   }
 }
 
