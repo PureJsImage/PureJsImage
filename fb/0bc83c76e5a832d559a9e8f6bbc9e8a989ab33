@@ -1,0 +1,31 @@
+tests/animation-limits.test.ts
+  s_ca688f5e93e44c::t_912832ef7805b8 15-21
+tests/bombs.test.ts
+  s_ca688f5e93e44c::t_912832ef7805b8 6,103-140,145-154
+tests/browser-runtime.test.ts
+  s_ca688f5e93e44c::t_912832ef7805b8 23-30
+src/limits.ts
+  s_ca688f5e93e44c::t_7ff877003380e3 53-54,70,74,83,93
+  s_ca688f5e93e44c::t_8c5a1d485beff3 1,78,80-81,84,92,97-98
+  s_ca688f5e93e44c::t_b40b3fc8d38be5 45,51,58,71-73,88-90
+  s_ca688f5e93e44c::t_912832ef7805b8 46-50,52,87,94-96,112,117,134,137,140
+  s_ca688f5e93e44c::t_7f1d426e14d91b 77,82,86,91,110,131-132
+  s_ca688f5e93e44c::t_e85c2da2eebe5d 79,85,108
+  s_ca688f5e93e44c::t_3e37558122e495 75-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb0bc83c76e5a832d559a9e8f6bbc9e8a989ab33",
+  "prompts": {},
+  "sessions": {
+    "s_ca688f5e93e44c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-47b1-7100-becb-64888103bf73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
