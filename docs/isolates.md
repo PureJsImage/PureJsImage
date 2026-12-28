@@ -193,16 +193,15 @@ live outside it. It gives no bound on total memory. Only the thumbnail finished 
 ## Module sizes
 
 None of the five bundles had a remaining dynamic import, `eval` or `new Function`.
-These counts are from the first local workerd run, before the bare context changes.
-Run `node sizes.ts` and `node sizes.ts --checkout` for current counts in bytes.
+The counts are in bytes. Run `node sizes.ts` in the example folder to repeat them.
 
-| Job | Example export | npm 0.31.0 | Gzip | Checkout | Gzip |
+| Job | Example export | npm 0.31.0 | Gzip | npm 0.32.0 | Gzip |
 | --- | --- | ---: | ---: | ---: | ---: |
-| thumbnail | JPEG to width 800 | 245,237 | 90,370 | 245,508 | 90,605 |
-| page | Page 1 to PNG | 991,895 | 384,927 | 1,023,264 | 398,818 |
-| cite | Value and citation | 4,878,982 | 1,715,964 | 5,317,852 | 1,873,321 |
-| plane | Sum one TIFF plane | 397,355 | 137,079 | 398,614 | 138,710 |
-| command | All commands | 5,140,568 | 1,819,481 | 5,476,201 | 1,933,947 |
+| thumbnail | JPEG to width 800 | 245,237 | 90,370 | 244,876 | 91,337 |
+| page | Page 1 to PNG | 991,895 | 384,927 | 1,063,800 | 417,714 |
+| cite | Value and citation | 4,878,982 | 1,715,964 | 5,544,578 | 1,972,575 |
+| plane | Sum one TIFF plane | 397,355 | 137,079 | 396,607 | 139,689 |
+| command | All commands | 5,140,568 | 1,819,481 | 5,732,440 | 2,042,868 |
 
 ## Local measurements
 
