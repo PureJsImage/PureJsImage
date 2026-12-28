@@ -235,13 +235,16 @@ We ran the citation job twice per process in a fresh Linux cgroup with a
 the cache off, 117.4 MiB on first use and 73.2 MiB on reuse. At the end of each run the
 file charge was zero. The largest change was in anonymous memory.
 
-From the repository root, set `PJI_ASSETS` to the folder with `cite.mjs` and `cite.bin`
-from the same checkout. Run this on Linux with a systemd user session. The second and
-third commands that run Node share a new directory.
+Run this from the root of a [built checkout](../benchmark/isolates/README.md) on Linux with a
+systemd user session. The first two Node commands make the citation module and the PDF. The last
+two share a new cache directory. Compare `cgroupPeakBytes` in the three lines of JSON.
 
 ```sh
-export PJI_LIMIT_MB=128
-cache=$(mktemp -d "$TMPDIR/compile.XXXXXX")
+export PJI_LIMIT_MB=128 PJI_ASSETS=$(mktemp -d)
+node examples/cloudflare-dynamic-worker/module.ts cite "$PJI_ASSETS/cite.mjs" --checkout
+node -e "import { report } from './examples/cloudflare-dynamic-worker/sample.ts'
+process.stdout.write(report())" > "$PJI_ASSETS/cite.bin"
+cache=$(mktemp -d)
 env -u NODE_COMPILE_CACHE NODE_DISABLE_COMPILE_CACHE=1 node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
 env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
 env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
