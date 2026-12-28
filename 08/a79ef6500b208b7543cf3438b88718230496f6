@@ -1,0 +1,21 @@
+docs-astro/src/scripts/runtime-memory.ts
+  s_6619566bbf0d23::t_2135c36a358232 282,329
+browser-tests/site/runtime-memory.spec.ts
+  s_6619566bbf0d23::t_50e891fde05b1c 90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "08a79ef6500b208b7543cf3438b88718230496f6",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
