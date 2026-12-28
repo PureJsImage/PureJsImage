@@ -695,8 +695,9 @@ show the difference between reservations and peak RSS.
 
 Use the single-threaded reference JPEG codec with optional `autoOrient()`,
 one resize and JPEG output. Orientation storage stays in memory. The budget
-does not change quality, dimensions or pixels. Accelerators, embedded ICC
-profiles, metadata preservation and other operations raise
+does not change quality, dimensions or pixels. The decoder counts embedded ICC
+profiles up to 16 MiB, including chunks, the assembled profile, matrix or table transforms,
+lookup tables and row storage. Accelerators, metadata preservation and other operations raise
 `UNSUPPORTED_OPERATION` when their storage cannot be bounded. The decoder
 requires 2 MiB for header inspection. A smaller budget or a pass that cannot
 fit raises `LIMIT_EXCEEDED` during execution. Planning alone does not enforce

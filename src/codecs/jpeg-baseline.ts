@@ -485,15 +485,21 @@ const refuseDamage: JpegDamageHandler = (_rows, _height, error) => {
 
 /** The color profile of a file. A picture can be shown without it, so its errors wait for the end. */
 const profileReader = () => {
+  let bytes = 0
   const chunks: JpegIccChunk[] = []
   let failure: unknown
   return {
-    add(payload: Uint8Array, budgeted: boolean) {
+    add(payload: Uint8Array, budget: JpegFrameCheck | false | undefined) {
+      if (budget && payload.length >= 14 && segmentHasName(payload, 'ICC_PROFILE\0')) {
+        bytes += payload.length - 14
+        budget.checkProfile(bytes)
+        if (budget.inspectOnly) return
+      }
       try {
-        const chunk = parseJpegIccChunk(payload, 0, payload.byteLength, budgeted)
+        const chunk = parseJpegIccChunk(payload, 0, payload.byteLength)
         if (chunk) chunks.push(chunk)
       } catch (error) {
-        if (budgeted) throw error
+        if (budget) throw error
         failure ??= error
       }
     },
@@ -692,7 +698,7 @@ const sourceSegment = async (reader: SourceReader): Promise<Uint8Array> => {
 export const parseBaselineJpegSource = async (
   source: ImageSource,
   applyIcc = true,
-  budgeted = false,
+  budget: JpegFrameCheck | false = false,
   pdfColorTransform?: 0 | 1,
   pdf = false,
   onDamage = refuseDamage,
@@ -722,7 +728,7 @@ export const parseBaselineJpegSource = async (
       motionJpeg ||= isAvi1Segment(payload, start, end)
       jfif ||= isJfifSegment(payload, start, end)
     } else if (marker === 0xe2) {
-      profile.add(payload, !!budgeted)
+      profile.add(payload, budget)
     } else if (marker === 0xee) {
       adobeTransform = jpegAdobeTransform(payload, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
@@ -3496,7 +3502,7 @@ export const parseCoefficientJpegSource = async (
       else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
       else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
       else if (marker === 0xe2) {
-        profile.add(payload, !!budget)
+        profile.add(payload, budget)
       } else if (marker === 0xee) {
         adobeTransform = jpegAdobeTransform(payload, 0, end) ?? adobeTransform
       } else if (isArithmeticFrameMarker(marker)) {
@@ -3517,7 +3523,10 @@ export const parseCoefficientJpegSource = async (
         mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
         if (budget) {
           budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
-          if (budget.inspectOnly) return false
+          if (budget.inspectOnly) {
+            if (reader.position === source.size) return false
+            continue
+          }
         }
         components = progressiveFrameComponents(
           frame,
@@ -3537,6 +3546,7 @@ export const parseCoefficientJpegSource = async (
         if (end !== 2) throw invalidInterval()
         restartInterval = readUint16(payload, 0)
       } else if (marker === 0xda) {
+        if (budget?.inspectOnly && frame) return false
         if (!frame || !components) throw missingFrame()
         scanCount += 1
         if (scanCount > 1_024) throw invalidInput('JPEG scan count exceeds 1024')

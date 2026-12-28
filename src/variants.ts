@@ -719,7 +719,7 @@ const run = async <Input, Output extends Uint8Array>(
           `JPEG pass ${pass.items.map((item) => item.name).join(', ')} needs ${memory.requiredBytes} bytes, maxWorkingBytes=${memory.maxWorkingBytes}`,
         )
     }
-    if (layout && layout.frame.storage !== 'bands') {
+    if (layout && (layout.frame.storage !== 'bands' || layout.frame.iccBytes !== undefined)) {
       layout.inspectOnly = false
       decoder = await open()
     }
