@@ -143,6 +143,15 @@ describe('createTools', () => {
     await Promise.all([view.close(), other.close()])
   }, 30_000)
 
+  it('keeps managed budgets on the full conversion entry', async () => {
+    const single = createConvert({ codecs: [jpegCodec] })
+    const options = { name: 'photo.jpg', maxManagedBytes: 8388608 }
+    await expect(single(new Uint8Array(), { format: 'jpeg' }, options)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      details: { limit: 'maxManagedBytes' },
+    })
+  })
+
   it('names what is missing', async () => {
     const jpeg = await sharp({
       create: { width: 9, height: 7, channels: 3, background: '#336699' },
