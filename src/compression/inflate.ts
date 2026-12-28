@@ -201,12 +201,14 @@ export async function* inflateChunks(
         for (let i = 0; i < size; i++) crc = crcByte(crc, chunk[i] ?? 0)
       }
       if (format === 'deflate') {
+        let a = low,
+          b = high
         for (let i = 0; i < size; i++) {
-          low += chunk[i] ?? 0
-          high += low
+          a += chunk[i] ?? 0
+          b += a
         }
-        low %= 65521
-        high %= 65521
+        low = a % 65521
+        high = b % 65521
       }
       return chunk
     }
