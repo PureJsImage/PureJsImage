@@ -51,7 +51,11 @@ export function refused(
   // the command line, a stack or an unbounded user-supplied string.
   const json = JSON.stringify({
     schemaVersion: 1,
-    error: { code, message: message.slice(0, 4096) },
+    error: {
+      code,
+      message: message.slice(0, 4096),
+      details: !aborted && error instanceof ImageError ? error.details : undefined,
+    },
   })
   // A step that checks a result failed, so no file was written.
   return {
