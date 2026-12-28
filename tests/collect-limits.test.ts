@@ -165,6 +165,25 @@ it('keeps the words but never compares digits separated from their sign', async 
   expect(cell?.notes.join(' ')).toContain('sign')
 })
 
+it('keeps the words of a cell that shows its own sign', async () => {
+  for (const text of ['(30)', '<23.41', '23.41-']) {
+    const file = sheet([
+      ['Device', 32, 100],
+      ['Power', 132, 100],
+      ['Alpha', 32, 80],
+      [text, 132, 80],
+      ['Beta', 32, 60],
+      ['15.17', 132, 60],
+    ])
+    const name = { row: 'Alpha', heading: 'Power' }
+    const lines = await linesOf(file, { name, q: { ...name, unit: '1', min: 0 } })
+    expect(lines.map((line) => [line.value, line.within])).toEqual([
+      [text, undefined],
+      [text, undefined],
+    ])
+  }
+})
+
 it('checks separate signs on both sides and a drawn minus on a turned page', async () => {
   for (const file of [
     spaced('-', 90),

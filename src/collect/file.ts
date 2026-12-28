@@ -264,7 +264,7 @@ async function lineOf(
       ],
       citations,
     }
-  const uncertain = !first.value && first.notes.some((one) => isUnclearSign(one, text))
+  const uncertain = !first.value && first.notes.some(isUnclearSign)
   const { note, citation, ...number }: Read = uncertain
     ? {}
     : await numberOf(opened, first, unit, units)

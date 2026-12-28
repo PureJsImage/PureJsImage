@@ -19,8 +19,8 @@ export const isNoNumber = (note: string) => note.startsWith(start)
 
 const signNote = 'Check the sign in the picture.'
 const qualified = /^(?:[<>≤≥~≈±∓(] *[$€£¥]? *[.,]?\d|[$€£¥]?\d[\d.,]* *[-+±∓]$)/u
-export const isUnclearSign = (note: string, text = '') =>
-  isNoNumber(note) && (note.endsWith(signNote) || qualified.test(plain(text)))
+/** The words leave the sign out. In "(30)" or "<5" they show it, so they stay the answer. */
+export const isUnclearSign = (note: string) => isNoNumber(note) && note.endsWith(signNote)
 
 export { isUnit }
 
