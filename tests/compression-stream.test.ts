@@ -78,6 +78,19 @@ it('reads stored, fixed and dynamic codes and writes a zlib stream across blocks
   }
 })
 
+it('changes between fixed, dynamic and stored blocks in one stream', async () => {
+  const flush = { finishFlush: constants.Z_SYNC_FLUSH }
+  const fixed = { ...flush, strategy: constants.Z_FIXED }
+  const input = [1, 2, 3, 4, 5].map((n) => Buffer.from(random(400 * n).toString('hex')))
+  const raw = Buffer.concat([
+    ...input.map((part, i) => deflateRawSync(part, i === 2 ? flush : fixed)),
+    deflateRawSync('end', { strategy: constants.Z_FIXED }),
+  ])
+  const output = Buffer.concat([...input, Buffer.from('end')])
+  expect(inflateRawSync(raw).equals(output)).toBe(true)
+  expect((await unpack(raw, 'deflate-raw')).equals(output)).toBe(true)
+})
+
 // First store 32 KiB, then issue a length-three match at each possible distance.
 it('copies every distance across the window edge like zlib', async () => {
   const bytes = Buffer.alloc(150000)

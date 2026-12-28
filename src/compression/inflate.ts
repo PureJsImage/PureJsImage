@@ -210,22 +210,30 @@ export async function* inflateChunks(
       }
       return chunk
     }
-    let last = 0
+    let last = 0,
+      fixed = false
     do {
       throwIfAborted(signal)
-      last = await bits.read(1)
-      const kind = await bits.read(2)
+      if (!bits.fill(3)) await bits.more(3)
+      last = bits.take(1)
+      const kind = bits.take(2)
       let stored = 0
       if (kind === 0) {
         bits.take(bits.left & 7)
         stored = await bits.read(16)
         if ((stored ^ (await bits.read(16))) !== 65535) bad()
       } else if (kind === 1) {
-        lengths.fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280, 288).fill(5, 288)
-        literal.build(lengths, 0, 288, 'literal')
-        distance.build(lengths, 288, 320, 'distance')
-      } else if (kind === 2) await dynamic(bits, lengths, literal, distance)
-      else bad()
+        // A fixed block can have only ten bits. Keep the codes for the next one.
+        if (!fixed) {
+          lengths.fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280, 288).fill(5, 288)
+          literal.build(lengths, 0, 288, 'literal')
+          distance.build(lengths, 288, 320, 'distance')
+          fixed = true
+        }
+      } else if (kind === 2) {
+        fixed = false
+        await dynamic(bits, lengths, literal, distance)
+      } else bad()
       while (kind || stored) {
         let value: number
         if (!kind) {
