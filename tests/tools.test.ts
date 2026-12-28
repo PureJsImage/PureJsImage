@@ -189,6 +189,13 @@ const page = (contents: string) =>
   })
 
 describe('an app in one file', () => {
+  it('leaves the steps of a chain to its own host in a convert bundle', async () => {
+    const { metafile } = await page("export { convert } from './src/convert/index.ts'")
+    const [output] = Object.values(metafile.outputs)
+    expect(output?.inputs['src/blocks/resize/kernel.ts']?.bytesInOutput).toBeGreaterThan(0)
+    expect(output?.inputs['src/blocks/kernels.ts']).toBeUndefined()
+  })
+
   it('stays small with a map reader and PNG', async () => {
     const { outputFiles } = await page(`
       import { createTools } from './src/tools.ts'
