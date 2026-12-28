@@ -1,0 +1,35 @@
+benchmark/isolates/README.md
+  s_9162065fdd0c22::t_744b1d00f3b283 28,151-152,156-164
+benchmark/isolates/cell.mts
+  s_9162065fdd0c22::t_e4966339c1d80d 117-133
+benchmark/isolates/matrix.mts
+  s_9162065fdd0c22::t_17870aa16ed205 68,74-78,95,121
+benchmark/isolates/matrix.test.mts
+  s_9162065fdd0c22::t_05ee5425b87f0c 4,136-149
+benchmark/isolates/stress-agent.mts
+  s_9162065fdd0c22::t_e7c1d22b322c98 1-94
+benchmark/isolates/stress-job.ts
+  s_9162065fdd0c22::t_4bd5b32b919f02 9-58
+benchmark/isolates/stress.mts
+  s_9162065fdd0c22::t_3c8bb3974381ed 7,43-53,55-122,124-125
+benchmark/isolates/workerd.mts
+  s_9162065fdd0c22::t_8539e19cb149ab 48,59,141
+examples/cloudflare-dynamic-worker/worker.ts
+  s_9162065fdd0c22::t_4358155714c093 49,122-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "814abccaabfd41325e6bebfab85eebc7eb7aa70e",
+  "prompts": {},
+  "sessions": {
+    "s_9162065fdd0c22": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459c-7122-8f3a-5461572eb885",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
