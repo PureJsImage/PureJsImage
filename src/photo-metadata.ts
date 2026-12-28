@@ -6,6 +6,7 @@ import { isPng } from './codecs/png-common.ts'
 import { inflateWebPng } from './codecs/png-inflate.ts'
 import { parseWebp } from './codecs/webp-input.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { asciiBytes, decoderFor, savedEncoder } from './host-globals.ts'
 import { writeJpegMetadata } from './jpeg-metadata.ts'
 import { defaultImageLimits } from './limits.ts'
 import { directory, type JpegTags } from './photo-tags.ts'
@@ -19,17 +20,18 @@ export interface PhotoMetadataOptions extends AbortOptions {
   readonly xmp?: string | null
 }
 
-const utf8 = new TextEncoder()
-const keyword = utf8.encode('XML:com.adobe.xmp\0')
-const jpegId = utf8.encode('http://ns.adobe.com/xap/1.0/\0')
-const extended = utf8.encode('http://ns.adobe.com/xmp/extension/\0')
+const utf8 = savedEncoder()
+const keyword = asciiBytes('XML:com.adobe.xmp\0')
+const jpegId = asciiBytes('http://ns.adobe.com/xap/1.0/\0')
+const extended = asciiBytes('http://ns.adobe.com/xmp/extension/\0')
 const starts = (bytes: Uint8Array, id: Uint8Array) => id.every((v, i) => bytes[i] === v)
 const maxPacket = 65533 - jpegId.length
 function decode(data: Uint8Array) {
   if (data.length > maxPacket) throw limitExceeded('XMP exceeds one standard JPEG packet')
   if (!data.length || data.includes(0)) throw invalidInput('Expected a nonempty UTF-8 XMP packet')
+  const decoder = decoderFor('utf-8', { fatal: true, ignoreBOM: true })
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
+    return decoder.decode(data)
   } catch {
     throw invalidInput('Invalid XMP encoding')
   }

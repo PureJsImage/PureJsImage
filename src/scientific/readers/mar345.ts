@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -33,7 +34,7 @@ export const mar345ReaderDescriptor = Object.freeze({
   capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'xy' }),
 })
 
-const decoder = new TextDecoder('latin1')
+const decoder = savedDecoder('latin1')
 const signature = (bytes: Uint8Array) => {
   if (bytes.length < 140) return false
   const data = viewOf(bytes)

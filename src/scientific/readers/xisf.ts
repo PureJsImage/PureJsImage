@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, headerText } from '../../host-globals.ts'
 import { type ImageLimitOptions, resolveDeclaredLimits, resolveLimits } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
@@ -31,7 +32,7 @@ import {
 } from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
 
-const magic = new TextEncoder().encode('XISF0100')
+const magic = asciiBytes('XISF0100')
 const maxHeaderBytes = 4_194_304
 const maxOutputBytes = 8_388_608
 
@@ -55,12 +56,7 @@ const header = async (source: ImageSource, signal?: AbortSignal) => {
   if (length > maxHeaderBytes) throw limitExceeded('XISF header exceeds 4 MiB')
   const bytes = await readExactly(source, 16, length, options)
   throwIfAborted(signal)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('Invalid XISF header encoding')
-  }
+  const text = headerText(bytes, 'Invalid XISF header encoding')
   const root = parseXmlDocument(text, {
     maxElements: 32_768,
     maxDepth: 32,
@@ -470,13 +466,7 @@ export const readXisfProperty = async (
     (await loadXisfBlock(source, block, signal)) ??
     (await readExactly(source, block.offset, block.encoded, options))
   throwIfAborted(signal)
-  if (!Samples) {
-    try {
-      return { id, type, value: new TextDecoder('utf-8', { fatal: true }).decode(raw) }
-    } catch {
-      throw invalidInput('Invalid XISF UTF-8 property')
-    }
-  }
+  if (!Samples) return { id, type, value: headerText(raw, 'Invalid XISF UTF-8 property') }
   const value = new Samples(count)
   copySamples(raw, 0, raw.length, new Uint8Array(value.buffer), 0, size, block, nativeLittleEndian)
   return { id, type, value, shape }

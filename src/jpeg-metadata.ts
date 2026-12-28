@@ -1,6 +1,7 @@
 import type { AbortOptions } from './abort.ts'
 import { walkJpegMarkers } from './codecs/jpeg-marker-walk.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { asciiBytes, savedEncoder } from './host-globals.ts'
 import { directory, type JpegTags } from './photo-tags.ts'
 import { type ImageSink, sinkSignal } from './sink.ts'
 
@@ -13,12 +14,12 @@ export interface JpegMetadataOptions {
   /** Pixels per inch, in both directions. */
   readonly dpi?: number
 }
-const utf8 = new TextEncoder()
-const xmpId = utf8.encode('http://ns.adobe.com/xap/1.0/\0')
-const extendedId = utf8.encode('http://ns.adobe.com/xmp/extension/\0')
-const exifId = utf8.encode('Exif\0\0')
-const jfifId = utf8.encode('JFIF\0')
-const mpfId = utf8.encode('MPF\0')
+const utf8 = savedEncoder()
+const xmpId = asciiBytes('http://ns.adobe.com/xap/1.0/\0')
+const extendedId = asciiBytes('http://ns.adobe.com/xmp/extension/\0')
+const exifId = asciiBytes('Exif\0\0')
+const jfifId = asciiBytes('JFIF\0')
+const mpfId = asciiBytes('MPF\0')
 const starts = (bytes: Uint8Array, id: Uint8Array) => id.every((b, i) => bytes[i] === b)
 
 function app1(id: Uint8Array, body: Uint8Array) {

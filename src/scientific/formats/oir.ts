@@ -1,12 +1,13 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, decoderFor } from '../../host-globals.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 import { checkExtent, uint64, viewOf } from '../readers/microscopy-shared.ts'
 
 const invalid = (message: string) => invalidInput(`Olympus OIR ${message}`)
-const magic = new TextEncoder().encode('OLYMPUSRAWFORMAT')
+const magic = asciiBytes('OLYMPUSRAWFORMAT')
 export const isOir = (bytes: Uint8Array) => magic.every((b, i) => bytes[i] === b)
 
 const child = (parent: XmlElement, key: string) => {
@@ -27,7 +28,7 @@ const positive = (raw: string | undefined) => {
 }
 
 const xml = (bytes: Uint8Array, root: string) => {
-  const doc = parseXmlDocument(new TextDecoder().decode(bytes), { maxElements: 32768 })
+  const doc = parseXmlDocument(decoderFor().decode(bytes), { maxElements: 32768 })
   if (xmlLocalName(doc.name) !== root) throw invalid(`expected ${root} XML`)
   return doc
 }
@@ -234,7 +235,7 @@ export const readOir = async (context: Readonly<ScientificOpenContext>) => {
   const header = viewOf(bytes)
   if (
     !isOir(bytes) ||
-    new TextDecoder().decode(bytes.subarray(72, 80)) !== 'FLUOVIEW' ||
+    decoderFor().decode(bytes.subarray(72, 80)) !== 'FLUOVIEW' ||
     uint64(header, 32) !== source.size ||
     uint64(header, 56) !== 1
   )
@@ -258,7 +259,7 @@ export const readOir = async (context: Readonly<ScientificOpenContext>) => {
   const seen = new Set<number>()
   let frame: ReturnType<typeof frameProperties> | undefined
   let xmlBytes = 0
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   for (let i = 0; i < count - 1; i++) {
     throwIfAborted(context.signal)
     const offset = offsets[i],

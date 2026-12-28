@@ -1,13 +1,14 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { asciiBytes, decoderFor } from '../../host-globals.ts'
 import type { ImageSource } from '../../source.ts'
 import { readExactly } from '../../source.ts'
 import {
   parseXmlDocument,
+  type XmlElement,
   xmlChild,
   xmlChildren,
   xmlLocalName,
-  type XmlElement,
 } from '../../xml.ts'
 
 export const tiaEmiSignature = Uint8Array.of(
@@ -29,8 +30,8 @@ export const tiaEmiSignature = Uint8Array.of(
   0x01,
 )
 
-const openingMarker = new TextEncoder().encode('<ObjectInfo>')
-const closingMarker = new TextEncoder().encode('</ObjectInfo>')
+const openingMarker = asciiBytes('<ObjectInfo>')
+const closingMarker = asciiBytes('</ObjectInfo>')
 
 export interface TiaEmiLimits {
   readonly maxSourceBytes: number
@@ -259,7 +260,7 @@ export const indexTiaEmi = async (
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   })
   if (!hasTiaEmiSignature(bytes)) throw invalidInput('TIA EMI signature is absent')
-  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const decoder = decoderFor('utf-8', { fatal: true })
   const objects: TiaEmiObject[] = []
   let xmlBytes = 0
   let offset = tiaEmiSignature.byteLength

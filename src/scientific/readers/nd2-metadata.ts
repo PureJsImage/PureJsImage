@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, savedDecoder } from '../../host-globals.ts'
 import { parseXmlDocument, type XmlElement } from '../../xml.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import { checkExtent, indexAxis, uint64, viewOf } from './microscopy-shared.ts'
@@ -9,7 +10,7 @@ interface Fields {
 }
 
 const fields = (): Fields => ({ values: new Map(), groups: new Map() })
-const utf16 = new TextDecoder('utf-16le')
+const utf16 = savedDecoder('utf-16le')
 const relevant = new Set([
   'uiWidth',
   'uiHeight',
@@ -144,7 +145,7 @@ const binaryFields = (data: Uint8Array, expected: string): Fields => {
 
 export const nd2Fields = (data: Uint8Array, expected: string, xml: boolean): Fields => {
   if (!xml) return binaryFields(data, expected)
-  const wrapper = parseXmlDocument(new TextDecoder().decode(data), {
+  const wrapper = parseXmlDocument(decoderFor().decode(data), {
     maxElements: 65536,
     maxDepth: 48,
     maxCharacters: 4_194_304,

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, headerText } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
@@ -113,12 +114,7 @@ const parseHeader = (
 ): ParsedHeader => {
   const separator = blankLine(bytes)
   const textBytes = separator < 0 ? bytes : bytes.subarray(0, separator)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(textBytes)
-  } catch {
-    throw invalidInput('NRRD header is not valid UTF-8')
-  }
+  const text = headerText(textBytes, 'NRRD header is not valid UTF-8')
   const lines = text.replace(/\r\n?/gu, '\n').split('\n')
   const version = lines.shift()?.trim() ?? ''
   if (!magicPattern.test(version)) throw invalidInput('NRRD magic/version is invalid')
@@ -403,7 +399,7 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
         8,
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      const text = new TextDecoder().decode(bytes)
+      const text = decoderFor().decode(bytes)
       if (!/^NRRD000[1-5]$/u.test(text))
         return Object.freeze({ confidence: 0, reason: 'NRRD magic is absent' })
       const hinted = resourceHasHint(

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, headerText } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren } from '../../xml.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -90,7 +91,7 @@ export const empadReader: ScientificReader = Object.freeze({
     const { primary } = context
     const { extensions, mediaTypes } = empadReaderDescriptor
     if (!resourceHasHint(primary, extensions, mediaTypes)) return { confidence: 0 }
-    const prefix = new TextDecoder().decode(
+    const prefix = decoderFor().decode(
       await primary.source.read(0, Math.min(4096, primary.source.size), context),
     )
     const match =
@@ -107,12 +108,7 @@ export const empadReader: ScientificReader = Object.freeze({
     throwIfAborted(signal)
     if (primary.source.size > headerLimit) throw limitExceeded('EMPAD XML exceeds 1 MiB')
     const bytes = await readExactly(primary.source, 0, primary.source.size, context)
-    let text: string
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-    } catch {
-      throw invalidInput('EMPAD header must be UTF-8 XML')
-    }
+    const text = headerText(bytes, 'EMPAD header must be UTF-8 XML')
     const root = parseXmlDocument(text, { maxCharacters: headerLimit, maxElements: 16384 })
     if (root.name !== 'root') throw invalidInput('Expected EMPAD acquisition XML')
     const filename = normalizeScientificRelativeName(field(root, 'raw_file')?.attributes.filename)

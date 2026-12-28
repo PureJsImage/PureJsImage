@@ -1,9 +1,10 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import { bindImageSourceSignal, readExactly, SourceReader } from '../../source.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 
-const text = new TextDecoder()
+const text = savedDecoder()
 const headerLimit = 1048576
 const recordLimit = 268435456
 export const recordsPerRead = 262144

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, headerText } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import {
   normalizeScientificRelativeName,
@@ -28,12 +29,7 @@ interface Tile extends RecordLocation {
 }
 
 const parseIni = (bytes: Uint8Array) => {
-  let ini: string
-  try {
-    ini = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('Expected UTF-8 MIRAX Slidedat.ini')
-  }
+  const ini = headerText(bytes, 'Expected UTF-8 MIRAX Slidedat.ini')
   const fields = new Map<string, string>()
   const lines = ini.split('\n', 32769)
   if (lines.length > 32768) throw limitExceeded('Too many MIRAX Slidedat.ini lines')
@@ -163,7 +159,7 @@ const parseIni = (bytes: Uint8Array) => {
 // Index.dat has separate hierarchical and non-hierarchical page trees.
 // Only the first zoom level and the named position record are relevant.
 const parseIndex = (bytes: Uint8Array, slide: ReturnType<typeof parseIni>) => {
-  if (new TextDecoder().decode(bytes.subarray(0, 37)) !== `01.02${slide.slideId}`)
+  if (decoderFor().decode(bytes.subarray(0, 37)) !== `01.02${slide.slideId}`)
     throw invalidInput('MIRAX index version or slide identifier mismatch')
   const view = viewOf(bytes)
   const word = (at: number) => {
@@ -231,7 +227,7 @@ const checkDataHeader = (header: Uint8Array, id: string, file: number) => {
   const serial = String(file).padStart(3, '0')
   // Saved slides may encode the two fixed-width ASCII fields as truncated
   // UTF-16LE. Only 16 characters of the slide identifier survive in that case.
-  const text = new TextDecoder().decode(header)
+  const text = decoderFor().decode(header)
   if (text === `01.01${id}${serial}`) return
   const wide = (value: string) => value.split('').join('\0').slice(0, value.length)
   if (text !== `01.01${wide(id)}${wide(serial)}`)

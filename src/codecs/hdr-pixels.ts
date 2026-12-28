@@ -1,17 +1,19 @@
 import type { DecodeRequest, EncodeRequest, ImageDecoder, ImageEncoder } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
+import { savedEncoder } from '../host-globals.ts'
 import type { ImageLimits } from '../limits.ts'
 import { hasCompleteRows, type PixelBlock, type PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
-import { type HdrDescription, describeHdr } from './hdr.ts'
+import { describeHdr, type HdrDescription } from './hdr.ts'
 import { SourceCursor } from './source-cursor.ts'
+
 const maximumRleLength = 0x7fff
 const minimumRleLength = 8
 // A packet code above 128 means a run, so a literal packet holds at most 128 samples.
 const maximumLiteralLength = 128
 
-const textEncoder = new TextEncoder()
+const textEncoder = savedEncoder()
 
 interface Region {
   readonly x: number
