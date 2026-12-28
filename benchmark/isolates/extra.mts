@@ -87,6 +87,11 @@ export const extra = {
     'png',
     alpha,
   ),
+  'png-alpha-sink': task(
+    'alpha',
+    input('alpha', 184946, '00877f09e51373e2c5b653a52626f14eb8a74836cb249960c7da39454a58888c'),
+    true,
+  ),
   'png-interlaced': task(
     'alpha',
     input('adam7', 381975, '6f7ac9e7fd8badeaabbf43bdc7ce0626d46179a9a6c1b3fb48ba643b7ee4f60e'),

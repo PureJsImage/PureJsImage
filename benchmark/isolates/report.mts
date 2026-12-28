@@ -173,6 +173,11 @@ export function report(file: string, csvFile?: string, site?: string) {
       n: rows.length,
       firstMs: metric((r) => r.timing?.firstMs),
       warmMs: range(rows.flatMap((r) => r.timing?.warmMs ?? [])),
+      ...(rows[0]?.settings?.forcedGC && {
+        reservedBytes: metric((r) => r.memory?.managedRequiredBytes),
+        liveSampleBytes: metric((r) => r.measurements?.managedSampleBytes),
+        forcedGC: true,
+      }),
       rssMiB: metric((r) => r.memory?.processPeakRssBytes, mib),
       hostMiB: metric((r) => r.memory?.hostSampleBytes, mib),
       guestMiB: metric((r) => r.memory?.guestSampleBytes, mib),

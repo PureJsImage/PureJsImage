@@ -150,6 +150,11 @@ export function outcome(
   const extra = data.measurements ?? {}
   if (!isMemory(memory) || !measurements(extra))
     return problem(row, 'failed', 'Invalid memory or counter value')
+  if (row.settings?.forcedGC) {
+    if (!memory.managedRequiredBytes || !extra.managedSampleBytes || !extra.forcedCollections)
+      return problem(row, 'failed', 'Missing managed samples')
+    row = { ...row, settings: { ...row.settings, maxManagedBytes: memory.managedRequiredBytes } }
+  }
   const unavailable: Record<string, string> = {}
   const elapsed = (timing.firstMs ?? 0) + timing.warmMs.reduce((a, b) => a + b, 0)
   if (elapsed > 0 && !stress) extra.callsPerSecond = (1000 * calls) / elapsed
@@ -168,7 +173,10 @@ export function outcome(
       unavailable[key] = row.pass === 'time' ? 'No inspector in timing pass' : 'No separate isolate'
   }
   if (timing.loadMs === null) unavailable.loadMs = 'No separate load trial'
-  if (timing.firstMs === null) unavailable.firstMs = 'Inspector attached'
+  if (timing.firstMs === null)
+    unavailable.firstMs = row.settings?.forcedGC
+      ? 'Forced garbage collection'
+      : 'Inspector attached'
   if (extra.cpuMs === undefined) unavailable.cpuMs = 'No CPU counter for this pass'
   return {
     ...row,
@@ -189,15 +197,17 @@ export function invoke(row: Row, job: Job, assets: string) {
   const host = hosts.includes(mode)
   const adapter = join(
     here,
-    row.job === 'stress'
-      ? 'stress.mts'
-      : host
-        ? existsSync(join(here, 'hosts', `${mode}.mts`))
-          ? `hosts/${mode}.mts`
-          : 'hosts/run.mts'
-        : workers.includes(mode)
-          ? 'workerd.mts'
-          : 'server.mts',
+    row.api?.startsWith('browser.')
+      ? 'conversion.mts'
+      : row.job === 'stress'
+        ? 'stress.mts'
+        : host
+          ? existsSync(join(here, 'hosts', `${mode}.mts`))
+            ? `hosts/${mode}.mts`
+            : 'hosts/run.mts'
+          : workers.includes(mode)
+            ? 'workerd.mts'
+            : 'server.mts',
   )
   if (!existsSync(adapter))
     return problem(row, host ? 'untested' : 'failed', `Adapter unavailable for ${mode}`)
@@ -209,7 +219,7 @@ export function invoke(row: Row, job: Job, assets: string) {
   const bin =
     mode === 'deno' ? (process.env.DENO_BIN ?? 'deno') : mode === 'bun' ? 'bun' : process.execPath
   const args =
-    row.job === 'stress'
+    row.job === 'stress' || row.settings?.forcedGC
       ? ['--expose-gc']
       : mode === 'deno'
         ? [

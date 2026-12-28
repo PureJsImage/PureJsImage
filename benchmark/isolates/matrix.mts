@@ -45,6 +45,8 @@ function options() {
       smoke: flag,
       full: flag,
       stress: flag,
+      managed: flag,
+      convenience: flag,
       report: string,
       csv: string,
       site: string,
@@ -58,7 +60,7 @@ async function main() {
   const output = v.out ?? join(tmpdir(), `isolates-${Date.now()}-${process.pid}.json`)
   if (v.help) {
     console.log(
-      `See benchmark/isolates/README.md. Choose --smoke, --full, --stress or --jobs ${jobs.join(',')} --modes ${modes.join(',')} [--calls N --trials N --no-instrument --label NAME --package FILE.tgz | --checkout DIR --baseline FILE.tgz --out FILE]. Export with --report FILE --csv FILE --site FILE.`,
+      `See benchmark/isolates/README.md. Choose --smoke, --full, --stress, --managed, --convenience or --jobs ${jobs.join(',')} --modes ${modes.join(',')} [--calls N --trials N --no-instrument --label NAME --package FILE.tgz | --checkout DIR --baseline FILE.tgz --out FILE]. Export with --report FILE --csv FILE --site FILE.`,
     )
     return
   }
@@ -66,7 +68,7 @@ async function main() {
   assert(!(v.package && v.checkout), 'Choose one package or checkout')
   assert([v.full, v.smoke, v.stress].filter(Boolean).length <= 1, 'Choose one preset')
   if (v.stress) assert(!v.jobs && !v.calls, 'Stress uses a fixed JPEG series')
-  const selected =
+  const selected: readonly Job[] =
     v.jobs === 'all' || (v.full && !v.jobs)
       ? defaults
       : select(v.jobs ?? (v.full ? 'all' : v.smoke ? 'empty' : 'thumbnail'), jobs)
@@ -76,8 +78,25 @@ async function main() {
       runtimes.every((mode) => mode === 'node' || mode === 'agent'),
       'Stress supports node and agent',
     )
+  const managed = ['thumbnail', 'thumbnail-sink', 'png-alpha', 'png-alpha-sink']
+  if (v.managed || v.convenience || selected.includes('png-alpha-sink')) {
+    assert(
+      !v.stress && runtimes.every((mode) => mode === 'node'),
+      'Use Node for the conversion pass',
+    )
+    const choices = v.managed
+      ? managed
+      : [...managed, 'progressive', 'exif-rotated', 'inspect-large']
+    if (v.managed || v.convenience)
+      assert(
+        selected.every((job) => choices.includes(job)),
+        `Choose ${choices.join(', ')}`,
+      )
+    if (v.managed)
+      assert(!v.calls && !v['no-instrument'], 'Managed memory forces GC during one conversion')
+  }
   const trials = Number(v.trials ?? (v.baseline ? 7 : 1)),
-    calls = v.stress ? 158 : Number(v.calls ?? (v.smoke ? 1 : 2))
+    calls = v.managed ? 1 : v.stress ? 158 : Number(v.calls ?? (v.smoke ? 1 : 2))
   assert(
     Number.isSafeInteger(trials) &&
       trials > 0 &&
@@ -92,7 +111,11 @@ async function main() {
   if (v.baseline) targets.push(target(v.baseline))
   targets.push(target(v.package ?? v.checkout ?? '.'))
   const passes = (mode: string): Pass[] =>
-    !v.stress && workers.includes(mode) && !v['no-instrument'] ? ['time', 'memory'] : ['time']
+    v.managed
+      ? ['memory']
+      : !v.stress && workers.includes(mode) && !v['no-instrument']
+        ? ['time', 'memory']
+        : ['time']
   const plan = runtimes.flatMap((mode) => {
     const limits =
       mode === 'isolated-vm'
@@ -119,8 +142,9 @@ async function main() {
       calls,
       planned,
       instrument: !v.stress && !v['no-instrument'],
-      method:
-        'Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage.',
+      method: v.managed
+        ? 'Forced garbage collection at reads, writes and return. Sampled live backing stores exclude caller input. No timing.'
+        : 'Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage.',
     },
     rows: [],
   }
@@ -140,6 +164,7 @@ async function main() {
     pass: Pass,
     limitMB: number | undefined,
   ) {
+    const convenience = Boolean(v.managed || v.convenience || job === 'png-alpha-sink')
     const base: Row = {
       job: v.stress ? 'stress' : job,
       mode,
@@ -149,8 +174,14 @@ async function main() {
       reason: 'No result',
       expected: false,
       location: 'local',
-      api: optional(job) ? extra[job].api : api[job],
-      destination: job === 'thumbnail-sink' ? 'sink' : 'collect',
+      api: convenience
+        ? job === 'inspect-large'
+          ? 'browser.inspect'
+          : 'browser.convert'
+        : optional(job)
+          ? extra[job].api
+          : api[job],
+      destination: job.endsWith('-sink') ? 'sink' : 'collect',
       input: description(job),
       timing: null,
       memory: null,
@@ -163,7 +194,8 @@ async function main() {
         ...(mode === 'agent' || mode === 'binding' ? { cpuLimitMs: 3000, subRequests: 4 } : {}),
         ...(v.stress ? { failedProbes: 1, cancelledProbes: 1, maxInFlight: 4 } : {}),
         calls: pass === 'memory' ? 1 : calls,
-        warmup: pass === 'memory' && mode !== 'direct' ? 1 : 0,
+        ...(v.managed && { forcedGC: true }),
+        warmup: !v.managed && pass === 'memory' && mode !== 'direct' ? 1 : 0,
       },
     }
     try {
@@ -171,7 +203,12 @@ async function main() {
         return problem(base, 'skipped', 'This host adapter accepts only reference jobs')
       if (job === 'scan-page' && !process.env.PJI_SCAN_PNG)
         return problem(base, 'untested', 'Set PJI_SCAN_PNG to the Haeckel scan')
-      const { assets, bundle } = await prepare(t, v.stress ? 'stress' : job, mode === 'node-public')
+      const { assets, bundle } = await prepare(
+        t,
+        v.stress ? 'stress' : job,
+        mode === 'node-public',
+        convenience,
+      )
       base.bundle = bundle
       return invoke(base, job, assets)
     } catch (error) {

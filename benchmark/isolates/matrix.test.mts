@@ -189,3 +189,30 @@ test('pairs alternating trials and marks changes that cross zero', () => {
 test('rejects a substitute scan before decoding it', () => {
   expect(() => scanSource(import.meta.filename)).toThrow('Wrong Haeckel scan')
 })
+
+test('keeps forced GC samples separate from the reservation and timing', () => {
+  const measured: Row = {
+    ...row,
+    mode: 'node',
+    pass: 'memory',
+    settings: { calls: 1, forcedGC: true },
+  }
+  const run = (managedSampleBytes: number) =>
+    outcome(measured, 'cite', {
+      ...response,
+      stdout: JSON.stringify({
+        ...adapter,
+        checks: [proofs.cite.digest],
+        timing: { loadMs: null, firstMs: null, warmMs: [] },
+        memory: { managedRequiredBytes: 100 },
+        measurements: { managedSampleBytes, forcedCollections: 3 },
+      }),
+    })
+  expect(run(0).status).toBe('failed')
+  expect(run(80)).toMatchObject({
+    status: 'ok',
+    settings: { maxManagedBytes: 100 },
+    measurements: { managedSampleBytes: 80 },
+    timing: { firstMs: null },
+  })
+})

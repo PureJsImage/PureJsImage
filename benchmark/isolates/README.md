@@ -329,3 +329,32 @@ JS
 
 Record the engine and package versions, which globals it supplies, the result and the first
 error. Passing the JPEG alone leaves the stream jobs open.
+
+## Compare imports and sample managed buffers
+
+Run the four photo jobs once with the narrow codec imports and once with the
+browser convenience functions. The runner checks the same dimensions and JPEG
+digests in both cases. The PNG sink hashes each chunk as it arrives. After the
+timed calls it compares every digest with a collected file from the same runtime
+and checks its decoded pixels. That extra conversion is outside the RSS reading.
+
+```sh
+photos=inspect-large,thumbnail,progressive,exif-rotated
+npm run bench:isolates -- --jobs "$photos"
+npm run bench:isolates -- --convenience --jobs "$photos"
+outputs=thumbnail,thumbnail-sink,png-alpha,png-alpha-sink
+npm run bench:isolates -- --convenience --jobs "$outputs"
+npm run bench:isolates -- --managed --jobs "$outputs"
+```
+
+These options and the PNG sink use Node. The separate managed pass forces
+garbage collection. It records no times. It calls `explainConvert` for the
+destination, then passes the exact reservation as `maxManagedBytes`. A fresh
+process wraps typed array and ArrayBuffer constructors for one conversion.
+It counts each observed backing store once and excludes the original input.
+At the first 16 reads, each sink write and return, it waits a turn, requests GC
+and sums the live stores through weak references. `managedSampleBytes` is the
+largest sample. `managedRequiredBytes` is the reservation. Short-lived stores
+between samples and allocations that bypass the constructors can be missed.
+Runtime buffers exposed through views can be included. The sample cannot prove
+an upper bound or predict process RSS.
