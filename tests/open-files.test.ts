@@ -33,3 +33,9 @@ it('survives views that nobody closed, and closes their files', async () => {
   ])
   expect(stdout.trim()).toBe('still here')
 })
+
+it('releases the input bytes of closed PDF pages and image views', async () => {
+  const program = fileURLToPath(new URL('./helpers/closed-inputs.ts', import.meta.url))
+  const { stdout } = await promisify(execFile)(process.execPath, ['--expose-gc', program])
+  expect(stdout.trim()).toBe('')
+})
