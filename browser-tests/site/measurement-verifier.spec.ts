@@ -406,7 +406,7 @@ test('replay a calibrated ENVI CLI result from its original pair or nested folde
   await writeFile(otherHeader, calibration.replace('wavelength units = nm', ''))
   await original.setInputFiles([otherHeader, binary])
   await expect(page.locator('#mv-original')).toHaveText('Unavailable')
-  await expect(page.locator('#mv-message')).toContainText('explicit nm units')
+  await expect(page.locator('#mv-message')).toContainText('need wavelengths in nm')
   await expect(page.locator('#measurement-verifier')).not.toContainText('private source')
   await verified(page, 'integrity')
   await verified(page, 'subset')

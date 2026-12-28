@@ -215,9 +215,7 @@ test('answers with the value of a row and a heading @smoke', async ({ page }) =>
   await expect(page.locator('#command')).toContainText(
     "cite './fans-1.pdf' --row 'High' --heading 'Power (W)' --near 'Fan A' --max-tokens 512",
   )
-  // The command keeps a list of names, because it takes several.
-  const { row: rows, heading: headings, ...made } = await shownCitation(page)
-  expect(await inTerminal(page)).toEqual({ ...made, row: [rows], heading: [headings] })
+  expect(await inTerminal(page)).toEqual(await shownCitation(page))
 
   // Without the group, two cells fit. The page picks none.
   await near.fill('')
