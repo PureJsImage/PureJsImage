@@ -28,8 +28,8 @@ export async function port() {
   return address.port
 }
 
-const tick = 1000 / Number(execFileSync('getconf', ['CLK_TCK']))
 export function meter() {
+  const tick = 1000 / Number(execFileSync('getconf', ['CLK_TCK']))
   const children = execFileSync('ps', [
     '-o',
     'pid=,comm=',
@@ -49,7 +49,11 @@ function record(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null
 }
 
-export async function inspect(port: number, name: string) {
+export async function inspect(
+  port: number,
+  name: string,
+  endpoints?: (before: number, after: number) => void,
+) {
   const list: unknown = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
   assert(Array.isArray(list))
   const target: unknown = list.find((item: unknown) => record(item) && item.id === name)
@@ -70,7 +74,9 @@ export async function inspect(port: number, name: string) {
         typeof usage.usedSize === 'number' &&
         typeof usage.backingStorageSize === 'number',
     )
-    peak = Math.max(peak, usage.usedSize + usage.backingStorageSize)
+    const bytes = usage.usedSize + usage.backingStorageSize
+    peak = Math.max(peak, bytes)
+    return bytes
   }
   socket.onmessage = async ({ data }) => {
     const message: unknown = JSON.parse(data)
@@ -85,9 +91,10 @@ export async function inspect(port: number, name: string) {
     }
   }
   await send('Debugger.enable')
-  await sample()
+  const before = await sample()
   return async () => {
-    await sample()
+    const after = await sample()
+    endpoints?.(before, after)
     socket.close()
     return peak / 1e6
   }

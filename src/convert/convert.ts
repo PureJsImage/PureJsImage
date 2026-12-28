@@ -2,7 +2,7 @@ import { type AbortOptions, cancellable, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
-import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
+import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
@@ -109,13 +109,15 @@ function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
   return file.codec[sourceFacts]?.display ? !selectsSamples(recipe) : !needsValues(recipe)
 }
 
-type Command = 'convert' | 'explain' | 'many'
+const commandOptions = {
+  convert: [...optionNames, 'sink', 'maxManagedBytes'],
+  explain: [...optionNames, 'destination', 'maxManagedBytes'],
+  many: optionNames,
+}
+type Command = keyof typeof commandOptions
 
 function checkOptions(options: object, command: Command) {
-  const allowed = command === 'many' ? optionNames : [...optionNames]
-  if (command === 'convert') allowed.push('sink')
   if (command === 'explain' && 'destination' in options) {
-    allowed.push('destination')
     if (
       options.destination !== undefined &&
       options.destination !== 'collect' &&
@@ -123,10 +125,9 @@ function checkOptions(options: object, command: Command) {
     )
       throw invalidInput('Set "destination" to "collect" or "sink".')
   }
-  if (command !== 'many' && 'maxManagedBytes' in options) allowed.push('maxManagedBytes')
   if (Object.hasOwn(options, 'dataset'))
     throw invalidInput('Set "dataset" in the recipe, the second argument.')
-  checkKeys(options, allowed, 'option')
+  checkKeys(options, commandOptions[command], 'option')
 }
 
 const isChain = (input: unknown): input is Chain =>
@@ -271,31 +272,32 @@ export function reserveHeaders(budget: Budget, bytes: number) {
       ...budget,
       status: 'over',
       buffers: [],
-      requiredBytes: bytes,
-      reason: `Header inspection needs at least ${bytes} bytes, above maxManagedBytes (${budget.maxBytes}).`,
+      reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
     })
 }
 
 export function refuse(memory: ManagedMemory): never {
   const { requiredBytes, maxBytes, reason, buffers } = memory
   const collection = buffers.find((b) => b.kind === 'collection')
-  const details = {
+  const sink = requiredBytes === undefined ? undefined : requiredBytes - (collection?.bytes ?? 0)
+  const noneFit = sink !== undefined && sink > maxBytes
+  const required = noneFit ? sink : requiredBytes
+  const message = noneFit
+    ? `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes.`
+    : reason
+  const details: ImageErrorDetails = {
     stage: 'plan',
     limit: 'maxManagedBytes',
     unit: 'bytes',
     allowed: maxBytes,
     bytesWritten: 0,
-    ...(requiredBytes === undefined ? {} : { required: requiredBytes }),
-    ...(collection && requiredBytes !== undefined
-      ? {
-          alternatives: [
-            { change: 'sink', sameOutput: true, requiredBytes: requiredBytes - collection.bytes },
-          ],
-        }
+    ...(required === undefined ? {} : { required }),
+    ...(collection && sink !== undefined && sink <= maxBytes
+      ? { alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }] }
       : {}),
   }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw Object.assign(new ImageError(code, reason), { details })
+  throw new ImageError(code, message, { details })
 }
 
 type Job = Omit<PhotoJob, 'sink'> & Pick<DataRequest, 'sink'>

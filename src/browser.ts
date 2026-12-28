@@ -50,7 +50,7 @@ export type {
   PreservedMetadata,
 } from './codec.ts'
 export { CodecRegistry } from './codec.ts'
-export type { ImageErrorCode } from './errors.ts'
+export type { ImageErrorCode, ImageErrorDetails } from './errors.ts'
 export { ImageError } from './errors.ts'
 export type { ImageExecutionOptions, ImageOpenOptions } from './image-core.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'

@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from 'node:zlib'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openImage } from '../src/blocks/node.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -129,6 +129,25 @@ describe('PNG files with many chunks', () => {
 })
 
 describe('PNG source reads', () => {
+  it('feeds a compact picture to the web inflater in small writes', async () => {
+    const rows = Buffer.alloc(4201 * 1000)
+    const data = deflateSync(rows, { level: 1 })
+    expect(data.length).toBeGreaterThan(8192)
+    const input = Buffer.concat([start(1400, 1000), chunk('IDAT', data), chunk('IEND')])
+    const writes = vi.spyOn(WritableStreamDefaultWriter.prototype, 'write')
+    try {
+      const pixels = await decode(countingSource(input).source)
+      expect(pixels.equals(Buffer.alloc(4200 * 1000))).toBe(true)
+      expect(writes.mock.calls.length).toBeGreaterThan(1)
+      for (const [part] of writes.mock.calls) {
+        if (!(part instanceof Uint8Array)) throw new Error('Expected a compressed byte array')
+        expect(part.length).toBeLessThanOrEqual(8192)
+      }
+    } finally {
+      writes.mockRestore()
+    }
+  })
+
   it('opens a still PNG at its first IDAT chunk and reads the image data once', async () => {
     const { pixels, data } = noise(1024, 916)
     const input = Buffer.concat([

@@ -23,6 +23,7 @@ import { drawCited } from './picture.ts'
 import { column, rowPages, underName } from './row-pages.ts'
 import { upright } from './turn.ts'
 import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
+import { isUnit } from './units.ts'
 
 /** Rows of one question that are cited. */
 const mostRows = 500
@@ -219,8 +220,8 @@ function withGroups(rows: readonly Row[], alone: readonly Named[]) {
           besideHeads(one, named),
       )
       .sort((a, b) => b.cell.y - a.cell.y)[0]
-    if (!group) {
-      const context = named.table.context
+    const context = named.table.context
+    if (!group || (context && context.y > group.cell.y)) {
       return context ? { ...row, item: `${context.text} > ${row.item}` } : row
     }
     used.add(group)
@@ -406,7 +407,11 @@ export async function citeRows(
         : cell.table.label.filter((one) => !below.some((note) => hasWords(one, note.cell)))
       const isShared = own !== undefined && shares.has(headOf(own))
       const said = own && !isShared ? own.cell.text : (label?.text ?? textOf(full))
+      const lastName = full.at(-1)
       const notes = [
+        ...(full.length > 2 && lastName && isUnit(lastName.text)
+          ? [`Check the row name. "${lastName.text}" can be a unit.`]
+          : []),
         ...(name === undefined || label || own?.heading?.level === 3
           ? []
           : [

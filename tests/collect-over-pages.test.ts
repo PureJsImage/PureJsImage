@@ -266,3 +266,81 @@ it('reads a page without a table that goes on only once for all questions', asyn
     drawings.mockRestore()
   }
 })
+
+it('gives each row the same answer alone and in a batch, with separate crop bytes', async () => {
+  const power = { each: 'row', page: 1, heading: 'Power (W)', unit: 'W' }
+  const values = {
+    power,
+    limit: { ...power, heading: 'Limit (W)' },
+    copy: { ...power, max: 11 },
+    changed: { ...power, unit: 'mW', max: { heading: 'Limit (W)' } },
+    near: { ...power, near: 'Full load' },
+    other: { ...power, page: 2 },
+    again: power,
+  }
+  const files = [
+    {
+      name: 'first.pdf',
+      input: file(drawn(x, 110, [head, ['Alpha', '10', '11'], ['Beta', '12', '13']]), next),
+    },
+    {
+      name: 'second.pdf',
+      input: file(
+        drawn(x, 110, [
+          ['Pump', 'Output power (W)', 'Power limit (W)'],
+          ['A', '23', '25'],
+          ['B', '24', '26'],
+        ]),
+        next,
+      ),
+    },
+  ]
+  const read = async (questions: Record<string, JobValue>) => {
+    const answers = []
+    for await (const result of collect(files, { values: questions })) answers.push(result)
+    return answers
+  }
+  const batch = await read(values)
+  expect(batch[0]?.lines[0]).toMatchObject({ text: '10', state: 'yes' })
+  expect(batch[1]?.lines[0]).toMatchObject({ text: '23', state: 'unclear' })
+  for (const [name, question] of Object.entries(values)) {
+    const single = await read({ [name]: question })
+    for (const [i, answer] of single.entries()) {
+      const many = batch[i]?.lines.filter((line) => line.name === name)
+      expect(JSON.stringify(many)).toEqual(JSON.stringify(answer.lines))
+    }
+  }
+  for (const { lines } of batch) {
+    const original = lines[0]?.picture
+    const copy = lines.find((line) => line.name === 'again')?.picture
+    expect(original).toBeDefined()
+    expect(copy?.bytes).not.toBe(original?.bytes)
+    expect(copy?.toFile(0, 0)).toEqual(original?.toFile(0, 0))
+  }
+})
+
+it('stops between repeated row questions and closes the document', async () => {
+  const stop = new AbortController()
+  const power = { each: 'row', heading: 'Power (W)' }
+  const close = vi.spyOn(Paper.prototype, 'close')
+  const text = Paper.prototype.text
+  const read = vi.spyOn(Paper.prototype, 'text').mockImplementationOnce(function (
+    this: Paper,
+    page,
+  ) {
+    setTimeout(() => stop.abort('stop after one row question'))
+    return text.call(this, page)
+  })
+  try {
+    const answers = collect(
+      [{ name: 'pumps.pdf', input: file(first) }],
+      { values: { power, copy: power, third: power } },
+      { signal: stop.signal },
+    )
+    await expect(answers.next()).rejects.toBe('stop after one row question')
+    expect(close).toHaveBeenCalledTimes(1)
+  } finally {
+    read.mockRestore()
+    close.mockRestore()
+  }
+})

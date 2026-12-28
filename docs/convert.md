@@ -125,8 +125,10 @@ the same file in chunks. Each write waits for the previous one.
 The plan reads headers without decoding pixels. The limit you pass to `explainConvert` is
 for the proposed conversion. `convert` checks the actual input again. A tiny limit can
 stop it before it reads the header. In that case the error gives the space needed for
-inspection. A refusal aborts the sink once without writing. A later failure can leave a
-partial file. Discard it.
+inspection. Use `explainConvert` or `--explain` to get the full bound. When neither
+destination fits, the error gives the minimum needed with a sink. The plan still
+shows the bound for the requested destination. A refusal aborts the sink once without
+writing. A later failure can leave a partial file. Discard it.
 
 The bound covers the built-in baseline and progressive JPEG decoder, one resize and
 JPEG output. It includes file probes, read buffers, metadata, progressive coefficients,
@@ -135,9 +137,13 @@ input and source storage, bytes retained by the sink, JavaScript objects and cod
 runtime internals and other calls. Leave room for these when setting a process limit.
 
 Use a file, bytes or a source you provide. A URL adds an HTTP cache. Embedded ICC profiles,
-a region, other codecs and recipes without a resize have no bound here. `accept`, `maxBytes`
-and `maxBase64Bytes` can require several encodes. A memory limit never changes quality or
-size to make the recipe fit.
+a region, other codecs, `accept` and recipes without a resize have no bound here.
+
+With `maxBytes` or `maxBase64Bytes`, set both dimensions and choose `cover`, `contain`
+or `fill`. The search keeps the best file while it tries the next quality. Both files
+count toward the budget even with a sink. Each trial decodes the photo again to save
+space. The default `inside` fit can try smaller sizes with different buffers, so its
+bound is unknown. A memory limit never changes quality or size to make the recipe fit.
 
 ### Which limit applies?
 

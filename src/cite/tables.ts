@@ -32,8 +32,16 @@ import { notRunning, type Running, RunningLines } from './running.ts'
 import { firstRow } from './support.ts'
 import type { Look } from './table.ts'
 import type { Model, Row, Value } from './table-model.ts'
-import { type GoesOn, goOn, type More, withOpenTop } from './table-pages.ts'
-import { carriedInto, carriedOf, lowestOf, partsOf, readersOf, sidesOf } from './table-sides.ts'
+import { continuationNote, type GoesOn, goOn, type More, withOpenTop } from './table-pages.ts'
+import {
+  carriedInto,
+  carriedOf,
+  type LastSide,
+  lowestOf,
+  partsOf,
+  readersOf,
+  sidesOf,
+} from './table-sides.ts'
 import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } from './table-types.ts'
 import { type CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
@@ -118,6 +126,7 @@ export interface Wanted {
   readonly headingOnly?: boolean
   /** A row has one value for the question, so only its closest headings count. */
   readonly closest?: boolean
+  readonly last?: LastSide | undefined
 }
 
 export interface OpenTables {
@@ -394,7 +403,7 @@ export async function readPage(
   wanted?: Wanted,
 ) {
   let continuation: { more: More; scale: number } | undefined
-  const { grid, text, turns, sideOf } = await sidesOf(paper, page, running)
+  const { grid, text, turns, sideOf } = await sidesOf(paper, page, running, wanted?.last)
   const tables: Fitted[] = []
   let [cells, any, stopped] = [0, false, false]
   let carried: Carried | undefined
@@ -452,7 +461,11 @@ export async function readPage(
       const table = part.goesOn
         ? withPages(made, part.goesOn, model.rows, kept.from, reader.isOwn)
         : made
-      tables.push({ levels: kept.levels, table })
+      const note = before && more && part === more && continuationNote(before, more, text)
+      tables.push({
+        levels: kept.levels,
+        table: note ? { ...table, notes: [...table.notes, note] } : table,
+      })
       const { rest } = part.goesOn ?? {}
       if (rest?.isSame) goesOn = textColumns(rest, model.rows[0])
       if (part.goesOn?.tail) cut = part.goesOn.tail.cell.text

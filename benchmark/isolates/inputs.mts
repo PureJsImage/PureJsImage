@@ -45,10 +45,18 @@ function stack() {
   return Buffer.concat(parts)
 }
 
+let planes: Buffer | undefined
+let photo: Buffer | undefined
 export const inputs = {
   empty: Buffer.of(0),
-  thumbnail: readFileSync(new URL('../agent-tasks/inputs/geyser.jpg', import.meta.url)),
+  get thumbnail() {
+    photo ??= readFileSync(new URL('../agent-tasks/inputs/geyser.jpg', import.meta.url))
+    return photo
+  },
   page: report(),
   cite: report(),
-  plane: stack(),
+  get plane() {
+    planes ??= stack()
+    return planes
+  },
 }

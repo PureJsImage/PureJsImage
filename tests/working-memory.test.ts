@@ -10,6 +10,7 @@ import { Uint8ArraySink } from '../src/sink.ts'
 import { sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { encodeWithBudget, explainVariants, variants } from '../src/variants.ts'
 
+import { encoderStorage } from '../src/working-memory.ts'
 import { jpegWithExifOrientation } from './helpers/jpegxl-untagged-input.ts'
 
 const images = createImageLibrary([jpegCodec, pngCodec])
@@ -23,6 +24,38 @@ const fixture = (progressive = false) =>
     .toBuffer()
 
 describe('JPEG working memory', () => {
+  it.each([1, 50, 80, 95, 100])('bounds stuffed JPEG scans at quality %i', async (quality) => {
+    const width = 97
+    const height = 49
+    // Full DC swings, alternating signs at the highest frequency, and
+    // saturated colors. The last strip and the right edge need padding.
+    const pixels = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const pixel = Math.floor(i / 3)
+      const x = pixel % width
+      const y = Math.floor(pixel / width)
+      if (y < 16) return x & 8 ? 0 : 255
+      if (y < 32) return (x + y) & 1 ? 255 : 0
+      return ((i * 977) ^ (i >> 2)) & 128 ? 255 : 0
+    })
+    const image = images.fromRaw(pixels, { width, height, format: 'rgb8' })
+    for (const chromaSubsampling of ['420', '422', '444'] as const) {
+      for (const optimize of [false, true]) {
+        for (const progressive of [false, true]) {
+          const options = { quality, chromaSubsampling, optimize, progressive, restartInterval: 1 }
+          const bytes = await image.jpeg(options).toBuffer()
+          const { file } = encoderStorage({ width, height, options })
+          expect(bytes.length).toBeLessThanOrEqual(file)
+          expect(Buffer.from(bytes).indexOf(Buffer.from([255, 208]))).toBeGreaterThan(0)
+          const blocks =
+            Math.ceil(width / (chromaSubsampling === '444' ? 8 : 16)) *
+            Math.ceil(height / (chromaSubsampling === '420' ? 16 : 8)) *
+            (chromaSubsampling === '444' ? 3 : chromaSubsampling === '422' ? 4 : 6)
+          expect(file).toBeLessThan(4096 + blocks * (progressive ? 1024 : 512))
+        }
+      }
+    }
+  })
+
   it.each([false, true])(
     'plans and enforces the exact pass boundary, progressive=%s',
     async (progressive) => {
@@ -85,9 +118,10 @@ describe('JPEG working memory', () => {
       small: { width: 80, format: 'jpeg', sink },
       large: { width: 3000, format: 'jpeg' },
     } as const
-    const plan = await explainVariants(image, requests, budget)
+    const tight = { maxWorkingBytes: 32 * 1024 * 1024 }
+    const plan = await explainVariants(image, requests, tight)
     expect(plan.map((pass) => pass.workingMemory?.fits)).toEqual([true, false])
-    await expect(variants(image, requests, budget)).rejects.toMatchObject({
+    await expect(variants(image, requests, tight)).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     })
     expect(write).not.toHaveBeenCalled()
@@ -298,6 +332,27 @@ describe('managed conversion', () => {
     expect(exact.toUint8Array()).toEqual(ordinary.bytes)
   })
 
+  it('offers a sink only when its whole pass fits', async () => {
+    const input = await fixture()
+    const { managedMemory } = await explainConvert(input, recipe, {
+      maxManagedBytes,
+      destination: 'sink',
+    })
+    const sink = managedMemory?.requiredBytes
+    if (!sink) throw new Error('Missing sink bound')
+    const collect = await explainConvert(input, recipe, { maxManagedBytes: sink - 1 })
+    expect(collect.managedMemory?.requiredBytes).toBeGreaterThan(sink)
+    const refused = convert(input, recipe, { maxManagedBytes: sink - 1 })
+    await expect(refused).rejects.toMatchObject({
+      message: expect.stringContaining(`A sink needs ${sink} bytes`),
+      details: { required: sink, allowed: sink - 1 },
+    })
+    await expect(refused).rejects.not.toHaveProperty('details.alternatives')
+    await expect(convert(input, recipe, { maxManagedBytes: sink })).rejects.toMatchObject({
+      details: { alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }] },
+    })
+  })
+
   it('counts the coefficient planes and both copies of the collected output', async () => {
     const input = await fixture(true)
     const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes })
@@ -391,6 +446,38 @@ describe('managed conversion', () => {
       expect([metadata.width, metadata.height]).toEqual([result.width, result.height])
     }
   })
+
+  it.each(['maxBytes', 'maxBase64Bytes'] as const)(
+    'bounds fixed-size trials with %s',
+    async (field) => {
+      const input = await fixture()
+      const fixed = { ...recipe, width: 64, height: 48, fit: 'fill' } as const
+      const low = await convert(input, { ...fixed, quality: 52 })
+      const limit = Math.ceil(low.size / 3)
+      const request = { ...fixed, [field]: limit * (field === 'maxBytes' ? 3 : 4) }
+      const ordinary = await convert(input, request)
+      expect(ordinary.recipe.quality).toBeLessThan(recipe.quality)
+      const { managedMemory } = await explainConvert(input, request, { maxManagedBytes: 1 })
+      const required = managedMemory?.requiredBytes
+      if (!required) throw new Error(managedMemory?.reason)
+      expect(managedMemory?.buffers.find((b) => b.kind === 'trials')?.bytes).toBe(
+        2 * limit * 3 + 101,
+      )
+      expect(await convert(input, request, { maxManagedBytes: required })).toEqual(ordinary)
+      const sink = new Uint8ArraySink()
+      await convert(input, request, { maxManagedBytes: required, sink })
+      expect(sink.toUint8Array()).toEqual(ordinary.bytes)
+      const short = destinationSink()
+      await expect(
+        convert(input, request, { maxManagedBytes: required - 1, sink: short }),
+      ).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        details: { required, bytesWritten: 0 },
+      })
+      expect(short.write).not.toHaveBeenCalled()
+      expect(short.abort).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()

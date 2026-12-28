@@ -314,7 +314,13 @@ export class Viewer {
     }
     return notes
   }
-  readonly #file: OpenFile
+  #state: OpenFile | { reason: unknown } | { message: string }
+  #closing: Promise<void> | undefined
+  get #file() {
+    if ('reason' in this.#state) throw this.#state.reason
+    if ('message' in this.#state) throw invalidInput(this.#state.message)
+    return this.#state
+  }
   readonly #platform: FormatPlatform
   readonly #name: string
   /** What was chosen in the file, for the text about a picture. */
@@ -349,7 +355,7 @@ export class Viewer {
   ) {
     const { name = 'the file', store, background } = options
     this.#axes = step.layout.axes
-    this.#file = file
+    this.#state = file
     this.#platform = platform
     this.grid = grid
     this.size = modelSize(options)
@@ -677,11 +683,21 @@ export class Viewer {
     return storedFormula(this.grid)
   }
 
-  async close() {
+  close() {
+    this.#closing ??= this.#release()
+    return this.#closing
+  }
+
+  async #release() {
+    const file = this.#file
     try {
       await this.#whole?.close()
     } finally {
-      await this.#file.close()
+      this.#whole = undefined
+      const signal = file.main.select.signal
+      // The stack of file.closed can keep the OpenFile and its input alive.
+      this.#state = signal?.aborted ? { reason: signal.reason } : { message: file.closed.message }
+      await file.close()
     }
   }
 }

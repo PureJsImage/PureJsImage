@@ -8,6 +8,7 @@ import { isAboutPicture } from '../cite/notes.ts'
 import { namesOnly } from '../cite/page-search.ts'
 import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
 import { firstRow } from '../cite/support.ts'
+import type { LastSide } from '../cite/table-sides.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { commonUnit, unitColumn, unitsIn } from '../cite/units.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -34,6 +35,7 @@ interface Opened {
   readonly file: OpenedFile
   readonly known: Known
   readonly options: Reading
+  readonly last?: LastSide
 }
 interface Draft extends Omit<Answer, 'file' | 'name' | 'min' | 'max' | 'within'> {
   /** The limits in its own row, when the job gives their headings. */
@@ -361,6 +363,7 @@ async function valuesOf(
     each === 'row',
     file.platform,
     { ...asked, ...options },
+    opened.last,
   )
   const lines: Draft[] = []
   for (const { citation, value, page, beside: found, ...one } of values) {
@@ -655,6 +658,21 @@ export function reasonOf(error: unknown) {
 
 const failed = (note: string): Draft => ({ state: 'failed', notes: [note], citations: [] })
 
+/**
+ * The whole question, so that a new option cannot share an answer by mistake. Of the limits, only
+ * the headings in the row affect the reading. Other limits are compared later.
+ */
+function rowKey({ asks, unit, min, max }: CheckedValue) {
+  const [ask] = asks
+  if (asks.length !== 1 || ask?.each !== 'row') return
+  return JSON.stringify([
+    ask.options,
+    unit,
+    isInRow(min) ? min.heading : undefined,
+    isInRow(max) ? max.heading : undefined,
+  ])
+}
+
 /** Ask all questions of a job about one file, which is opened once. */
 export async function answersOf(
   { name, host, companions }: Entry,
@@ -695,19 +713,36 @@ export async function answersOf(
       : { identity: await identify(file, signal) }
     if (known.paper && job.values.every(({ asks }) => asks.every(({ question }) => question.named)))
       namesOnly.set(known.paper, {})
-    opened = { file, known, options }
+    opened = { file, known, options, ...(job.values.length > 1 ? { last: {} } : {}) }
   } catch (error) {
     return whole(why(error))
   }
   const { bytes, sha256 } = opened.known.identity
   if (!bytes) return whole('This file is empty. It has 0 bytes.', { bytes, sha256 })
   const all = new Map<string, readonly Draft[]>()
+  // At most one key per job value. The lines already stay in all for comparisons.
+  const rows = new Map<string, readonly Draft[]>()
   try {
     for (const value of job.values) {
       await pause()
       try {
         signal.throwIfAborted()
-        all.set(value.name, await drafted(opened, value))
+        const key = opened.last && rowKey(value)
+        const known = key && rows.get(key)
+        if (known) {
+          all.set(
+            value.name,
+            known.map((line) =>
+              line.picture
+                ? { ...line, picture: { ...line.picture, bytes: line.picture.bytes.slice() } }
+                : line,
+            ),
+          )
+          continue
+        }
+        const lines = await drafted(opened, value)
+        all.set(value.name, lines)
+        if (key) rows.set(key, lines)
       } catch (error) {
         all.set(value.name, [failed(why(error))])
       }

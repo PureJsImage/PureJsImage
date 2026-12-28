@@ -1,0 +1,102 @@
+import { expect, test } from '@playwright/test'
+
+const route = '/tools/image-memory-calculator/#live'
+
+test('resizes on demand, refuses collection and verifies a drained JPEG separately', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  await page.goto(route)
+  expect(
+    requests.filter((url) =>
+      /geyser|image-memory-worker|convert[.-]|jpeg[.-]|variants[.-]/.test(url),
+    ),
+  ).toEqual([])
+  const status = page.locator('#memory-status')
+  await page.getByRole('button', { name: 'Resize and collect' }).press('Enter')
+  await expect(status).toContainText('Refused')
+  await expect(status).toBeFocused()
+  await expect(status).toContainText('maxManagedBytes')
+  await expect(page.locator('#memory-buffers tr:last-child td')).toHaveText(['over', 'fits'])
+  await expect(page.locator('#memory-code')).toContainText('8388608')
+  await page.getByRole('button', { name: 'Retry with a draining sink' }).press('Enter')
+  await expect(status).toContainText('Drained')
+  await expect(page.locator('#memory-result-info')).toContainText('800 × 533 px · 83,318 bytes')
+  await expect(page.locator('#memory-result-info')).toContainText(
+    '903e780be1e0e875bcbf7c98760c886544d91f15765ef13a65694bfe5bc342c9',
+  )
+  await expect(page.locator('#memory-preview')).toBeHidden()
+  await page.getByRole('button', { name: 'Check against a separate resize' }).click()
+  await expect(status).toContainText('16 MiB')
+  await expect(status).toContainText('SHA-256 matches')
+  const preview = page.getByAltText('JPEG from the separate reference resize')
+  await expect(preview).toHaveJSProperty('naturalWidth', 800)
+  await expect(preview).toHaveJSProperty('naturalHeight', 533)
+  expect(requests.filter((url) => url.includes('geyser'))).toHaveLength(1)
+  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+  await expect(page.locator('#memory-preview')).not.toHaveAttribute('src')
+  await expect(page.locator('#memory-plans')).toBeHidden()
+})
+
+test('checks local files, custom limits and progressive input without uploads', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(route)
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || request.url().includes('geyser')) requests.push(request.url())
+  })
+  const input = page.locator('#memory-file')
+  const status = page.locator('#memory-status')
+  const run = page.locator('#memory-run')
+  await input.setInputFiles({ name: 'bad.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('bad') })
+  await run.click()
+  await expect(status).toContainText('Resize failed')
+  await input.setInputFiles('benchmark/agent-tasks/inputs/geyser.jpg')
+  await page.getByLabel('Working memory').fill('3')
+  await run.click()
+  await expect(status).toContainText('Increase the budget')
+  await expect(page.locator('#memory-drain')).toBeHidden()
+  await page.getByRole('button', { name: '16 MiB', exact: true }).click()
+  await run.click()
+  await expect(status).toContainText('Collected')
+  await expect(page.locator('#memory-code')).toContainText('16777216')
+  await page.locator('#memory-sample').selectOption({ index: 1 })
+  await expect(page.locator('#memory-plans')).toBeHidden()
+  await run.click()
+  await expect(status).toContainText('Collected')
+  await expect(page.locator('#memory-buffers')).toContainText('coefficients')
+  await expect(page.locator('#memory-code')).toContainText('width: 160')
+  await page.getByLabel('Target width').fill('800')
+  await run.click()
+  await expect(status).toContainText('Choose a smaller')
+  await expect(page.locator('#memory-buffers')).toContainText('Unknown')
+  await expect(page.locator('#memory-drain')).toBeHidden()
+  expect(requests).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('cancels and discards a stale request on edits', async ({ page }) => {
+  await page.goto(route)
+  let resume = () => {}
+  const waiting = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route('**/geyser*', async (route) => {
+    await waiting
+    await route.abort()
+  })
+  const run = page.locator('#memory-run')
+  await run.click()
+  await page.locator('#memory-cancel').press('Enter')
+  await expect(run).toBeFocused()
+  await run.click()
+  await page.getByLabel('Working memory').fill('16')
+  await expect(run).toBeEnabled()
+  await page.locator('#memory-file').setInputFiles('benchmark/agent-tasks/inputs/geyser.jpg')
+  await run.click()
+  resume()
+  await expect(page.locator('#memory-status')).toContainText('Collected')
+})

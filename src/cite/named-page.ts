@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { type Carried, isForeign } from './carried.ts'
-import { type Cell, cellOf } from './cells.ts'
+import { type Cell, cellOf, linesOf } from './cells.ts'
 import { type Context, Surroundings } from './context.ts'
 import { rowsBeside } from './crossings.ts'
 import { type Placed, placed } from './direction.ts'
@@ -15,6 +15,7 @@ import { type NumberContext, numberContext } from './number-context.ts'
 import { cellNumber } from './number-marks.ts'
 import { lastPage } from './page-search.ts'
 import type { Paper } from './paper.ts'
+import { cellsBetween } from './places.ts'
 import { isUnit } from './printed.ts'
 import { RunningLines } from './running.ts'
 import { besideHeading, firstRow, noOthers, noteOf, otherName, secondName } from './support.ts'
@@ -148,6 +149,23 @@ export class NamedPage {
     const isSure = isRow && named.heading?.level === 3
     const doubts = isSure ? table.doubts.filter((doubt) => serious.has(doubt)) : table.doubts
     const notes = [...notesOfNames(asked, named, seen), ...noteOf({ ...table, doubts })]
+    if (cell.height > 1.5 * (cell.words[0]?.height ?? Infinity)) {
+      const readings = linesOf(cell.words, []).filter(({ cells }) =>
+        cells.some((one) => one.value && /\d/u.test(one.text) && !/^[([±]/u.test(one.text)),
+      )
+      if (readings.length > 1)
+        notes.push('Numbers on separate lines can belong to different rows. Check the picture.')
+    }
+    if (cell.value && /^[+−-]?[\d.,]+$/u.test(cell.text)) {
+      const end = bottomOf(cell)
+      const unit = cellsBetween(tables.look.lines, end, end + cell.height * 0.8).find(
+        (one) =>
+          one.y > cell.y + cell.height * 0.8 &&
+          Math.abs(one.x - cell.x) < cell.height * 0.5 &&
+          isUnit(one.text),
+      )
+      if (unit) notes.push(`Check the unit "${unit.text}" on the line below this number.`)
+    }
     if (named.continued) notes.push(...named.continued.notes)
     if (asked.row.length && !asked.heading.length && !notes.length) {
       const note = fieldNote(tables.look, named)

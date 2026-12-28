@@ -418,7 +418,9 @@ async function photoBuffers(
   enforce: boolean,
 ): Promise<PhotoBuffers | string> {
   const { file, recipe, size, limit, signal } = plan
-  if (limit < Infinity) return 'maxBytes or maxBase64Bytes can keep several trial encodes.'
+  const trials = limit < Infinity
+  if (trials && (recipe.fit ?? 'inside') === 'inside')
+    return 'With fit "inside", maxBytes or maxBase64Bytes can try smaller sizes with different resize buffers.'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
   if (recipe.region) return 'There is no managed memory bound for a crop.'
   if (file.codec.format !== 'jpeg' || recipe.format !== 'jpeg') return jpegReason
@@ -436,7 +438,7 @@ async function photoBuffers(
     // Planning must return the requirement even when the requested limit is tiny.
     explained = await explainImage(jpeg, {
       ...signal,
-      destination: budget.destination,
+      destination: trials ? 'collect' : budget.destination,
       maxWorkingBytes: Number.MAX_SAFE_INTEGER,
     })
   } catch (error) {
@@ -446,11 +448,18 @@ async function photoBuffers(
   }
   const pass = explained.workingMemory
   if (!pass) return 'The JPEG decoder did not provide a memory bound.'
-  return {
-    jpeg,
-    explained,
-    buffers: [{ kind: 'headers', bytes: jpegHeaders, outputs: ['output'] }, ...pass.buffers],
+  const outputs = ['output']
+  const buffers: WorkingMemoryBuffer[] = [{ kind: 'headers', bytes: jpegHeaders, outputs }]
+  for (const buffer of pass.buffers) {
+    if (!trials || buffer.kind !== 'collection') buffers.push(buffer)
+    else {
+      // findQuality holds the best file and the current trial. After the
+      // search the result replaces the trial. Quality never exceeds the first,
+      // so its file and scratch bounds cover every pass.
+      buffers.push({ kind: 'trials', bytes: 101 + Math.min(2 * limit, buffer.bytes), outputs })
+    }
   }
+  return { jpeg, explained, buffers }
 }
 
 async function managedPhoto(
@@ -506,6 +515,8 @@ async function writeManagedJpeg(
       ? {
           sink: {
             ...sink,
+            close: () => sink.close(),
+            abort: (reason: unknown) => sink.abort(reason),
             write(chunk: Uint8Array) {
               length += chunk.length
               return sink.write(chunk)
@@ -525,6 +536,25 @@ async function writeManagedJpeg(
   }
 }
 
+// Use the ordinary quality search. Run each trial through the guarded
+// decoder instead of retaining the rendered frame between attempts.
+async function managedTrials(plan: Plan, job: PhotoJob, maxBytes: number) {
+  class TrialRenderer extends Renderer {
+    override async write(encoding: Encoding, sink: ImageSink) {
+      const jpeg = encode(this.image, encoding, plan)
+      const written = await writeManagedJpeg(plan, { ...job, sink }, jpeg, maxBytes)
+      this.seen = written.seen
+    }
+  }
+  return writeWithinLimit({
+    ...plan,
+    ...(job.sink && { sink: job.sink }),
+    async render(format, target) {
+      return new TrialRenderer(plan, await openPicture(plan, [format], job), target)
+    },
+  })
+}
+
 export async function convertManagedPhoto(
   file: PhotoFile,
   recipe: ConvertRecipe,
@@ -535,9 +565,12 @@ export async function convertManagedPhoto(
   const { memory, jpeg } = await managedPhoto(plan, job, budget, true)
   if (memory.status !== 'fits') refuse(memory)
   const metadata = await held(plan)
-  const written = jpeg
-    ? await writeManagedJpeg(plan, job, jpeg, memory.maxBytes)
-    : await writePhoto(plan, job)
+  const trials = memory.buffers.find((buffer) => buffer.kind === 'trials')
+  const written = trials
+    ? await managedTrials(plan, job, memory.maxBytes - trials.bytes)
+    : jpeg
+      ? await writeManagedJpeg(plan, job, jpeg, memory.maxBytes)
+      : await writePhoto(plan, job)
   const result = facts(plan, written, metadata)
   return written.bytes ? { ...result, bytes: written.bytes } : result
 }

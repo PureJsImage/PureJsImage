@@ -16,7 +16,7 @@ export * from './public.ts'
 
 const entry = createConvert<ImageInput>({
   ...browserHost,
-  platform: async () => (await import('../inspect/browser-formats.ts')).browserFormats,
+  platform: async () => (await import('./browser-formats.ts')).browserFormats,
 })
 
 /**

@@ -49,6 +49,8 @@ if (workingMemory.fits) {
         title: 'Leave room for the rest of the app',
         text: 'This budget covers managed buffers for one single-threaded JPEG resize with optional orientation and JPEG output. The decoder needs at least 2 MiB to inspect the header. Your input buffer, JavaScript objects and other requests also use memory. Measure peak process memory (RSS) with the number of photos you expect to process at once.',
         links: [
+          { href: '/tools/image-memory-calculator/#live', label: 'Try an 8 MiB JPEG resize' },
+          { href: '/benchmarks/memory/', label: 'Compare memory by runtime' },
           { href: '/api/#entry-evidence', label: 'Check which JPEG operations support a budget' },
           {
             href: '/guides/upgrade-from-0-17/#memory',
