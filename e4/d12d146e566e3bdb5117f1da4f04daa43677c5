@@ -1,0 +1,32 @@
+docs-astro/src/pages/xray/tiles.tif.ts
+  s_6619566bbf0d23::t_d1d4803abadaa2 1-7
+docs-astro/src/scripts/xray.ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 8,10-11,14-31,44-47,69-78,121,123-132,135,149,152-157,159-169,180-181,236,238
+  s_6619566bbf0d23::t_de03325074306b 158
+browser-tests/site/xray-memory.spec.ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 1-89
+docs-astro/src/scripts/xray-types.ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 31,78
+  s_6619566bbf0d23::t_d1d4803abadaa2 8
+docs-astro/src/pages/xray.astro
+  s_6619566bbf0d23::t_d1d4803abadaa2 17-27,43-49
+docs-astro/src/scripts/xray-worker.ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 5,13-19,24-65,158-164,168,170-171,173,175-178,182-193,201-205,208-224
+  s_6619566bbf0d23::t_d1d4803abadaa2 12,166-167,169,172,174,179-181,194-200,206-207,225-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4d12d146e566e3bdb5117f1da4f04daa43677c5",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
