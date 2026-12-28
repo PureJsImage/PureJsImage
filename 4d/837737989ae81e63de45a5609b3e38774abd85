@@ -1,0 +1,19 @@
+src/codecs/jpeg-baseline.ts
+  s_8594833c9ccb55::t_6ed1d8fec4d8b5 859,871,885-890,900,922,926-927,930,933,2286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d837737989ae81e63de45a5609b3e38774abd85",
+  "prompts": {},
+  "sessions": {
+    "s_8594833c9ccb55": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be1d-69b8-76b0-b37b-60bb0735bb47",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
