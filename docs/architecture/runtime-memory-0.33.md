@@ -632,8 +632,8 @@ A reference to part of an item only covers that part. A reference to its number 
       together.
 - [x] D16 (P2, needs D17). Test one unresolved compatibility question on another available JS host. Record the
       version and answer without adding required tools.
-      GNOME JavaScript 1.88.0 ran all five reference jobs from the bundles of `d7ccef907`. It needs no added
-      globals. The runner does not require this host.
+      GNOME JavaScript 1.88.0 ran all five browser bundles of `661d46ff8` with the right answers. See
+      [the runner notes](../../benchmark/isolates/README.md). The runner does not require this host.
 
 #### Inputs and answers
 
