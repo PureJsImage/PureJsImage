@@ -1,10 +1,11 @@
-import type { AbortOptions } from '../abort.ts'
+import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
 import { deliver, TrialSink } from '../encode-trials.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { fillAlpha, observeVariant } from '../execution-plan-contract.ts'
 import type { PipelineExecutionOptions } from '../executor.ts'
+import type { ImageExecutionPlanDescription } from '../explain.ts'
 import { createImageLibraryForPlatform, type ImageLibrary } from '../image-core.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -17,7 +18,16 @@ import type { Change, PictureFormat, Program } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import { storedBits } from '../stored-bits.ts'
-import type { ImageVariant } from '../variants.ts'
+import type { ImageVariant, VariantOptions } from '../variants.ts'
+import type { WorkingMemoryBuffer } from '../working-memory.ts'
+import {
+  type Budget,
+  jpegHeaders,
+  jpegReason,
+  refuse,
+  reserveHeaders,
+  unknownMemory,
+} from './convert.ts'
 import {
   backgroundOf,
   type Encoding,
@@ -53,7 +63,7 @@ import {
 } from './report.ts'
 import { SeenRows, watched } from './rows.ts'
 import { type OutputSize, outputSize } from './size.ts'
-import type { ConvertFacts, ConvertPlan } from './types.ts'
+import type { ConvertFacts, ConvertPlan, ManagedMemory } from './types.ts'
 
 type Library = ImageLibrary<ImageInput, Uint8Array>
 
@@ -70,6 +80,7 @@ export interface PhotoFile {
 }
 
 export interface PhotoJob extends AbortOptions {
+  readonly budget?: Budget
   readonly platform: FormatPlatform
   readonly codecs: readonly ImageCodec[]
   readonly sink?: ImageSink
@@ -393,6 +404,144 @@ const programNote = ({ animated, frames }: Plan) =>
 const held = ({ file, frame, signal }: Plan) =>
   heldMetadata(file.codec, file.source, imageLimits(file.limits, file.codec), frame, signal.signal)
 
+interface PhotoBuffers {
+  readonly buffers: readonly WorkingMemoryBuffer[]
+  readonly explained?: ImageExecutionPlanDescription
+  readonly jpeg?: Picture
+}
+
+/** Each format plans from the open file and recipe. Return a reason when a buffer is unknown. */
+async function photoBuffers(
+  plan: Plan,
+  job: PhotoJob,
+  budget: Budget,
+  enforce: boolean,
+): Promise<PhotoBuffers | string> {
+  const { file, recipe, size, limit, signal } = plan
+  if (limit < Infinity) return 'maxBytes or maxBase64Bytes can keep several trial encodes.'
+  if (recipe.accept) return 'Set one output format to avoid trial encodes.'
+  if (recipe.region) return 'There is no managed memory bound for a crop.'
+  if (file.codec.format !== 'jpeg' || recipe.format !== 'jpeg') return jpegReason
+  if (!size.resize) return 'Choose a smaller size to use the JPEG resize bound.'
+  if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
+  if (enforce) {
+    const { decoderBytes } = await import('../working-memory.ts')
+    reserveHeaders(budget, jpegHeaders + decoderBytes)
+  }
+  const { explainImage } = await import('../explain.ts')
+  const image = await openPicture(plan, ['jpeg'], job)
+  const jpeg = encode(image.resize(size.resize), encodingFor('jpeg', recipe), plan)
+  let explained: ImageExecutionPlanDescription
+  try {
+    // Planning must return the requirement even when the requested limit is tiny.
+    explained = await explainImage(jpeg, {
+      ...signal,
+      destination: budget.destination,
+      maxWorkingBytes: Number.MAX_SAFE_INTEGER,
+    })
+  } catch (error) {
+    throwIfAborted(signal.signal)
+    if (error instanceof ImageError && error.code === 'UNSUPPORTED_OPERATION') return error.message
+    throw error
+  }
+  const pass = explained.workingMemory
+  if (!pass) return 'The JPEG decoder did not provide a memory bound.'
+  return {
+    jpeg,
+    explained,
+    buffers: [{ kind: 'headers', bytes: jpegHeaders, outputs: ['output'] }, ...pass.buffers],
+  }
+}
+
+async function managedPhoto(
+  plan: Plan,
+  job: PhotoJob,
+  budget: Budget,
+  enforce: boolean,
+): Promise<{
+  memory: ManagedMemory
+  explained?: ImageExecutionPlanDescription
+  jpeg?: Picture
+}> {
+  const result = await photoBuffers(plan, job, budget, enforce)
+  throwIfAborted(job.signal)
+  if (typeof result === 'string') return { memory: unknownMemory(budget, result) }
+  const { buffers, ...execution } = result
+  const requiredBytes = buffers.reduce((sum, buffer) => sum + buffer.bytes, 0)
+  if (!Number.isSafeInteger(requiredBytes))
+    return { memory: unknownMemory(budget, 'The bound exceeds the safe integer range.') }
+  const fits = requiredBytes <= budget.maxBytes
+  return {
+    ...execution,
+    memory: {
+      ...budget,
+      buffers,
+      requiredBytes,
+      status: fits ? 'fits' : 'over',
+      reason: fits
+        ? 'The resize fits maxManagedBytes.'
+        : `The resize needs ${requiredBytes} bytes, above maxManagedBytes (${budget.maxBytes}).`,
+    },
+  }
+}
+
+async function writeManagedJpeg(
+  plan: Plan,
+  job: PhotoJob,
+  jpeg: Picture,
+  maxBytes: number,
+): Promise<Written> {
+  const { encodeWithBudget } = await import('../variants.ts')
+  const { sink } = job
+  let length = 0
+  let seen: SeenRows | undefined
+  const options: VariantOptions & { maxWorkingBytes: number; sink?: ImageSink } = {
+    ...plan.signal,
+    maxWorkingBytes: maxBytes - jpegHeaders,
+    [observeVariant](_name, encoder, request) {
+      seen = new SeenRows(request, false)
+      return watched(encoder, seen)
+    },
+    ...(sink
+      ? {
+          sink: {
+            ...sink,
+            write(chunk: Uint8Array) {
+              length += chunk.length
+              return sink.write(chunk)
+            },
+          },
+        }
+      : {}),
+  }
+  const bytes = await encodeWithBudget(jpeg, options)
+  if (seen) seen.damage = jpeg.damage?.message
+  return {
+    encoding: encodingFor('jpeg', plan.recipe),
+    size: plan.size,
+    seen,
+    length: bytes?.length ?? length,
+    ...(bytes ? { bytes: pictureBytes(bytes) } : {}),
+  }
+}
+
+export async function convertManagedPhoto(
+  file: PhotoFile,
+  recipe: ConvertRecipe,
+  job: PhotoJob,
+  budget: Budget,
+) {
+  const plan = await planPhoto(file, recipe, job)
+  const { memory, jpeg } = await managedPhoto(plan, job, budget, true)
+  if (memory.status !== 'fits') refuse(memory)
+  const metadata = await held(plan)
+  const written = jpeg
+    ? await writeManagedJpeg(plan, job, jpeg, memory.maxBytes)
+    : await writePhoto(plan, job)
+  const result = facts(plan, written, metadata)
+  return written.bytes ? { ...result, bytes: written.bytes } : result
+}
+
 export async function convertPhoto(
   file: PhotoFile,
   recipe: ConvertRecipe,
@@ -499,7 +648,8 @@ export async function explainPhoto(
   const plan = await planPhoto(file, recipe, job)
   const { size, area, animated } = plan
   // Headers alone cannot establish that every alpha sample is solid.
-  const same = recipe.background && plan.hasAlpha ? undefined : await fittingFile(plan)
+  const same =
+    job.budget || (recipe.background && plan.hasAlpha) ? undefined : await fittingFile(plan)
   const [first] = encodings(plan)
   if (!first) throw invalidInput('Set "format" or "accept".')
   const reads = {
@@ -535,13 +685,22 @@ export async function explainPhoto(
       ...programNote(plan),
     ].join('\n'),
   }
+  const managed = job.budget && (await managedPhoto(plan, job, job.budget, false))
+  if (managed && !managed.explained)
+    return {
+      ...result,
+      reads,
+      memory: { ...memory, wholePicture: animated },
+      managedMemory: managed.memory,
+    }
   if (animated) return { ...result, reads, memory: { ...memory, wholePicture: true } }
   const { explainImage } = await import('../explain.ts')
-  const image = await openPicture(plan, [first.format], job)
-  const explained = await explainImage(
-    encode(size.resize ? image.resize(size.resize) : image, first, plan),
-    { ...plan.signal },
-  )
+  const image = managed?.jpeg ?? (await openPicture(plan, [first.format], job))
+  const explained =
+    managed?.explained ??
+    (await explainImage(encode(size.resize ? image.resize(size.resize) : image, first, plan), {
+      ...plan.signal,
+    }))
   const {
     decoderWorkingBytes,
     outputPixelBytes: pixels,
@@ -549,6 +708,7 @@ export async function explainPhoto(
   } = explained.memoryEstimate
   return {
     ...result,
+    ...(managed ? { managedMemory: managed.memory } : {}),
     reads: {
       ...reads,
       region: { ...explained.decoderRegion },

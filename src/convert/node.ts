@@ -77,7 +77,7 @@ export function convert(
 export function convertMany<K extends string>(
   input: ConvertInput<ImageInput>,
   recipes: Readonly<Record<K, ConvertRecipe>>,
-  options?: ConvertOptions,
+  options?: Omit<ConvertOptions, 'maxManagedBytes'>,
 ): Promise<Readonly<Record<K, ConvertResult>>> {
   return entry.convertMany(input, recipes, options)
 }

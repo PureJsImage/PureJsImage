@@ -12,6 +12,7 @@ import { boxShrinkFactor, resizePlan } from './resize.ts'
 
 export interface WorkingMemoryBuffer {
   readonly kind:
+    | 'headers'
     | 'decoder'
     | 'coefficients'
     | 'decode-bands'
@@ -36,7 +37,7 @@ export interface WorkingMemoryPlan {
 const MiB = 1024 * 1024
 // Four 256 KiB source slots, a replacement slot, overlapping reader windows,
 // entropy input, marker payloads, 16 DC/AC/quantization tables and DCT scratch.
-const decoderBytes = 2 * MiB
+export const decoderBytes = 2 * MiB
 
 export const validateBudget = (context: ExecutionContext, limit: number) => {
   if (!Number.isSafeInteger(limit) || limit < 1) throw invalidInput('Invalid maxWorkingBytes')
