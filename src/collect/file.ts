@@ -6,6 +6,7 @@ import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
 import { isAboutRows } from '../cite/names-notes.ts'
 import { isAboutPicture } from '../cite/notes.ts'
 import { namesOnly } from '../cite/page-search.ts'
+import { copyPicture } from '../cite/picture.ts'
 import { isNoNumber, isUnclearSign, isUnit, printed } from '../cite/printed.ts'
 import { firstRow } from '../cite/support.ts'
 import type { LastSide } from '../cite/table-sides.ts'
@@ -740,9 +741,7 @@ export async function answersOf(
               ...line,
               citations: structuredClone(line.citations),
               notes: [...line.notes],
-              ...(line.picture
-                ? { picture: { ...line.picture, bytes: new Uint8Array(line.picture.bytes) } }
-                : {}),
+              ...(line.picture ? { picture: copyPicture(line.picture) } : {}),
             })),
           )
           continue

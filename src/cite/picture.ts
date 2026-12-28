@@ -18,6 +18,22 @@ import { mostPixels, type Rgb, readRgb } from './pixels.ts'
 import { type Turn, turnPixels, upright, uprightSize } from './turn.ts'
 import type { Citation, CitedPicture, CitedRegion, CitedRole, PictureOptions } from './types.ts'
 
+/** Cached pictures share only the functions that map points back to the file. */
+export function copyPicture(picture: CitedPicture): CitedPicture {
+  return {
+    ...picture,
+    bytes: new Uint8Array(picture.bytes),
+    place: { ...picture.place },
+    position: picture.position.map(
+      (part): PositionFormula => ({
+        ...part,
+        ...(part.px ? { px: [...part.px] } : {}),
+        ...(part.py ? { py: [...part.py] } : {}),
+      }),
+    ),
+  }
+}
+
 const gapColor = 176
 
 /** One byte for each pixel when all of them are gray. */
