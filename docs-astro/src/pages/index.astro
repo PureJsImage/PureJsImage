@@ -121,13 +121,14 @@ const faqPage = JSON.stringify({
         <div class="home-hero-copy">
           <p class="eyebrow">MIT · Zero runtime dependencies in core</p>
           <h1>Low-memory image processing in <span>pure JavaScript</span></h1>
-          <p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js, browsers and AWS Lambda without native binaries. The same library reads <a href="#real-files">microscopy, astronomy and satellite data</a> in the browser.</p>
+          <p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js, browsers and AWS Lambda without native binaries. Read <a href="#real-files">microscopy, astronomy and satellite data</a> too.</p>
           <div class="hero-actions">
             <a class="button" id="open-inspector" href="/tools/image-inspector/">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="17" height="17" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 4-4 3 3 5-6 4 4"/></svg>
               Inspect your own image
             </a>
             <a class="button secondary" id="try-faithful" href="#old-faithful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg>Try Old Faithful</a>
+            <a class="text-link" href="/tools/image-memory-calculator/#live">Resize at 8 MiB</a>
             <span class="hero-local">
               <svg aria-hidden="true" width="14" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a4 4 0 0 1 8 0v3"/></svg>
               Files stay on your device
@@ -339,7 +340,7 @@ const faqPage = JSON.stringify({
           <p>In this image, a strip is eight pixels high. The resizer keeps the rows it still needs to calculate the next output row. Progressive JPEGs also need to store coefficients between scans. Some operations, such as exporting all the raw pixels, need space for the whole image.</p>
           <p><a class="text-link" href="/resize-image-nodejs/">Make a thumbnail in Node.js →</a></p>
           <p><a class="text-link" href="/tools/image-memory-calculator/">Estimate pixel buffer memory →</a></p>
-          <p><a href="/tools/image-memory-calculator/#live">Try an 8 MiB resize</a> or <a href="/benchmarks/memory/">compare memory by runtime</a>.</p>
+          <p><a href="/benchmarks/memory/">Compare memory by runtime</a></p>
         </div>
         <JpegMemoryDiagram />
       </div>

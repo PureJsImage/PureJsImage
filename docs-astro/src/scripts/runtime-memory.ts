@@ -95,7 +95,9 @@ export function columns(rows: Row[]) {
 
 export function runtime(row: Row) {
   const limit = row.settings?.limitMB
-  return typeof limit === 'number' ? `${row.mode} (${limit} MB)` : row.mode
+  return typeof limit === 'number'
+    ? `${row.mode} (${limit} ${row.mode === 'cgroup' ? 'MiB' : 'MB'})`
+    : row.mode
 }
 
 export function groups(rows: Row[]) {
@@ -132,18 +134,23 @@ function readLocal(raw: unknown) {
   readResult({ ...raw, rows: [] })
   if (raw.rows.length > 1000) throw Error('Choose a run with at most 1,000 rows.')
   const rows: Row[] = []
-  let skipped = 0
+  let unrelated = false
   for (const candidate of raw.rows) {
     try {
       const [row] = readResult({ schema: raw.schema, rows: [candidate] }).rows
       if (row && tasks.some(([id]) => id === row.job)) rows.push(row)
-      else skipped++
+      else unrelated = true
     } catch {
-      skipped++
+      // Keep valid trials even if one row is damaged.
     }
   }
-  if (!rows.length) throw Error('No valid rows for these four tasks. Check the file and its units.')
-  return { rows, skipped }
+  if (!rows.length)
+    throw Error(
+      unrelated
+        ? 'No supported tasks in this run. Try npm run bench:isolates -- --jobs thumbnail --out run.json'
+        : 'No valid rows. Check the file and its units.',
+    )
+  return { rows, skipped: raw.rows.length - rows.length }
 }
 
 function element(id: string) {
@@ -170,23 +177,29 @@ export function startMatrix() {
   let selection = 0
   let opening = 0
   let recorded: Row[] | undefined
+  const load = async () => {
+    if (!recorded) {
+      const response = await fetch('/benchmarks/memory/results.json')
+      if (!response.ok) throw Error()
+      recorded = readResult(await response.json()).rows
+    }
+    return recorded
+  }
   const show = async (index: number, source: number | Row) => {
     const token = ++opening
-    if (!recorded) {
+    const imported = typeof source !== 'number'
+    let group: Row[]
+    if (imported) group = [source]
+    else {
       try {
-        const response = await fetch('/benchmarks/memory/results.json')
-        if (!response.ok) throw Error()
-        recorded = readResult(await response.json()).rows
+        const all = await load()
+        if (token !== opening) return
+        group = groups(all.filter((row) => row.job === task.value))[source] ?? []
       } catch {
         if (token === opening) notice.textContent = 'Could not load the recorded trials. Try again.'
         return
       }
     }
-    if (token !== opening) return
-    const imported = typeof source !== 'number'
-    const group = imported
-      ? [source]
-      : (groups(recorded.filter((row) => row.job === task.value))[source] ?? [])
     const first = group[0]
     const metric = metrics[index]
     if (!metric || !first) return
@@ -199,12 +212,8 @@ export function startMatrix() {
     )
     element('pair').textContent =
       `Guest · ${reading(group, 'guestSampleBytes').value}   /   Host · ${reading(group, 'hostSampleBytes').value} (MiB)`
-    const matches = imported ? recorded.filter((row) => sameTrial(row, first)) : []
-    element('matched').textContent = imported
-      ? matches.length
-        ? `Matching recorded trial. ${reading(matches, key).detail}`
-        : 'No matching recorded trial. Check the input, bundle, settings and output.'
-      : ''
+    const comparison = element('matched')
+    comparison.textContent = imported ? 'Checking recorded trials…' : ''
     const command = element('reproduce')
     command.hidden = imported
     element('input-info').textContent =
@@ -216,6 +225,16 @@ export function startMatrix() {
       element('raw').textContent = 'The file nests too many values to display the full row.'
     }
     dialog.showModal()
+    if (!imported) return
+    try {
+      const matches = (await load()).filter((row) => sameTrial(row, first))
+      if (token === opening)
+        comparison.textContent = matches.length
+          ? `Matching recorded trial. ${reading(matches, key).detail}`
+          : 'No matching recorded trial. Check inputs, settings and output.'
+    } catch {
+      if (token === opening) comparison.textContent = 'Recorded comparison unavailable.'
+    }
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-metric]')) {
     button.disabled = false
@@ -305,7 +324,10 @@ export function startMatrix() {
       if (selection !== token) return
       const result = readLocal(JSON.parse(text))
       rows = result.rows
-      task.value = rows[0]?.job ?? 'cite'
+      if (!rows.some((row) => row.job === task.value)) {
+        task.value = rows[0]?.job ?? 'cite'
+        if (location.hash) history.replaceState(history.state, '', `#${task.value}`)
+      }
       notice.textContent = `Loaded ${rows.length} rows. Skipped ${result.skipped} invalid or unrelated rows.`
       update()
     } catch (error) {

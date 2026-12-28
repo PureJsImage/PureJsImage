@@ -163,3 +163,47 @@ test('shows both samples together and keeps limits and missing capabilities dist
   await table.getByRole('button', { name: /Guest 1.00/ }).press('Enter')
   await expect(page.locator('#pair')).toContainText('Guest · 1.00 / Host · 2.00')
 })
+
+test('recognizes smoke runs and keeps the selected local trial available offline', async ({
+  page,
+  request,
+}) => {
+  const { rows } = readResult(await (await request.get(`${path}results.json`)).json())
+  const sample = rows.find(
+    (row) =>
+      row.job === 'thumbnail' && row.status === 'ok' && row.memory?.processPeakRssBytes != null,
+  )
+  if (!sample?.settings) throw Error('Missing thumbnail')
+  await page.goto(`${path}#thumbnail`)
+  const load = (records: unknown[]) =>
+    page.locator('#local-run').setInputFiles({
+      name: 'run.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ schema, rows: records })),
+    })
+  await load([{ ...sample, job: 'empty' }])
+  await expect(page.locator('#import-status')).toContainText(
+    'npm run bench:isolates -- --jobs thumbnail',
+  )
+  await load([
+    { ...sample, job: 'cite' },
+    { ...sample, mode: 'cgroup', settings: { ...sample.settings, limitMB: 128 } },
+    {
+      ...sample,
+      mode: 'isolated-vm',
+      status: 'failed',
+      reason: 'Allocation failed',
+      settings: { ...sample.settings, limitMB: 16 },
+    },
+  ])
+  const table = page.locator('#local-results')
+  await expect(table).toContainText('128 MiB')
+  await expect(table).toContainText('isolated-vm (16 MB)')
+  await expect(table).toContainText('Allocation failed')
+  await expect(page.locator('#task')).toHaveValue('thumbnail')
+  expect(new URL(page.url()).hash).toBe('#thumbnail')
+  await page.route('**/results.json', (r) => r.fulfill({ status: 503, body: '' }))
+  await table.getByRole('button', { name: /Peak RSS [0-9]/ }).press('Enter')
+  await expect(page.locator('#range')).toContainText('MiB')
+  await expect(page.locator('#matched')).toContainText('Recorded comparison unavailable')
+})

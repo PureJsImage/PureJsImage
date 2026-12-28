@@ -124,7 +124,7 @@ import {
       </div>
       <details>
         <summary>Limit the JPEG file size</summary>
-        <p>Set both fields to try different quality levels. The image stretches to fill the fixed width and height.</p>
+        <p>Set both fields to try different quality levels. The image stretches to fill the box. The box shrinks if it exceeds the original size.</p>
         <div class="settings">
           <label>Fixed height (px)<input type="number" min="1" max="2400" id="memory-height" /></label>
           <label>File limit (bytes)<input type="number" min="1" max="33554432" id="memory-file-limit" /></label>
@@ -139,8 +139,8 @@ import {
         <button class="tool-btn" type="button" id="memory-cancel" hidden>Cancel</button>
         <button class="tool-btn" type="reset">Reset</button>
       </div>
-      <p>Choose a width smaller than the original. Try the progressive sample at 160 px to see its coefficient buffers. For PNG, use a still image up to 8 bits per channel without interlacing or a color profile. Your file stays on this device.</p>
-      <p>The worker limits the buffers the library manages for one call. Your file, the sink, hashing, browser storage, previews, JavaScript objects and code use extra memory.</p>
+      <p>Try the progressive sample at 160 px to see coefficient buffers. For PNG, use a still image up to 8 bits per channel without interlacing or a color profile. Your file stays on this device.</p>
+      <p>The limit covers library buffers for one call. Files, hashing, the sink, previews, browser storage, objects and code use extra memory.</p>
       <p>Read <a href="/guides/image-memory/">Will this image job fit?</a> or <a href="/benchmarks/memory/">compare runtime measurements</a>.</p>
     </form>
     <div class="tool-card results">

@@ -161,3 +161,45 @@ test('uses a bounded PNG resize for a sample or a local file', async ({ page }) 
   await page.locator('#memory-run').press('Enter')
   await expect(page.locator('#memory-result-info')).toContainText('200 × 105')
 })
+
+test('opens invalid JPEG settings and reports a box reduced to fit the source', async ({
+  page,
+}) => {
+  await page.goto(route)
+  await page.locator('#memory-sample').selectOption({ index: 1 })
+  const summary = page.locator('#memory-live summary')
+  const height = page.getByLabel('Fixed height')
+  const run = page.locator('#memory-run')
+  await summary.press('Enter')
+  await height.fill('2500')
+  await summary.press('Enter')
+  await run.press('Enter')
+  await expect(height).toBeFocused()
+  await expect(page.locator('#memory-status')).toContainText('1 to 2400')
+  await height.fill('400')
+  await page.getByLabel('Target width').fill('480')
+  await page.getByLabel('File limit').fill('100000')
+  await run.press('Enter')
+  await expect(page.locator('#memory-source-info')).toContainText('Planned output 288 × 240 px')
+  await expect(page.locator('#memory-result-info')).toContainText('288 × 240 px')
+})
+
+test('gives a recovery step for each unsupported PNG and an unreadable file', async ({ page }) => {
+  await page.goto(route)
+  const small = sharp({ create: { width: 4, height: 4, channels: 3, background: 'red' } })
+  const cases: [Buffer, string][] = [
+    [await small.clone().resize(1, 1).png().toBuffer(), 'one pixel wide'],
+    [readFileSync('tests/fixtures/apng/edge/zero_delay.png'), 'Choose a still PNG'],
+    [await small.clone().png({ progressive: true }).toBuffer(), 'without interlacing'],
+    [await small.clone().toColourspace('rgb16').png().toBuffer(), '8 bits per channel'],
+    [Buffer.alloc(0), 'Select it again'],
+  ]
+  for (const [buffer, help] of cases) {
+    await page
+      .locator('#memory-file')
+      .setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer })
+    await page.locator('#memory-run').press('Enter')
+    await expect(page.locator('#memory-status')).toContainText(help)
+    await expect(page.locator('#memory-status')).not.toContainText('smaller')
+  }
+})
