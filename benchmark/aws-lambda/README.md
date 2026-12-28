@@ -62,7 +62,7 @@ node benchmark/isolates/matrix.mts --report "$TMPDIR/hosted/result.json"
 
 Add job names after the trial count to run only those, for example `3 thumbnail,cite`.
 [The job list](hosted-jobs.ts) has a photo thumbnail, three sizes of one photo, a resize with a
-memory limit, a PNG resize, a PDF page, a citation, twelve table questions, a TIFF plane, a
+memory limit, a PNG resize, a PDF page, a citation, three table questions, a TIFF plane, a
 comparison of two screenshots and a search for a crop in a photo.
 
 There are three builds of each job. `baseline` and `candidate` install the package beside the job.
