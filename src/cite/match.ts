@@ -430,6 +430,22 @@ const numeric = /^[$€£¥(+−-]?[.,]?\d/u
 // A soft hyphen inside a word can disappear. A separate printed one is a dash.
 const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
 
+/** A dash beyond the aligned right edge can start the next column, even if it is empty. */
+function inNextColumn(words: readonly Word[], end: Word, sign: Word) {
+  if (signOf(sign) !== '-' || gapOf(end, sign) < 1) return false
+  const edge = end.x + end.width
+  return words.some((word, i) => {
+    const next = words[i + 1]
+    return (
+      word.line !== end.line &&
+      next?.line === word.line &&
+      Math.abs(word.y - end.y) <= 8 * end.height &&
+      Math.abs(word.x + word.width - edge) < 0.15 * end.height &&
+      next.x >= sign.x - 0.15 * end.height
+    )
+  })
+}
+
 /** A cell can stop just short of a separate sign, even when a search includes it. */
 export function signApart(
   words: readonly Word[],
@@ -451,6 +467,7 @@ export function signApart(
     /^[-+±∓)]$/u.test(signOf(after)) &&
     gapOf(end, after) <= 2 &&
     (next?.line !== end.line || gapOf(end, after) <= gapOf(after, next)) &&
+    !inNextColumn(words, end, after) &&
     !emptyColumn(words, after, own)
   )
     return { sign: after.text, side: 'after' }
@@ -488,7 +505,12 @@ export function signApart(
   if (before?.line === sign.line && gapOf(before, sign) < gap) {
     // A name can end in a dash. Between amounts check the column on either side,
     // since a merged cell can leave a reading on only one of the rows.
-    if (!numeric.test(before.text) || emptyColumn(words, sign, before)) return
+    const prior = words[at - 2]
+    const amount =
+      prior && prior.line === before.line && isUnit(before.text) && gapOf(prior, before) < 0.6
+        ? prior
+        : before
+    if (!numeric.test(amount.text) || emptyColumn(words, sign, amount)) return
   }
   return emptyColumn(words, sign, own) ? undefined : { sign: sign.text, side: 'before' }
 }
@@ -502,7 +524,7 @@ export function emptyColumn(words: readonly Word[], sign: Word, own: Word) {
   for (const word of words) {
     // Between two amounts the left heading can belong to the first amount.
     if (word.line === own.line && word.x < sign.x && sign.x < own.x)
-      between = numeric.test(word.text)
+      between = numeric.test(word.text) || (between && isUnit(word.text))
     if (
       word.line !== own.line &&
       Math.abs(word.y - own.y) <= 8 * own.height &&
