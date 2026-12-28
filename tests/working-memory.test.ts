@@ -34,7 +34,7 @@ const fixture = (progressive = false) =>
     .toBuffer()
 
 describe('JPEG working memory', () => {
-  it('counts the ICC profile under decoder in the variants plan', async () => {
+  it('counts the ICC profile under decoder for both images and variants', async () => {
     const input = await sharp(await fixture())
       .withIccProfile('srgb')
       .jpeg()
@@ -46,9 +46,16 @@ describe('JPEG working memory', () => {
     const decoder = managedMemory?.buffers.find((b) => b.kind === 'decoder')
     const icc = managedMemory?.buffers.find((b) => b.kind === 'icc')
     if (!decoder || !icc || !pass?.workingMemory) throw Error('Missing JPEG memory plan')
-    const { buffers } = pass.workingMemory
-    expect(buffers.map((b) => b.kind)).not.toContain('icc')
-    expect(buffers.find((b) => b.kind === 'decoder')?.bytes).toBe(decoder.bytes + icc.bytes)
+    const { workingMemory } = await explainImage(
+      image.resize({ width: output.width }).jpeg(),
+      budget,
+    )
+    if (!workingMemory) throw Error('Missing image memory plan')
+    for (const { buffers, requiredBytes } of [workingMemory, pass.workingMemory]) {
+      expect(buffers.map((b) => b.kind)).not.toContain('icc')
+      expect(buffers.find((b) => b.kind === 'decoder')?.bytes).toBe(decoder.bytes + icc.bytes)
+      expect(buffers.reduce((sum, b) => sum + b.bytes, 0)).toBe(requiredBytes)
+    }
   })
 
   it.each([1, 50, 80, 95, 100])('bounds stuffed JPEG scans at quality %i', async (quality) => {

@@ -120,23 +120,23 @@
       "default": "./dist/index.js"
     },
     "./inspect": {
+      "node": "./dist/inspect/node.js",
       "browser": "./dist/inspect/index.js",
       "types": "./dist/inspect/node.d.ts",
-      "node": "./dist/inspect/node.js",
       "default": "./dist/inspect/index.js"
     },
     "./inspect/node": "./dist/inspect/node.js",
     "./convert": {
+      "node": "./dist/convert/node.js",
       "browser": "./dist/convert/index.js",
       "types": "./dist/convert/node.d.ts",
-      "node": "./dist/convert/node.js",
       "default": "./dist/convert/index.js"
     },
     "./command": "./dist/command/index.js",
     "./blocks": {
+      "node": "./dist/blocks/node.js",
       "browser": "./dist/blocks/index.js",
       "types": "./dist/blocks/node.d.ts",
-      "node": "./dist/blocks/node.js",
       "default": "./dist/blocks/index.js"
     },
     "./blocks/node": "./dist/blocks/node.js",
@@ -206,33 +206,33 @@
     },
     "./readers/pdf": "./dist/readers/pdf.js",
     "./changes": {
+      "node": "./dist/changes/node.js",
       "browser": "./dist/changes/index.js",
       "types": "./dist/changes/node.d.ts",
-      "node": "./dist/changes/node.js",
       "default": "./dist/changes/index.js"
     },
     "./cite": {
+      "node": "./dist/cite/node.js",
       "browser": "./dist/cite/index.js",
       "types": "./dist/cite/node.d.ts",
-      "node": "./dist/cite/node.js",
       "default": "./dist/cite/index.js"
     },
     "./cite/pdf": {
+      "node": "./dist/cite/pdf/node.js",
       "browser": "./dist/cite/pdf/index.js",
       "types": "./dist/cite/pdf/node.d.ts",
-      "node": "./dist/cite/pdf/node.js",
       "default": "./dist/cite/pdf/index.js"
     },
     "./collect": {
+      "node": "./dist/collect/node.js",
       "browser": "./dist/collect/index.js",
       "types": "./dist/collect/node.d.ts",
-      "node": "./dist/collect/node.js",
       "default": "./dist/collect/index.js"
     },
     "./pdf-pages": {
+      "node": "./dist/pdf-pages/node.js",
       "browser": "./dist/pdf-pages/index.js",
       "types": "./dist/pdf-pages/node.d.ts",
-      "node": "./dist/pdf-pages/node.js",
       "default": "./dist/pdf-pages/index.js"
     },
     "./scientific/readers/*": "./dist/scientific/readers/*.js",

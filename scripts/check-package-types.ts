@@ -566,7 +566,7 @@ try {
     `import { BufferSink, createImageLibrary, MemorySource } from 'purejsimage'
 import type { NodeImageLibraryOptions } from 'purejsimage'
 import { createImageLibrary as createBrowserImageLibrary } from 'purejsimage/browser'
-import { variants, explainVariants, encodeWithBudget } from 'purejsimage/variants'
+import { variants, explainVariants, encodeWithBudget, type WorkingMemoryPlan } from 'purejsimage/variants'
 import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
@@ -1230,7 +1230,8 @@ export const makeVariants = async (input: Uint8Array): Promise<{ small: Uint8Arr
 export const boundedThumbnail = async (input: Uint8Array): Promise<Uint8Array> => {
   const image = (await webImages.open(input)).resize({ width: 640 }).jpeg()
   const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
-  if (!(await explainImage(image, budget)).workingMemory?.fits) throw new Error('Too large')
+  const memory: WorkingMemoryPlan | undefined = (await explainImage(image, budget)).workingMemory
+  if (!memory?.fits) throw new Error('Too large')
   return encodeWithBudget(image, budget)
 }
 export const pixels = async (rgba: Uint8Array, canvas: HTMLCanvasElement): Promise<ImageData> => {
@@ -1473,6 +1474,8 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     join(consumerDirectory, 'browser-citations.ts'),
     `import { findTableNames } from 'purejsimage/cite'
 import { findTableNames as pdfNames } from 'purejsimage/cite/pdf'
+import { convert } from 'purejsimage/convert'
+const acceptsPath: string extends Parameters<typeof convert>[0] ? true : false = false
 declare const files: FileList
 await findTableNames(files)
 await pdfNames(files)

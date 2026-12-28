@@ -37,7 +37,7 @@ export interface WorkingMemoryPlan {
   readonly maxWorkingBytes: number
   readonly requiredBytes: number
   readonly fits: boolean
-  readonly buffers: readonly WorkingMemoryBuffer[]
+  readonly buffers: readonly VariantBuffer[]
 }
 
 const MiB = 1024 * 1024
@@ -177,8 +177,7 @@ export const encoderStorage = ({
   return { scratch, file }
 }
 
-const measure = <Profile extends 'decoder' | 'icc'>(
-  profile: Profile,
+export const measurePass = (
   frame: JpegWorkingFrame,
   orientation: number,
   items: readonly MemoryOutput[],
@@ -187,11 +186,10 @@ const measure = <Profile extends 'decoder' | 'icc'>(
   previousOutputs = 0,
   previousFilters = 0,
 ) => {
-  type Buffer = Omit<VariantBuffer, 'kind'> & { readonly kind: VariantBuffer['kind'] | Profile }
-  const buffers: Buffer[] = []
+  const buffers: VariantBuffer[] = []
   const names = items.map((item) => item.name)
   let requiredBytes = 0
-  const add = (kind: Buffer['kind'], bytes: number, outputs: readonly string[] = names) => {
+  const add = (kind: VariantBuffer['kind'], bytes: number, outputs: readonly string[] = names) => {
     if (bytes === 0) return
     requiredBytes += bytes
     if (!Number.isSafeInteger(requiredBytes) || bytes < 0)
@@ -210,8 +208,7 @@ const measure = <Profile extends 'decoder' | 'icc'>(
     const matrix = 3 * 9 * 8
     profileBytes = 4 * frame.iccBytes + curves + colorCache + matrix + 4096 + 4 * frame.width
   }
-  add('decoder', profile === 'decoder' ? decoderBytes + profileBytes : decoderBytes)
-  if (profile !== 'decoder') add(profile, profileBytes)
+  add('decoder', decoderBytes + profileBytes)
   const horizontal = Math.max(...frame.components.map((c) => c.horizontalSampling))
   const vertical = Math.max(...frame.components.map((c) => c.verticalSampling))
   const columns = Math.ceil(frame.width / (8 * horizontal))
@@ -287,13 +284,6 @@ const measure = <Profile extends 'decoder' | 'icc'>(
     fits: requiredBytes <= maxWorkingBytes,
     buffers: Object.freeze(buffers),
   })
-}
-
-// Keep the ten public variants categories. The conversion plan can list ICC storage separately.
-export const measurePass = (measure<'icc'>).bind(undefined, 'icc')
-export const measureVariantPass = (measure<'decoder'>).bind(undefined, 'decoder')
-export interface VariantMemoryPlan extends Omit<WorkingMemoryPlan, 'buffers'> {
-  readonly buffers: readonly VariantBuffer[]
 }
 
 // A coefficient decoder reopens after header inspection. Check the actual

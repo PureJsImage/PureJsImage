@@ -466,10 +466,8 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const trials = limit < Infinity
   if (!size.resize) return 'Choose a smaller size to use the JPEG resize bound.'
   if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
-  if (enforce) {
-    const { decoderBytes } = await import('../working-memory.ts')
-    reserveHeaders(budget, jpegHeaders + decoderBytes)
-  }
+  const { decoderBytes } = await import('../working-memory.ts')
+  if (enforce) reserveHeaders(budget, jpegHeaders + decoderBytes)
   const { explainImage } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)
   const jpeg = encode(image.resize(size.resize), encodingFor('jpeg', recipe), plan)
@@ -491,7 +489,11 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const outputs = ['output']
   const buffers: WorkingMemoryBuffer[] = [{ kind: 'headers', bytes: jpegHeaders, outputs }]
   for (const buffer of pass.buffers) {
-    if (!trials || buffer.kind !== 'collection') buffers.push(buffer)
+    // Only the conversion plan lists the profile separately from the JPEG decoder.
+    if (buffer.kind === 'decoder' && buffer.bytes > decoderBytes) {
+      buffers.push({ ...buffer, bytes: decoderBytes })
+      buffers.push({ kind: 'icc', bytes: buffer.bytes - decoderBytes, outputs })
+    } else if (!trials || buffer.kind !== 'collection') buffers.push(buffer)
     else {
       // findQuality holds the best file and the current trial. After the
       // search the result replaces the trial. Quality never exceeds the first,

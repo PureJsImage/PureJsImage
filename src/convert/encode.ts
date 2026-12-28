@@ -402,8 +402,13 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
         smallestSide / Math.max(last.width, last.height),
         Math.min(0.9, 0.97 * Math.sqrt(limit / last.bytes)),
       )
-      const width = Math.max(1, Math.round(last.width * factor))
-      const height = Math.max(1, Math.round((width * size.height) / size.width))
+      // Keep the same rounding unless a narrow picture would repeat the last width.
+      let width = Math.max(1, Math.round(last.width * factor))
+      let height = Math.max(1, Math.round((width * size.height) / size.width))
+      if (width === last.width) {
+        height = Math.round(last.height * factor)
+        width = Math.max(1, Math.round((height * size.width) / size.height))
+      }
       const from = attempts.length
       const target = exactSize({ width, height })
       const written = await fitQuality(wanted, await plan.render(wanted.format, target))
