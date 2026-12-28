@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
-import { withSourceSession } from '../source.ts'
+import { type ImageSource, withSourceSession } from '../source.ts'
 import type { acquire, Session } from './inspect.ts'
 import {
   type ExtractResult,
@@ -12,6 +12,7 @@ import {
 import { checkOptions } from './options.ts'
 import type { PreviewOptions, PreviewPlatform, PreviewResult } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
+import type { httpInput } from './source.ts'
 import type { Inspection, InspectionOptions } from './types.ts'
 
 type Selection<T> = Omit<T, 'name' | 'companions' | 'reader' | 'limits'>
@@ -94,6 +95,67 @@ export function interactive(
       const { opened } = active
       active = undefined
       if (opened.kind === 'native') await opened.document.close?.()
+    },
+  }
+  return Object.freeze(session)
+}
+
+export async function openUrlSession(
+  { lifetime, reader }: Awaited<ReturnType<typeof httpInput>>,
+  open: (input: ImageSource, options: InspectionOptions) => Promise<InspectionSession>,
+): Promise<InspectionSession> {
+  async function openReader(create: typeof reader, signal?: AbortSignal) {
+    throwIfAborted(signal)
+    const source = create()
+    // Only the operation that triggered a reopen can cancel that metadata read.
+    const cancel = () => source.failed.abort(signal?.reason)
+    signal?.addEventListener('abort', cancel, { once: true })
+    try {
+      const session = await open(source.input, source.options)
+      return { session, signal: source.options.signal, create }
+    } finally {
+      signal?.removeEventListener('abort', cancel)
+    }
+  }
+  let active: Awaited<ReturnType<typeof openReader>> | undefined = await openReader(reader)
+  let busy = false
+  async function run<T>(
+    signal: AbortSignal | undefined,
+    operation: (session: InspectionSession) => Promise<T>,
+  ) {
+    if (!active) throw invalidInput('Inspection is closed')
+    if (busy) throw invalidInput('Inspection is busy')
+    throwIfAborted(lifetime)
+    throwIfAborted(signal)
+    busy = true
+    try {
+      if (active.signal.aborted) {
+        // A reader may cache a rejected promise or an incomplete dataset.
+        await active.session.close()
+        active = await openReader(active.create, signal)
+      }
+      return await operation(active.session)
+    } finally {
+      busy = false
+    }
+  }
+  const session: InspectionSession = {
+    inspection: active.session.inspection,
+    preview(options) {
+      return run(options?.signal, (current) => current.preview(options))
+    },
+    readPoint(options) {
+      return run(options.signal, (current) => current.readPoint(options))
+    },
+    extract(options) {
+      return run(options?.signal, (current) => current.extract(options))
+    },
+    async close() {
+      if (!active) return
+      if (busy) throw invalidInput('Inspection is busy')
+      const { session } = active
+      active = undefined
+      await session.close()
     },
   }
   return Object.freeze(session)
