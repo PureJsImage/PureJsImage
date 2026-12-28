@@ -235,7 +235,7 @@ it('bounds output before copying matches, stops the feed and preserves cancellat
     code: 'LIMIT_EXCEEDED',
   })
 })
-it('gives timers a turn, so that they can stop a long stream', async () => {
+it('gives timers a turn and stops at once after an abort', async () => {
   const size = 9 * 2 ** 20
   const data = deflateSync(Buffer.alloc(size))
   const stop = new AbortController()
@@ -247,7 +247,18 @@ it('gives timers a turn, so that they can stop a long stream', async () => {
       sent += chunk.length
   }
   await expect(decode()).rejects.toBe(reason)
-  expect(sent).toBe(2 ** 23)
+  // The abort came in the turn after 8 MiB. The chunk that waited for the turn stays inside.
+  expect(sent).toBe(2 ** 23 - 2 ** 15)
+  // Like a generator, this source closes only after its open read.
+  const late = Promise.withResolvers<IteratorResult<Uint8Array>>()
+  const close = vi.fn(() => late.promise)
+  const source = { [Symbol.asyncIterator]: () => ({ next: () => late.promise, return: close }) }
+  const waiting = new AbortController()
+  const first = inflateChunks(source, 'deflate', size, 'test', waiting.signal).next()
+  waiting.abort(reason)
+  await expect(first).rejects.toBe(reason)
+  expect(close).toHaveBeenCalledOnce()
+  late.reject(Error('A late failure goes nowhere'))
   vi.stubGlobal('setTimeout', undefined)
   try {
     expect((await unpack(data, 'deflate', 997, size)).length).toBe(size)
