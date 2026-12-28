@@ -144,7 +144,7 @@ compare RSS and the Linux cgroup peak separately. Lambda gives more CPU with mor
 
 <!-- numbers: lambda-results.json -->
 On AWS Lambda, start at 256 MB. In [our x86_64 trials](https://purejsimage.com/benchmarks/memory/#lambda)
-the warm thumbnail took 2202 ms there. At 1769 MB it took about a seventh as long (322 ms).
+with Node.js 24 and `c46713f30` the warm thumbnail took 2202 ms there and 322 ms at 1769 MB.
 At 128 MB it took 3363 ms and used up to 118 MiB.
 Import `purejsimage/convert` for thumbnails. Install the package and mark it external if you
 bundle your code. At 256 MB the thumbnail peaked at 148 MiB installed and 200 MiB in one file.

@@ -23,10 +23,12 @@ function cell(rows: Row[], trials: number) {
   const errors = new Set<string>()
   let maxMemoryBytes: number | null = null
   for (const row of rows) {
+    // The readings of such a trial can belong to an environment with older settings.
+    if (row.status === 'untested') continue
     const peak = row.measurements?.maxMemoryBytes
     if (peak !== undefined) maxMemoryBytes = Math.max(maxMemoryBytes ?? 0, peak)
     if (row.status !== 'ok') {
-      if (row.status !== 'untested') errors.add(row.status)
+      errors.add(row.status)
       continue
     }
     const time = row.timing

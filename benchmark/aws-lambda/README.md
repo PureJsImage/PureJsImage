@@ -118,11 +118,11 @@ Both packages report 0.32.0. A time is the median trial of warm calls with the p
 | `sizes` | 11880 | 6742 | -43% | 994 | 156 | 152 |
 | `limit` | skipped | 2223 | N/A | 339 | 150 | 199 |
 | `png-resize-jpeg` | 7123 | 6652 | -7% (unclear) | 931 | 177 | 177 |
-| `page` | 502 | 405 | -19% (unclear) | 55 | 147 | 195 |
+| `page` | 502 | 405 | -19% (unclear) | 55 | 144 | 195 |
 | `cite` | 2321 | 2046 | -12% (unclear) | 205 | 184 | 181 |
 | `questions` | 13498 | 5087 | -62% | 482 | 197 | 234 |
 | `plane` | 1144 | 1171 | +2% (unclear) | 165 | 199 | 194 |
-| `compare` | 3001 | 1549 | -48% | 191 | 147 | 193 |
+| `compare` | 3001 | 1549 | -48% | 191 | 144 | 193 |
 | `locate` | 6261 | 6132 | -2% (unclear) | 865 | 166 | 201 |
 
 `thumbnail`, `thumbnail-warmup`, `sizes`, `questions` and `compare` were faster at every memory
@@ -131,8 +131,9 @@ The other jobs showed no clear change. The pixels changed slightly for `thumbnai
 `thumbnail-warmup` and `sizes`. The memory limit needs a version after 0.32.0. At 128 MB the
 bundled `questions` job timed out in all five trials.
 
-At 256 MB on x86_64 the development build has four trials of each job. One trial of each was
-left out, because Lambda still answered from an environment with the settings of an earlier job.
+At 256 MB on x86_64 the development build has four trials of each job. One trial of each is
+left out with its times and memory, because the six calls did not stay in one new environment.
+In most of them the output was that of the `compare` job, whose environment still answered.
 The runner now waits for the new environment.
 
 Run `node benchmark/aws-lambda/summary.ts RESULT.json COMMIT` with the measured development

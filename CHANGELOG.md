@@ -27,18 +27,21 @@ All notable changes to PureJsImage are documented in this file.
   that also open paths in Node.js. Browsers never could open them.
 - The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams. A damaged PDF page is shown up to the damage there too.
 - Thumbnails of ordinary photos (JPEG with 4:2:0 color) take less time and smaller buffers. PureJsImage now decodes color at the size
-  it needs instead of enlarging it first. **The pixels and the file size of these thumbnails change a little.** Compared with the original
-  picture they are closer on average. Some sharp color edges move by up to 0.17 pixels. `locate`, `findChanges`, `findCopies` and `perceptualHash`
+  it needs instead of enlarging it first. **The pixels and the file size of these thumbnails change a little.** In [our tests](benchmark/optimization-log.md#photo-color-at-the-size-it-needs-december-28-2026)
+  they are closer to a full-size decode on average. Some sharp color edges are up to 0.17 pixels away from it. `locate`, `findChanges`, `findCopies` and `perceptualHash`
   still read the old pixels, so stored hashes stay valid.
 - `variants` makes several sizes of one photo from fewer decoded pixels.
 - The optional WebAssembly JPEG decoder makes the same new thumbnails, takes less time to shrink photos and needs less memory of its own.
 - `findChanges` keeps the pixels of two small pictures in memory while it draws the changes.
 - PDF table questions share page drawings, search words and headings within one file. Each answer keeps its own picture and citation.
 - Long PDF reports need less memory. A question for every row of a table no longer keeps a gray picture of each page until the end.
-- Transparent PNG pictures shrink faster to JPEG, and PNG files with repeated rows are written faster.
+- Two of three transparent PNG pictures shrank about 10% faster to JPEG, and screenshots with repeated rows were written faster
+  ([Node.js 24 on one computer](benchmark/optimization-log.md#transparent-and-repeated-png-pixels-december-28-2026)). On AWS Lambda a transparent PNG showed no clear change.
+- Some jobs got slower or need more memory in [our runs](docs/architecture/runtime-memory-0.33.md#results). The first PDF page in WebKit took 89 ms instead of 84 ms.
+  The first TIFF call on Lambda with 1769 MB took 407 ms instead of 357 ms. Median peak RSS rose from 181 to 197 MiB for two 4K screenshots.
 - The [package size table](README.md#components) counts all files that a browser loads before the first call of Core,
   Convert and Blocks. In 0.32.0 it counted only the first file, so these sizes look larger now.
-- Resizing a whole baseline JPEG over 1 MiB from a file keeps one 256 KiB page of input in memory after the header. 0.32.0 kept up to four.
+- Resizing a whole baseline JPEG over 1 MiB from a file keeps one 256 KiB page of input in memory after the header, if the picture data starts in the first 256 KiB. 0.32.0 kept up to four.
 - In browsers, PNGs with at least 4 MiB of pixel data and 8:1 compression go to the decompressor in 8 KiB pieces, so fewer decoded rows wait in memory.
 
 ### Fixed

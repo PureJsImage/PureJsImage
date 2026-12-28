@@ -177,9 +177,10 @@ a usable record. CodeQL checks the PR diff independently.
 
 ## Results
 
-Of 182 median time changes against 0.32.0, 101 are more than 5% faster, 77 are within 5% and
-four are more than 5% slower. Of 71 changes of median peak RSS, 65 are within 5%, two are lower
-and four are higher. Photos shrink faster on every host. Callers can set a buffer limit. More
+We took the median of the paired changes for each job and host. Of 182 time changes against
+0.32.0, 101 are more than 5% faster, 77 are within 5% and four are more than 5% slower. In 82
+of the 101, all trials of the new build beat all trials of 0.32.0. Of 71 changes of peak RSS, 65
+are within 5%, two are lower and four are higher. Photos shrink faster on every host. Callers can set a buffer limit. More
 jobs work without web APIs. Repeated questions run faster, and the PDF module is smaller.
 
 ### Paired results
@@ -217,7 +218,7 @@ same units. RSS includes startup. Deno and the browsers did not report process R
 | TIFF plane | workerd | 70.8 → 69.8 [-8.6, +0.1] | 42.6 → 43.2 [-0.2, +1.3] | 143 → 154 [-0.7, +16] | 5 | Sum matches |
 | Repeated rows | Node | 5747 → 1062 | 5237 → 724 | 265 → 239 | 5 | 120 answers |
 | Varied nearby text | Node | 5751 → 1299 | 5407 → 885 | 270 → 235 | 5 | 120 answers |
-| Single cells | Node | 1025 → 664 | 751 → 412 | 223 → 222 [-13, +0.3] | 5 | 12 answers |
+| Single cells | Node | 1025 → 664 | 751 → 412 | 223 → 222 [-12.3, +0.2] | 5 | 12 answers |
 
 The [runner](../../benchmark/isolates/README.md#compare-builds) alternated builds with
 six calls per process. Since `7ac55d773`, trials clear inherited runtime settings, disable
@@ -343,7 +344,7 @@ All 19 [optional jobs](../../benchmark/isolates/README.md#optional-jobs) passed 
 ESM on Node 26.15.1. WebP, animation, 4K comparison and model input ran only on Node.
 The 150-page filing took two public page operations and read 1,852,116 bytes to find
 and draw the BNSF row on page 55. The ambiguous fan reading returned both
-labels and a crop. Preparing a 768 × 512 JPEG used 66,521 of the requested 100,000 bytes.
+labels and a crop. Preparing a 768 × 512 JPEG used 67,186 of the requested 100,000 bytes.
 
 The TIFF test read a 64 × 64 region of a 4096 × 4096 Gray16 image. Four reads starting at
 0, 0, 309,906 and 351,488 took 4, 4,096, 5,198 and 5,196 bytes. That makes 14,494 of
@@ -390,8 +391,8 @@ An independent replay compared `ea790859e` with 0.32.0 on 120 generated PNGs. It
 color type, depth, transparency and interlacing. Full and cropped conversions gave matching
 encoded results for 104 files. Both builds returned the same errors on the other 16.
 
-On Node, `convert` loaded faster in all 30 pairs across six conversions. Thumbnail load time
-fell from 134.8 to 129.5 ms. The narrow JPEG job went from 11.4 to 11.6 ms.
+On Node, `convert` loaded faster in 28 of 30 pairs across six conversions. Median load time for
+the thumbnail fell from 136.4 to 130.3 ms. The narrow JPEG job went from 11.4 to 11.9 ms.
 
 The new public import `purejsimage/cite/pdf` awaits maintainer approval. At `582dd9bdb`
 the same [citation job](../../examples/cloudflare-dynamic-worker/module.ts) used
@@ -440,7 +441,7 @@ three batches after the first. Answers and pictures matched. The answer hash omi
 `value` for text starting with `(`. Separate sign tests cover that case.
 
 Warm batches of repeated rows took 85.5 to 86.5% less time. Varying nearby text also
-beat the 50% goal in every pair. Median warm time for single cells fell by 45%.
+beat the 50% goal in every pair. Median warm time for single cells fell from 751 to 412 ms.
 
 ## Progress
 
@@ -806,8 +807,9 @@ A reference to part of an item only covers that part. A reference to its number 
 - [x] E02b (P1, needs E02a, D29). Reduce measured peak memory or median CPU by at least 20% on one ordinary
       web job. Check the other metric and output too.
       Evidence from `9350a7bbc`, `582dd9bdb`, `jpeg.test.ts` and [the paired photo runs](#paired-results).
-      Warm CPU time for the thumbnail fell by 36% with Node imports. Peak RSS stayed the same. The new
-      pixels are closer to the original on average. The PNG resize stayed within 5%.
+      Warm CPU time for the thumbnail fell by 36% with Node imports. Peak RSS went from 120 to 121 MiB.
+      The new pixels are [closer to a reference](../../benchmark/optimization-log.md#photo-color-at-the-size-it-needs-december-28-2026)
+      on average. The PNG resize stayed within 5%.
 - [x] E03a (P0, needs E01a, D21b). Bound table reuse for `each: "row"` within one job. Check one and many
       questions, same page number in different files, changed options, abort, ambiguity and memory after
       disposal.
@@ -1020,8 +1022,10 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
 - Peak RSS rose for three jobs. The 4K comparison went from 181 to 197 MiB, higher in four of
   five pairs. A scanned page went from 153 to 163 MiB and a TIFF plane in workerd from 143 to
   154 MiB, with changes in both directions. Check how long each decoded band stays live.
-- In a 256 MiB cgroup, the PDF page settles near 109 or 121 MiB in both builds.
-  Paired changes of peak RSS ranged from -9.9 to +13.9 MiB.
+- In a 256 MiB cgroup, peak RSS of the PDF page ranged from 112 to 127 MiB with 0.32.0 and
+  from 117 to 129 MiB now. The median of the paired changes was +7.5%.
+- On Lambda with 1769 MB, the first TIFF call went from 357 to 407 ms. Warm calls showed no
+  clear change. Find out which part of the first call takes longer.
 - In one Bun citation pair, RSS rose by 78 MiB. Repeat with both citation imports.
 - E03b met the goal for rows. Single cells missed it even with table reuse.
   Count repeated searches and crop draws before trying more reuse.

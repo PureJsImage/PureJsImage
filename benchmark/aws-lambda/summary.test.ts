@@ -83,9 +83,12 @@ test('summarizes warm medians per trial and keeps failure statuses without priva
       },
     ],
   })
-  // A trial without a result lowers the count of trials and is no failure of the job.
+  // A trial without a result lowers the count of trials. It adds no failure and no memory reading.
   const open = rows.map(
-    (row): Row => (row.status === 'timeout' ? { ...row, status: 'untested' } : row),
+    (row): Row =>
+      row.status === 'timeout'
+        ? { ...row, status: 'untested', measurements: { maxMemoryBytes: 999 } }
+        : row,
   )
   const { status: _status, ...counted } = cell
   expect(summarize({ ...run, rows: open }, 'abcdef1').rows[0]).toMatchObject({ bundled: counted })

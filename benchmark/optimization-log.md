@@ -20404,3 +20404,58 @@ and `inprogress-30` at `90e497d34` for the 400 photos.
   views. In eight tests with crops from Poppler, the original index
   found three source pages. The new one found four, including all three.
   Both found all eight with the source page selected.
+
+## Photo color at the size it needs, December 28, 2026
+
+Commit `9350a7bbc` decodes the color of a 4:2:0 JPEG at its own scale when a photo gets
+smaller. Before, color was decoded at the scale of the brightness and enlarged.
+
+We compared the pixels of 0.32.0 and the new build with a resize of the fully decoded
+photo. The reference was ImageMagick with a Lanczos filter. Sixteen pictures were resized
+by 2.2, 3, 3.9, 4.5, 6, 7.5, 9 and 14. Two of them store color as 4:2:2 and did not change.
+
+| Mean over 16 pictures | 0.32.0 | New |
+| --- | ---: | ---: |
+| Brightness PSNR | 42.98 dB | 44.92 dB |
+| Blue color PSNR | 56.54 dB | 57.13 dB |
+| Red color PSNR | 56.53 dB | 57.10 dB |
+| Structural similarity | 0.9944 | 0.9956 |
+
+- Not every picture improved. The worst color losses were about 10 dB, on flowers and
+  on a screenshot reduced 2.2 times. Those color values stayed above 45 dB. The worst
+  brightness loss was 0.47 dB.
+- With libvips as the reference, brightness gained 1.96 dB and color stayed about the same
+  (-0.09 and -0.07 dB).
+- A separate test used 576 sharp color edges. The mean error fell from 4.75 to 2.99 of
+  255 levels. In 30 cases a color edge was more than 0.1 pixels from the reference,
+  compared with 19 before. The largest distance was 0.17 pixels.
+
+On a shared computer with Node 26.15.1, seven alternating pairs gave these medians for
+warm calls. All outputs are JPEG at quality 80.
+
+| Photo and new width | Warm call | CPU time | Peak RSS |
+| --- | ---: | ---: | ---: |
+| 24 MP to 800 | 287 to 230 ms | 365 to 322 ms | 93 to 92 MiB |
+| 24 MP to 600 | 160 to 90 ms | 240 to 126 ms | 90 to 84 MiB |
+| 12 MP to 1200 | 480 to 348 ms | 599 to 424 ms | 99 to 98 MiB |
+| 12 MP progressive to 1200 | 871 to 543 ms | 1036 to 688 ms | 133 to 117 MiB |
+
+`perceptualHash`, `locate`, `findChanges` and `findCopies` still decode the old pixels,
+because stored hashes and positions changed with the new ones.
+
+## Transparent and repeated PNG pixels, December 28, 2026
+
+Five alternating pairs with Node 24.22.1 on a shared computer. CPU time for a warm call.
+The output did not change.
+
+| Change and job | Before | After | Median paired change | Range |
+| --- | ---: | ---: | ---: | ---: |
+| `5221b423d` transparent web picture, 12 MP to JPEG | 396 ms | 364 ms | -11.7% | -13.4 to -1.6% |
+| `5221b423d` transparent screenshot, 8 MP to JPEG | 241 ms | 217 ms | -10.1% | -19.8 to -5.9% |
+| `5221b423d` transparent gradient, 12 MP to JPEG | 575 ms | 532 ms | -8.8% (unclear) | -11.2 to +16.0% |
+| `a51466bdc` two compared screenshots | 91 ms | 82 ms | -12.3% | -13.4 to -4.5% |
+| `a51466bdc` cropped screenshot as PNG | 56 ms | 51 ms | -7.4% | -18.8 to -4.0% |
+| `a51466bdc` transparent gradient as PNG | 1126 ms | 1107 ms | -1.1% (unclear) | -6.1 to +3.9% |
+
+`5221b423d` averages complete 2 by 2 groups of pixels directly. `a51466bdc` skips the
+filter search for a repeated row. Transparent pictures that stay PNG showed no clear change.

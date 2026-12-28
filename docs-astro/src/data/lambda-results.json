@@ -138,7 +138,7 @@
       "candidate": {
         "trials": 4,
         "ms": [1549.384, 1380.828, 1720.238, 6461.13],
-        "maxMemoryBytes": 154140672
+        "maxMemoryBytes": 150994944
       },
       "bundled": {
         "trials": 5,
@@ -418,7 +418,7 @@
       "candidate": {
         "trials": 4,
         "ms": [405.441, 282.388, 485.358, 4141.485],
-        "maxMemoryBytes": 154140672
+        "maxMemoryBytes": 150994944
       },
       "bundled": {
         "trials": 5,
