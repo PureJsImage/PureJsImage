@@ -380,6 +380,23 @@ describe('each row', () => {
     expect((await answer('Power (W)', 'value')).lines).toHaveLength(4)
   })
 
+  it('does not take a phase for a unit', async () => {
+    const table = drawn([72, 172, 272, 372], 700, [
+      ['Fan', 'Phase', 'Current (mA)'],
+      ['Alpha', 'A', '20'],
+      ['Beta', 'B', '12'],
+    ])
+    const current = { each: 'Fan', heading: 'Current (mA)', unit: 'mA' }
+    const { lines } = await ask(
+      sheets([{ ...table, words: [...table.words, ['Table 1. Currents', 72, 712]] }]),
+      { current },
+    )
+    expect(lines.map(({ state, value }) => [state, value])).toEqual([
+      ['yes', 20],
+      ['yes', 12],
+    ])
+  })
+
   it('does not compare with a limit of another name', async () => {
     const table = drawn([72, 172, 272, 422], 700, [
       ['Fan', 'Power (W)', 'Lower limit (W)'],

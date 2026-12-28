@@ -94,6 +94,7 @@ export function numberContext(
     if (isOver) headings.push(other.text)
   }
   // A unit alone in a cell can contradict the heading, whatever its column is called.
-  column ??= table.row.find((one) => isUnit(one.text) && !holds(one, place))
+  // One letter can also be a phase or a polarization.
+  column ??= table.row.find((one) => one.text.length > 1 && isUnit(one.text) && !holds(one, place))
   return { headings, titles, column: column?.text }
 }
