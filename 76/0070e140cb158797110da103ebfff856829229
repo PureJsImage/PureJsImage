@@ -1,0 +1,39 @@
+benchmark/isolates/README.md
+  s_8ccd3553d86d61::t_12aba2ac6d2c05 177-178,419,422-461
+benchmark/isolates/cell.mts
+  s_8ccd3553d86d61::t_a089cefa000d8f 31-36,39,72,152-156,267
+benchmark/isolates/hosts/browser.ts
+  s_8ccd3553d86d61::t_78c6e2774ea121 1,3-13,60-76,97-100,104,106,112-135
+benchmark/isolates/hosts/context.ts
+  s_8ccd3553d86d61::t_5097f4371f78c1 14-21,30-31,39
+benchmark/isolates/hosts/isolated.ts
+  s_8ccd3553d86d61::t_911c9dbcc51a4b 4,25-29,55-59,75-81,86-92,105-115
+benchmark/isolates/hosts/result.ts
+  s_8ccd3553d86d61::t_66985575b1631e 67-102
+benchmark/isolates/hosts/run.mts
+  s_8ccd3553d86d61::t_c0a148054dc00a 8,146,149-159
+benchmark/isolates/matrix.test.mts
+  s_8ccd3553d86d61::t_cff89e71937687 1-3,5,121-160
+benchmark/isolates/report.mts
+  s_8ccd3553d86d61::t_b450683d9aef41 193-197
+benchmark/isolates/result.ts
+  s_8ccd3553d86d61::t_1085292aaaf8ec 97,99-101,105-108
+benchmark/isolates/workerd.mts
+  s_8ccd3553d86d61::t_babc47a9f470f0 8,26,40-46,72-116,197-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "760070e140cb158797110da103ebfff856829229",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
