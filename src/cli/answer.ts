@@ -46,11 +46,6 @@ function conversionMessage(message: string, args: readonly string[], details?: I
         : 'No known retry keeps the same output within this budget.'
     return `${message} ${retry}`
   }
-  if (
-    message.startsWith('Add the required companion') &&
-    args.some((arg) => /^--reader(?:=|$)/u.test(arg))
-  )
-    return 'Run inspect without --reader to check the file type before adding a companion.'
   return message
 }
 

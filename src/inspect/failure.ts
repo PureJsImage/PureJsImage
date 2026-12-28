@@ -41,7 +41,7 @@ function reasonOf({ message }: ImageError) {
 }
 
 export function failure(error: unknown, state: Discovery) {
-  const recognized = state.recognized
+  const { recognized, selected } = state
   if (requiresOptIn(recognized?.registeredFormat))
     return {
       status: 'recognized',
@@ -83,11 +83,13 @@ export function failure(error: unknown, state: Discovery) {
       status: 'missing-companion',
       code: 'MISSING_COMPANION',
       message:
-        state.selected?.id === 'purejsimage/imzml'
+        selected?.id === 'purejsimage/imzml'
           ? 'Supply the same-stem .ibd file containing the matching UUID.'
-          : state.selected?.id === 'purejsimage/ome-tiff'
+          : selected?.id === 'purejsimage/ome-tiff'
             ? 'Select the other OME-TIFF files referenced by the image metadata.'
-            : 'Add the required companion in the same folder and inspect again.',
+            : recognized?.registeredFormat && selected?.id === 'purejsimage/envi'
+              ? 'Run inspect without "reader" to check the file type.'
+              : 'Add the required companion in the same folder and inspect again.',
     } as const
   }
   if (/^Symbolic links cannot supply/u.test(error.message))
@@ -103,12 +105,12 @@ export function failure(error: unknown, state: Discovery) {
       message:
         'The store metadata names an array that was not found. Select the whole store folder.',
     } as const
-  if (state.stray && !state.selected && error.code === 'UNSUPPORTED_FORMAT')
+  if (state.stray && !selected && error.code === 'UNSUPPORTED_FORMAT')
     return { status: 'unsupported', code: 'UNKNOWN_FORMAT', message: state.stray } as const
   if (state.missing)
     return { status: 'unsupported', code: 'UNKNOWN_FORMAT', message: state.missing } as const
   if (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'UNSUPPORTED_FORMAT') {
-    if (state.selected)
+    if (selected)
       return {
         status: 'unsupported',
         code: 'UNSUPPORTED_PROFILE',
