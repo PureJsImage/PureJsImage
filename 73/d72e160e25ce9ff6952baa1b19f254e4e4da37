@@ -1,0 +1,40 @@
+docs/convert.md
+  s_6c66c728ae6491::t_e10d13ec1e4f26 28,31-32,34,37,40,100,127,148,187,196,242,244
+  s_6c66c728ae6491::t_10cbe4b3040d7c 116-117
+  s_6c66c728ae6491::t_2b066579ba1e15 44,95,99,118-119,123,132,146-147,176-177,194-195,197,238-239
+  s_6c66c728ae6491::t_9d7b7544cad7bb 26,193
+docs-astro/src/pages/guides/image-memory.astro
+  s_6c66c728ae6491::t_10cbe4b3040d7c 38,40-42,44-49
+docs/image-memory.md
+  s_6c66c728ae6491::t_e10d13ec1e4f26 10-13,31-33,68,83-95,98,101,104-108,110,113-114,124,146-168
+  s_6c66c728ae6491::t_10cbe4b3040d7c 96-97,99-100,112,129-130
+npm/AGENTS.md
+  s_6c66c728ae6491::t_e2ef26049759c1 48-50
+  s_6c66c728ae6491::t_10cbe4b3040d7c 46-47
+docs-astro/src/data/llms.txt
+  s_6c66c728ae6491::t_2bba1ab3503729 9
+npm/skills/image-processing-with-purejsimage/SKILL.md
+  s_6c66c728ae6491::t_25dd5e1b9118de 20
+package.json
+  s_6c66c728ae6491::t_4467784530fad7 98
+scripts/check-package-guides.ts
+  s_6c66c728ae6491::t_fe9b4498624373 92-93
+tests/package-guides.test.ts
+  s_6c66c728ae6491::t_a4f99322908a09 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73d72e160e25ce9ff6952baa1b19f254e4e4da37",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
