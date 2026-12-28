@@ -1,0 +1,27 @@
+README.md
+  s_8ccd3553d86d61::t_716609e15154ce 352,361-362
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_aec5eaa8e26f15 190,1518-1519,1748-1749,1755,1764,1768-1769,1775,1784,1788-1790,1804,1807,1810,1819,1823-1825,1830,1843-1844,1850,1859,1862,1865,1878-1879,1885,4129,4132,4135,4204,4207,4210,4355,4358,4361,4387,4390,4393,4402,4405,4408,4433,4436,4439
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_84338aaa138ecb 231-233,236-238,241-242,251
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_6ea944bf6d5f4b 190,1518-1519,1748-1749,1755,1764,1768-1769,1775,1784,1788-1790,1804,1807,1810,1819,1823-1825,1830,1843-1844,1850,1859,1862,1865,1878-1879,1885,4129,4132,4135,4204,4207,4210,4355,4358,4361,4387,4390,4393,4402,4405,4408,4433,4436,4439
+docs/performance-and-size.md
+  s_8ccd3553d86d61::t_4592c67db9ea62 70-72,89-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8eb5f54095c500b852dc1c66b4e4d86637b0928a",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
