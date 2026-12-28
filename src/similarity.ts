@@ -2,6 +2,7 @@ import { type AbortOptions, throwIfAborted } from './abort.ts'
 import { invalidInput } from './errors.ts'
 import { fingerprint, side } from './fingerprint.ts'
 import type { Image } from './image-core.ts'
+import { readPixels } from './pipeline.ts'
 
 /**
  * Hash the current still image or selected frame into 16 lowercase hex digits.
@@ -21,11 +22,11 @@ export async function perceptualHash<Input, Output extends Uint8Array>(
   if (signal !== undefined && !(signal instanceof AbortSignal))
     throw invalidInput('Expected an AbortSignal')
   throwIfAborted(signal)
-  const pixels = await image
+  const { result: pixels } = await image
     .resize({ width: side, height: side, fit: 'fill', kernel: 'lanczos3' })
-    .toRaw({ format: 'rgba8', ...(signal && { signal }) })
+    [readPixels]({ format: 'rgba8', compare: true, ...(signal && { signal }) })
   throwIfAborted(signal)
-  if (pixels.format !== 'rgba8') throw invalidInput('Expected RGBA8 perceptual hash pixels')
+  if (pixels?.format !== 'rgba8') throw invalidInput('Expected RGBA8 perceptual hash pixels')
   return fingerprint(pixels.data)
 }
 

@@ -41,6 +41,20 @@ it('matches direct two-dimensional DCT vectors, including the order of the bits'
   expect(await hash(column)).toBe('970e06011f179f9f')
 })
 
+it('keeps the hash of a JPEG from earlier versions', async () => {
+  const size = 96
+  const boxes = Uint8Array.from({ length: size * size * 3 }, (_, i) => {
+    const at = Math.floor(i / 3)
+    return ((Math.floor((at % size) / 7) + Math.floor(at / size / 7)) % 2) * 255
+  })
+  const jpeg = await images
+    .fromRaw(boxes, { width: size, height: size, format: 'rgb8' })
+    .jpeg({ quality: 75, chromaSubsampling: '420' })
+    .toBuffer()
+  // From version 0.32.0. People store these hashes, so the faster colors of a thumbnail stay out.
+  expect(await perceptualHash(await images.open(jpeg))).toBe('ff82fea2a2a0fa80')
+})
+
 it('mattes alpha over white without reading hidden RGB into the hash or changing input', async () => {
   const rgba = new Uint8Array(4096)
   const whiteMatte = new Uint8Array(1024)

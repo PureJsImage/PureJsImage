@@ -324,7 +324,12 @@ async function plane(
       width: edge,
       height: edge,
     })
-    const raw = await image.toRaw({ format: 'rgba8', ...options })
+    const { result: raw } = await image[readPixels]({
+      format: 'rgba8',
+      ...options,
+      compare: true,
+    })
+    if (!raw) throw invalidInput('Expected pixels to compare')
     const values = new Float32Array(raw.width * raw.height)
     const d = raw.data
     for (let i = 0, p = 0; i < values.length; i++, p += 4) {

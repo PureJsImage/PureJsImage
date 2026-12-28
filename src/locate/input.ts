@@ -8,6 +8,7 @@ import { checkOptions } from '../inspect/options.ts'
 import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
+import { readPixels } from '../pipeline.ts'
 import type { Source } from '../sheet/read.ts'
 import { confirm } from './elsewhere.ts'
 import { negativeOf, normalize } from './features.ts'
@@ -53,9 +54,11 @@ async function picture({ input, options }: Source, platform: FormatPlatform, nat
         options.level === undefined && result.selection.level !== 0
           ? selectPlane(session, await selectedDataset(session, options), options).selection.region
           : result.selection.region
-      const raw = await result.image.toRaw(options.signal ? { signal: options.signal } : {})
+      const { signal } = options
+      const read = await result.image[readPixels]({ compare: true, ...(signal && { signal }) })
       if (result.image.damage) throw invalidInput(result.image.damage.message)
-      const { width, height, data } = raw
+      if (!read.result) throw invalidInput('Expected pixels for locate')
+      const { width, height, data } = read.result
       const values = new Float32Array(width * height)
       const channels = data.length / values.length
       const opaque = data instanceof Uint16Array ? 65535 : data instanceof Float32Array ? 1 : 255
