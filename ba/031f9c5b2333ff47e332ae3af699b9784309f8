@@ -1,0 +1,39 @@
+benchmark/aws-lambda/handler.ts
+  s_2d452902b8a6bd::t_5aaad15fbbbef5 5
+  s_2d452902b8a6bd::t_f4780a230ce446 10,231
+benchmark/aws-lambda/README.md
+  s_2d452902b8a6bd::t_7dc5011c861f17 32-33
+  s_2d452902b8a6bd::t_fa95213218fd00 1-31,34-88
+benchmark/aws-lambda/png.ts
+  s_2d452902b8a6bd::t_f4780a230ce446 1-11
+benchmark/aws-lambda/resize.ts
+  s_2d452902b8a6bd::t_f4780a230ce446 1-20
+benchmark/aws-lambda/local.ts
+  s_2d452902b8a6bd::t_7dc5011c861f17 5,65,114-116,132,151,165
+  s_2d452902b8a6bd::t_5aaad15fbbbef5 1-4,6-64,66-79,81-98,100-101,103-113,117-131,133-150,152-164,166-173
+  s_2d452902b8a6bd::t_eccb52ee5a9cff 80
+  s_2d452902b8a6bd::t_7a99b65511475b 99,102
+benchmark/aws-lambda/local-handler.ts
+  s_2d452902b8a6bd::t_7dc5011c861f17 16,74,76
+  s_2d452902b8a6bd::t_f4780a230ce446 1-6,8-15,17-53,60-63,72-73,77-80,84-89,99-100,104-107,113,115,123,143-144
+  s_2d452902b8a6bd::t_eccb52ee5a9cff 82,90,95,101-103
+  s_2d452902b8a6bd::t_5aaad15fbbbef5 7,54-59,64-71,75,81,83,91-94,96-98,108-112,114,116-122,124-142
+benchmark/aws-lambda/local.test.ts
+  s_2d452902b8a6bd::t_e52a3fc8df1cd1 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba031f9c5b2333ff47e332ae3af699b9784309f8",
+  "prompts": {},
+  "sessions": {
+    "s_2d452902b8a6bd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb54-c88d-79e2-9de6-899464eccd09",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
