@@ -3,6 +3,7 @@ import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
+import { decoderFor } from '../host-globals.ts'
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
@@ -153,7 +154,9 @@ async function quickPhoto(
   const supplied = options.codecs?.find(
     (codec) => header.length >= codec.minimumBytes && codec.detect(header),
   )
-  const format = recognizeInputFormat(header)?.registeredFormat
+  const recognized = recognizeInputFormat(header)
+  const format = recognized?.registeredFormat
+  if (memory?.checkText && !recognized && !supplied) await memory.checkText(header, limits)
   if (reject && (!format || requiresOptIn(format))) reject()
   if (!supplied) {
     if (requiresOptIn(format))
@@ -199,24 +202,61 @@ function readableError(error: InspectionError) {
   return error
 }
 
+/** Count only output sent to the caller. A trial encode can have its own sink. */
+class Progress {
+  bytesWritten = 0
+  #callerError?: unknown
+
+  // A caller can throw an ImageError too. Leave that object alone.
+  watch<Args extends unknown[], Result>(call: (...args: Args) => Promise<Result>) {
+    return async (...args: Args) => {
+      try {
+        return await call(...args)
+      } catch (error) {
+        this.#callerError = error
+        throw error
+      }
+    }
+  }
+
+  report(error: unknown) {
+    if (!(error instanceof ImageError) || error === this.#callerError) return error
+    if (this.#callerError instanceof ImageError && error.cause === this.#callerError)
+      return this.#callerError
+    if (error.details?.bytesWritten === this.bytesWritten) return error
+    return new ImageError(error.code, error.message, {
+      cause: error.cause,
+      details: { ...error.details, bytesWritten: this.bytesWritten },
+    })
+  }
+}
+
 /** Every layer aborts the sink when it fails. The caller sees one call, and none after a close. */
-function endOnce(sink: ImageSink | EntrySink): ImageSink | EntrySink {
+function endOnce(sink: ImageSink | EntrySink, progress?: Progress): ImageSink | EntrySink {
   let ended: Promise<void> | undefined
+  const close = progress?.watch(() => sink.close()) ?? (() => sink.close())
   const end = {
     async close() {
-      await sink.close()
+      await close()
       ended = Promise.resolve()
     },
     abort(reason: unknown) {
-      ended ??= sink.abort(reason)
+      // Save the promise before calling abort, even when it throws synchronously.
+      ended ??= Promise.resolve()
+        .then(() => sink.abort(reason))
+        .catch(() => {})
       return ended
     },
   }
   if ('put' in sink) return { ...end, put: (name, bytes) => sink.put(name, bytes) }
   return {
     ...end,
-    [sinkSignal]: (signal) => sink[sinkSignal]?.(signal),
-    write: (chunk) => sink.write(chunk),
+    write: progress
+      ? progress.watch((chunk: Uint8Array) => {
+          progress.bytesWritten += chunk.byteLength
+          return sink.write(chunk)
+        })
+      : (chunk) => sink.write(chunk),
     ...(sink.patch ? { patch: async (offset, bytes) => sink.patch?.(offset, bytes) } : {}),
   }
 }
@@ -290,7 +330,11 @@ export const sourceOf = (input: ImageInput, options: AbortOptions) =>
 /** A single conversion and the input handling shared by all three commands. */
 export function createSingleConvert<Source>(
   host: ConvertHost<Source>,
-  managed: (budget: Budget, file: unknown) => ReturnType<typeof photoMemory> = toolsBudget,
+  managed: (
+    budget: Budget,
+    file: unknown,
+    progress?: Progress,
+  ) => ReturnType<typeof photoMemory> = toolsBudget,
 ) {
   /** Open the input once, decide its route and close it again after `use`. */
   const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
@@ -325,13 +369,14 @@ export function createSingleConvert<Source>(
     const remote = isUrl(input) ? await host.resolve(input, options) : undefined
     const values = recipes.some(needsValues)
     if (!values && reader === undefined) {
-      const file = remote
-        ? { source: await sourceOf(remote.input, abort), name: remote.options.name }
+      const bytes = remote?.input ?? memory?.input
+      const file = bytes
+        ? { source: await sourceOf(bytes, abort), name: remote?.options.name }
         : await host.file(input as Source, abort)
       if (file) {
         const source = bindImageSourceSignal(file.source, signal)
         const settings = codecs ? { ...options, codecs } : options
-        const found = await withSourceSession(source, async () => {
+        const found = await withSourceSession(memory?.caller ?? source, async () => {
           const photo = await quickPhoto(
             { ...file, source: memory?.scope(source) ?? source },
             settings,
@@ -344,8 +389,8 @@ export function createSingleConvert<Source>(
         if (found) return found.result
       }
     }
-    memory?.refuse?.()
     const { input: source, options: settings } = remote ?? (await host.resolve(input, options))
+    memory?.refuse?.()
     const [{ withInput, InspectionError }, discover] = await Promise.all([
       loadInspection(),
       formats.discover(),
@@ -466,19 +511,25 @@ export function createSingleConvert<Source>(
       raw: ConvertRecipe,
       options: ConvertOptions & Partial<SinkOptions> = {},
     ): Promise<Output> {
-      const sink = options.sink && endOnce(options.sink)
+      const progress =
+        options.sink && options.maxManagedBytes !== undefined ? new Progress() : undefined
+      const sink = options.sink && endOnce(options.sink, progress)
       try {
+        // Still pictures can go straight to the executor without calling Image.toSink.
+        if (options.signal && options.sink && 'write' in options.sink)
+          options.sink[sinkSignal]?.(options.signal)
         const { file, options: merged } = splitPicture<
           DrawnPage | Source | URL | Chain,
           ConvertRecipe
         >(input, raw)
         const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, convertOptions)
-        const memory = job.budget && managed(job.budget, file)
+        const memory = job.budget && managed(job.budget, file, progress)
         if (isChain(file)) return await (await loadData()).runData(chainRequest(file, recipe, job))
         const execute = memory?.convert ?? run
         return await open(file, [recipe], options, (place) => execute(place, recipe, job), memory)
-      } catch (error) {
+      } catch (cause) {
+        const error = progress && cause !== options.signal?.reason ? progress.report(cause) : cause
         await sink?.abort(error)
         throw error
       }
@@ -486,14 +537,35 @@ export function createSingleConvert<Source>(
   }
 }
 
+function isSource(file: unknown): file is ImageSource {
+  return (
+    typeof file === 'object' &&
+    file !== null &&
+    'size' in file &&
+    typeof file.size === 'number' &&
+    'read' in file &&
+    typeof file.read === 'function'
+  )
+}
+
 // Only the full entry can explain a budget or enforce it before the first write.
-function photoMemory(budget?: Budget, file?: unknown) {
+function photoMemory(budget?: Budget, file?: unknown, progress?: Progress) {
   if (budget) {
     if (isChain(file)) refuse(unknownMemory(budget))
     // A buffered source can read a full slot for the initial signature.
     reserveHeaders(budget, 262144)
   }
+  // Watch the caller before validation adds its own errors and buffering.
+  const caller = progress && isSource(file) ? file : undefined
+  const input: ImageSource | undefined = caller &&
+    progress && {
+      size: caller.size,
+      ...sameSourceBuffers(caller),
+      read: progress.watch(caller.read.bind(caller)),
+    }
   return {
+    caller,
+    input,
     // The outer session owns the source through planning and encoding.
     scope: (source: ImageSource): ImageSource => ({
       size: source.size,
@@ -515,6 +587,22 @@ function photoMemory(budget?: Budget, file?: unknown) {
     },
     ...(budget && {
       refuse: () => refuse(unknownMemory(budget)),
+      // Use only the header. Running the full reader search has no memory bound.
+      async checkText(header: Uint8Array, limits: PhotoFile['limits']) {
+        if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
+        const text = decoderFor().decode(header, { stream: true })
+        if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
+        const { signatureMatches } = await import('../scientific/reader-signatures.ts')
+        if (signatureMatches(header).length) return
+        const { strayFile } = await import('../inspect/stray.ts')
+        const { failure } = await import('../inspect/failure.ts')
+        const issue = failure(unsupportedFormat(''), {
+          limits,
+          candidates: [],
+          stray: strayFile(header),
+        })
+        throw unsupportedFormat(issue.message)
+      },
       checkInput(input: unknown) {
         if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
         if (isDrawnPage(input)) refuse(unknownMemory(budget))
