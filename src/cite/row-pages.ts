@@ -13,7 +13,7 @@ import {
   type Named,
   NamedPage,
 } from './named-page.ts'
-import { indexFor } from './page-search.ts'
+import { indexFor, lastPage } from './page-search.ts'
 import type { Paper } from './paper.ts'
 import { continuationNote } from './table-pages.ts'
 import { uprightSize } from './turn.ts'
@@ -110,6 +110,7 @@ export async function* rowPages(
           ? await chain.read(number)
           : undefined
       if (has || more) {
+        const previous = lastPage.get(paper)
         const one = await NamedPage.open(paper, number)
         const found = await column(one, asked, more)
         if (found.more) notes.push(`Some cells on page ${number} were left out. Check the page.`)
@@ -128,6 +129,8 @@ export async function* rowPages(
           last = values.at(-1)
           continue
         }
+        // A mention of the heading in the introduction should not evict the table.
+        if (previous) lastPage.set(paper, previous)
       }
       if (last) {
         const left = await leftOut(paper, number, last)
