@@ -69,16 +69,16 @@ There are three builds of each job. `baseline` and `candidate` install the packa
 `bundled` puts the candidate and the job in one file. The runner first runs every job locally and
 keeps the answer and pixels. A job that the older version cannot run is marked `skipped`.
 
-It makes one private bucket and one [stack](hosted-stack.ts) with a role, 18 functions and
+It makes one private bucket and one [stack](hosted-stack.ts) with a role, 15 functions and
 their log groups. All names start with `pji-lambda-bench-`. Each build gets functions with
-128, 256, 512, 1024 and 1769 MB on x86_64 and 256 MB on arm64. No function has a public URL.
+128, 256, 512 and 1769 MB on x86_64 and 256 MB on arm64. No function has a public URL.
 The role can read the inputs, write outputs and write its own logs. The runner calls at most nine
 functions at the same time and stops a call after two minutes.
 
 Each trial changes a setting of the function, so that Lambda starts a new environment. It then
-calls the function twice. The [handler](hosted-handler.ts) reads the input from the bucket, runs
+calls the function once cold and five times warm. The [handler](hosted-handler.ts) reads the input from the bucket, runs
 the job and saves the pictures. The runner downloads them and compares the answer and the pixels
-with the local run. It also checks that both calls ran in the same environment.
+with the local run. It also checks that all six calls ran in the same environment.
 
 At the end, and after an error, the runner deletes everything it made. If the runner itself is
 stopped, use the command it printed at the start:
@@ -89,10 +89,12 @@ AWS_PROFILE=your-profile node benchmark/aws-lambda/hosted.ts --cleanup pji-lambd
 
 ## Read a hosted result
 
-- `timing` has the compute times without the bucket. `loadMs` is the import of the job.
-- `measurements` has the values that Lambda reports for each call: `InitMs`, `DurationMs`,
-  `BilledMs` and `MaxMemoryBytes`. Duration includes reading and writing the bucket.
-- Lambda reports the highest memory use of the environment, so the second value covers both calls.
+- **Compare warm calls first.** `timing.warmMs` has the compute times of the five warm calls. Several
+  calls are needed, because the second call of a process can still take twice as long as the fifth.
+- `timing.firstMs` is the first call. `loadMs` is the import of the job. The bucket is not included.
+- `measurements` has what Lambda reports: `firstInitMs`, and for the first call and the median warm
+  call `DurationMs` and `BilledMs`. Duration includes reading and writing the bucket.
+- `maxMemoryBytes` is the highest memory use that Lambda saw in the environment.
 - Lambda gives a function less CPU below 1769 MB. Times at different sizes are not comparable
   with one CPU on a desktop computer.
 - A function that runs out of memory stays in the table as `killed` or `failed`.

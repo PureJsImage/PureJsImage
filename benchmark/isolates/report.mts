@@ -95,7 +95,7 @@ export function paired(rows: Row[], older = 'baseline', newer = 'candidate') {
     metric('load ms', (r) => (r.location === 'deployed' ? r.timing?.loadMs : null))
     metric('first billed ms', (r) => r.measurements?.firstBilledMs)
     metric('warm billed ms', (r) => r.measurements?.warmBilledMs)
-    metric('Lambda MiB', (r) => r.measurements?.warmMaxMemoryBytes, mib)
+    metric('Lambda MiB', (r) => r.measurements?.maxMemoryBytes, mib)
   }
   return table
 }

@@ -3,7 +3,6 @@ export const sizes = [
   { architecture: 'x86_64', memoryMB: 128 },
   { architecture: 'x86_64', memoryMB: 256 },
   { architecture: 'x86_64', memoryMB: 512 },
-  { architecture: 'x86_64', memoryMB: 1024 },
   { architecture: 'x86_64', memoryMB: 1769 },
   { architecture: 'arm64', memoryMB: 256 },
 ] as const

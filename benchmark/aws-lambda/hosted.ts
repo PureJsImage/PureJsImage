@@ -119,12 +119,18 @@ async function invoke(name: string) {
   return { report, value }
 }
 
-const number = (value: unknown) => {
+const named = (phase: string, key: string) => phase + key.charAt(0).toUpperCase() + key.slice(1)
+const median = (values: number[]) =>
+  number(values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)])
+function number(value: unknown) {
   assert(typeof value === 'number')
   return value
 }
 
-/** Two calls in a new environment. The second one has to reuse it. */
+const warmCalls = 5
+const warmKeys = ['durationMs', 'billedMs', 'readMs', 'operationMs', 'cpuMs', 'writeMs'] as const
+
+/** One first call and several warm calls in a new environment. All of them have to reuse it. */
 async function cell(
   id: string,
   base: Row,
@@ -152,25 +158,28 @@ async function cell(
   )
   const measurements: Record<string, number> = {}
   const times: number[] = []
+  const warm: Record<string, number>[] = []
   let instance: unknown
   let last: Record<string, unknown> = {}
-  for (const phase of ['first', 'warm']) {
+  for (let call = 1; call <= 1 + warmCalls; call++) {
     const { report, failure, value } = await invoke(name)
-    const note = (key: string, amount: number) => {
-      measurements[phase + key.charAt(0).toUpperCase() + key.slice(1)] = amount
-    }
-    for (const [key, amount] of Object.entries(report ?? {}))
-      note(key.replace('MB', 'Bytes'), key.endsWith('MB') ? amount * 2 ** 20 : amount)
     if (!value) {
       const { status, reason } = failure ?? failureOf('')
-      return problem({ ...base, measurements }, status, `${phase} call: ${reason}`)
+      return problem({ ...base, measurements }, status, `Call ${call}: ${reason}`)
     }
+    const { memoryMB, maxMemoryMB, ...sample }: Record<string, number> = { ...report }
     for (const key of ['readMs', 'operationMs', 'cpuMs', 'writeMs', 'outputBytes', 'peakRssBytes'])
-      note(key, number(value[key]))
+      sample[key] = number(value[key])
     times.push(number(value.operationMs))
-    if (phase === 'first') instance = value.instance
-    else if (value.instance !== instance || value.call !== 2)
-      return problem({ ...base, measurements }, 'failed', 'The second call got a new environment')
+    if (call === 1) {
+      instance = value.instance
+      for (const [key, amount] of Object.entries(sample)) measurements[named('first', key)] = amount
+    } else warm.push(sample)
+    // Lambda reports the highest use of the environment so far.
+    measurements.maxMemoryBytes = number(maxMemoryMB) * 2 ** 20
+    measurements.memorySizeBytes = number(memoryMB) * 2 ** 20
+    if (value.instance !== instance || value.call !== call)
+      return problem({ ...base, measurements }, 'failed', `Call ${call} got a new environment`)
     assert(Array.isArray(value.outputs))
     const pictures = await Promise.all(
       value.outputs.map(async (Key: unknown) => {
@@ -183,6 +192,8 @@ async function cell(
       return problem({ ...base, measurements }, 'wrong', `Wrong ${job} output`)
     last = value
   }
+  for (const key of warmKeys)
+    measurements[named('warm', key)] = median(warm.map((sample) => number(sample[key])))
   measurements.warmupMs = number(last.warmupMs)
   const [firstMs = null, ...warmMs] = times
   return {
@@ -204,7 +215,7 @@ async function cell(
       guestSampleBytes: 'No guest',
       hostSampleBytes: 'No inspector',
       managedRequiredBytes: 'No managed plan',
-      cgroupPeakBytes: 'See warmMaxMemoryBytes',
+      cgroupPeakBytes: 'See maxMemoryBytes',
     },
   }
 }
@@ -247,7 +258,12 @@ async function measure(
           destination: 'collect',
           input,
           bundle,
-          settings: { calls: 2, limitMB: size.memoryMB, build, sha256: staged[build].sha256 },
+          settings: {
+            calls: 1 + warmCalls,
+            limitMB: size.memoryMB,
+            build,
+            sha256: staged[build].sha256,
+          },
           status: 'untested',
           expected: true,
           reason: 'Pending',
@@ -276,7 +292,8 @@ async function measure(
   const seconds = result.rows.reduce(
     (sum, { settings, measurements: m = {} }) =>
       sum +
-      ((((m.firstBilledMs ?? 0) + (m.warmBilledMs ?? 0)) / 1000) * Number(settings?.limitMB)) /
+      ((((m.firstBilledMs ?? 0) + warmCalls * (m.warmBilledMs ?? 0)) / 1000) *
+        Number(settings?.limitMB)) /
         1024,
     0,
   )
