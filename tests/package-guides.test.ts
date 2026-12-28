@@ -48,6 +48,7 @@ describe('packed guides', () => {
       'docs/convert.md': 10,
       'docs/evidence.md': 10,
       'docs/find-copies.md': 11,
+      'docs/image-memory.md': 10,
       'docs/index.md': 13.5,
       'docs/inspect.md': 10,
       'docs/locate.md': 8,

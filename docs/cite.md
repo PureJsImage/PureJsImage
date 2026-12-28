@@ -7,23 +7,20 @@ npx purejsimage cite report.pdf --find 0.38 --max-tokens 400
 npx purejsimage cite report-cite-0.38-t400.json report.pdf
 ```
 
-1. The first command looks for the value in the words of the PDF. It prints the page, the
-   row and the headings. It writes a small picture of them and a JSON file, the citation.
-2. Read `found`, not the exit code. Check the picture. A number can stand for something else.
-3. The second command opens the citation again and says whether the file still shows the same there.
+1. Find the value, page, row and headings. Save a picture and a JSON citation.
+2. Check `found` even when the command exits successfully. Look at the picture.
+   The same number can mean something else.
+3. Reopen the citation to check the same place.
 
 It needs version 0.31.0. Save [report.pdf](https://purejsimage.com/demo-data/app/pdf/sample.pdf).
 
 ## In code
 
-For PDFs only, import from `purejsimage/cite/pdf` in the 0.33 build. It has the same types and
-functions as `purejsimage/cite`. You can use `cite`, `openCitation`, `checkCitation`, `readTables`,
-`findTableNames` and `checkSheets` with the same options. A citation saved with either import opens
-with the other. This includes figures inside PDFs.
-
-Use `purejsimage/cite` for photos, scientific files and other inputs. If the PDF entry opens a file
-of another kind, it throws an `ImageError` with code `UNSUPPORTED_OPERATION`. As with the general
-entry, `findTableNames` selects files by the `.pdf` suffix and `checkSheets` opens only marked files.
+Use `purejsimage/cite` for all inputs. For PDFs and their figures alone,
+`purejsimage/cite/pdf` needs a version after 0.32.0.
+Both imports share types, saved citations and calls such as `cite`, `openCitation`,
+`checkCitation` and `readTables`. The PDF entry rejects other files with
+`UNSUPPORTED_OPERATION`. `findTableNames` selects `.pdf` files and `checkSheets` opens only marked files.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -51,8 +48,7 @@ heading: Bits per pixel
 title: Table 1. File size and mean color difference for each quality setting.
 ```
 
-In a browser pass a File, Blob, bytes or a URL. Nothing is uploaded. `runCommand` from `purejsimage/command` runs
-the command on the files of another shell.
+Browsers take File, Blob, bytes or URL. For another shell use `runCommand` from `purejsimage/command`.
 
 ## Read the answer
 
@@ -75,7 +71,7 @@ the command on the files of another shell.
 
 ## Ask by names
 
-When you do not know the value, name its row and its column. This needs version 0.32.0 or newer.
+Name the row and column to look up a value. This needs version 0.32.0 or newer.
 
 ```sh
 npx purejsimage cite report.pdf --row 30 --heading 'Bits per pixel'
@@ -94,10 +90,9 @@ and the one below it.
 
 ## The row and the headings are experimental
 
-`cite` reads them from the layout of the page, and this can go wrong. Look at the picture. With `find`, the
-place of the value does not depend on it.
+Check the picture. Layout errors can affect labels. `find` locates the value independently.
 
-| 492 values in tables of 300 real files that were new to it | 0.31.0 | Now |
+| 492 values in 300 new files | 0.31.0 | 0.32.0 |
 | --- | ---: | ---: |
 | Right | 288 | 291 |
 | Right, with extra words | 30 | 46 |
@@ -109,7 +104,7 @@ Of the 119 without a note, 102 are right (0.31.0: 179 of 231). [Asked by names](
 no note, and 270 were right. For all cells, use [tables](tables.md).
 
 - A row with a name and a code gives both. Lists have no heading.
-- A note with `Look at the page` means that a name can be wrong, incomplete or missing. It gives reasons.
+- `Look at the page` explains why a name may be wrong or missing.
 
 ## The size of the picture
 
@@ -143,8 +138,7 @@ For a PDF page, the boxes of `purejsimage text report.pdf --page 2 --json` fit a
 
 ## Cite a number
 
-A citation can hold a number, its unit and the way to calculate it. `openCitation` then calculates the number
-again from the file. This needs version 0.32.0 or newer.
+`openCitation` recalculates a saved number with its unit from the file. This needs version 0.32.0 or newer.
 
 ```js
 import { cite, openCitation } from 'purejsimage/cite'
@@ -216,4 +210,4 @@ files are always `unclear`. Peak ratios and NDVI are the exception: they keep th
 
 To read the JSON without the file, use `checkCitation(json)`. It throws an `ImageError` for damaged input.
 
-**What this does not show:** whether the value answers your question. It shows that the value stands there.
+Check that the cited value answers your question.
