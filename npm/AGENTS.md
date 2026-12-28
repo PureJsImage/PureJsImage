@@ -2,25 +2,25 @@
 
 Node.js 22+ and browsers. No dependencies.
 
-Run `npx purejsimage inspect FILE`. Check `status`, then `can` for commands.
+`npx purejsimage inspect FILE` gives `status` and `can`.
 It reads over 180 formats:
 JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
 GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 
-| Task | Import | Guide |
-| --- | --- | --- |
-| Look into a file, read values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [inspect](docs/inspect.md) |
-| Look at a large picture | `openView` from `purejsimage` | [view](docs/view.md) |
-| PDF pages | `readText`, `openPdfPages` from `purejsimage/pdf-pages` | [pdf-pages](docs/pdf-pages.md) |
-| Cite or recheck a value | `cite`, `openCitation` from `purejsimage/cite` | [cite](docs/cite.md) |
-| Tables of a PDF as data | `readTables` from `purejsimage/cite` | [tables](docs/tables.md) |
-| Same values from many files | `collectFolder` from `purejsimage/collect` | [evidence](docs/evidence.md) |
-| Find a copy or crop in pictures, PDF or PSD | `locate`, `findCopies` from `purejsimage` | [find-copies](docs/find-copies.md) |
-| What changed in folders, PDFs, pictures | `findChanges` from `purejsimage/changes` | [compare](docs/compare.md) |
-| Resize or change format | `convert` from `purejsimage` | [convert](docs/convert.md) |
-| Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [convert](docs/convert.md) |
-| Count and measure objects | `openImage` from `purejsimage` | [blocks](docs/blocks.md) |
+| Task | Import |
+| --- | --- |
+| [Read values](docs/inspect.md) | `preview`, `readPoint`, `extract` from `purejsimage/inspect` |
+| [View large pictures](docs/view.md) | `openView` from `purejsimage` |
+| [PDF pages](docs/pdf-pages.md) | `readText`, `openPdfPages` from `purejsimage/pdf-pages` |
+| [Check a value](docs/cite.md) | `cite`, `openCitation` from `purejsimage/cite` |
+| [PDF tables](docs/tables.md) | `readTables` from `purejsimage/cite` |
+| [Read many files](docs/evidence.md) | `collectFolder` from `purejsimage/collect` |
+| [Find a copy or crop](docs/find-copies.md) | `locate`, `findCopies` from `purejsimage` |
+| [Compare files](docs/compare.md) | `findChanges` from `purejsimage/changes` |
+| [Resize](docs/convert.md) | `convert` from `purejsimage` |
+| [Edit pixels or EXIF](docs/convert.md) | `createImageLibrary` from `purejsimage` |
+| [Measure objects](docs/blocks.md) | `openImage` from `purejsimage` |
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -43,12 +43,17 @@ After `npx purejsimage` use `view FILE`, `text FOLDER`, `tables PDF`, `cite PDF 
 `copies FOLDER --of PICTURE`, `compare OLD NEW`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
-- Results asked together read a file once. `runMany` takes a folder.
-- A browser takes a File, Blob, Uint8Array or URL, not a path.
+Limit buffers with `convert(file, recipe, { maxManagedBytes })` from `purejsimage/convert`.
+If refused before writing, retry once with `sink` if `details.alternatives`
+offers it with `sameOutput: true`. Otherwise stop, report `details.required` or the reason and ask.
+Never reduce quality or size without consent. See `npx purejsimage convert --help`.
+
+- Request results together to read once. `runMany` takes a folder.
+- Browsers take File, Blob, Uint8Array or URL.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF
   and NPY keep measured values.
 - Check `notes` before using a value.
-- `look()` shows every step. `CHECK` lines in `report` name likely mistakes.
-- Block regions and areas use full-resolution pixels.
+- Check `look()` and `CHECK` lines in `report`.
+- Regions use full-resolution pixels.
 
-[All blocks and options](docs/index.md).
+[All options](docs/index.md).

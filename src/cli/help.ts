@@ -339,7 +339,7 @@ const exitCodes = {
 export const commandList = () => ({
   schemaVersion: 1,
   commands: Object.values(usage).map(({ line }) => line),
-  help: 'Use purejsimage COMMAND --help for the flags and examples of one command, and --version for the version.',
+  help: 'Use purejsimage COMMAND --help for the flags and examples of one command, and --version for the version. See purejsimage convert --help for file and memory limits.',
   output,
   exitCodes,
 })
@@ -354,7 +354,9 @@ export function commandHelp(command: Command) {
     result,
     ...(command === 'convert' && {
       memory:
-        'Use --max-managed-bytes N to limit library buffers and write through a file sink. Add --explain to print the plan as JSON without writing. Check plan.managedMemory.status for fits, over or unknown.',
+        'Use --max-managed-bytes N for library buffers per call. The CLI already writes to a file sink. Add --explain to plan without writing. Run without --explain only if plan.managedMemory.status is fits. For over or unknown, report requiredBytes or reason and ask. On refusal with error.details.bytesWritten of 0, retry once if error.details.alternatives offers sameOutput true within budget. Otherwise stop, report required or the error and ask. Never reduce quality or dimensions without consent.',
+      limits:
+        'Use --limits FILE for input checks such as {"maxPixels":24000000}. --max-bytes caps the output file. Neither sets a process memory limit.',
     }),
     ...(about.includes('urls')
       ? {
