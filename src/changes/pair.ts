@@ -103,8 +103,10 @@ const quarters: readonly Matrix[] = [
 
 /** Puts two pictures in an order that depends only on their pixels. */
 function comesFirst({ data: a }: Planes, { data: b }: Planes) {
-  const at = a.findIndex((v, i) => v !== b[i])
-  return at >= 0 && (a[at] ?? 0) < (b[at] ?? 0)
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return (a[i] ?? 0) < (b[i] ?? 0)
+  }
+  return false
 }
 
 /** Puts two pictures on each other, at the size of the smaller one, and looks for differences. */
