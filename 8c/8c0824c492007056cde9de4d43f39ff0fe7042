@@ -1,0 +1,39 @@
+src/pdf-pages/doubts.ts
+  s_0670a1203ba462::t_8b8e522d22de84 149,196
+src/cite/number-marks.ts
+  s_0670a1203ba462::t_8b8e522d22de84 13-14,132-136,150-161,164-169,172-173,175-180,186-189,367-370
+  s_0670a1203ba462::t_93f97b3231e978 64,174,181-183,185
+  s_0670a1203ba462::t_331c490a148722 146,162-163,170-171
+  s_0670a1203ba462::t_5030836237bc6f 5,371-378
+  s_0670a1203ba462::t_37a28897719406 75-77,79-82,85,137-142,144-145,147-149
+tests/collect-limits.test.ts
+  s_0670a1203ba462::t_2c5899c677b21b 533-565,582-583,585-587
+  s_0670a1203ba462::t_75cdd2e73cb1ab 530-531,573,581,588
+  s_0670a1203ba462::t_1c5cd3d4462e02 566-572,574-580
+  s_0670a1203ba462::t_ca06596724aada 584
+  s_0670a1203ba462::t_11ba4a99cf90d9 532
+src/cite/table-values.ts
+  s_0670a1203ba462::t_8b8e522d22de84 255
+src/cite/match.ts
+  s_0670a1203ba462::t_8b8e522d22de84 22-23,465-475,503
+  s_0670a1203ba462::t_5030836237bc6f 476,504-513
+  s_0670a1203ba462::t_b328a3f19ebe9d 477,495-502
+src/cite/printed.ts
+  s_0670a1203ba462::t_8b8e522d22de84 6,135,139,156-159,163-166,206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8c8c0824c492007056cde9de4d43f39ff0fe7042",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
