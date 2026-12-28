@@ -1,0 +1,25 @@
+tests/changes-colors.test.ts
+  s_db1b4f5e1ac11f::t_f954fbbb3cee01 14-17
+  s_db1b4f5e1ac11f::t_ec08b05d1691e1 5-13,18-25
+src/changes/exact.ts
+  s_db1b4f5e1ac11f::t_7455f1325eeb07 31-85
+  s_db1b4f5e1ac11f::t_b3a26224c9c4c2 22-29
+src/changes/pair.ts
+  s_db1b4f5e1ac11f::t_4aab966cb90ec9 106-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a9e75b8cbf618047f1f802294413727c3852cac",
+  "prompts": {},
+  "sessions": {
+    "s_db1b4f5e1ac11f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be1d-a8af-7ae0-a7a2-dbc5ecc74038",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
