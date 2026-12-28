@@ -2,21 +2,21 @@
 
 ## Quick Answer
 
-Write the questions once, as JSON. Then run them over a folder.
+Write the questions once in JSON for a folder of files.
 
 ```sh
 npx purejsimage evidence reports/ --job power.json --output result/
 npx purejsimage evidence result/ --check
 ```
 
-1. The first command writes `result/table.csv` and `result/report.html`. Each value has its page, a small picture and a
-   [citation](cite.md), a JSON file that opens the place again.
-2. Open `report.html` in a browser. The lines that need a person come first.
-3. The second command checks the table, source files, citations and pictures. It lists what changed.
+1. The first command writes `result/table.csv` and `result/report.html`. Each value has a page, a picture and
+   a [JSON citation](cite.md) to reopen that spot.
+2. Open `report.html` in a browser. Rows needing review come first.
+3. The second command lists changes to the table, sources, citations and pictures.
 
 This needs version 0.32.0 or newer. The name of the command can still change.
 
-This is `power.json` for a report with a table of fans:
+Save this fan report job as `power.json`.
 
 ```json
 {
@@ -36,8 +36,8 @@ npx purejsimage tables labs --names 'standby power' --output standby.json
 npx purejsimage evidence labs --job standby.json --output standby
 ```
 
-The first command reads the tables of all files that have the words, and prints the names with their units, numbers and an example.
-Check the questions first. A column with several readings gets one question for all of its rows, with [`"each": "row"`](#write-a-job).
+The first command prints matching names, units, numbers and an example from the tables.
+Check the draft. For columns with several readings, one question covers all rows with [`"each": "row"`](#write-a-job).
 If only the table title or the heading over the row names matches, the list shows the columns. Choose a column yourself.
 The draft skips these matches and columns whose values all serve as row names.
 Ranges include other columns and doubtful cells.
@@ -46,14 +46,16 @@ A `?` marks a doubt. The command does not replace a job file.
 All words must occur, in any order. Plurals and short forms such as `Pwr` count. Use `--names` alone for common names. It
 reads up to 30 files and 20 pages of each, spread from first to last. Add `--all` to read every page.
 Use `--max-names 40` for more groups or `--json` for full names, missing files and the draft. A phrase with no match has no question.
-The job uses one example of numbered names like `Channel 1`. The output says when files have more values than it asks for. Each list of 20 questions starts a new value.
+The draft uses one example of numbered names like `Channel 1`. The output flags files with more values than requested.
+The draft groups up to 20 questions per value.
 
 Pass a folder or browser files to `findTableNames` from `purejsimage/cite` with `{ names: ['power'] }`.
 
 ## Check the pictures
 
-Add `--check check.png` to `text`, `tables` or `evidence`. Each marked word or cell gets a small picture beside its reading. The names of files
-must be new. A sheet has up to 20 places, and the next ones are `check-2.png` to `check-8.png`. The output says how many places are shown and left out.
+Add `--check check.png` to `text`, `tables` or `evidence` to see marked words or cells beside their readings.
+Use new filenames. Each sheet shows up to 20 places. Further sheets run from `check-2.png` to `check-8.png`.
+The output counts places shown and omitted.
 
 `text` shows crossed, hidden and unsure words, `tables` unsure cells, and `evidence` the lines that say `look`, `unclear` or `no`. Doubts about
 headings or the layout need the whole page. In code, `checkSheets(file, await readTables(file))` from `purejsimage/cite` returns the same `sheets`
@@ -94,8 +96,8 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 | `min`, `max` | A number, the name of another value, or a heading of the same row. They need `unit` |
 
 - `each: "object"` gives a line for each object that a [program](blocks.md) in `measure` finds. A path in `measure` starts at the folder of the job.
-- `each: "value"` with `heading: "Power (W)"` also finds "Power limit (W)", as `look` with a note. Use `each: "row"` for
-  the closest heading.
+- With `each: "value"`, `heading: "Power (W)"` can also match "Power limit (W)". Extra matches get `look`
+  and a note. Use `each: "row"` for the closest heading.
 - `each: "value"` takes every value of a row or a column, such as three units under three loads. Give `row`, `heading` or both. The
   limit can stand in the same row, also as one merged cell for several rows:
   `{ "row": "Standby power", "each": "value", "unit": "W", "max": { "heading": "Limit" } }`. Look at the names with
@@ -120,14 +122,15 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 
 - A missing value and a damaged file each have a line, and the last output counts every state.
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
-- Written and whole numbers compare exactly. Calculated fractions can differ by twice `Number.EPSILON` times the larger one.
+- Written numbers and integers compare exactly. Fractional samples and calculations count as equal
+  within twice `Number.EPSILON` times the larger absolute value.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
 - JSON rounds whole numbers beyond 2^53. Write such a limit in quotes. If a conversion would give zero or infinity for a nonzero
   number, the table keeps the digits and gives `look`.
 - `citation` and `picture` are paths in the result folder. `npx purejsimage cite CITATION.json FILE` opens one place.
 - A text that a spreadsheet would run as a formula starts with `'`.
-- Exit code 2: something needs a person. Exit code 1: a value is missing, or an error. A value outside its limit
-  does not change the exit code. `outside` counts these.
+- Exit code 2 means review is needed. Exit code 1 means a missing value or an error.
+  Values outside their limits count toward `outside` without changing the exit code.
 
 ## Know the mistakes
 
@@ -138,23 +141,23 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
   The citation gives the page of each earlier heading or name. Check the names at the break and any count of rows left out.
 - A limit in a footnote or for a class of rows cannot be asked for each row.
 
-We counted wrong answers with `yes`:
+In the Node.js run recorded at `e8b0de138`, we checked PDF answers marked `yes`.
 
 | Files | `yes` | Wrong |
 | --- | --- | --- |
-| 9 sets of made reports with known numbers | 172 | 0 |
+| 9 sets of generated reports with known numbers | 172 | 0 |
 | 394 real reports, 12 questions about names, dates and types | 225 | 2. One name lost its second line, and one ID has extra spaces |
 
-Real reports use many names for the same thing, so most answers were `no`. Try the job on a few files
-first, and add their names to `ask`.
+Different labels caused most answers to be `no`. Try a few reports and add their labels to `ask`.
 
 ## Many files
 
 - After a stop, run the same command again. It skips finished files and gives the same table.
-- After a change in the job, all files are read again. The next run reads new and changed files, including a header whose data file changed.
-- One file at a time is in memory. A run over 1,000 real reports with 4 questions used at most 460 MB. It took 28 minutes on a
-  busy computer, and the slowest file took 2 minutes. In code, a run can use more, because the command makes Node.js free memory earlier.
-- A file may take 300 seconds. Change it with `--max-seconds`. Its open questions then are `failed`, and the run goes on.
+- Changing the job rereads all files. Otherwise only new or changed files are read, including headers whose data files changed.
+- The Node.js CLI holds one file at a time. The test recorded at `d006975c3` (between 0.31.0 and 0.32.0)
+  asked 4 questions about 1,000 public filings on a busy host. Peak RSS was at most 460 MB. It took 28 minutes,
+  including 2 minutes for the slowest file. The API can use more memory because the CLI triggers earlier garbage collection.
+- Each file gets 300 seconds by default. Set `--max-seconds` to change it. On timeout, open questions become `failed` and the run continues.
 - `RESULT --check` finds the files by the path in `job.json`. When they have moved, give the folder too:
   `evidence result reports --check`. The table keeps SHA-256 hashes of the source, citation and picture for each line.
   A later version can check a result too. Run the job again when a picture or citation is missing or changed. It reads that file again.
@@ -188,4 +191,4 @@ input.onchange = async () => {
 
 ## Compare two versions
 
-To see which pictures of a folder changed, use [`compare OLD NEW`](compare.md).
+Find changed pictures with [`compare OLD NEW`](compare.md).
