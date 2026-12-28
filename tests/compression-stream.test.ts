@@ -14,6 +14,7 @@ import { zlibDeflate } from '../src/compression/deflate.ts'
 import { createDeflateEncoder } from '../src/compression/deflate-stream.ts'
 import { inflateChunks } from '../src/compression/inflate.ts'
 import { enableCompression } from '../src/compression/portable.ts'
+import { ImageError } from '../src/errors.ts'
 import { portable } from '../src/host-globals.ts'
 import { inflate } from '../src/readers/pdf/filters.ts'
 import { inflateBytes } from '../src/stream-inflate.ts'
@@ -156,6 +157,47 @@ it('rejects the same invalid streams as DecompressionStream', async () => {
   const damaged = deflateSync('hello')
   damaged[damaged.length - 1] = (damaged[damaged.length - 1] ?? 0) ^ 1
   await expect(unpack(damaged)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+})
+it('hands out every byte before the damage, then the error', async () => {
+  const input = Buffer.from(random(30000).toString('hex'))
+  const take = async (data: Uint8Array, format: CompressionFormat, maximum = 70000) => {
+    const sizes: number[] = []
+    const chunks: Uint8Array[] = []
+    let code: unknown
+    try {
+      for await (const chunk of inflateChunks(parts(data), format, maximum, 'test')) {
+        sizes.push(chunk.length)
+        chunks.push(chunk)
+      }
+    } catch (error) {
+      code = error instanceof ImageError ? error.code : error
+    }
+    return { sizes, output: Buffer.concat(chunks), code }
+  }
+  for (const [format, data] of [
+    ['deflate', deflateSync(input)],
+    ['gzip', gzipSync(input)],
+    ['deflate-raw', deflateRawSync(input)],
+  ] as const) {
+    // A hex digit needs four or five bits here, so the cut leaves about the same part of the text.
+    for (const part of [0.1, 0.5, 0.9]) {
+      const { output, code } = await take(data.subarray(0, data.length * part), format)
+      expect(code).toBe('INVALID_INPUT')
+      expect(output.equals(input.subarray(0, output.length))).toBe(true)
+      expect(output.length / input.length).toBeCloseTo(part, 1)
+    }
+    if (format === 'deflate-raw') continue
+    // The last chunk goes out before the checksum. It must not go out twice.
+    const broken = Buffer.from(data)
+    broken[data.length - 1] = (data.at(-1) ?? 0) ^ 1
+    const { sizes, code } = await take(broken, format)
+    expect({ sizes, code }).toEqual({ sizes: [32768, 27232], code: 'INVALID_INPUT' })
+  }
+  // A limit is no damage.
+  expect(await take(deflateSync(input), 'deflate', 40000)).toMatchObject({
+    sizes: [32768],
+    code: 'LIMIT_EXCEEDED',
+  })
 })
 it('bounds output before copying matches, stops the feed and preserves cancellation', async () => {
   const data = deflateSync(Buffer.alloc(80000))
