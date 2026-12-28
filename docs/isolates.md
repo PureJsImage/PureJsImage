@@ -44,7 +44,7 @@ uses the file once. The host removes it from the map before starting work.
 
 For PDFs only, use `purejsimage/cite/pdf`. This needs a version after 0.32.0.
 For other files or earlier versions, use `purejsimage/cite` in both imports.
-For the test recorded at `cb8a26bbd`, we ran esbuild on Node.js 26.15.1 to bundle the
+For the test recorded at `ebd62dc33`, we ran esbuild on Node.js 26.15.1 to bundle the
 [citation job](../examples/cloudflare-dynamic-worker/jobs/cite.ts) for browsers. After
 minification the PDF bundle was 1.76 MB and the general bundle was 5.56 MB.
 
@@ -134,7 +134,7 @@ Allow up to 512 KiB per JavaScript Deflate encoder and 68 KiB per decoder for bu
 including one output chunk. Count the input and any output you keep separately.
 A PNG can have different compressed bytes with the same pixels.
 
-At `cb8a26bbd` on Linux x64 we ran two calls per job in isolated-vm 7.0.3 with no added globals.
+At `ebd62dc33` on Linux x64 we ran two calls per job in isolated-vm 7.0.3 with no added globals.
 We used [Old Faithful, the two-row PDF and the 24-plane TIFF](../benchmark/isolates/inputs.mts).
 At 16 MB the thumbnail and page passed. The citation and TIFF plane failed to allocate
 a buffer. At 32, 64 and 128 MB all four passed. Other files can need more memory.

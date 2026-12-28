@@ -74,7 +74,7 @@ TS`
         <section id="build">
           <h2>Build one module without a checkout</h2>
           <p>Install <code>purejsimage</code> and <code>esbuild</code>. Run one POSIX shell command to replace <code>image.js</code>. Send its UTF-8 text to the host.</p>
-          <p>For PDFs, <code>purejsimage/cite/pdf</code> needs a version after 0.32.0. Otherwise use <code>purejsimage/cite</code> in both imports. At <code>cb8a26bbd</code> these minified bundles measured 1,758,886 and 5,556,095 bytes respectively.</p>
+          <p>For PDFs, <code>purejsimage/cite/pdf</code> needs a version after 0.32.0. Otherwise use <code>purejsimage/cite</code> in both imports. At <code>ebd62dc33</code> these minified bundles measured 1,759,416 and 5,556,625 bytes respectively.</p>
           {Object.entries(modules).map(([name, source]) => (
             <details open={name === 'cite'}>
               <summary>{name}</summary>
@@ -85,7 +85,7 @@ TS`
         </section>
         <section id="globals">
           <h2>Which APIs does the host need?</h2>
-          <p>This table covers 0.32.0 with <code>purejsimage/cite</code>. At <code>cb8a26bbd</code> the first four samples also <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/isolates.md#a-host-with-only-javascript">run without browser APIs</a>. Other files can need more APIs.</p>
+          <p>This table covers 0.32.0 with <code>purejsimage/cite</code>. At <code>ebd62dc33</code> the first four samples also <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/isolates.md#a-host-with-only-javascript">run without browser APIs</a>. Other files can need more APIs.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Job</th><th>Globals beyond JavaScript</th></tr></thead>
             <tbody>
