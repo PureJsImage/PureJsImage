@@ -1,5 +1,6 @@
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { closeSync, existsSync, openSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hash, type Job, proofs, stressChecks } from './check.mts'
 import {
@@ -209,16 +210,28 @@ export function invoke(row: Row, job: Job, assets: string) {
             ? ['--no-node-snapshot']
             : []
   const calls = row.settings?.calls ?? 1
-  const result = spawnSync(bin, [...args, adapter, mode, job, String(calls), row.pass], {
-    env: {
-      ...process.env,
-      PJI_ASSETS: assets,
-      ...(row.settings?.limitMB && { PJI_LIMIT_MB: String(row.settings.limitMB) }),
-    },
-    timeout: row.job === 'stress' ? 60000 : 30000 + calls * 10000,
-    killSignal: 'SIGKILL',
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024,
-  })
-  return outcome(row, job, result)
+  // Chrome puts a Unix socket under TMPDIR. Keep the same directory with a short
+  // name while the adapter and Chrome are alive, even if the caller used a long path.
+  const chrome = mode === 'chromium-page' || mode === 'chromium-worker'
+  const fd =
+    chrome && process.platform === 'linux' && existsSync('/proc/self/fd')
+      ? openSync(tmpdir(), 'r')
+      : undefined
+  try {
+    const result = spawnSync(bin, [...args, adapter, mode, job, String(calls), row.pass], {
+      env: {
+        ...process.env,
+        PJI_ASSETS: assets,
+        ...(fd !== undefined && { TMPDIR: `/proc/${process.pid}/fd/${fd}` }),
+        ...(row.settings?.limitMB && { PJI_LIMIT_MB: String(row.settings.limitMB) }),
+      },
+      timeout: row.job === 'stress' ? 60000 : 30000 + calls * 10000,
+      killSignal: 'SIGKILL',
+      encoding: 'utf8',
+      maxBuffer: 1024 * 1024,
+    })
+    return outcome(row, job, result)
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
 }
