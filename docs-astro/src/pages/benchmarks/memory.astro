@@ -73,20 +73,20 @@ const tables = tasks.map(([job, title, description]) => {
           <p>{description}</p>
           {!sets.length && <p>? Untested in this run.</p>}
           {sets.length > 0 && <TableWrap><table aria-labelledby={job}>
-            <caption>{config.trials===1?'One trial':`Medians from ${config.trials} trials`} · memory in MiB · time in ms</caption>
+            <caption>{config.trials===1?'One trial':`${config.trials} trials`} · medians in MiB and ms. {shown.some(([key])=>key==='warmMs') && 'Warm combines all later calls across trials.'}</caption>
             <thead><tr>{['Runtime','Result',...shown.map(([,name])=>name)].map(name=><th scope="col">{name}</th>)}</tr></thead>
             <tbody>
               {sets.map((group, i) => {
                 const first = group[0]
                 if (!first) return null
                 const errors = new Set(group.filter(row => row.status !== 'ok').map(row => statusText[row.status]))
-                return <tr>
+                return <tr data-group={i}>
                   <th scope="row">{runtime(first)}</th>
                   <td>{errors.size ? [...errors].join(', ') : statusText.ok}</td>
                   {shown.map(metric => {
                     const [key,label] = metric
                     const { value } = reading(group, key)
-                    return <td class:list={{sample:key==='guestSampleBytes'||key==='hostSampleBytes'}}><button data-group={i} data-metric={metrics.indexOf(metric)} disabled
+                    return <td class:list={{sample:key==='guestSampleBytes'||key==='hostSampleBytes'}}><button data-metric={metrics.indexOf(metric)} disabled
                       class:list={{missing:value.includes('No reading')}} aria-label={`${runtime(first)} ${label} ${value}`}>{value}</button></td>
                   })}
                 </tr>
@@ -129,12 +129,12 @@ const tables = tasks.map(([job, title, description]) => {
       </section>
       <section id="method">
         <h2>How to read the numbers</h2>
-        <p>{config.cpu} · {config.platform} {config.arch} {config.kernel} · Node {config.node}. Each timing trial made {config.calls} {config.calls===1?'call':'calls'}. One file means a bundle made with esbuild. The npm import loads the installed package. The vm context has no web APIs. The first Worker row uses one Worker. The other two use a host and a guest.</p>
+        <p>{config.cpu} · {config.platform} {config.arch} {config.kernel} · Node {config.node}. Each timing trial made {config.calls} {config.calls===1?'call':'calls'}. One file means a bundle made with esbuild. For the npm import, Node.js resolved the public exports of this checkout. The vm context has no web APIs. The first Worker row uses one Worker. The other two use a host and a guest.</p>
         <ul>
           <li><strong>Guest and host.</strong> A separate run samples V8 heap and backing storage before and after the job and about every 2 MB of typed array allocations. It can miss brief peaks and native memory. Peaks can occur at different times. Do not add them.</li>
           <li><strong>Peak RSS.</strong> Linux counts startup and all calls. For Workers it measures workerd alone. VM tests include Node.</li>
           <li><strong>Managed.</strong> A plan counts buffers for one library call. One MiB is 1,048,576 bytes.</li>
-          <li><strong>Load, first and warm.</strong> Each trial starts fresh. Load covers the module. First includes dynamic Worker startup. Warm covers later calls. Worker times include the response.</li>
+          <li><strong>Load, first and warm.</strong> Compare times within one mode. Each trial starts fresh. Load includes setup and compilation in isolated-vm. First includes dynamic Worker startup. Worker times include the response. Warm is the median of all calls after the first in each trial.</li>
         </ul>
         <p>See the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">source and method</a> and the <a href="/guides/isolates/">isolate guide</a>. Check inputs, settings and output before comparing builds.</p>
       </section>

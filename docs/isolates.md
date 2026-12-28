@@ -301,8 +301,9 @@ before work and after it. It can miss short peaks and native allocations.
 | plane | host | 160 (150–190) | 100 (50–130) | 31.3 (30.9–32.8) | 0.7 (0.7–0.7) |
 
 The binding saved the most on a cold citation, from 511 to 221 ms. Warm citations took
-62 ms in the agent and 61 ms through the binding. The JPEG timings overlapped. For every job the binding kept the agent near
-1 MB and moved most of the memory cost to the host.
+62 ms in the agent and 61 ms through the binding. For the citation, the median of the largest
+memory samples fell from 29.9 to 0.8 MB in the agent and rose from 13.4 to 23.7 MB in the host.
+The JPEG timings overlapped.
 
 The largest sample in either isolate was 32.8 MB. Local workerd does not enforce
 the 128 MB limit. A larger file, a complex PDF or several simultaneous requests could exceed it.
