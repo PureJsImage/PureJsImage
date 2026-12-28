@@ -1,6 +1,6 @@
 # TIFF competitor conformance
 
-Generated: 2026-12-25T02:38:54.968Z
+Generated: 2026-12-28T04:54:04.352Z
 
 Corpus: codec-corpus TIFF conformance; https://github.com/imazen/codec-corpus/tree/main/tiff-conformance
 
@@ -8,11 +8,11 @@ Oracle: sharp with ImageMagick fallback raw RGBA8. Exact means every independent
 
 Signed, floating-point, wider-than-16-bit, and arbitrary-channel rasters are classified as native scientific data and are not forced through RGBA.
 
-PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff5423f399213c594; working tree clean.
+PureJsImage: package metadata 0.32.0; main snapshot c02addeca08db5c601ee6635ed81263b487a7705; working tree clean.
 
 | Engine | Version | Files attempted | RGBA-compared | Decoded | Exact | Pixel mismatch | Unsupported | Error | Oracle failure | Timeout | Crash | Native raster, not compared | Malformed rejected | Malformed accepted | Malformed timeout | Malformed crash |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| purejsimage | main snapshot (unreleased · 10f911c) | 154 | 106 | 104 | 64 | 40 | 0 | 0 | 2 | 0 | 0 | 44 | 4 | 0 | 0 | 0 |
+| purejsimage | main snapshot (unreleased · c02adde) | 154 | 106 | 104 | 63 | 41 | 0 | 0 | 2 | 0 | 0 | 44 | 4 | 0 | 0 | 0 |
 | geotiff | 3.0.5 | 154 | 106 | 84 | 32 | 52 | 11 | 7 | 2 | 0 | 2 | 44 | 1 | 3 | 0 | 0 |
 | utif2 | 4.1.0 | 154 | 106 | 74 | 49 | 25 | 0 | 28 | 2 | 2 | 3 | 44 | 0 | 1 | 0 | 3 |
 | tiff | 7.1.3 | 154 | 106 | 41 | 27 | 14 | 51 | 12 | 2 | 0 | 0 | 44 | 1 | 3 | 0 | 0 |
@@ -31,15 +31,15 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | utif2 | robustness/sample-get-lzw-stuck.tiff | robustness | malformed-accepted | - | - | - |  |
 | jimp | robustness/sample-get-lzw-stuck.tiff | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [459617:0x605f5cc47000]     2496 ms: Mark-Compact 506.8 (512.6) -> 506.8 (512.6) MB, pooled: 0.0 MB, 90.45 / 0.00 ms (average mu = 0.084, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x605f3c94e385  [~/.nvm/versions/node/v26.15.1/bin/node]  2: 0x605f3c94e610 node::OOMErrorHandler(char const*, v8::OOMDet |
+| utif2 | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [4165544:0x5b219d138000]     3640 ms: Mark-Compact 508.3 (514.1) -> 508.3 (514.1) MB, pooled: 0.0 MB, 199.47 / 0.00 ms (average mu = 0.140, current mu = 0.000) allocation failure; scavenge might not succeed [4165544:0x5b219d138000]     3820 ms: Mark-Compact 508.3 (514.1) -> 508.3 (514.1) MB, pooled: 0.0 MB, 179.84 / 0.00 ms (average mu = 0.082, current mu = 0.009) allocation failure; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Allocat |
 | tiff | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [459718:0x5cb917f09000]     2048 ms: Incremental Mark-Compact (reduce) 508.1 (515.8) -> 507.6 (514.6) MB, pooled: 0.0 MB, 79.47 / 0.00 ms (+ 0.3 ms in 49 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 84 ms) (average mu[459718:0x5cb917f09000]     2141 ms: Mark-Compact 507.6 (514.6) -> 507.5 (514.6) MB, pooled: 0.0 MB, 93.55 / 0.00 ms (average mu = 0.144, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: In |
+| utif2 | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [4165678:0x62412dabb000]     4545 ms: Mark-Compact 507.9 (513.1) -> 507.9 (513.1) MB, pooled: 0.0 MB, 197.95 / 0.00 ms (average mu = 0.086, current mu = 0.000) allocation failure; scavenge might not succeed [4165678:0x62412dabb000]     4704 ms: Mark-Compact 507.9 (513.1) -> 507.9 (513.1) MB, pooled: 0.0 MB, 159.39 / 0.00 ms (average mu = 0.053, current mu = 0.000) allocation failure; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Allocat |
 | tiff | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [459828:0x628d930ad000]     2296 ms: Mark-Compact 507.8 (512.6) -> 507.8 (512.6) MB, pooled: 0.0 MB, 89.26 / 0.00 ms (average mu = 0.087, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x628d4f806385  [~/.nvm/versions/node/v26.15.1/bin/node]  2: 0x628d4f806610 node::OOMErrorHandler(char const*, v8::OOMDet |
+| utif2 | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [4165921:0x61339993d000]     3930 ms: Mark-Compact 507.7 (514.1) -> 507.4 (514.1) MB, pooled: 0.0 MB, 180.70 / 0.00 ms (average mu = 0.160, current mu = 0.100) allocation failure; scavenge might not succeed [4165921:0x61339993d000]     4105 ms: Mark-Compact 507.4 (514.1) -> 507.4 (514.1) MB, pooled: 0.0 MB, 175.58 / 0.00 ms (average mu = 0.103, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
 | tiff | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
 | purejsimage | valid/12bit.cropped.rgb.tiff | exact-rgba | success | 368 | 1 | 0.2596 |  |
@@ -125,6 +125,7 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | tiff | valid/flower-minisblack-04.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 4 |
 | image-js | valid/flower-minisblack-04.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 4 |
 | jimp | valid/flower-minisblack-04.tif | exact-rgba | success | 3139 | 255 | 153.3356 |  |
+| purejsimage | valid/flower-minisblack-06.tif | exact-rgba | success | 1535 | 1 | 0.6056 |  |
 | geotiff | valid/flower-minisblack-06.tif | exact-rgba | success | 1647 | 3 | 0.7159 |  |
 | utif2 | valid/flower-minisblack-06.tif | exact-rgba | success | 3139 | 255 | 155.8345 |  |
 | tiff | valid/flower-minisblack-06.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 6 |
@@ -296,7 +297,7 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | image-js | valid/minisblack-2c-8b-alpha.tiff | exact-rgba | unsupported | - | - | - | Unsupported Compression: PackBits |
 | jimp | valid/minisblack-2c-8b-alpha.tiff | exact-rgba | success | 4094 | 255 | 121.0771 |  |
 | geotiff | valid/miniswhite-1c-1b.tiff | exact-rgba | success | 23707 | 255 | 174.7215 |  |
-| purejsimage | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | success | 103048 | 14 | 0.8928 |  |
+| purejsimage | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | success | 102993 | 14 | 0.8927 |  |
 | geotiff | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -308,7 +309,7 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | tiff | valid/ojpeg_single_strip_no_rowsperstrip.tiff | converted-rgba | oracle-failure | - | - | - | sharp: tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file |
 | image-js | valid/ojpeg_single_strip_no_rowsperstrip.tiff | converted-rgba | oracle-failure | - | - | - | sharp: tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file |
 | jimp | valid/ojpeg_single_strip_no_rowsperstrip.tiff | converted-rgba | oracle-failure | - | - | - | sharp: tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file |
-| purejsimage | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | success | 49842 | 255 | 145.4245 |  |
+| purejsimage | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | success | 49842 | 255 | 144.8909 |  |
 | geotiff | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -334,12 +335,12 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | tiff | valid/quad-jpeg.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | image-js | valid/quad-jpeg.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | jimp | valid/quad-jpeg.tif | converted-rgba | success | 96292 | 85 | 3.1575 |  |
-| geotiff | valid/quad-lzw-compat.tiff | - | process-crash | - | - | - | <--- Last few GCs ---> [470720:0x64b065ab9000]     1810 ms: Mark-Compact (reduce) 597.1 (600.6) -> 597.1 (599.1) MB, pooled: 0.0 MB, 31.07 / 0.00 ms (average mu = 0.153, current mu = 0.001) last resort; GC in old space requested [470720:0x64b065ab9000]     1837 ms: Mark-Compact (reduce) 597.1 (599.1) -> 597.1 (599.1) MB, pooled: 0.0 MB, 26.99 / 0.00 ms (average mu = 0.092, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Allocati |
+| geotiff | valid/quad-lzw-compat.tiff | - | process-crash | - | - | - | <--- Last few GCs ---> [4177975:0x570c62667000]     1886 ms: Mark-Compact (reduce) 597.2 (600.6) -> 597.2 (599.6) MB, pooled: 0.0 MB, 25.19 / 0.00 ms (average mu = 0.177, current mu = 0.001) last resort; GC in old space requested [4177975:0x570c62667000]     1913 ms: Mark-Compact (reduce) 597.2 (599.6) -> 597.2 (599.6) MB, pooled: 0.0 MB, 26.84 / 0.00 ms (average mu = 0.102, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
 | utif2 | valid/quad-lzw-compat.tiff | - | timeout | - | - | - | worker timed out |
 | tiff | valid/quad-lzw-compat.tiff | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/quad-lzw-compat.tiff | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | jimp | valid/quad-lzw-compat.tiff | - | timeout | - | - | - | worker timed out |
-| geotiff | valid/quad-lzw.tif | - | process-crash | - | - | - | <--- Last few GCs ---> [471302:0x646ff48eb000]     1836 ms: Mark-Compact (reduce) 597.1 (601.1) -> 597.1 (599.3) MB, pooled: 0.0 MB, 33.53 / 0.00 ms (average mu = 0.148, current mu = 0.000) last resort; GC in old space requested [471302:0x646ff48eb000]     1863 ms: Mark-Compact (reduce) 597.1 (599.3) -> 597.1 (599.3) MB, pooled: 0.0 MB, 27.05 / 0.00 ms (average mu = 0.091, current mu = 0.000) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Allocati |
+| geotiff | valid/quad-lzw.tif | - | process-crash | - | - | - | <--- Last few GCs ---> [4178879:0x5a01a8a8f000]     1942 ms: Mark-Compact (reduce) 597.2 (599.6) -> 597.2 (598.6) MB, pooled: 0.0 MB, 28.81 / 0.00 ms (average mu = 0.166, current mu = 0.001) last resort; GC in old space requested [4178879:0x5a01a8a8f000]     1982 ms: Mark-Compact (reduce) 597.2 (598.6) -> 597.2 (598.6) MB, pooled: 0.0 MB, 39.83 / 0.00 ms (average mu = 0.083, current mu = 0.000) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
 | utif2 | valid/quad-lzw.tif | - | timeout | - | - | - | worker timed out |
 | tiff | valid/quad-lzw.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/quad-lzw.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
@@ -391,7 +392,7 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | tiff | valid/tiled-jpeg-rgb-u8.tif | converted-rgba | unsupported | - | - | - | Unsupported Compression: 7 |
 | image-js | valid/tiled-jpeg-rgb-u8.tif | converted-rgba | unsupported | - | - | - | Unsupported Compression: 7 |
 | jimp | valid/tiled-jpeg-rgb-u8.tif | converted-rgba | success | 28138 | 1 | 0.2025 |  |
-| purejsimage | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 3852 | 3 | 0.1232 |  |
+| purejsimage | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 3836 | 3 | 0.1230 |  |
 | geotiff | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 75942 | 16 | 0.8564 |  |
 | utif2 | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 79065 | 16 | 0.8591 |  |
 | tiff | valid/tiled-jpeg-ycbcr.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -414,7 +415,7 @@ PureJsImage: package metadata 0.31.0; main snapshot 10f911c4b597123ff50dec8ff542
 | tiff | valid/ycbcr-cat.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | image-js | valid/ycbcr-cat.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | jimp | valid/ycbcr-cat.tif | converted-rgba | success | 80808 | 255 | 65.5227 |  |
-| purejsimage | valid/zackthecat.tif | converted-rgba | success | 49842 | 255 | 145.4245 |  |
+| purejsimage | valid/zackthecat.tif | converted-rgba | success | 49842 | 255 | 144.8909 |  |
 | geotiff | valid/zackthecat.tif | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/zackthecat.tif | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/zackthecat.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
