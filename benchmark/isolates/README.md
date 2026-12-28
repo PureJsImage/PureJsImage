@@ -46,7 +46,9 @@ The short run helps check changes. Use the seven rounds below for the full Dynam
 
 The example install supplies Miniflare and workerd. Use Linux with procps and getconf for
 process counters. Allow local loopback for workerd. Missing optional tools give an untested row.
-Deno uses cached modules and the installed dependencies. Set `DENO_BIN` if it is outside PATH.
+Each trial clears inherited Node, Bun, Deno, V8, JavaScriptCore and thread pool settings,
+disables the Node compile cache and gives Deno a fresh cache directory.
+Set `DENO_BIN` if it is outside PATH.
 Deno restricts access to Linux process memory even with read permission. The runner leaves it
 blank. Use `node` from the desired installation to run `benchmark/isolates/matrix.mts` directly
 for other Node versions.
@@ -135,7 +137,10 @@ installs it. It records the archive SHA-256 or a fingerprint of the checkout pac
 modules. It rejects sources newer than the build. The cache key includes the built files, job
 source, bundler version and preparation code. Each cell verifies the fixture and bundle hashes.
 Browser jobs must resolve inside the chosen dist directory and have no external imports.
-For node-public the bundle size covers only the job script. The package loads separately.
+In `node-public`, Node resolves public exports through a temporary `node_modules/purejsimage`
+symlink. With `--checkout` it points to the built checkout. With `--package` or for the
+`--baseline` side of a pair it points to the extracted archive. The bundle size covers
+only the job script.
 Run on an idle machine. With `--baseline` the default is seven trials. The order of modes and
 of the two builds reverses on even trials.
 
@@ -496,5 +501,5 @@ npm run bench:isolates -- --full --calls 1 --out "$run/full.json" --csv "$run/fu
 ```
 
 For the full matrix use Chrome, the Playwright Firefox and WebKit builds, Bun, Deno,
-a user systemd session with cgroup v2 and the matching isolated-vm build. Set
-`DENO_DIR` inside `TMPDIR`. Inspect all rows even if a small isolate refuses a job.
+a user systemd session with cgroup v2 and the matching isolated-vm build.
+Inspect all rows even if a small isolate refuses a job.

@@ -1,5 +1,5 @@
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
-import { closeSync, existsSync, openSync } from 'node:fs'
+import { closeSync, existsSync, mkdtempSync, openSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hash, type Job, proofs, stressChecks } from './check.mts'
@@ -185,6 +185,15 @@ export function outcome(
   }
 }
 
+export function trialEnvironment(parent: NodeJS.ProcessEnv) {
+  const env = { ...parent }
+  for (const key of Object.keys(env)) {
+    if (/^(?:NODE_|BUN_|DENO_|JSC_|V8_|UV_THREADPOOL_SIZE$)/i.test(key)) delete env[key]
+  }
+  env.NODE_DISABLE_COMPILE_CACHE = '1'
+  return env
+}
+
 export function invoke(row: Row, job: Job, assets: string) {
   const mode = row.mode
   const host = hosts.includes(mode)
@@ -241,7 +250,8 @@ export function invoke(row: Row, job: Job, assets: string) {
     const start = performance.now()
     const result = spawnSync(bin, [...args, adapter, mode, job, String(calls), row.pass], {
       env: {
-        ...process.env,
+        ...trialEnvironment(process.env),
+        ...(mode === 'deno' && { DENO_DIR: mkdtempSync(join(assets, 'deno-')) }),
         PJI_ASSETS: assets,
         ...(fd !== undefined && { TMPDIR: `/proc/${process.pid}/fd/${fd}` }),
         ...(row.settings?.limitMB && { PJI_LIMIT_MB: String(row.settings.limitMB) }),
