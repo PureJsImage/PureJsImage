@@ -177,46 +177,47 @@ a usable record. CodeQL checks the PR diff independently.
 
 ## Results
 
-For ordinary jobs, 171 of 182 median time changes and 69 of 71 median peak RSS
+For ordinary jobs, 176 of 182 median time changes and 69 of 71 median peak RSS
 changes were within 5% of 0.32.0. Callers can set a buffer limit. More jobs work without
 web APIs. Repeated questions run faster, and the PDF module is smaller.
 
 ### Paired results
 
-On 28 December 2026 we compared 0.32.0 → `cb8a26bbd` on an idle Intel i7-10700 with
+On 28 December 2026 we compared 0.32.0 → `ebd62dc33` on an idle Intel i7-10700 with
 Linux 7.0. Times and peak RSS are medians. Where pairs went both ways, brackets show the
 smallest and largest change within a pair, in the same units. RSS includes startup.
 Deno and the browsers did not report process RSS.
 
 | Job | Runtime | First ms | Warm ms | Peak RSS MiB | Pairs | Result |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| JPEG | Node | 356 → 353 [-19.7, +7.1] | 316 → 316 [-22.8, +9.6] | 107 → 107 [-3, +0.4] | 5 | 83,318 bytes |
-| JPEG, `convert` | Node | 360.6 → 362.6 [-0.5, +21.4] | 315.8 → 318.8 [-1.1, +8.4] | 173.2 → 169.3 | 5 | Faster import |
-| Progressive JPEG | Node | 202 → 206.1 [-15.8, +20.8] | 155.9 → 159.6 | 110.4 → 111 [-1.2, +2.5] | 5 | 37,517 bytes |
-| PNG, alpha | Node | 72.1 → 73.8 [-2, +3] | 34.2 → 36.7 [-0.8, +11.5] | 105.4 → 105.8 [-1.2, +1.1] | 5 | 1,914 bytes |
-| WebP | Node | 219.3 → 218.4 [-11.6, +26.9] | 179.9 → 179.2 [-3.1, +2.5] | 99.5 → 99.7 [-0.8, +0.7] | 5 | 14,488 bytes |
-| PDF page | Node | 88.9 → 86.7 [-3.3, +1.1] | 29.1 → 28.4 [-4.7, +0.2] | 118.6 → 117.5 [-6.1, +1.1] | 5 | Pixels match |
-| Citation | Node | 147.3 → 153.7 [-0.7, +23.2] | 34.7 → 36.1 [-1.3, +1.7] | 173.9 → 174.5 [-0.9, +2.1] | 5 | Crop matches |
-| Citation | Bun | 147.4 → 147.6 [-20.4, +1.5] | 67.7 → 67.8 [-1.9, +1.3] | 108.4 → 109.1 [-0.9, +100] | 5 | Crop matches |
-| TIFF plane | Node | 77.3 → 78.6 [-3, +3.3] | 51.7 → 52.5 [-0.8, +6] | 135.9 → 134.2 | 5 | Sum matches |
-| TIFF plane | Node imports | 93 → 93 [-2.4, +1.3] | 53 → 56 [-2.6, +4.4] | 141 → 155 | 5 | RSS up in all 5 |
-| JPEG | Deno | 292.8 → 293.8 [-10.7, +32] | 261.7 → 263 [-0.8, +5.7] | n/a | 5 | Same digest |
-| JPEG | workerd | 314.4 → 315.1 [-0.4, +6.9] | 283 → 284.9 [-7.6, +12.1] | 106.4 → 105.7 [-2.4, +0.7] | 5 | Same digest |
-| JPEG | Chrome | 302.1 → 303.7 | 271.7 → 270.9 [-0.9, +0.3] | n/a | 5 | Same digest |
-| JPEG | Firefox | 397 → 380 [-26, +12] | 355 → 355 [-15, +35] | n/a | 5 | Same digest |
-| JPEG | WebKit | 281 → 278 | 226 → 226 [-3, +1] | n/a | 5 | Same digest |
-| Repeated rows | Node | 5658 → 1153 | 5192 → 845 | 263 → 234 | 5 | 120 answers |
-| Varied nearby text | Node | 5731 → 1465 | 5214 → 1090 | 268 → 250 | 5 | 120 answers |
-| Single cells | Node | 981 → 706 | 721 → 449 | 225 → 214 | 5 | 12 answers |
+| JPEG | Node | 347 → 346 [-1.3, +2.1] | 315 → 311 [-7.9, +5.1] | 107 → 107 [-2.2, +2.6] | 5 | 83,318 bytes |
+| JPEG, `convert` | Node | 359.7 → 357.5 [-4.9, +1.7] | 312.3 → 312.9 [-1.6, +1] | 173 → 170 [-5.3, +3.5] | 5 | Faster import |
+| Progressive JPEG | Node | 200.8 → 204 [-3, +6] | 156.7 → 157 [-4.5, +10.5] | 110.3 → 109.8 [-2, +1.8] | 5 | 37,517 bytes |
+| PNG, alpha | Node | 72 → 71.9 [-3.5, +1.9] | 33.3 → 33.7 [-2.2, +4.3] | 105.8 → 105.5 [-1.3, +0.3] | 5 | 1,914 bytes |
+| WebP | Node | 214.7 → 214.2 [-2.3, +1.2] | 175.4 → 175.6 [-3.1, +7.3] | 99.3 → 99.2 [-0.8, +0.5] | 5 | 14,488 bytes |
+| PDF page | Node | 86 → 87.5 [-2.6, +3.5] | 28.2 → 28.4 [-0.9, +0.4] | 118.6 → 117.8 [-2, +0.6] | 5 | Pixels match |
+| PDF page | 256 MiB cgroup | 87.4 → 87.9 [-2.4, +3.3] | 30.4 → 35.1 [-0.4, +15.4] | 109.8 → 121.3 | 5 | Pixels match |
+| Citation | Node | 144.9 → 146.5 | 34.4 → 34.9 | 174.2 → 174.3 [-0.5, +1.2] | 5 | Crop matches |
+| Citation | Bun | 145 → 145.6 [-2.5, +7.5] | 66.8 → 68.5 [-4, +14.6] | 108.2 → 110.6 [-1.1, +101] | 5 | Crop matches |
+| TIFF plane | Node | 77.4 → 78.2 [-2.6, +3.6] | 52.8 → 51.8 [-10.7, +3.2] | 145 → 135.4 [-33.6, +3.7] | 5 | Sum matches |
+| TIFF plane | Node imports | 93 → 94 [-5.4, +3] | 53 → 57 [-1.2, +5.2] | 143 → 154 [-3.9, +18.3] | 5 | RSS up in 3 |
+| JPEG | Deno | 291.3 → 291.7 [-4.5, +4] | 258.5 → 259.3 [-21.6, +1.2] | n/a | 5 | Same digest |
+| JPEG | workerd | 310.2 → 312.5 [-4.6, +6.1] | 280.4 → 279.9 [-12.6, +10.3] | 106.9 → 106.9 [-0.6, +1.5] | 5 | Same digest |
+| JPEG | Chrome | 300.1 → 301.3 [-5.9, +11.9] | 269.2 → 268.5 [-5.2, +2.9] | n/a | 5 | Same digest |
+| JPEG | Firefox | 386 → 382 [-21, +6] | 348 → 350 [-1, +9] | n/a | 5 | Same digest |
+| JPEG | WebKit | 275 → 277 [-3, +9] | 226 → 225 [-4, +4] | n/a | 5 | Same digest |
+| Repeated rows | Node | 5606 → 1153 | 5195 → 827 | 260 → 242 | 5 | 120 answers |
+| Varied nearby text | Node | 5737 → 1439 | 5254 → 1076 | 272 → 239 | 5 | 120 answers |
+| Single cells | Node | 1009 → 702 | 733 → 444 | 225 → 216 | 5 | 12 answers |
 
-The [runner](../../benchmark/isolates/README.md#compare-builds) alternated builds.
-Each timing process made two calls. Since `7ac55d773`, trials clear inherited runtime
-settings, disable the Node compile cache and give Deno a fresh cache. Import time is separate.
+The [runner](../../benchmark/isolates/README.md#compare-builds) alternated builds with
+two calls per process. Since `7ac55d773`, trials clear inherited runtime settings, disable
+the Node compile cache and give Deno a fresh cache. Import time is separate.
 Direct workerd calls include transport. Node 26.15.1 ran browser bundles except in
 `node-public` (Node imports). Other hosts used Deno 2.9.9, Bun 1.4.0, workerd
 1.20261208.1, Chrome 159, Firefox 157 and WebKit 27.2. JPEG means Old Faithful at 800 px.
 
-Both builds passed in 629 of 705 pairs (1,410 rows). Inputs, answers and output sizes
+Both builds passed in 630 of 705 pairs (1,410 rows). Inputs, answers and output sizes
 matched. Percentages use the median of paired changes for each job and host, excluding
 empty controls. The [last three rows](#reading-tables) used source builds.
 
@@ -240,13 +241,11 @@ covers library buffers for one call.
 
 ### Exact limits and live buffers
 
-At `285b28453`, 101 JPEGs and 130 PNGs matched ordinary output at the exact bound for
-both collection and draining. One byte below each bound, all 231 inputs gave
-`LIMIT_EXCEEDED`. No sink received a chunk. The check compared SHA-256 after joining the
-drained chunks. It counted only inputs with a known bound that converted successfully
-without a limit. See [the supported resizes](../image-memory.md#which-resizes-have-a-bound).
+At `285b28453`, 101 JPEGs and 130 PNGs at [the exact bound](../image-memory.md#which-resizes-have-a-bound)
+matched ordinary output by SHA-256, collected or drained. One byte below,
+all 231 gave `LIMIT_EXCEEDED` without a write.
 
-The reservation is generous. All five trials at `cb8a26bbd` gave the same byte counts.
+The reservation is generous. All five trials at `ebd62dc33` gave the same byte counts.
 
 | Request | Reserved | Largest live sample |
 | --- | ---: | ---: |
@@ -256,9 +255,8 @@ The reservation is generous. All five trials at `cb8a26bbd` gave the same byte c
 | Same PNG, drain | 3,995,354 | 1,116,349 |
 
 Run `npm run bench:isolates -- --managed --jobs thumbnail,thumbnail-sink,png-alpha,png-alpha-sink`.
-Each process samples after forced garbage collection at reads, writes and return. It counts
-each observed backing store once and excludes caller input. Short peaks can escape sampling.
-Some views expose runtime storage. Do not use these samples as a safe limit or as process RSS.
+Samples after forced collection at reads, writes and return exclude caller input. They count
+each backing store once and can miss short peaks. Measure RSS separately.
 
 For a progressive JPEG with a late ICC profile, the plan at width 129 px gave `fits` at
 5,158,148 bytes collected and 5,035,476 bytes drained. Both calls refused before writing.
@@ -280,7 +278,7 @@ Track fulfilled writes separately and discard incomplete output.
 
 The [matrix](../../benchmark/isolates/README.md) covered five jobs including the empty
 control, 20 host settings and five trials. Of 500 timing rows per build, 425 passed in
-0.32.0 and 490 at `cb8a26bbd`. All timing failures were on hosts without web APIs.
+0.32.0 and 490 at `ebd62dc33`. All timing failures were on hosts without web APIs.
 
 - The [Node VM](../../benchmark/isolates/hosts/context.ts) and isolated-vm 7.0.3 at
   32, 64 and 128 MB gained PDF rendering, citation and TIFF. Streaming compression and
@@ -288,13 +286,12 @@ control, 20 host settings and five trials. Of 500 timing rows per build, 425 pas
 - At 16 MB the thumbnail and page passed. Citation and TIFF failed to allocate an array
   buffer in all five trials each. Set `PJI_ISOLATED_VM` to the installed package directory
   to include these settings.
-- Deno, Bun, workerd, browser and cgroup timings all passed. A 0.32.0 PDF page timed out
-  in one direct workerd memory pass. The empty Node control started at 80.7 MiB RSS
-  and peaked at 80.8 MiB on the candidate.
+- Deno, Bun, workerd, browsers and cgroups passed all trials. The empty Node control
+  started at 80.7 MiB RSS and peaked at 80.8 MiB on the candidate.
 
-For the same citation and crop, five memory trials sampled median guest and host
-peaks of 28.9 and 13.3 MiB with embedded code. A binding used 0.8 and 23.3 MiB.
-Median workerd peak RSS in timing trials was 177.4 and 154.1 MiB respectively.
+For the same citation and crop, five memory trials gave median guest and host peaks
+of 30.2 and 13.3 MiB with embedded code. A binding used 0.8 and 23.6 MiB.
+Median workerd peak RSS in timing trials was 182.2 and 159.1 MiB respectively.
 See [transport costs](../../benchmark/isolates/README.md#check-the-binding-with-two-callers).
 
 ### How long the checks took
@@ -309,7 +306,7 @@ In the [stress run](../../benchmark/isolates/stress.mts), the same local Dynamic
 50 warm calls and 100 sequential images. The guest call count reached 160. No requests remained
 active between stages. Both instance IDs stayed the same. Up to four reads overlapped.
 JPEG processing stayed serial. Cancelling one request spared its neighbor. The fifth concurrent
-upload received HTTP 429. Process RSS reached 165.7 MiB. Check retention over a longer run.
+upload received HTTP 429. Process RSS reached 168.2 MiB. Check retention over a longer run.
 
 The [local Lambda handler](../../benchmark/aws-lambda/README.md) resized Old Faithful
 and a 4000 × 3000 RGBA gradient and rendered a PDF. Node 26.15.1 ran three fresh processes
@@ -336,10 +333,9 @@ The maximum was 35,092. The preview matched in all channels.
 
 ### First use of the package
 
-Four trials used the pack from `91baba655`. Each started in an empty folder with the pack,
-one input and a request that named no API. Each used the installed instructions, guides
-and local commands. All commands stayed in the folder. We scored the files and commands
-after submission. No trial retried with a different request. No monetary cost was recorded.
+Four trials started in empty folders with the pack from `91baba655`, one input and a task
+naming no API. Each used local commands and installed guides. We scored the files and
+commands afterwards. No one changed the request. Cost was unknown.
 
 | First attempt | Result | Elapsed | Commands |
 | --- | --- | ---: | ---: |
@@ -351,16 +347,17 @@ after submission. No trial retried with a different request. No monetary cost wa
 ### Browser checks
 
 The [live example](../../docs-astro/src/scripts/image-memory-worker.ts) checks JPEG and PNG.
-The [results page](../../docs-astro/src/data/runtime-results.json) covers `cb8a26bbd` alone.
+The [results page](../../docs-astro/src/data/runtime-results.json) covers `ebd62dc33` alone.
 Three trials with three calls each gave 138 successful timing rows,
 six allocation failures at 16 MB and 36 separate memory rows.
 
 ### Package checks
 
-At `efb761bea`, the pack contained 4,102 paths and 109 export keys. No benchmarks, fixture
-images, native add-ons or runtime dependencies appeared. The packed conversion and citation
-guides used 10,217 and 10,234 bytes of 10,240 each. The [one-file app](../../tests/tools.test.ts)
-used 349,109 gzip bytes. It must stay below 350,000.
+At `ebd62dc33`, the pack had 4,105 unique paths and 109 export keys. It had no benchmarks,
+test images, native add-ons or runtime dependencies. The conversion and citation guides
+used 10,217 and 10,234 of 10,240 bytes each. The [one-file app](../../tests/tools.test.ts)
+used 349,101 of 350,000 gzip bytes. The first `blocks` table loaded 101,948 of 102,400
+gzip bytes excluding codecs and readers.
 
 ### Browser memory and startup
 
@@ -374,13 +371,12 @@ An independent replay compared `ea790859e` with 0.32.0 on 120 generated PNGs. It
 color type, depth, transparency and interlacing. Full and cropped conversions gave matching
 encoded results for 104 files. Both builds returned the same errors on the other 16.
 
-On Node, the thumbnail bundle with `convert` loaded in 137.9 → 130.5 ms [-9.5, +0.1].
-Across six conversions it loaded faster in 29 of 30 pairs. The narrow JPEG job
-loaded in 11.4 → 11.7 ms [-1.4, +0.5].
+On Node, `convert` loaded faster in all 30 pairs across six conversions. Thumbnail load time
+fell from 134.8 to 129.5 ms. The narrow JPEG job went from 11.4 to 11.6 ms.
 
-The new public import `purejsimage/cite/pdf` awaits maintainer approval. At `cb8a26bbd`
+The new public import `purejsimage/cite/pdf` awaits maintainer approval. At `ebd62dc33`
 the same [citation job](../../examples/cloudflare-dynamic-worker/module.ts) used
-1,758,886 minified bytes for PDFs and 5,556,095 for general citation.
+1,759,416 minified bytes for PDFs and 5,556,625 for general citation.
 The [browser declaration check](../../scripts/check-package-types.ts) passes a
 `FileList` to both. The [PDF tests](../../tests/cite-pdf.test.ts) direct spectral
 measurements to the general entry.
@@ -388,7 +384,7 @@ measurements to the general entry.
 ### Reading tables
 
 These [counts](../../tests/read-tables.test.ts) exclude answers with warnings. The first
-column of each comparison uses 0.32.0. The second uses `cb8a26bbd`.
+column of each comparison uses 0.32.0. The second uses `ebd62dc33`.
 
 | Set | Wrong before | Wrong after | Right before | Right after |
 | --- | ---: | ---: | ---: | ---: |
@@ -397,15 +393,17 @@ column of each comparison uses 0.32.0. The second uses `cb8a26bbd`.
 | Same reports, `each: "row"` | 1 | 0 | 576 | 574 |
 | Same reports, named row column | 11 | 0 | 614 | 611 |
 
-The first two sets had 4 and 380 wrong answers with warnings. All 177 negative cases
-in a separate review now give warnings. Version 0.32.0 silently lost 74 minus signs.
+Warnings accompanied 4 and 380 wrong answers in the first two sets. All 177 negative
+review cases now warn. Version 0.32.0 silently dropped 74 minus signs.
 
-- In 0.32.0 a separate minus beside `23.41` could disappear, leaving a positive reading.
-  Now a [separate sign](../../tests/collect-limits.test.ts) leaves the text and a warning.
-  There is no `value` or limit comparison. When the sign is part of the cell text, as in
-  `(30)` or `<5`, `value` keeps those words.
-- Repeated row and named questions return independent pictures and citations. Changing the
-  first PNG no longer changes the second. Its first byte stays 137.
+Across four random seeds and 30,006 numbers, silent errors fell from 496 to 114.
+None was new in those tables. The reader withheld 40 more correct positive values
+beside dashes marking empty cells. See [known limits](#known-limits).
+
+- A [separate sign](../../tests/collect-limits.test.ts) can leave text and a warning
+  without a `value` or limit comparison. Cells like `(30)` or `<5` keep their text in `value`.
+- Repeated questions return independent pictures and citations. Editing one PNG
+  leaves the next intact.
 
 For the [paired results](#paired-results), each batch asked 12 questions on page 55 of
 [the 2024 Berkshire Hathaway report](../../benchmark/isolates/README.md#use-the-optional-filing).
@@ -414,13 +412,13 @@ The third asked for single cells. Build order alternated. Warm time is the media
 three batches after the first. Answers and pictures matched. The answer hash omitted
 `value` for text starting with `(`. Separate sign tests cover that case.
 
-Warm batches of repeated rows took 83.4 to 84.2% less time. Varying nearby text also
-beat the 50% goal in every pair. Median warm time for single cells fell by 38%.
+Warm batches of repeated rows took 83.8 to 84.3% less time. Varying nearby text also
+beat the 50% goal in every pair. Median warm time for single cells fell by 39%.
 
 ## Progress
 
 P0 marks required work. P1 is the next priority. P2 and hosted measurements are optional.
-At `8918305fd`, 111 of 132 items have evidence for the full outcome. Open items say what remains.
+At `6f208b953`, 113 of 132 items have evidence for the full outcome.
 Test names refer to [unit tests](../../tests/), [browser cases](../../browser-tests/),
 [site tests](../../browser-tests/site/), [runner checks](../../benchmark/isolates/),
 [Lambda](../../benchmark/aws-lambda/) or [sandboxes](../../sandboxes/).
@@ -561,7 +559,7 @@ A reference to part of an item only covers that part. A reference to its number 
       `table-breaks.test.ts`.
 - [x] C06b (P0, needs C06a). Check values, units, positions, notes and crops after fixes. Count both useful
       answers and silent errors on the same questions.
-      Evidence from `706a75b6b`, `collect-limits.test.ts`, `collect-over-pages.test.ts` and
+      Evidence from `ebd62dc33`, `collect-limits.test.ts`, `collect-over-pages.test.ts` and
       [the four repeated counts](#reading-tables).
 
 ### D. Repeat a measurement
@@ -610,7 +608,7 @@ A reference to part of an item only covers that part. A reference to its number 
       Evidence from `08758ecf4`, `9853491a4`, `bare.mts --omissions` and `isolates.pw.ts`.
 - [x] D09 (P0, needs D17). Verify identical answers in local workerd with direct code, embedded code and a
       fixed binding.
-      Evidence from `cb8a26bbd`, `check.mts` and [75 timing rows per build](#what-ran-in-each-host).
+      Evidence from `ebd62dc33`, `check.mts` and [75 timing rows per build](#what-ran-in-each-host).
 - [x] D10 (P0, needs D17). Run raw V8 with isolated-vm at 16, 32, 64 and 128 MB on JPEG. Check missing globals
       on the other jobs and retest with them.
       Evidence from `08758ecf4`, `84ea91c6a`, `compression-stream.test.ts` and
@@ -708,7 +706,7 @@ A reference to part of an item only covers that part. A reference to its number 
       [sample limits](#exact-limits-and-live-buffers). Provider counters are untested.
 - [ ] D27a (P0, needs D26). Use fresh processes for high-water trials. Include idle and empty controls.
       Separate startup, input, first and warm compute, transfer and total time.
-      At `cb8a26bbd` upload still overlaps workerd execution. Browser and bare V8 transfers lack separate times.
+      At `ebd62dc33` upload still overlaps workerd execution. Browser and bare V8 transfers lack separate times.
 - [x] D27b (P0, needs D27a). Report wall time, CPU where available, throughput, bytes read and written, size
       and fidelity. Test missing platform counters without losing job results.
       Evidence from `8fd5b5685` and `matrix.test.mts`. Deno kept the answer with no RSS reading.
@@ -719,11 +717,11 @@ A reference to part of an item only covers that part. A reference to its number 
 - [x] D29a (P0, needs D27, D28). Alternate matched builds without competing load. Use at least five pairs
       where possible and more when the benchmark requires it. Show cold and warm medians, ranges, counts and
       failures.
-      Evidence from `7ac55d773`, `cb8a26bbd`, `matrix.test.mts`, [paired results](#paired-results) and
+      Evidence from `7ac55d773`, `ebd62dc33`, `matrix.test.mts`, [paired results](#paired-results) and
       [all failures](#what-ran-in-each-host).
 - [x] D29b (P0, needs D29a). Repeat significant improvements on the integrated build and disclose variation.
       Keep pilots separate.
-      Evidence from `cb8a26bbd`, `matrix.test.mts` and [the repeats](#paired-results). The earlier
+      Evidence from `ebd62dc33`, `matrix.test.mts` and [the repeats](#paired-results). The earlier
       Chrome storage sample is separate. The PNG repeat showed no large RSS gain.
 - [x] D30 (P0, needs D02a, D05). Reproduce a single row, one job across hosts, local matrix, stress and site
       data from a clean install. List versions and optional tools. Test checkout and pack.
@@ -783,7 +781,7 @@ A reference to part of an item only covers that part. A reference to its number 
       independent pictures and citations. See [the batch checks](#reading-tables).
 - [x] E03b (P1, needs E03a, D29). Halve the time for repeated questions on a real report page with the same
       answers.
-      Evidence from `cb8a26bbd`, `collect-over-pages.test.ts` and [five pairs](#reading-tables).
+      Evidence from `ebd62dc33`, `collect-over-pages.test.ts` and [five pairs](#reading-tables).
 - [x] E04a (P0, needs E01a). Trace JPEG, PDF rendering, citation, commands and conversion imports. Explain the
       size difference between page and citation. Separate transfer, code, startup and operation memory.
       Evidence from `78bba5c80`, `tools.test.ts` and [the import profiles](#browser-memory-and-startup).
@@ -802,11 +800,11 @@ A reference to part of an item only covers that part. A reference to its number 
       allocation or checksum never retried in a second implementation.
 - [x] E07a (P0, needs D29, E01b). Compare integrated and published builds by fixture, operation, implementation,
       host, versions, method, units, trials, time, memory, quality and size. Include regressions.
-      Evidence from `cb8a26bbd`, `matrix.test.mts`, [the comparison](#paired-results) and
+      Evidence from `ebd62dc33`, `matrix.test.mts`, [the comparison](#paired-results) and
       [regressions](#missed-goals).
 - [x] E07b (P0, needs E07a). Check orientation, ICC, alpha, depth, numbers, text and crop meaning. For missed
       targets give the attempted change, bottleneck and next experiment.
-      Evidence from `cb8a26bbd`, `working-memory.test.ts`, `png.test.ts`, `metadata-preservation.test.ts`,
+      Evidence from `ebd62dc33`, `working-memory.test.ts`, `png.test.ts`, `metadata-preservation.test.ts`,
       `collect-over-pages.test.ts`, [16-bit values](#more-images-and-documents) and [misses](#missed-goals).
 - [x] E08 (P1, needs E06). Add first-party streaming inflate and deflate for hosts without compression streams.
       Check bounded storage, damaged input and cancellation. Run thumbnail, page, cite and plane in bare V8
@@ -849,7 +847,7 @@ A reference to part of an item only covers that part. A reference to its number 
       host beside guest, startup beside first and warm calls. Name missing, refused, failed and untested cells
       in text. Never rank missing data.
       Evidence from `8487a4706`, `result.test.ts` and `runtime-memory.spec.ts`
-      on the [recorded data](../../docs-astro/src/data/runtime-results.json) in `8918305fd`.
+      on the [recorded data](../../docs-astro/src/data/runtime-results.json) in `6f208b953`.
 - [x] F08 (P0, needs F07, D19). Switch one citation between embedded code and binding. Show the answer, crop,
       file location and both samples. Distinguish recorded workerd data from work in the browser.
       Evidence from `8487a4706` and `runtime-memory.spec.ts` for switching citation designs.
@@ -883,7 +881,7 @@ A reference to part of an item only covers that part. A reference to its number 
       [roadmap](../../ROADMAP.md#current-plan).
 - [x] F14 (P0, needs E07, F08). Check whether an article adds measured evidence. If so, show photo and citation
       code, remaining failures and unreleased status. Otherwise record why it was omitted.
-      Evidence from `8918305fd` and the [8 MiB article](../../docs-astro/src/pages/blog/purejsimage-0-33.astro).
+      Evidence from `6f208b953` and the [8 MiB article](../../docs-astro/src/pages/blog/purejsimage-0-33.astro).
       The retry matched all 83,318 bytes. The PDF crop used 2,474 bytes.
 - [x] F15a (P0, needs F11, F09). Test the built site at desktop and mobile widths with sample, local, unknown,
       invalid, refused and cancelled requests. Try retry, reset, comparison, commands, keyboard, links and
@@ -911,15 +909,16 @@ A reference to part of an item only covers that part. A reference to its number 
       Check for new required jobs, services, downloads or timing thresholds.
 - [ ] G04 (P0, needs G03). Compare matched scopes, selected jobs, test times, last finish and runner time.
       Separate local estimates from CI. Recheck after removing avoidable overhead.
-- [ ] G05a (P0, needs A03b). Inspect packed files and dependency graph for duplicate data, benchmarks,
+- [x] G05a (P0, needs A03b). Inspect packed files and dependency graph for duplicate data, benchmarks,
       unexpected modules and native dependencies.
-      At `02a7f0202`, `package-guides.test.ts` passed. Repeat the [archive checks](#package-checks) on the final pack.
-- [ ] G05b (P0, needs G05a, F11). Verify size ceilings, single-file app, narrow imports and first site and demo
+      Evidence from `ebd62dc33`, `package-guides.test.ts`, `npm run package:types` and [the pack](#package-checks).
+- [x] G05b (P0, needs G05a, F11). Verify size ceilings, single-file app, narrow imports and first site and demo
       loads. Fix growth without increasing ceilings.
-      At `02a7f0202`, `tools.test.ts` and `xray-memory.spec.ts` passed. Recheck sizes and first loads.
+      Evidence from `ebd62dc33`, `size:check`, `tools.test.ts`, `blocks.pw.ts`, `cdn.pw.ts` and `xray-memory.spec.ts`.
 - [ ] G06a (P0, needs G02, G05). Run focused checks and `npm run check` on the integrated tree. Check
       generated data, package, browser, site and smoke tests after fixes.
-      At `cb8a26bbd`, 13,136 fast tests passed and four were skipped. Finish the other checks.
+      At `ebd62dc33`, 13,139 fast tests passed and four were skipped. At `ae1daddad`, 2,634 browser tests
+      passed and one failed. `51bee8010` fixed that test. Finish the full checks.
 - [ ] G06b (P0, needs G06a). Match changed areas to required slow tests, lane types, capability checks and
       integrations. Record results and any inapplicable checks.
 
@@ -959,7 +958,10 @@ Local runs cannot establish hosted limits or prices.
 ## Known limits
 
 - At 16 MB, isolated-vm cannot allocate the buffers for the sample citation and plane.
-- The reader can miss a sign more than six text heights from its number.
+- The PDF reader can miss a minus more than six text heights before its number.
+- In a table without ruling lines, a minus more than one text height after a number
+  can go unnoticed when another number follows. On pages rotated by 270 degrees,
+  0.32.0 warned about some of these trailing signs. We no longer warn about them.
 - A JPEG profile between scans can stop a planned resize before output.
 - A caller's sink can retain output. Its own exception has no byte count. Sent bytes may be irreversible.
 - On larger inputs WebP, GIF and BMP read the first 256 KiB twice. AVIF and JPEG 2000 reread
@@ -968,15 +970,15 @@ Local runs cannot establish hosted limits or prices.
 
 ## Missed goals
 
-- With Node imports, the warm TIFF call took 7.3% longer by median paired change.
-  Peak RSS after two calls rose by a median 15.2 MiB per pair.
-  At `1cbdc67d4`, ten pairs with one call gave +1.5 MiB [-1.3, +2.9]. Ten pairs
-  with six calls gave +5.1 MiB [-4.6, +17.4].
-  A 16 MiB picture could live until a later garbage collection. Trace its lifetime.
-- TIFF also used 5.5% more peak RSS in the 1024 MiB cgroup. Repeat across limits.
-- In one Bun citation pair, RSS rose by 100 MiB. Repeat with both citation imports.
+- Warm TIFF calls took 6.1% longer with Node imports and 6.2% longer in Deno.
+  With Node imports, the median change in peak RSS was +7.7%. Check how long each
+  decoded plane stays live. At `1cbdc67d4`, ten pairs with one call gave +1.5 MiB
+  [-1.3, +2.9]. Ten pairs with six calls gave +5.1 MiB [-4.6, +17.4].
+- In the 256 MiB cgroup the warm PDF page took 17.3% longer and peak RSS rose 7.9%.
+  Repeat across limits. Neither earlier run showed this slowdown.
+- In one Bun citation pair, RSS rose by 101 MiB. Repeat with both citation imports.
 - E02b missed the 20% goal. Limiting PNG inflater writes cut sampled browser storage.
-  Node CPU for two alpha resizes went from 186 to 193 ms. Peak RSS barely changed.
+  Node CPU for two alpha resizes went from 183 to 185 ms. Peak RSS barely changed.
   Sample live rows and native inflater storage together on the same large screenshot.
 - E03b met the goal for rows. Single cells missed it even with table reuse.
   Count repeated searches and crop draws before trying more reuse.
@@ -991,16 +993,14 @@ No P1 or P2 decision yet. Give each deferred item an ID, a reason and a conditio
 1. **D27a** Separate transfer time from execution in workerd, browsers and bare V8.
 2. **G03** Check the extra time and required jobs on a comparable small change.
 3. **G04** Compare matched CI selections and elapsed and runner time.
-4. **G05a** Check the final pack and its dependencies.
-5. **G05b** Verify size limits and first loads.
-6. **G06a** Verify generated data and run the integrated checks.
-7. **G06b** Complete the additional checks selected by the changed modules.
-8. **H01a** Check the latest tree and run the examples from a clean pack.
-9. **H01b** Match every result to its revision and rerun affected cases.
-10. **H02a** Finish independent memory and correctness reviews and retest findings.
-11. **H02b** Review evidence, usability, package contents and CI cost independently.
-12. **H03** Check the final diff, rights, generated files and release notes.
-13. **H04a** Account for every P0 outcome, failed row and external blocker.
-14. **H04b** Reproduce the README example and trace each positive claim.
-15. **H05** Prepare the integrated review with results, limits and screenshots.
-16. **H06** Verify required CI on the final revision and recheck fixes.
+4. **G06a** Verify generated data and run the integrated checks.
+5. **G06b** Complete the additional checks selected by the changed modules.
+6. **H01a** Check the latest tree and run the examples from a clean pack.
+7. **H01b** Match every result to its revision and rerun affected cases.
+8. **H02a** Finish independent memory and correctness reviews and retest findings.
+9. **H02b** Review evidence, usability, package contents and CI cost independently.
+10. **H03** Check the final diff, rights, generated files and release notes.
+11. **H04a** Account for every P0 outcome, failed row and external blocker.
+12. **H04b** Reproduce the README example and trace each positive claim.
+13. **H05** Prepare the integrated review with results, limits and screenshots.
+14. **H06** Verify required CI on the final revision and recheck fixes.
