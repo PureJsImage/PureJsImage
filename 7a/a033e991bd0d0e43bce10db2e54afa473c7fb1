@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_e673caa271fc4b 46-47
+src/cite/ask.ts
+  s_8ccd3553d86d61::t_e475686bca0e3a 31,571
+src/cite/match.ts
+  s_8ccd3553d86d61::t_71c3551b1fbd8c 22-23,465-477,495-513
+src/cite/number-marks.ts
+  s_8ccd3553d86d61::t_07c110e002be68 5,13-14,64,75-77,79-82,85,132-142,144-183,185-189,367-378
+src/cite/page.ts
+  s_8ccd3553d86d61::t_2d09c8656de1c5 124
+src/cite/picture.ts
+  s_8ccd3553d86d61::t_aedf1086cc8dd2 21-36
+src/cite/printed.ts
+  s_8ccd3553d86d61::t_1908131cde7f62 6,135,139,156-159,163-166,206
+src/cite/table-values.ts
+  s_8ccd3553d86d61::t_7e4bae93aa12e0 255
+src/collect/file.ts
+  s_8ccd3553d86d61::t_bd1cd6ed5c78d0 9,744
+src/pdf-pages/doubts.ts
+  s_8ccd3553d86d61::t_24217b61f8d5f4 149,196
+tests/collect-limits.test.ts
+  s_8ccd3553d86d61::t_1973a172ec7b78 530-588
+tests/collect-over-pages.test.ts
+  s_8ccd3553d86d61::t_486fb95f795b7c 403,406-425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7aa033e991bd0d0e43bce10db2e54afa473c7fb1",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
