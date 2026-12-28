@@ -5,29 +5,30 @@ import type {
 } from '../../../src/evidence.ts'
 import type { XrayInput, XrayRequest, XrayResponse } from './xray-types.ts'
 
-const required = <T extends HTMLElement>(id: string): T => {
+const required = <T extends HTMLElement>(id: string, type: { new (): T }): T => {
   const value = document.getElementById(id)
-  if (value === null) throw new Error(`Missing #${id}`)
-  return value as T
+  if (!(value instanceof type)) throw new Error(`Missing #${id}`)
+  return value
 }
 
-const file = required<HTMLInputElement>('xray-file')
-const url = required<HTMLInputElement>('xray-url')
-const openUrl = required<HTMLButtonElement>('xray-open-url')
-const sample = required<HTMLButtonElement>('xray-sample')
-const cancel = required<HTMLButtonElement>('xray-cancel')
-const status = required<HTMLElement>('xray-status')
-const summary = required<HTMLElement>('xray-summary')
-const coverage = required<HTMLElement>('xray-coverage')
-const plan = required<HTMLElement>('xray-plan')
-const events = required<HTMLElement>('xray-events')
-const memory = required<HTMLElement>('xray-memory')
-const io = required<HTMLElement>('xray-io')
-const measurement = required<HTMLElement>('xray-measurement')
-const dependencySelect = required<HTMLSelectElement>('xray-dependency-select')
-const dependency = required<HTMLElement>('xray-dependency')
-const download = required<HTMLButtonElement>('xray-download')
-const worker = new Worker(new URL('./xray-worker.js', import.meta.url), { type: 'module' })
+const file = required('xray-file', HTMLInputElement)
+const url = required('xray-url', HTMLInputElement)
+const openUrl = required('xray-open-url', HTMLButtonElement)
+const sample = required('xray-sample', HTMLButtonElement)
+const cancel = required('xray-cancel', HTMLButtonElement)
+const status = required('xray-status', HTMLElement)
+const summary = required('xray-summary', HTMLElement)
+const coverage = required('xray-coverage', HTMLElement)
+const plan = required('xray-plan', HTMLElement)
+const events = required('xray-events', HTMLElement)
+const memory = required('xray-memory', HTMLElement)
+const io = required('xray-io', HTMLElement)
+const measurement = required('xray-measurement', HTMLElement)
+const dependencySelect = required('xray-dependency-select', HTMLSelectElement)
+const dependency = required('xray-dependency', HTMLElement)
+const download = required('xray-download', HTMLButtonElement)
+const region = required('xray-region', HTMLElement)
+let worker: Worker | undefined
 let report: ExecutionEvidenceReport | undefined
 const liveEvents: NonNullable<ExecutionEvidenceReport['events']>[number][] = []
 
@@ -40,6 +41,10 @@ let loading: AbortController | undefined
 /** Start the next inspection. What still arrives for an older one is ignored. */
 const begin = (message: string): number => {
   loading?.abort()
+  worker?.terminate()
+  worker = undefined
+  region.hidden = true
+  download.disabled = true
   report = undefined
   status.textContent = message
   summary.textContent = ''
@@ -61,7 +66,16 @@ const begin = (message: string): number => {
 
 const send = (input: XrayInput): void => {
   const requestId = begin('Inspecting structure and planning output in the browser worker…')
-  worker.postMessage({ ...input, requestId } satisfies XrayRequest)
+  try {
+    worker = new Worker(new URL('./xray-worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = receive
+    worker.onerror = () => {
+      if (current === requestId) showError('The worker could not inspect the file. Try again.')
+    }
+    worker.postMessage({ ...input, requestId } satisfies XrayRequest)
+  } catch {
+    showError('Could not start the worker. Try again.')
+  }
 }
 
 const showError = (message: string): void => {
@@ -78,8 +92,6 @@ file.addEventListener('change', () => {
 
 sample.addEventListener('click', async () => {
   const requestId = begin('Loading the sample…')
-  // An inspection that still runs would only cost time.
-  worker.postMessage({ type: 'cancel' } satisfies XrayRequest)
   loading = new AbortController()
   try {
     const response = await fetch('/assets/ome-zarr-open-graph.png', { signal: loading.signal })
@@ -106,12 +118,21 @@ openUrl.addEventListener('click', () => {
   }
 })
 
+required('xray-tiles', HTMLButtonElement).onclick = () => send({ type: 'open-tiles' })
 cancel.addEventListener('click', () => {
-  loading?.abort(new DOMException('Raster inspection cancelled', 'AbortError'))
-  worker.postMessage({ type: 'cancel' } satisfies XrayRequest)
+  begin('Inspection cancelled. Choose a source to try again.')
+  cancel.disabled = true
+  sample.focus()
+})
+window.addEventListener('pagehide', () => {
+  if (!cancel.disabled) {
+    begin('Choose a source to inspect again.')
+    cancel.disabled = true
+  }
+  worker?.terminate()
 })
 
-worker.addEventListener('message', (event: MessageEvent<XrayResponse>) => {
+function receive(event: MessageEvent<XrayResponse>) {
   const message = event.data
   if (message.requestId !== current) return
   if (message.type === 'event') {
@@ -125,8 +146,27 @@ worker.addEventListener('message', (event: MessageEvent<XrayResponse>) => {
     return
   }
   report = message.report
+  download.disabled = false
   cancel.disabled = true
   status.textContent = `${message.metadata.format.toUpperCase()} ${message.metadata.width} × ${message.metadata.height}. ${message.decodedPreviewTile ? 'One bounded preview tile was decoded.' : 'Structural inspection completed without decoding pixels.'}`
+  if (message.region) {
+    const number = (value: number) => value.toLocaleString('en-US')
+    const { count, sum, maximum } = message.region
+    const total = `Fetched ${number(report.physicalTransfers.transferBytes)} of ${number(message.source.size)} bytes.`
+    status.textContent = `Read 64 × 64 pixels from a tiled TIFF. ${total}`
+    required('xray-total', HTMLElement).textContent =
+      `The ${report.physicalTransfers.requestCount} response bodies include ${number(report.physicalTransfers.transferBytes - report.physicalTransfers.uniqueBytes)} repeated bytes.`
+    required('xray-values', HTMLElement).textContent =
+      `At (2020, 2020) the square crosses four tiles. Its ${number(count)} 16-bit values sum to ${number(sum)}. The largest is ${number(maximum)}.`
+    required('xray-ranges', HTMLElement).textContent = (report.events ?? [])
+      .flatMap((item) =>
+        item.type === 'physical-transfer'
+          ? [`bytes=${item.start}-${item.end - 1}  (${number(item.transferredBytes)} bytes)`]
+          : [],
+      )
+      .join('\n')
+    region.hidden = false
+  }
   summary.textContent = `${message.source.kind} source · ${bytes(message.source.size)} · ${message.report.logicalReads.count} logical reads · ${message.report.physicalTransfers.requestCount} physical transfers`
   const fraction =
     message.source.size === 0
@@ -137,6 +177,8 @@ worker.addEventListener('message', (event: MessageEvent<XrayResponse>) => {
   plan.textContent = JSON.stringify(message.plan, null, 2)
   events.textContent = JSON.stringify(message.report.events ?? [], null, 2)
   memory.textContent = `${bytes(message.report.managedMemory.peakLiveBytes)} peak PureJsImage-managed bytes · ${message.report.managedMemory.stillLiveLeases} live leases at finalization`
+  if (message.region && !message.report.managedMemory.peakLiveBytes)
+    memory.textContent = 'No managed allocations were recorded for this read.'
   io.textContent = `${message.report.logicalReads.count} logical reads · ${message.report.physicalTransfers.requestCount} physical transfers · ${message.report.physicalTransfers.cacheHits} cache hits · ${message.report.physicalTransfers.cacheMisses} cache misses · ${(message.report.events ?? []).filter((item) => item.type === 'cancellation').length} cancellations`
   measurement.textContent = `Logical unique coverage: ${message.report.logicalReads.uniqueBytesMeasurement}. Physical unique coverage: ${message.report.physicalTransfers.availability === 'unavailable' ? 'unavailable' : message.report.physicalTransfers.uniqueBytesMeasurement}. Working-memory classes in the plan are estimated.`
   const dependencies = message.report.dependencies
@@ -191,8 +233,9 @@ worker.addEventListener('message', (event: MessageEvent<XrayResponse>) => {
       explainDependency(Number(dependencySelect.value))
     }
   }
-})
+}
 
+download.disabled = true
 download.addEventListener('click', () => {
   if (report === undefined) return
   const link = document.createElement('a')
