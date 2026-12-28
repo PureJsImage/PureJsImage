@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/purejsimage-0-33/',
+    topic: 'New versions',
+    title: 'Can you resize a 24 MP photo with 8 MiB for image buffers?',
+    description:
+      'Check the memory needed for a JPEG before decoding it. Write the same thumbnail to a file when collecting it in memory costs too much.',
+  },
+  {
     href: '/blog/purejsimage-0-32/',
     topic: 'New versions',
     title: 'New in PureJsImage 0.32: one table from a folder of PDF reports',

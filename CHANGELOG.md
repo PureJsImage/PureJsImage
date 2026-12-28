@@ -4,6 +4,33 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [Limit the buffers for one resize](docs/image-memory.md) with `maxManagedBytes` in `convert`. It covers [JPEG to JPEG and selected PNG to PNG resizes](docs/image-memory.md#which-resizes-have-a-bound).
+- Before decoding pixels, use `explainConvert` to compare collecting the file with writing to a sink. Import the `ManagedMemoryBuffer` type from `purejsimage/convert` for the breakdown.
+- If collecting the file exceeds the limit, `convert` tells you when a sink can deliver the same bytes within budget.
+- On the Node.js command line, `convert --explain` prints the plan without writing a file. Use `--max-managed-bytes` to limit buffers when writing to disk.
+- `Inspection.details`, `ImageError.details` and command JSON can show which step hit a limit, the unit, how much was allowed and how much was needed.
+- Bundle [PDF citations and figures](docs/cite.md) with `purejsimage/cite/pdf` to leave out readers for other file types.
+- [Try a resize in the browser](https://purejsimage.com/tools/image-memory-calculator/#live) and compare collecting the file with writing to a sink.
+- [Raster X-Ray](https://purejsimage.com/xray/) shows the HTTP byte ranges fetched for a region of a tiled TIFF.
+
+### Changed
+
+- A separate sign beside a PDF number now triggers a warning and leaves out `value` when the reading is uncertain. In 0.32.0 the number could lose its minus sign.
+- Limit errors name the limit you set. For example, inspection reports `maxWorkingBytes` when it used that budget to calculate a pixel limit.
+- The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams.
+- [Folder jobs](docs/evidence.md) reuse table readings and pictures across questions about the same PDF page.
+- Resizing a large baseline JPEG keeps fewer input bytes in memory.
+- Browsers queue less data when resizing large, highly compressed PNGs.
+
+### Fixed
+
+- PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
+- Readers that need a missing API now name it in `details.missing` so the host can supply it.
+- Closing a PDF document or image view releases its input buffers.
+- Reloading an image worker removes its previous message listener and releases the old library.
+
 ## [0.32.0] - 2026-12-28
 
 ### Added
