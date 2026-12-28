@@ -18,7 +18,9 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { build, version as esbuild } from 'esbuild'
 import { hash, type Job } from './check.mts'
+import { extra, optional } from './extra.mts'
 import { inputs } from './inputs.mts'
+import { picture } from './pictures.mts'
 import { record } from './result.ts'
 
 const report = '68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58'
@@ -40,15 +42,17 @@ const cache = join(tmpdir(), `purejsimage-isolates-${process.getuid?.()}`)
 const example = resolve(import.meta.dirname, '../../examples/cloudflare-dynamic-worker')
 const sizes = { empty: 1, thumbnail: 1534636, page: 768, cite: 768, plane: 348510 }
 export function description(job: Job) {
+  if (optional(job)) return extra[job].input
   return { id: ids[job], sha256: pinned[job], bytes: sizes[job] }
 }
-export function fixture(job: Job) {
+async function fixture(job: Job) {
   mkdirSync(cache, { recursive: true, mode: 0o700 })
-  const sha256 = pinned[job]
+  const { sha256, id, bytes } = description(job)
   const file = join(cache, `${sha256}.bin`)
-  if (job !== 'plane') assert.equal(hash(inputs[job]), sha256, 'Source fixture changed')
+  if (!optional(job) && job !== 'plane')
+    assert.equal(hash(inputs[job]), sha256, 'Source fixture changed')
   if (!existsSync(file)) {
-    const data = inputs[job]
+    const data = optional(job) ? await picture(id) : inputs[job]
     assert.equal(hash(data), sha256, 'Fixture changed')
     const part = `${file}.${process.pid}`
     writeFileSync(part, data)
@@ -56,7 +60,7 @@ export function fixture(job: Job) {
   }
   const data = readFileSync(file)
   assert.equal(hash(data), sha256, 'Cached fixture changed')
-  assert.equal(data.length, sizes[job])
+  assert.equal(data.length, bytes)
   return file
 }
 
@@ -122,8 +126,9 @@ export function target(source: string) {
 export type Target = ReturnType<typeof target>
 
 export async function prepare(t: Target, job: Job | 'stress', native: boolean) {
-  const contents =
-    job === 'empty'
+  const contents = optional(job)
+    ? extra[job].operation + hash(readFileSync(join(import.meta.dirname, 'operations.mts')))
+    : job === 'empty'
       ? "export function run(){return {answer:'ok',pictures:[]}}"
       : readFileSync(
           job === 'stress'
@@ -146,7 +151,11 @@ export async function prepare(t: Target, job: Job | 'stress', native: boolean) {
   if (!existsSync(manifest)) {
     const result = await build({
       absWorkingDir: t.root,
-      stdin: { contents, loader: 'ts', resolveDir: t.root },
+      stdin: {
+        contents: optional(job) ? await operation(extra[job].operation) : contents,
+        loader: 'ts',
+        resolveDir: t.root,
+      },
       tsconfigRaw: {},
       platform: native ? 'node' : 'browser',
       bundle: true,
@@ -204,7 +213,7 @@ export async function prepare(t: Target, job: Job | 'stress', native: boolean) {
   const assets = join(t.consumer, native ? 'public' : 'browser')
   mkdirSync(assets, { recursive: true })
   const name = job === 'stress' ? 'thumbnail' : job
-  const input = fixture(name)
+  const input = await fixture(name)
   const bin = join(assets, `${name}.bin`)
   if (!existsSync(bin)) symlinkSync(input, bin)
   const dest = join(assets, `${name}.mjs`)
@@ -223,4 +232,22 @@ export async function prepare(t: Target, job: Job | 'stress', native: boolean) {
   if (!existsSync(dest)) writeFileSync(dest, data)
   else assert(hash(readFileSync(dest)) === sha256, 'Prepared module changed')
   return { assets, bundle: { bytes: data.length, sha256, path, version: t.version } }
+}
+
+// Strip unused job exports before resolving imports against the selected package.
+async function operation(name: string) {
+  const result = await build({
+    stdin: {
+      contents: `export {${name} as run} from './operations.mts'`,
+      resolveDir: import.meta.dirname,
+    },
+    bundle: true,
+    format: 'esm',
+    tsconfigRaw: {},
+    external: ['purejsimage/*'],
+    write: false,
+  })
+  const text = result.outputFiles[0]?.text
+  assert(text)
+  return text
 }

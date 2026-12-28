@@ -50,6 +50,42 @@ Deno restricts access to Linux process memory even with read permission. The run
 blank. Use `node` from the desired installation to run `benchmark/isolates/matrix.mts` directly
 for other Node versions.
 
+## Optional jobs
+
+Name these jobs explicitly. Both `--full` and `--jobs all` keep the five original jobs.
+The optional jobs run on Node, Deno, Bun and the three local workerd modes. The separate
+host adapters accept only the original jobs. Their other rows say skipped.
+
+```sh
+npm run bench:isolates -- --jobs progressive,exif-rotated,png-alpha,png-interlaced
+npm run bench:isolates -- --jobs thumbnail,thumbnail-sink,tiled-roi,high-depth
+node benchmark/isolates/references.mts
+```
+
+`measurements.readBytes` counts the bytes returned by source reads during the last call,
+including repeated reads. The fixture is already in memory. For the GIF, the animation
+API takes the whole file. The 4K pair has a four-byte length prefix outside the two readers.
+
+| Job | Input and check |
+| --- | --- |
+| inspect-large | Read the dimensions of the 6,000 by 4,000 geyser JPEG. Fail on a full read. |
+| progressive, exif-rotated | Sharp makes a 3,000 px progressive photo and a 1,800 px photo with orientation 6. Check the 512 px JPEGs against Sharp. |
+| png-alpha, png-interlaced | The same 3,072 by 2,048 pattern with four alpha levels. Check all pixels against ImageMagick with `-sample 384x256!`. |
+| thumbnail-sink | Count and checksum chunks as they arrive. The reference script checks the collected JPEG and the same checksum. |
+| report-rows | Read page 2 of the fans report once. Look up 18 values and both matches for 23.4 W. Check against `pdftotext -layout`. |
+| figure | Draw the box of Figure 1 on page 1. Check the pixels after comparing with `pdftoppm -r 72 -x 60 -y 264 -W 480 -H 162`. |
+| stack-plane | Sum red samples of the second plane in the reference stack. |
+| tiled-roi, high-depth | Read 64 or 512 px squares of a generated 4,096 px tiled Gray16 TIFF. Check count, sum and maximum from the sample formula. The small crop must read less than the file. |
+| webp, frame | Resize the portrait to a 256 px JPEG. Check the fifth frame of the box GIF against ImageMagick with `-coalesce`. |
+| compare-4k | Resize both settings screenshots to 3,840 by 2,160 and check the edited verdict. |
+| model-prep | Prepare a 768 by 512 JPEG under 100,000 bytes. |
+
+The JPEG reference script checks dimensions and a normalized RMS error under 0.03.
+The runner checks pinned bytes on every call. See [the original input credits](../agent-tasks/README.md)
+for the geyser, portrait and GIF. The report and screenshots come from the website demos.
+[The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
+check these versions and the picture before changing the pin.
+
 ## Compare builds
 
 ```sh

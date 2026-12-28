@@ -160,7 +160,7 @@ export function outcome(
     reason: null,
     timing,
     memory,
-    check: proof,
+    check: { kind: proof.kind, digest: proof.digest },
     versions,
     measurements: extra,
     unavailable,

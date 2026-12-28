@@ -3,8 +3,9 @@ import { renameSync, writeFileSync } from 'node:fs'
 import { arch, cpus, platform, release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { invoke, modes, problem, workers } from './cell.mts'
-import { type Job, jobs } from './check.mts'
+import { hosts, invoke, modes, problem, workers } from './cell.mts'
+import { defaults, type Job, jobs } from './check.mts'
+import { extra, optional } from './extra.mts'
 import { description, prepare, type Target, target } from './prepare.mts'
 import { report } from './report.mts'
 import { type Pass, type Result, type Row, readResult, schema } from './result.ts'
@@ -65,7 +66,10 @@ async function main() {
   assert(!(v.package && v.checkout), 'Choose one package or checkout')
   assert([v.full, v.smoke, v.stress].filter(Boolean).length <= 1, 'Choose one preset')
   if (v.stress) assert(!v.jobs && !v.modes && !v.calls, 'Stress uses a fixed Node JPEG series')
-  const selected = select(v.jobs ?? (v.full ? 'all' : v.smoke ? 'empty' : 'thumbnail'), jobs)
+  const selected =
+    v.jobs === 'all' || (v.full && !v.jobs)
+      ? defaults
+      : select(v.jobs ?? (v.full ? 'all' : v.smoke ? 'empty' : 'thumbnail'), jobs)
   const runtimes = select(v.modes ?? (v.full ? 'all' : 'node'), modes)
   const trials = Number(v.trials ?? 1),
     calls = v.stress ? 158 : Number(v.calls ?? (v.smoke ? 1 : 2))
@@ -140,8 +144,8 @@ async function main() {
       reason: 'No result',
       expected: false,
       location: 'local',
-      api: api[job],
-      destination: 'collect',
+      api: optional(job) ? extra[job].api : api[job],
+      destination: job === 'thumbnail-sink' ? 'sink' : 'collect',
       input: description(job),
       timing: null,
       memory: null,
@@ -158,6 +162,8 @@ async function main() {
       },
     }
     try {
+      if (optional(job) && hosts.includes(mode))
+        return problem(base, 'skipped', 'This host adapter accepts only reference jobs')
       const { assets, bundle } = await prepare(t, v.stress ? 'stress' : job, mode === 'node-public')
       base.bundle = bundle
       return invoke(base, job, assets)

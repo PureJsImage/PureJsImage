@@ -41,7 +41,10 @@ export function samples(job: Job) {
   const measurements: Record<string, number> = {}
   function call(ms: number, answer: unknown) {
     try {
-      const { digest, bytes } = verify(job, answer)
+      const checked = verify(job, answer)
+      const { digest, bytes } = checked
+      if ('readBytes' in checked && typeof checked.readBytes === 'number')
+        measurements.readBytes = checked.readBytes
       checks.push(digest)
       measurements.outputBytes = bytes
     } catch {

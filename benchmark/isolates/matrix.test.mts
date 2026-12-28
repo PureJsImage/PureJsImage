@@ -116,3 +116,20 @@ test('preserves separate cgroup readings and rejects fractional bytes', () => {
   expect(read({ ...adapter, memory }).memory).toMatchObject(memory)
   expect(read({ ...adapter, memory: { ...memory, cgroupFileBytes: 1.5 } }).status).toBe('failed')
 })
+
+test('checks native sample sums and refuses a full-file tiled read', () => {
+  const value = [4096, 137226496, 35092]
+  const read = (readBytes: number) =>
+    verify('tiled-roi', { answer: { value, readBytes }, pictures: [] })
+  expect(read(14494)).toMatchObject({ readBytes: 14494 })
+  expect(() => read(664517)).toThrow('Full read')
+  value[1] = 0
+  expect(() => read(14494)).toThrow()
+})
+test('requires the sink to finish and check the complete JPEG', () => {
+  const drain = (value: unknown) =>
+    verify('thumbnail-sink', { answer: { value, readBytes: 1534636 }, pictures: [] })
+  expect(drain([83318, 829731178, true]).bytes).toBe(83318)
+  expect(() => drain([83318, 829731178, false])).toThrow()
+  expect(() => drain([83317, 829731178, true])).toThrow()
+})
