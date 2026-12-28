@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
+import { isFile } from '../host-globals.ts'
 import { compareNames } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { features } from '../locate/features.ts'
@@ -29,7 +30,7 @@ export async function question<T extends ImageInput | string>(
   const abort = options.signal ? { signal: options.signal } : {}
   const sha256 = platform.sha256?.() ?? new IncrementalSha256()
   const { digest } = await withSourceSession(source, () => hashSourceWith(sha256, source, abort))
-  const name = typeof file === 'string' ? file : file instanceof File ? file.name : 'question'
+  const name = typeof file === 'string' ? file : isFile(file) ? file.name : 'question'
   const [e] = await describe(source, name, abort, platform, 1, [], { file: name, ...selection })
   if (!e) throw invalidInput('Choose a picture with a page or dataset.')
   const original = {

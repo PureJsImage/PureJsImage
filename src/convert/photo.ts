@@ -423,10 +423,10 @@ export async function preparePhotoMemory(
   if (codec.format === 'png') {
     const { pngWorkingMemory } = await import('../png-working-memory.ts')
     if (budget) {
-      const check = await pngWorkingMemory({ codec, source }, (bytes) =>
+      const { reason, missing } = await pngWorkingMemory({ codec, source }, (bytes) =>
         reserveHeaders(budget, bytes),
       )
-      if (check.reason) refuse(unknownMemory(budget, check.reason))
+      if (reason) refuse(unknownMemory(budget, reason), missing ? { missing } : undefined)
     }
     return async ({ file, recipe }, _job, { destination }) => {
       const result = await pngWorkingMemory(file, recipe, destination)

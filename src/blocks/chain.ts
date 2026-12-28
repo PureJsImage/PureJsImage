@@ -1,5 +1,6 @@
 import { measurementBuild } from '../analysis/measurements/build-id.generated.ts'
 import { invalidInput } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput } from '../picture.ts'
 import type {
@@ -156,10 +157,10 @@ function picture(value: unknown): value is PictureInput<DrawnPage | ImageInput |
     (isDrawnPage(value) ||
       'file' in value ||
       'read' in value ||
-      value instanceof Blob ||
+      (typeof Blob === 'function' && value instanceof Blob) ||
       value instanceof Uint8Array ||
       value instanceof ArrayBuffer ||
-      value instanceof URL)
+      isUrl(value))
   )
 }
 

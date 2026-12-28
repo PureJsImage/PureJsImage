@@ -67,8 +67,6 @@ const inflate = async (
   options: AbortOptions,
   exact?: number,
 ) => {
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation('Compressed MAT arrays require DecompressionStream')
   if (item.length > memberLimit || (exact !== undefined && exact > memberLimit))
     throw limitExceeded('MAT zlib member exceeds 64 MiB')
   async function* chunks() {
@@ -95,6 +93,7 @@ const inflate = async (
     }
   } catch (error) {
     throwIfAborted(options.signal)
+    if (error instanceof ImageError && error.details?.missing) throw error
     if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')
       throw limitExceeded('MAT zlib output exceeds its matrix size')
     throw invalidInput('Invalid MAT zlib member')

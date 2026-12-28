@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren } from '../../xml.ts'
 import { viewOf } from '../readers/microscopy-shared.ts'
@@ -37,14 +38,7 @@ export const readVtiXml = async (source: ImageSource, options: AbortOptions) => 
     next.set(bytes)
     bytes = next
   }
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(
-      bytes.subarray(0, start || bytes.length),
-    )
-  } catch {
-    throw invalidInput('Invalid UTF-8 in VTI header')
-  }
+  const text = headerText(bytes.subarray(0, start || bytes.length), 'Invalid UTF-8 in VTI header')
   const root = parseXmlDocument(start ? `${text}</AppendedData></VTKFile>` : text, {
     maxCharacters: xmlLimit + 64,
     maxElements: 16_384,

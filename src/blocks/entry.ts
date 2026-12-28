@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
@@ -118,7 +119,7 @@ export function createEntry<Source>(
         `This is an image that is open already. Use its methods, or pass the file as ${what}.`,
       )
     if (source === undefined || source === null) throw invalidInput(`Pass a file as ${what}.`)
-    const input = source instanceof URL ? new URL(source.href) : source
+    const input = isUrl(source) ? new URL(source.href) : source
     return {
       resolve: async (options) =>
         isDrawnPage(input)

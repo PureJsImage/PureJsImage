@@ -176,10 +176,9 @@ describe('whole-file FITS gzip', () => {
   it('reports unavailable gzip support without attempting an unbounded fallback', async () => {
     vi.stubGlobal('DecompressionStream', undefined)
     try {
-      expect(await probeFitsGzip(gzip)).toBeUndefined()
-      await expect(openFitsGzip(source, resolveLimits())).rejects.toMatchObject({
-        code: 'UNSUPPORTED_OPERATION',
-      })
+      const lost = { code: 'UNSUPPORTED_OPERATION', details: { missing: 'DecompressionStream' } }
+      await expect(probeFitsGzip(gzip)).rejects.toMatchObject(lost)
+      await expect(openFitsGzip(source, resolveLimits())).rejects.toMatchObject(lost)
     } finally {
       vi.unstubAllGlobals()
     }

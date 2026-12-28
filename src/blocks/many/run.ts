@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
+import { isFile, isUrl } from '../../host-globals.ts'
 import { axisKey } from '../../inspect/describe.ts'
 import { InspectionError, type Session, withInput } from '../../inspect/inspect.ts'
 import { inspectionLimits } from '../../inspect/limits.ts'
@@ -98,13 +99,13 @@ const isList = <Source>(
 
 /** The path that a browser gives to a file when a person chooses a whole folder. */
 const folderPath = (value: unknown) =>
-  value instanceof File && 'webkitRelativePath' in value ? String(value.webkitRelativePath) : ''
+  isFile(value) && 'webkitRelativePath' in value ? String(value.webkitRelativePath) : ''
 
 function nameOf(value: unknown, index: number): string {
   if (typeof value === 'string') return value
   // The query of a URL can hold a key.
-  if (value instanceof URL) return `${value.origin}${value.pathname}`
-  if (value instanceof File) return folderPath(value) || value.name
+  if (isUrl(value)) return `${value.origin}${value.pathname}`
+  if (isFile(value)) return folderPath(value) || value.name
   return `image ${index + 1}`
 }
 
@@ -256,7 +257,7 @@ export async function runMany<Source>(
   const program = programOf(selected, checked.steps)
   const plane = planeChoice(select).select
 
-  const chosen = list.flatMap((item) => (item instanceof File && folderPath(item) ? [item] : []))
+  const chosen = list.flatMap((item) => (isFile(item) && folderPath(item) ? [item] : []))
   const inside =
     chosen.length === list.length
       ? await (await import('./group.ts')).grouped(chosen, plane)

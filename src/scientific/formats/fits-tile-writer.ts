@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { needsHost } from '../../host-globals.ts'
 import { defaultOutputBytes } from '../../limits.ts'
 import { type ImageSink, sinkSignal } from '../../sink.ts'
 import { drainStream } from '../../stream-inflate.ts'
@@ -119,11 +120,8 @@ const quantize = (bytes: Uint8Array, width: number, tile: number, q: FitsQuantiz
 }
 
 const gzipStream = (): CompressionStream => {
-  try {
-    return new CompressionStream('gzip')
-  } catch {
-    throw unsupportedOperation('This runtime does not provide gzip CompressionStream')
-  }
+  needsHost('CompressionStream')
+  return new CompressionStream('gzip')
 }
 
 /** Stream a complete .fits.gz to a sink. The FITS file and gzip stream have separate byte limits. */

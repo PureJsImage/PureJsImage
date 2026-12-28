@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { pageWidth } from '../pdf-pages/detail.ts'
 import { openPdfPages, type PdfPages } from '../pdf-pages/index.ts'
@@ -200,6 +201,7 @@ export class Paper {
     if (known) return known
     const made = this.#readText(page).catch((error: unknown) => {
       throwIfAborted(this.#signal)
+      checkHost(error)
       if (!(error instanceof ImageError) || error.code === 'WORDS_FAILED') throw error
       const limit = error.code === 'LIMIT_EXCEEDED'
       return {

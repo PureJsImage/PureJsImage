@@ -1,6 +1,14 @@
 // The base Adobe collections mostly follow the national character sets.
 // Keep the two directions separate. Several glyphs can print the same letter.
-const cache = new Map<string, { chars: Uint16Array; ids: Uint16Array }>()
+const cache = new Map<string, Collection>()
+
+interface Collection {
+  chars: Uint16Array
+  ids: Uint16Array
+  /** The host has no TextDecoder, so most characters are unknown. */
+  unread: boolean
+}
+
 export function decoder(label: string) {
   try {
     return new TextDecoder(label, { ignoreBOM: true })
@@ -25,18 +33,22 @@ export function fontName(raw: string, language: Language) {
   return raw
 }
 
-export function collection(key: string) {
+export function collection(key: string): Collection {
   const saved = cache.get(key)
   if (saved) return saved
   const chars = new Uint16Array(32768)
   const ids = new Uint16Array(65536)
   const bytes = new Uint8Array(2)
+  let unread = false
   function sequence(first: number, last: number, cp: number) {
     for (let i = first; i <= last; i++) chars[i] = cp++
   }
   function run(label: string, first: number, last: number, code: number, min = 161) {
     const d = decoder(label)
-    if (!d) return
+    if (!d) {
+      unread ||= typeof TextDecoder !== 'function'
+      return
+    }
     for (let i = first; i <= last && code <= 65535; ) {
       bytes[0] = code >> 8
       bytes[1] = code++
@@ -198,7 +210,8 @@ export function collection(key: string) {
     const cp = chars[i]
     if (cp && !ids[cp]) ids[cp] = i
   }
-  const result = { chars, ids }
-  cache.set(key, result)
+  const result = { chars, ids, unread }
+  // The host can add the decoder later.
+  if (!unread) cache.set(key, result)
   return result
 }

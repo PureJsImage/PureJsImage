@@ -1,7 +1,8 @@
 import { throwIfAborted } from '../../abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
+import { needsHost } from '../../host-globals.ts'
 import { cancelReader } from '../../stream-cancel.ts'
-import { drainStream } from '../../stream-inflate.ts'
+import { drainStream, inflateBytes } from '../../stream-inflate.ts'
 
 export const inflateBlock = async (
   format: string,
@@ -10,8 +11,14 @@ export const inflateBlock = async (
   signal?: AbortSignal,
   encoding: 'deflate' | 'gzip' = 'deflate',
 ): Promise<void> => {
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation(`${format} zlib requires DecompressionStream`)
+  if (typeof DecompressionStream !== 'function' || typeof ReadableStream !== 'function') {
+    const label = `${format} zlib`
+    const data = await inflateBytes(encoded, encoding, output.length, label, signal)
+    if (data.length !== output.length)
+      throw invalidInput(`${label} output is shorter than declared`)
+    output.set(data)
+    return
+  }
   let cursor = 0
   // Feed bounded compressed spans so an expanding stream cannot queue an entire image.
   const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
@@ -54,12 +61,8 @@ export const deflateBlock = async (
   throwIfAborted(signal)
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
     throw limitExceeded('No available zlib output space')
-  let stream: CompressionStream
-  try {
-    stream = new CompressionStream('deflate')
-  } catch {
-    throw unsupportedOperation('This runtime does not provide zlib CompressionStream')
-  }
+  needsHost('CompressionStream', 'ReadableStream')
+  const stream = new CompressionStream('deflate')
   const chunks: Uint8Array[] = []
   let total = 0
   let cursor = 0

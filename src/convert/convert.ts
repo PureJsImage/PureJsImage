@@ -3,7 +3,7 @@ import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
-import { decoderFor } from '../host-globals.ts'
+import { checkHost, decoderFor, isUrl } from '../host-globals.ts'
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
@@ -43,10 +43,6 @@ import type {
   ExplainConvertOptions,
   ManagedMemory,
 } from './types.ts'
-
-function isUrl(input: unknown): input is URL {
-  return typeof URL === 'function' && input instanceof URL
-}
 
 /** What differs between the browser and Node.js. */
 export interface ConvertHost<Source> {
@@ -306,9 +302,9 @@ function toolsBudget({ maxBytes }: Budget): never {
 
 export function refuse(
   memory: ManagedMemory,
-  retry?: Pick<ImageErrorDetails, 'required' | 'alternatives'>,
+  more?: Pick<ImageErrorDetails, 'required' | 'alternatives' | 'missing'>,
 ): never {
-  const details = { ...planDetails(memory.maxBytes), ...retry }
+  const details = { ...planDetails(memory.maxBytes), ...more }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
   throw new ImageError(code, memory.reason, { details })
 }
@@ -338,7 +334,10 @@ export function createSingleConvert<Source>(
 ) {
   /** Open the input once, decide its route and close it again after `use`. */
   const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
-    cancellable(openInput(...input), input[2].signal)
+    cancellable(openInput(...input), input[2].signal).catch((error) => {
+      checkHost(error)
+      throw error
+    })
 
   async function openInput<T>(
     input: DrawnPage | Source | URL,
@@ -531,6 +530,7 @@ export function createSingleConvert<Source>(
       } catch (cause) {
         const error = progress && cause !== options.signal?.reason ? progress.report(cause) : cause
         await sink?.abort(error)
+        checkHost(error)
         throw error
       }
     },

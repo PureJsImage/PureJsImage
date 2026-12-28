@@ -1,6 +1,7 @@
 import { combineAbortSignals } from '../abort.ts'
 import { clock, nextTurn } from '../engine/turn.ts'
 import { invalidInput } from '../errors.ts'
+import { needsHost } from '../host-globals.ts'
 import type { OpenFile, OpenInput } from '../view/open-file.ts'
 import type { StepReport, TraceOptions } from '../view/trace.ts'
 import type { ImageView, ViewOptions } from '../view/view.ts'
@@ -31,7 +32,7 @@ export class Host {
   readonly #input: OpenInput
   readonly #size: number | undefined
   readonly #keep: number
-  readonly #stop = new AbortController()
+  readonly #stop: AbortController
   /** Files that are open for a view, for a trace or until `close`. */
   readonly #files = new Set<Promise<OpenFile>>()
   #queue: Waiting[] = []
@@ -41,6 +42,8 @@ export class Host {
   #kept: Promise<OpenFile> | undefined
 
   constructor(input: OpenInput, { size, keep = 0 }: HostOptions = {}) {
+    needsHost('AbortController')
+    this.#stop = new AbortController()
     this.#input = input
     this.#size = size
     this.#keep = keep

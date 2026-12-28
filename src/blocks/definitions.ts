@@ -1,5 +1,6 @@
 import type { ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 
@@ -235,6 +236,11 @@ export function stepFailure(
   inside?: Inside,
 ): StepError {
   let cause = error
+  try {
+    checkHost(error)
+  } catch (missing) {
+    cause = missing
+  }
   // Library errors are clear and safe to show. Only a failed read hides the reason below it.
   while (
     cause instanceof Error &&
@@ -248,7 +254,9 @@ export function stepFailure(
   // This message already says what helps.
   if (
     cause instanceof ImageError &&
-    (cause.details?.limit || /^(?:EXPECT_FAILED|CHOOSE_\w+)$/u.test(cause.code))
+    (cause.details?.limit ||
+      cause.details?.missing ||
+      /^(?:EXPECT_FAILED|CHOOSE_\w+)$/u.test(cause.code))
   )
     fix = ''
   else if (text.startsWith('There is no input named ')) fix = ''

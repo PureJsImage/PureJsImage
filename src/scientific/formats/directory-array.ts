@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import {
@@ -47,9 +48,10 @@ export const directoryMetadata = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   if (source.size > 1048576) throw limitExceeded('Array metadata exceeds 1 MiB')
   const bytes = await readExactly(source, 0, source.size, context)
+  const text = headerText(bytes, 'Invalid JSON array metadata')
   let metadata: unknown
   try {
-    metadata = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    metadata = JSON.parse(text)
   } catch {
     throw invalidInput('Invalid JSON array metadata')
   }

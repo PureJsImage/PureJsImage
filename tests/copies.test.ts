@@ -7,6 +7,7 @@ import { crc32 } from 'node:zlib'
 import sharp from 'sharp'
 import { expect, it, vi } from 'vitest'
 import { findCopies as browserCopies } from '../src/browser.ts'
+import { findChanges } from '../src/changes/index.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
@@ -14,6 +15,7 @@ import { copiesCommand } from '../src/copies/cli.ts'
 import { groups } from '../src/copies/search.ts'
 import type { CopyLink } from '../src/copies/types.ts'
 import { createImageLibrary, findCopies, openView } from '../src/index.ts'
+import { openInspection } from '../src/inspect/index.ts'
 import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
@@ -1664,4 +1666,20 @@ it('checks every candidate among scans before it says that a picture is nowhere'
   expect(result.failed).toEqual([])
   expect(result.places).toEqual([])
   expect(checks).toBe(36)
+})
+
+it('takes bytes on a host without File, Blob and URL', async () => {
+  const [one, two] = [4, 5].map((width) => smallTiff({ width, height: 3, bytesPerSample: 1 }))
+  if (!one || !two) throw new Error('Missing pictures')
+  async function answers(a: Uint8Array, b: Uint8Array) {
+    await (await openInspection(a)).close()
+    const { index, ...found } = await browserCopies([a, { name: 'two.tif', input: b }])
+    const { index: _, ...again } = await browserCopies([a], { index, of: a, sheet: true })
+    return { changes: await findChanges(a, b), found, again }
+  }
+  // The test runner itself needs URL to load a module, so the first call loads them all.
+  const expected = await answers(one, two)
+  for (const name of ['File', 'Blob', 'URL']) vi.stubGlobal(name, undefined)
+  const actual = await answers(one, two).finally(() => vi.unstubAllGlobals())
+  expect(actual).toEqual(expected)
 })

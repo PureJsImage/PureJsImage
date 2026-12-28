@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { asciiBytes } from '../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
@@ -123,7 +124,7 @@ export function allocateNpy(
   const npy = new Uint8Array(offset + bytes)
   npy.set([147, 78, 85, 77, 80, 89, 1, 0])
   new DataView(npy.buffer).setUint16(8, offset - 10, true)
-  npy.set(new TextEncoder().encode(`${header.padEnd(offset - 11, ' ')}\n`), 10)
+  npy.set(asciiBytes(`${header.padEnd(offset - 11, ' ')}\n`), 10)
   return { npy, offset }
 }
 

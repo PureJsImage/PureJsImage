@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineBlock, openImage, run } from '../src/blocks/node.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import {
@@ -441,4 +441,29 @@ describe('a photo', () => {
       [],
     )
   })
+})
+
+it('names what the host lacks for data files and for a memory limit', async () => {
+  const inputs = { npy: npyFile(2, new Uint8Array(4)), dcm: new Uint8Array(200) }
+  inputs.dcm.set([68, 73, 67, 77], 128)
+  const raw = { width: 2, height: 2, channels: 1 } as const
+  const png = await sharp(Uint8Array.of(1, 2, 3, 4), { raw })
+    .png()
+    .toBuffer()
+  try {
+    vi.stubGlobal('TextDecoder', undefined)
+    for (const [name, input] of Object.entries(inputs))
+      await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
+        details: { missing: 'TextDecoder' },
+      })
+    vi.unstubAllGlobals()
+    vi.stubGlobal('CompressionStream', undefined)
+    await expect(
+      convert(png, { format: 'png', width: 1 }, { maxManagedBytes: 8e6 }),
+    ).rejects.toMatchObject({ details: { missing: 'CompressionStream' } })
+    const plan = await explainConvert(png, { format: 'png', width: 1 }, { maxManagedBytes: 8e6 })
+    expect(JSON.stringify(plan)).toContain('Provide CompressionStream.')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

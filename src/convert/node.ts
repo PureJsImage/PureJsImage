@@ -30,7 +30,10 @@ const entry = createConvert<ImageInput>({
   platform: async () => (await import('../inspect/node-formats.ts')).nodeFormats,
   async file(input, options) {
     if (typeof input !== 'string') {
-      const name = input instanceof Blob && 'name' in input ? input.name : undefined
+      const name =
+        typeof Blob === 'function' && input instanceof Blob && 'name' in input
+          ? input.name
+          : undefined
       const source = await createImageSource(input, anySize, options)
       return { source, name: typeof name === 'string' ? name : undefined }
     }

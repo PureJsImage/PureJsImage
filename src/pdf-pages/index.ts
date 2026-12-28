@@ -1,6 +1,7 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { enableCompression } from '../compression/portable.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
@@ -48,6 +49,7 @@ export interface DrawOptions {
 
 function recover(error: unknown, signal?: AbortSignal, room?: Room, budget?: Budget): never {
   throwIfAborted(signal)
+  checkHost(error)
   // Many places charge the budget of the file. Say which limit it was in one place.
   if (room && budget && error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')
     if (Math.min(budget.tokens, budget.bytes, room.lines) < 0) tooManySteps(room.steps, false)

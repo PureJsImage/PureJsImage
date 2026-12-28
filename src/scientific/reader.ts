@@ -9,6 +9,7 @@ import {
   unsupportedFormat,
 } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
+import { checkHost } from '../host-globals.ts'
 import {
   bindImageSourceSignal,
   type ImageSource,
@@ -803,6 +804,7 @@ export class ScientificReaderRegistry {
           failureCode: failureCode(error),
         })
       }
+      checkHost(error)
       throw error
     }
   }
@@ -843,6 +845,7 @@ export class ScientificReaderRegistry {
           failureCode: failureCode(error),
         })
       }
+      checkHost(error)
       throw error
     }
   }

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -57,13 +58,8 @@ const resolveLimits = (input: Partial<RplReaderLimits> = {}): Readonly<RplReader
     rowsPerBlock: positive(input.rowsPerBlock, defaults.rowsPerBlock, 'RPL rowsPerBlock'),
   })
 
-const decodeHeader = (bytes: Uint8Array): string => {
-  try {
-    return new TextDecoder('latin1', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('RPL header is not valid Latin-1 text')
-  }
-}
+const decodeHeader = (bytes: Uint8Array): string =>
+  headerText(bytes, 'RPL header is not valid Latin-1 text', 'latin1')
 
 const parseHeaderText = (text: string): Readonly<Record<string, string>> => {
   const rows = text.split(/\r?\n|\r/u)
