@@ -4,7 +4,7 @@ import { checkKeys } from '../input-keys.ts'
 import { isRecord } from '../json-value.ts'
 import { choices } from '../picture.ts'
 import type { Ask, Job, LimitInRow } from './types.ts'
-import { stepsBetween } from './units.ts'
+import { compareNumbers, stepsBetween } from './units.ts'
 
 const questionFields = [
   'row',
@@ -28,7 +28,13 @@ const nameRule = /^[\p{L}\p{N}](?:[\p{L}\p{N} _-]{0,58}[\p{L}\p{N}_-])?$/u
 export interface Beside {
   readonly heading: readonly string[]
 }
-export type Bound = number | string | Beside
+/** A whole number that a number in JSON would round. */
+export interface Exact {
+  readonly exact: string
+}
+export type Bound = number | string | Beside | Exact
+export const isInRow = (bound: Bound | undefined): bound is Beside =>
+  typeof bound === 'object' && 'heading' in bound
 
 export interface CheckedAsk {
   readonly options: Omit<Ask, 'each'>
@@ -70,6 +76,10 @@ const isLimit = (value: unknown): value is LimitInRow =>
   (typeof value.heading === 'string' ||
     (Array.isArray(value.heading) && value.heading.every((one) => typeof one === 'string')))
 
+/** Whether JSON can round this whole number. */
+const isLarge = (value: number) => Number.isInteger(value) && !Number.isSafeInteger(value)
+const isNumber = /^[-+]?\d{1,40}(?:\.\d{1,10})?(?:e[-+]?\d{1,3})?$/iu
+
 async function bound(
   value: unknown,
   field: 'min' | 'max',
@@ -77,6 +87,12 @@ async function bound(
   names: readonly string[],
 ): Promise<Bound | undefined> {
   if (value === undefined) return
+  if (typeof value === 'number' && isLarge(value))
+    throw invalidInput(
+      `"${field}" is beyond ${Number.MAX_SAFE_INTEGER}, where JSON rounds whole numbers. Write it in quotes, such as "9007199254740993" or "1e20".`,
+    )
+  if (typeof value === 'string' && isNumber.test(value) && isLarge(Number(value)))
+    return { exact: value }
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (isLimit(value)) {
     checkKeys(value, ['heading'], `field of "${field}"`)
@@ -153,8 +169,10 @@ async function checkedValue(name: string, value: unknown, names: readonly string
   const [min, max] = [await bound(least, 'min', name, names), await bound(most, 'max', name, names)]
   if ((min ?? max) !== undefined && unit === undefined)
     throw invalidInput('Set "unit" for a comparison, such as "W", or "1" for a plain number.')
-  if (typeof min === 'number' && typeof max === 'number' && min > max)
-    throw invalidInput('"min" is larger than "max".')
+  const [low, high] = [min, max].map((one) =>
+    typeof one === 'object' && 'exact' in one ? one.exact : typeof one === 'number' ? one : '',
+  )
+  if (compareNumbers(low ?? '', high ?? '') === 1) throw invalidInput('"min" is larger than "max".')
   if (ask !== undefined && (!Array.isArray(ask) || !ask.length || ask.length > mostAsks))
     throw invalidInput(`Set "ask" to a list of 1 to ${mostAsks} questions.`)
   const [beside] = ask === undefined ? [] : Object.keys(own)
@@ -168,10 +186,7 @@ async function checkedValue(name: string, value: unknown, names: readonly string
         ? await named(`question ${i + 1}`, () => askOf(one, each))
         : await askOf(one, each),
     )
-  if (
-    [min, max].some((one) => typeof one === 'object') &&
-    asks.some(({ each, question }) => !each || !question.named)
-  )
+  if ([min, max].some(isInRow) && asks.some(({ each, question }) => !each || !question.named))
     throw invalidInput(
       'A limit such as { "heading": "Limit" } is in the row of each value. Set "each" to "value" or the heading over the row names.',
     )

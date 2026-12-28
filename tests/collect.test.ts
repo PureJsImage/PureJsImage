@@ -351,6 +351,51 @@ describe('each row', () => {
     expect(lines.at(-1)).toMatchObject({ name: 'none', state: 'no' })
   })
 
+  it('takes one value from each row, under the closest heading', async () => {
+    const answer = async (heading: string, each = 'row') => {
+      const table = drawn([72, 172, 272, 422], 700, [
+        ['Device', heading, 'Power limit (W)'],
+        ['Alpha', '12', '60'],
+        ['Beta', '17', '40'],
+      ])
+      const power = { each, heading: 'Power (W)', unit: 'W', max: 30 }
+      return ask(sheets([table]), { power })
+    }
+    const right = await answer('Power (W)')
+    expect(right.lines).toMatchObject([
+      { item: 'Alpha', state: 'yes', value: 12, within: 'yes' },
+      { item: 'Beta', state: 'yes', value: 17, within: 'yes' },
+    ])
+    const two = await answer('Output power (W)')
+    expect(two.lines.map(({ state }) => state)).toEqual(Array(4).fill('unclear'))
+    expect(two.lines[0]?.notes[0]).toContain(
+      'Several columns fit in this row: "Output power (W)", "Power limit (W)".',
+    )
+    const other = await answer('Speed (rpm)')
+    expect(short(other, 'state', 'value', 'within')).toEqual([
+      [60, 'look'],
+      [40, 'look'],
+    ])
+    expect(other.lines[0]?.notes[0]).toContain('The column is called "Power limit (W)" in the file')
+    expect((await answer('Power (W)', 'value')).lines).toHaveLength(4)
+  })
+
+  it('does not compare with a limit of another name', async () => {
+    const table = drawn([72, 172, 272, 422], 700, [
+      ['Fan', 'Power (W)', 'Lower limit (W)'],
+      ['A', '12', '10'],
+      ['B', '9', '10'],
+    ])
+    for (const each of ['row', 'value', 'Fan']) {
+      const power = { each, heading: 'Power (W)', unit: 'W', max: { heading: 'Limit' } }
+      const { lines } = await ask(sheets([table]), { power })
+      expect(lines.map(({ state, within }) => [state, within])).toEqual([
+        ['look', undefined],
+        ['look', undefined],
+      ])
+    }
+  })
+
   it('says that rows without headings on the next page are not in the answer', async () => {
     const x = [72, 172, 272, 372]
     const first = drawn(x, 700, [
@@ -541,6 +586,31 @@ describe('each row', () => {
     const near = { power: { ...values.power, near: '115 V' } }
     expect(short(await ask(file, near), 'value', 'state')).toEqual([[2.5, 'yes']])
   })
+
+  it('does not take a value whose title has another number than "near"', async () => {
+    const at = (top: number, volts: number, heading: string, power: string) => {
+      const { words, lines } = drawn([72, 172, 272], top, [
+        ['Mode', heading],
+        ['Idle', power],
+        ['Off', '0'],
+      ])
+      return { words: [...words, [`Table 1. At ${volts} V`, 72, top + 10] as const], lines }
+    }
+    const first = at(700, 230, 'Power (W)', '1.5')
+    const file = sheets([first, at(700, 115, 'Reading (W)', '8.5')])
+    const names = [{ row: 'Idle' }, { each: 'row' }, { each: 'Mode' }]
+    for (const name of names) {
+      const one = { ...name, heading: 'Power (W)', near: '115 V' }
+      const both = [one, { ...one, heading: 'Reading (W)' }]
+      const right = await ask(file, { idle: { ask: both, unit: 'W', max: 3 } })
+      expect(right.lines[0]).toMatchObject({ state: 'yes', value: 8.5, within: 'no' })
+      const wrong = await ask(sheets([first]), { idle: { ...one, unit: 'W', max: 3 } })
+      expect(wrong.lines[0]?.state).toBe('unclear')
+      expect(wrong.lines[0]?.notes.join(' ')).toMatch(/"115/u)
+    }
+    const found = await ask(sheets([first]), { idle: { find: '1.5', near: '115 V' } })
+    expect(found.lines[0]?.state).toBe('unclear')
+  })
 })
 
 it('matches limits by name when two tables put their rows in different orders', async () => {
@@ -604,6 +674,21 @@ it('compares exact integer samples and extrema above 2^53', async () => {
     top: { ...sample, measure: 'maximum', max: 'cap' },
   })
   expect(lines.map((l) => l.within)).toEqual(['no', undefined, 'no'])
+
+  const one = { ...sample, point: { x: 0, y: 0 } }
+  const text = await ask(data, {
+    low: { ...one, min: '9007199254740994' },
+    same: { ...one, min: '9007199254740993', max: '9007199254740993' },
+    high: { ...one, max: '9007199254740992' },
+  })
+  expect(text.lines.map((l) => l.within)).toEqual(['no', 'yes', 'no'])
+  expect(text.lines[0]?.min).toBe('9007199254740994')
+  // A number of a job file is rounded before anyone can read its digits.
+  for (const limit of [{ min: 2 ** 53 }, { max: -(2 ** 53) }, { max: 1e20 }])
+    await expect(ask(data, { p: { ...one, ...limit } })).rejects.toThrow('Write it in quotes')
+  await expect(
+    ask(data, { p: { ...one, min: '9007199254740993', max: '9007199254740992' } }),
+  ).rejects.toThrow('"min" is larger than "max"')
 })
 
 it.each([
@@ -643,6 +728,24 @@ describe('the words that support a reading', () => {
     const row = await read('Power (mW)', 'W', '', '', 'W')
     expect(row?.notes.join(' ')).toMatch(/units disagree/u)
     expect(row?.within).toBeUndefined()
+  })
+  it.each(['Units', 'Unit(s)', 'UOM', 'Dimension'])('checks the units below "%s"', async (name) => {
+    const answer = async (heading: string) => {
+      const rows = [
+        ['Fan', heading, name],
+        ['Alpha', '20', 'mW'],
+        ['Beta', '12', 'mW'],
+      ]
+      const file = page(rows, [['Table 1. Power of the fans', 72, 712]])
+      const { lines } = await ask(file, { p: { each: 'row', heading, unit: 'W', max: 1 } })
+      return lines[0]
+    }
+    const row = await answer('Power (W)')
+    expect(row).toMatchObject({ state: 'look', value: '20' })
+    expect(row?.within).toBeUndefined()
+    expect(row?.notes.join(' ')).toContain('The units disagree.')
+    if (name !== 'Dimension')
+      expect(await answer('Power')).toMatchObject({ state: 'yes', value: 0.02, within: 'yes' })
   })
   it('checks a slash that leaves through the top and bottom of a value', async () => {
     expect(

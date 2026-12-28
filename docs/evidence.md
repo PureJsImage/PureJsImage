@@ -101,10 +101,9 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 - With `"each": "Pump"`, set `"max": { "heading": "Limit" }` to compare each pump with the limit in its row.
 - When one name stands over several rows, the second name is added: `Weight (kg) > No load`. When a name stands several times in a
   table, the group above it is added: `Fan B, 30 cm > High`.
-- Each question in `ask` can have its own `each`, when laboratories name the first column in different ways. An `each` beside
-  `ask` is for all questions without one.
+- Each question in `ask` can have its own `each`. An `each` beside `ask` is for all questions without one.
 - For a limit in another table, use the same row names and the same heading over those names. The rows can be in a different order.
-- Several tables with the same heading: add `near` with words of the title.
+- Several tables with the same heading: add `near` with words of the title. A table whose title lacks one is `unclear`.
 - A wrong job fails before a file is read. The message names the field and says what to write there.
 
 ## Read the table
@@ -121,7 +120,7 @@ A question has the words of [`cite`](cite.md): `row`, `heading`, `find`, `near`,
 - `within` is `yes` or `no` when both the value and the limit are `yes`. If not, it is empty, and `notes` says why.
 - Written numbers and integers compare exactly, while fractional samples and calculations count as equal within twice `Number.EPSILON` times the larger absolute value.
 - `text` and `unit in file` keep what the file says. Missing or conflicting units give `look`. Check the heading, title and unit column.
-- A large whole number can be text. Comparisons keep its digits. If a conversion would give zero or infinity for a nonzero
+- JSON rounds whole numbers beyond 2^53. Write such a limit in quotes. If a conversion would give zero or infinity for a nonzero
   number, the table keeps the digits and gives `look`.
 - `citation` and `picture` are paths in the result folder. `npx purejsimage cite CITATION.json FILE` opens one place.
 - A text that a spreadsheet would run as a formula starts with `'`.

@@ -2,7 +2,15 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
 import { strikeNote } from './crossed.ts'
 import { decimalMarkAt } from './decimal-mark.ts'
-import { clear, earlierHeading, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
+import {
+  clear,
+  earlierHeading,
+  findPlaces,
+  isPoor,
+  type Place,
+  type Places,
+  unmetWords,
+} from './find.ts'
 import {
   hasNotes,
   notesOfDrawing,
@@ -144,10 +152,8 @@ function judge(
       found: 'unclear',
       reason: `The file says ${quoted(best.match.text)} ${where}, which can mean something else than ${said}.`,
     }
-  const terms = near === undefined ? 0 : wantedTerms(near).length
   const missing = [...best.lacking, ...best.elsewhere, ...best.outside]
-  // Words in the next row or table can be the ones that were meant.
-  const poor = best.outside.length ? 2 * missing.length >= terms : 2 * missing.length > terms
+  const poor = isPoor(near, best)
   if (second && (near === undefined || poor || best.score - second.score < clear)) {
     const equal = places.filter(({ score }) => near === undefined || best.score - score < clear)
     const alike = equal.length > 1 && !poor
@@ -169,20 +175,11 @@ function judge(
       ].join(' '),
     }
   }
-  if (near !== undefined && (poor || best.elsewhere.length)) {
-    const [names, not, out] = [best.elsewhere, best.lacking, best.outside].map((terms) =>
-      terms.map(quoted).join(', '),
-    )
+  if (poor || best.elsewhere.length)
     return {
       found: 'unclear',
-      reason: [
-        `${said} stands ${where}.`,
-        ...(names ? [`Other rows or columns of this table have ${names} in their names.`] : []),
-        ...(not ? [`Not around it: ${not}.`] : []),
-        ...(out ? [`Not in its row, headings or title: ${out}.`] : []),
-      ].join(' '),
+      reason: [`${said} stands ${where}.`, ...unmetWords(best)].join(' '),
     }
-  }
   // A sentence has the number too, and the words that it lacks name another row of a table with it.
   const named = (place: Place) => best.lacking.filter((term) => place.elsewhere.includes(term))
   const table = places.find((place) => named(place).length)

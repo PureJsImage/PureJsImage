@@ -11,7 +11,7 @@ import { firstRow } from '../cite/support.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { commonUnit, unitColumn, unitsIn } from '../cite/units.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import type { Beside, CheckedAsk, CheckedJob, CheckedValue } from './job.ts'
+import { type CheckedAsk, type CheckedJob, type CheckedValue, isInRow } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
 import { compareNumbers, moved, stepsBetween } from './units.ts'
 
@@ -83,15 +83,13 @@ async function unitBeside(
 ): Promise<UnitCell | undefined> {
   const row = textsOf(citation, 'label')
   const { page } = citation.picture
-  if (!row.length || page === undefined) return
+  if (!row.length || page === undefined || !known.paper) return
   const heading = citation.regions.find((part) => part.role === 'heading')
   const above = heading?.page
-  if (
-    !known.paper ||
-    !(await known.paper.text(above ?? page)).words.some((word) => unitColumn.test(word.text))
-  )
-    return
-  const asked = { ...options, row, heading: 'Unit', page }
+  const words = (await known.paper?.text(above ?? page))?.words
+  const name = words?.find((word) => unitColumn.test(word.text))
+  if (!name) return
+  const asked = { ...options, row, heading: name.text, page }
   const { found, citations } = await askFile(file, await questionOf(asked), asked, known)
   const matches = citations.filter(
     (unit) =>
@@ -308,8 +306,6 @@ interface Tried {
 }
 const fitting = (...lines: readonly Draft[]): Tried => ({ lines, fits: true })
 
-const isInRow = (bound: CheckedValue['min']): bound is Beside => typeof bound === 'object'
-
 /** The limit in the row of a value. Several places under its heading give none. */
 async function limitIn(
   opened: Opened,
@@ -337,7 +333,7 @@ async function limitIn(
 /** A line for each value of a table with the names of the question, and the limits of its row. */
 async function valuesOf(
   opened: Opened,
-  { options: asked, question }: Pick<CheckedAsk, 'options' | 'question'>,
+  { options: asked, each, question }: CheckedAsk,
   { unit, min, max }: Pick<CheckedValue, 'unit' | 'min' | 'max'>,
 ): Promise<Tried> {
   const { file, known, options } = opened
@@ -362,6 +358,7 @@ async function valuesOf(
       unit !== undefined &&
       value.unit !== undefined &&
       stepsBetween(value.unit, unit) === undefined,
+    each === 'row',
     file.platform,
     { ...asked, ...options },
   )
@@ -406,7 +403,7 @@ async function linesOf(
     return fitting(...placeLines(await askFile(file, question, whole, known), unit))
   }
   if (each === 'value' || each === 'row')
-    return valuesOf(opened, { options: asked, question }, { unit, min, max })
+    return valuesOf(opened, { options: asked, each, question }, { unit, min, max })
   if (each === undefined) {
     const answer = await askFile(file, question, whole, known)
     // The other places of a clear answer fit less well.
@@ -566,6 +563,7 @@ function compared(
     let limit: number | string
     let computed = calculated(line)
     if (typeof bound === 'number') limit = bound
+    else if (typeof bound === 'object' && 'exact' in bound) limit = bound.exact
     else {
       const isOwn = isInRow(bound)
       const name = isInRow(bound) ? bound.heading.join(' > ') : bound

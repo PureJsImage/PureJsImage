@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
-import type { Place } from './find.ts'
+import type { Unmet } from './find.ts'
 import type { Match } from './match.ts'
 import type { Part } from './page.ts'
 import { type Paper, unionOf } from './paper.ts'
@@ -13,7 +13,7 @@ const inOthers = 'In the names of other rows or columns: '
 const outsideNames = 'Close to this place, but not in its row, headings or title: '
 
 /** What `near` does not confirm. */
-export const notesOfNear = ({ lacking, elsewhere, outside }: Place) =>
+export const notesOfNear = ({ lacking, elsewhere, outside }: Unmet) =>
   (
     [
       [notAround, lacking],

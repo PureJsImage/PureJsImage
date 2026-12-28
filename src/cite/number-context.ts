@@ -11,7 +11,7 @@ export interface NumberContext {
   readonly cell?: string | undefined
   readonly headings: readonly string[]
   readonly titles: readonly string[]
-  /** The cell below "Unit" that is closest to the value. */
+  /** The cell below "Unit" that is closest to the value, or another cell of its row that is a unit. */
   readonly column?: string | undefined
 }
 
@@ -93,5 +93,7 @@ export function numberContext(
       : shared(spanOf(other), spanOf(place)) > 0
     if (isOver) headings.push(other.text)
   }
+  // A unit alone in a cell can contradict the heading, whatever its column is called.
+  column ??= table.row.find((one) => isUnit(one.text) && !holds(one, place))
   return { headings, titles, column: column?.text }
 }

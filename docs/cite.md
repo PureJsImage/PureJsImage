@@ -57,7 +57,7 @@ the command on the files of another shell.
 - A number that can mean something else is `unclear`: `23.4` where the file says `-23.4`, `(23.4)`,
   `23.4 × 10³` or `23.4-25`, and `5 m` where it says `5 m/s`.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
-  another row or column of the same table makes the answer `unclear`, also when the title has that word.
+  another row or column gives `unclear`, also when the title has it. So does a missing number.
 - `citations` has up to 8 places, and `reason` their count. The first one is in the picture.
 - `pagesWithoutWords` lists scans. Tesseract can
   [read them](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md). Or use `region`.

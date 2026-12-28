@@ -47,6 +47,14 @@ function notesOfFit(
   ]
 }
 
+/** The name of a column in the file, when it is not the one of the question. */
+export const notesOfHeading = (asked: readonly string[], headings: readonly string[]) =>
+  notesOfFit(asked, headings, fitOf(asked, headings), { name: 'The column', beside: 'above' })
+
+/** Two columns of a row are as close to the question. */
+export const severalColumns = (headings: readonly (readonly string[])[]) =>
+  `Several columns fit in this row: ${headings.map((one) => quoted(one.join(' > '))).join(', ')}. Set "heading" to all names over the right one.`
+
 /** What a reader must know about a cell that was found by its names. */
 export function notesOfNames(
   asked: Asked,

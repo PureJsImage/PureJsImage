@@ -56,7 +56,9 @@ export function stepsBetween(from: string, to: string): number | undefined {
   return (prefixes[one[1] ?? ''] ?? 0) - (prefixes[other[1] ?? ''] ?? 0)
 }
 
-export const unitColumn = /^units?(?: of (?:measure(?:ment)?|quantity))?$/iu
+/** The heading of a column of units, such as "Unit(s)", "UOM" or "Measurement unit". */
+export const unitColumn =
+  /^[([]?(?:(?:meas(?:ur(?:ement|ing|ed))?|eng(?:ineering)?|si)\.? )?units?(?:\(s\))?(?: of (?:meas(?:ure(?:ment)?)?\.?|quantity))?[)\]]?:?$|^u\.? ?o\.? ?m\.?$|^u\/m$/iu
 
 const declared =
   /\bunits?\s*[:=]\s*|\b(?:values|readings|numbers|figures|amounts)\b.{0,32}\bin\s+/iu

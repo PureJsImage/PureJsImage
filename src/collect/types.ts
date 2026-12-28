@@ -42,9 +42,12 @@ export interface JobValue extends Ask {
   readonly ask?: readonly Ask[]
   /** The unit of the number in the table. `"1"` is a number without a unit. */
   readonly unit?: string
-  /** The smallest number that is allowed, the name of another value, or a heading of the same row. */
+  /**
+   * The smallest number that is allowed, the name of another value, or a heading of the same row.
+   * Write a whole number beyond 2^53 as a text, such as `"9007199254740993"`, or JSON rounds it.
+   */
   readonly min?: number | string | LimitInRow
-  /** The largest number that is allowed, the name of another value, or a heading of the same row. */
+  /** The largest number that is allowed, in the same ways. */
   readonly max?: number | string | LimitInRow
 }
 

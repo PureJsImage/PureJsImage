@@ -19,7 +19,7 @@ import {
   pageMarks,
   together,
 } from './decimal-mark.ts'
-import { type Asked, compared, isFit } from './fits.ts'
+import { type Asked, closestOf, compared, isFit } from './fits.ts'
 import { type Host, openFile } from './host.ts'
 import { aloneIn, besideOf, earlierStart } from './name-search.ts'
 import { serious } from './named-page.ts'
@@ -38,6 +38,7 @@ import type { PageTable, TableRow, TablesAnswer, TablesOptions, TableValue } fro
 import { type CellReader, regionOn, textsIn, unknownLetters, withOwnUnits } from './table-values.ts'
 import type { Turn } from './turn.ts'
 import type { CitedPicture, CitedRegion, CitedRole, PictureOptions } from './types.ts'
+import { unitColumn } from './units.ts'
 import { gaps, pagesOf, unreadOf } from './value.ts'
 
 export const noPdf = 'This file is no PDF. Tables are read from the stored words of PDF pages.'
@@ -103,7 +104,7 @@ export interface RowParts {
   readonly turn: Turn
   /** The parts of the page that show its values, names and headings, and the title. */
   readonly regions: readonly CitedRegion[]
-  /** For each heading of `beside`, the values of the whole row that fit it best. */
+  /** For each heading of `beside`, the values of the whole row that fit it best. Then those of a unit column. */
   readonly beside: readonly (readonly TableValue[])[]
   /** The columns that have a number in some row of the table. */
   readonly numeric: ReadonlySet<number>
@@ -115,6 +116,8 @@ export interface Wanted {
   readonly beside: readonly (readonly string[])[]
   /** Only values with the asked heading are of use, so a page that cannot have it is not read. */
   readonly headingOnly?: boolean
+  /** A row has one value for the question, so only its closest headings count. */
+  readonly closest?: boolean
 }
 
 export interface OpenTables {
@@ -425,7 +428,7 @@ export async function readPage(
       const model = page > 1 && !i ? withOpenTop(part.model, look) : part.model
       any = true
       const kept: Fitting = asked
-        ? fitting(look, model.rows, asked)
+        ? fitting(look, model.rows, asked, wanted?.closest)
         : { rows: model.rows, levels: [], from: model.rows }
       if (!kept.rows.length) continue
       const count = kept.rows.flatMap(({ values }) => values).length
@@ -468,8 +471,11 @@ export async function readPage(
           page,
           turn,
           regions: regionsOf(own, row, model, reader),
-          beside: wanted.beside.map((heading) =>
-            closestIn(look, whole, heading).map((value) => ({
+          beside: [
+            ...wanted.beside.map((heading) => closestIn(look, whole, heading)),
+            whole.values.filter(({ table }) => unitColumn.test(table.headings.at(-1)?.text ?? '')),
+          ].map((values) =>
+            values.map((value) => ({
               ...reader.read(value, model.title, mark),
               column: value.column + 1,
             })),
@@ -648,7 +654,7 @@ function closestIn(look: Look, row: Row, heading: readonly string[]) {
 }
 
 /** The rows and values with the asked names, each row with how well it fits. */
-function fitting(look: Look, rows: readonly Row[], asked: Asked): Fitting {
+function fitting(look: Look, rows: readonly Row[], asked: Asked, isClosest = false): Fitting {
   const cells = cellsOf(look.lines)
   const alone = aloneIn(look)
   const kept: Row[] = []
@@ -656,22 +662,20 @@ function fitting(look: Look, rows: readonly Row[], asked: Asked): Fitting {
   const levels: number[] = []
   for (const row of rows) {
     let level = 0
-    const values = row.values.flatMap((value): Value[] => {
+    const read = row.values.flatMap((value) => {
       const { cell, table } = value
       const names = row.group ? { ...table, context: row.group } : table
       const fits = compared(asked, names, besideOf(cells, alone, cell, names))
-      if (!isFit(fits.row) || !isFit(fits.heading)) return []
+      return isFit(fits.row) && isFit(fits.heading) ? [{ ...fits, value }] : []
+    })
+    const values = (isClosest ? closestOf(read) : read).map(({ value, ...fits }): Value => {
+      const { table } = value
       const own = Math.min(fits.row?.level ?? 3, fits.heading?.level ?? 3)
       level = Math.max(level, own)
       // When the question says both names, most doubts about them say nothing more, as in `cite`.
       return asked.row.length && asked.heading.length && own === 3
-        ? [
-            {
-              ...value,
-              table: { ...table, doubts: table.doubts.filter((one) => serious.has(one)) },
-            },
-          ]
-        : [value]
+        ? { ...value, table: { ...table, doubts: table.doubts.filter((one) => serious.has(one)) } }
+        : value
     })
     if (!values.length) continue
     kept.push({ ...row, values })

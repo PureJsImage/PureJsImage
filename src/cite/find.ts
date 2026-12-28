@@ -27,6 +27,30 @@ export interface Place {
   readonly elsewhere: readonly string[]
 }
 
+/** The words of `near` that a place does not have in its names. */
+export type Unmet = Pick<Place, 'lacking' | 'outside' | 'elsewhere'>
+
+/** Whether the words of `near` say another place. A number can be the condition of a test. */
+export function isPoor(near: string | undefined, { lacking, outside, elsewhere }: Unmet) {
+  if (near === undefined) return false
+  const missing = [...lacking, ...elsewhere, ...outside]
+  const twice = 2 * missing.length - wantedTerms(near).length
+  // Words in the next row or table can be the ones that were meant.
+  return missing.some((term) => /\d/u.test(term)) || (outside.length ? twice >= 0 : twice > 0)
+}
+
+/** Which words of `near` are missing, and where they stand. */
+export function unmetWords({ lacking, outside, elsewhere }: Unmet): readonly string[] {
+  const [names, not, out] = [elsewhere, lacking, outside].map((terms) =>
+    terms.map(quoted).join(', '),
+  )
+  return [
+    ...(names ? [`Other rows or columns of this table have ${names} in their names.`] : []),
+    ...(not ? [`Not around it: ${not}.`] : []),
+    ...(out ? [`Not in its row, headings or title: ${out}.`] : []),
+  ]
+}
+
 export interface Places {
   /** The best one first. */
   readonly places: readonly Place[]
@@ -247,9 +271,11 @@ export class Near {
   /** The words with some fit. */
   #with = (fits: readonly Fit[], fit: Fit) =>
     [...this.#terms, ...this.#small].filter((_, i) => fits[i] === fit)
-  lacking = (fits: readonly Fit[]) => this.#with(fits, 'none')
-  outside = (fits: readonly Fit[]) => this.#with(fits, 'outside')
-  elsewhere = (fits: readonly Fit[]) => this.#with(fits, 'other')
+  unmet = (fits: readonly Fit[]): Unmet => ({
+    lacking: this.#with(fits, 'none'),
+    outside: this.#with(fits, 'outside'),
+    elsewhere: this.#with(fits, 'other'),
+  })
 }
 
 /** The words that were looked for, as they stand at one place now. Undefined when they are not there. */
@@ -378,9 +404,7 @@ export async function findPlaces(
       ({ fits, ...place }, i): Place => ({
         ...place,
         score: scores[i] ?? 0,
-        lacking: compare.lacking(fits),
-        outside: compare.outside(fits),
-        elsewhere: compare.elsewhere(fits),
+        ...compare.unmet(fits),
       }),
     )
     .sort((a, b) => b.score - a.score)

@@ -7,7 +7,7 @@ import { choiceOf, quoted, whereOf } from './choose.ts'
 import { words } from './cite.ts'
 import { strikeNote } from './crossed.ts'
 import { decimalMarkAt } from './decimal-mark.ts'
-import { clear, Near, scoresOf } from './find.ts'
+import { clear, isPoor, Near, scoresOf, type Unmet, unmetWords } from './find.ts'
 import { type Asked, closestOf, levelOf } from './fits.ts'
 import type { Match } from './match.ts'
 import { mostRead, PageNames } from './name-search.ts'
@@ -24,7 +24,7 @@ import {
 } from './named-page.ts'
 import { mayName } from './names.ts'
 import { saysNothing } from './names-notes.ts'
-import { hasNotes, notesOfDrawing, notesOfWords, notSeen } from './notes.ts'
+import { hasNotes, notesOfDrawing, notesOfNear, notesOfWords, notSeen } from './notes.ts'
 import { citePage, outward, pageTokens, withNotes } from './page.ts'
 import { indexFor, namesOnly } from './page-search.ts'
 import type { Grid, Paper } from './paper.ts'
@@ -303,23 +303,25 @@ function notFound(asked: Asked, found: Searched): CiteAnswer {
   }
 }
 
-export interface Ranked {
+export interface Ranked extends Unmet {
   readonly place: NamedPlace
   readonly score: number
 }
 
+/** A place without `near`. */
+export const unranked = { score: 0, lacking: [], outside: [], elsewhere: [] } as const
+
 /** Order the places by the words of `near`, as in a search for a value. */
 export function ranked(places: readonly NamedPlace[], near: string | undefined): readonly Ranked[] {
-  if (near === undefined) return places.map((place) => ({ place, score: 0 }))
+  if (near === undefined) return places.map((place) => ({ place, ...unranked }))
   const compare = new Near(near)
   const none: Match = { words: [], text: '', likeness: 'same' }
-  const scores = scoresOf(
-    places.map(({ page, match = none, words, context }) =>
-      compare.fits({ page, match, words }, context),
-    ),
+  const fits = places.map(({ page, match = none, words, context }) =>
+    compare.fits({ page, match, words }, context),
   )
+  const scores = scoresOf(fits)
   return places
-    .map((place, i) => ({ place, score: scores[i] ?? 0 }))
+    .map((place, i) => ({ place, score: scores[i] ?? 0, ...compare.unmet(fits[i] ?? []) }))
     .sort((a, b) => b.score - a.score)
 }
 
@@ -364,6 +366,8 @@ export function judge(
     }
   }
   const where = whereOf({ page: place.page, context: place.context })
+  if (isPoor(near, best) || best.elsewhere.length)
+    return { found: 'unclear', reason: [`${said(place)}.`, ...unmetWords(best)].join(' ') }
   // Words above a column are mostly its wide heading. Words beside a row can be a part of anything.
   const isWeak =
     named.row?.level === 1 && (!named.row.own || (named.row.around.length > 0 && !named.beside))
@@ -636,7 +640,7 @@ export async function citeNamed(
     reason: [answer.reason, ...new Set(citations.flatMap(originsOf)), ...rest].join(' '),
     picture,
     overviewTokens: pageTokens(await paper.grid(best.place.page), options),
-    citations: [withNotes(first, more), ...others],
+    citations: [withNotes(first, [...more, ...notesOfNear(best)]), ...others],
     pagesWithoutWords: found.pagesWithoutWords,
     pagesNotRead: found.pagesNotRead,
   }

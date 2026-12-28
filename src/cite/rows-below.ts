@@ -1,12 +1,12 @@
 import { throwIfAborted } from '../abort.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { citationOf, citeNamed, judge, type Ranked, ranked } from './ask.ts'
+import { citationOf, citeNamed, judge, type Ranked, ranked, unranked } from './ask.ts'
 import { bottomOf, rightOf, shared, spanOf } from './boxes.ts'
 import { type Cell, cellOf, sameLine } from './cells.ts'
 import { quoted } from './choose.ts'
 import { strikeNote } from './crossed.ts'
 import type { Placed } from './direction.ts'
-import { clear } from './find.ts'
+import { clear, isPoor, type Unmet, unmetWords } from './find.ts'
 import { type Asked, closestOf } from './fits.ts'
 import {
   type Continued,
@@ -15,6 +15,7 @@ import {
   type NamedPage,
   type NamedPlace,
 } from './named-page.ts'
+import { severalColumns } from './names-notes.ts'
 import { notesOfDrawing } from './notes.ts'
 import { withNotes } from './page.ts'
 import type { Grid, Paper } from './paper.ts'
@@ -146,14 +147,36 @@ function isAt(citation: Citation, name: Named, values: readonly Named[], grid: G
   )
 }
 
+/** The words of `near` that are around no row of a table. */
+function unmetIn(rows: readonly Row[]): Unmet {
+  const [first, ...others] = rows
+  const inAll = (word: string) =>
+    others.every(({ lacking, outside, elsewhere }) =>
+      [lacking, outside, elsewhere].some((words) => words.includes(word)),
+    )
+  return {
+    lacking: [...(first?.lacking ?? []), ...(first?.elsewhere ?? [])].filter(inAll),
+    outside: first?.outside.filter(inAll) ?? [],
+    elsewhere: [],
+  }
+}
+
 /** Keep the table that `near` describes, or all of them without it. */
 function chosen(rows: readonly Row[], near: string | undefined) {
-  if (near === undefined) return { rows, unclear: false }
+  if (near === undefined) return { rows, unclear: false, poor: new Map<NamedPlace, string>() }
   const tables = Map.groupBy(rows, ({ place }) => headOf(place.named))
   const scores = [...tables.values()].map((all) => Math.max(...all.map(({ score }) => score)))
   const most = Math.max(...scores)
   const best = [...tables.values()].filter((_, i) => most - (scores[i] ?? 0) < clear)
-  return { rows: best.flat(), unclear: best.length > 1 }
+  const poor = new Map(
+    best.flatMap((table) => {
+      const unmet = unmetIn(table)
+      return isPoor(near, unmet)
+        ? table.map(({ place }) => [place, unmetWords(unmet).join(' ')] as const)
+        : []
+    }),
+  )
+  return { rows: best.flat(), unclear: best.length > 1, poor }
 }
 
 /** How many rows have each name. */
@@ -400,7 +423,7 @@ export async function citeRows(
               check: 'A row name stands below this value. Check whether it belongs to this row.',
             }
           : {}),
-        score: 0,
+        ...unranked,
         item: said || undefined,
         full: textOf(full) || undefined,
         names:
@@ -460,7 +483,7 @@ export async function citeRows(
     ).map((one) => [one.place, one]),
   )
   const kept = chosen(
-    matching.map((row) => ({ ...row, score: scores.get(row.place)?.score ?? 0 })),
+    matching.map((row) => ({ ...row, ...scores.get(row.place) })),
     near,
   )
   const { rows: wantedRows, used: groups } = withGroups(kept.rows, alone)
@@ -495,7 +518,7 @@ export async function citeRows(
       signal,
     )
     const citation = withNotes(cited, await notesOfDrawing(paper, place.page, regions, warnings))
-    const answer = judge(asked, undefined, [{ place, score: 0 }], 1, grids)
+    const answer = judge(asked, undefined, [{ place, ...unranked }], 1, grids)
     const others = wantedRows.filter(
       (other) =>
         other !== row &&
@@ -526,18 +549,24 @@ export async function citeRows(
       )
     }
     const strike = strikeNote(cited.notes)
+    const poor = kept.poor.get(place)
     const doubts = [
       ...(strike ? [strike] : []),
       ...(others.length
         ? [
             others.some((other) => headOf(other.place.named) === headOf(named))
               ? 'Several values stand under the same heading in this row. Look at the picture.'
-              : `Several columns fit in this row: ${[row, ...others].map(({ place }) => quoted(textOf(place.named.table.headings))).join(', ')}. Set "heading" to all names over the right one.`,
+              : severalColumns(
+                  [row, ...others].map(({ place }) =>
+                    place.named.table.headings.map(({ text }) => text),
+                  ),
+                ),
           ]
         : []),
       ...(kept.unclear
         ? [`Several tables fit ${quoted(near ?? '')}. Set "near" to other words, or "page".`]
         : []),
+      ...(poor ? [poor] : []),
     ]
     rows.push({
       at: [place.page, named.cell.y, named.cell.x],

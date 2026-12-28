@@ -131,12 +131,12 @@ it('asks for every row of a column, also when two rows have one name', async () 
   if (!draft) return
   const { found } = await collectFolder(folder, at('fan-answers'), draft)
   // The second table has no lines.
-  expect(found).toEqual({ yes: 2, look: 4, unclear: 0, no: 0, failed: 0 })
+  expect(found).toEqual({ yes: 1, look: 4, unclear: 0, no: 0, failed: 0 })
   const csv = await readFile(join(at('fan-answers'), 'table.csv'), 'utf8')
   expect(csv.split('\r\n').map((line) => line.split(',').slice(2, 5).join())).toEqual([
     'item,state,value',
-    'Full load,yes,45',
-    'Limit,yes,50',
+    // "Rated power" has its own question. Its row "Limit" is no reading.
+    ',yes,45',
     'A > Low,look,12.6',
     'A > High,look,23.4',
     'B > Low,look,14.2',
