@@ -67,9 +67,10 @@ export async function agent(file: string, measurements: Record<string, number>) 
       assert.equal(current.host, host)
       assert.equal(current.active, 0)
       assert.equal(ids.size, requests)
-      measurements[label + '_active'] = current.active
+      measurements[`${label}_guestCalls`] = ids.size
+      measurements[`${label}_active`] = current.active
       const bytes = pid && rss(pid, 'VmRSS')
-      if (bytes) measurements[label + '_rssBytes'] = bytes
+      if (bytes) measurements[`${label}_rssBytes`] = bytes
     }
     return {
       picture,
