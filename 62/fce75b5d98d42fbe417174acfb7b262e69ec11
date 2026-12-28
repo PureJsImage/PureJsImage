@@ -1,0 +1,35 @@
+src/codecs/jpeg-decode.ts
+  s_e29153d464dcab::t_73b8789d57d4e1 167,173,184,255,286
+tests/wasm-jpeg.test.ts
+  s_e29153d464dcab::t_56fa38fb2854c4 551-559,564,568-604,608,611-619,621-645,647-668,670-671
+  s_e29153d464dcab::t_cebcd53513797e 1149-1150
+  s_e29153d464dcab::t_383fdd2b1ef579 605-607,609-610,646
+wasm/jpeg-decoder/src/progressive.rs
+  s_e29153d464dcab::t_3af57e77ce815b 14,31,52-53,87-96,411,414,450,485,507,510,517-522,525-529
+  s_e29153d464dcab::t_5177364c9296eb 554-571
+src/accelerators/wasm/jpeg.ts
+  s_e29153d464dcab::t_56fa38fb2854c4 18-24,594,1106,1110-1112
+  s_e29153d464dcab::t_73b8789d57d4e1 31,280,324-325,439,445-446,455,457-458,483,590,595,730-732,849,982,988,1045-1046,1104-1105,1113
+  s_e29153d464dcab::t_fa7b332d2b2761 591,593,1070
+wasm/jpeg-decoder/src/lib.rs
+  s_e29153d464dcab::t_3af57e77ce815b 12,131-132,171-174,191-192,483,925,1432-1434,1437,1544-1545,1601,2254,2257,2269-2273,2275,2387-2388,2479-2484,2486-2491,2506,2509,2513,2537,2617-2618,2636,2687,2695-2696,2727-2736,2770-2772
+  s_e29153d464dcab::t_5177364c9296eb 291
+tests/jpeg-progressive-crop.test.ts
+  s_e29153d464dcab::t_29128372c23576 67-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62fce75b5d98d42fbe417174acfb7b262e69ec11",
+  "prompts": {},
+  "sessions": {
+    "s_e29153d464dcab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be80-eeec-7a80-a3ea-136a9504b5a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
