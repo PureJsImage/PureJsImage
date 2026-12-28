@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { avifAnimationAlphaFixturePath } from '../benchmark/avif/animation-fixture.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
 import { explainImage } from '../src/explain.ts'
@@ -126,6 +126,19 @@ it('copies an explicitly requested AVIF XMP packet alongside EXIF, ICC and alpha
   expect((await (await Image.open(bytes)).toRaw()).data).toEqual(rgba)
   const stripped = await (await Image.open(file)).keepExif().keepIcc().avif().toUint8Array()
   expect(await readXmp(stripped)).toBeUndefined()
+})
+
+it('names the missing decoder when preserving AVIF XMP', async () => {
+  const image = await Image.open(await source().avif().toBuffer())
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    await expect(image.keepXmp().avif().toBuffer()).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      details: { missing: 'TextDecoder' },
+    })
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 it('rejects compressed XMP on explicit read while leaving AVIF orientation optional', async () => {

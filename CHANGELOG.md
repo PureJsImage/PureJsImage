@@ -40,6 +40,7 @@ All notable changes to PureJsImage are documented in this file.
 - `convert` with `maxBytes` no longer tries the same size forever when a picture is only a few pixels wide.
 - Cancelling with `signal` ends a conversion that waits for a blocked output stream.
 - When your sink fails, you get its first error, also if its `abort` fails or the job is cancelled during the clean-up. `convert` calls `abort` once.
+- `Image.toSink` also keeps the first error when `abort` fails. If you cancel while a Node stream closes, you get the reason of your signal.
 - PDF text and `cite` read UTF-16 text on hosts without `TextDecoder`.
 - `inspect`, `convert` and the scientific readers name a missing host API in `error.details.missing`. Some reported a damaged file before,
   or left out channels, axes, calibration or other descriptions.

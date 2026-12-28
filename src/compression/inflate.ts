@@ -52,6 +52,17 @@ class Bits {
     }
   }
 
+  async close(failed: boolean) {
+    try {
+      const closed = this.input.return?.()
+      // A generator closes only after its open read. An abort does not wait for that.
+      if (this.busy && this.signal?.aborted) closed?.catch(() => undefined)
+      else await closed
+    } catch (error) {
+      if (!failed) throw error
+    }
+  }
+
   take(n: number) {
     if (this.left < n) bad()
     const v = this.value & ((1 << n) - 1)
@@ -189,7 +200,8 @@ export async function* inflateChunks(
   const bits = new Bits(compressed, signal)
   const window = new Uint8Array(Math.min(32768, maximum))
   let total = 0,
-    open = true
+    open = true,
+    failed = false
   try {
     if (format === 'deflate') {
       const cmf = await bits.read(8),
@@ -304,17 +316,19 @@ export async function* inflateChunks(
     if (bits.left) bad()
     throwIfAborted(signal)
   } catch (error) {
+    failed = true
     // Hand out the bytes before the damage, like a native stream.
-    if (open && total & 32767 && error instanceof ImageError && error.code === 'INVALID_INPUT')
+    if (
+      !signal?.aborted &&
+      open &&
+      total & 32767 &&
+      error instanceof ImageError &&
+      error.code === 'INVALID_INPUT'
+    )
       yield window.slice(0, total & 32767)
     throw error
   } finally {
-    if (!bits.done) {
-      const closed = bits.input.return?.()
-      // A generator closes only after its open read. An abort does not wait for that.
-      if (bits.busy && signal?.aborted) closed?.catch(() => undefined)
-      else await closed
-    }
+    if (!bits.done) await bits.close(failed)
   }
 }
 

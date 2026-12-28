@@ -33,6 +33,7 @@ import {
 import type { EvidenceContext } from './evidence.ts'
 import { fillAlpha } from './execution-plan-contract.ts'
 import { encodedGainMap, type GainMapSource, prepareGainMap } from './gain-map-pipeline.ts'
+import { decoderFor } from './host-globals.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
 import { applyLutPixelBlocks } from './lut.ts'
@@ -617,6 +618,20 @@ export const readOrientation = async (
   return orientationValue(metadata.orientation)
 }
 
+async function abortOutput(
+  error: unknown,
+  sink: ImageSink | RawOutput,
+  encoder?: ImageEncoder | ImageAnimationEncoder,
+): Promise<never> {
+  try {
+    await encoder?.abort?.(error)
+  } catch {}
+  try {
+    if (!(sink instanceof RawOutput)) await sink.abort(error)
+  } catch {}
+  throw error
+}
+
 /**
  * Runs the transforms on every composited frame and writes them to an animation encoder. Returns
  * false before writing anything when the decoder requests still processing or a one-frame
@@ -780,12 +795,7 @@ const executeAnimatedPipeline = async (
     await sink.close()
     return true
   } catch (error) {
-    try {
-      await encoder?.abort?.(error)
-    } finally {
-      await sink.abort(error)
-    }
-    throw error
+    return abortOutput(error, sink, encoder)
   }
 }
 
@@ -1087,12 +1097,7 @@ export const executePipeline = async (
     reportOperation(evidence, 'pipeline', 'complete')
   } catch (error) {
     reportPipelineFailure(options, error)
-    try {
-      await encoder?.abort?.(error)
-    } finally {
-      if (!(sink instanceof RawOutput)) await sink.abort(error)
-    }
-    throw error
+    return abortOutput(error, sink, encoder)
   }
 }
 
@@ -1102,7 +1107,7 @@ const validateXmp = (packet: Uint8Array) => {
   if (packet.length > 16 * 1024 * 1024) throw limitExceeded('XMP exceeds 16 MiB')
   if (!packet.length || packet.includes(0))
     throw invalidInput('Expected a nonempty UTF-8 XMP packet')
-  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const decoder = decoderFor('utf-8', { fatal: true })
   try {
     for (let start = 0; start < packet.length; start += 65536) {
       decoder.decode(packet.subarray(start, start + 65536), { stream: true })
@@ -1196,8 +1201,7 @@ const executeJpegCoefficients = async (
     reportOperation(evidence, 'pipeline', 'complete')
   } catch (error) {
     reportPipelineFailure(options, error)
-    await sink.abort(error)
-    throw error
+    return abortOutput(error, sink)
   }
 }
 

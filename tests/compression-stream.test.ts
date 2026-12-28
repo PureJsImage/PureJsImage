@@ -238,6 +238,33 @@ it('bounds output before copying matches, stops the feed and preserves cancellat
     code: 'LIMIT_EXCEEDED',
   })
 })
+it('keeps the inflate error if closing the input fails', async () => {
+  async function* source() {
+    try {
+      yield Uint8Array.of(255, 255)
+    } finally {
+      await Promise.reject(new Error('cleanup'))
+    }
+  }
+  await expect(read(inflateChunks(source(), 'deflate', 100, 'test'))).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+  })
+})
+
+it('sends no partial bytes when the signal carries an invalid input error', async () => {
+  const data = deflateSync(Buffer.alloc(100), { level: 0 })
+  const stop = new AbortController()
+  const reason = new ImageError('INVALID_INPUT', 'stop')
+  async function* source() {
+    yield data.subarray(0, 50)
+    stop.abort(reason)
+    yield data.subarray(50)
+  }
+  await expect(inflateChunks(source(), 'deflate', 100, 'test', stop.signal).next()).rejects.toBe(
+    reason,
+  )
+})
+
 it('gives timers a turn and stops at once after an abort', async () => {
   const size = 9 * 2 ** 20
   const data = deflateSync(Buffer.alloc(size))
