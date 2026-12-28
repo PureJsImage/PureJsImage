@@ -174,6 +174,8 @@ then the JPEG bytes or the text `WIDTHxHEIGHT:` followed by the decoded PNG pixe
 [The answer checks](check.mts) pin the full answer, including the version in a citation.
 Review changes before updating a digest. On failure return an `error` object with
 `code`, `message` and optionally `missing`.
+An adapter can also return `measurements`, the time of its split call in `afterMs` and a reason
+in `unavailable.splitMs`.
 
 Exit 1 means an unexpected outcome, wrong output or incomplete report. Exit 2 means a setup
 or argument error. A signal gives `killed` with the signal name. It cannot establish the cause.
@@ -414,11 +416,49 @@ is unexpected. To inspect an interrupted run, use `--report FILE`. It prints the
 row count and exits 1 for an incomplete round. Rows already saved remain readable.
 
 In timing passes `adapterMs` includes process startup, calls, verification and shutdown.
+It leaves out the split call below.
 For workerd, `startupMs` ends at the first readiness response. `toHeadersMs` includes
 upload, execution and the wait for response headers. `drainMs` covers reading the response
-text after headers. These two values are sums over calls. The transport overlaps the job,
-so the runner cannot isolate the upload time. Request and response sizes count the last
-body before JSON decoding. The browser and raw V8 adapters have no separate transfer timer.
+text after headers. These two values are sums over calls. Request and response sizes count
+the last body before JSON decoding.
+
+## Time the copies apart from the job
+
+```sh
+npm run bench:isolates -- --jobs empty,thumbnail,cite --trials 5 --calls 3 --no-instrument \
+  --modes direct,agent,binding,bare,isolated-vm,chromium-page,chromium-worker,firefox,webkit
+```
+
+After the timed calls and the memory reading, these hosts run the job once more in three steps.
+This split call does not count in `firstMs`, `warmMs`, `callsPerSecond`, CPU or RSS. Its answer
+must match too. The table prints the medians as `in+run+out ms`. Find the values in `measurements`.
+
+| Field | What it times |
+| --- | --- |
+| splitInMs | Bring the input into the guest. |
+| splitRunMs | Run the job on that input. |
+| splitOutMs | Bring the answer and the pictures back. |
+| splitMs | All three steps on the runner's clock. The parts never add up to more. |
+| splitFirstRunMs | Workerd only. The job alone in the first call of the split worker. |
+
+| Host | In | Out |
+| --- | --- | --- |
+| direct, agent, binding | Upload, and in agent mode the copy to the agent. | Base64 and the response. In binding mode the job step holds the RPC that brings the picture to the agent. |
+| bare | Copy into an array of the context. | `structuredClone` into the runner. The timed calls read the pictures without this copy. |
+| isolated-vm | Copy into the isolate. | Copy out of the isolate. |
+| chromium-page, chromium-worker, firefox, webkit | `fetch` of the input. | Base64 and the message to the runner. |
+
+For browsers and `bare`, `firstMs` and `warmMs` hold only the job. For isolated-vm and workerd they
+hold the copies too. Browser copies pass through Playwright. They show the cost of this runner.
+Use the `empty` job for the fixed cost of the steps. Node, Deno, Bun and cgroup have no guest and
+no split call. If the call fails, for example at a memory limit, `unavailable.splitMs` says why.
+
+In workerd the host reads the whole upload before it starts the job. The guest can therefore take
+the time before and after the job. A second worker does this in its second request, so the timed requests
+keep their code and size. A Worker's clock may stand still during CPU work, so the guest waits for a
+timer before it reads the end. The guest clock has a resolution of 1 ms. As a check, three requests
+for the upload, the job and the answer were timed from outside. The photo job took 289 ms that way
+and 286 ms by the guest clock (medians of 12 calls).
 
 ## Check the inputs
 

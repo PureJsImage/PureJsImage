@@ -28,18 +28,15 @@ export const hosts = [
 export const modes = ['node', 'node-public', 'deno', 'bun', ...workers, ...hosts]
 const here = import.meta.dirname
 
+function brief(reason: string) {
+  return reason
+    .split('\n')[0]
+    ?.replace(/(?:file:\/\/)?\/[^\s]+/g, '[path]')
+    .slice(0, 200)
+}
 export function problem(row: Row, status: Status, reason: string): Row {
   const expected = status === 'untested' || status === 'skipped'
-  return {
-    ...row,
-    status,
-    expected,
-    reason:
-      reason
-        .split('\n')[0]
-        ?.replace(/(?:file:\/\/)?\/[^\s]+/g, '[path]')
-        .slice(0, 200) || status,
-  }
+  return { ...row, status, expected, reason: brief(reason) || status }
 }
 function failure(row: Row, error: unknown) {
   if (!record(error) || typeof error.message !== 'string' || !error.message.trim())
@@ -72,6 +69,7 @@ export function outcome(
   row: Row,
   job: Job,
   result: Pick<SpawnSyncReturns<string>, 'signal' | 'status' | 'error' | 'stdout' | 'stderr'>,
+  adapterMs?: number,
 ): Row {
   const error = result.error
   if (error && 'code' in error) {
@@ -151,6 +149,11 @@ export function outcome(
   const unavailable: Record<string, string> = {}
   const elapsed = (timing.firstMs ?? 0) + timing.warmMs.reduce((a, b) => a + b, 0)
   if (elapsed > 0 && !stress) extra.callsPerSecond = (1000 * calls) / elapsed
+  // The split call comes last. Keep it out of the adapter time.
+  if (row.pass === 'time' && adapterMs !== undefined)
+    extra.adapterMs = adapterMs - (typeof data.afterMs === 'number' ? data.afterMs : 0)
+  if (strings(data.unavailable) && data.unavailable.splitMs)
+    unavailable.splitMs = brief(data.unavailable.splitMs) || 'No split call'
   for (const key of memoryKeys) {
     if (memory[key] !== null) continue
     if (key === 'processPeakRssBytes')
@@ -261,10 +264,7 @@ export function invoke(row: Row, job: Job, assets: string) {
       encoding: 'utf8',
       maxBuffer: 1024 * 1024,
     })
-    const adapterMs = performance.now() - start
-    const cell = outcome(row, job, result)
-    if (cell.pass === 'time' && cell.measurements) cell.measurements.adapterMs = adapterMs
-    return cell
+    return outcome(row, job, result, performance.now() - start)
   } finally {
     if (fd !== undefined) closeSync(fd)
   }

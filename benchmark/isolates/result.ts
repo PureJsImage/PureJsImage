@@ -94,13 +94,18 @@ export function isMemory(v: unknown): v is Memory {
     )
   )
 }
+const splitKeys = ['splitInMs', 'splitRunMs', 'splitOutMs'] as const
 export function measurements(v: unknown): v is Record<string, number> {
-  return (
-    record(v) &&
-    Object.entries(v).every(
+  if (
+    !record(v) ||
+    !Object.entries(v).every(
       ([key, x]) => metric(x) && (!key.endsWith('Bytes') || Number.isSafeInteger(x)),
     )
   )
+    return false
+  // The three steps lie inside their total. Allow for rounding.
+  if (v.splitMs === undefined) return splitKeys.every((key) => v[key] === undefined)
+  return splitKeys.reduce((sum, key) => sum + Number(v[key]), 0) <= Number(v.splitMs) + 1e-6
 }
 function isRow(r: unknown): r is Row {
   if (

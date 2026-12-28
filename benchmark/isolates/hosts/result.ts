@@ -64,6 +64,42 @@ export function timing(loadMs: number, times: number[]) {
   return { loadMs, firstMs, warmMs }
 }
 
+// One more warm call after the timed calls and the RSS reading. The runner's clock
+// times each step. A host at its memory limit may have no room for this call.
+export async function split<T extends { checks: string[] }>(
+  trial: Trial,
+  result: T,
+  steps: Record<'input' | 'run' | 'output', () => unknown>,
+) {
+  if (trial.pass !== 'time') return result
+  const start = performance.now()
+  let value: unknown
+  let measurements: Record<string, number>
+  try {
+    await steps.input()
+    const held = performance.now()
+    await steps.run()
+    const done = performance.now()
+    value = await steps.output()
+    const end = performance.now()
+    measurements = {
+      splitInMs: held - start,
+      splitRunMs: done - held,
+      splitOutMs: end - done,
+      splitMs: end - start,
+    }
+  } catch (error) {
+    const { message } = failure(error).error
+    return {
+      ...result,
+      unavailable: { splitMs: message },
+      afterMs: performance.now() - start,
+    }
+  }
+  assert.equal(digest(trial.job, value), result.checks[0], 'The split call gave another answer')
+  return { ...result, measurements, afterMs: performance.now() - start }
+}
+
 // The clock stops before validation. Process RSS includes validation and the Node host.
 export async function measure(
   trial: Trial,

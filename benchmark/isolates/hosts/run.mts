@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isMainThread, parentPort, Worker } from 'node:worker_threads'
-import { failure, measure, type Trial } from './result.ts'
+import { failure, measure, split, type Trial } from './result.ts'
 
 // node benchmark/isolates/hosts/run.mts MODE JOB CALLS PASS
 // PJI_ASSETS points to the runner's JOB.mjs and JOB.bin. PJI_LIMIT_MB selects the host limit.
@@ -143,10 +143,20 @@ async function main() {
   if (mode === 'bare') {
     const { globals, load } = await import('./context.ts')
     const start = performance.now()
-    const { exports, file } = await load(trial.code, input, globals[job])
+    const { exports, file, copyIn } = await load(trial.code, input, globals[job])
     assert('run' in exports && typeof exports.run === 'function')
     const { run } = exports
-    return measure(trial, start, () => run(file))
+    let held: Uint8Array
+    let value: unknown
+    return split(trial, await measure(trial, start, () => run(file)), {
+      input() {
+        held = copyIn()
+      },
+      async run() {
+        value = await run(held)
+      },
+      output: () => structuredClone(value),
+    })
   }
   if (mode === 'isolated-vm') {
     const { isolated } = await import('./isolated.ts')
