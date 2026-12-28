@@ -298,6 +298,17 @@ describe('convert size limits', () => {
     expect(Buffer.from(text.bytes).toString('base64').length).toBeLessThanOrEqual(1000)
   })
 
+  it('reduces the long side even when the width rounds back to one pixel', async () => {
+    const input = await images.create({ width: 1, height: 6000 }).png().toUint8Array()
+    await expect(
+      convertPortable(
+        input,
+        { format: 'jpeg', maxBytes: 10 },
+        { signal: AbortSignal.timeout(2000) },
+      ),
+    ).rejects.toThrow('No file fits in 10 bytes')
+  })
+
   it('says how close it came when no file fits', async () => {
     const error = await failure(convert(files.jpeg, { format: 'jpeg', maxBytes: 100 }))
     expect(error).toMatchObject({ code: 'LIMIT_EXCEEDED' })
