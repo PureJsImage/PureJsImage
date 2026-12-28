@@ -184,7 +184,7 @@ a usable record. CodeQL checks the PR diff independently.
 
 ## First results
 
-This check covers the integrated code through `efb761bea`. Most measurements below describe
+This check covers the integrated code through `a6f5386b0`. Most measurements below describe
 individual changes. The full comparison against the released package is still open.
 
 ### The same photo at two limits
@@ -431,7 +431,7 @@ The starting code and machine load differed between experiments. The timing runs
 ## Progress
 
 P0 marks required work. P1 is the next priority. P2 and hosted measurements are optional.
-At `efb761bea`, 106 of 132 items have evidence for the full outcome. Open items say what remains.
+At `a6f5386b0`, 106 of 132 items have evidence for the full outcome. Open items say what remains.
 Test names refer to [unit tests](../../tests/), [browser cases](../../browser-tests/),
 [site tests](../../browser-tests/site/), [runner checks](../../benchmark/isolates/),
 [Lambda](../../benchmark/aws-lambda/) or [sandboxes](../../sandboxes/).
@@ -926,9 +926,8 @@ A reference to part of an item only covers that part. A reference to its number 
       [size checks](#package-checks). Generated metrics still need a refresh under G06a.
 - [ ] G06a (P0, needs G02, G05). Run focused checks and `npm run check` on the integrated tree. Check
       generated data, package, browser, site and smoke tests after fixes.
-      Refresh stale package metrics. Fix the version in the
-      [isolate guide](../../docs-astro/src/pages/guides/isolates.astro) flagged by `release-wording.test.ts`.
-      Repeat all checks.
+      `a6f5386b0` passed all 16 cases in `release-wording.test.ts` and `format-cost.test.ts`.
+      Refresh the package metrics and repeat the full checks.
 - [ ] G06b (P0, needs G06a). Match changed areas to required slow tests, lane types, capability checks and
       integrations. Record results and any inapplicable checks. Evidence pending.
 
