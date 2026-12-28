@@ -15,10 +15,16 @@ cd PureJsImage/examples/cloudflare-dynamic-worker
 npm ci
 npm start -- --binding
 npm start`
-const modules = { cite, thumbnail, page, plane, command: "export * from 'purejsimage/command'" }
+const modules = {
+  cite: cite.replaceAll('purejsimage/cite', 'purejsimage/cite/pdf'),
+  thumbnail,
+  page,
+  plane,
+  command: "export * from 'purejsimage/command'",
+}
 const bundle = (
   source: string,
-) => `npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
+) => `npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --tsconfig-raw='{}' --outfile=image.js <<'TS'
 ${source.trim()}
 TS`
 ---
@@ -68,6 +74,7 @@ TS`
         <section id="build">
           <h2>Build one module without a checkout</h2>
           <p>In a project with <code>purejsimage</code> and <code>esbuild</code> installed, paste one command into a POSIX shell. Each command replaces <code>image.js</code>. Send its UTF-8 text to the host. The isolate needs no package manager.</p>
+          <p>For PDFs only, use <code>purejsimage/cite/pdf</code> in the 0.33 build (2.13 MB minified for this job). To handle other files too, or to use the example’s older release, import from <code>purejsimage/cite</code> in both lines (5.54 MB minified in the same build).</p>
           {Object.entries(modules).map(([name, source]) => (
             <details open={name === 'cite'}>
               <summary>{name}</summary>

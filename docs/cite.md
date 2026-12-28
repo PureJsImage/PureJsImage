@@ -16,6 +16,15 @@ It needs version 0.31.0. Save [report.pdf](https://purejsimage.com/demo-data/app
 
 ## In code
 
+For PDFs only, import from `purejsimage/cite/pdf` in the 0.33 build. It has the same types and
+functions as `purejsimage/cite`. You can use `cite`, `openCitation`, `checkCitation`, `readTables`,
+`findTableNames` and `checkSheets` with the same options. A citation saved with either import opens
+with the other. This includes figures inside PDFs.
+
+Use `purejsimage/cite` for photos, scientific files and other inputs. If the PDF entry opens a file
+of another kind, it throws an `ImageError` with code `UNSUPPORTED_OPERATION`. As with the general
+entry, `findTableNames` selects files by the `.pdf` suffix and `checkSheets` opens only marked files.
+
 ```js
 import { writeFile } from 'node:fs/promises'
 import { cite, openCitation } from 'purejsimage/cite'
