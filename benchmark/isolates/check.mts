@@ -79,5 +79,5 @@ export function verify(job: Job, result: unknown) {
 export const stressChecks = Array.from({ length: 158 }, (_, i) =>
   [0, 26, 151, 152, 154].includes(i)
     ? 'b644bf9ddbc0aaf52de66fc948a63cc075d098e911c47037b1865cb662d3aa9d'
-    : '556c91388d19feedb633c07cd2fc16264a00aa5e8a0be7039ec99bec703ab3f7',
+    : 'a505e5a9095483c14bd2f929947f56c53cf1aa74ef5e4f86b6b77b60497d03e1',
 )
