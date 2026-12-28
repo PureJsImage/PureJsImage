@@ -1,0 +1,45 @@
+src/blocks/many/run.ts
+  s_8ccd3553d86d61::t_bc38b8aa43f4e4 3,312
+src/changes/documents.ts
+  s_8ccd3553d86d61::t_146b455edcf41b 6,87
+src/changes/matcher.ts
+  s_8ccd3553d86d61::t_ae4945b864a3a1 3,87,164,166
+src/changes/pages.ts
+  s_8ccd3553d86d61::t_c7ca145e815c70 4,194,206,208
+src/collect/file.ts
+  s_8ccd3553d86d61::t_3a615c4a856dfe 16,698
+src/collect/folder.ts
+  s_8ccd3553d86d61::t_9f6db8c0d7f8c5 17,376
+src/copies/browser.ts
+  s_8ccd3553d86d61::t_610d62f2699104 2,96
+src/copies/cache.ts
+  s_8ccd3553d86d61::t_7722e4666633a6 3,44,236
+src/copies/catalog.ts
+  s_8ccd3553d86d61::t_ef5a49f7e70eb0 4,107,253,310-311
+src/copies/lists.ts
+  s_8ccd3553d86d61::t_f578546b259a74 4,198
+src/copies/picture.ts
+  s_8ccd3553d86d61::t_e97c799d4e9a97 6,347,513
+src/copies/run.ts
+  s_8ccd3553d86d61::t_de18baabbfa36b 4,105-107,203,359
+src/pdf-pages/read-many.ts
+  s_8ccd3553d86d61::t_9458e38b9c625e 3,242,249
+tests/copies.test.ts
+  s_8ccd3553d86d61::t_a51c0772fc6670 26,1687-1714
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3e2674bce0039067fde2ab1c368d45e705888134",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
