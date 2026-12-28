@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { cite, openCitation } from '../src/cite/index.ts'
 import { collect } from '../src/collect/index.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
@@ -186,4 +186,16 @@ it('checks a mark between two separately placed digits', async () => {
 it('checks a clipped digit at the end of an ActualText span', async () => {
   const input = report(`q 0 0 113 100 re W n ${tag('45')} Q`)
   expect((await find(input)).reason).toContain('clip')
+})
+
+it('finds a number in UTF-16 and UTF-8 text without TextDecoder', async () => {
+  const files = ['<FEFF00340035>', '(\\357\\273\\27745)'].map((text) =>
+    report(`/Span <</ActualText ${text}>> BDC ${value} EMC`),
+  )
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    for (const file of files) expect((await find(file)).found).toBe('yes')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

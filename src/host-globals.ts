@@ -4,6 +4,36 @@ export function missingGlobal(missing: string): never {
   throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, { details: { missing } })
 }
 
+// The classes and objects of the host that some files need, such as AbortController or TextDecoder.
+const hostNames = /\b(?:Abort|Blob|Compression|crypto|Decompression|Readable|Response|Text|URL)\w*/u
+
+/**
+ * Throw an error that names what this host lacks, when that is the reason behind `error`. Every
+ * engine puts the name in the message of its ReferenceError. Call it before `error` leaves the
+ * library or blames the file.
+ */
+export function checkHost(error: unknown) {
+  let cause = error
+  for (let depth = 0; depth < 9 && cause instanceof Error; depth++) {
+    if (cause instanceof ImageError && cause.details?.missing) throw cause
+    const missing = cause instanceof ReferenceError && hostNames.exec(cause.message)?.[0]
+    if (missing) missingGlobal(missing)
+    cause = cause.cause
+  }
+}
+
+/** Check the host before a `try` whose `catch` blames the file. */
+export function needsHost(...names: readonly string[]) {
+  for (const name of names)
+    if (typeof Reflect.get(globalThis, name) !== 'function') missingGlobal(name)
+}
+
+/** A host without the class has no such value, so bytes need neither class. */
+export const isFile = (value: unknown): value is File =>
+  typeof File === 'function' && value instanceof File
+export const isUrl = (value: unknown): value is URL =>
+  typeof URL === 'function' && value instanceof URL
+
 // A complete entry puts JavaScript compression here. Keep it out of stream-inflate.ts, so the
 // browser runtime loads no decompression code before a file needs it.
 export const portable: {
@@ -27,15 +57,32 @@ export function decoderFor(...args: ConstructorParameters<typeof TextDecoder>) {
   return typeof TextDecoder === 'function' ? new TextDecoder(...args) : noDecoder()
 }
 
-/** A reader can keep its decoder across calls. Importing the reader needs no host APIs. */
+/**
+ * A reader can keep its decoder across calls. Importing the reader needs no host APIs, and the host
+ * can add a missing one later.
+ */
 export function savedDecoder(...args: ConstructorParameters<typeof TextDecoder>) {
-  return typeof TextDecoder === 'function' ? new TextDecoder(...args) : { decode: noDecoder }
+  return typeof TextDecoder === 'function'
+    ? new TextDecoder(...args)
+    : { decode: (bytes?: Uint8Array) => decoderFor(...args).decode(bytes) }
 }
 
 export function savedEncoder() {
   return typeof TextEncoder === 'function'
     ? new TextEncoder()
-    : { encode: (): never => missingGlobal('TextEncoder') }
+    : {
+        encode(text: string) {
+          needsHost('TextEncoder')
+          return new TextEncoder().encode(text)
+        },
+      }
+}
+
+/** Short UTF-8 text without TextDecoder. Damaged text throws. */
+export function utf8Text(bytes: Uint8Array) {
+  let text = ''
+  for (const byte of bytes) text += `%${byte.toString(16).padStart(2, '0')}`
+  return decodeURIComponent(text).replace(/^\uFEFF/u, '')
 }
 
 export function headerText(bytes: Uint8Array, reason: string, encoding = 'utf-8') {
