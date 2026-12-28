@@ -1,0 +1,49 @@
+docs/evidence.md
+  s_0670a1203ba462::t_e95c1fd54a49e6 97
+src/cite/each-value.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 275-279
+  s_0670a1203ba462::t_c0c6faa2f46b9c 280
+tests/read-tables.test.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 488,495-501,503
+  s_0670a1203ba462::t_d1951d45edd5a3 479-487,489-494,502,504-505
+src/cite/named-page.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 153-166
+  s_0670a1203ba462::t_bca262e3574b09 4,18,152,167-168
+tests/collect-names.test.ts
+  s_0670a1203ba462::t_d1951d45edd5a3 47-48,68-70,123
+  s_0670a1203ba462::t_e95c1fd54a49e6 49-67,71-122
+docs/tables.md
+  s_0670a1203ba462::t_e95c1fd54a49e6 121
+  s_0670a1203ba462::t_9e74690836fd31 112-113,115-116
+src/cite/grid-heads.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 175-177
+  s_0670a1203ba462::t_bae78af5851356 27-29,174,178-179,192
+src/cite/rows-below.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 26
+  s_0670a1203ba462::t_3b74998faeb390 410,412-414
+  s_0670a1203ba462::t_6b6b5ff531bbe6 223-224
+tests/collect.test.ts
+  s_0670a1203ba462::t_d1951d45edd5a3 380-389
+src/cite/table-model.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 835-844
+  s_0670a1203ba462::t_37d87be7c9da05 827,830-834,845-847
+src/cite/bands.ts
+  s_0670a1203ba462::t_e95c1fd54a49e6 391-408
+  s_0670a1203ba462::t_778854228f0ec6 389-390
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "af04068b798dac1c268730599ab427536c4cecce",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
