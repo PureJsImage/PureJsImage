@@ -284,6 +284,7 @@
     "browser:test": "playwright test",
     "browser:test:full": "PUREJSIMAGE_BROWSER_FULL=1 playwright test",
     "test:measurement-site": "playwright test -c browser-tests/site/playwright.config.ts",
+    "bench:isolates": "node benchmark/isolates/matrix.mts",
     "bench:ordinary": "npm run build && node benchmark/ordinary/node.ts",
     "bench:browser-thumbnail": "node benchmark/ordinary/browser.ts",
     "bench:webp-quality": "node benchmark/ordinary/webp.ts",

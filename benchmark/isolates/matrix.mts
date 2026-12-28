@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import { renameSync, writeFileSync } from 'node:fs'
+import { arch, cpus, platform, release, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { invoke, modes, problem, workers } from './cell.mts'
+import { type Job, jobs } from './check.mts'
+import { description, prepare, type Target, target } from './prepare.mts'
+import { report } from './report.mts'
+import { type Pass, type Result, type Row, readResult, schema } from './result.ts'
+
+const api = {
+  empty: 'control',
+  thumbnail: 'purejsimage/browser',
+  page: 'purejsimage/pdf-pages',
+  cite: 'purejsimage/cite',
+  plane: 'purejsimage/browser',
+}
+function select<T extends string>(list: string, choices: readonly T[]) {
+  if (list === 'all') return [...choices]
+  const selected = list.split(',').map((key) => {
+    const value = choices.find((v) => v === key)
+    assert(value, `Choose from ${choices.join(', ')}`)
+    return value
+  })
+  assert.equal(new Set(selected).size, selected.length, 'Duplicate selection')
+  return selected
+}
+const string = { type: 'string' } as const
+const flag = { type: 'boolean' } as const
+function options() {
+  return parseArgs({
+    options: {
+      jobs: string,
+      modes: string,
+      calls: string,
+      trials: string,
+      out: string,
+      label: string,
+      package: string,
+      checkout: string,
+      baseline: string,
+      'no-instrument': flag,
+      smoke: flag,
+      full: flag,
+      stress: flag,
+      report: string,
+      csv: string,
+      site: string,
+      help: flag,
+    },
+  }).values
+}
+const targets: Target[] = []
+async function main() {
+  const v = options()
+  const output = v.out ?? join(tmpdir(), `isolates-${Date.now()}-${process.pid}.json`)
+  if (v.help) {
+    console.log(
+      `See benchmark/isolates/README.md. Choose --smoke, --full, --stress or --jobs ${jobs.join(',')} --modes ${modes.join(',')} [--calls N --trials N --no-instrument --label NAME --package FILE.tgz | --checkout DIR --baseline FILE.tgz --out FILE]. Export with --report FILE --csv FILE --site FILE.`,
+    )
+    return
+  }
+  if (v.report) return report(v.report, v.csv, v.site)
+  assert(!(v.package && v.checkout), 'Choose one package or checkout')
+  assert([v.full, v.smoke, v.stress].filter(Boolean).length <= 1, 'Choose one preset')
+  if (v.stress) assert(!v.jobs && !v.modes && !v.calls, 'Stress uses a fixed Node JPEG series')
+  const selected = select(v.jobs ?? (v.full ? 'all' : v.smoke ? 'empty' : 'thumbnail'), jobs)
+  const runtimes = select(v.modes ?? (v.full ? 'all' : 'node'), modes)
+  const trials = Number(v.trials ?? 1),
+    calls = v.stress ? 158 : Number(v.calls ?? (v.smoke ? 1 : 2))
+  assert(
+    Number.isSafeInteger(trials) &&
+      trials > 0 &&
+      trials <= 50 &&
+      Number.isSafeInteger(calls) &&
+      calls > 0 &&
+      calls <= 500,
+    'Use 1 to 50 trials and 1 to 500 calls',
+  )
+  const label = v.label ?? (v.package ? 'package' : 'checkout')
+  assert(/^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,79}$/.test(label), 'Use a short label without paths')
+  if (v.baseline) targets.push(target(v.baseline))
+  targets.push(target(v.package ?? v.checkout ?? '.'))
+  const passes = (mode: string): Pass[] =>
+    workers.includes(mode) && !v['no-instrument'] ? ['time', 'memory'] : ['time']
+  const plan = runtimes.flatMap((mode) => {
+    const limits =
+      mode === 'isolated-vm'
+        ? [16, 32, 64, 128]
+        : mode === 'cgroup'
+          ? [128, 256, 512, 1024]
+          : [undefined]
+    return limits.flatMap((limitMB) => passes(mode).map((pass) => ({ mode, pass, limitMB })))
+  })
+  const planned = trials * targets.length * selected.length * plan.length
+  const result: Result = {
+    schema,
+    label,
+    configuration: {
+      platform: platform(),
+      arch: arch(),
+      kernel: release(),
+      cpu: cpus()[0]?.model ?? 'unknown',
+      node: process.version,
+      created: new Date().toISOString(),
+      jobs: v.stress ? 'stress' : selected.join(','),
+      modes: runtimes.join(','),
+      trials,
+      calls,
+      planned,
+      instrument: !v['no-instrument'],
+      method:
+        'Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage.',
+    },
+    rows: [],
+  }
+  writeFileSync(output, JSON.stringify(result), { flag: 'wx' })
+  const save = (row: Row) => {
+    readResult({ schema, rows: [row] })
+    result.rows.push(row)
+    const part = `${output}.part-${process.pid}`
+    writeFileSync(part, `${JSON.stringify(result)}\n`)
+    renameSync(part, output)
+  }
+  async function cell(
+    t: Target,
+    job: Job,
+    mode: string,
+    trial: number,
+    pass: Pass,
+    limitMB: number | undefined,
+  ) {
+    const base: Row = {
+      job: v.stress ? 'stress' : job,
+      mode,
+      trial,
+      pass,
+      status: 'failed',
+      reason: 'No result',
+      expected: false,
+      location: 'local',
+      api: api[job],
+      destination: 'collect',
+      input: description(job),
+      timing: null,
+      memory: null,
+      unavailable: {},
+      settings: {
+        build: t === targets.at(-1) ? 'candidate' : 'baseline',
+        ...(limitMB && { limitMB }),
+        source: t.packed ? 'package' : 'checkout',
+        sha256: t.sourceHash,
+        ...(mode === 'agent' || mode === 'binding' ? { cpuLimitMs: 3000, subRequests: 4 } : {}),
+        ...(v.stress ? { failedProbes: 1, cancelledProbes: 1, maxInFlight: 4 } : {}),
+        calls: pass === 'memory' ? 1 : calls,
+        warmup: pass === 'memory' && mode !== 'direct' ? 1 : 0,
+      },
+    }
+    try {
+      const { assets, bundle } = await prepare(t, v.stress ? 'stress' : job, mode === 'node-public')
+      base.bundle = bundle
+      return invoke(base, job, assets)
+    } catch (error) {
+      return problem(base, 'failed', error instanceof Error ? error.message : 'Preparation failed')
+    }
+  }
+  for (let trial = 1; trial <= trials; trial++) {
+    for (const job of selected)
+      for (const { mode, pass, limitMB } of trial % 2 ? plan : plan.toReversed()) {
+        for (const t of trial % 2 ? targets : targets.toReversed()) {
+          save(await cell(t, job, mode, trial, pass, limitMB))
+        }
+      }
+  }
+  report(output, v.csv, v.site)
+}
+try {
+  await main()
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Cannot run matrix')
+  process.exitCode = 2
+} finally {
+  for (const t of targets) t.close()
+}

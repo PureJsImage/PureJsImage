@@ -1,0 +1,297 @@
+{
+  "schema": "purejsimage.runtime-matrix/1",
+  "label": "f3673534d",
+  "configuration": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.0.0-56-generic",
+    "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "node": "v26.15.1",
+    "created": "2026-12-28T06:10:19.133Z",
+    "jobs": "cite",
+    "modes": "agent,binding",
+    "trials": 1,
+    "calls": 2,
+    "planned": 4,
+    "instrument": true,
+    "method": "Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage."
+  },
+  "rows": [
+    {
+      "job": "cite",
+      "mode": "agent",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": null,
+        "firstMs": 300.708469,
+        "warmMs": [33.0214390000001]
+      },
+      "memory": {
+        "processPeakRssBytes": 203587584,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "loadMs": "No separate load trial"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "27fa36af54b85d251a439cc328d73e53687b925921054682e321d4c2ce5b3cd4",
+        "cpuLimitMs": 3000,
+        "subRequests": 4,
+        "calls": 2,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5544578,
+        "sha256": "3f77b7dc7ecda7f9dfd053b4efe0ea94788a8810479523deb13b29f5407a95d6",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": {
+        "miniflare": "5.20261208.1",
+        "workerd": "1.20261208.1",
+        "node": "v26.15.1"
+      },
+      "measurements": {
+        "inputMs": 0.06967399999999202,
+        "idleRssBytes": 118759424,
+        "cpuMs": 410,
+        "responseBytes": 4795,
+        "outputBytes": 2449,
+        "afterRssBytes": 203587584,
+        "callsPerSecond": 5.992870138567262
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "agent",
+      "trial": 1,
+      "pass": "memory",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": null,
+        "firstMs": null,
+        "warmMs": []
+      },
+      "memory": {
+        "processPeakRssBytes": null,
+        "guestSampleBytes": 30762302,
+        "hostSampleBytes": 13875930,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "processPeakRssBytes": "Separate timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "loadMs": "No separate load trial",
+        "firstMs": "Inspector attached",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "27fa36af54b85d251a439cc328d73e53687b925921054682e321d4c2ce5b3cd4",
+        "cpuLimitMs": 3000,
+        "subRequests": 4,
+        "calls": 1,
+        "warmup": 1
+      },
+      "bundle": {
+        "bytes": 5544578,
+        "sha256": "3f77b7dc7ecda7f9dfd053b4efe0ea94788a8810479523deb13b29f5407a95d6",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": {
+        "miniflare": "5.20261208.1",
+        "workerd": "1.20261208.1",
+        "node": "v26.15.1"
+      },
+      "measurements": {
+        "responseBytes": 4795,
+        "outputBytes": 2449,
+        "hostBeforeBytes": 12842056,
+        "hostAfterBytes": 13875930,
+        "guestBeforeBytes": 9439911,
+        "guestAfterBytes": 27282966
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "binding",
+      "trial": 1,
+      "pass": "time",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": null,
+        "firstMs": 135.15847899999994,
+        "warmMs": [32.73641800000007]
+      },
+      "memory": {
+        "processPeakRssBytes": 182800384,
+        "guestSampleBytes": null,
+        "hostSampleBytes": null,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "guestSampleBytes": "No inspector in timing pass",
+        "hostSampleBytes": "No inspector in timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "loadMs": "No separate load trial"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "27fa36af54b85d251a439cc328d73e53687b925921054682e321d4c2ce5b3cd4",
+        "cpuLimitMs": 3000,
+        "subRequests": 4,
+        "calls": 2,
+        "warmup": 0
+      },
+      "bundle": {
+        "bytes": 5544578,
+        "sha256": "3f77b7dc7ecda7f9dfd053b4efe0ea94788a8810479523deb13b29f5407a95d6",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": {
+        "miniflare": "5.20261208.1",
+        "workerd": "1.20261208.1",
+        "node": "v26.15.1"
+      },
+      "measurements": {
+        "inputMs": 0.059865000000002055,
+        "idleRssBytes": 165093376,
+        "cpuMs": 250,
+        "responseBytes": 4795,
+        "outputBytes": 2449,
+        "afterRssBytes": 182800384,
+        "callsPerSecond": 11.912214342047571
+      }
+    },
+    {
+      "job": "cite",
+      "mode": "binding",
+      "trial": 1,
+      "pass": "memory",
+      "status": "ok",
+      "reason": null,
+      "expected": true,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58",
+        "bytes": 768
+      },
+      "timing": {
+        "loadMs": null,
+        "firstMs": null,
+        "warmMs": []
+      },
+      "memory": {
+        "processPeakRssBytes": null,
+        "guestSampleBytes": 810879,
+        "hostSampleBytes": 24659938,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "processPeakRssBytes": "Separate timing pass",
+        "managedRequiredBytes": "No managed plan",
+        "cgroupPeakBytes": "No cgroup reading",
+        "loadMs": "No separate load trial",
+        "firstMs": "Inspector attached",
+        "cpuMs": "No CPU counter for this pass"
+      },
+      "settings": {
+        "build": "candidate",
+        "source": "checkout",
+        "sha256": "27fa36af54b85d251a439cc328d73e53687b925921054682e321d4c2ce5b3cd4",
+        "cpuLimitMs": 3000,
+        "subRequests": 4,
+        "calls": 1,
+        "warmup": 1
+      },
+      "bundle": {
+        "bytes": 5544578,
+        "sha256": "3f77b7dc7ecda7f9dfd053b4efe0ea94788a8810479523deb13b29f5407a95d6",
+        "path": "dist/cite/index.js",
+        "version": "0.32.0"
+      },
+      "check": {
+        "kind": "answer+rgba",
+        "digest": "bd1c6f8645ab388f69d22840bf7ee492dc63d709f89c4e111e566fcbad1330cc"
+      },
+      "versions": {
+        "miniflare": "5.20261208.1",
+        "workerd": "1.20261208.1",
+        "node": "v26.15.1"
+      },
+      "measurements": {
+        "responseBytes": 4795,
+        "outputBytes": 2449,
+        "hostBeforeBytes": 10478927,
+        "hostAfterBytes": 22729950,
+        "guestBeforeBytes": 693950,
+        "guestAfterBytes": 810879
+      }
+    }
+  ]
+}
