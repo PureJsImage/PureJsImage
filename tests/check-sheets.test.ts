@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { CheckPlaces } from '../src/cite/check-places.ts'
 import { checkSheets, readTables } from '../src/cite/node.ts'
 import { nodeHost } from '../src/cli/node-host.ts'
 import { tablesCommand } from '../src/cli/tables.ts'
 import { textCommand } from '../src/cli/text-command.ts'
 import { collectCommand } from '../src/collect/command.ts'
+import { collectFolder } from '../src/collect/folder.ts'
+import { checkedJob } from '../src/collect/job.ts'
 import { readText, type TextPage } from '../src/pdf-pages/node.ts'
-import { drawn, sheet, sheets } from './helpers/cite.ts'
+import { drawn, line, sheet, sheets } from './helpers/cite.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 
 const table = drawn([42, 180, 280, 380], 700, [
@@ -166,6 +169,26 @@ it('draws only the region of a wide page and reports an unreadable region', asyn
     omitted: 1,
     notes: [expect.stringContaining('wide.pdf')],
   })
+})
+
+it('shows the crossed out limit and not the good reading beside it', async () => {
+  const { words, lines } = drawn([72, 172, 272, 372], 700, [
+    ['Fan', 'Power (W)', 'Limit (W)'],
+    ['A', '32.8', '30'],
+    ['B', '26.1', '30'],
+  ])
+  const file = path('limit.pdf')
+  await writeFile(file, sheet(words, `${lines} ${line(276, 669, 292, 669)}`))
+  const power = { each: 'Fan', heading: 'Power (W)', unit: 'W', max: { heading: 'Limit (W)' } }
+  const job = await checkedJob({ values: { power } })
+  // The second run takes the saved citations.
+  for (const kept of [0, 1]) {
+    const plan = new CheckPlaces()
+    const result = await collectFolder(file, path('limits'), job, {}, plan)
+    expect(result).toMatchObject({ kept, found: { yes: 1, look: 1 } })
+    const marks = plan.strips.flatMap((strip) => strip.marks)
+    expect(marks.map(({ text, kind }) => [text, kind])).toEqual([['30', 'crossed']])
+  }
 })
 
 it('keeps tables and saved evidence, including a resumed job and bare --check', async () => {

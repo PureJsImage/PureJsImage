@@ -7,9 +7,11 @@ import type { CheckPlaces } from '../cite/check-places.ts'
 import { quoted } from '../cite/choose.ts'
 import { openPaper } from '../cite/cite.ts'
 import { identify, openFile } from '../cite/host.ts'
+import { isAboutRows } from '../cite/names-notes.ts'
+import { isAboutPicture } from '../cite/notes.ts'
 import { reopenIn } from '../cite/open.ts'
 import { madeBy } from '../cite/page.ts'
-import type { ReopenedCitation } from '../cite/types.ts'
+import type { Citation, ReopenedCitation } from '../cite/types.ts'
 import { lock } from '../copies/lock.ts'
 import { invalidInput } from '../errors.ts'
 import { compareNames, type SkippedInput } from '../inspect/collection.ts'
@@ -294,13 +296,7 @@ export async function collectFolder(
         if (plan)
           plan.evidence(
             { name, open: () => FileSource.open(path, options) },
-            answers.lines.flatMap((line) =>
-              wanted(line.state)
-                ? line.state === 'unclear'
-                  ? line.citations
-                  : line.citations.slice(0, 1)
-                : [],
-            ),
+            answers.lines.flatMap(({ state, citations }) => doubtful(state, citations)),
           )
         const seconds = Math.round(performance.now() - start) / 1000
         if (seconds > (slowest?.seconds ?? -1)) slowest = { file: name, seconds }
@@ -430,6 +426,15 @@ export interface CheckOptions extends Reading {
 
 const wanted = (state: State) => state === 'look' || state === 'unclear' || state === 'no'
 
+/** The places of a line that a person must look at. The doubt can be about its unit or its limit. */
+function doubtful(state: State, citations: readonly Citation[]) {
+  if (!wanted(state)) return []
+  const open = citations.filter(({ notes }) =>
+    notes.some((note) => !isAboutRows(note) && !isAboutPicture(note)),
+  )
+  return state === 'unclear' ? citations : open.length ? open : citations.slice(0, 1)
+}
+
 /** The source path comes from the input folder. A saved citation never chooses a file. */
 async function savedPlaces(
   plan: CheckPlaces,
@@ -444,8 +449,7 @@ async function savedPlaces(
     throwIfAborted(signal)
     const all = await citationsIn(folder, saved)
     if (!all.length) throw invalidInput('A citation is missing or changed. Run the job again.')
-    for (const value of state === 'unclear' ? all : all.slice(0, 1)) {
-      const citation = checkCitation(value)
+    for (const citation of doubtful(state, all.map(checkCitation))) {
       if (citation.file.sha256 !== done.sha256)
         throw invalidInput('A citation belongs to another file. Run the job in a new folder.')
       places.push(citation)
