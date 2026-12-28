@@ -22,6 +22,11 @@ const tiles = input(
   664517,
   '750c358c080db3ff27b28976e50a8a9f6c1c48892ff8a0feb5e99ca37f9a124a',
 )
+const portrait = input(
+  'portrait',
+  649032,
+  '50b2aad522622443c9ecbba41353360dd144127b3248a96cd814b1f8691e44b7',
+)
 const alpha = '384x256:132fd622ae9d28e282e5e8e6c8bca36d3e7e6f37d321ecd83b8536265fad6390'
 const table = [
   [
@@ -147,7 +152,14 @@ export const extra = {
   'high-depth': task('depth', tiles, [262144, 15595339776, 62186], '', 'scientific'),
   webp: task(
     'webp',
-    input('portrait', 649032, '50b2aad522622443c9ecbba41353360dd144127b3248a96cd814b1f8691e44b7'),
+    portrait,
+    'jpeg',
+    '2996793169a4470b0e95dd5f0de28b672bb4b18ce8c78378e51092710f541fe2',
+  ),
+  // The accelerator must give the same JPEG.
+  'webp-wasm': task(
+    'webpWasm',
+    portrait,
     'jpeg',
     '2996793169a4470b0e95dd5f0de28b672bb4b18ce8c78378e51092710f541fe2',
   ),

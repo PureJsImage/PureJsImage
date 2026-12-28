@@ -56,12 +56,13 @@ for other Node versions.
 ## Optional jobs
 
 Name these jobs explicitly. Both `--full` and `--jobs all` keep the five original jobs.
-Except for the Node PNG sink, these jobs run on Node, Deno, Bun and the three local workerd modes. The separate
+Except for the Node PNG sink and `webp-wasm`, these jobs run on Node, Deno, Bun and the three local workerd modes. The separate
 host adapters accept only the original jobs. Their other rows say skipped.
 
 ```sh
 npm run bench:isolates -- --jobs progressive,exif-rotated,png-alpha,png-interlaced
 npm run bench:isolates -- --jobs thumbnail,thumbnail-sink,tiled-roi,high-depth
+npm run bench:isolates -- --jobs webp,webp-wasm --modes node-public --trials 5 --calls 3
 node benchmark/isolates/references.mts
 ```
 
@@ -83,6 +84,7 @@ API takes the whole file. The 4K pair has a four-byte length prefix outside the 
 | stack-plane | Sum red samples of the second plane in the reference stack. |
 | tiled-roi, high-depth | Read 64 or 512 px squares of a generated 4,096 px tiled Gray16 TIFF. Check count, sum and maximum from the sample formula. The small crop must read less than the file. |
 | webp, frame | Resize the portrait to a 256 px JPEG. Check the fifth frame of the box GIF against ImageMagick with `-coalesce`. |
+| webp-wasm | The `webp` job with `purejsimage/accelerators/wasm/webp`. It must give the same JPEG. It runs only in `node-public`, because the accelerator reads its `.wasm` file beside the installed module. The first call includes that. A run without WASM fails. |
 | compare-4k | Resize both settings screenshots to 3,840 by 2,160 and check the edited verdict. |
 | model-prep | Prepare a 768 by 512 JPEG under 100,000 bytes. |
 
@@ -91,6 +93,9 @@ The runner checks pinned bytes on every call. See [the original input credits](.
 for the geyser, portrait and GIF. The report and screenshots come from the website demos.
 [The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
 check these versions and the picture before changing the pin.
+
+The `frame` job has no accelerated version. The GIF decoder has no accelerator, and
+`openWebpAnimation` does not accept one.
 
 For document jobs `pageOperations` counts completed public text, draw or citation calls.
 It does not count the PDF interpreter steps. For `tiled-roi` the preview checks every
