@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.2.0 - 2026-12-27
+## 0.2.0 - 2026-12-28
 
 - Let an extension set `words` and `hiddenWords` to search scanned PDFs. This needs PureJsImage 0.32.0 or newer.
 

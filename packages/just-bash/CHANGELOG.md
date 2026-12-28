@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.2.0 - 2026-12-27
+## 0.2.0 - 2026-12-28
 
 - Let the host pass a scan reader in `words` for `text` and `cite`. This needs PureJsImage 0.32.0 or newer.
 - Reserve the name of a new file before it is written, so that a command without `--overwrite` does not replace a file

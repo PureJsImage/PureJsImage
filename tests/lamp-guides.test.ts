@@ -74,7 +74,7 @@ it('shows the place in the scan that Tesseract found', async () => {
   const { found, reason, places } = JSON.parse(printed.scan)
   expect(places).toMatchObject([{ text: citation.regions[0].text, row: 'Full load' }])
   // The guide shows this misread unit.
-  expect(printed.text).toContain('790 Ix')
+  expect(printed.text).toContain('790 [? Ix]')
   // The program is on few computers. Another version can read other words.
   const { stdout } = spawnSync('tesseract', ['--version'], { encoding: 'utf8' })
   if (!stdout?.startsWith('tesseract 5.5.0\n')) return

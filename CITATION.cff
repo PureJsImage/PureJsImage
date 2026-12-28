@@ -8,7 +8,7 @@ authors:
     website: "https://www.ard.ninja"
 abstract: "Portable image codecs and low-memory raster processing in strict TypeScript for Node.js and modern browsers."
 version: "0.32.0"
-date-released: "2026-12-27"
+date-released: "2026-12-28"
 doi: "10.5281/zenodo.22087667"
 identifiers:
   - type: other

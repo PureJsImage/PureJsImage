@@ -63,7 +63,7 @@ const recheck = 'npx purejsimage cite full-load.json lamp-108.pdf --words tesser
           </figure>
           <p>The answer is <code>{found}</code>: {reason} It has this note:</p>
           <blockquote>{places[0]?.notes[0]}</blockquote>
-          <p>The note is there for a reason. In the last row of this page, Tesseract read the unit <code>lx</code> as <code>Ix</code>.</p>
+          <p>The note is there for a reason. In the last row of this page, Tesseract read the unit <code>lx</code> as <code>Ix</code>. The command <code>text</code> marks it as unsure: <code>[? Ix]</code>.</p>
           <details>
             <summary>Read the whole output</summary>
             <RecipeCode id="scan-answer" label="Output" code={answers.scan} />

@@ -135,6 +135,8 @@ edit('examples/jpeg-upload/package.json', [
 run('node', 'scripts/saved-programs.ts')
 run('npx', 'biome', 'format', '--write', 'tests/fixtures/saved-programs')
 run('npm', 'run', 'measurement:build-id')
+// The citations on the website name the version that made them. This needs Tesseract.
+run('node', 'scripts/lamp-samples.ts')
 run('npm', 'run', 'capabilities:generate')
 run('npm', 'run', 'comparison:generate')
 run('npm', 'run', 'size')

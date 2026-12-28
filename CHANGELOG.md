@@ -4,7 +4,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
-## [0.32.0] - 2026-12-27
+## [0.32.0] - 2026-12-28
 
 ### Added
 
