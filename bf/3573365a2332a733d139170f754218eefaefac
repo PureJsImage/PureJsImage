@@ -1,0 +1,21 @@
+examples/image-memory/thumbnail.ts
+  s_6c66c728ae6491::t_fe5c2d4841d873 2,10,14,23
+tests/working-memory.test.ts
+  s_6c66c728ae6491::t_583d7f209f016d 266,270,273-290,292-300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf3573365a2332a733d139170f754218eefaefac",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
