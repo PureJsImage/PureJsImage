@@ -1,0 +1,21 @@
+examples/node-red/check.ts
+  s_41574b49e8d5e8::t_9c57f39e3309ff 59,63
+packages/node-red/test/editor.ts
+  s_41574b49e8d5e8::t_9c57f39e3309ff 86,88,92-95,154-157,160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fc965011068a5c0b069d55135312f52c024f360f",
+  "prompts": {},
+  "sessions": {
+    "s_41574b49e8d5e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be6b-a7bd-7991-ac16-b1c6dd3296df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
