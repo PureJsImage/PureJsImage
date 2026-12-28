@@ -1,0 +1,20 @@
+tests/read-tables.test.ts
+  s_0670a1203ba462::t_552d08dc3b04c9 8,318-373
+  s_0670a1203ba462::t_c42d19c87ada5c 374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bbc6b32d8be6bf033a868d71ce307239b9e9f7f0",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
