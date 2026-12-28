@@ -1,0 +1,23 @@
+benchmark/png/resize-memory.md
+  s_8e3e7d62c9fd72::t_a5c9c5da4e40e6 206
+  s_8e3e7d62c9fd72::t_ad896d1421fade 259-308
+  s_8e3e7d62c9fd72::t_27e57920052734 240-258
+  s_8e3e7d62c9fd72::t_39e387cfe03d5b 181-205,207-239
+  s_8e3e7d62c9fd72::t_53856a592aa389 309-313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7000246dad962cc18680477a93e1cefcb507cfa",
+  "prompts": {},
+  "sessions": {
+    "s_8e3e7d62c9fd72": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bdfa-5330-7450-b297-67d20a0d93cd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
