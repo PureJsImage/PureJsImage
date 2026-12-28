@@ -117,7 +117,7 @@ if (picture) await writeFile('crop.png', picture.bytes, { flag: 'wx' })`
         </section>
         <section id="process">
           <h2>How much room does the process need?</h2>
-          <p>Peak resident memory (RSS) for the whole process stayed about the same for an ordinary resize of this photo. It was 107 MiB both in 0.32.0 and at <code>cb8a26bbd</code>. We ran five pairs of tests on Linux with an Intel i7-10700 and Node.js 26.15.1. We alternated versions and made two calls per process.</p>
+          <p>Peak resident memory (RSS) for the whole process stayed about the same when we resized this photo. In a separate test, a bundle with only the JPEG codec peaked at 107 MiB both in 0.32.0 and at <code>cb8a26bbd</code>. A bundle with <code>convert</code> peaked at 173 and 169 MiB. We ran five pairs of each test on Linux with an Intel i7-10700 and Node.js 26.15.1. We alternated versions and made two calls per process.</p>
           <p>Those numbers give us no reason to move to a smaller server. Leave room for the runtime, the upload, any bytes you keep and other requests. Measure the peak on your host with your largest files. If the peak climbs when requests overlap, run fewer jobs at once.</p>
         </section>
         <section id="citation">

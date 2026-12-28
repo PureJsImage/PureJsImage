@@ -48,8 +48,8 @@ An isolate has 128 MB, and requests can share it. So the Worker reads and draws 
 `npm test` starts the Worker in workerd. It draws a small PDF, checks pixels of the PNG and the JPEG, and checks
 the refusals. It leaves out the incomplete upload.
 
-`npm run memory -- paper.pdf 1 800` measures one page of your own file. It prints the peak of the JavaScript heap and
-ArrayBuffers, the memory of the process and the CPU time. It needs Linux. workerd does not stop at 128 MB on your
+`npm run memory -- paper.pdf 1 800` measures one page of your own file. It samples the JavaScript heap and
+ArrayBuffers during the job and prints the highest sample, the memory of the process and the CPU time. It needs Linux. workerd does not stop at 128 MB on your
 machine, so run this before you raise `maxWorkingBytes`.
 
 ## Before you deploy

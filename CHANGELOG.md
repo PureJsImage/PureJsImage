@@ -17,13 +17,14 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
-- A separate sign beside a PDF number now triggers a warning and leaves out `value` when the reading is uncertain. In 0.32.0 the number could lose its minus sign.
-- Limit errors name the limit you set. For example, inspection reports `maxWorkingBytes` when it used that budget to calculate a pixel limit.
+- Check rows marked `look` for a separate sign beside a PDF number. When the reading is uncertain, `value` and `within` are missing. In 0.32.0 the number could lose its minus sign without a warning.
+- Inspection errors name `maxWorkingBytes` when that budget sets the pixel limit.
 - The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams.
-- [Folder jobs](docs/evidence.md) reuse table readings and pictures across questions about the same PDF page. Twelve
-  questions about one page of an annual report took 0.85 s in our test. 0.32.0 took 5.2 s and gave the same answers.
-- Resizing a large baseline JPEG keeps fewer input bytes in memory.
-- Browsers queue less data when resizing large, highly compressed PNGs.
+- [Folder jobs](docs/evidence.md) reuse table readings and pictures across questions about the same PDF page. We asked
+  for three table rows four times each on page 55 of a 150-page annual report. After a first run in the same process,
+  the twelve questions took 0.85 s. 0.32.0 took 5.2 s and gave the same answers.
+- Resizing a whole baseline JPEG over 1 MiB from a file keeps one 256 KiB page of input in memory after the header. 0.32.0 kept up to four.
+- In browsers, PNGs with at least 4 MiB of pixel data and 8:1 compression go to the decompressor in 8 KiB pieces, so fewer decoded rows wait in memory.
 
 ### Fixed
 

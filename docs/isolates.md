@@ -134,7 +134,7 @@ Allow up to 512 KiB per JavaScript Deflate encoder and 68 KiB per decoder for bu
 including one output chunk. Count the input and any output you keep separately.
 A PNG can have different compressed bytes with the same pixels.
 
-At `91baba655` on Linux x64 we ran two calls per job in isolated-vm 7.0.3 with no added globals.
+At `cb8a26bbd` on Linux x64 we ran two calls per job in isolated-vm 7.0.3 with no added globals.
 We used [Old Faithful, the two-row PDF and the 24-plane TIFF](../benchmark/isolates/inputs.mts).
 At 16 MB the thumbnail and page passed. The citation and TIFF plane failed to allocate
 a buffer. At 32, 64 and 128 MB all four passed. Other files can need more memory.

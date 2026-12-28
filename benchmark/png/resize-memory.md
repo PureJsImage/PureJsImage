@@ -101,8 +101,8 @@ passed to Uint8Array.set separately. This misses short lifetimes, native
 allocations and some factory methods. The first three counts were unchanged.
 RSS is the process high water mark after one cold and two warm conversions in
 a separate process without wrappers. Times are baseline medians of the two
-warm runs, in ms. CPU sums user and system time. Timings on this shared host
-are only useful for finding large costs.
+warm runs, in ms. CPU sums user and system time. The host was Linux x64 with an Intel i7-10700.
+Other work ran on it, so timings are only useful for finding large costs.
 
 | Input | Target | Output | Buffers | Allocated B | Set B | Live base B | Live new B | CPU | Wall | RSS base / new MiB |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -225,7 +225,7 @@ const renderComponents = (metrics: PackageMetricsDocument): string => {
       }),
       '',
     ]),
-    `The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package takes ${formatMebibytes(whole.unpackedPackageBytes)} on disk and installs no other package. The ${metrics.wasmAssets.length} optional WASM files are ${formatMebibytes(wasmBytes)} together and load only when you import them.`,
+    `The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package is ${formatMebibytes(whole.unpackedPackageBytes)} unpacked and installs no other package. The ${metrics.wasmAssets.length} optional WASM files are ${formatMebibytes(wasmBytes)} together and load only when you import them.`,
   ].join('\n')
 }
 
