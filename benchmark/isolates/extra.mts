@@ -106,6 +106,26 @@ export const extra = {
     '637x978:b586f880b1cbc19089e967c6b69239bd5dc44db4986bec6df64e15d446298770',
     'pdf-pages',
   ),
+  filing: task(
+    'filing',
+    input('filing', 1852116, '6aa0a501680c50a57e0a1a2e841b46800e1fed828a8a7889d83d8eae7953e4bb'),
+    [150, ['BNSF', '5,031', '5,087', '5,946']],
+    '520x25:9d9ccb544e19435d34c66011f8b20a8a14facf78340c353d4f9ded1aa60baf9a',
+    'pdf-pages',
+  ),
+  ambiguous: task(
+    'ambiguous',
+    fans,
+    [
+      'unclear',
+      [
+        ['High', 'Fan A, 25 cm'],
+        ['Medium', 'Fan B, 30 cm'],
+      ],
+    ],
+    '737x118:ad343d7eff5b139ba7834428b3fea7df9b951704b6a9292c7279d3ba9f091d6b',
+    'cite',
+  ),
   'report-rows': task('rows', fans, table, '', 'pdf-pages'),
   figure: task(
     'figure',
@@ -169,7 +189,7 @@ export function verifyExtra(job: keyof typeof extra, answer: unknown, pictures: 
     const data = pictures[0]
     assert(isUint8Array(data))
     bytes = data.length
-    if (value === 'png') {
+    if (expected.kind === 'rgba' && job !== 'frame') {
       const png = PNG.sync.read(Buffer.from(data))
       picture = `${png.width}x${png.height}:${hash(png.data)}`
     } else picture = hash(data)
@@ -178,5 +198,27 @@ export function verifyExtra(job: keyof typeof extra, answer: unknown, pictures: 
     bytes = value[0]
   const digest = hash(JSON.stringify([value, picture]))
   assert.equal(digest, expected.digest)
-  return { digest, bytes, readBytes }
+  const counters: Record<string, number> = { readBytes }
+  if (job === 'tiled-roi') {
+    const expectedRanges = [
+      [0, 4],
+      [0, 4096],
+      [309906, 5198],
+      [351488, 5196],
+    ]
+    assert.deepEqual(answer.ranges, expectedRanges)
+    assert.equal(readBytes, 14494)
+    for (const [i, range] of expectedRanges.entries()) {
+      const [offset, length] = range
+      assert(offset !== undefined && length !== undefined)
+      counters[`read${i}OffsetBytes`] = offset
+      counters[`read${i}LengthBytes`] = length
+    }
+  }
+  if (['scan-page', 'filing', 'report-rows', 'figure', 'ambiguous'].includes(job)) {
+    const count = job === 'filing' ? 2 : 1
+    assert.equal(answer.pageOperations, count)
+    counters.pageOperations = count
+  }
+  return { digest, bytes, readBytes, counters }
 }

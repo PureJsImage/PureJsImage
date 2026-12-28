@@ -51,6 +51,7 @@ async function fixture(job: Job) {
   const file = join(cache, `${sha256}.bin`)
   if (!optional(job) && job !== 'plane')
     assert.equal(hash(inputs[job]), sha256, 'Source fixture changed')
+  if (job === 'filing') assert.equal(hash(await picture(id)), sha256, 'Wrong filing')
   if (!existsSync(file)) {
     const data = optional(job) ? await picture(id) : inputs[job]
     assert.equal(hash(data), sha256, 'Fixture changed')

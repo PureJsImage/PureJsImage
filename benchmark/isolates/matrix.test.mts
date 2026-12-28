@@ -120,10 +120,19 @@ test('preserves separate cgroup readings and rejects fractional bytes', () => {
 
 test('checks native sample sums and refuses a full-file tiled read', () => {
   const value = [4096, 137226496, 35092]
+  const ranges = [
+    [0, 4],
+    [0, 4096],
+    [309906, 5198],
+    [351488, 5196],
+  ]
   const read = (readBytes: number) =>
-    verify('tiled-roi', { answer: { value, readBytes }, pictures: [] })
+    verify('tiled-roi', { answer: { value, readBytes, ranges }, pictures: [] })
   expect(read(14494)).toMatchObject({ readBytes: 14494 })
   expect(() => read(664517)).toThrow('Full read')
+  ranges.reverse()
+  expect(() => read(14494)).toThrow()
+  ranges.reverse()
   value[1] = 0
   expect(() => read(14494)).toThrow()
 })

@@ -54,7 +54,7 @@ for other Node versions.
 ## Optional jobs
 
 Name these jobs explicitly. Both `--full` and `--jobs all` keep the five original jobs.
-The optional jobs run on Node, Deno, Bun and the three local workerd modes. The separate
+Except for the Node PNG sink, these jobs run on Node, Deno, Bun and the three local workerd modes. The separate
 host adapters accept only the original jobs. Their other rows say skipped.
 
 ```sh
@@ -74,6 +74,8 @@ API takes the whole file. The 4K pair has a four-byte length prefix outside the 
 | png-alpha, png-interlaced | The same 3,072 by 2,048 pattern with four alpha levels. Check all pixels against ImageMagick with `-sample 384x256!`. |
 | thumbnail-sink | Count and checksum chunks as they arrive. The reference script checks the collected JPEG and the same checksum. |
 | scan-page | Render a PDF with a scan of a 1904 title page. Compare with Sharp at 637 by 978 pixels. |
+| filing | Read the BNSF row and draw its crop on page 55 of a 150-page annual report. |
+| ambiguous | Ask for 23.4 on page 2. Check the unclear result, both fan and speed labels and the 737 by 118 PNG crop. |
 | report-rows | Read page 2 of the fans report once. Look up 18 values and both matches for 23.4 W. Check against `pdftotext -layout`. |
 | figure | Draw the box of Figure 1 on page 1. Check the pixels after comparing with `pdftoppm -r 72 -x 60 -y 264 -W 480 -H 162`. |
 | stack-plane | Sum red samples of the second plane in the reference stack. |
@@ -87,6 +89,21 @@ The runner checks pinned bytes on every call. See [the original input credits](.
 for the geyser, portrait and GIF. The report and screenshots come from the website demos.
 [The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
 check these versions and the picture before changing the pin.
+
+For document jobs `pageOperations` counts completed public text, draw or citation calls.
+It does not count the PDF interpreter steps. For `tiled-roi` the preview checks every
+RGB channel against the Gray16 formula. Source reads must be (offset, length) in bytes
+`(0,4) (0,4096) (309906,5198) (351488,5196)` in that order. These cover two header
+reads and two adjacent pairs of compressed tiles. A change in read strategy needs review.
+
+### Use the optional filing
+
+Download [Berkshire Hathaway's 2024 report](https://www.berkshirehathaway.com/2024ar/2024ar.pdf)
+for local verification. Set `PJI_FILING` to that PDF. The runner skips measurement without
+the file. Check page 55 with `pdftotext -layout -f 55 -l 55 "$PJI_FILING" -`. Compare
+the crop with `pdftoppm -f 55 -l 55 -r 72 -x 40 -y 147 -W 520 -H 25 -singlefile -png "$PJI_FILING" "$TMPDIR/row"`.
+The three BNSF figures are 5,031, 5,087 and 5,946. The PDF stays outside the repository.
+I found no redistribution grant for this report.
 
 ### Use the optional scan
 

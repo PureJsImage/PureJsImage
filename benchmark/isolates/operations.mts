@@ -1,32 +1,42 @@
 import { createImageLibrary, type ImageSource } from 'purejsimage/browser'
 import { findChanges } from 'purejsimage/changes'
+import { cite } from 'purejsimage/cite'
 import { openGifAnimation } from 'purejsimage/codecs/gif'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { pngCodec } from 'purejsimage/codecs/png'
 import { tiffCodec } from 'purejsimage/codecs/tiff'
 import { webpCodec } from 'purejsimage/codecs/webp'
 import { openPdfPages } from 'purejsimage/pdf-pages'
-import { ScientificReaderRegistry } from 'purejsimage/scientific'
+import { renderScientificPlane, ScientificReaderRegistry } from 'purejsimage/scientific'
 import { tiffReader } from 'purejsimage/scientific/readers/tiff'
 import { createConvert } from 'purejsimage/tools'
 
 // Count the bytes handed to the reader, including repeat reads.
-function counted(file: Uint8Array) {
+function counted(file: Uint8Array, ranges?: number[][]) {
   let readBytes = 0
   function source(bytes = file): ImageSource {
     return {
       size: bytes.length,
       async read(offset, length) {
         const part = bytes.subarray(offset, offset + length)
+        ranges?.push([offset, length])
         readBytes += part.length
         return part
       },
     }
   }
-  function result(value: unknown, picture?: Uint8Array) {
-    return { answer: { value, readBytes }, pictures: picture ? [picture] : [] }
+  let pageOperations = 0
+  function page<T>(operation: Promise<T>) {
+    pageOperations++
+    return operation
   }
-  return { source, result }
+  function result(value: unknown, picture?: Uint8Array) {
+    return {
+      answer: { value, readBytes, ranges, pageOperations },
+      pictures: picture ? [picture] : [],
+    }
+  }
+  return { source, result, page }
 }
 
 export async function inspect(file: Uint8Array) {
@@ -77,7 +87,7 @@ export async function plane(file: Uint8Array) {
   return result([width, height, sum])
 }
 async function region(file: Uint8Array, x: number, y: number, size: number) {
-  const { source, result } = counted(file)
+  const { source, result } = counted(file, size === 64 ? [] : undefined)
   const doc = await new ScientificReaderRegistry([tiffReader]).open({
     primary: { id: 'tiles', name: 'tiles.tif', source: source() },
   })
@@ -108,6 +118,35 @@ async function region(file: Uint8Array, x: number, y: number, size: number) {
         block.release?.()
       }
     }
+    if (size === 64) {
+      const preview = await renderScientificPlane(dataset, {
+        plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+        x,
+        y,
+        width: size,
+        height: size,
+        range: { mode: 'explicit', min: 0, max: 65535 },
+      })
+      let row = 0
+      for await (const block of preview.pixels) {
+        try {
+          if (block.width !== size) throw Error('Incomplete preview')
+          for (let j = 0; j < block.height; j++, row++) {
+            const py = y + row
+            for (let i = 0; i < size; i++) {
+              const px = x + i
+              const tile = (py >> 8) * 16 + (px >> 8)
+              const gray = Math.round((257 * tile + (px % 256) + 3 * (py % 256)) / 257)
+              for (let c = 0; c < 3; c++)
+                if (block.data[j * block.stride + 3 * i + c] !== gray) throw Error('Wrong preview')
+            }
+          }
+        } finally {
+          block.release?.()
+        }
+      }
+      if (row !== size) throw Error('Incomplete preview')
+    }
     return result([pixels, sum, maximum])
   } finally {
     await doc.close?.()
@@ -117,10 +156,10 @@ export const roi = (file: Uint8Array) => region(file, 2020, 2020, 64)
 export const depth = (file: Uint8Array) => region(file, 3328, 3328, 512)
 
 export async function rows(file: Uint8Array) {
-  const { source, result } = counted(file)
+  const { source, result, page } = counted(file)
   const pdf = await openPdfPages(source())
   try {
-    const { lines } = await pdf.text(2)
+    const { lines } = await page(pdf.text(2))
     const answers: string[] = [],
       matches: string[] = []
     for (const fan of ['A,', 'B,']) {
@@ -138,13 +177,39 @@ export async function rows(file: Uint8Array) {
     pdf.close()
   }
 }
-async function draw(file: Uint8Array, scan: boolean) {
-  const { source, result } = counted(file)
+export async function filing(file: Uint8Array) {
+  const { source, result, page } = counted(file)
   const pdf = await openPdfPages(source())
   try {
-    const crop = await pdf.draw(
-      1,
-      scan ? { width: 637 } : { region: { x: 60, y: 264, width: 480, height: 162 } },
+    const { lines } = await page(pdf.text(55))
+    const row = lines.find((line) => line[0]?.[0] === 'BNSF')
+    const crop = await page(pdf.draw(55, { region: { x: 40, y: 147, width: 520, height: 25 } }))
+    const { bytes } = await createConvert({ codecs: [pngCodec] })(crop, { format: 'png' })
+    return result([pdf.pages.length, row?.map((word) => word[0])], bytes)
+  } finally {
+    pdf.close()
+  }
+}
+export async function ambiguous(file: Uint8Array) {
+  const { source, result, page } = counted(file)
+  const { found, citations, picture } = await page(
+    cite(source(), {
+      page: 2,
+      find: '23.4',
+      format: 'png',
+    }),
+  )
+  const matches = citations.map((c) =>
+    c.regions.filter((r) => r.role === 'label' || r.role === 'context').map((r) => r.text),
+  )
+  return result([found, matches], picture?.bytes)
+}
+async function draw(file: Uint8Array, scan: boolean) {
+  const { source, result, page } = counted(file)
+  const pdf = await openPdfPages(source())
+  try {
+    const crop = await page(
+      pdf.draw(1, scan ? { width: 637 } : { region: { x: 60, y: 264, width: 480, height: 162 } }),
     )
     const { bytes } = await createConvert({ codecs: [pngCodec] })(crop, { format: 'png' })
     return result('png', bytes)
