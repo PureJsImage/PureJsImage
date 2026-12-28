@@ -1,0 +1,39 @@
+src/archive/zip.ts
+  s_8ccd3553d86d61::t_4313350b385e8a 5,103
+src/codecs/icc.ts
+  s_8ccd3553d86d61::t_338a8b11e9ab03 9,154-159,168-170
+src/geo/readers/esri-ascii-grid.ts
+  s_8ccd3553d86d61::t_3a80234a0b6fa4 4,116
+src/geo/readers/optical.ts
+  s_8ccd3553d86d61::t_2bb0e4e409fa05 3,34
+src/geo/readers/world-file.ts
+  s_8ccd3553d86d61::t_6486fb240e0ce0 4,95
+src/host-globals.ts
+  s_8ccd3553d86d61::t_d5c5aff81e749d 88-97
+src/netcdf/classic.ts
+  s_8ccd3553d86d61::t_b1b651dcbc1204 9,317,352
+src/pdf-pages/pdf-string.ts
+  s_8ccd3553d86d61::t_dcd07c9941b39d 1,18
+src/xmp-xml.ts
+  s_8ccd3553d86d61::t_6bc6cd2575b386 2,167
+src/zarr/core.ts
+  s_8ccd3553d86d61::t_1b5f6db295d529 4,2171,2173
+tests/convert-data.test.ts
+  s_8ccd3553d86d61::t_e9b2490e9ca7ed 18,447-460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e4bf78bccf97131c6350a711e421d37baed07e9",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
