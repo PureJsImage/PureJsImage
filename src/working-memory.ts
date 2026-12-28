@@ -11,11 +11,9 @@ import type { ExecutionContext } from './executor.ts'
 import type { JpegEncodeOptions, PipelineOperation, ResizeOptions } from './pipeline.ts'
 import { boxShrinkFactor, resizePlan } from './resize.ts'
 
-export interface WorkingMemoryBuffer {
+export interface VariantBuffer {
   readonly kind:
-    | 'headers'
     | 'decoder'
-    | 'icc'
     | 'coefficients'
     | 'decode-bands'
     | 'orientation'
@@ -23,12 +21,17 @@ export interface WorkingMemoryBuffer {
     | 'queued-rows'
     | 'encoder'
     | 'collection'
-    | 'trials'
     | 'previous-outputs'
     | 'previous-filters'
   readonly bytes: number
   readonly outputs: readonly string[]
 }
+
+export interface ManagedMemoryBuffer extends Omit<VariantBuffer, 'kind'> {
+  readonly kind: VariantBuffer['kind'] | 'headers' | 'icc' | 'trials'
+}
+
+export type WorkingMemoryBuffer = ManagedMemoryBuffer
 
 export interface WorkingMemoryPlan {
   readonly maxWorkingBytes: number
@@ -174,7 +177,8 @@ export const encoderStorage = ({
   return { scratch, file }
 }
 
-export const measurePass = (
+const measure = <Profile extends 'decoder' | 'icc'>(
+  profile: Profile,
   frame: JpegWorkingFrame,
   orientation: number,
   items: readonly MemoryOutput[],
@@ -182,15 +186,12 @@ export const measurePass = (
   coefficientScale: number,
   previousOutputs = 0,
   previousFilters = 0,
-): WorkingMemoryPlan => {
-  const buffers: WorkingMemoryBuffer[] = []
+) => {
+  type Buffer = Omit<VariantBuffer, 'kind'> & { readonly kind: VariantBuffer['kind'] | Profile }
+  const buffers: Buffer[] = []
   const names = items.map((item) => item.name)
   let requiredBytes = 0
-  const add = (
-    kind: WorkingMemoryBuffer['kind'],
-    bytes: number,
-    outputs: readonly string[] = names,
-  ) => {
+  const add = (kind: Buffer['kind'], bytes: number, outputs: readonly string[] = names) => {
     if (bytes === 0) return
     requiredBytes += bytes
     if (!Number.isSafeInteger(requiredBytes) || bytes < 0)
@@ -199,7 +200,7 @@ export const measurePass = (
   }
   add('previous-outputs', previousOutputs, [])
   add('previous-filters', previousFilters, [])
-  add('decoder', decoderBytes)
+  let profileBytes = 0
   if (frame.iccBytes !== undefined) {
     // Keep the chunks and assembled profile. A byte grid can double in Uint16.
     // The RGB table path also covers matrix curves (12 x 256 floats), gray
@@ -207,8 +208,10 @@ export const measurePass = (
     const curves = (3 * 256 + 6 * 4096) * 4
     const colorCache = 2 * 16384 * 4
     const matrix = 3 * 9 * 8
-    add('icc', 4 * frame.iccBytes + curves + colorCache + matrix + 4096 + 4 * frame.width)
+    profileBytes = 4 * frame.iccBytes + curves + colorCache + matrix + 4096 + 4 * frame.width
   }
+  add('decoder', profile === 'decoder' ? decoderBytes + profileBytes : decoderBytes)
+  if (profile !== 'decoder') add(profile, profileBytes)
   const horizontal = Math.max(...frame.components.map((c) => c.horizontalSampling))
   const vertical = Math.max(...frame.components.map((c) => c.verticalSampling))
   const columns = Math.ceil(frame.width / (8 * horizontal))
@@ -284,6 +287,13 @@ export const measurePass = (
     fits: requiredBytes <= maxWorkingBytes,
     buffers: Object.freeze(buffers),
   })
+}
+
+// Keep the ten public variants categories. The conversion plan can list ICC storage separately.
+export const measurePass = (measure<'icc'>).bind(undefined, 'icc')
+export const measureVariantPass = (measure<'decoder'>).bind(undefined, 'decoder')
+export interface VariantMemoryPlan extends Omit<WorkingMemoryPlan, 'buffers'> {
+  readonly buffers: readonly VariantBuffer[]
 }
 
 // A coefficient decoder reopens after header inspection. Check the actual
