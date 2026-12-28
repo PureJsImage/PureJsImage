@@ -1,5 +1,5 @@
-import { unsupportedOperation } from './errors.ts'
-import { missingGlobal, portable } from './host-globals.ts'
+import { missingGlobal, unsupportedOperation } from './errors.ts'
+import { portable } from './host-globals.ts'
 import type {
   DeflateEncoder,
   DeflateOptions,

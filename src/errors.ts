@@ -86,3 +86,11 @@ export const missingEncoder = (format: string, registered: object | undefined): 
 /** The code of an error for a log, without its message. */
 export const failureCode = (error: unknown): string =>
   error instanceof ImageError ? error.code : 'UNKNOWN'
+
+/** Name a class that the host lacks. */
+export function missingGlobal(missing: string, cause?: ReferenceError): never {
+  throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, {
+    cause,
+    details: { missing },
+  })
+}

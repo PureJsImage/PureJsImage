@@ -28,12 +28,12 @@ import {
   invalidInput,
   limitExceeded,
   missingEncoder,
+  missingGlobal,
   unsupportedOperation,
 } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import { fillAlpha } from './execution-plan-contract.ts'
 import { encodedGainMap, type GainMapSource, prepareGainMap } from './gain-map-pipeline.ts'
-import { decoderFor } from './host-globals.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
 import { applyLutPixelBlocks } from './lut.ts'
@@ -1107,7 +1107,9 @@ const validateXmp = (packet: Uint8Array) => {
   if (packet.length > 16 * 1024 * 1024) throw limitExceeded('XMP exceeds 16 MiB')
   if (!packet.length || packet.includes(0))
     throw invalidInput('Expected a nonempty UTF-8 XMP packet')
-  const decoder = decoderFor('utf-8', { fatal: true })
+  const decoder = new (globalThis.TextDecoder ?? missingGlobal('TextDecoder'))('utf-8', {
+    fatal: true,
+  })
   try {
     for (let start = 0; start < packet.length; start += 65536) {
       decoder.decode(packet.subarray(start, start + 65536), { stream: true })

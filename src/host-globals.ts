@@ -1,13 +1,6 @@
-import { ImageError, invalidInput } from './errors.ts'
+import { ImageError, invalidInput, missingGlobal } from './errors.ts'
 
 // Every page downloads this file first, so keep it small.
-
-export function missingGlobal(missing: string, cause?: ReferenceError): never {
-  throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, {
-    cause,
-    details: { missing },
-  })
-}
 
 type HostName =
   | 'AbortController'

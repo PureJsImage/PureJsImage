@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { ImageError } from '../../errors.ts'
-import { missingGlobal } from '../../host-globals.ts'
+import { ImageError, missingGlobal } from '../../errors.ts'
 import type { File } from '../../readers/pdf/file.ts'
 import {
   bad,

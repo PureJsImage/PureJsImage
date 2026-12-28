@@ -1,5 +1,5 @@
-import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
-import { missingGlobal, portable } from '../host-globals.ts'
+import { ImageError, invalidInput, limitExceeded, missingGlobal } from '../errors.ts'
+import { portable } from '../host-globals.ts'
 import { cancelReader } from '../stream-cancel.ts'
 
 export const inflateWebPng = async function* (
