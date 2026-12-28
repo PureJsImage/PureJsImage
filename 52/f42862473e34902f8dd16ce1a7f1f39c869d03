@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_f8fa5f3b7d7c3a 20-21,23-27
+README.md
+  s_8ccd3553d86d61::t_ad04036e67db85 383
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_b645a0c0544baf 190
+benchmark/png/resize-memory.md
+  s_8ccd3553d86d61::t_a6bc990abf405d 104-105
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_06c8120a7668be 251
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_d0ee933f55ba1d 190
+docs-astro/src/pages/benchmarks/memory.astro
+  s_8ccd3553d86d61::t_6c8287ab58f2bb 132
+docs-astro/src/pages/blog/purejsimage-0-33.astro
+  s_8ccd3553d86d61::t_2f446edbf194b5 120
+docs-astro/src/pages/guides/isolates.astro
+  s_8ccd3553d86d61::t_a5d48fcc217d8f 88
+docs/isolates.md
+  s_8ccd3553d86d61::t_3dca3bc3e29100 137
+examples/cloudflare-pdf-page/README.md
+  s_8ccd3553d86d61::t_87192bf2a327de 51-52
+scripts/render-package-metrics.ts
+  s_8ccd3553d86d61::t_0e27995dcb3dca 228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52f42862473e34902f8dd16ce1a7f1f39c869d03",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
