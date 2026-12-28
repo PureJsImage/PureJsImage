@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from './errors.ts'
+import { headerText } from './host-globals.ts'
 import { positiveInteger } from './limits.ts'
 
 export interface BoundedXmlLimits {
@@ -163,12 +164,7 @@ export const parseBoundedXml = (
 ): BoundedXmlElement => {
   const limits = resolveLimits(options)
   if (bytes.byteLength > limits.maxBytes) throw limitExceeded('XMP XML exceeds its byte limit')
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('XMP XML is not valid UTF-8')
-  }
+  const text = headerText(bytes, 'XMP XML is not valid UTF-8')
   assertXmlCharacters(text)
   const upper = text.toUpperCase()
   if (upper.includes('<!DOCTYPE') || upper.includes('<!ENTITY')) {

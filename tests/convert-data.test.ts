@@ -15,6 +15,7 @@ import { inspect } from '../src/inspect/node.ts'
 import type { OutputOptions, Program } from '../src/programs/types.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { parseBoundedXml } from '../src/xmp-xml.ts'
 import { answerOf, npyFile, npyPlane } from './helpers/engine-job.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 import { tiledGeoTiff } from './helpers/stac-cog.ts'
@@ -441,6 +442,20 @@ describe('a photo', () => {
       [],
     )
   })
+})
+
+it('reads a photo with a color profile without TextDecoder', async () => {
+  const create = { width: 16, height: 16, channels: 3, background: '#3a7' } as const
+  const photo = await sharp({ create }).withIccProfile('p3').avif().toBuffer()
+  const recipe = { format: 'png', width: 8 } as const
+  const expected = await convert(photo, recipe)
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    expect((await convert(photo, recipe)).bytes).toEqual(expected.bytes)
+    expect(() => parseBoundedXml(new Uint8Array(9))).toThrow('Provide TextDecoder.')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 it('names what the host lacks for data files and for a memory limit', async () => {

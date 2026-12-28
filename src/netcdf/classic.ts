@@ -6,6 +6,7 @@ import {
   unsupportedFormat,
   unsupportedOperation,
 } from '../errors.ts'
+import { headerText } from '../host-globals.ts'
 import type { RasterSampleType } from '../raster.ts'
 import { rawRows } from '../scientific/raw-rows.ts'
 import { readRasterSample } from '../scientific/samples.ts'
@@ -313,12 +314,7 @@ const primitive = (
 
 const decodeName = (bytes: Uint8Array, label: string): string => {
   if (bytes.includes(0)) throw invalidInput(`${label} contains a NUL byte`)
-  let value: string
-  try {
-    value = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput(`${label} is not valid UTF-8`)
-  }
+  const value = headerText(bytes, `${label} is not valid UTF-8`)
   if (value.length === 0) throw invalidInput(`${label} is empty`)
   return value
 }
@@ -353,11 +349,7 @@ const numericAttributeValues = (
 const decodeCharacterAttribute = (bytes: Uint8Array, label: string): string => {
   let end = bytes.byteLength
   while (end > 0 && bytes[end - 1] === 0) end -= 1
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end))
-  } catch {
-    throw invalidInput(`${label} is not valid UTF-8`)
-  }
+  return headerText(bytes.subarray(0, end), `${label} is not valid UTF-8`)
 }
 
 const readAttributes = async (
