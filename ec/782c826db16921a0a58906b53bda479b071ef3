@@ -1,0 +1,33 @@
+docs-astro/src/scripts/image-memory-calculator.ts
+  s_6619566bbf0d23::t_d51b9e95e8505e 303-308
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 170-171,194-195,224,228-234,253,262,276-278,288,296,298-302,343-352
+  s_6619566bbf0d23::t_de03325074306b 119-122
+  s_6619566bbf0d23::t_554fef96b8efbb 128,137,140-141,164-165,316-317,322,331,340,342,377
+docs-astro/src/scripts/image-memory-worker.ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 5-11,13-20,22,30,32-38,42-47,52-57,62-70,84,90-93
+  s_6619566bbf0d23::t_26bc2d1d0ad4b2 94,120
+docs-astro/src/pages/tools/image-memory-calculator.astro
+  s_6619566bbf0d23::t_de03325074306b 142
+  s_6619566bbf0d23::t_53aeb65e5ac27d 14,105,111,114-115,125-132,144,164
+browser-tests/site/image-memory.spec.ts
+  s_6619566bbf0d23::t_8ddac4d8a99e8c 1,3,23,25,111,114-116,128-129,133,136,149,151,157-159
+  s_6619566bbf0d23::t_de03325074306b 24
+  s_6619566bbf0d23::t_85a1e4d44e9779 108-110,112-113,117-127,130-132,134-135,137,143-148,150,152-156,160-163
+  s_6619566bbf0d23::t_d51b9e95e8505e 138-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec782c826db16921a0a58906b53bda479b071ef3",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
