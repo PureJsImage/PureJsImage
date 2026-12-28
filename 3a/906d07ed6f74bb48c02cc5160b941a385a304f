@@ -1,0 +1,43 @@
+docs-astro/src/data/blog.ts
+  s_d4ca00bc3d30aa::t_a23a70137ca540 7-13
+docs-astro/src/pages/blog/purejsimage-0-32.astro
+  s_d4ca00bc3d30aa::t_8af792090c5c8d 1-158
+package-lock.json
+  s_d4ca00bc3d30aa::t_be35906b086372 20135,20735,20786
+packages/ai-sdk/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_64608e0512fc53 5-10
+packages/ai-sdk/README.md
+  s_d4ca00bc3d30aa::t_3fe6e891bdfaa3 136
+packages/ai-sdk/package.json
+  s_d4ca00bc3d30aa::t_657e79a624ac33 3
+packages/just-bash/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_186624c6c5d9cd 5-12
+packages/just-bash/README.md
+  s_d4ca00bc3d30aa::t_7a77d777fa36fe 63
+packages/just-bash/package.json
+  s_d4ca00bc3d30aa::t_2379672eb840d6 3
+packages/just-bash/test/command.ts
+  s_d4ca00bc3d30aa::t_a61fd3d4562743 137-138,149
+packages/pi/CHANGELOG.md
+  s_d4ca00bc3d30aa::t_10cb6dadfbff33 5-10
+packages/pi/README.md
+  s_d4ca00bc3d30aa::t_30153bd8aa9d58 117
+packages/pi/package.json
+  s_d4ca00bc3d30aa::t_e606a314b3f58a 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a906d07ed6f74bb48c02cc5160b941a385a304f",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
