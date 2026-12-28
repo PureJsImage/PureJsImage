@@ -178,3 +178,136 @@ with garbage collection and showed no reliable gain. A separate 15-pair
 alternating run in one Node process gave CPU deltas of -4.8% on wiki, -3.4%
 on web and -8.4% on small. The fresh processes showed a possible cost on wiki.
 Repeat timings on a quiet host before drawing conclusions about speed.
+
+## CPU time for a 1024 px JPEG and a 384 px PNG
+
+These local checks use the Node workflow in `benchmark/aws-lambda/png.ts`.
+For PNG output, call its `resize.ts` helper with `resizeWidth: 384` and
+`output: 'png'`. Both calls include opening the byte array, resizing and
+collecting the encoded file. JPEG uses quality 80 and a white background.
+PNG uses compression level 6. Other jobs ran on the same host. These numbers
+help locate costs. They do not predict Lambda times.
+
+The base was `594f2dfa1`. Bundle the two calls with esbuild for Node, ESM,
+target ES2023 and the root tsconfig. Check the input list for `src/resize.ts`,
+`src/codecs/png-decode.ts` and the two Lambda files. Use the gradient from
+the corpus manifest (SHA-256 starts with `3cb67d0ce361`), rgb and web above.
+For the other two inputs, start in `codec-corpus/gb82-sc`. Sample the existing
+screenshots with ImageMagick 7.1.2-18. The 4K version is opaque RGBA.
+The palette version keeps hard edges at five times the original dimensions.
+
+```sh
+magick -limit thread 2 codec_wiki.png -sample '3840x2160!' -alpha set -strip PNG32:"$TMPDIR/screen.png"
+magick -limit thread 2 windows95.png -sample 3200x2400 -strip PNG8:"$TMPDIR/palette.png"
+```
+
+The screen and palette SHA-256 prefixes are `a62ccb7a7cc5` and `01153f8ba9ea`.
+Profile the second call in each of ten fresh Node 26.15.1 processes with
+a 300 microsecond sampling interval. The main thread spent 1,723 samples in
+the box accumulators and direct RGB pairs, 1,785 in unfilter, Paeth and Up,
+399 in the vertical group and 274 in the paired RGBA filter. The profiler
+misses native work on other threads. For comparisons, sum user and system
+time from `process.cpuUsage()` around each complete call.
+
+### Rejected changes
+
+The first checks alternated calls in one process after a warmup per build.
+Percentages are medians of the paired changes in CPU time. Positive means
+slower. All complete files matched.
+
+- **PNG-496**. Signed RGBA word reads in `src/resize.ts`, five pairs.
+  Gradient JPEG took 2.7% less CPU. Screen JPEG took 1.5% more and web PNG
+  took 0.9% more.
+- **PNG-497**. Unrolled 2x2 RGBA boxes read four packed words. In seven
+  pairs, gradient, screen and web JPEG took 14.8%, 23.8% and 27.1% less CPU.
+  The JPEG XL tools reached 1,252,400 bytes, 400 over their limit.
+- **PNG-498**. In `src/codecs/png-decode.ts`, a single Paeth loop using
+  DataView took 7.8% more CPU on rgb PNG in five pairs. Calling a helper
+  per channel cost 9.9% more in five pairs. Keeping left and corner samples
+  in locals in a shared RGB and RGBA loop cost 12.0% more in seven pairs.
+  Keep the separate predictors.
+- **PNG-499**. Sharing the box output loop and iterating over the three
+  colors brought the tools to 1,252,135 bytes. Sharing RGB sums as well
+  brought them to 1,251,947. A smaller version still used 350,078 gzip
+  bytes in the one-file app. It also bypassed registered RGBA box sessions.
+  The scalar and SIMD tests counted 22 row additions instead of 160.
+- **PNG-500**. Reading RGBA bytes directly and looping over the three RGB
+  channels in both integer accumulators fit the size limits. A separate
+  4000 by 1200 RGB check found 6.2% more CPU for 4x reduction in five-row
+  blocks and 12.0% more for 2x in single rows (15 pairs). Keep those RGB
+  loops unrolled. A second helper for four samples and shared DataViews
+  left the 8x case 3.8% slower in five-row blocks.
+
+### PNG-501, complete RGBA pairs
+
+Read the four alpha bytes first. Sum each color times its alpha across both
+rows and multiply by the reciprocal of total alpha. Keep that multiplication.
+For two red samples of 1 and 2 with alpha 49 each and two transparent samples,
+`147 * (1 / 98)` rounds to 1. Dividing 147 by 98 would round to 2.
+Use the existing accumulator for split rows and registered RGBA box sessions.
+Share the RGB pair sum, keep its callers unrolled and step through RGB bytes
+in groups of three for larger reductions. This version used 349,988 gzip bytes
+in the one-file app and 1,251,800 bytes in the JPEG XL tools.
+
+Run the base and change at the same module path. Alternate which runs first.
+Use a fresh process for each trial, one logical CPU and no Node compile cache.
+Read the file once with `readFileSync` as in `benchmark/aws-lambda/local-handler.ts`.
+For nine warm pairs, collect garbage after the first call and time the second.
+For seven cold pairs, make just one call. Check each file against the base
+outside the timer. Peak RSS is the process high water mark through the call.
+The warm peak includes the first call. Each cell gives base / change.
+
+Times are medians in ms. J means JPEG and P means PNG. The change column
+is the median of the warm CPU percentage changes within pairs. It can
+differ from the change between the two medians. Hashes are the first
+12 hexadecimal digits of the output SHA-256.
+
+| Input | Warm CPU | Change % | Warm wall | Cold CPU | Cold wall | Warm peak MiB | Cold peak MiB | SHA-256 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| gradient J | 639.0/516.1 | -12.5 | 639.3/516.1 | 655.2/590.9 | 654.5/589.2 | 108.2/108.4 | 106.4/106.6 | a9ba0567f97f |
+| gradient P | 385.5/426.8 | 12.0 | 385.4/426.8 | 546.0/460.0 | 549.4/458.0 | 108.3/108.4 | 108.0/107.9 | 510fa3df162f |
+| screen J | 274.6/247.3 | -17.8 | 274.6/247.8 | 430.4/338.3 | 429.6/335.6 | 100.5/101.3 | 99.2/100.1 | 106b4c081466 |
+| screen P | 265.6/256.4 | -6.6 | 269.9/259.8 | 263.0/253.7 | 261.6/252.0 | 101.9/99.5 | 98.7/98.9 | 71833c170717 |
+| web J | 395.8/341.8 | -13.6 | 395.7/341.8 | 525.0/427.5 | 523.6/426.1 | 103.0/103.7 | 102.6/102.8 | 94c2a718d9c7 |
+| web P | 352.8/333.1 | -4.8 | 352.8/333.8 | 398.4/371.3 | 396.7/369.8 | 105.4/105.6 | 104.4/103.6 | c0d083348b07 |
+| rgb J | 482.3/473.0 | -8.9 | 482.3/473.0 | 736.7/696.2 | 737.8/710.9 | 116.7/116.8 | 115.4/115.3 | d05616192599 |
+| rgb P | 435.9/403.4 | -1.9 | 436.0/405.7 | 498.9/454.7 | 496.2/453.3 | 119.1/119.3 | 118.5/118.7 | 7b47fccebdb5 |
+| palette J | 216.8/218.9 | 0.6 | 216.8/220.7 | 260.2/220.9 | 258.8/218.9 | 93.1/92.7 | 91.7/91.6 | 2f10896cf713 |
+| palette P | 88.9/88.9 | -1.9 | 88.9/88.9 | 153.9/158.3 | 152.3/156.6 | 92.6/93.0 | 90.9/90.4 | 7645279abe91 |
+
+The next table gives warm CPU median, median absolute deviation and
+interquartile range in ms, followed by the coefficient of variation in
+percent. Counts are out of nine warm pairs and seven cold pairs.
+
+| Input | Base | Change | Warm CPU % | Faster warm | Higher warm peak | Cold CPU % | Higher cold peak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| gradient J | 639.0/92.2/192.7/21.8 | 516.1/48.7/148.5/16.4 | -12.5 | 8 | 6 | -14.1 | 5 |
+| gradient P | 385.5/29.1/57.6/9.9 | 426.8/61.1/101.1/15.0 | 12.0 | 2 | 5 | -6.2 | 1 |
+| screen J | 274.6/47.7/95.9/19.2 | 247.3/21.6/38.5/12.3 | -17.8 | 7 | 7 | -18.5 | 7 |
+| screen P | 265.6/66.5/120.4/27.6 | 256.4/24.0/59.1/18.1 | -6.6 | 6 | 5 | 1.4 | 3 |
+| web J | 395.8/10.4/18.8/10.5 | 341.8/44.6/138.9/21.7 | -13.6 | 6 | 6 | -20.8 | 5 |
+| web P | 352.8/56.5/79.1/20.4 | 333.1/65.7/117.1/22.4 | -4.8 | 5 | 4 | -4.6 | 1 |
+| rgb J | 482.3/68.4/131.4/23.9 | 473.0/77.3/107.0/18.3 | -8.9 | 6 | 6 | -7.5 | 3 |
+| rgb P | 435.9/81.9/156.6/22.0 | 403.4/84.5/206.1/23.2 | -1.9 | 6 | 6 | -2.0 | 4 |
+| palette J | 216.8/10.3/20.4/14.1 | 218.9/6.3/28.2/20.3 | 0.6 | 4 | 2 | -4.4 | 4 |
+| palette P | 88.9/3.8/7.3/20.0 | 88.9/8.3/17.6/19.9 | -1.9 | 5 | 6 | 6.5 | 1 |
+
+**Rejected.** The JPEG jobs with RGBA input used less CPU, but the 4K
+screenshot used more peak RSS in seven of seven cold pairs and seven of
+nine warm pairs. The median increase was 0.9 MiB cold and 0.8 MiB warm.
+The shortcut added no pixel buffer. These measurements cannot explain
+the change in process memory. Gradient PNG took 12.0% more CPU warm and
+palette PNG took 6.5% more cold. The times varied widely. In a separate
+11-pair run with a copied Uint8Array, gradient PNG took 1.4% less CPU warm.
+The cold screenshot peak still rose in nine of those eleven pairs.
+Repeat on an idle host before reconsidering the shortcut.
+
+All ten outputs matched byte for byte. The change also matched the base
+on 3,000 random resize cases in Node and 300 each in Chrome, Firefox and
+WebKit. Forty generated RGBA files gave matching JPEG and PNG outputs.
+Truncating the file or damaging its IDAT checksum gave the same errors.
+
+For the 12 MP gradient to JPEG, the warm wall medians correspond to 18.8
+and 23.3 million input pixels per second. ImageMagick confirmed every
+output format and dimension. The 4K screenshot gave 1024 by 576 and
+384 by 216. The other four inputs gave 1024 by 768 and 384 by 288.
