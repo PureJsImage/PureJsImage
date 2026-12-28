@@ -1,0 +1,37 @@
+docs-astro/src/pages/benchmarks/memory.astro
+  s_1c10ff5334a988::t_7147c9320e5a2c 5,38-40,42-43,47-52,56-64,67-68,145-147,149,151-152,154-164,166-167,174,176-180,184,266,270-274
+  s_1c10ff5334a988::t_634dd2a266a91f 41,44-46,65-66,148,150,153,165,168-173,175,181-183,267-268
+  s_1c10ff5334a988::t_4ac9eaecb7925a 269
+  s_1c10ff5334a988::t_fa0f603d3706e0 53-55,69-73
+docs-astro/src/pages/guides/image-memory.astro
+  s_1c10ff5334a988::t_2df8c8cc49c6cf 36
+docs-astro/src/data/lambda-results.json
+  s_1c10ff5334a988::t_09d1120a50b4a4 1-1086
+benchmark/aws-lambda/summary.test.ts
+  s_1c10ff5334a988::t_59e742e73a10f7 1-90
+docs/image-memory.md
+  s_1c10ff5334a988::t_2df8c8cc49c6cf 142,145-146,149-150
+  s_1c10ff5334a988::t_f4a279097fa870 143,147-148
+  s_1c10ff5334a988::t_70440280556d7b 144
+benchmark/aws-lambda/README.md
+  s_1c10ff5334a988::t_2df8c8cc49c6cf 104-134
+benchmark/aws-lambda/summary.ts
+  s_1c10ff5334a988::t_09d1120a50b4a4 1-3,5-16,21-32,37-41,45,52-56,61-91,95,109-124,129
+  s_1c10ff5334a988::t_59e742e73a10f7 4,17-20,33-36,42-44,46-51,57-60,92-94,96-108,125-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f09ba7a384780b6baff354fffa46ded7a260f32",
+  "prompts": {},
+  "sessions": {
+    "s_1c10ff5334a988": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be63-f1ac-7011-be98-a1c63edcbec0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
