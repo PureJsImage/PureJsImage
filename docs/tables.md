@@ -105,7 +105,7 @@ Names match [`cite`](cite.md#ask-by-names). A table of `kind: 'list'` has lines 
 ## What can go wrong
 
 We used Node.js to check every cell in two sets of generated PDFs against known values.
-The counts below are from commit `ebd62dc33`.
+The counts below are from commit `582dd9bdb`.
 
 | Cells | 60 reports with merged cells | 360 tables with lines or striped rows |
 | --- | ---: | ---: |
