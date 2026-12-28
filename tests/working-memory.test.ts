@@ -118,6 +118,21 @@ describe('JPEG working memory', () => {
     },
   )
 
+  it.each([false, true])('counts both chroma grids at 1/8, progressive=%s', async (progressive) => {
+    const image = await images.open(await fixture(progressive))
+    const requests = {
+      tiny: { format: 'jpeg', width: 16 },
+      larger: { format: 'jpeg', width: 32 },
+    } as const
+    const [pass] = await explainVariants(image, requests, budget)
+    const memory = pass?.workingMemory
+    if (!memory) throw Error('Missing memory plan')
+    expect(memory.buffers.filter((b) => b.kind === 'decode-bands')).toHaveLength(2)
+    const outputs = await variants(image, requests, { maxWorkingBytes: memory.requiredBytes })
+    expect(outputs.tiny).toEqual(await image.resize({ width: 16 }).jpeg().toBuffer())
+    expect(outputs.larger).toEqual(await image.resize({ width: 32 }).jpeg().toBuffer())
+  })
+
   it('counts a shared resize and decoder once, then splits and retains earlier results', async () => {
     const image = await images.open(await fixture(true))
     const requests = {
@@ -471,7 +486,12 @@ describe('managed conversion', () => {
       expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(
         managedMemory.requiredBytes,
       )
-      expect(sizes).toContain(320 * 240 * 2)
+      // 4x4 luma and 8x8 chroma each cover 160x120 samples.
+      expect(sizes.filter((size) => size === 160 * 120 * 2)).toHaveLength(3)
+      expect(sizes).not.toContain(320 * 240 * 2)
+      expect(managedMemory.buffers.find((b) => b.kind === 'coefficients')?.bytes).toBe(
+        3 * 160 * 120 * 2 + 40 * 30 * 16,
+      )
       const chunks = writes.mock.calls.map(([chunk]) => chunk.byteLength)
       expect(chunks.reduce((sum, size) => sum + size, 0)).toBe(result.size)
       // Each sink write copies its chunk before the final contiguous allocation.

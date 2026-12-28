@@ -1,5 +1,6 @@
 import { MAX_ICC_PROFILE_BYTES } from './codecs/icc-limits.ts'
 import {
+  componentSide,
   type JpegSamplingInfo,
   type JpegWorkingFrame,
   jpegSubsampling,
@@ -89,6 +90,7 @@ export interface MemoryOutput {
   readonly width: number
   readonly height: number
   readonly scaleDenominator: number
+  readonly dcOnly?: boolean
   readonly stages: readonly PipelineOperation[]
   readonly options: JpegEncodeOptions
   readonly collect: boolean
@@ -212,16 +214,24 @@ export const measurePass = (
   const horizontal = Math.max(...frame.components.map((c) => c.horizontalSampling))
   const vertical = Math.max(...frame.components.map((c) => c.verticalSampling))
   const columns = Math.ceil(frame.width / (8 * horizontal))
+  const matched = !!frame.matchChroma
   if (frame.storage !== 'bands') {
-    const stride = frame.storage === 'progressive' ? 8 / coefficientScale : 8
-    const blocks =
-      columns *
-      Math.ceil(frame.height / (8 * vertical)) *
-      frame.components.reduce((n, c) => n + c.horizontalSampling * c.verticalSampling, 0)
-    // Two possible 64-bit refinement masks per compact block.
-    add('coefficients', blocks * (stride * stride * 2 + (stride < 8 ? 16 : 0)))
+    const side = frame.storage === 'progressive' ? 8 / coefficientScale : 8
+    const mcus = columns * Math.ceil(frame.height / (8 * vertical))
+    const bytes = frame.components.reduce((n, c, index) => {
+      const stride = componentSide(side, matched, index)
+      // Two possible 64-bit refinement masks per compact block.
+      return (
+        n +
+        c.horizontalSampling * c.verticalSampling * (stride * stride * 2 + (stride < 8 ? 16 : 0))
+      )
+    }, 0)
+    add('coefficients', mcus * bytes)
   }
-  for (const [scale, group] of Map.groupBy(items, (item) => item.scaleDenominator)) {
+  for (const [grid, group] of Map.groupBy(items, (item) =>
+    item.dcOnly ? 'dc' : item.scaleDenominator,
+  )) {
+    const scale = grid === 'dc' ? 8 : grid
     const side = 8 / scale
     const planes = frame.components.reduce(
       (n, c) => n + columns * c.horizontalSampling * side * (c.verticalSampling + 2) * side,
@@ -231,7 +241,10 @@ export const measurePass = (
     const rgbBand = width * 3 * vertical * side
     add(
       'decode-bands',
-      2 * planes + rgbBand + width * 10 * frame.components.length,
+      rgbBand +
+        (matched && scale > 1 && grid !== 'dc'
+          ? 3 * columns * horizontal * vertical * side * side
+          : 2 * planes + width * 10 * frame.components.length),
       group.map((item) => item.name),
     )
   }
@@ -305,7 +318,7 @@ export class WorkingFrame {
     if (!this.inspectOnly || !this.#frame) return undefined
     const { width, height, storage } = this.#frame
     return {
-      [jpegSubsampling]: subsampling(this.#frame.components),
+      [jpegSubsampling]: subsampling(this.#frame.components, this.#frame.matchChroma),
       width,
       height,
       pixelFormat: 'rgb8',
@@ -331,6 +344,7 @@ export class WorkingFrame {
       (before.width !== frame.width ||
         before.height !== frame.height ||
         before.storage !== frame.storage ||
+        before.matchChroma !== frame.matchChroma ||
         before.components.length !== frame.components.length ||
         before.components.some(
           (c, i) =>

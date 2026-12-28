@@ -258,6 +258,7 @@ export const prepareDecode = (
   let fullSizeCrop = false
   return {
     options: format === 'jpeg' && {
+      matchChroma: true,
       [plannedDecodeScale](
         width: number,
         height: number,
