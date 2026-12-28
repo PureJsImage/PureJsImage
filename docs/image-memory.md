@@ -69,11 +69,14 @@ console.log('Same file?', saved.equals(ordinary.bytes)) // Same file? true
 ```
 
 Expect `Same file? true`. This check keeps both files in memory. If you always write to
-storage, pass a sink on the first call. Wait for each write and discard the chunk.
-Keeping chunks in an array moves the cost to your application.
+storage, pass a sink on the first call. Ask `explainConvert` about `sink` first and open the file
+only for `fits`. `createWriteStream` makes the file at once, so a refused call leaves it empty and
+the next try with `wx` fails with `EEXIST`. In your own sink, wait for each write and discard
+the chunk. Keeping chunks in an array moves the cost to your application.
 
 The [shared example](https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-memory)
 uses one function in `thumbnail.ts`. Copy it and one adapter into your project.
+Run `npm pkg set type=module` if you used `npm init`. Without it Node.js refuses the files.
 
 - In Node or Lambda, `node.ts` exports `savePhoto(file, path)`. Supply upload bytes and a
   fresh private path. An existing file would be overwritten.
