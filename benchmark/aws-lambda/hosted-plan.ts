@@ -5,10 +5,11 @@ export const sizes = [
   { architecture: 'x86_64', memoryMB: 512 },
   { architecture: 'x86_64', memoryMB: 1024 },
   { architecture: 'x86_64', memoryMB: 1769 },
-  { architecture: 'arm64', memoryMB: 512 },
+  { architecture: 'arm64', memoryMB: 256 },
 ] as const
 export type FunctionSize = (typeof sizes)[number]
-export const builds = ['baseline', 'candidate'] as const
+/** `bundled` is the candidate and the job in one file. The others load the installed package. */
+export const builds = ['baseline', 'candidate', 'bundled'] as const
 export type Build = (typeof builds)[number]
 
 export const functionName = (id: string, build: Build, size: FunctionSize) =>

@@ -52,25 +52,33 @@ The quota allows one CPU worth of work across cores. Lambda changes CPU with mem
 
 [The hosted runner](hosted.ts) compares two packed versions on real functions in `us-east-1`.
 It creates resources in your AWS account and they cost money, so get approval for the account
-first. A run with three trials stayed under one US dollar for us.
+first.
 
 ```sh
 AWS_PROFILE=your-profile node benchmark/aws-lambda/hosted.ts \
-  "$TMPDIR/baseline.tgz" "$TMPDIR/$pack" \
-  benchmark/corpus/files/rgba-gradient-4000x3000.png "$TMPDIR/hosted" 3
+  "$TMPDIR/baseline.tgz" "$TMPDIR/$pack" "$TMPDIR/hosted" 3
 node benchmark/isolates/matrix.mts --report "$TMPDIR/hosted/result.json"
 ```
 
-It makes one private bucket and one [stack](hosted-stack.ts) with a role, twelve functions and
-their log groups. All names start with `pji-lambda-bench-`. Each version gets functions with
-128, 256, 512, 1024 and 1769 MB on x86_64 and 512 MB on arm64. No function has a public URL.
-The role can read the inputs, write outputs and write its own logs. The runner calls each
-function one call at a time and stops a call after two minutes.
+Add job names after the trial count to run only those, for example `3 thumbnail,cite`.
+[The job list](hosted-jobs.ts) has a photo thumbnail, three sizes of one photo, a resize with a
+memory limit, a PNG resize, a PDF page, a citation, twelve table questions, a TIFF plane, a
+comparison of two screenshots and a search for a crop in a photo.
+
+There are three builds of each job. `baseline` and `candidate` install the package beside the job.
+`bundled` puts the candidate and the job in one file. The runner first runs every job locally and
+keeps the answer and pixels. A job that the older version cannot run is marked `skipped`.
+
+It makes one private bucket and one [stack](hosted-stack.ts) with a role, 18 functions and
+their log groups. All names start with `pji-lambda-bench-`. Each build gets functions with
+128, 256, 512, 1024 and 1769 MB on x86_64 and 256 MB on arm64. No function has a public URL.
+The role can read the inputs, write outputs and write its own logs. The runner calls at most nine
+functions at the same time and stops a call after two minutes.
 
 Each trial changes a setting of the function, so that Lambda starts a new environment. It then
 calls the function twice. The [handler](hosted-handler.ts) reads the input from the bucket, runs
-the job and saves the picture. The runner downloads that picture and applies the same check as
-the local run. It also checks that both calls ran in the same environment.
+the job and saves the pictures. The runner downloads them and compares the answer and the pixels
+with the local run. It also checks that both calls ran in the same environment.
 
 At the end, and after an error, the runner deletes everything it made. If the runner itself is
 stopped, use the command it printed at the start:

@@ -19,7 +19,7 @@ function range(values: number[], unit = 1) {
 }
 const mib = 1048576
 
-export function paired(rows: Row[]) {
+export function paired(rows: Row[], older = 'baseline', newer = 'candidate') {
   const table: {
     group: string
     metric: string
@@ -37,10 +37,10 @@ export function paired(rows: Row[]) {
     const trials = Map.groupBy(cells, (r) => r.trial)
     const pairs: { before: Row; after: Row }[] = []
     for (const trial of trials.values()) {
-      const before = trial.find((r) => r.settings?.build === 'baseline')
-      const after = trial.find((r) => r.settings?.build === 'candidate')
+      const before = trial.find((r) => r.settings?.build === older)
+      const after = trial.find((r) => r.settings?.build === newer)
       if (
-        trial.length === 2 &&
+        trial.length === new Set(trial.map((r) => r.settings?.build)).size &&
         before?.status === 'ok' &&
         after?.status === 'ok' &&
         before.api === after.api &&
@@ -92,6 +92,7 @@ export function paired(rows: Row[]) {
     metric('guest MiB', (r) => r.memory?.guestSampleBytes, mib)
     metric('cgroup MiB', (r) => r.memory?.cgroupPeakBytes, mib)
     metric('init ms', (r) => r.measurements?.firstInitMs)
+    metric('load ms', (r) => (r.location === 'deployed' ? r.timing?.loadMs : null))
     metric('first billed ms', (r) => r.measurements?.firstBilledMs)
     metric('warm billed ms', (r) => r.measurements?.warmBilledMs)
     metric('Lambda MiB', (r) => r.measurements?.warmMaxMemoryBytes, mib)
@@ -218,6 +219,10 @@ export function report(file: string, csvFile?: string, site?: string) {
     )
     if (comparison.length) console.table(comparison)
     else console.log('No matching measurements.')
+    if (result.rows.some((r) => r.settings?.build === 'bundled')) {
+      console.log('The candidate as an installed package, and bundled into one file.')
+      console.table(paired(result.rows, 'candidate', 'bundled'))
+    }
   }
   const { planned, incomplete, failed } = completion(result)
   console.log(
