@@ -424,3 +424,25 @@ it('keeps each Node picture and repeated row citation independent', async () => 
     }
   }
 })
+
+it('shows the same rows and notes when several columns share the drawing of a page', async () => {
+  const file = 'docs-astro/public/demo-data/app/cite/fans-1.pdf'
+  const values = {
+    noise: { each: 'Speed', heading: 'Noise (dB)' },
+    power: { each: 'Speed', heading: 'Power (W)' },
+  }
+  const read = async (limited: boolean) => {
+    const result = await collectNode([file], { values }, limited ? { limits: {} } : {}).next()
+    if (result.done) throw new Error('Missing report')
+    return result.value.lines.map(({ picture, ...line }) => {
+      if (!picture) throw new Error('Missing row picture')
+      const { toFile, fromFile, ...image } = picture
+      const point = toFile(image.place.x, image.place.y)
+      return { ...line, image, point, place: fromFile(point.x, point.y) }
+    })
+  }
+  // Explicit limits keep the separate drawings and work budgets of each crop.
+  const rows = await read(false)
+  expect(rows).toHaveLength(12)
+  expect(rows).toEqual(await read(true))
+})

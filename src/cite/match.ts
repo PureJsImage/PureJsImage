@@ -47,6 +47,9 @@ function digitOf(letter: string) {
 
 /** One spelling for case, width, dashes, quotes, digits and letters that nobody sees. */
 export const plain = (text: string) =>
+  /\P{ASCII}/u.test(text) ? normalized(text) : text.toLowerCase()
+
+const normalized = (text: string) =>
   text
     .replace(unseen, '')
     // A footnote mark, an exponent or a fraction is not one more digit.
@@ -114,6 +117,15 @@ interface Step {
   readonly end: number
 }
 
+// Each number in a table starts a new search in the same page reading.
+function prepare(words: readonly Placed[]) {
+  const spelled = words.map(({ text }) => plain(text))
+  const follow = followers(words)
+  const boxes = new Set(words.flatMap(({ text }, i) => (/^[☐☑☒]$/u.test(text) ? [i] : [])))
+  return { spelled, follow, boxes }
+}
+const prepared = new WeakMap<readonly Placed[], ReturnType<typeof prepare>>()
+
 /**
  * Look for words in the stored words of a page. They can be split or joined in another way there and
  * run over two lines. A number never matches a part of a longer number.
@@ -139,9 +151,13 @@ export class Search {
   in(words: readonly Placed[]): Found {
     const query = this.#query
     if (!query) return { matches: [], longer: [] }
-    const spelled = words.map(({ text }) => plain(text))
-    const follow = followers(words)
-    const boxes = new Set(words.flatMap(({ text }, i) => (/^[☐☑☒]$/u.test(text) ? [i] : [])))
+    let page = prepared.get(words)
+    if (!page) {
+      page = prepare(words)
+      if (words.length <= 6000 && page.spelled.every((word) => word.length <= 256))
+        prepared.set(words, page)
+    }
+    const { spelled, follow, boxes } = page
     /** The words after this one. A check box between two words is passed over, unless it is asked for. */
     const next = (index: number, isBox: boolean) =>
       isBox || !boxes.size
@@ -680,8 +696,6 @@ interface Follower {
  * when it is the last one of its line or cell.
  */
 function followers(words: readonly Placed[]) {
-  const starts = new Map<number, number>()
-  for (const [index, { line }] of words.entries()) if (!starts.has(line)) starts.set(line, index)
   /** The first word of each piece of a line. */
   const heads: number[] = []
   for (const [index, word] of words.entries()) {

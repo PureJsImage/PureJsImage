@@ -150,6 +150,8 @@ async function drawPieces(
   signal: AbortSignal | undefined,
 ) {
   const areas = pieces.map(({ draw }) => draw)
+  const strips = namesOnly.has(paper) && (await paper.strips(page, across, areas))
+  if (strips) return { parts: strips, warnings: [] }
   const around = unionOf(areas)
   const shared =
     around && around.width * around.height <= mostPixels

@@ -23,3 +23,14 @@ it('does not pack pixels that need more than half of their memory', () => {
   const noise = Uint8Array.from({ length: 3000 }, (_, i) => (i * i) % 251)
   expect(packed({ data: noise, width: 1000, height: 1 })).toBeUndefined()
 })
+
+it('converts white groups, colored pixels and a short last group at every byte offset', () => {
+  for (let offset = 0; offset < 4; offset++) {
+    const data = new Uint8Array(offset + 33).fill(255).subarray(offset)
+    data.set([255, 0, 0, 0, 255, 0, 0, 0, 255], 15)
+    data.set([12, 12, 12], 30)
+    expect(grayOf({ width: 11, height: 1, data }).data).toEqual(
+      Uint8Array.of(255, 255, 255, 255, 255, 76, 149, 28, 255, 255, 12),
+    )
+  }
+})
