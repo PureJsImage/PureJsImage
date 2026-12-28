@@ -1,0 +1,23 @@
+src/codecs/avif-metadata.ts
+  s_8ccd3553d86d61::t_04e98b93858187 11,1972
+src/xmp-orientation.ts
+  s_8ccd3553d86d61::t_e5eb54057a5a8b 1,28-30
+tests/xmp-orientation.test.ts
+  s_8ccd3553d86d61::t_cfc6879db9807b 1,76-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f8eeadf70786f2af7fec9e2f037020605dacb3d1",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
