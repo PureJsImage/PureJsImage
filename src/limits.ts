@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded } from './errors.ts'
+import { ImageError, invalidInput } from './errors.ts'
 
 export interface ImageLimits {
   maxWidth: number
@@ -42,20 +42,20 @@ export const resolveImageLimit = (
   name: keyof typeof defaults,
 ): number => positiveInteger(name, options[name] ?? defaults[name])
 
+const limitNames = [
+  'maxWidth',
+  'maxHeight',
+  'maxPixels',
+  'maxInputBytes',
+  'maxFrames',
+  'maxWebpHuffmanBytes',
+  'maxDecodedBytes',
+] as const
+
 export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits> => {
   if (options === undefined) return defaults
   const limits: ImageLimits = { ...defaults }
-  for (const name of [
-    'maxWidth',
-    'maxHeight',
-    'maxPixels',
-    'maxInputBytes',
-    'maxFrames',
-    'maxWebpHuffmanBytes',
-    'maxDecodedBytes',
-  ] as const) {
-    limits[name] = resolveImageLimit(options, name)
-  }
+  for (const name of limitNames) limits[name] = resolveImageLimit(options, name)
   const { maxAnimationPixels } = options
   if (maxAnimationPixels !== undefined)
     limits.maxAnimationPixels = positiveInteger('maxAnimationPixels', maxAnimationPixels)
@@ -67,15 +67,35 @@ export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits
  * for. A size counts only when the caller limits it. Use `resolveLimits` for what a read holds.
  */
 export const resolveDeclaredLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
-  const none = Number.MAX_SAFE_INTEGER
-  return resolveLimits({
-    ...options,
-    maxWidth: options.maxWidth ?? none,
-    maxHeight: options.maxHeight ?? none,
-    maxPixels: options.maxPixels ?? none,
-    maxInputBytes: options.maxInputBytes ?? none,
-    maxFrames: options.maxFrames ?? none,
-    maxDecodedBytes: options.maxDecodedBytes ?? none,
+  const limits = { ...options }
+  for (const name of limitNames) {
+    if (name !== 'maxWebpHuffmanBytes') limits[name] = options[name] ?? Number.MAX_SAFE_INTEGER
+  }
+  return resolveLimits(limits)
+}
+
+function checkLimit(
+  limit: keyof ImageLimits,
+  limits: ImageLimits,
+  required: number | bigint,
+  subject: string,
+  unit: 'bytes' | 'pixels' | 'frames' = 'pixels',
+  stage: 'open' | 'decode' | 'plan' = 'decode',
+) {
+  const allowed = limits[limit]
+  if (allowed === undefined || required <= allowed) return
+  const message =
+    limit === 'maxWidth' || limit === 'maxHeight' || limit === 'maxFrames'
+      ? `${subject} ${required} exceeds ${limit} ${allowed}`
+      : `${subject} ${required} ${unit}; ${limit} is ${allowed}`
+  throw new ImageError('LIMIT_EXCEEDED', message, {
+    details: {
+      stage,
+      limit,
+      unit,
+      allowed,
+      ...(required <= Number.MAX_SAFE_INTEGER && { required: Number(required) }),
+    },
   })
 }
 
@@ -85,21 +105,16 @@ export const validateAnimationPixels = (
   width: number,
   height: number,
   frames: number,
-  { maxAnimationPixels }: ImageLimits,
+  limits: ImageLimits,
 ): void => {
-  if (maxAnimationPixels === undefined) return
+  if (limits.maxAnimationPixels === undefined) return
   const pixels = BigInt(width) * BigInt(height) * BigInt(frames)
-  if (pixels > BigInt(maxAnimationPixels))
-    throw limitExceeded(
-      `Animation has ${pixels} pixels; maxAnimationPixels is ${maxAnimationPixels}`,
-    )
+  checkLimit('maxAnimationPixels', limits, pixels, 'Animation has', 'pixels', 'plan')
 }
 
 export const validateInputSize = (size: number, limits: ImageLimits): void => {
   if (!Number.isSafeInteger(size) || size < 0) throw invalidInput('Input size is invalid')
-  if (size > limits.maxInputBytes) {
-    throw limitExceeded(`Input is ${size} bytes; maxInputBytes is ${limits.maxInputBytes}`)
-  }
+  checkLimit('maxInputBytes', limits, size, 'Input is', 'bytes', 'open')
 }
 
 export const validateImageDimensions = (
@@ -113,26 +128,14 @@ export const validateImageDimensions = (
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw invalidInput(`Invalid image dimensions: ${width}x${height}`)
   }
-  if (width > limits.maxWidth) {
-    throw limitExceeded(`Image width ${width} exceeds maxWidth ${limits.maxWidth}`)
-  }
-  if (height > limits.maxHeight) {
-    throw limitExceeded(`Image height ${height} exceeds maxHeight ${limits.maxHeight}`)
-  }
+  checkLimit('maxWidth', limits, width, 'Image width')
+  checkLimit('maxHeight', limits, height, 'Image height')
   if (!Number.isInteger(frames) || frames < 1) throw invalidInput(`Invalid frame count: ${frames}`)
-  if (frames > limits.maxFrames) {
-    throw limitExceeded(`Image frame count ${frames} exceeds maxFrames ${limits.maxFrames}`)
-  }
+  checkLimit('maxFrames', limits, frames, 'Image frame count', 'frames')
 
   const pixels = BigInt(width) * BigInt(height)
-  if (pixels > BigInt(limits.maxPixels)) {
-    throw limitExceeded(`Image has ${pixels} pixels; maxPixels is ${limits.maxPixels}`)
-  }
+  checkLimit('maxPixels', limits, pixels, 'Image has')
 
   const decodedBytes = pixels * BigInt(decodedBytesPerPixel)
-  if (decodedBytes > BigInt(limits.maxDecodedBytes)) {
-    throw limitExceeded(
-      `Worst-case decoded size is ${decodedBytes} bytes; maxDecodedBytes is ${limits.maxDecodedBytes}`,
-    )
-  }
+  checkLimit('maxDecodedBytes', limits, decodedBytes, 'Worst-case decoded size is', 'bytes')
 }

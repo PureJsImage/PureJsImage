@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { inspectJpegXlStructure } from '../src/codec-entries/jpegxl.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import type { ImageSource } from '../src/index.ts'
+import { defaultImageLimits, validateImageDimensions } from '../src/limits.ts'
 import { Image } from './image-library.ts'
 
 const pngSignature = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)
@@ -99,11 +100,58 @@ const expandingGif = (): Uint8Array =>
   )
 
 describe('decompression bomb limits', () => {
+  it.each([
+    ['maxWidth', 'pixels', 3],
+    ['maxHeight', 'pixels', 2],
+    ['maxFrames', 'frames', 5],
+    ['maxPixels', 'pixels', 6],
+    ['maxDecodedBytes', 'bytes', 24],
+  ] as const)('reports the exact %s boundary', (limit, unit, required) => {
+    const check = (allowed: number) =>
+      validateImageDimensions(3, 2, 5, { ...defaultImageLimits, [limit]: allowed })
+    expect(() => check(required)).not.toThrow()
+    expect(() => check(required - 1)).toThrow(
+      expect.objectContaining({
+        code: 'LIMIT_EXCEEDED',
+        details: { stage: 'decode', limit, unit, allowed: required - 1, required },
+      }),
+    )
+  })
+
+  it('keeps an unsafe pixel count exact in the message and out of JSON numbers', () => {
+    const check = () =>
+      validateImageDimensions(100000001, 100000001, 1, {
+        ...defaultImageLimits,
+        maxWidth: 100000001,
+        maxHeight: 100000001,
+      })
+    expect(check).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('10000000200000001'),
+        details: {
+          stage: 'decode',
+          limit: 'maxPixels',
+          unit: 'pixels',
+          allowed: defaultImageLimits.maxPixels,
+        },
+      }),
+    )
+  })
+
   it('accepts a large image source without reading its payload and honors a lower byte limit', async () => {
     const source = new SparsePngSource(144_000_000)
     await expect(
       Image.open(source, { limits: { maxInputBytes: 128 * 1024 * 1024 } }),
-    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'open',
+        limit: 'maxInputBytes',
+        allowed: 128 * 1024 * 1024,
+        required: source.size,
+        unit: 'bytes',
+      },
+    })
     expect(source.reads).toBe(0)
     await Image.open(source)
     expect(source.reads).toBe(1)
