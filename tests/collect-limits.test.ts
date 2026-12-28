@@ -440,3 +440,56 @@ it.each(['00AD', '2010'])('checks a standalone printed U+%s on a turned page', a
   expect(line?.notes.join(' ')).toContain('sign')
   expect(line?.value).toBeUndefined()
 })
+
+it('checks a minus between a unit and the next amount', async () => {
+  const file = sheet(
+    [
+      ['Device', 26, 175, 12],
+      ['Mass', 235, 175, 12],
+      ['Score', 360, 175, 12],
+      ['Foxtrot', 26, 154, 12],
+      ['56 kg', 228, 154, 12],
+      ['-', 305, 154, 12],
+      ['15.16', 362, 154, 12],
+      ['Golf', 26, 133, 12],
+      ['80 kg', 228, 133, 12],
+      ['7.50', 369, 133, 12],
+    ],
+    '299 120 m 299 190 l S',
+    '/Rotate 270',
+    '430 210',
+  )
+  const [score] = await linesOf(file, {
+    score: { row: 'Foxtrot', heading: 'Score', unit: '1', min: 0 },
+  })
+  expect([score?.state, score?.value, score?.within]).toEqual(['look', undefined, undefined])
+  expect(score?.notes.join(' ')).toContain('sign')
+})
+
+it('keeps a right-aligned count before a dash in the next column', async () => {
+  for (const rule of ['', '195 12 m 195 84 l S']) {
+    for (const amount of ['24 kg', '']) {
+      const file = sheet(
+        [
+          ['Device', 20, 68, 12],
+          ['Count', 156, 68, 12],
+          ['Mass', 222, 68, 12],
+          ['Beta', 20, 44, 12],
+          ['32', 175, 44, 12],
+          ['-', 201, 44, 12],
+          [amount, 222, 44, 12],
+          ['Gamma', 20, 20, 12],
+          ['33', 175, 20, 12],
+          ['25 kg', 222, 20, 12],
+        ],
+        rule,
+        '',
+        '300 96',
+      )
+      const [count] = await linesOf(file, {
+        count: { row: 'Beta', heading: 'Count', unit: '1', min: 0 },
+      })
+      expect(count).toMatchObject({ value: 32, state: 'yes', within: 'yes', notes: [] })
+    }
+  }
+})
