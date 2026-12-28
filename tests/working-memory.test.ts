@@ -464,6 +464,45 @@ describe('managed conversion', () => {
     }
   })
 
+  it('refuses an ICC profile between progressive scans without suggesting partial decoding', async () => {
+    const jpeg = await fixture(true)
+    const scan = Buffer.from([255, 218])
+    const second = jpeg.indexOf(scan, jpeg.indexOf(scan) + 2)
+    expect(second).toBeGreaterThan(0)
+    const profile = displayP3RgbProfile()
+    const length = profile.length + 16
+    const input = Buffer.concat([
+      jpeg.subarray(0, second),
+      Buffer.from([255, 226, length >> 8, length & 255]),
+      Buffer.from('ICC_PROFILE\0\x01\x01'),
+      profile,
+      jpeg.subarray(second),
+    ])
+    expect((await convert(input, recipe)).size).toBeGreaterThan(0)
+    const { managedMemory } = await explainConvert(input, recipe, {
+      destination: 'sink',
+      maxManagedBytes,
+    })
+    const allowed = managedMemory?.requiredBytes
+    if (!allowed) throw new Error(managedMemory?.reason)
+    for (const tolerantDecoding of [false, 'partial'] as const) {
+      const sink = destinationSink()
+      const result = convert(
+        input,
+        { ...recipe, tolerantDecoding },
+        { sink, maxManagedBytes: allowed },
+      )
+      await expect(result).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        message: expect.stringContaining('ICC profile'),
+        details: { stage: 'plan', limit: 'maxManagedBytes', allowed, bytesWritten: 0 },
+      })
+      await expect(result).rejects.not.toThrow(/partial|tolerantDecoding/)
+      expect(sink.write).not.toHaveBeenCalled()
+      expect(sink.abort).toHaveBeenCalledTimes(1)
+    }
+  })
+
   it('uses one source session and reads only headers for a progressive plan', async () => {
     const input = await fixture(true)
     const frame = input.indexOf(Buffer.from([255, 194]))

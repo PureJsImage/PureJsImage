@@ -296,7 +296,9 @@ export class WorkingFrame {
       throw limitExceeded(`JPEG ICC profile exceeds ${MAX_ICC_PROFILE_BYTES} bytes`)
     if (this.inspectOnly) this.#iccBytes = Math.max(bytes, this.#iccBytes ?? 0)
     else if (this.#iccBytes === undefined || bytes > this.#iccBytes)
-      throw invalidInput('JPEG ICC profile grew after memory planning')
+      throw unsupportedOperation(
+        'There is no memory bound for a JPEG ICC profile that appears or grows after planning.',
+      )
   }
   inspectOnly = true
   get header(): (import('./codec.ts').ImageDecoder & JpegSamplingInfo) | undefined {
