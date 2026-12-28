@@ -1,5 +1,5 @@
 import { measurementJson } from '../analysis/measurements/request.ts'
-import { ImageError } from '../errors.ts'
+import { ImageError, type ImageErrorDetails } from '../errors.ts'
 import { cliMessage, typedPath } from '../inspect/flags.ts'
 import { escaped } from './escaped.ts'
 
@@ -30,6 +30,28 @@ export function answered(answer: object | string, args: readonly string[], basen
   return { stdout: `${escaped(json)}\n`, exitCode }
 }
 
+function conversionMessage(message: string, args: readonly string[], details?: ImageErrorDetails) {
+  if (args[0] !== 'convert') return message
+  if (details?.limit === 'maxManagedBytes' && details.stage === 'plan') {
+    const { required, allowed, bytesWritten } = details
+    const retry =
+      bytesWritten === 0 &&
+      required !== undefined &&
+      allowed !== undefined &&
+      required > allowed &&
+      Number.isSafeInteger(required)
+        ? `For the same output, retry with --max-managed-bytes ${required} if memory permits.`
+        : 'No known retry keeps the same output within this budget.'
+    return `${message} ${retry}`
+  }
+  if (
+    message.startsWith('Add the required companion') &&
+    args.some((arg) => /^--reader(?:=|$)/u.test(arg))
+  )
+    return 'Run inspect without --reader to check the file type before adding a companion.'
+  return message
+}
+
 /** One line of JSON for the error output. `unknown` is the message for an error of the system. */
 export function refused(
   error: unknown,
@@ -39,8 +61,9 @@ export function refused(
   unknown: string,
 ) {
   const code: string = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'
+  const details = !aborted && error instanceof ImageError ? error.details : undefined
   const message = aborted
-    ? 'Measurement cancelled'
+    ? 'Command cancelled'
     : error instanceof ImageError
       ? // The message of a step names its parameters, and these are no flags.
         error.name === 'StepError'
@@ -53,8 +76,8 @@ export function refused(
     schemaVersion: 1,
     error: {
       code,
-      message: message.slice(0, 4096),
-      details: !aborted && error instanceof ImageError ? error.details : undefined,
+      message: conversionMessage(message, args, details).slice(0, 4096),
+      details,
     },
   })
   // A step that checks a result failed, so no file was written.

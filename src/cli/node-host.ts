@@ -8,6 +8,7 @@ import { replaceManaged, writeNewFile, writeNewFiles } from '../inspect/output.t
 import { inspectionInput } from '../inspect/source.ts'
 import { nodeInput } from '../view/node.ts'
 import { replaced } from './arguments.ts'
+import { checkName } from './endings.ts'
 import type { CommandHost } from './host.ts'
 import { inputConflict } from './picture.ts'
 
@@ -65,6 +66,8 @@ export const nodeHost: CommandHost<string | URL> = {
   viewed: nodeInput,
   convert: async (input, recipe, options) =>
     (await import('../convert/node.ts')).convert(input, recipe, options),
+  explainConvert: async (input, recipe, options) =>
+    (await import('../convert/node.ts')).explainConvert(input, recipe, options),
   async convertTo(output, input, recipe, options) {
     const { convert, folderSink } = await import('../convert/node.ts')
     // OME-Zarr is a folder of files, unless the name asks for one ZIP file.
@@ -73,7 +76,12 @@ export const nodeHost: CommandHost<string | URL> = {
     const { FileSink } = await import('../node-sink.ts')
     return writeNewFile(
       output,
-      (path) => convert(input, recipe, { ...options, sink: new FileSink(path) }),
+      async (path) => {
+        const facts = await convert(input, recipe, { ...options, sink: new FileSink(path) })
+        // With --accept, only the encoder knows which format won.
+        if (recipe.accept) checkName(output, facts.mimeType.slice('image/'.length))
+        return facts
+      },
       options.signal,
     )
   },
