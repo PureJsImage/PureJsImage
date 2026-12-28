@@ -1,0 +1,59 @@
+benchmark/generated/package-metrics.json
+  s_d4ca00bc3d30aa::t_9b41999350b6dc 190,1760,1775,1784,1787,1790,1799
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_ea7487279b8ee5 251
+docs-astro/src/data/package-metrics.json
+  s_d4ca00bc3d30aa::t_b5ea4b0c02e158 190,1760,1775,1784,1787,1790,1799
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_7939bf97f30125 744
+docs/cite.md
+  s_d4ca00bc3d30aa::t_6cf546097accf3 60
+docs/evidence.md
+  s_d4ca00bc3d30aa::t_f8912901c21540 104,106,123
+src/cite/ask.ts
+  s_d4ca00bc3d30aa::t_12dba108373ebb 10,27,306,311-313,316,319-320,322,324,369-370,643
+src/cite/each-value.ts
+  s_d4ca00bc3d30aa::t_441f4ed6685f74 4,9,30,99-103,115-123,129,138,147,149,151,164-175,190,213,230-233,269,273
+src/cite/find.ts
+  s_d4ca00bc3d30aa::t_bcce2e5686cfe0 30-53,274-278,407
+src/cite/names-notes.ts
+  s_d4ca00bc3d30aa::t_f96a0a68f4402e 50-57
+src/cite/notes.ts
+  s_d4ca00bc3d30aa::t_213c8661a7afd8 3,16
+src/cite/number-context.ts
+  s_d4ca00bc3d30aa::t_d8e2abb656487f 14,96-97
+src/cite/rows-below.ts
+  s_d4ca00bc3d30aa::t_65d6a7443081a6 3,9,18,150-163,166,171-179,426,486,521,552,559-563,569
+src/cite/tables.ts
+  s_d4ca00bc3d30aa::t_4eb510c65cf98f 22,41,107,119-120,431,474-478,657,665,669-672,677-678
+src/cite/units.ts
+  s_d4ca00bc3d30aa::t_646faebfbb3bf1 59-61
+src/cite/value.ts
+  s_d4ca00bc3d30aa::t_73a64503a069c3 5-13,156,178,181
+src/collect/file.ts
+  s_d4ca00bc3d30aa::t_ebe39c2b972e8a 14,86,89-92,336,361,406,566
+src/collect/job.ts
+  s_d4ca00bc3d30aa::t_50179be5206346 7,31-37,79-82,90-95,172-175,189
+src/collect/types.ts
+  s_d4ca00bc3d30aa::t_7fcee730114172 45-48,50
+tests/collect.test.ts
+  s_d4ca00bc3d30aa::t_5b55f225da1581 354-398,589-613,677-691,732-749
+tests/folder-names.test.ts
+  s_d4ca00bc3d30aa::t_d9b22ec33bb147 134,138-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f7d04757028186771674b5b09e77b7d36159e37",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
