@@ -586,3 +586,62 @@ it('uses the cell border for a stored minus and checks strokes on both sides', a
   expect(last?.number).toBeUndefined()
   expect(last?.notes.join(' ')).toContain('sign')
 })
+
+it('checks a separate sign only inside its ruled cell on a turned page', async () => {
+  const input = sheet(
+    [
+      ['Device', 12, 93, 12],
+      ['Power (W)', 77, 93, 12],
+      ['Load (W)', 155, 93, 12],
+      ['Alpha', 12, 68, 12],
+      ['15.16', 82, 68, 12],
+      ['-', 126, 68, 12],
+      ['81.39', 155, 68, 12],
+      ['Beta', 12, 43, 12],
+      ['23.41', 82, 43, 12],
+      ['+', 116, 43, 12],
+      ['41.12', 155, 43, 12],
+      ['Gamma', 12, 18, 12],
+      ['35.92', 82, 18, 12],
+      ['52.91', 155, 18, 12],
+    ],
+    [
+      '0.6 w',
+      ...[5, 70, 143, 220].map((x) => `${x} 10 m ${x} 110 l S`),
+      ...[10, 35, 60, 85, 110].map((y) => `5 ${y} m 220 ${y} l S`),
+    ].join(' '),
+    '/Rotate 270',
+    '230 116',
+  )
+  const answer = await cite(input, { find: '15.16' })
+  expect(answer.found).toBe('unclear')
+  expect(answer.citations[0]?.value).toBeUndefined()
+  expect(answer.citations[0]?.notes.join(' ')).toContain('sign')
+
+  const cells = (await readTables(input)).tables.flatMap((t) => t.rows.flatMap((r) => r.values))
+  expect(cells.find((v) => v.text === '81.39')).toMatchObject({ number: 81.39, sure: true })
+  const plus = cells.find((v) => v.text.includes('23.41'))
+  expect(plus).toMatchObject({ number: 23.41, sure: false })
+  expect(plus?.notes.join(' ')).toContain('sign')
+})
+
+it('keeps an amount on its own line upright with its sign', async () => {
+  const input = sheet(
+    [
+      ['Name', 35, 55],
+      ['Price', 68, 55],
+      ['91.25', 35, 33],
+      ['-', 63, 33],
+      ['$94.94', 93, 26],
+      ['Beta', 35, 10],
+      ['$16.30', 65, 10],
+    ],
+    '',
+    '/Rotate 180',
+    '145 105',
+  )
+  const answer = await cite(input, { find: '94.94' })
+  expect(answer.found).toBe('unclear')
+  expect(answer.citations[0]?.value).toBeUndefined()
+  expect(answer.citations[0]?.notes.join(' ')).toContain('sign')
+})

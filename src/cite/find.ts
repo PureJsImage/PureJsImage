@@ -13,6 +13,7 @@ import {
 import { type Context, Surroundings } from './context.ts'
 import { type Placed, placed } from './direction.ts'
 import { type Match, plain, Search } from './match.ts'
+import { cellSigns } from './number-marks.ts'
 import { type Paper, unionOf } from './paper.ts'
 import { stepsBetween, unitsIn } from './units.ts'
 
@@ -513,7 +514,13 @@ export async function findPlaces(
       around.set(hit.page, place)
     }
     const context = await place.of(wordsOf(hit))
-    return { page: hit.page, match: hit.match, context, fits: compare.fits(hit, context) }
+    let { match } = hit
+    const first = hit.words[match.words[0] ?? -1]
+    if (first && /\d/u.test(match.text)) {
+      const { look, scale } = await place.look(context.turn, first)
+      match = cellSigns(hit.words, match, first, look, scale)
+    }
+    return { page: hit.page, match, context, fits: compare.fits(hit, context) }
   }
   let seen: Awaited<ReturnType<typeof read>>[] = []
   let scores: readonly number[] = []
