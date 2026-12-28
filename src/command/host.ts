@@ -1,7 +1,7 @@
 import { replaced } from '../cli/arguments.ts'
 import type { CommandHost } from '../cli/host.ts'
 import { inputConflict } from '../cli/picture.ts'
-import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { storeRoots } from '../inspect/collection.ts'
 import { isHttpInput } from '../inspect/flags.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
@@ -70,14 +70,36 @@ export function filesHost(
   let toPipe = false
   const checkSize = (path: string, bytes: number) => {
     if (bytes > maxInputBytes)
-      throw limitExceeded(
+      throw new ImageError(
+        'LIMIT_EXCEEDED',
         `"${path}" has ${shown(bytes)} bytes, and this shell opens files up to ${shown(maxInputBytes)} bytes.`,
+        {
+          details: {
+            stage: 'open',
+            limit: 'maxInputBytes',
+            unit: 'bytes',
+            allowed: maxInputBytes,
+            ...(Number.isSafeInteger(bytes) && { required: bytes }),
+          },
+        },
       )
   }
-  const checkOutput = (bytes: number) => {
+  const checkOutput = (bytes: number, complete = true) => {
     if (bytes > maxOutputBytes)
-      throw limitExceeded(
-        `The output is larger than ${shown(maxOutputBytes)} bytes, the most that this shell writes. Choose a smaller size, region or quality.`,
+      throw new ImageError(
+        'LIMIT_EXCEEDED',
+        `The output is larger than ${shown(maxOutputBytes)} bytes, the most that this shell writes. Check the shell limit before retrying.`,
+        {
+          details: {
+            stage: 'write',
+            limit: 'maxOutputBytes',
+            unit: 'bytes',
+            allowed: maxOutputBytes,
+            // A buffered prefix cannot tell us the size of the finished file.
+            ...(complete && { required: bytes }),
+            bytesWritten: 0,
+          },
+        },
       )
   }
   /** The files of the shell, with a size check and errors that name the path. */
@@ -203,7 +225,7 @@ export function filesHost(
       const sink = {
         async write(chunk: Uint8Array) {
           written += chunk.length
-          checkOutput(written)
+          checkOutput(written, false)
           await memory.write(chunk)
         },
         patch: memory.patch.bind(memory),
@@ -211,9 +233,21 @@ export function filesHost(
         abort: memory.abort.bind(memory),
       }
       const { convert } = await import('../convert/index.ts')
-      const facts = isDrawnPage(file)
-        ? await convert(file, recipe, { ...options, sink })
-        : await convert(file.bytes, recipe, { ...options, ...about(file), sink })
+      const writing = isDrawnPage(file)
+        ? convert(file, recipe, { ...options, sink })
+        : convert(file.bytes, recipe, { ...options, ...about(file), sink })
+      const facts = await writing.catch((error: unknown) => {
+        // A step can wrap a shell refusal and suggest raising the wrong limit.
+        signal.throwIfAborted()
+        if (
+          written > maxOutputBytes &&
+          error instanceof ImageError &&
+          error.cause instanceof ImageError &&
+          error.cause.details?.limit === 'maxOutputBytes'
+        )
+          throw error.cause
+        throw error
+      })
       await host.write(output, memory.toUint8Array(), false, signal)
       return facts
     },

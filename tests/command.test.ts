@@ -343,6 +343,13 @@ it('keeps the limits of the host and ends damaged files with one line', async ()
   const { all, files, run } = shell()
   const small = await run(['inspect', photo], { limits: { maxInputBytes: 100 } })
   expect(message(small)).toContain('this shell opens files up to 100 bytes')
+  expect(JSON.parse(small.stderr).error.details).toEqual({
+    stage: 'open',
+    limit: 'maxInputBytes',
+    unit: 'bytes',
+    allowed: 100,
+    required: all.get(photo)?.length,
+  })
   const large = await run(['view', photo], { limits: { maxPixels: 100 } })
   expect(message(large)).toContain('maxPixels (100)')
   all.set('drawn.pdf', pageFile('10 10 m 10 90 90 90 90 10 c h f'))
@@ -355,6 +362,21 @@ it('keeps the limits of the host and ends damaged files with one line', async ()
   const numbers = join(folder, 'numbers.tif')
   const written = await run(['convert', numbers, 'a.npy'], { limits: { maxOutputBytes: 100 } })
   expect(message(written)).toContain('larger than 100 bytes')
+  const refused = {
+    stage: 'write',
+    limit: 'maxOutputBytes',
+    unit: 'bytes',
+    allowed: 100,
+    bytesWritten: 0,
+  }
+  expect(message(written)).not.toContain('maxWorkingBytes')
+  expect(JSON.parse(written.stderr).error.details).toEqual(refused)
+  const retry = await run(['convert', photo, 'retry.png'])
+  expect(retry.exitCode).toBe(0)
+  expect(JSON.parse(full.stderr).error.details).toEqual({
+    ...refused,
+    required: all.get('retry.png')?.length,
+  })
   expect(all.has('a.png') || all.has('a.npy')).toBe(false)
   await expect(run(['--help'], { limits: { maxInputBytes: -1 } })).rejects.toThrow('maxInputBytes')
   await expect(run(['--help'], { limits: { maxOutputBytes: 0 } })).rejects.toThrow('maxOutputBytes')
