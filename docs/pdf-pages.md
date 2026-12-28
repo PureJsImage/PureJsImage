@@ -9,7 +9,7 @@ npx purejsimage text report.pdf --page 2 --json
 npx purejsimage view report.pdf --page 2 --zoom 90,160,770,350
 ```
 
-1. The first command reads all PDF files and pictures of a folder. It needs a version after 0.31.0.
+1. The first command reads all PDF files and pictures of a folder. It needs version 0.32.0 or newer.
 2. Look at the picture named in the second reply, and read its notes.
 3. The third reply has `lines`. Each line is a list of `[word, x, y, width, height]`. `pageCount` is the
    number of pages.

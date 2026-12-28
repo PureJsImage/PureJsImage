@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-27
+
 ### Added
 
 - [Check marked words and values](docs/evidence.md#check-the-pictures) with `--check NEW.png` in `text`, `tables` and `evidence`, or use `checkSheets` in Node.js and browsers.
@@ -3641,4 +3643,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.29.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...v0.29.0
 [0.30.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...v0.30.0
 [0.31.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...v0.31.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.31.0...HEAD
+[0.32.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.31.0...v0.32.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.32.0...HEAD

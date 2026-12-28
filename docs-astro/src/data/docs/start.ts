@@ -443,7 +443,6 @@ if (found.answer === 'yes') {
     id: 'find-changes',
     name: 'findChanges',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'findChanges(old: string | ImageInput | Iterable<ImageInput>, next: string | ImageInput | Iterable<ImageInput>, options?: FindChangesOptions): Promise<FindChangesReport>',
     summary:

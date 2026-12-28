@@ -34,7 +34,7 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - From 0.30.0 on: [find, compare and read pictures and PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [see what changed between two pictures](https://purejsimage.com/docs/api/compare.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
 - From 0.30.0 on: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
 - From 0.31.0 on: [cite the place of an answer in a PDF or picture](https://purejsimage.com/cite.md). People check it [here](https://purejsimage.com/cite/).
-- In a version after 0.31.0: [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports.md) and [scanned PDFs](https://purejsimage.com/guides/read-scanned-pdf.md)
+- In version 0.32.0 or newer: [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports.md) and [scanned PDFs](https://purejsimage.com/guides/read-scanned-pdf.md)
 - [Inspect a file in the browser](https://purejsimage.com/tools/image-inspector/) without uploading it, or use the [other tools](https://purejsimage.com/tools/)
 
 ## Measure scientific files

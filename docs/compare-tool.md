@@ -98,7 +98,7 @@ npx purejsimage compare manual-1.pdf manual-2.pdf
 ```
 
 It says which pictures are the same, edited, moved, new or gone. For PDF files it also lists changed
-words. This needs a version after 0.31.0.
+words. This needs version 0.32.0 or newer.
 [The guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/compare.md) explains the answer.
 
 ## Run it in Node.js

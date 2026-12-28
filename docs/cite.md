@@ -66,7 +66,7 @@ the command on the files of another shell.
 
 ## Ask by names
 
-When you do not know the value, name its row and its column. This needs a version after 0.31.0.
+When you do not know the value, name its row and its column. This needs version 0.32.0 or newer.
 
 ```sh
 npx purejsimage cite report.pdf --row 30 --heading 'Bits per pixel'
@@ -135,7 +135,7 @@ For a PDF page, the boxes of `purejsimage text report.pdf --page 2 --json` fit a
 ## Cite a number
 
 A citation can hold a number, its unit and the way to calculate it. `openCitation` then calculates the number
-again from the file. This needs a version after 0.31.0.
+again from the file. This needs version 0.32.0 or newer.
 
 ```js
 import { cite, openCitation } from 'purejsimage/cite'

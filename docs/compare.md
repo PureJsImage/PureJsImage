@@ -9,7 +9,7 @@ npx purejsimage compare photos-2025 photos-2026 --sheet changes.png
 npx purejsimage compare manual-1.pdf manual-2.pdf --pictures changes
 ```
 
-This needs a version after 0.31.0. The answer is short JSON with one line for each change:
+This needs version 0.32.0 or newer. The answer is short JSON with one line for each change:
 
 ```text
 {"schemaVersion":1,

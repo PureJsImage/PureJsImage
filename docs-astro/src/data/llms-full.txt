@@ -102,7 +102,7 @@ console.log(table.report)
 
 - [PDF page to PNG and words with coordinates](https://purejsimage.com/pdf.md) and [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
 - [Cite the place of an answer and check it again](https://purejsimage.com/cite.md) with `purejsimage/cite`. This needs version 0.31.0 or newer.
-- [Extract values from many PDF reports into one table](https://purejsimage.com/guides/one-table-from-many-reports.md) with `purejsimage/collect`, and [find a value in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf.md) with Tesseract or your own reader. Both need a version after 0.31.0.
+- [Extract values from many PDF reports into one table](https://purejsimage.com/guides/one-table-from-many-reports.md) with `purejsimage/collect`, and [find a value in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf.md) with Tesseract or your own reader. Both need version 0.32.0 or newer.
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md), [compare()](https://purejsimage.com/docs/api/compare.md) after `openImage()`, and [openView()](https://purejsimage.com/docs/api/open-view.md)
 

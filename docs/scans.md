@@ -23,7 +23,7 @@ console.log(answer.found, answer.reason)
 
 Look at the picture of the answer before you use the value. The program can read a 3 as an 8.
 
-This needs a version after 0.31.0. You choose the program or service that reads the picture.
+This needs version 0.32.0 or newer. You choose the program or service that reads the picture.
 
 ## The function
 

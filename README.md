@@ -97,7 +97,7 @@ console.log(photo.report)
 - `openView`, or `npx purejsimage view photo.jpg`
 - `openPdfPages` from `purejsimage/pdf-pages`, for whole PDF pages and their words
 
-`cite` from `purejsimage/cite` needs 0.31.0 or newer. Comparing folders or PDFs needs a version after 0.31.0.
+`cite` from `purejsimage/cite` needs 0.31.0 or newer. Comparing folders or PDFs needs version 0.32.0 or newer.
 
 [Every option in one page](docs/index.md)
 

@@ -2,7 +2,7 @@
 
 ## Quick Answer
 
-Use `run --request` to find peak ratios across a map. Add `"reject":"spectrum"` and the detector limit to check every channel. Add `"order":"highest","take":3` to save the three highest ratios with their spectra. These options need a version after 0.31.0.
+Use `run --request` to find peak ratios across a map. Add `"reject":"spectrum"` and the detector limit to check every channel. Add `"order":"highest","take":3` to save the three highest ratios with their spectra. These options need version 0.32.0 or newer.
 
 ## Find places above a limit
 
@@ -18,7 +18,7 @@ npx purejsimage run --reader wdf --input wood.wdf --output result --request '{
 }'
 ```
 
-Use the [wood map](/measurements/v1/wood.wdf), a new output folder and a version after 0.31.0. Of 4,200 places, **1,105 match** and every place has a usable ratio.
+Use the [wood map](/measurements/v1/wood.wdf), a new output folder and version 0.32.0 or newer. Of 4,200 places, **1,105 match** and every place has a usable ratio.
 The three highest are listed here. Coordinates start at zero.
 
 | Column | Row | Ratio A/B | Full spectrum |
@@ -51,7 +51,7 @@ For an interactive example, move across the [wood map](/measurements/v1/wood.wdf
 
 ## Measure a peak by position
 
-Run `npx purejsimage inspect wood.wdf` and find `peak-ratio` in `can`. The file supplies channel centers, but only you can choose which peaks matter. Replace both peaks and both backgrounds in the example command, check the rectangle in `roi` and remove `--example`. This command needs a version after 0.31.0.
+Run `npx purejsimage inspect wood.wdf` and find `peak-ratio` in `can`. The file supplies channel centers, but only you can choose which peaks matter. Replace both peaks and both backgrounds in the example command, check the rectangle in `roi` and remove `--example`. This command needs version 0.32.0 or newer.
 
 For a peak near 1100 cm⁻¹, set `"peakA":{"nearest":1100}`. For a band, use `"peakA":{"from":1084,"to":1102}`. Each background needs `from` and `to`. Both ends count. The nearest channel must be unique and the requested position must lie within the measured range. This sample stops at about 1515 cm⁻¹, so a request for 1600 fails.
 

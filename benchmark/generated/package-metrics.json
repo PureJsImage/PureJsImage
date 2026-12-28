@@ -186,8 +186,8 @@
   ],
   "package": {
     "name": "purejsimage",
-    "version": "0.31.0",
-    "unpackedPackageBytes": 25730839,
+    "version": "0.32.0",
+    "unpackedPackageBytes": 25730848,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1517,7 +1517,7 @@
       "minifiedJsBytes": 71153,
       "name": "Core API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 23106
+      "brotliBytes": 23120
     },
     {
       "category": "purejsimage-entry",
@@ -1742,7 +1742,7 @@
       "minifiedJsBytes": 8487,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3377
+      "brotliBytes": 3376
     },
     {
       "category": "purejsimage-entry",
@@ -1772,7 +1772,7 @@
       "minifiedJsBytes": 7020,
       "name": "Citations of pictures and pages, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1897
+      "brotliBytes": 1898
     },
     {
       "category": "purejsimage-entry",
@@ -1787,7 +1787,7 @@
       "minifiedJsBytes": 25686,
       "name": "The same values of many files, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 8969
+      "brotliBytes": 8976
     },
     {
       "category": "purejsimage-entry",
@@ -1796,13 +1796,13 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 11708,
+      "gzipBytes": 11709,
       "id": "command",
       "implementation": "package-core",
       "minifiedJsBytes": 30902,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 10193
+      "brotliBytes": 10194
     },
     {
       "category": "purejsimage-entry",
@@ -1826,13 +1826,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1529,
+      "gzipBytes": 1531,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 3345,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1345
+      "brotliBytes": 1344
     },
     {
       "category": "purejsimage-entry",
@@ -1841,13 +1841,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 154728,
+      "gzipBytes": 154729,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 494425,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 128385
+      "brotliBytes": 128452
     },
     {
       "category": "purejsimage-entry",
@@ -1856,13 +1856,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 95309,
+      "gzipBytes": 95310,
       "id": "analysis-registered",
       "implementation": "package-core",
       "minifiedJsBytes": 301127,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 80499
+      "brotliBytes": 80510
     },
     {
       "category": "purejsimage-entry",

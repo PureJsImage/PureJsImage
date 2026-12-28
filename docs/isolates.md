@@ -103,7 +103,7 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-These changes need a version after 0.31.0. Start with the browser bundle. Give it a Uint8Array
+These changes need version 0.32.0 or newer. Start with the browser bundle. Give it a Uint8Array
 made in its own context. The table lists the extra globals needed for the exact inputs below.
 A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
 
@@ -137,7 +137,7 @@ Run `node --experimental-vm-modules check.mjs` with Node.js 26. Look for `yes` a
 Use this test only with trusted code. A Node.js VM context
 lets you check for missing globals. It does not keep hostile code away from the host.
 
-For a JPEG, run `npm run module -- thumbnail image.js` with a version after 0.31.0.
+For a JPEG, run `npm run module -- thumbnail image.js` with version 0.32.0 or newer.
 Save this as `thumb.mjs` and run `node --experimental-vm-modules thumb.mjs`.
 Check that `thumb.jpg` is 800 pixels wide. The job enlarges small photos.
 

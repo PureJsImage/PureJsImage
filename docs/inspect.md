@@ -68,7 +68,7 @@ If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `sta
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 | `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
-`open` checks only the header. With a version after 0.31.0, `can` lists commands in a shell
+`open` checks only the header. With version 0.32.0 or newer, `can` lists commands in a shell
 and options, programs or requests in code. A `reason` explains why a step is unavailable.
 
 The report leaves out the names of channels, because they can identify people.
