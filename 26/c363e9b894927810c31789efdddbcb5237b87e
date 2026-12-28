@@ -1,0 +1,30 @@
+tests/compression-stream.test.ts
+  s_95313a9edec8e0::t_a6825f73e7992d 238-256
+  s_95313a9edec8e0::t_40081623ae7c6f 257
+src/compression/inflate.ts
+  s_8ccd3553d86d61::t_99be1ad2b36d16 8-13,204,219-220,282-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26c363e9b894927810c31789efdddbcb5237b87e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_95313a9edec8e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bd1e-4c93-75b3-8c13-1edd15ce327b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
