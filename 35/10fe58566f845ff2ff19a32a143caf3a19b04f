@@ -1,0 +1,30 @@
+docs-astro/src/pages/guides/isolates.astro
+  s_6c66c728ae6491::t_0dc79b65dfdde1 77,88,99
+docs/isolates.md
+  s_6c66c728ae6491::t_0dc79b65dfdde1 47
+  s_6c66c728ae6491::t_10cbe4b3040d7c 111
+  s_6c66c728ae6491::t_9dac626f373d74 45-46,72,112,203-204,259-260
+docs/cite.md
+  s_6c66c728ae6491::t_2b066579ba1e15 10,13,23,51,74,93,95,107,141,213
+  s_6c66c728ae6491::t_10cbe4b3040d7c 11-12,19-22
+docs-astro/src/pages/cite.astro
+  s_6c66c728ae6491::t_6cfd83e02cae5d 276
+examples/cloudflare-dynamic-worker/README.md
+  s_6c66c728ae6491::t_32bb391cfcfbbf 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3510fe58566f845ff2ff19a32a143caf3a19b04f",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
