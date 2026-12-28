@@ -1,0 +1,33 @@
+docs-astro/src/pages/guides/image-memory.astro
+  s_6c66c728ae6491::t_0adbf024b36f60 3
+  s_6c66c728ae6491::t_1758c7185b724e 1,6-43
+  s_6c66c728ae6491::t_98f44570a43f7d 2,4-5
+docs-astro/src/pages/guides/image-memory.md.ts
+  s_6c66c728ae6491::t_1758c7185b724e 1-5
+docs/image-memory.md
+  s_6c66c728ae6491::t_1758c7185b724e 1-123
+docs-astro/src/pages/guides.astro
+  s_6c66c728ae6491::t_1758c7185b724e 74
+ROADMAP.md
+  s_6c66c728ae6491::t_42c9f0ccbc8ea2 18-20
+docs-astro/src/data/tasks.ts
+  s_6c66c728ae6491::t_1152433bf14098 23-28
+docs/isolates.md
+  s_6c66c728ae6491::t_a9d7d4b4da1013 174,181-186,214-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0f0ef25f6bf19a57a8371668b97b371e9dad60e9",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
