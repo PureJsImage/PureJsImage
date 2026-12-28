@@ -856,6 +856,32 @@ describe('convert command', () => {
     },
   )
 
+  it.each([1, 1000, 262144, 1579109, 3676261])(
+    'gives one usable retry at a budget of %i',
+    async (allowed) => {
+      const input = join(folder, `plain-${allowed}.jpg`)
+      await writeFile(input, files.jpeg)
+      const output = join(folder, `retry-${allowed}.jpg`)
+      const args = [input, output, '--width', '40', '--max-managed-bytes']
+      const error = await failure(run(...args, String(allowed)))
+      if (!(error instanceof ImageError)) throw error
+      const reply = refused(error, ['convert', ...args, String(allowed)], basename, false, '')
+      const plan = await run(...args, String(allowed), '--explain')
+      if (!('plan' in plan)) throw new Error('Missing plan')
+      const full = plan.plan.managedMemory?.requiredBytes
+      if (!full) throw new Error('Missing bound')
+      if (error.details?.required === undefined) {
+        expect(error.message).toMatch(/at least .*explainConvert/)
+        expect(reply.stderr).toContain('--explain')
+        expect(reply.stderr).not.toContain('retry with')
+      } else {
+        expect(error.details.required).toBe(full)
+        expect(reply.stderr).toContain(`--max-managed-bytes ${full}`)
+      }
+      await expect(run(...args, String(full))).resolves.toMatchObject({ width: 40 })
+    },
+  )
+
   it('uses the same recipe and file sink for a budgeted plan and write', async () => {
     const photo = join(folder, 'photo.jpg')
     const output = join(folder, 'budget.jpg')

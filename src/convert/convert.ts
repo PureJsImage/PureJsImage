@@ -271,8 +271,7 @@ export function reserveHeaders(budget: Budget, bytes: number) {
       ...budget,
       status: 'over',
       buffers: [],
-      requiredBytes: bytes,
-      reason: `Header inspection needs at least ${bytes} bytes, above maxManagedBytes (${budget.maxBytes}).`,
+      reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
     })
 }
 

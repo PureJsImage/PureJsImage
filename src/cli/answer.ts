@@ -34,6 +34,8 @@ function conversionMessage(message: string, args: readonly string[], details?: I
   if (args[0] !== 'convert') return message
   if (details?.limit === 'maxManagedBytes' && details.stage === 'plan') {
     const { required, allowed, bytesWritten } = details
+    if (required === undefined && message.includes('explainConvert'))
+      return message.replace('Use explainConvert', 'Add --explain')
     const retry =
       bytesWritten === 0 &&
       required !== undefined &&
