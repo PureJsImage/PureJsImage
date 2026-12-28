@@ -1,8 +1,9 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { MemorySource, readExactly, type ImageSource } from '../../source.ts'
-import { parseXmlDocument, xmlChild, xmlLocalName, type XmlElement } from '../../xml.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
+import { parseXmlDocument, type XmlElement, xmlChild, xmlLocalName } from '../../xml.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -123,14 +124,8 @@ const parseX3p = async (
   if (main === undefined) throw invalidInput('X3P main.xml is missing')
   if (main.uncompressedBytes > limits.maxXmlBytes)
     throw limitExceeded(`X3P main.xml exceeds ${limits.maxXmlBytes} bytes`)
-  let source: string
-  try {
-    source = new TextDecoder('utf-8', { fatal: true }).decode(
-      await archive.read('main.xml', signal === undefined ? {} : { signal }),
-    )
-  } catch {
-    throw invalidInput('X3P main.xml is not valid UTF-8')
-  }
+  const xml = await archive.read('main.xml', signal === undefined ? {} : { signal })
+  const source = headerText(xml, 'X3P main.xml is not valid UTF-8')
   const root = parseXmlDocument(source, {
     maxCharacters: limits.maxXmlBytes,
     maxElements: 100_000,

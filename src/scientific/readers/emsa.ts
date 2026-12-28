@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import type { ScientificMetadataObject } from '../dataset.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
@@ -221,12 +222,8 @@ export const createEmsaReader = (options: Readonly<EmsaReaderOptions> = {}): Sci
         Math.min(context.primary.source.size, 4_096),
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      let text: string
-      try {
-        text = new TextDecoder('latin1', { fatal: true }).decode(bytes)
-      } catch {
-        return Object.freeze({ confidence: 0, reason: 'EMSA text is invalid' })
-      }
+      // Every byte is a Latin-1 letter.
+      const text = decoderFor('latin1').decode(bytes)
       const matches =
         /^#FORMAT\s*:.*(?:EMSA|MAS)/imu.test(text) && /^#(?:SPECTRUM|NPOINTS)\b/imu.test(text)
       if (!matches)
@@ -252,12 +249,7 @@ export const createEmsaReader = (options: Readonly<EmsaReaderOptions> = {}): Sci
         context.primary.source.size,
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      let text: string
-      try {
-        text = new TextDecoder('latin1', { fatal: true }).decode(bytes)
-      } catch {
-        throw invalidInput('EMSA file is not valid Latin-1 text')
-      }
+      const text = decoderFor('latin1').decode(bytes)
       const parsed = parseEmsa(text, limits, options.strictPointCount ?? false)
       const declaredPoints = Number(first(parsed.fields, 'NPOINTS'))
       const payload = new Uint8Array(parsed.y.length * 8)

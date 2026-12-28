@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../../source.ts'
 
 export type DigitalMicrographVersion = 3 | 4
@@ -356,8 +357,9 @@ const decodeTagName = (bytes: Uint8Array): string => {
       throw invalidInput('DM tag name contains control data')
     }
   }
+  const decoder = decoderFor('utf-8', { fatal: true })
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return decoder.decode(bytes)
   } catch {
     let output = ''
     for (const byte of bytes) output += String.fromCharCode(byte)
@@ -483,8 +485,9 @@ const finiteNumber = (value: number): number | string => {
 }
 
 const decodeString = (bytes: Uint8Array): string => {
+  const decoder = decoderFor('utf-8', { fatal: true })
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replaceAll('\0', '')
+    return decoder.decode(bytes).replaceAll('\0', '')
   } catch {
     let output = ''
     for (const byte of bytes) output += String.fromCharCode(byte)

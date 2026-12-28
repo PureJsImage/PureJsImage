@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
@@ -223,9 +224,10 @@ const parseIbw = async (
     labelSizes.reduce((sum, value) => sum + value, 0),
     readOptions,
   )
+  const decoder = decoderFor('utf-8', { fatal: true })
   let note: string
   try {
-    note = new TextDecoder('utf-8', { fatal: true }).decode(noteBytes).replaceAll('\r', '\n')
+    note = decoder.decode(noteBytes).replaceAll('\r', '\n')
   } catch {
     note = new TextDecoder('windows-1252').decode(noteBytes).replaceAll('\r', '\n')
   }

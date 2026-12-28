@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   normalizeScientificMetadataObject,
@@ -250,12 +251,10 @@ export const readVeloxJsonColumn = async (
   const nul = bytes.indexOf(0)
   if (nul >= 0) end = Math.min(end, nul)
   if (end === 0) throw invalidInput(`Velox EMD JSON dataset ${JSON.stringify(path)} is empty`)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end))
-  } catch {
-    throw invalidInput(`Velox EMD JSON dataset ${JSON.stringify(path)} is not UTF-8`)
-  }
+  const text = headerText(
+    bytes.subarray(0, end),
+    `Velox EMD JSON dataset ${JSON.stringify(path)} is not UTF-8`,
+  )
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -342,14 +341,10 @@ export const readVeloxJsonColumns = async (
     if (end === 0) {
       throw invalidInput(`Velox EMD JSON dataset ${JSON.stringify(path)} column ${column} is empty`)
     }
-    let text: string
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end))
-    } catch {
-      throw invalidInput(
-        `Velox EMD JSON dataset ${JSON.stringify(path)} column ${column} is not UTF-8`,
-      )
-    }
+    const text = headerText(
+      bytes.subarray(0, end),
+      `Velox EMD JSON dataset ${JSON.stringify(path)} column ${column} is not UTF-8`,
+    )
     let parsed: unknown
     try {
       parsed = JSON.parse(text)

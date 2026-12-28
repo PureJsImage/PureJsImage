@@ -2,6 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
+import { headerText } from '../../host-globals.ts'
 import type { DecodeCounter } from '../../raster.ts'
 import {
   type ImageSource,
@@ -178,13 +179,7 @@ const decodeStringBytes = (
   if (characterSet === 'ascii' && content.some((value) => value > 0x7f)) {
     throw invalidInput(`${label} is not ASCII`)
   }
-  try {
-    return new TextDecoder(characterSet === 'ascii' ? 'ascii' : 'utf-8', { fatal: true }).decode(
-      content,
-    )
-  } catch {
-    throw invalidInput(`${label} is not valid ${characterSet.toUpperCase()}`)
-  }
+  return headerText(content, `${label} is not valid ${characterSet.toUpperCase()}`, characterSet)
 }
 
 const safeProduct = (values: readonly number[], maximum: number, label: string): number => {
