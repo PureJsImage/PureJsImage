@@ -31,7 +31,8 @@ const text = (bytes: Uint8Array, start = 0, end = bytes.length) => {
     throw new ImageError('UNSUPPORTED_OPERATION', 'Provide TextDecoder to read image metadata.', {
       details: { missing: 'TextDecoder' },
     })
-  return (latin ??= new TextDecoder('latin1')).decode(bytes.subarray(start, end))
+  latin ??= new TextDecoder('latin1')
+  return latin.decode(bytes.subarray(start, end))
 }
 const positionText = /GPSL|GPSPos|atitude|geo:lat/u
 
