@@ -1,0 +1,65 @@
+{
+  "schema": "purejsimage.runtime-matrix/1",
+  "label": "Example using one pilot sample",
+  "rows": [
+    {
+      "job": "cite",
+      "mode": "binding",
+      "trial": 1,
+      "pass": "memory",
+      "status": "ok",
+      "expected": true,
+      "reason": null,
+      "location": "local",
+      "api": "purejsimage/cite",
+      "destination": "collect",
+      "input": {
+        "id": "sample-report",
+        "bytes": 768,
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58"
+      },
+      "bundle": {
+        "bytes": 5544578,
+        "sha256": "9c3fd2c423ff63e4ea95b481e19b6ed9f2a15be2f375d46f7ac2f5262db1c6a7"
+      },
+      "settings": { "calls": 1 },
+      "check": {
+        "kind": "answer+png",
+        "digest": "2e148cf6c7ed63309c75fa068a09924f9fa125b8df35cfe2ab8ef9652892f786"
+      },
+      "timing": { "loadMs": null, "firstMs": null, "warmMs": [] },
+      "memory": {
+        "processPeakRssBytes": null,
+        "guestSampleBytes": 810975,
+        "hostSampleBytes": 24152471,
+        "managedRequiredBytes": null,
+        "cgroupPeakBytes": null
+      },
+      "unavailable": {
+        "loadMs": "No load trial",
+        "firstMs": "Inspector attached",
+        "processPeakRssBytes": "Separate timing pass",
+        "managedRequiredBytes": "No plan",
+        "cgroupPeakBytes": "No cgroup"
+      }
+    },
+    {
+      "job": "page",
+      "mode": "isolated-vm",
+      "trial": 1,
+      "pass": "time",
+      "status": "untested",
+      "expected": true,
+      "reason": "isolated-vm is not installed",
+      "location": "local",
+      "input": {
+        "id": "sample-report",
+        "bytes": 768,
+        "sha256": "68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58"
+      },
+      "timing": null,
+      "memory": null,
+      "unavailable": {}
+    }
+  ]
+}
