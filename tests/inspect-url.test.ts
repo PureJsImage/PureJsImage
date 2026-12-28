@@ -110,7 +110,9 @@ for (const api of [node, portable]) {
     const result = await api.extract(input)
     expect(result.sidecar).not.toMatch(sensitive)
     expect(result.npy.length).toBeGreaterThan(0)
-    const session = await api.openInspection(input)
+    const opening = api.openInspection(input)
+    input.pathname = '/404'
+    const session = await opening
     try {
       expect((await session.readPoint(point)).value).toBe(2)
       expect((await session.preview()).width).toBe(2)

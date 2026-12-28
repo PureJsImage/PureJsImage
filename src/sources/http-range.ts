@@ -2,14 +2,14 @@ import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts
 import { ImageError, invalidInput, truncatedInput } from '../errors.ts'
 import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
 import {
+  type ImageSource,
+  type ImageSourceReadOptions,
   readLength,
   sourceReadEvidenceDependencies,
   stableSourceBuffers,
-  type ImageSource,
-  type ImageSourceReadOptions,
 } from '../source.ts'
-import type { RemoteSourceIdentity } from '../source-identity.ts'
-import { imageSourceIdentity, normalizeSourceIdentity } from '../source-identity.ts'
+import { imageSourceIdentity, type RemoteSourceIdentity } from '../source-identity-contract.ts'
+import { normalizeSourceIdentity } from '../source-identity-values.ts'
 
 const defaultBufferBytes = 262_144
 const defaultBufferSlots = 4

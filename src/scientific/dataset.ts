@@ -1053,6 +1053,15 @@ const normalizeLevels = (
   return Object.freeze(levels)
 }
 
+function uniqueIds(items: readonly { readonly id: string }[], kind: 'axis' | 'component') {
+  const ids = new Set<string>()
+  for (const { id } of items) {
+    if (ids.has(id)) throw invalidInput(`Scientific dataset ${kind} ${id} is duplicated`)
+    ids.add(id)
+  }
+  return ids
+}
+
 const parseDescriptor = (
   value: unknown,
   mode: ParseMode,
@@ -1081,11 +1090,7 @@ const parseDescriptor = (
   const axisInputs = arrayValue(input.axes, 'Scientific dataset axes')
   if (axisInputs.length < 1) throw invalidInput('Scientific dataset must contain at least one axis')
   const axes = Object.freeze(axisInputs.map((axis, index) => normalizeAxis(axis, index, mode)))
-  const axisIds = new Set<string>()
-  for (const axis of axes) {
-    if (axisIds.has(axis.id)) throw invalidInput(`Scientific dataset axis ${axis.id} is duplicated`)
-    axisIds.add(axis.id)
-  }
+  const axisIds = uniqueIds(axes, 'axis')
 
   const sampleType = enumValue(input.sampleType, sampleTypes, 'Scientific dataset sampleType')
   const componentInputs = arrayValue(input.components, 'Scientific dataset components')
@@ -1095,13 +1100,7 @@ const parseDescriptor = (
   const components = Object.freeze(
     componentInputs.map((component, index) => normalizeComponent(component, index)),
   )
-  const componentIds = new Set<string>()
-  for (const component of components) {
-    if (componentIds.has(component.id)) {
-      throw invalidInput(`Scientific dataset component ${component.id} is duplicated`)
-    }
-    componentIds.add(component.id)
-  }
+  uniqueIds(components, 'component')
 
   const levels = normalizeLevels(input.levels, axes, components.length, mode)
   const capabilitiesPath = 'Scientific dataset capabilities'

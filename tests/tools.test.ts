@@ -197,13 +197,17 @@ describe('an app in one file', () => {
   })
 
   it('stays small with a map reader and PNG', async () => {
-    const { outputFiles } = await page(`
+    const { outputFiles, metafile } = await page(`
       import { createTools } from './src/tools.ts'
       import { pngCodec } from './src/codec-entries/png.ts'
       import { gsfReader } from './src/scientific/readers/gsf.ts'
       Object.assign(globalThis, createTools({ codecs: [pngCodec], readers: [gsfReader] }))`)
     const [file] = outputFiles
     if (!file) throw new Error('No file')
+    // HTTP validators do not need the tables for hashing the whole file.
+    const [output] = Object.values(metafile.outputs)
+    expect(output?.inputs['src/source-identity.ts']).toBeUndefined()
+    expect(output?.inputs['src/inspect/session.ts']).toBeUndefined()
     expect(gzipSync(file.contents).length).toBeLessThan(350_000)
     expect(file.text).not.toMatch(/\bimport\(/u)
   })
