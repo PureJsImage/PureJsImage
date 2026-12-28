@@ -83,6 +83,10 @@ export function paired(rows: Row[]) {
     }
     metric('first ms', (r) => r.timing?.firstMs)
     metric('warm ms', (r) => median(r.timing?.warmMs ?? []))
+    metric('CPU ms per pass', (r) => r.measurements?.cpuMs)
+    metric('calls/s', (r) => r.measurements?.callsPerSecond)
+    metric('read bytes', (r) => r.measurements?.readBytes)
+    metric('output bytes', (r) => r.measurements?.outputBytes)
     metric('RSS MiB', (r) => r.memory?.processPeakRssBytes, mib)
     metric('host MiB', (r) => r.memory?.hostSampleBytes, mib)
     metric('guest MiB', (r) => r.memory?.guestSampleBytes, mib)

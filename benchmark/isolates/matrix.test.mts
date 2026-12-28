@@ -179,6 +179,13 @@ test('pairs alternating trials and marks changes that cross zero', () => {
   if (!last) throw Error('No trial')
   last.status = 'failed'
   const [first, warm] = paired(rows)
+  expect(paired(rows).some((r) => r.metric === 'CPU ms per pass')).toBe(false)
+  for (const item of rows)
+    item.measurements = { cpuMs: item.settings?.build === 'baseline' ? 12 : 11 }
+  expect(paired(rows).find((r) => r.metric === 'CPU ms per pass')).toMatchObject({
+    pairs: 5,
+    delta: '-1.0 [-1.0,-1.0]',
+  })
   expect(first).toMatchObject({ pairs: 5, omitted: 1, mark: '~', delta: '0.0 [-2.0,2.0]' })
   expect(warm).toMatchObject({
     metric: 'warm ms',
