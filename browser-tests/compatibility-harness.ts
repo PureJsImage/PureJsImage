@@ -918,7 +918,7 @@ const jpegPipeline = async (): Promise<BrowserWorkflowResult> => {
   }
   const large = await fetchBytes('/demo-data/hdr-surgery-synthetic-12mp.jpg')
   const thumbnail = await (await images.open(new Blob([large]))).resize({ width: 500 }).toRaw()
-  if (thumbnail.format !== 'rgb8' || crc32(thumbnail.data) !== 0x0aea4595)
+  if (thumbnail.format !== 'rgb8' || crc32(thumbnail.data) !== 0x16f1d108)
     throw new Error('Browser JPEG thumbnail pixels changed')
   return {
     detail: 'JPEG crop + resize + rotate + JPEG encode -> 100x120',
@@ -1391,10 +1391,11 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
     )
       throw new Error(`${variant} WASM JPEG crop missed acceleration or differed from TypeScript`)
   }
-  // With 4:2:0 the chroma grid already has half as many samples on each axis.
-  // Test the half-size boundary and all four coefficient strides.
+  // At 1/2 through 1/8, chroma keeps twice as many coefficients per axis.
+  // At 1/16, one DC coefficient per block suffices for every component.
   for (const reduction of [1, 2, 4, 8, 16] as const) {
-    const scale = Math.max(1, reduction / 2)
+    const scale = Math.min(8, reduction)
+    const chromaStride = Math.min(8, 16 / reduction)
     const decode = async (library: typeof images): Promise<Uint8Array> => {
       const image = await library.open(progressive)
       const { width } = await image.metadata()
@@ -1407,10 +1408,11 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
       strides.clear()
       const before = renders()
       const actual = await decode(library)
-      // At 1/8 the accelerated scans feed the single-coefficient TypeScript renderer.
+      // The TypeScript renderer handles both cases with one luma sample.
       if (
-        strides.size !== 1 ||
+        strides.size !== (chromaStride === 8 / scale ? 1 : 2) ||
         !strides.has(8 / scale) ||
+        !strides.has(chromaStride) ||
         renders() - before !== (scale === 8 ? 0 : 1)
       )
         throw new Error(`${variant} WASM progressive JPEG path missed scale ${scale}`)

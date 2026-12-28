@@ -15,14 +15,20 @@ import {
   type JpegIccChunk,
   parseJpegIccChunk,
 } from '../../codecs/jpeg-metadata.ts'
-import { type DecodeScalePlan, plannedDecodeScale, subsampling } from '../../decode-scale.ts'
+import {
+  componentSide,
+  type DecodeScalePlan,
+  needsChromaDetail,
+  plannedDecodeScale,
+  subsampling,
+} from '../../decode-scale.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../limits.ts'
 import type { PixelBlock, PixelFormat } from '../../pixel.ts'
 import type { ImageSink } from '../../sink.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 
-const abiVersion = 8
+const abiVersion = 9
 const components = 3
 const blockValues = 64
 const huffmanLengths = 16
@@ -263,7 +269,6 @@ const runProgressiveScan = (
     const first = selected[0]?.component
     if (!first) throw invalidInput('Empty progressive JPEG scan')
     const size = first.coefficientStride
-    const blockLength = size * size
     let rowValues = 0
     const planes = selected.map(({ component, table }, c) => {
       new Uint8Array(memory.buffer, hOffset, components)[c] = component.horizontalSampling
@@ -272,6 +277,7 @@ const runProgressiveScan = (
         new Uint8Array(memory.buffer, countsOffset[ac] + c * 16, 16).set(table.counts)
         new Uint8Array(memory.buffer, symbolsOffset[ac] + c * 256, 256).set(table.symbols)
       } else if (ac || high === 0) throw invalidInput('Progressive JPEG Huffman table is missing')
+      const blockLength = component.coefficientStride ** 2
       const lines = single ? 1 : component.verticalSampling
       const length = columns * (single ? 1 : component.horizontalSampling) * lines * blockLength
       const offset = rowValues
@@ -315,6 +321,8 @@ const runProgressiveScan = (
         restartInterval,
         size,
         ac && first.minimum ? 1 : 0,
+        selected[1]?.component.coefficientStride ?? 0,
+        selected[2]?.component.coefficientStride ?? 0,
       ) !== 0
     ) {
       throw invalidInput('Invalid progressive JPEG scan')
@@ -428,13 +436,14 @@ const progressiveLayout = (header: Uint8Array, limits: ImageLimits, minimumPixel
     maximumVerticalSampling,
     mcusPerColumn,
     mcusPerLine,
-    specs,
+    components: specs,
   }
 }
 
 const allocateProgressiveFrame = (
   layout: NonNullable<ReturnType<typeof progressiveLayout>>,
-  coefficientStride: number,
+  side: number,
+  matchChroma: boolean,
 ) => {
   const {
     width,
@@ -443,9 +452,10 @@ const allocateProgressiveFrame = (
     maximumVerticalSampling,
     mcusPerColumn,
     mcusPerLine,
-    specs,
+    components: specs,
   } = layout
-  const components: ProgressivePlane[] = specs.map((spec) => {
+  const components: ProgressivePlane[] = specs.map((spec, index) => {
+    const coefficientStride = componentSide(side, matchChroma, index)
     const blocksPerLineForMcu = spec.horizontalSampling * mcusPerLine
     const blocks = blocksPerLineForMcu * mcusPerColumn * spec.verticalSampling
     return {
@@ -470,6 +480,7 @@ const allocateProgressiveFrame = (
     maximumVerticalSampling,
     mcusPerColumn,
     mcusPerLine,
+    matchChroma,
     components,
   }
 }
@@ -576,14 +587,12 @@ const readProgressiveCoefficients = async (
         if (!layout) return undefined
         session = await acquire()
         if (!session) return undefined
+        const plan = options[plannedDecodeScale]
+        const matchChroma = !!options.matchChroma && needsChromaDetail(layout, plan)
         const scale =
-          options[plannedDecodeScale]?.(
-            layout.width,
-            layout.height,
-            false,
-            subsampling(layout.specs),
-          ) ?? 1
-        frame = allocateProgressiveFrame(layout, 8 / scale)
+          plan?.(layout.width, layout.height, false, subsampling(layout.components, matchChroma)) ??
+          1
+        frame = allocateProgressiveFrame(layout, 8 / scale, matchChroma)
       } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4) {
         return undefined
       } else if (marker === 0xdb) {
@@ -718,6 +727,9 @@ const readProgressiveCoefficients = async (
   }
 }
 
+const coefficientRowValues = (c: JpegCoefficientRenderImage['components'][number]) =>
+  c.blocksPerLineForMcu * c.verticalSampling * (c.coefficientStride ?? 8) ** 2
+
 const createDecoderPool = (
   instance: WebAssembly.Instance,
   maximumInputBytes: number,
@@ -834,7 +846,7 @@ const createDecoderPool = (
         const blockSize = 8 / scaleDenominator
         const coefficientStride = coefficients?.[0]?.coefficientStride ?? 8
         if (coefficientStride !== 8 && coefficientStride !== blockSize) return undefined
-        const coefficientCount = coefficientStride * coefficientStride
+        const matched = !!jpeg.matchChroma && blockSize < 8
         const scaledWidth = Math.ceil(jpeg.width / scaleDenominator)
         const scaledHeight = Math.ceil(jpeg.height / scaleDenominator)
         const cropped = region.width !== scaledWidth || region.height !== scaledHeight
@@ -967,16 +979,13 @@ const createDecoderPool = (
         }
         // Match the reference reader's lookahead on crops, which can end before EOI.
         const capacity = coefficients
-          ? coefficients.reduce(
-              (n, c) => n + c.blocksPerLineForMcu * c.verticalSampling * coefficientCount * 2,
-              0,
-            )
+          ? coefficients.reduce((n, c) => n + coefficientRowValues(c) * 2, 0)
           : Math.min(cropped ? 65_536 : decoderInputWindowBytes, inputLength - readOffset)
         const xMapOffset = Math.ceil((inputOffset + capacity) / 4) * 4
         const xMapBytes = needsXMap() ? scaledWidth * components * 10 : 0
         const planesOffset = xMapOffset + xMapBytes
         const planeBufferBytes = estimatedPlaneBytes(jpeg, blockSize)
-        const planesBytes = planeBufferBytes * 2
+        const planesBytes = planeBufferBytes * (matched ? 1 : 2)
         const outputOffset = planesOffset + planesBytes
         const outputBytes = scaledWidth * jpeg.maximumVerticalSampling * blockSize * 3
         const requiredBytes = outputOffset + outputBytes
@@ -1033,6 +1042,8 @@ const createDecoderPool = (
           tolerance,
           blockSize,
           coefficients ? (coefficientStride === 8 ? 1 : 2) : 0,
+          matched ? 1 : 0,
+          coefficients?.[1]?.coefficientStride ?? 8,
         )
         if (status !== 0) return undefined
         if (
@@ -1056,7 +1067,7 @@ const createDecoderPool = (
               const tile = new Int16Array(window.buffer, window.byteOffset, capacity / 2)
               let target = 0
               for (const c of coefficients) {
-                const count = c.blocksPerLineForMcu * c.verticalSampling * coefficientCount
+                const count = coefficientRowValues(c)
                 const from = coefficientRow * count
                 tile.set(c.coefficients.subarray(from, from + count), target)
                 target += count
@@ -1090,15 +1101,16 @@ const createDecoderPool = (
 }
 
 const estimatedPlaneBytes = (jpeg: DecoderRequest['jpeg'], blockSize: number): number =>
-  jpeg.components.reduce(
-    (total, component) =>
+  jpeg.components.reduce((total, component, index) => {
+    const side = componentSide(blockSize, !!jpeg.matchChroma, index)
+    return (
       total +
       jpeg.mcusPerLine *
         component.horizontalSampling *
-        blockSize *
-        (component.verticalSampling * blockSize + 2),
-    0,
-  )
+        side *
+        (component.verticalSampling * side + 2)
+    )
+  }, 0)
 
 const shouldAccelerate = (
   request: JpegAccelerationRequest,

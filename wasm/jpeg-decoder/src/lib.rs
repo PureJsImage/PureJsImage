@@ -9,7 +9,7 @@ const ZIG_ZAG: [usize; BLOCK_VALUES] = [
 ];
 
 // The ABI is intentionally scalar so it works in every modern WASM runtime.
-const ABI_VERSION: u32 = 8;
+const ABI_VERSION: u32 = 9;
 /// Gray, as for a block whose coefficients are all zero.
 const MISSING_SAMPLE: u8 = 128;
 const BLOCK: usize = 8;
@@ -128,7 +128,8 @@ struct DecoderState {
     width: usize,
     height: usize,
     maximum_vertical_sampling: usize,
-    block_size: usize,
+    block_sizes: [usize; COMPONENTS],
+    chroma_stride: usize,
     crop: Option<Crop444>,
     mcus_per_line: usize,
     mcus_per_column: usize,
@@ -167,6 +168,10 @@ struct DecoderState {
 }
 
 impl DecoderState {
+    fn matched(&self) -> bool {
+        self.block_sizes[0] != self.block_sizes[1]
+    }
+
     // The module starts with zeroed linear memory. Keep the idle state in BSS;
     // jpeg_decoder_start initializes the active buffers and geometry.
     const fn empty() -> Self {
@@ -183,7 +188,8 @@ impl DecoderState {
             width: 0,
             height: 0,
             maximum_vertical_sampling: 0,
-            block_size: 0,
+            block_sizes: [0; COMPONENTS],
+            chroma_stride: 0,
             crop: None,
             mcus_per_line: 0,
             mcus_per_column: 0,
@@ -282,6 +288,7 @@ static SCRATCH: SharedScratch = SharedScratch(UnsafeCell::new(Scratch {
     ac_extra: [[0; AC_EXTRA_PREFIXES]; COMPONENTS],
 }));
 
+#[cfg(not(test))]
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
     core::arch::wasm32::unreachable()
@@ -473,7 +480,7 @@ fn input_byte(scratch: &Scratch, offset: usize) -> Result<u8, u32> {
 
 #[inline(always)]
 fn plane_byte(scratch: &Scratch, buffer: usize, offset: usize) -> u8 {
-    // SAFETY: start validates both plane buffers and all callers use offsets
+    // SAFETY: start validates the plane storage and all callers use offsets
     // bounded by the computed per-row plane layout.
     unsafe {
         *((scratch.state.planes_pointer + buffer * scratch.state.plane_buffer_bytes + offset)
@@ -915,7 +922,7 @@ fn decode_block<const STORE: bool>(scratch: &mut Scratch, component: usize) -> R
     if STORE {
         // The reduced transforms read only the upper-left square of the DCT
         // block. The full-size path clears every coefficient on each use.
-        match scratch.state.block_size {
+        match scratch.state.block_sizes[component] {
             4 => {
                 for row in scratch.coefficients[..4 * BLOCK].chunks_exact_mut(BLOCK) {
                     row[..4].fill(0);
@@ -1422,10 +1429,12 @@ fn inverse_dct(
     has_ac: bool,
 ) {
     #[cfg(all(target_arch = "wasm32", feature = "simd"))]
-    if scratch.state.block_size == 4 && try_idct4(scratch, component, buffer, block_x, block_y) {
+    if scratch.state.block_sizes[component] == 4
+        && try_idct4(scratch, component, buffer, block_x, block_y)
+    {
         return;
     }
-    match scratch.state.block_size {
+    match scratch.state.block_sizes[component] {
         4 => return inverse_reduced(scratch, component, buffer, block_x, block_y, &BASIS_4),
         2 => return inverse_reduced(scratch, component, buffer, block_x, block_y, &BASIS_2),
         _ => {}
@@ -1532,8 +1541,8 @@ fn decode_mcu(scratch: &mut Scratch, row: usize, mcu_x: usize, buffer: usize) ->
         let reconstruct = scratch.state.crop.is_none_or(|crop| {
             mcu_x >= crop.first_column
                 && mcu_x <= crop.last_column
-                && row >= crop.y / scratch.state.block_size
-                && row <= (crop.end_y - 1) / scratch.state.block_size
+                && row >= crop.y / scratch.state.block_sizes[0]
+                && row <= (crop.end_y - 1) / scratch.state.block_sizes[0]
         });
         let mut recovered_restart = false;
         'components: for component in 0..COMPONENTS {
@@ -1589,7 +1598,7 @@ fn decode_mcu(scratch: &mut Scratch, row: usize, mcu_x: usize, buffer: usize) ->
 fn decode_mcu_row(scratch: &mut Scratch, row: usize, buffer: usize) -> Result<(), u32> {
     let first_x = scratch.state.decoded_mcus % scratch.state.mcus_per_line;
     if first_x == 0 && scratch.state.tolerant_decoding {
-        // SAFETY: start validates both complete plane buffers against WASM memory.
+        // SAFETY: start validates all plane storage against WASM memory.
         unsafe {
             core::ptr::write_bytes(
                 (scratch.state.planes_pointer + buffer * scratch.state.plane_buffer_bytes)
@@ -2242,10 +2251,10 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
         .state
         .pending_row
         .checked_mul(scratch.state.maximum_vertical_sampling)
-        .and_then(|value| value.checked_mul(scratch.state.block_size))
+        .and_then(|value| value.checked_mul(scratch.state.block_sizes[0]))
         .ok_or(ERROR_ARITHMETIC)?;
     let row_end = row_start
-        .checked_add(scratch.state.maximum_vertical_sampling * scratch.state.block_size)
+        .checked_add(scratch.state.maximum_vertical_sampling * scratch.state.block_sizes[0])
         .ok_or(ERROR_ARITHMETIC)?
         .min(scratch.state.height);
     if row_start >= row_end {
@@ -2257,9 +2266,13 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
     if required > scratch.state.output_capacity {
         return Err(ERROR_CAPACITY);
     }
-    let sampling = sampling(scratch);
+    let sampling = if scratch.state.matched() {
+        Sampling::Yuv444
+    } else {
+        sampling(scratch)
+    };
     // A reduced picture keeps the samples of the last block, as in the TypeScript codec.
-    if sampling != Sampling::Yuv444 && scratch.state.block_size == 8 {
+    if sampling != Sampling::Yuv444 && scratch.state.block_sizes[0] == 8 {
         repeat_edges(scratch, row_start);
     }
     if sampling == Sampling::Yuv420 {
@@ -2371,6 +2384,8 @@ pub extern "C" fn jpeg_decoder_start(
     tolerant_decoding: u32,
     block_size: u32,
     coefficient_rows: u32,
+    match_chroma: u32,
+    chroma_stride: usize,
 ) -> u32 {
     let scratch = scratch();
     let pointer = input_pointer as usize;
@@ -2461,7 +2476,19 @@ pub extern "C" fn jpeg_decoder_start(
     {
         return ERROR_CONFIGURATION;
     }
+    if match_chroma > 1
+        || (match_chroma == 1 && (block_size == 8 || sampling(scratch) != Sampling::Yuv420))
+    {
+        return ERROR_CONFIGURATION;
+    }
+    let matched = match_chroma == 1;
     let block_size = block_size as usize;
+    let chroma_size = if matched { block_size * 2 } else { block_size };
+    let block_sizes = [block_size, chroma_size, chroma_size];
+    if coefficient_rows != 0 && (!matches!(chroma_stride, 2 | 4 | 8) || chroma_stride < chroma_size)
+    {
+        return ERROR_CONFIGURATION;
+    }
     let mut plane_bytes = 0usize;
     let mut plane_offsets = [0usize; COMPONENTS];
     let mut plane_widths = [0usize; COMPONENTS];
@@ -2476,13 +2503,14 @@ pub extern "C" fn jpeg_decoder_start(
         {
             return ERROR_CONFIGURATION;
         }
+        let side = block_sizes[component];
         let Some(plane_width) = (mcus_per_line as usize)
             .checked_mul(horizontal)
-            .and_then(|value| value.checked_mul(block_size))
+            .and_then(|value| value.checked_mul(side))
         else {
             return ERROR_ARITHMETIC;
         };
-        let plane_core_height = vertical * block_size;
+        let plane_core_height = vertical * side;
         let Some(bytes) = plane_width.checked_mul(plane_core_height + 2) else {
             return ERROR_ARITHMETIC;
         };
@@ -2506,7 +2534,7 @@ pub extern "C" fn jpeg_decoder_start(
     if plane_bytes > PLANE_CAPACITY || maximum_output > OUTPUT_CAPACITY {
         return ERROR_CAPACITY;
     }
-    let Some(required_plane_bytes) = plane_bytes.checked_mul(2) else {
+    let Some(required_plane_bytes) = plane_bytes.checked_mul(if matched { 1 } else { 2 }) else {
         return ERROR_ARITHMETIC;
     };
     if planes_length < required_plane_bytes || output_length < maximum_output {
@@ -2586,7 +2614,8 @@ pub extern "C" fn jpeg_decoder_start(
         width: width as usize,
         height: height as usize,
         maximum_vertical_sampling: maximum_vertical_sampling as usize,
-        block_size,
+        block_sizes,
+        chroma_stride,
         crop: None,
         mcus_per_line: mcus_per_line as usize,
         mcus_per_column: mcus_per_column as usize,
@@ -2604,7 +2633,7 @@ pub extern "C" fn jpeg_decoder_start(
         plane_widths,
         plane_core_heights,
         pending_buffer: 0,
-        current_buffer: 1,
+        current_buffer: usize::from(!matched),
         pending_row: 0,
         next_row: 0,
         output_y: 0,
@@ -2655,7 +2684,7 @@ pub extern "C" fn jpeg_decoder_crop_444(
         || restart_index > 8
         || (first_mcu != 0
             && (state.restart_interval == 0 || !first_mcu.is_multiple_of(state.restart_interval)))
-        || first_mcu / state.mcus_per_line > y as usize / state.block_size
+        || first_mcu / state.mcus_per_line > y as usize / state.block_sizes[0]
     {
         return ERROR_CONFIGURATION;
     }
@@ -2663,8 +2692,8 @@ pub extern "C" fn jpeg_decoder_crop_444(
         x: x as usize,
         y: y as usize,
         end_y: end_y as usize,
-        first_column: x as usize / state.block_size,
-        last_column: (end_x as usize - 1) / state.block_size,
+        first_column: x as usize / state.block_sizes[0],
+        last_column: (end_x as usize - 1) / state.block_sizes[0],
     });
     state.decoded_mcus = first_mcu;
     state.next_row = first_mcu / state.mcus_per_line;
@@ -2694,6 +2723,16 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
             };
             if let Err(status) = result {
                 return status;
+            }
+            // Matched planes need no neighboring rows. Keep only the last
+            // band pending until the end of the entropy stream is checked.
+            if scratch.state.matched() {
+                scratch.state.pending_row = row;
+                if scratch.state.next_row == scratch.state.mcus_per_column {
+                    scratch.state.pending = true;
+                    continue;
+                }
+                return render_pending(scratch).err().unwrap_or(STATUS_OK);
             }
             if !scratch.state.pending {
                 replicate_top(scratch, current);
@@ -2728,7 +2767,9 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
                 }
             }
             let pending = scratch.state.pending_buffer;
-            replicate_bottom(scratch, pending);
+            if !scratch.state.matched() {
+                replicate_bottom(scratch, pending);
+            }
             if let Err(status) = render_pending(scratch) {
                 return status;
             }
