@@ -1,0 +1,20 @@
+src/compression/inflate.ts
+  s_8ccd3553d86d61::t_99be1ad2b36d16 204-205,207-208,210
+  s_8ccd3553d86d61::t_747b6f1d1b6a75 211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed124c4db958cac749ae6b3faf48d4356fad56b7",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
