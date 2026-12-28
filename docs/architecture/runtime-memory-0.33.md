@@ -149,13 +149,19 @@ Check shared imports first if either grows.
 
 In `ci.yml`, every PR selects checks and runs the clean Node 26 job. Counts below exclude skipped jobs.
 Elapsed time includes waiting. Runner time adds job durations, including jobs that overlap.
-The two smaller examples predate the current selector. The last row is a recent scoped run.
+The first two examples predate the current selector. The last two rows are full runs.
 
 | PR and change | Node test jobs | Browser jobs | Total jobs | Last to finish | Elapsed | Runner time |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
 | [132, one JSON file](https://github.com/PureJsImage/PureJsImage/actions/runs/51635556364) | 0 | 4 | 6 | WebKit | 399 s | 593 s |
 | [130, view fix and related files](https://github.com/PureJsImage/PureJsImage/actions/runs/51630860591) | 3 | 12 | 19 | CodeQL | 643 s | 4,179 s |
 | [139, example and sandbox updates](https://github.com/PureJsImage/PureJsImage/actions/runs/52233856735) | 3 | 5 | 13 | CodeQL | 436 s | 1,750 s |
+| [137, all of 0.32.0](https://github.com/PureJsImage/PureJsImage/actions/runs/52223861078) | 9 | 17 | 47 | CodeQL | 683 s | 8,950 s |
+| [140, this milestone](https://github.com/PureJsImage/PureJsImage/actions/runs/52398982328) | 9 | 17 | 47 | CodeQL | 686 s | 8,933 s |
+
+The two full runs selected jobs with the same names. The row for 140 leaves out the time of one
+WebP job that waited for its checkout. The same job took 85 s for 137. Node test jobs took
+2,065 s in total against 2,229 s, and browser jobs 4,328 s against 4,116 s.
 
 Changes to `sandboxes/` also run [Sandbox installs](https://github.com/PureJsImage/PureJsImage/actions/runs/52233856729).
 For PR 139 the seven jobs ran in parallel with CI and took 54 s elapsed and 226 runner seconds.
@@ -166,7 +172,8 @@ of 22, 24 and 26, four browser jobs and CodeQL in addition to the two regular jo
 A change to `src/errors.ts` selects 1,307 of 1,421 Node files and browser cases.
 It also selects all seven Imazen formats, all three WASM formats, JPEG XL smoke, integrations,
 benchmark types and the measurement demos. The selector still skips 114 cases.
-These are selections only. The change in elapsed time for this milestone is unknown.
+These are selections only. This milestone changed no selection rule, so the same small change
+selects the same jobs.
 
 [Selection](../../scripts/ci-select.ts) runs all tests for changes to root `.nvmrc`, `.npmrc`,
 `tsconfig*.json`, `scripts/ci-*`, `.github/workflows/ci.yml`, dependencies or other root package
@@ -446,7 +453,7 @@ beat the 50% goal in every pair. Median warm time for single cells fell from 751
 ## Progress
 
 P0 marks required work. P1 is the next priority. P2 and hosted measurements are optional.
-118 of 132 items have evidence for the full outcome.
+130 of 132 items have evidence for the full outcome.
 Test names refer to [unit tests](../../tests/), [browser cases](../../browser-tests/),
 [site tests](../../browser-tests/site/), [runner checks](../../benchmark/isolates/),
 [Lambda](../../benchmark/aws-lambda/) or [sandboxes](../../sandboxes/).
@@ -941,46 +948,70 @@ A reference to part of an item only covers that part. A reference to its number 
       and 2.98 s after the change across three browsers. A repeat took 4.97 s. The 161 cases matching
       unit test titles added since `f3673534d` took 13.23 s in total. The slowest took 1.92 s.
       These sums on a shared machine exceed the 3 s target. Measure CI time separately.
-- [ ] G03 (P0, needs G01, G02). Target less than 10 s added to a comparable small PR. Keep costly runs optional.
+- [x] G03 (P0, needs G01, G02). Target less than 10 s added to a comparable small PR. Keep costly runs optional.
       Check for new required jobs, services, downloads or timing thresholds.
       On an idle machine the 38 changed or new test files took 37.3 s with two workers. The 31
       older ones took 31.5 s before, so 5.9 s were added. No workflow, lockfile or test
-      configuration changed. CI has yet to confirm this.
-- [ ] G04 (P0, needs G03). Compare matched scopes, selected jobs, test times, last finish and runner time.
+      configuration changed. In CI, PR 140 ran [the same 47 jobs](#what-a-small-pull-request-runs) as PR 137.
+- [x] G04 (P0, needs G03). Compare matched scopes, selected jobs, test times, last finish and runner time.
       Separate local estimates from CI. Recheck after removing avoidable overhead.
+      Evidence from the full runs of PR 137 and 140 in [the table](#what-a-small-pull-request-runs).
 - [x] G05a (P0, needs A03b). Inspect packed files and dependency graph for duplicate data, benchmarks,
       unexpected modules and native dependencies.
       Evidence from `ebd62dc33`, `package-guides.test.ts`, `npm run package:types` and [the pack](#package-checks).
 - [x] G05b (P0, needs G05a, F11). Verify size ceilings, single-file app, narrow imports and first site and demo
       loads. Fix growth without increasing ceilings.
       Evidence from `ebd62dc33`, `size:check`, `tools.test.ts`, `blocks.pw.ts`, `cdn.pw.ts` and `xray-memory.spec.ts`.
-- [ ] G06a (P0, needs G02, G05). Run focused checks and `npm run check` on the integrated tree. Check
+- [x] G06a (P0, needs G02, G05). Run focused checks and `npm run check` on the integrated tree. Check
       generated data, package, browser, site and smoke tests after fixes.
-      At `ebd62dc33`, 13,139 fast tests passed and four were skipped. At `ae1daddad`, 2,634 browser tests
-      passed and one failed. `51bee8010` fixed that test. Finish the full checks.
-- [ ] G06b (P0, needs G06a). Match changed areas to required slow tests, lane types, capability checks and
+      At `a91be46dd` all 17 steps before the tests in `npm run check` passed. 13,210 fast tests passed and
+      four were skipped. Site tests passed 71 cases in each of three browsers. CI at `582dd9bdb` passed all
+      17 browser jobs. No library code changed after `582dd9bdb`.
+- [x] G06b (P0, needs G06a). Match changed areas to required slow tests, lane types, capability checks and
       integrations. Record results and any inapplicable checks.
+      At `a91be46dd` 570 slow tests and `npm run integrations:check` passed. CI at `582dd9bdb` passed the
+      lane types, the clean checkouts on Node 22, 24 and 26, 12 of 13 image corpus
+      jobs and JPEG XL conformance. The WebAssembly job for WebP with SIMD waited for its checkout there.
+      Capability checks are among the 17 steps.
 
 ### H. Final checks
 
-- [ ] H01a (P0, needs G06). Verify current upstream changes are included. Run the README, examples and demos in a
+- [x] H01a (P0, needs G06). Verify current upstream changes are included. Run the README, examples and demos in a
       clean consumer of the local pack without workspace imports.
-- [ ] H01b (P0, needs H01a, E07). Identify the measured revision in every result. Rerun affected cells after
+      `origin/main` was still `f3673534d` when PR 140 opened. The README, memory guide and release article
+      examples ran as written from the pack of `582dd9bdb` in an empty folder, with no other package.
+- [x] H01b (P0, needs H01a, E07). Identify the measured revision in every result. Rerun affected cells after
       behavior changes.
-- [ ] H02a (P0, needs H01). Independently test API compatibility, memory accounting, partial writes,
+      Local results name `582dd9bdb` and hosted ones `c46713f30`. Commits after `c46713f30` changed library
+      code only for the optional WebAssembly decoder. The full local matrix ran again after that change.
+- [x] H02a (P0, needs H01). Independently test API compatibility, memory accounting, partial writes,
       cancellation, document answers and scientific values. Record reproducible findings and retest fixes.
-      Finish the memory review and independently recheck signs, picture ownership and browser types.
-- [ ] H02b (P0, needs H01). Review measurement claims, site usability, prose, package contents and CI cost.
+      Separate reviews covered API compatibility, document answers and scientific values. The last one ran at
+      `56b074da4`. All 406 random JPEG and PNG resizes passed with the exact bound and stopped before output
+      with one byte less. Live buffers of 20 large jobs stayed below their bounds. After 26 failures and
+      cancellations the next job gave the right file. Changing 25 returned arrays changed no later answer.
+      The packed types passed for bundlers and NodeNext with browser types only. It found no blocker.
+- [x] H02b (P0, needs H01). Review measurement claims, site usability, prose, package contents and CI cost.
       Reproduce unclear claims and verify corrections.
-- [ ] H03 (P0, needs H02). Inspect the diff for unrelated changes, generated drift, private data, large or
+      Separate reviews covered the site, the docs, the package and the measurements. The last one recomputed
+      705 pairs, 825 Lambda rows and 180 website rows. `56b074da4` corrects what it found.
+- [x] H03 (P0, needs H02). Inspect the diff for unrelated changes, generated drift, private data, large or
       unlicensed files and release edits. Verify attribution and Unreleased notes.
-- [ ] H04a (P0, needs H03). Match every P0 outcome to evidence or an exact blocker. Separate missed targets,
+      Checked at `56b074da4`. No version, dependency, workflow, lockfile or release pin changed. The three
+      binary files are the two JPEG decoders built from this repository and a picture from our sample report.
+      The checked text of all commits has no private paths or account data.
+- [x] H04a (P0, needs H03). Match every P0 outcome to evidence or an exact blocker. Separate missed targets,
       deferrals and unrun services. Check failed rows remain visible.
-- [ ] H04b (P0, needs H03). Start at the README in a clean install. Reproduce the main example and trace every
+      Every P0 item above names its evidence. [Missed goals](#missed-goals), [deferred work](#deferred-work),
+      [known limits](#known-limits) and [hosted work](#optional-hosted-work) are listed apart. The website shows failed and skipped cells.
+- [x] H04b (P0, needs H03). Start at the README in a clean install. Reproduce the main example and trace every
       positive claim to a result.
-- [ ] H05 (P0, needs H04). Prepare one integrated review with this list, results, commands, screenshots, tests, CI
+      The README example gave the documented file from the pack in an empty folder. Claims in the changelog
+      and the article link to [the results](#results), the Lambda table or [the optimization log](../../benchmark/optimization-log.md).
+- [x] H05 (P0, needs H04). Prepare one integrated review with this list, results, commands, screenshots, tests, CI
       impact, dependencies, limits and hosted status. Include corpus order if needed. Record the PR link after
       submission.
+      [PR 140](https://github.com/PureJsImage/PureJsImage/pull/140) holds the whole milestone.
 - [ ] H06 (P0, needs H05). Check required CI results on the final revision. Verify fixes on the same change.
       Identify prior failures or external blockers with evidence.
 
@@ -1014,6 +1045,8 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
 - On larger inputs WebP, GIF and BMP read the first 256 KiB twice. AVIF and JPEG 2000 reread
   most of that prefix. The HDR reader read the whole file twice in the test.
 - Samples can miss short or native allocations. Transfer can overlap execution.
+- When an input is damaged, a sink's `abort` can get the error before the byte count is added to it.
+  The error that the caller gets has the count.
 
 ## Missed goals
 
@@ -1029,7 +1062,6 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
 - In one Bun citation pair, RSS rose by 78 MiB. Repeat with both citation imports.
 - E03b met the goal for rows. Single cells missed it even with table reuse.
   Count repeated searches and crop draws before trying more reuse.
-- G03 needs comparable CI runs. G06a needs full checks with current metrics.
 
 ## Deferred work
 
@@ -1039,16 +1071,4 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
 
 ## Open P0 items in order
 
-1. **G03** Check the extra time and required jobs on a comparable small change.
-2. **G04** Compare matched CI selections and elapsed and runner time.
-3. **G06a** Verify generated data and run the integrated checks.
-4. **G06b** Complete the additional checks selected by the changed modules.
-5. **H01a** Check the latest tree and run the examples from a clean pack.
-6. **H01b** Match every result to its revision and rerun affected cases.
-7. **H02a** Finish independent memory and correctness reviews and retest findings.
-8. **H02b** Review evidence, usability, package contents and CI cost independently.
-9. **H03** Check the final diff, rights, generated files and release notes.
-10. **H04a** Account for every P0 outcome, failed row and external blocker.
-11. **H04b** Reproduce the README example and trace each positive claim.
-12. **H05** Prepare the integrated review with results, limits and screenshots.
-13. **H06** Verify required CI on the final revision and recheck fixes.
+1. **H06** Read the required CI results on the last commit of PR 140.
