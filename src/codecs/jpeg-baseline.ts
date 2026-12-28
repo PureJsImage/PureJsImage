@@ -837,7 +837,6 @@ const lastZigZagForSide = (side: number): number => {
 }
 
 const clearReducedCoefficients = (coefficients: Int32Array, lastZigZag: number): void => {
-  coefficients[0] = 0
   if (lastZigZag === 0) return
   coefficients[1] = 0
   coefficients[8] = 0
@@ -857,33 +856,7 @@ const clearReducedCoefficients = (coefficients: Int32Array, lastZigZag: number):
   coefficients[27] = 0
 }
 
-const skipRemainingAc = (
-  reader: JpegEntropyReader,
-  table: HuffmanTable,
-  startIndex: number,
-): void => {
-  let index = startIndex
-  while (index < 64) {
-    index = reader.skipRemainingAc(table.fastLengths, table.fastSymbols, index)
-    if (index < 0) return
-    // This code is longer than eight bits, or it lies at the end of the data.
-    const symbol = decodeHuffman(reader, table)
-    const zeroes = symbol >>> 4
-    const length = symbol & 15
-    if (length === 0) {
-      if (zeroes !== 15) return
-      index += 16
-      continue
-    }
-    index += zeroes
-    if (index >= 64) throw acOverflow()
-    reader.skipBits(length)
-    index += 1
-  }
-}
-
-// Return the end of the zigzag scan for the full-size IDCT. Reduced transforms
-// already have their own kernels and must not dispatch to the 8x8 shortcuts.
+// Return 1 for DC alone. Only full blocks use the low-frequency 8x8 shortcut.
 const decodeBlockLimited = (
   reader: JpegEntropyReader,
   component: FrameComponent,
@@ -895,12 +868,7 @@ const decodeBlockLimited = (
   clearReducedCoefficients(coefficients, lastZigZag)
   const dcLength = decodeHuffman(reader, component.dcTable)
   if (dcLength > 16) throw invalidInput('JPEG DC coefficient is invalid')
-  const nextPredictor = predictor + reader.receiveAndExtend(dcLength)
-  coefficients[0] = nextPredictor
-  if (lastZigZag === 0) {
-    skipRemainingAc(reader, component.acTable, 1)
-    return 64
-  }
+  coefficients[0] = predictor + reader.receiveAndExtend(dcLength)
   const acTable = component.acTable
   let index = 1
   while (index < 64) {
@@ -911,14 +879,15 @@ const decodeBlockLimited = (
     if (length === 0) {
       if (zeroes !== 15) break
       index += 16
-      if (index > lastZigZag) {
-        skipRemainingAc(reader, acTable, index)
-        break
-      }
       continue
     }
     index += zeroes
-    if (index >= 64) throw acOverflow()
+    if (index >= 64) {
+      // The old skip loop consumed a short code's magnitude before reporting
+      // overflow. Preserve the first error if the magnitude is truncated.
+      if (packed !== 0 && packed >> 12 === 0) reader.skipBits(length)
+      throw acOverflow()
+    }
     const amplitude = packed >> 12
     if (index <= lastZigZag) {
       coefficients[byte(zigZag, index)] =
@@ -927,12 +896,8 @@ const decodeBlockLimited = (
       reader.skipBits(length)
     }
     index += 1
-    if (index > lastZigZag) {
-      skipRemainingAc(reader, acTable, index)
-      break
-    }
   }
-  return 64
+  return index === 1 && lastZigZag !== 0 ? 1 : 64
 }
 
 // The first basis value squared is slightly above 1/8 in binary64, so an exact
@@ -954,15 +919,18 @@ const fillDcBlock = (
   stride: number,
   blockX: number,
   blockY: number,
+  side: number,
 ): void => {
   const basis = idctBasis[0] ?? 0
   const sample = idctSample(dc * quantization * basis * basis)
-  let offset = blockY * 8 * stride + blockX * 8
-  for (let y = 0; y < 8; y++, offset += stride) {
+  let offset = (blockY * stride + blockX) * side
+  for (let y = 0; y < side; y++, offset += stride) {
     output[offset] = sample
     output[offset + 1] = sample
+    if (side === 2) continue
     output[offset + 2] = sample
     output[offset + 3] = sample
+    if (side === 4) continue
     output[offset + 4] = sample
     output[offset + 5] = sample
     output[offset + 6] = sample
@@ -2315,6 +2283,7 @@ export const decodeBaselineJpeg = async function* (
                     planeWidth,
                     mcuColumn * component.horizontalSampling + blockX,
                     blockY + renderer.halo,
+                    transform.side,
                   )
                   continue
                 }
