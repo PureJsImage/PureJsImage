@@ -1,0 +1,39 @@
+benchmark/README.md
+  s_8ccd3553d86d61::t_7d70a83160bf34 1051-1054
+benchmark/aws-lambda/README.md
+  s_8ccd3553d86d61::t_d8f2e66becc189 37,51-93
+benchmark/aws-lambda/hosted-handler.ts
+  s_8ccd3553d86d61::t_739334f2cc718f 1-51
+benchmark/aws-lambda/hosted-plan.ts
+  s_8ccd3553d86d61::t_2e1bdbea0e4629 1-49
+benchmark/aws-lambda/hosted-stack.ts
+  s_8ccd3553d86d61::t_e87693aee3495d 1-72
+benchmark/aws-lambda/hosted.ts
+  s_8ccd3553d86d61::t_d679dea2abed76 1-357
+benchmark/aws-lambda/jobs.ts
+  s_8ccd3553d86d61::t_ad1afcfb58bfad 1-80
+benchmark/aws-lambda/local-handler.ts
+  s_8ccd3553d86d61::t_8c485d716f6a32 5,7
+benchmark/aws-lambda/local.test.ts
+  s_8ccd3553d86d61::t_aaf540968c6fe0 8,59-73
+benchmark/aws-lambda/local.ts
+  s_8ccd3553d86d61::t_7f6b257687bae3 3,5,7,9,79,93
+benchmark/isolates/report.mts
+  s_8ccd3553d86d61::t_07bfa2cb515d86 94-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "594f2dfa1ad2354c7b072d9e98e0751d66a53da9",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
