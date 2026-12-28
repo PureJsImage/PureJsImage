@@ -87,7 +87,7 @@ async function* pngParts(reader: SourceReader, size: number): AsyncGenerator<Par
   while (reader.position + 12 <= size) {
     const header = await reader.read(8)
     const length = new DataView(header.buffer, header.byteOffset, 8).getUint32(0)
-    const type = text(header, 4)
+    const type = String.fromCharCode(...header.subarray(4))
     const start = reader.position
     if (type === 'IEND') return
     if (start + length + 4 > size) throw damaged()
@@ -218,7 +218,7 @@ export async function heldMetadata(
 function endsWithImage(format: string, bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   if (format === 'webp') return view.getUint32(4, true) + 8 >= bytes.length
-  if (format === 'png') return text(bytes, bytes.length - 8, bytes.length - 4) === 'IEND'
+  if (format === 'png') return view.getUint32(bytes.length - 8) === 0x49454e44 // IEND
   if (format === 'gif') return bytes.at(-1) === 0x3b
   if (format !== 'jpeg') return true
   let end = 0
