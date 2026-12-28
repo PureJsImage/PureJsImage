@@ -418,7 +418,7 @@ beat the 50% goal in every pair. Median warm time for single cells fell by 39%.
 ## Progress
 
 P0 marks required work. P1 is the next priority. P2 and hosted measurements are optional.
-At `6f208b953`, 113 of 132 items have evidence for the full outcome.
+116 of 132 items have evidence for the full outcome.
 Test names refer to [unit tests](../../tests/), [browser cases](../../browser-tests/),
 [site tests](../../browser-tests/site/), [runner checks](../../benchmark/isolates/),
 [Lambda](../../benchmark/aws-lambda/) or [sandboxes](../../sandboxes/).
@@ -625,13 +625,15 @@ A reference to part of an item only covers that part. A reference to its number 
       Evidence from `ba031f9c5`, `local.test.ts` and [six cgroup limits](#long-lived-and-limited-hosts).
 - [ ] D14 (P1, needs D33). Test available [sandbox templates](../../sandboxes/) with a local pack. Distinguish
       building a template, running a hosted job and solving a task.
-      `a10139d11` and `run.test.ts` cover a staged job. Verify installation inside the actual template images.
+      `a10139d11` and `run.test.ts` cover a staged job. The template images are [deferred](#deferred-work).
 - [ ] D15 (P1, needs D31, D32). Run handlers locally and verify the deployment instructions against their
       inputs and outputs. List live runs separately.
       D31 and D32 cover local handlers and instructions. Check the full deployment inputs and outputs
       together.
-- [ ] D16 (P2, needs D17). Test one unresolved compatibility question on another available JS host. Record the
+- [x] D16 (P2, needs D17). Test one unresolved compatibility question on another available JS host. Record the
       version and answer without adding required tools.
+      GNOME JavaScript 1.88.0 ran all five reference jobs from the bundles of `d7ccef907`. It needs no added
+      globals. The runner does not require this host.
 
 #### Inputs and answers
 
@@ -677,9 +679,10 @@ A reference to part of an item only covers that part. A reference to its number 
       values, preview and byte ranges. Flag full reads.
       Evidence from `d047c944c`, `matrix.test.mts` and `xray-memory.spec.ts`. See
       [the exact reads](#more-images-and-documents).
-- [ ] D23a (P1, needs D25, D17). Check a WebP thumbnail and one selected animation frame with optional
+- [x] D23a (P1, needs D25, D17). Check a WebP thumbnail and one selected animation frame with optional
       acceleration measured separately.
-      Both default jobs passed at `460fb0282`. Measure the optional accelerator separately.
+      Both default jobs passed at `460fb0282`. With `d7ccef907` the separate job `webp-wasm` took 113 ms warm
+      and 171 ms for the first call. The JavaScript job took 210 and 288 ms.
 - [x] D23b (P1, needs D25, D17). Compare two 4K screenshots and prepare an image for vision input. Verify
       dimensions, format and byte ceiling.
       Evidence from `460fb0282` and [the optional jobs](../../benchmark/isolates/README.md#optional-jobs). The 4K
@@ -704,9 +707,10 @@ A reference to part of an item only covers that part. A reference to its number 
       memory, RSS, cgroup and provider data separately. Label configured limits.
       Evidence from `162f54c3d`, `7db102589`, `matrix.test.mts` and
       [sample limits](#exact-limits-and-live-buffers). Provider counters are untested.
-- [ ] D27a (P0, needs D26). Use fresh processes for high-water trials. Include idle and empty controls.
+- [x] D27a (P0, needs D26). Use fresh processes for high-water trials. Include idle and empty controls.
       Separate startup, input, first and warm compute, transfer and total time.
-      At `ebd62dc33` upload still overlaps workerd execution. Browser and bare V8 transfers lack separate times.
+      Evidence from `d7ccef907` and `matrix.test.mts`. A separate pass times the copy in, the run and the copy
+      out in workerd, browsers and bare V8. The ordinary total still includes an overlap in workerd.
 - [x] D27b (P0, needs D27a). Report wall time, CPU where available, throughput, bytes read and written, size
       and fidelity. Test missing platform counters without losing job results.
       Evidence from `8fd5b5685` and `matrix.test.mts`. Deno kept the answer with no RSS reading.
@@ -990,21 +994,22 @@ Local runs cannot establish hosted limits or prices.
 
 ## Deferred work
 
-No P1 or P2 decision yet. Give each deferred item an ID, a reason and a condition for revisiting it.
+- **D14** Install the package inside the real template images. The development machine had no access to a
+  container engine, and the hosted templates need accounts. Revisit it when a maintainer builds one of
+  the images from [the sandbox folder](../../sandboxes/README.md) or a service account is available.
 
 ## Open P0 items in order
 
-1. **D27a** Separate transfer time from execution in workerd, browsers and bare V8.
-2. **G03** Check the extra time and required jobs on a comparable small change.
-3. **G04** Compare matched CI selections and elapsed and runner time.
-4. **G06a** Verify generated data and run the integrated checks.
-5. **G06b** Complete the additional checks selected by the changed modules.
-6. **H01a** Check the latest tree and run the examples from a clean pack.
-7. **H01b** Match every result to its revision and rerun affected cases.
-8. **H02a** Finish independent memory and correctness reviews and retest findings.
-9. **H02b** Review evidence, usability, package contents and CI cost independently.
-10. **H03** Check the final diff, rights, generated files and release notes.
-11. **H04a** Account for every P0 outcome, failed row and external blocker.
-12. **H04b** Reproduce the README example and trace each positive claim.
-13. **H05** Prepare the integrated review with results, limits and screenshots.
-14. **H06** Verify required CI on the final revision and recheck fixes.
+1. **G03** Check the extra time and required jobs on a comparable small change.
+2. **G04** Compare matched CI selections and elapsed and runner time.
+3. **G06a** Verify generated data and run the integrated checks.
+4. **G06b** Complete the additional checks selected by the changed modules.
+5. **H01a** Check the latest tree and run the examples from a clean pack.
+6. **H01b** Match every result to its revision and rerun affected cases.
+7. **H02a** Finish independent memory and correctness reviews and retest findings.
+8. **H02b** Review evidence, usability, package contents and CI cost independently.
+9. **H03** Check the final diff, rights, generated files and release notes.
+10. **H04a** Account for every P0 outcome, failed row and external blocker.
+11. **H04b** Reproduce the README example and trace each positive claim.
+12. **H05** Prepare the integrated review with results, limits and screenshots.
+13. **H06** Verify required CI on the final revision and recheck fixes.
