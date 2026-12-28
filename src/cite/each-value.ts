@@ -13,7 +13,7 @@ import { withNotes } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import type { PageTable, TableRow, TableValue } from './table-types.ts'
-import { type RowParts, tablesOf, usualCells } from './tables.ts'
+import { type RowParts, tablesOf, usualCells, type Wanted } from './tables.ts'
 import type { Citation, CiteAnswer, CitedRegion, CiteOptions } from './types.ts'
 
 /** Values of one question that are cited. */
@@ -143,6 +143,7 @@ export async function citeEach(
   isRow: boolean,
   platform: FormatPlatform,
   options: CiteOptions,
+  lastSide?: Wanted['last'],
 ): Promise<EachAnswer> {
   const { signal } = options
   const rows = new WeakMap<TableRow, RowParts>()
@@ -152,6 +153,7 @@ export async function citeEach(
     beside,
     headingOnly: true,
     closest: isRow,
+    last: lastSide,
   })
   const { selected, doubt } = nearTitle(tables, options.near)
   const { skipped, other } = splitCells(selected, rows)
