@@ -1,0 +1,21 @@
+docs/convert.md
+  s_c67e2d86952571::t_8a1ac7e4edad80 94-164,257-258
+docs/image-pipeline.md
+  s_c67e2d86952571::t_8a1ac7e4edad80 621-624
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "11bddba0fe06c0d1fe518d3e1e98ac2eef07e6e7",
+  "prompts": {},
+  "sessions": {
+    "s_c67e2d86952571": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-45ed-70c2-8df2-a59e42cedf0b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
