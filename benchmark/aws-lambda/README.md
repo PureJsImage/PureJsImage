@@ -48,7 +48,7 @@ The quota allows one CPU worth of work across cores. Lambda changes CPU with mem
   file cache. Keep the two counters separate. For several trials report medians for times
   and the highest observed peaks. Keep failures in the table.
 
-## Optional AWS Lambda checklist for Aaron
+## Optional AWS Lambda checklist
 
 Hosted status is **untested**. Only run with separate approval and a cost cap. The existing
 [stack](stack.ts) and [runner](run.ts) cover a different set of jobs and sizes. They import

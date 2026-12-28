@@ -1,7 +1,7 @@
 # Check the same thumbnail on hosted Workers
 
-Hosted `direct`, `agent` and `binding` are **untested**. This checklist is for Aaron after
-separate approval. [Dynamic Workers require a paid plan](https://developers.cloudflare.com/dynamic-workers/pricing/).
+Hosted `direct`, `agent` and `binding` are **untested**. Get separate approval before
+you run this checklist. [Dynamic Workers require a paid plan](https://developers.cloudflare.com/dynamic-workers/pricing/).
 Use a private test project, a spending cap and a bounded number of calls. Give the operator
 access to only the test services and their logs. Disable public routes, preview URLs and
 workers.dev. Allow only a private test client through a service binding. The example accepts
