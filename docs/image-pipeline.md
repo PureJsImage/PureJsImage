@@ -618,6 +618,10 @@ orientation storage and returned files can use additional memory.
 
 ### Limit JPEG working memory
 
+For [a single `convert` call](convert.md#limit-memory-for-one-jpeg-resize), pass
+`maxManagedBytes` in the third argument. It also counts the file probes and metadata reads
+before the JPEG pass. The separate `limits.maxWorkingBytes` controls preview storage.
+
 Set `maxWorkingBytes` to reserve space for one JPEG thumbnail or a set of
 JPEG variants. The limit covers buffers managed by one call. Process RSS can
 be higher. Each concurrent call has its own budget.
