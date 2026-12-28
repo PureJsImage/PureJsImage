@@ -23,33 +23,13 @@ export const statusText: Record<Status, string> = {
   untested: '? Untested',
 }
 export const metrics = [
-  [
-    'guestSampleBytes',
-    'Guest',
-    'Largest sample of used V8 heap and backing storage in the agent isolate.',
-  ],
-  [
-    'hostSampleBytes',
-    'Host',
-    'Largest sample of used V8 heap and backing storage in the host isolate.',
-  ],
-  [
-    'processPeakRssBytes',
-    'Peak RSS',
-    'High water mark of the runtime process, including code, files, native allocations and startup.',
-  ],
-  [
-    'managedRequiredBytes',
-    'Managed',
-    'Upper bound on buffers the library counts for this operation.',
-  ],
-  ['loadMs', 'Load', 'Time to load the job module, where recorded separately.'],
-  [
-    'firstMs',
-    'First',
-    'First call in each fresh runtime. A dynamic Worker loads the guest during this call.',
-  ],
-  ['warmMs', 'Warm', 'Later calls in the same runtime. Each call contributes one time.'],
+  ['guestSampleBytes', 'Guest', 'Largest V8 heap and backing storage sample in the guest.'],
+  ['hostSampleBytes', 'Host', 'Largest V8 heap and backing storage sample in the host.'],
+  ['processPeakRssBytes', 'Peak RSS', 'High water mark for the process, including startup.'],
+  ['managedRequiredBytes', 'Managed', 'Buffer bound for one library call.'],
+  ['loadMs', 'Load', 'Time to load the job module.'],
+  ['firstMs', 'First', 'First call, including dynamic Worker guest startup.'],
+  ['warmMs', 'Warm', 'All later calls in the same runtime.'],
 ] as const
 type Metric = (typeof metrics)[number][0]
 
@@ -207,6 +187,10 @@ export function startMatrix() {
     element('measure').textContent = `${runtime(first)} · ${first.job} · ${label}`
     element('range').textContent = reading(group, key).detail
     element('scope').textContent = scope
+    if (first.mode === 'cgroup' && key === 'processPeakRssBytes')
+      element('scope').append(
+        ' RSS can exceed the limit because it includes shared pages charged to other cgroups.',
+      )
     element('pair').hidden = !columns(group).shown.some(
       ([key]) => key === 'guestSampleBytes' || key === 'hostSampleBytes',
     )
@@ -222,7 +206,7 @@ export function startMatrix() {
     try {
       element('raw').textContent = JSON.stringify(group, null, 2)
     } catch {
-      element('raw').textContent = 'The file nests too many values to display the full row.'
+      element('raw').textContent = 'Too many nested values to show.'
     }
     dialog.showModal()
     if (!imported) return
@@ -257,7 +241,7 @@ export function startMatrix() {
     body.replaceChildren()
     const selected = rows.filter((row) => row.job === task.value)
     element('local-title').textContent = selected.length
-      ? 'Local trials · select a reading to check for a match'
+      ? 'Local trials · select a reading'
       : 'No local trials for this task.'
     const { shown, note } = columns(selected)
     element('local-note').textContent = note
@@ -301,10 +285,11 @@ export function startMatrix() {
     if (!rows.length && tasks.some(([id]) => id === job)) task.value = job
     update()
   }
-  task.onchange = () => {
+  const selectTask = () => {
     history.replaceState(history.state, '', `#${task.value}`)
     update()
   }
+  task.onchange = selectTask
   window.addEventListener('pageshow', restoreTask)
   window.addEventListener('pagehide', () => {
     selection++
@@ -324,12 +309,13 @@ export function startMatrix() {
       if (selection !== token) return
       const result = readLocal(JSON.parse(text))
       rows = result.rows
-      if (!rows.some((row) => row.job === task.value)) {
+      notice.textContent = rows.length === 1 ? 'Loaded 1 row.' : `Loaded ${rows.length} rows.`
+      if (result.skipped) notice.textContent += ` Skipped ${result.skipped} (invalid or unrelated).`
+      if (rows.some((row) => row.job === task.value)) update()
+      else {
         task.value = rows[0]?.job ?? 'cite'
-        if (location.hash) history.replaceState(history.state, '', `#${task.value}`)
+        selectTask()
       }
-      notice.textContent = `Loaded ${rows.length} rows. Skipped ${result.skipped} invalid or unrelated rows.`
-      update()
     } catch (error) {
       if (selection === token)
         notice.textContent =
