@@ -42,8 +42,9 @@ uses the file once. The host removes it from the map before starting work.
 
 ## Make one file for the isolate
 
-For PDFs only, use `purejsimage/cite/pdf` in the 0.33 build (2.13 MB minified for this job).
-Use `purejsimage/cite` for photos or other files too (5.54 MB minified).
+For PDFs only, use `purejsimage/cite/pdf`. This needs a version after 0.32.0.
+For other files or earlier versions, use `purejsimage/cite` in both imports.
+In an earlier local test the minified bundles were 2.13 MB and 5.54 MB respectively.
 
 With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
 module. The [five commands](https://purejsimage.com/guides/isolates/#build) each replace `image.js`.
@@ -68,7 +69,7 @@ TS
 ```
 
 In the example folder, use `npm run module -- cite-pdf image.js --checkout` after building the
-checkout. The example pins an older release. For that release use `npm run module -- cite image.js`.
+checkout. For the general entry in the installed package use `npm run module -- cite image.js`.
 Read `image.js` as UTF-8 outside
 the isolate and set `modules['image.js']` to that string. Use the raw text. Gzip is useful for
 storage. There is no install step inside the isolate.
@@ -107,7 +108,8 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-Use a browser bundle from the checkout. Give it a Uint8Array made in its own context.
+To run the sample PDF and TIFF jobs without browser APIs, use a version after 0.32.0.
+Use a browser bundle and give it a Uint8Array made in its own context.
 These results apply to the four sample inputs. Other fonts, metadata or embedded pictures can
 need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane.
 
@@ -198,7 +200,8 @@ There is no shell, npm or network. Timers cannot stop a loop.
 
 The citation uses `limits.maxWorkingBytes` and `limits.maxPageSteps`. They cover work inside
 the job. The host must still budget for the module, upload, response and concurrent requests.
-For a photo, [limit one conversion](image-memory.md) with `maxManagedBytes`. If the plan
+For a photo, [limit one conversion](image-memory.md) with `maxManagedBytes`.
+This needs a version after 0.32.0. If the plan
 refuses before writing, retry once with a sink only when it offers `sameOutput: true`.
 Otherwise stop, report the requirement or reason and ask.
 
@@ -253,8 +256,8 @@ The counts are in bytes. Run `node sizes.ts` in the example folder to repeat the
 ## Local measurements
 
 On 27 December 2026 we ran the development checkout for 0.32.0 on a shared Linux machine
-with an Intel Core i7-10700,
-Node.js 26.15.1, Miniflare 5.20261208.1 and workerd 1.20261208.1. It was busy. Each cell gives
+with an Intel Core i7-10700, Node.js 26.15.1, Miniflare 5.20261208.1 and workerd 1.20261208.1.
+It was busy. Each cell gives
 the median of seven runs and the full range. The order of the designs alternated.
 
 The host was ready. Cold means the first call to a new agent. Warm means the next call.

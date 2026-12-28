@@ -74,7 +74,7 @@ TS`
         <section id="build">
           <h2>Build one module without a checkout</h2>
           <p>In a project with <code>purejsimage</code> and <code>esbuild</code> installed, paste one command into a POSIX shell. Each command replaces <code>image.js</code>. Send its UTF-8 text to the host. The isolate needs no package manager.</p>
-          <p>For PDFs only, use <code>purejsimage/cite/pdf</code> in the 0.33 build (2.13 MB minified for this job). To handle other files too, or to use the example’s older release, import from <code>purejsimage/cite</code> in both lines (5.54 MB minified in the same build).</p>
+          <p>For PDFs only, use <code>purejsimage/cite/pdf</code> with a version after 0.32.0. For other files or earlier versions, use <code>purejsimage/cite</code> in both imports. In an earlier local test the minified bundles were 2.13 MB and 5.54 MB respectively.</p>
           {Object.entries(modules).map(([name, source]) => (
             <details open={name === 'cite'}>
               <summary>{name}</summary>
@@ -85,7 +85,7 @@ TS`
         </section>
         <section id="globals">
           <h2>Which APIs does the host need?</h2>
-          <p>The bare context fixes need version 0.32.0 or newer. These results cover the example inputs. Other file features can need more APIs.</p>
+          <p>The table shows the sample jobs with version 0.32.0 and <code>purejsimage/cite</code>. With a version after 0.32.0, the four samples above the command row also <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/isolates.md#a-host-with-only-javascript">run without browser APIs</a>. Other files can need more APIs.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Job</th><th>Globals beyond JavaScript</th></tr></thead>
             <tbody>
@@ -96,7 +96,7 @@ TS`
               <tr><td>PDF inspect, text and view to PNG</td><td>TextDecoder, TextEncoder, AbortController, AbortSignal, CompressionStream</td></tr>
             </tbody>
           </table></div>
-          <p>All four jobs matched Node byte for byte with a 128 MB limit on old JavaScript objects. Array buffers can live outside that limit. None needed timers. Only the JPEG finished on microtasks alone. Let the host process stream events for the other jobs.</p>
+          <p>All four jobs matched Node byte for byte with a 128 MB limit on old JavaScript objects. Array buffers can live outside that limit. None needed timers. With 0.32.0 only the JPEG finished on microtasks alone. When the host provides streams, let it process their events.</p>
         </section>
         <section id="measure">
           <h2>How much time does a binding save?</h2>

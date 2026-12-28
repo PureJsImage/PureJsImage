@@ -16,7 +16,7 @@ that file on the next run.
   [jobs/cite.ts](jobs/cite.ts) fixes the question and the limits.
 - In a built checkout, `npm start -- --checkout` uses `purejsimage/cite/pdf` for the sample.
   Run `npm run module -- cite-pdf image.js --checkout` to save this bundle. Use `cite` in place of
-  `cite-pdf` for other file types or with the older release pinned here.
+  `cite-pdf` for other file types or if your installation lacks the PDF entry.
 
 ## Supply the agent and file
 
