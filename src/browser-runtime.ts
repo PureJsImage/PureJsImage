@@ -6,6 +6,7 @@ import type {
   TemporaryStoreOptions,
 } from './runtime.ts'
 import { cancelReader } from './stream-cancel.ts'
+import { missingStream, portable } from './stream-inflate.ts'
 
 class BrowserDeflateEncoder implements DeflateEncoder {
   readonly #writer: WritableStreamDefaultWriter<BufferSource>
@@ -13,9 +14,6 @@ class BrowserDeflateEncoder implements DeflateEncoder {
   #finished = false
 
   constructor(onData: (chunk: Uint8Array) => Promise<void>) {
-    if (typeof CompressionStream !== 'function') {
-      throw unsupportedOperation('Provide CompressionStream to write Deflate data.')
-    }
     const stream = new CompressionStream('deflate')
     this.#writer = stream.writable.getWriter()
     const reader = stream.readable.getReader()
@@ -102,7 +100,8 @@ export const browserRuntime: ImageRuntime = Object.freeze({
     onData: (chunk: Uint8Array) => Promise<void>,
   ): DeflateEncoder {
     validateBrowserDeflateOptions(options)
-    return new BrowserDeflateEncoder(onData)
+    if (typeof CompressionStream === 'function') return new BrowserDeflateEncoder(onData)
+    return portable.deflate?.(onData) ?? missingStream('CompressionStream')
   },
   async deflate(data: Uint8Array, options: DeflateOptions): Promise<Uint8Array> {
     validateBrowserDeflateOptions(options)

@@ -43,6 +43,10 @@ import type {
   ManagedMemory,
 } from './types.ts'
 
+function isUrl(input: unknown): input is URL {
+  return typeof URL === 'function' && input instanceof URL
+}
+
 /** What differs between the browser and Node.js. */
 export interface ConvertHost<Source> {
   platform(): Promise<FormatPlatform>
@@ -314,7 +318,7 @@ export function createSingleConvert<Source>(
         await formats.discover(),
       )
     }
-    const remote = input instanceof URL ? await host.resolve(input, options) : undefined
+    const remote = isUrl(input) ? await host.resolve(input, options) : undefined
     const values = recipes.some(needsValues)
     if (!values && reader === undefined) {
       const file = remote
@@ -509,7 +513,7 @@ function photoMemory(budget?: Budget, file?: unknown) {
     ...(budget && {
       refuse: () => refuse(unknownMemory(budget)),
       checkInput(input: unknown) {
-        if (input instanceof URL) refuse(unknownMemory(budget, urlReason))
+        if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
         if (isDrawnPage(input)) refuse(unknownMemory(budget))
       },
       async convert(place: Place, recipe: ConvertRecipe, job: Job) {
@@ -623,13 +627,10 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         }
         const { explainPhoto } = await import('./photo.ts')
         const plan = await explainPhoto(place.photo, recipe, photoJob(job))
-        return job.budget && (place.session || file instanceof URL)
+        return job.budget && (place.session || isUrl(file))
           ? {
               ...plan,
-              managedMemory: unknownMemory(
-                job.budget,
-                file instanceof URL ? urlReason : readerReason,
-              ),
+              managedMemory: unknownMemory(job.budget, isUrl(file) ? urlReason : readerReason),
             }
           : plan
       }

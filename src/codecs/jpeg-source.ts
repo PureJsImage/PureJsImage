@@ -1,7 +1,13 @@
 import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
-import type { ImageSource } from '../source.ts'
+import { BufferedSource, hasStableSourceBuffers, type ImageSource, readExactly } from '../source.ts'
 
+const terminalRestartError = () => invalidInput('JPEG terminal restart must be followed by EOI')
 const bufferBytes = 65_536
+
+// A baseline scan visits each page once. Read whole pages so BufferedSource
+// can skip its four-page cache after the header. Keep the entropy window
+// unchanged, including the number of bytes available for restart recovery.
+const pageBytes = 262_144
 
 // Some encoders pad past the declared height with more restart intervals.
 // After a complete final interval, look for EOI within one input window.
@@ -23,10 +29,9 @@ export function finishRestartPadding(data: Uint8Array, offset: number, marker: n
     // Only repeated padding is safe to ignore. One stray interval or
     // different data in the next interval may mean the height is wrong.
     if (!size || (length && size !== length) || (!length && next === 0xd9))
-      throw invalidInput('JPEG terminal restart must be followed by EOI')
+      throw terminalRestartError()
     for (let i = 0; i < length; i++)
-      if (data[start + i] !== data[first + i])
-        throw invalidInput('JPEG terminal restart must be followed by EOI')
+      if (data[start + i] !== data[first + i]) throw terminalRestartError()
     length = size
     if (next === 0xd9) return
     marker = 0xd0 + ((marker + 1) & 7)
@@ -82,6 +87,8 @@ export class JpegEntropyReader {
   readonly #buffer: Uint8Array
   readonly #tolerant: boolean
   readonly #recoverScanBoundary: boolean
+  readonly #sequential: boolean
+  #page: Uint8Array | undefined
   #bufferStart = 0
   #offset = 0
   #end = 0
@@ -96,6 +103,7 @@ export class JpegEntropyReader {
     offset: number,
     tolerant = false,
     recoverScanBoundary = false,
+    sequential = false,
   ) {
     const memory = source instanceof Uint8Array
     this.#size = memory ? source.byteLength : source.size
@@ -111,6 +119,11 @@ export class JpegEntropyReader {
       this.#buffer = new Uint8Array(bufferBytes)
       this.#bufferStart = offset
     }
+    this.#sequential =
+      sequential &&
+      source instanceof BufferedSource &&
+      offset < pageBytes &&
+      source.size > 4 * pageBytes
     this.#tolerant = tolerant
     this.#recoverScanBoundary = recoverScanBoundary
   }
@@ -120,6 +133,7 @@ export class JpegEntropyReader {
     if (relative >= 0 && relative <= this.#end) {
       this.#offset = relative
     } else {
+      this.#page = undefined
       this.#bufferStart = offset
       this.#offset = 0
       this.#end = 0
@@ -157,18 +171,28 @@ export class JpegEntropyReader {
       this.#end -= this.#offset
       this.#offset = 0
     }
-    if (this.#end === this.#buffer.byteLength) return
-    const position = this.#bufferStart + this.#end
-    const length = Math.min(this.#buffer.byteLength - this.#end, this.#size - position)
-    if (length <= 0) return
-    const data = await this.#source.read(position, length)
-    if (data.byteLength !== length) {
-      throw truncatedInput(
-        `Expected ${length} JPEG entropy bytes at offset ${position}, received ${data.byteLength}`,
-      )
+    const end = Math.min(bufferBytes, this.#size - this.#bufferStart)
+    while (this.#end < end) {
+      const position = this.#bufferStart + this.#end
+      const remaining = end - this.#end
+      if (this.#sequential && position % pageBytes === 0 && position + pageBytes <= this.#size) {
+        const data = await readExactly(this.#source, position, pageBytes)
+        this.#page = hasStableSourceBuffers(this.#source) ? data : Uint8Array.from(data)
+      }
+      // Stop at the end of the cached header page. A short last page uses the usual small reads.
+      const length =
+        this.#sequential && position < pageBytes
+          ? Math.min(remaining, pageBytes - position)
+          : remaining
+      const bytes = this.#page
+        ? this.#page.subarray(0, length)
+        : await readExactly(this.#source, position, length)
+      this.#buffer.set(bytes, this.#end)
+      this.#end += bytes.length
+      if (this.#page)
+        this.#page =
+          bytes.length === this.#page.length ? undefined : this.#page.subarray(bytes.length)
     }
-    this.#buffer.set(data, this.#end)
-    this.#end += data.byteLength
   }
 
   #tryFillBits(): boolean {
@@ -403,8 +427,7 @@ export class JpegEntropyReader {
       if (this.available < 4) await this.refill()
       if (this.#offset >= this.#end) throw truncatedInput('JPEG end marker is missing')
       if (this.#buffer[this.#offset] !== 0xff) {
-        if (terminalRestartConsumed)
-          throw invalidInput('JPEG terminal restart must be followed by EOI')
+        if (terminalRestartConsumed) throw terminalRestartError()
         this.#offset += 1
         continue
       }

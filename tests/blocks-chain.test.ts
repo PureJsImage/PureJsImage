@@ -458,3 +458,15 @@ describe('chains as parameters', () => {
     expect(() => run(grid, chain.toJSON())).toThrow('test.half')
   })
 })
+
+it('saves the same steps when the host lacks structuredClone', () => {
+  const chain = objects()
+  const saved = chain.toJSON()
+  vi.stubGlobal('structuredClone', undefined)
+  try {
+    expect(chain.toJSON()).toEqual(saved)
+    expect(chain.toJSON().steps).not.toBe(saved.steps)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

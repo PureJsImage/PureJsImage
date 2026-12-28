@@ -47,6 +47,9 @@ import {
 } from './jpeg-source.ts'
 
 const missingComponentStorage = () => invalidInput('JPEG component storage is missing')
+const acOverflow = () => invalidInput('JPEG AC coefficient exceeds its block')
+const invalidRefinement = () =>
+  invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
 const coefficientOverflow = () =>
   invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
 const missingAcTable = () => invalidInput('Progressive JPEG AC table is missing')
@@ -810,7 +813,7 @@ const decodeBlock = (
       continue
     }
     index += zeroes
-    if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    if (index >= 64) throw acOverflow()
     const amplitude = packed >> 12
     coefficients[byte(zigZag, index)] =
       amplitude === 0 ? reader.receiveAndExtend(length) : amplitude
@@ -866,7 +869,7 @@ const skipRemainingAc = (
       continue
     }
     index += zeroes
-    if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    if (index >= 64) throw acOverflow()
     reader.skipBits(length)
     index += 1
   }
@@ -908,7 +911,7 @@ const decodeBlockLimited = (
       continue
     }
     index += zeroes
-    if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    if (index >= 64) throw acOverflow()
     const amplitude = packed >> 12
     if (index <= lastZigZag) {
       coefficients[byte(zigZag, index)] =
@@ -2329,7 +2332,13 @@ export const decodeBaselineJpeg = async function* (
   let restart = restartPoint ? restartPoint.marker - 0xd0 + 1 : 0
   const input = jpeg.source ?? jpeg.data
   if (!input) throw invalidInput('JPEG entropy source is missing')
-  const reader = new JpegEntropyReader(input, restartPoint?.offset ?? jpeg.scanOffset, tolerant)
+  const reader = new JpegEntropyReader(
+    input,
+    restartPoint?.offset ?? jpeg.scanOffset,
+    tolerant,
+    false,
+    !cropped,
+  )
   const predictors = new Int32Array(jpeg.components.length)
   const coefficients = new Int32Array(64)
   const workspace = new Float64Array(64)
@@ -2781,8 +2790,7 @@ const refineCompactAc = (
     }
     spectral = target
     if (newValue !== 0) {
-      if (spectral > scan.spectralEnd)
-        throw invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
+      if (spectral > scan.spectralEnd) throw invalidRefinement()
       storeCompactAc(selected.component, compact, blockOffset, spectral, newValue)
       spectral += 1
     }
@@ -2910,8 +2918,7 @@ const decodeProgressiveAcRefinement = (
       }
       spectral += 1
     }
-    if (spectral > scan.spectralEnd)
-      throw invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
+    if (spectral > scan.spectralEnd) throw invalidRefinement()
     setCoefficient(coefficients, blockOffset + (zigZag[spectral] ?? 0), newCoefficient)
     spectral += 1
   }

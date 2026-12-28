@@ -2,10 +2,11 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { openView, type PositionFormula, type ViewPicture } from '../src/index.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { openView as browserView } from '../src/view/browser.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 import { twoPages } from './helpers/pdf.ts'
@@ -678,3 +679,20 @@ describe('purejsimage view', () => {
     await expect(view(file, '--zoom', '9000,0,10,10')).rejects.toThrow(/lies outside the image/u)
   })
 })
+
+it.each(['AbortController', 'AbortSignal', 'TextDecoder'])(
+  'names a missing %s when opening a browser view',
+  async (missing) => {
+    const file = await paper(8, 6).png().toBuffer()
+    vi.stubGlobal(missing, undefined)
+    try {
+      await expect(browserView(file)).rejects.toMatchObject({
+        name: 'ImageError',
+        code: 'UNSUPPORTED_OPERATION',
+        details: { missing },
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  },
+)

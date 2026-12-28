@@ -1,5 +1,5 @@
 import { waitForPromise } from '../abort.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { Course, Memory } from './memory.ts'
 import {
   before,
@@ -27,7 +27,7 @@ interface Lease {
 /** Work that several readers may wait for. */
 interface Job {
   waiting: number
-  readonly stop: AbortController
+  readonly stop: AbortController | undefined
   readonly done: Promise<unknown>
 }
 /** One value of a running plan. */
@@ -35,7 +35,7 @@ interface Task {
   readonly value: EngineValue
   /** Requests that need it. When the last one leaves, its work stops. */
   readonly requests: Set<number>
-  readonly stop: AbortController
+  readonly stop: AbortController | undefined
   scan?: Scan<unknown>
   bytes: number
   /** Bytes beyond the expected ones. */
@@ -79,6 +79,8 @@ export interface EngineOptions {
 }
 
 export class Engine {
+  // A host without cancellation can still run jobs with no caller signal.
+  readonly #canStop = typeof AbortController === 'function' && typeof AbortSignal === 'function'
   readonly memory: Memory
   /** What was really computed. It should equal the work of the plan. */
   readonly work: Work
@@ -122,11 +124,14 @@ export class Engine {
     return makePlan(passes, this.memory, this.#claims, this.#keys, this.work)
   }
 
-  /**
-   * Answer several requests in as few passes as possible. One that fails or is stopped does not
-   * disturb the others.
-   */
+  /** Share passes while keeping failure and cancellation separate for each request. */
   run(requests: readonly Request[]): Promise<unknown[]>[] {
+    if (!this.#canStop && requests.some((request) => request.signal)) {
+      const missing = typeof AbortController !== 'function' ? 'AbortController' : 'AbortSignal'
+      throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing} to cancel the job.`, {
+        details: { missing },
+      })
+    }
     const answers = requests.map(() => Promise.withResolvers<unknown[]>())
     const wanted = requests.map((request, i) => requestValue(request, i, answers[i]?.resolve))
     const plan = this.#plan(wanted)
@@ -139,7 +144,7 @@ export class Engine {
         const task = tasks.get(value.key) ?? {
           value,
           requests: new Set(),
-          stop: new AbortController(),
+          stop: this.#canStop ? new AbortController() : undefined,
           bytes: 0,
           grown: 0,
           over: false,
@@ -153,7 +158,7 @@ export class Engine {
       const leave = (request: number, reason: unknown) => {
         answers[request]?.reject(reason)
         for (const { requests: users, stop } of tasks.values())
-          if (users.delete(request) && !users.size) stop.abort(reason)
+          if (users.delete(request) && !users.size) stop?.abort(reason)
       }
       const watched = requests.map(({ signal }, i) => {
         const left = () => leave(i, signal?.reason)
@@ -251,7 +256,7 @@ export class Engine {
         course.step++
         memory.sweep(true)
         await attempt(value, async (task) => {
-          const lease = await this.#read(image, area, task.stop.signal)
+          const lease = await this.#read(image, area, task.stop?.signal)
           try {
             await task.scan?.add?.(lease.tile)
           } finally {
@@ -330,7 +335,7 @@ export class Engine {
       if (!missing.length) return
       const key = missing.map((value) => value.key).join('\n')
       await this.#share(key, signal, async (shared) => {
-        await this.run([{ values: missing, signal: shared }])[0]
+        await this.run([{ values: missing, ...(shared && { signal: shared }) }])[0]
       })
     }
     return {
@@ -353,13 +358,13 @@ export class Engine {
   async #share<T>(
     key: string | number,
     signal: AbortSignal | undefined,
-    work: (signal: AbortSignal) => Promise<T>,
+    work: (signal: AbortSignal | undefined) => Promise<T>,
   ): Promise<void> {
     signal?.throwIfAborted()
     let job = this.#jobs.get(key)
     if (!job) {
-      const stop = new AbortController()
-      const made: Job = { waiting: 0, stop, done: this.#track(work(stop.signal)) }
+      const stop = this.#canStop ? new AbortController() : undefined
+      const made: Job = { waiting: 0, stop, done: this.#track(work(stop?.signal)) }
       made.done
         .catch(() => {})
         .finally(() => {
@@ -374,7 +379,7 @@ export class Engine {
     } finally {
       if (--job.waiting === 0) {
         if (this.#jobs.get(key) === job) this.#jobs.delete(key)
-        job.stop.abort(signal?.reason)
+        job.stop?.abort(signal?.reason)
       }
     }
   }

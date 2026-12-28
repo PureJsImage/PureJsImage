@@ -1,3 +1,5 @@
+import { enableCompression } from './compression/portable.ts'
+
 export type { AbortOptions } from './abort.ts'
 export type {
   PixelAlphaSemantics,
@@ -129,6 +131,8 @@ export type { ImageSink } from './sink.ts'
 export { Uint8ArraySink } from './sink.ts'
 export type { ImageInput, ImageSource, ImageSourceReadOptions } from './source.ts'
 export { BlobSource, MemorySource } from './source.ts'
+
+enableCompression()
 
 export const createImageLibrary = (registration: ImageLibraryRegistration): ImageLibrary => {
   const library = createImageLibraryForPlatform(registration, browserPlatform)
