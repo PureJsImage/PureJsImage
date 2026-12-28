@@ -235,6 +235,26 @@ it('bounds output before copying matches, stops the feed and preserves cancellat
     code: 'LIMIT_EXCEEDED',
   })
 })
+it('gives timers a turn, so that they can stop a long stream', async () => {
+  const size = 9 * 2 ** 20
+  const data = deflateSync(Buffer.alloc(size))
+  const stop = new AbortController()
+  const reason = Error('stop')
+  setTimeout(() => stop.abort(reason), 0)
+  let sent = 0
+  const decode = async () => {
+    for await (const chunk of inflateChunks(parts(data), 'deflate', size, 'test', stop.signal))
+      sent += chunk.length
+  }
+  await expect(decode()).rejects.toBe(reason)
+  expect(sent).toBe(2 ** 23)
+  vi.stubGlobal('setTimeout', undefined)
+  try {
+    expect((await unpack(data, 'deflate', 997, size)).length).toBe(size)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 it('uses the portable streams for TIFF, PDF and PNG output without web APIs', async () => {
   const previous = portable.inflate
   enableCompression()

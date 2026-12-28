@@ -5,6 +5,12 @@ import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 // Input belongs to the caller.
 export const inflateWorkingBytes = 69632
 
+// Let timers and events of the host run before the chunk goes on. Bare V8 has no timer.
+const afterTurn = <T>(chunk: T): T | Promise<T> =>
+  typeof setTimeout === 'function'
+    ? new Promise((resolve) => setTimeout(() => resolve(chunk), 0))
+    : chunk
+
 function bad(): never {
   throw invalidInput('Invalid or incomplete Deflate stream')
 }
@@ -195,7 +201,7 @@ export async function* inflateChunks(
     let low = 1,
       high = 0,
       crc = 0xffffffff
-    const output = (size: number) => {
+    const output = (size: number, turn = false) => {
       const chunk = window.slice(0, size)
       if (format === 'gzip') {
         for (let i = 0; i < size; i++) crc = crcByte(crc, chunk[i] ?? 0)
@@ -210,7 +216,8 @@ export async function* inflateChunks(
         low = a % 65521
         high = b % 65521
       }
-      return chunk
+      // The yield waits for this promise. An await in the loop below would cost 10% time.
+      return turn ? afterTurn(chunk) : chunk
     }
     let last = 0,
       fixed = false
@@ -272,7 +279,8 @@ export async function* inflateChunks(
           window[total & 32767] = back ? (window[(total - back) & 32767] ?? 0) : value
           if ((++total & 32767) === 0) {
             throwIfAborted(signal)
-            yield output(32768)
+            // Give the host a turn after each 8 MiB.
+            yield output(32768, (total & 0x7fffff) === 0)
           }
         }
       }
