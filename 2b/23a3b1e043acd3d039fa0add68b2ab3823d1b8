@@ -1,0 +1,40 @@
+tests/cite-pdf.test.ts
+  s_92b246082e17e2::t_0a6eb5a4eede50 1,59-69
+  s_92b246082e17e2::t_e2d193d42b8e09 70
+src/host-globals.ts
+  s_92b246082e17e2::t_6973b2d008bae4 1-37
+src/inspect/failure.ts
+  s_92b246082e17e2::t_d747c1e72d7759 58
+src/inspect/inspect.ts
+  s_92b246082e17e2::t_e9513783984c3b 3,164
+src/scientific/formats/envi.ts
+  s_92b246082e17e2::t_50cce06f99735b 2,396
+src/scientific/formats/fits-tables.ts
+  s_92b246082e17e2::t_998381122eb250 3,264
+src/scientific/formats/fits.ts
+  s_92b246082e17e2::t_eb9f377c0a3779 9,323,332
+src/scientific/readers/envi.ts
+  s_92b246082e17e2::t_da4df2349e0d50 4,29,32
+src/scientific/readers/npy.ts
+  s_92b246082e17e2::t_db328b44ed9f68 3,15,168
+src/stream-inflate.ts
+  s_92b246082e17e2::t_368f687710d3fc 3,6,15
+tests/scientific-reader-registry.test.ts
+  s_92b246082e17e2::t_35ce8e4b9ca2c2 1,22-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b23a3b1e043acd3d039fa0add68b2ab3823d1b8",
+  "prompts": {},
+  "sessions": {
+    "s_92b246082e17e2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb37-db22-7f12-969f-1f9cf45515a0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
