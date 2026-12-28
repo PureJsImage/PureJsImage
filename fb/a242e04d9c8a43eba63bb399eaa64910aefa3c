@@ -1,0 +1,29 @@
+npm/skills/image-processing-with-purejsimage/SKILL.md
+  s_6c66c728ae6491::t_091310666e611d 20
+npm/AGENTS.md
+  s_6c66c728ae6491::t_091310666e611d 48-52,56-57,59
+  s_6c66c728ae6491::t_ba691f3b7a3e01 5,11-23,46-47
+src/cli/help.ts
+  s_6c66c728ae6491::t_091310666e611d 358-359
+  s_6c66c728ae6491::t_3c872812cec591 342,357
+docs-astro/src/data/llms.txt
+  s_6c66c728ae6491::t_091310666e611d 5,7,9
+docs-astro/src/data/llms-full.txt
+  s_6c66c728ae6491::t_091310666e611d 5-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fba242e04d9c8a43eba63bb399eaa64910aefa3c",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
