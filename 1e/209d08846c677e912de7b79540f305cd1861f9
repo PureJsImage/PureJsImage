@@ -1,0 +1,25 @@
+docs/inspect-preview-scan.md
+  s_d4ca00bc3d30aa::t_813eed07c0959f 7
+scripts/prepare-release.ts
+  s_d4ca00bc3d30aa::t_838f9dd9551c9b 10,44-46
+scripts/release-wording.ts
+  s_d4ca00bc3d30aa::t_1e4f1a0d8aa1be 5,16,29
+tests/release-wording.test.ts
+  s_d4ca00bc3d30aa::t_d239534bc96b5e 3,10-14,20-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e209d08846c677e912de7b79540f305cd1861f9",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
