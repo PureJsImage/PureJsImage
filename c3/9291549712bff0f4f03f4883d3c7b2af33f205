@@ -1,0 +1,19 @@
+docs-astro/src/pages/index.astro
+  s_6619566bbf0d23::t_c9e31917a42886 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c39291549712bff0f4f03f4883d3c7b2af33f205",
+  "prompts": {},
+  "sessions": {
+    "s_6619566bbf0d23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-4932-7cf3-93ae-ce1b65be197e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
