@@ -87,3 +87,20 @@ test('links to the demo and matrix from each entry point', async ({ request }) =
     expect(html).toContain('href="/benchmarks/memory/')
   }
 })
+
+test('finds runtime memory and keeps both upload downloads in the article on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(
+    page.locator('.hero-actions a[href="/tools/image-memory-calculator/#live"]'),
+  ).toBeVisible()
+  await page.locator('[data-open-search]').click()
+  await page.locator('#docs-search input').fill('runtime memory')
+  await expect(page.locator('#docs-search a[href="/benchmarks/memory/"]')).toBeVisible()
+  await page.goto('/guides/image-memory/#resize-an-upload')
+  for (const name of ['photo.mjs', 'geyser.jpg']) {
+    await expect(page.locator(`article a[download="${name}"]`)).toBeInViewport()
+  }
+})

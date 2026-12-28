@@ -1,12 +1,17 @@
 ---
 import photo from '../../../../benchmark/agent-tasks/inputs/geyser.jpg?url'
-import { Content, getHeadings } from '../../../../docs/image-memory.md'
+import { compiledContent, getHeadings } from '../../../../docs/image-memory.md'
 import guide from '../../../../docs/image-memory.md?raw'
 import { guidePrograms } from '../../../../scripts/package-guides.ts'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
 const [example] = guidePrograms('image-memory', guide)
 if (!example) throw new Error('Missing photo example')
+// Replace the manual assembly step on the web with the complete runnable example.
+const [intro, rest] = (await compiledContent()).split(
+  /<p>[^<]*<a href="[^"]*\/geyser\.jpg".*?<\/p>/su,
+)
+if (!intro || !rest) throw new Error('Missing photo download paragraph')
 const sections = getHeadings().filter((heading) => heading.depth === 2)
 ---
 <SiteLayout
@@ -22,13 +27,14 @@ const sections = getHeadings().filter((heading) => heading.depth === 2)
         <a href="/guides/">Guides</a>
         <strong>On this page</strong>
         {sections.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
-        <strong>Download</strong>
-        <a download="photo.mjs" href={`data:text/javascript;charset=utf-8,${encodeURIComponent(example.code)}`}>photo.mjs</a>
-        <a download="geyser.jpg" href={photo}>geyser.jpg</a>
         <a href="/guides/image-memory.md" type="text/markdown">Markdown</a>
       </div>
     </nav>
-    <article class="content"><Content /></article>
+    <article class="content">
+      <Fragment set:html={intro} />
+      <p>Download <a download="photo.mjs" href={`data:text/javascript;charset=utf-8,${encodeURIComponent(example.code)}`}>photo.mjs</a> and <a download="geyser.jpg" href={photo}>geyser.jpg</a>. Run <code>node photo.mjs</code> in their folder.</p>
+      <Fragment set:html={rest} />
+    </article>
   </main>
 </SiteLayout>
 

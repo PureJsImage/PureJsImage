@@ -61,6 +61,11 @@ export function GET(): Response {
       keywords: 'fit fill cover contain inside outside padding',
     },
     {
+      title: 'Runtime memory',
+      href: '/benchmarks/memory/',
+      keywords: 'benchmark guest host RSS isolate',
+    },
+    {
       title: 'Peak memory, speed and image quality',
       href: '/performance/',
       keywords: 'compare benchmark memory RSS speed quality Jimp Sharp WASM',
