@@ -36,7 +36,8 @@ describe('Lossless JPEG 2000 of DICOM that misses coding passes', () => {
     ]
     for (const { name, bytes, frame, shortened } of files) {
       const choice = bytes === cut ? at(frame) : {}
-      const { data, report, changes } = await openImage(bytes, choice).pixels()
+      const { data, exact, report, changes } = await openImage(bytes, choice).pixels()
+      expect(exact).toBe(!shortened)
       const samples = Buffer.from(data.buffer, data.byteOffset, data.byteLength)
       expect(Buffer.compare(samples, pydicom(name, frame)), name).toBe(0)
       expect(times(report)).toBe(shortened ? 1 : 0)

@@ -10,7 +10,7 @@ import type { builtIn } from './check.ts'
 export interface OpenSelection
   extends Pick<
     SelectionOptions,
-    'reader' | 'page' | 'dataset' | 'axes' | 'channel' | 'frame' | 'level'
+    'reader' | 'page' | 'dataset' | 'axes' | 'channel' | 'frame' | 'level' | 'tolerantDecoding'
   > {
   /** Full-resolution pixels of the source, even with an explicit level. */
   readonly region?: NonNullable<SelectionOptions['region']>

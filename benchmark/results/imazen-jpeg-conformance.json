@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T04:10:44.585Z",
-  "pureJsImageVersion": "0.20.0",
-  "pureJsImageGitCommit": "256fb45b2c4dde588f73701dbb7693a21bca28f6",
+  "generatedAt": "2026-12-27T23:19:03.094Z",
+  "pureJsImageVersion": "0.31.0",
+  "pureJsImageGitCommit": "4587a7fbf9a10fce8f11451e3101261f30bdb75c",
   "codecCorpusGitCommit": "28205bbc5cf40364d012c462240ba28143373d67",
-  "nodeVersion": "v22.21.1",
+  "nodeVersion": "v26.15.1",
   "platform": "linux-x64",
   "format": "jpeg",
   "commandSettings": {
-    "corpus": "../codec-corpus",
+    "corpus": "<corpus-path>",
     "format": "jpeg",
-    "output": ".tmp/imazen-baselines",
+    "output": "<output-path>",
     "timeoutMs": 30000,
     "memoryMb": 512,
     "concurrency": 2,
@@ -26,8 +26,8 @@
         "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
-        "rejected-safely": 5,
-        "accepted": 10,
+        "rejected-safely": 4,
+        "accepted": 11,
         "raw-exception": 0,
         "timeout": 0,
         "process-crash": 0,
@@ -74,8 +74,8 @@
         "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
-        "rejected-safely": 7,
-        "accepted": 22,
+        "rejected-safely": 6,
+        "accepted": 23,
         "raw-exception": 0,
         "timeout": 0,
         "process-crash": 0,
@@ -200,8 +200,8 @@
     "unsupported": 2,
     "decode-failure": 0,
     "invalid-output": 0,
-    "rejected-safely": 165,
-    "accepted": 48,
+    "rejected-safely": 163,
+    "accepted": 50,
     "raw-exception": 0,
     "timeout": 0,
     "process-crash": 0,
@@ -219,8 +219,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 899,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1928 of 1944 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 1369,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -235,8 +235,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 265,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. All 599 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 552,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -251,8 +251,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 364,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 399 of 479 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 687,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -267,8 +267,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 340,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 176 of 750 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 724,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -283,8 +283,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ff3f",
-      "elapsedMs": 563,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ff3f. The first 719 of 4128 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 1026,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -299,8 +299,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffe4",
-      "elapsedMs": 338,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffe4. The first 32 of 1944 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 588,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -315,8 +315,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffbd",
-      "elapsedMs": 355,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffbd. The first 184 of 1944 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 713,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -331,8 +331,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG ICC chunk numbering is invalid",
-      "elapsedMs": 256,
+      "sanitizedErrorMessage": "JPEG ICC chunk numbering is invalid. Set \"tolerantDecoding\" to \"partial\" to open the picture without its color profile.",
+      "elapsedMs": 545,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -347,8 +347,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ff2c",
-      "elapsedMs": 1089,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ff2c. The first 2264 of 2448 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 1685,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -363,8 +363,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ff80",
-      "elapsedMs": 1028,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ff80. The first 1936 of 2448 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 1476,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -379,8 +379,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffd8",
-      "elapsedMs": 709,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffd8. The first 904 of 2304 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 942,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -395,8 +395,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 561,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1176 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 857,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -411,8 +411,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 539,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1192 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 934,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -427,8 +427,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 517,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1176 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 907,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -443,8 +443,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 502,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1192 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 880,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -459,8 +459,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 504,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1192 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 818,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -475,8 +475,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 536,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1176 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 871,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -491,8 +491,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 574,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1176 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 879,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -507,8 +507,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 549,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 1160 of 1200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 899,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -523,8 +523,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 350,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 639 of 681 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 616,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -539,8 +539,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 309,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. All 1080 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 536,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -555,8 +555,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block",
-      "elapsedMs": 1228,
+      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block. The first 1992 of 2000 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 1451,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -571,8 +571,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Expected JPEG restart marker 5",
-      "elapsedMs": 361,
+      "sanitizedErrorMessage": "Expected JPEG restart marker 5. The first 31 of 1600 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 539,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -587,8 +587,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 305,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. All 434 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 470,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -603,8 +603,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 326,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 280 of 302 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 600,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -619,8 +619,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 396,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. All 1200 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 660,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -635,8 +635,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 304,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 271 of 4160 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 562,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -652,7 +652,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 231,
+      "elapsedMs": 404,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -668,7 +668,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 798,
+      "elapsedMs": 1224,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -684,7 +684,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1413,
+      "elapsedMs": 1839,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -700,7 +700,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 2531,
+      "elapsedMs": 3024,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -716,7 +716,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 717,
+      "elapsedMs": 955,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -732,7 +732,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 555,
+      "elapsedMs": 906,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -744,11 +744,11 @@
       "testGroup": "jpeg-decoder",
       "features": [],
       "upstreamExpectation": null,
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "metadata",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Sequential JPEG scan parameters are invalid",
-      "elapsedMs": 271,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 1806,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -764,7 +764,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 418,
+      "elapsedMs": 672,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -780,7 +780,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 2474,
+      "elapsedMs": 2532,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -795,8 +795,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block",
-      "elapsedMs": 429,
+      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block. The first 191 of 1920 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 598,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -812,7 +812,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 633,
+      "elapsedMs": 1025,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -828,7 +828,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 496,
+      "elapsedMs": 700,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -844,7 +844,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 456,
+      "elapsedMs": 678,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -859,8 +859,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG scan contains trailing entropy data",
-      "elapsedMs": 324,
+      "sanitizedErrorMessage": "JPEG scan contains trailing entropy data. All 587 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 503,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -875,8 +875,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 401,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 447 of 500 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 643,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -892,7 +892,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 301,
+      "elapsedMs": 465,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -908,7 +908,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 8563,
+      "elapsedMs": 7470,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -924,7 +924,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 8498,
+      "elapsedMs": 7278,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -940,7 +940,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 707,
+      "elapsedMs": 1102,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -956,7 +956,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "12-bit JPEG samples are unsupported",
-      "elapsedMs": 297,
+      "elapsedMs": 521,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -972,7 +972,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 277,
+      "elapsedMs": 485,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -988,7 +988,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 425,
+      "elapsedMs": 857,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1004,7 +1004,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 849,
+      "elapsedMs": 1077,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1020,7 +1020,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 567,
+      "elapsedMs": 890,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1035,8 +1035,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block",
-      "elapsedMs": 435,
+      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block. The first 272 of 600 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 739,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1052,7 +1052,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 445,
+      "elapsedMs": 775,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1068,7 +1068,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 448,
+      "elapsedMs": 764,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1083,8 +1083,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 358,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. All 2048 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 616,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1100,7 +1100,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 606,
+      "elapsedMs": 911,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1115,8 +1115,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 1139,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 2095 of 2160 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 1195,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1132,7 +1132,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 985,
+      "elapsedMs": 1232,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1148,7 +1148,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 515,
+      "elapsedMs": 652,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1164,7 +1164,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Four-component JPEG requires an Adobe color-transform marker",
-      "elapsedMs": 294,
+      "elapsedMs": 433,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1180,7 +1180,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 955,
+      "elapsedMs": 1074,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1196,7 +1196,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 4635,
+      "elapsedMs": 4205,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1212,7 +1212,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 813,
+      "elapsedMs": 844,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1228,7 +1228,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 731,
+      "elapsedMs": 840,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1244,7 +1244,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 2104,
+      "elapsedMs": 2095,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1260,7 +1260,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 666,
+      "elapsedMs": 766,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1276,7 +1276,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 585,
+      "elapsedMs": 710,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1288,11 +1288,11 @@
       "testGroup": "zune-jpeg",
       "features": [],
       "upstreamExpectation": null,
-      "actualOutcome": "rejected-safely",
-      "lastCompletedStage": "metadata",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Adobe transform 2 is invalid for a three-component JPEG",
-      "elapsedMs": 283,
+      "actualOutcome": "accepted",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 931,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1308,7 +1308,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 548,
+      "elapsedMs": 638,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1324,7 +1324,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 756,
+      "elapsedMs": 877,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1340,7 +1340,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1035,
+      "elapsedMs": 1089,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1356,7 +1356,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG must contain one, three, or four components",
-      "elapsedMs": 257,
+      "elapsedMs": 371,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1372,7 +1372,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1379,
+      "elapsedMs": 1063,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1386,9 +1386,9 @@
       "upstreamExpectation": null,
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
-      "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Sequential JPEG scan parameters are invalid",
-      "elapsedMs": 328,
+      "structuredErrorCode": "TRUNCATED_INPUT",
+      "sanitizedErrorMessage": "JPEG end marker is missing. All 2096 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 3516,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1404,7 +1404,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 784,
+      "elapsedMs": 846,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1420,7 +1420,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 3175,
+      "elapsedMs": 2678,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1436,7 +1436,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 758,
+      "elapsedMs": 925,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1452,7 +1452,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 226,
+      "elapsedMs": 343,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1468,7 +1468,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 327,
+      "elapsedMs": 416,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1484,7 +1484,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 374,
+      "elapsedMs": 549,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1500,7 +1500,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 305,
+      "elapsedMs": 403,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1516,7 +1516,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 251,
+      "elapsedMs": 332,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1532,7 +1532,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 253,
+      "elapsedMs": 348,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1548,7 +1548,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 245,
+      "elapsedMs": 329,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1564,7 +1564,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 259,
+      "elapsedMs": 319,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1580,7 +1580,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 293,
+      "elapsedMs": 408,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1596,7 +1596,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Unexpected JPEG marker ffc2",
-      "elapsedMs": 333,
+      "elapsedMs": 454,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1612,7 +1612,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 688,
+      "elapsedMs": 850,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1627,8 +1627,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy byte stuffing is truncated",
-      "elapsedMs": 911,
+      "sanitizedErrorMessage": "JPEG entropy byte stuffing is truncated. The first 2255 of 2347 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 923,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1644,7 +1644,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 359,
+      "elapsedMs": 468,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1660,7 +1660,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 279,
+      "elapsedMs": 340,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1676,7 +1676,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 237,
+      "elapsedMs": 327,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1692,7 +1692,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 220,
+      "elapsedMs": 343,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1708,7 +1708,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 207,
+      "elapsedMs": 316,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1724,7 +1724,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 207,
+      "elapsedMs": 309,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1739,8 +1739,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Progressive JPEG scan parameters are invalid",
-      "elapsedMs": 271,
+      "sanitizedErrorMessage": "Progressive JPEG scan parameters are invalid. All 42 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 398,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1755,8 +1755,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Expected JPEG restart marker 0",
-      "elapsedMs": 282,
+      "sanitizedErrorMessage": "Expected JPEG restart marker 0. The first 15 of 960 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 406,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1772,7 +1772,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 211,
+      "elapsedMs": 328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1788,7 +1788,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 243,
+      "elapsedMs": 392,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1804,7 +1804,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 289,
+      "elapsedMs": 384,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1819,8 +1819,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffdd",
-      "elapsedMs": 294,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffdd. The first 63 of 75 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 448,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1836,7 +1836,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 248,
+      "elapsedMs": 409,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1851,8 +1851,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Progressive JPEG DC coefficient is invalid",
-      "elapsedMs": 235,
+      "sanitizedErrorMessage": "Progressive JPEG DC coefficient is invalid. The first 95 of 140 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 388,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1868,7 +1868,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG dimensions were not found before image data",
-      "elapsedMs": 187,
+      "elapsedMs": 335,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1884,7 +1884,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 186,
+      "elapsedMs": 329,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1900,7 +1900,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 251,
+      "elapsedMs": 424,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1916,7 +1916,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 213,
+      "elapsedMs": 332,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1932,7 +1932,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 229,
+      "elapsedMs": 308,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1948,7 +1948,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 216,
+      "elapsedMs": 342,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1964,7 +1964,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 251,
+      "elapsedMs": 373,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1980,7 +1980,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 233,
+      "elapsedMs": 407,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1996,7 +1996,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG dimensions were not found before image data",
-      "elapsedMs": 214,
+      "elapsedMs": 334,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2012,7 +2012,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 195,
+      "elapsedMs": 312,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2028,7 +2028,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 2 bytes at offset 356",
-      "elapsedMs": 183,
+      "elapsedMs": 320,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2043,8 +2043,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG Huffman table counts are truncated",
-      "elapsedMs": 260,
+      "sanitizedErrorMessage": "JPEG Huffman table counts are truncated. All 137 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 424,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2060,7 +2060,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 450 bytes at offset 6",
-      "elapsedMs": 200,
+      "elapsedMs": 352,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2076,7 +2076,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 199,
+      "elapsedMs": 350,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2092,7 +2092,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 237,
+      "elapsedMs": 408,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2107,8 +2107,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffae",
-      "elapsedMs": 307,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffae. The first 31 of 97 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 471,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2123,8 +2123,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffc3",
-      "elapsedMs": 295,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffc3. The first 143 of 150 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 447,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2140,7 +2140,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 209,
+      "elapsedMs": 340,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2156,7 +2156,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 253,
+      "elapsedMs": 392,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2172,7 +2172,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 197,
+      "elapsedMs": 297,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2188,7 +2188,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 209,
+      "elapsedMs": 325,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2203,8 +2203,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffce",
-      "elapsedMs": 299,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffce. The first 191 of 200 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 454,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2220,7 +2220,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 308,
+      "elapsedMs": 488,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2236,7 +2236,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 197,
+      "elapsedMs": 322,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2251,8 +2251,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Baseline JPEG contains additional unsupported scans",
-      "elapsedMs": 289,
+      "sanitizedErrorMessage": "Baseline JPEG contains additional unsupported scans. All 36 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 444,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2268,7 +2268,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 2 bytes at offset 356",
-      "elapsedMs": 207,
+      "elapsedMs": 307,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2284,7 +2284,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Progressive JPEG DC coefficient is invalid",
-      "elapsedMs": 246,
+      "elapsedMs": 390,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2300,7 +2300,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 227,
+      "elapsedMs": 412,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2315,8 +2315,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffd8",
-      "elapsedMs": 254,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffd8. The first 79 of 100 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 443,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2331,8 +2331,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG Huffman code is invalid",
-      "elapsedMs": 225,
+      "sanitizedErrorMessage": "JPEG Huffman code is invalid. The first 31 of 140 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 412,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2347,8 +2347,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffdb",
-      "elapsedMs": 255,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffdb. The first 63 of 81 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 408,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2364,7 +2364,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 181,
+      "elapsedMs": 357,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2380,7 +2380,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xe0 has an invalid length",
-      "elapsedMs": 192,
+      "elapsedMs": 306,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2396,7 +2396,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 188,
+      "elapsedMs": 335,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2412,7 +2412,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 2 bytes at offset 356",
-      "elapsedMs": 200,
+      "elapsedMs": 279,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2428,7 +2428,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 247,
+      "elapsedMs": 368,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2443,8 +2443,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Progressive JPEG scan parameters are invalid",
-      "elapsedMs": 242,
+      "sanitizedErrorMessage": "Progressive JPEG scan parameters are invalid. All 60 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 396,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2459,8 +2459,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffca",
-      "elapsedMs": 263,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffca. The first 127 of 155 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 451,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2476,7 +2476,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 185,
+      "elapsedMs": 320,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2492,7 +2492,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 246,
+      "elapsedMs": 407,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2508,7 +2508,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 191,
+      "elapsedMs": 343,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2524,7 +2524,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 240,
+      "elapsedMs": 294,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2540,7 +2540,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 253,
+      "elapsedMs": 375,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2555,8 +2555,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG Huffman code is invalid",
-      "elapsedMs": 282,
+      "sanitizedErrorMessage": "JPEG Huffman code is invalid. The first 200 of 407 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 367,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2572,7 +2572,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 228,
+      "elapsedMs": 321,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2588,7 +2588,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG Huffman table is oversubscribed",
-      "elapsedMs": 255,
+      "elapsedMs": 349,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2604,7 +2604,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG start-of-frame components are truncated",
-      "elapsedMs": 208,
+      "elapsedMs": 321,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2620,7 +2620,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 272,
+      "elapsedMs": 375,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2636,7 +2636,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 2 bytes at offset 356",
-      "elapsedMs": 236,
+      "elapsedMs": 337,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2652,7 +2652,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 204,
+      "elapsedMs": 328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2668,7 +2668,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 214,
+      "elapsedMs": 332,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2683,8 +2683,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Unexpected JPEG marker ffff",
-      "elapsedMs": 381,
+      "sanitizedErrorMessage": "Unexpected JPEG marker ffff. The first 312 of 2736 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 605,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2699,8 +2699,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Progressive JPEG AC table is missing",
-      "elapsedMs": 259,
+      "sanitizedErrorMessage": "Progressive JPEG AC table is missing. All 140 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 432,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2716,7 +2716,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 179,
+      "elapsedMs": 345,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2732,7 +2732,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 503,
+      "elapsedMs": 770,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2748,7 +2748,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker 0xfe has an invalid length",
-      "elapsedMs": 180,
+      "elapsedMs": 345,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2763,8 +2763,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block",
-      "elapsedMs": 252,
+      "sanitizedErrorMessage": "JPEG AC coefficient exceeds its block. The first 8 of 144 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 433,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2780,7 +2780,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG dimensions were not found before image data",
-      "elapsedMs": 207,
+      "elapsedMs": 340,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2796,7 +2796,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 268,
+      "elapsedMs": 421,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2812,7 +2812,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 242,
+      "elapsedMs": 360,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2828,7 +2828,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 2 bytes at offset 356",
-      "elapsedMs": 202,
+      "elapsedMs": 292,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2844,7 +2844,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 199,
+      "elapsedMs": 303,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2860,7 +2860,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 266,
+      "elapsedMs": 423,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2876,7 +2876,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 243,
+      "elapsedMs": 397,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2892,7 +2892,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 201,
+      "elapsedMs": 323,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2908,7 +2908,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG component sampling factor is invalid",
-      "elapsedMs": 251,
+      "elapsedMs": 402,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2924,7 +2924,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 218,
+      "elapsedMs": 305,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2940,7 +2940,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Unexpected JPEG marker ffc4",
-      "elapsedMs": 282,
+      "elapsedMs": 426,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2956,7 +2956,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 248,
+      "elapsedMs": 286,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2971,8 +2971,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "Progressive JPEG scan parameters are invalid",
-      "elapsedMs": 280,
+      "sanitizedErrorMessage": "Progressive JPEG scan parameters are invalid. All 87 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 349,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2988,7 +2988,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 229,
+      "elapsedMs": 292,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3004,7 +3004,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 287,
+      "elapsedMs": 349,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3020,7 +3020,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 211,
+      "elapsedMs": 329,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3036,7 +3036,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG contains an unexpected standalone marker",
-      "elapsedMs": 239,
+      "elapsedMs": 350,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3052,7 +3052,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Expected JPEG restart marker 0",
-      "elapsedMs": 245,
+      "elapsedMs": 354,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3068,7 +3068,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG marker prefix is missing",
-      "elapsedMs": 244,
+      "elapsedMs": 368,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3084,7 +3084,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 349,
+      "elapsedMs": 507,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3100,7 +3100,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 323,
+      "elapsedMs": 429,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3116,7 +3116,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 302,
+      "elapsedMs": 447,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3132,7 +3132,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 285,
+      "elapsedMs": 438,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3148,7 +3148,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 299,
+      "elapsedMs": 506,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3164,7 +3164,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 295,
+      "elapsedMs": 417,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3180,7 +3180,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 313,
+      "elapsedMs": 442,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3196,7 +3196,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Invalid image dimensions: 3360x0",
-      "elapsedMs": 197,
+      "elapsedMs": 330,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3212,7 +3212,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG scan appears before its frame",
-      "elapsedMs": 246,
+      "elapsedMs": 347,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3228,7 +3228,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "LIMIT_EXCEEDED",
       "sanitizedErrorMessage": "Image has 4294836225 pixels; maxPixels is 268435456",
-      "elapsedMs": 208,
+      "elapsedMs": 306,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3244,7 +3244,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Expected 12334 bytes at offset 6",
-      "elapsedMs": 207,
+      "elapsedMs": 328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3260,7 +3260,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG ended before complete image data",
-      "elapsedMs": 249,
+      "elapsedMs": 386,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3276,7 +3276,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "Invalid image dimensions: 0x800",
-      "elapsedMs": 216,
+      "elapsedMs": 290,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3291,8 +3291,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG scan contains trailing entropy data",
-      "elapsedMs": 287,
+      "sanitizedErrorMessage": "JPEG scan contains trailing entropy data. All 340 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 352,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3307,8 +3307,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG terminal restart must be followed by EOI",
-      "elapsedMs": 641,
+      "sanitizedErrorMessage": "JPEG terminal restart must be followed by EOI. All 2464 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 841,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3324,7 +3324,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 385,
+      "elapsedMs": 549,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3339,8 +3339,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG ICC chunk numbering is invalid",
-      "elapsedMs": 228,
+      "sanitizedErrorMessage": "JPEG ICC chunk numbering is invalid. Set \"tolerantDecoding\" to \"partial\" to open the picture without its color profile.",
+      "elapsedMs": 400,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3355,8 +3355,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG ICC profile repeats a chunk",
-      "elapsedMs": 237,
+      "sanitizedErrorMessage": "JPEG ICC profile repeats a chunk. Set \"tolerantDecoding\" to \"partial\" to open the picture without its color profile.",
+      "elapsedMs": 420,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3371,8 +3371,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "ICC profile header is invalid",
-      "elapsedMs": 227,
+      "sanitizedErrorMessage": "ICC profile header is invalid. Set \"tolerantDecoding\" to \"partial\" to open the picture without its color profile.",
+      "elapsedMs": 397,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3387,8 +3387,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG ICC chunk numbering is invalid",
-      "elapsedMs": 246,
+      "sanitizedErrorMessage": "JPEG ICC chunk numbering is invalid. Set \"tolerantDecoding\" to \"partial\" to open the picture without its color profile.",
+      "elapsedMs": 428,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3403,8 +3403,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG ICC profile chunks are incomplete",
-      "elapsedMs": 237,
+      "sanitizedErrorMessage": "JPEG ICC profile chunks are incomplete. Set \"tolerantDecoding\" to \"partial\" to open the picture without its color profile.",
+      "elapsedMs": 366,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3419,8 +3419,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "JPEG Huffman code is invalid",
-      "elapsedMs": 234,
+      "sanitizedErrorMessage": "JPEG Huffman code is invalid. All 184 rows could be read, with less detail. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 418,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3436,7 +3436,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG dimensions were not found before image data",
-      "elapsedMs": 190,
+      "elapsedMs": 296,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3452,7 +3452,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 215,
+      "elapsedMs": 345,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3468,7 +3468,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Skip exceeds input size at offset 430",
-      "elapsedMs": 238,
+      "elapsedMs": 330,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3484,7 +3484,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Skip exceeds input size at offset 181",
-      "elapsedMs": 193,
+      "elapsedMs": 367,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3499,8 +3499,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG end marker is missing",
-      "elapsedMs": 287,
+      "sanitizedErrorMessage": "JPEG end marker is missing. All 149 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 447,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3516,7 +3516,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "JPEG dimensions were not found before image data",
-      "elapsedMs": 190,
+      "elapsedMs": 369,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3531,8 +3531,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 289,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 15 of 149 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 445,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3547,8 +3547,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 299,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 63 of 149 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 421,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3563,8 +3563,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 302,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 95 of 149 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 446,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3580,7 +3580,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "TRUNCATED_INPUT",
       "sanitizedErrorMessage": "Skip exceeds input size at offset 430",
-      "elapsedMs": 199,
+      "elapsedMs": 299,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3595,8 +3595,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 266,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 63 of 149 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 445,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3611,8 +3611,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "JPEG entropy data is truncated",
-      "elapsedMs": 287,
+      "sanitizedErrorMessage": "JPEG entropy data is truncated. The first 127 of 149 rows could be read. Set \"tolerantDecoding\" to \"partial\" to show them.",
+      "elapsedMs": 491,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3628,7 +3628,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 289,
+      "elapsedMs": 487,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3644,7 +3644,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 345,
+      "elapsedMs": 546,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3660,7 +3660,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 295,
+      "elapsedMs": 457,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3676,7 +3676,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 481,
+      "elapsedMs": 758,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3692,7 +3692,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 351,
+      "elapsedMs": 567,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3708,7 +3708,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 253,
+      "elapsedMs": 502,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3724,7 +3724,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 268,
+      "elapsedMs": 472,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3740,7 +3740,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 257,
+      "elapsedMs": 484,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3756,7 +3756,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 281,
+      "elapsedMs": 430,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3772,7 +3772,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 281,
+      "elapsedMs": 470,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3788,7 +3788,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 472,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3804,7 +3804,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 258,
+      "elapsedMs": 481,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3820,7 +3820,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 279,
+      "elapsedMs": 470,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3836,7 +3836,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 435,
+      "elapsedMs": 671,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3852,7 +3852,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 310,
+      "elapsedMs": 487,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3868,7 +3868,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 268,
+      "elapsedMs": 458,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3884,7 +3884,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 301,
+      "elapsedMs": 511,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3900,7 +3900,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 308,
+      "elapsedMs": 533,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3916,7 +3916,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 289,
+      "elapsedMs": 494,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3932,7 +3932,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 316,
+      "elapsedMs": 523,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3948,7 +3948,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 504,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3964,7 +3964,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 275,
+      "elapsedMs": 499,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3980,7 +3980,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 269,
+      "elapsedMs": 452,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3996,7 +3996,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 415,
+      "elapsedMs": 708,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4012,7 +4012,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 879,
+      "elapsedMs": 1186,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4028,7 +4028,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 246,
+      "elapsedMs": 424,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4044,7 +4044,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 340,
+      "elapsedMs": 615,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4060,7 +4060,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 299,
+      "elapsedMs": 436,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4076,7 +4076,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 273,
+      "elapsedMs": 500,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4092,7 +4092,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 273,
+      "elapsedMs": 478,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4108,7 +4108,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 270,
+      "elapsedMs": 456,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4124,7 +4124,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 285,
+      "elapsedMs": 474,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4140,7 +4140,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 303,
+      "elapsedMs": 429,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4156,7 +4156,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 334,
+      "elapsedMs": 440,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4172,7 +4172,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 334,
+      "elapsedMs": 485,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4188,7 +4188,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 311,
+      "elapsedMs": 445,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4204,7 +4204,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "Arithmetic-coded JPEG images are unsupported",
-      "elapsedMs": 228,
+      "elapsedMs": 422,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4220,7 +4220,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 308,
+      "elapsedMs": 548,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4236,7 +4236,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 337,
+      "elapsedMs": 509,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4252,7 +4252,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "12-bit JPEG samples are unsupported",
-      "elapsedMs": 274,
+      "elapsedMs": 370,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -4268,7 +4268,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 400,
+      "elapsedMs": 600,
       "childExitCode": 0,
       "childSignal": null
     }

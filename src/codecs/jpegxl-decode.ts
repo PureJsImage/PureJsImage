@@ -2990,10 +2990,10 @@ export const smoothSqueezeTendency = (previous: number, average: number, next: n
 }
 
 const requireModularSample = (sample: number): number => {
-  if (!Number.isSafeInteger(sample) || sample < -2_147_483_648 || sample > 2_147_483_647) {
+  if (!Number.isSafeInteger(sample))
     throw invalidJpegXlInput('inverse Modular transform exceeds the signed 32-bit range')
-  }
-  return sample
+  // Encoders leave old memory values in the part of a DC frame that no frame uses. libjxl wraps them.
+  return sample | 0
 }
 
 const inverseHorizontalSqueeze = (

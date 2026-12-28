@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
+import { pageInput } from '../src/inspect/drawn-page.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { pdf, streamObject, twoPages } from './helpers/pdf.ts'
 import { examples, layerPage, pageFile, sentinelFontPage } from './helpers/pdf-page.ts'
@@ -39,11 +40,14 @@ it('follows an indirect layer view state when reading and drawing a page', async
     expect((await read(input)).at(50, 80)).toBe(state === 'ON' ? 0 : white)
   }
 })
-it('keeps a TrueType character map with a zero delta on the end marker', async () => {
-  const page = await read(sentinelFontPage())
-  expect(page.notes).toEqual([])
-  expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
-})
+it.each([0, -1])(
+  'keeps a TrueType character map with %i as delta of the end marker',
+  async (delta) => {
+    const page = await read(sentinelFontPage(delta))
+    expect(page.notes).toEqual([])
+    expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
+  },
+)
 it('draws individual features at page coordinates', async () => {
   const samples: Record<keyof typeof examples, number[][]> = {
     winding: [
@@ -79,7 +83,13 @@ it('draws individual features at page coordinates', async () => {
       [26, 65, 0],
       [63, 50, 0x444444],
     ],
-    smooth: [[29, 50, 0x797979]],
+    // The middle of the first sample is at 30 and that of the second at 70. The middle of column 49
+    // is 0.4875 of the way: 255 * 0.4875 = 124.
+    smooth: [
+      [29, 50, 0],
+      [49, 50, 0x7c7c7c],
+      [70, 50, white],
+    ],
     key: [
       [60, 50, 0xff0000],
       [20, 50, 0],
@@ -444,11 +454,9 @@ it('rounds both edges of an axis-aligned rule to pixels', async () => {
   const p = await read(pageFile('1.4 w 0 50 m 90 50 l S'))
   expect([p.at(10, 48), p.at(10, 49), p.at(10, 50), p.at(10, 51)]).toEqual([white, 0, 0, white])
 })
-it('starts interpolation at the first sample and truncates a reduced pixel mean', async () => {
-  const smooth = await read(examples.smooth)
-  expect(smooth.at(10, 50)).toBe(0)
+it('rounds the mean of two samples in one pixel', async () => {
   const tiny = await read(pageFile('1 0 0 1 0 0 cm BI /W 2 /H 1 /CS /G /BPC 8 ID \0\xff EI'))
-  expect(tiny.at(0, 99)).toBe(0x7f7f7f)
+  expect(tiny.at(0, 99)).toBe(0x808080)
 })
 it('distinguishes substitute digits and letters at the same origin', async () => {
   const seen = new Set<string>()
@@ -575,11 +583,12 @@ it('keeps a baseline on its pixel through a decimal transform', async () => {
   const p = await read(pageFile('BT /A 16 Tf 10 40.0000000000001 Td (A) Tj ET', fonts, boxes))
   expect(p.at(11, 59)).toBe(0)
 })
-it('includes the right edge in a scan reduction and retains the last source cell', async () => {
+it('divides the samples of a scan by their part in each pixel', async () => {
   const p = await read(
     pageFile('3 0 0 1 0 0 cm BI /W 5 /H 1 /CS /G /BPC 8 ID \0\x0a\x14\x1e\x28 EI'),
   )
-  expect([p.at(0, 99), p.at(1, 99), p.at(2, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
+  // Each pixel shows one sample and two thirds of the next: (0 + 10 * 2 / 3) / (5 / 3) = 4.
+  expect([p.at(0, 99), p.at(1, 99), p.at(2, 99)]).toEqual([0x040404, 0x141414, 0x242424])
 })
 it('reports an uncertain character map even when an embedded glyph exists', async () => {
   const resource = `/Font<</A<</Subtype/Type0/BaseFont/Asia/Encoding/UniJIS-UTF16-H/DescendantFonts[<<${descriptor}>>]>>>>`
@@ -610,11 +619,11 @@ it('charges CID width tables against the page working limit', async () => {
     }),
   ).rejects.toBeInstanceOf(ImageError)
 })
-it('uses the same reduction for an image ending on a horizontal edge', async () => {
+it('divides the rows of a scan in the same way', async () => {
   const p = await read(
     pageFile('1 0 0 3 0 0 cm BI /W 1 /H 5 /CS /G /BPC 8 ID \0\x0a\x14\x1e\x28 EI'),
   )
-  expect([p.at(0, 97), p.at(0, 98), p.at(0, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
+  expect([p.at(0, 97), p.at(0, 98), p.at(0, 99)]).toEqual([0x040404, 0x141414, 0x242424])
 })
 it('counts array entries on each use of a Type 3 glyph', async () => {
   const input = pageFile(`BT /A 10 Tf (${'A'.repeat(101)}) Tj ET`, type3, [
@@ -826,6 +835,28 @@ it('shares a diagonal mask sample between adjacent reduced pixels', async () => 
   const p = await read(pdf(undefined, img, '', [mask]))
   expect([p.at(0, 0), p.at(1, 0)]).toEqual([0xcccccc, 0xcccccc])
 })
+it('lets the soft mask of a picture take the place of the current one', async () => {
+  const base =
+    '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray'
+  const half = streamObject(
+    '/Type/XObject/Subtype/Form/BBox[0 0 100 100]/Group<</S/Transparency/CS/DeviceGray>>',
+    '.5 g 0 0 100 100 re f',
+  )
+  const file = pageFile(
+    '/G gs q 40 0 0 40 0 50 cm /X Do Q q 40 0 0 40 50 50 cm /Y Do Q 0 0 40 40 re f',
+    '/ExtGState<</G<</SMask<</S/Luminosity/G 8 0 R>>>>>>/XObject<</X 5 0 R/Y 7 0 R>>',
+    [
+      streamObject(`${base}/SMask 6 0 R`, '\0'),
+      streamObject(base, '\x80'),
+      streamObject(base, '\0'),
+      half,
+    ],
+  )
+  const p = await read(file)
+  const levels = [p.at(20, 30), p.at(70, 30), p.at(20, 80)].map((color) => color & 255)
+  // Each of the two masks lets half of the black through. Together they would leave 191.
+  for (const level of levels) expect(Math.abs(level - 127)).toBeLessThan(3)
+})
 it('keeps a strip thinner than one alpha step from covering a whole row', async () => {
   const img = streamObject(
     '/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray',
@@ -859,7 +890,7 @@ it('reduces even a whole scan to one pixel within a row budget', async () => {
     '\xff'.repeat(800000) + '\0'.repeat(800000),
   )
   const p = await read(pdf('1 0 0 1 0 0 cm /X Do', image), { limits: { maxWorkingBytes: 1 << 20 } })
-  expect(p.at(0, 0)).toBe(0x7f7f7f)
+  expect(p.at(0, 0)).toBe(0x808080)
 })
 
 it('reports a damaged picture at its own position and rejects it if it is the only mark', async () => {
@@ -928,4 +959,14 @@ it('says nothing about settings that only a printing press uses', async () => {
   const code = [streamObject('/FunctionType 4/Domain[0 1]/Range[0 1]', '{}')]
   const page = await read(pageFile('/S gs 0 0 50 50 re f', settings, code))
   expect(page.notes.map((note) => note.kind)).toEqual(['Graphics setting /TR skipped'])
+})
+
+it('identifies pages drawn with fractional image placement', async () => {
+  const doc = await openPdfPages(examples.curve)
+  const page = await doc.draw(1, { width: 58 })
+  expect((await pageInput(page).openSession({})).inspection.reader).toEqual({
+    id: 'purejsimage/pdf-pages',
+    version: '2',
+  })
+  doc.close()
 })

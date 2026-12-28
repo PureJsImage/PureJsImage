@@ -1,22 +1,32 @@
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { exifOrientation } from '../metadata.ts'
 
 const xmpHeader = 'http://ns.adobe.com/xap/1.0/\0'
 
-export const jpegXmpPacket = (segment: Uint8Array): Uint8Array | undefined => {
-  for (let i = 0; i < xmpHeader.length; i++) {
-    if (segment[i] !== xmpHeader.charCodeAt(i)) return
+/** Whether an application segment has this name at its start. */
+export const segmentHasName = (data: Uint8Array, name: string, start = 0): boolean => {
+  for (let i = 0; i < name.length; i++) {
+    if (data[start + i] !== name.charCodeAt(i)) return false
   }
-  return segment.subarray(xmpHeader.length)
+  return true
 }
 
-export const isJpegExif = (segment: Uint8Array): boolean =>
-  segment[0] === 0x45 &&
-  segment[1] === 0x78 &&
-  segment[2] === 0x69 &&
-  segment[3] === 0x66 &&
-  segment[4] === 0 &&
-  segment[5] === 0
+export const jpegXmpPacket = (segment: Uint8Array): Uint8Array | undefined =>
+  segmentHasName(segment, xmpHeader) ? segment.subarray(xmpHeader.length) : undefined
+
+export const isJpegExif = (segment: Uint8Array): boolean => segmentHasName(segment, 'Exif\0\0')
+
+/** Whether an APP0 segment is the header of a JFIF file. */
+export const isJfifSegment = (data: Uint8Array, start = 0, end = data.length): boolean =>
+  end - start >= 14 && segmentHasName(data, 'JFIF\0', start)
+
+/** The color transform that an Adobe segment names. */
+export const jpegAdobeTransform = (
+  data: Uint8Array,
+  start = 0,
+  end = data.length,
+): number | undefined =>
+  end - start < 12 || !segmentHasName(data, 'Adobe\0', start) ? undefined : data[start + 11]
 
 export type JpegExifColorSpace = 'srgb' | 'uncalibrated' | 'adobe-rgb' | 'other'
 
@@ -196,3 +206,54 @@ export const parseJpegExifOrientation = (segment: Uint8Array): number | undefine
 export const parseJpegExifRenderingMetadata = (
   segment: Uint8Array,
 ): JpegExifRenderingMetadata | undefined => parseJpegExif(segment, true, true)
+
+export interface JpegIccChunk {
+  readonly sequence: number
+  readonly count: number
+  readonly data: Uint8Array
+}
+
+export const parseJpegIccChunk = (
+  data: Uint8Array,
+  start: number,
+  end: number,
+  budgeted = false,
+): JpegIccChunk | undefined => {
+  if (end - start < 14 || !segmentHasName(data, 'ICC_PROFILE\0', start)) return undefined
+  if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
+  const sequence = data[start + 12] ?? 0
+  const count = data[start + 13] ?? 0
+  if (sequence < 1 || count < 1 || sequence > count) {
+    throw invalidInput('JPEG ICC chunk numbering is invalid')
+  }
+  return { sequence, count, data: Uint8Array.from(data.subarray(start + 14, end)) }
+}
+
+export const assembleJpegIccProfile = (
+  chunks: readonly JpegIccChunk[],
+  maximumBytes = 16 * 1024 * 1024,
+): Uint8Array | undefined => {
+  if (chunks.length === 0) return undefined
+  const count = chunks[0]?.count ?? 0
+  if (count !== chunks.length || chunks.some((chunk) => chunk.count !== count)) {
+    throw invalidInput('JPEG ICC profile chunks are incomplete')
+  }
+  const ordered = new Array<Uint8Array | undefined>(count)
+  let bytes = 0
+  for (const chunk of chunks) {
+    if (ordered[chunk.sequence - 1]) throw invalidInput('JPEG ICC profile repeats a chunk')
+    ordered[chunk.sequence - 1] = chunk.data
+    bytes += chunk.data.byteLength
+    if (bytes > maximumBytes) {
+      throw limitExceeded(`JPEG ICC profile exceeds ${maximumBytes} bytes`)
+    }
+  }
+  const profile = new Uint8Array(bytes)
+  let offset = 0
+  for (const chunk of ordered) {
+    if (!chunk) throw invalidInput('JPEG ICC profile chunks are incomplete')
+    profile.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return profile
+}

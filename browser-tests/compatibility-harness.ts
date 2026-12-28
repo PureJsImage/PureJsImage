@@ -1316,7 +1316,7 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
           ...exports,
           jpeg_progressive_scan: (...args: number[]) => {
             const status: unknown = scan(...args)
-            if (status === 0) strides.add(args[7] ?? 0)
+            if (status === 0) strides.add(args[6] ?? 0)
             return status
           },
           jpeg_decoder_next: () => {
@@ -1961,11 +1961,20 @@ const progressiveJpeg = async (exactNative: boolean): Promise<BrowserWorkflowRes
     strictRejected =
       error instanceof ImageError &&
       error.code === 'INVALID_INPUT' &&
-      error.message === 'Unexpected JPEG marker ffc4'
+      error.message.startsWith('Unexpected JPEG marker ffc4. All 120 rows could be read')
   }
   if (recovered.byteLength < 50 || !strictRejected) {
     throw new Error('Progressive browser DHT-boundary recovery did not preserve strict opt-out')
   }
+  // Half of the only scan of a baseline file.
+  const cutOff = baseline.subarray(0, baseline.byteLength >> 1)
+  const readable = await images.open(cutOff, { tolerantDecoding: 'partial' })
+  const { data: cutRgb } = await readable.toRaw()
+  const rows = readable.damage?.rows ?? 0
+  if (rows < 8 || rows > 112 || cutRgb.length !== baselineRgb.length || cutRgb.at(-1) !== 128)
+    throw new Error('The browser did not show the readable rows of a cut-off JPEG')
+  if (cutRgb.subarray(0, 8 * 160 * 3).some((value, i) => value !== baselineRgb[i]))
+    throw new Error('The first rows of a cut-off JPEG changed in the browser')
 
   return {
     detail:
@@ -4441,10 +4450,10 @@ const legacyTiffAndBmp = async (): Promise<BrowserWorkflowResult> => {
     cieLabPixels[1] !== 0 ||
     cieLabPixels[2] !== 0 ||
     cieLabPixels[4] !== 255 ||
-    cieLabPixels[5] !== 1 ||
+    cieLabPixels[5] !== 0 ||
     cieLabPixels[6] !== 0 ||
     cieLabPixels[8] !== 0 ||
-    cieLabPixels[9] !== 34 ||
+    cieLabPixels[9] !== 1 ||
     cieLabPixels[10] !== 254
   ) {
     throw new Error('CIELab TIFF color conversion changed in the browser')
@@ -4493,7 +4502,7 @@ const legacyTiffAndBmp = async (): Promise<BrowserWorkflowResult> => {
   )
   const fillOrderOutput = await (await images.open(fillOrder)).png().toUint8Array()
   const fillOrderPixels = await browserPixels(fillOrderOutput, 'image/png')
-  if (fillOrderPixels[0] !== 0 || fillOrderPixels[4] !== 129 || fillOrderPixels[8] !== 255) {
+  if (fillOrderPixels[0] !== 0 || fillOrderPixels[4] !== 130 || fillOrderPixels[8] !== 255) {
     throw new Error('FillOrder 2 packed TIFF decoding changed in the browser')
   }
 

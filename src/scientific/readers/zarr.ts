@@ -17,6 +17,7 @@ import { jsonPrefix } from '../formats/directory-array.ts'
 import { createZarrPlaces } from '../formats/zarr-coordinates.ts'
 import { listZarrArrays } from '../formats/zarr-group.ts'
 import { createZarrRasterDataset } from '../formats/zarr-raster.ts'
+import { zarrSampleType } from '../formats/zarr-values.ts'
 import {
   imageReader,
   type ScientificOpenContext,
@@ -24,11 +25,11 @@ import {
   type ScientificReaderDescriptor,
 } from '../reader.ts'
 import { indexAxis } from './microscopy-shared.ts'
-import { arrayDocument } from './shared.ts'
+import { arrayDocument, leftOutNote } from './shared.ts'
 
 export const zarrReaderDescriptor = Object.freeze({
   id: 'purejsimage/zarr',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Zarr',
   extensions: Object.freeze(['zarr']),
   mediaTypes: Object.freeze(['application/x-zarr']),
@@ -92,9 +93,11 @@ const describeArray = async (
   return normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: placed?.axes ?? axes,
-    sampleType: image.dataType,
+    sampleType: placed ? zarrSampleType(image) : image.dataType,
     components: [placed?.component ?? { id: 'value', kind: 'scalar' }],
     ...(placed?.noDataValue === undefined ? {} : { noDataValue: placed.noDataValue }),
+    ...(placed?.otherNoDataValues && { otherNoDataValues: placed.otherNoDataValues }),
+    ...(placed?.validRange && { validRange: placed.validRange }),
     ...(placed?.spatialReference ? { spatialReference: placed.spatialReference } : {}),
     metadata: {
       zarrFormat: format,
@@ -180,11 +183,13 @@ const openZarr = async (
       ? createZarrPlaces(store, primary.id, listing?.attributes ?? new Map(), active)
       : undefined
     const entries = []
+    const omitted: string[] = []
     let missingArrays = 0
     let omittedArrays = 0
     for (const path of paths) {
       throwIfAborted(active)
       if (listing && !(await store.resolve(`${path}/${arrayFile[format]}`, active))) {
+        omitted.push(`${path} (missing)`)
         missingArrays++
         continue
       }
@@ -197,6 +202,7 @@ const openZarr = async (
         throwIfAborted(active)
         if (!listing || !(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION')
           throw error
+        omitted.push(`${path} (${error.message})`)
         omittedArrays++
         continue
       }
@@ -226,8 +232,20 @@ const openZarr = async (
       ...(omittedArrays ? { omittedArrays } : {}),
     })
     throwIfAborted(active)
+    const notes = [
+      ...(missingArrays
+        ? [`Arrays that the group lists but that were not found: ${missingArrays}.`]
+        : []),
+      ...(omittedArrays
+        ? [
+            `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
+          ]
+        : []),
+    ]
+    if (omitted.length) notes.push(leftOutNote(omitted))
     return Object.freeze({
       ...doc,
+      ...(notes.length ? { note: notes.join(' ') } : {}),
       async openDataset(id: string, options?: Readonly<AbortOptions>) {
         throwIfAborted(active)
         return doc.openDataset(id, options)
@@ -264,6 +282,7 @@ export const createZarrReader = (options: Readonly<ZarrReaderOptions> = {}): Sci
   return Object.freeze({
     descriptor,
     matchesHeader: jsonPrefix,
+    guide: { names: true },
     async probe(context: Readonly<ScientificOpenContext>) {
       const { source, name } = context.primary
       const length = Math.min(

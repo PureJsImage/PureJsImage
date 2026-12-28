@@ -149,6 +149,7 @@ try {
             <article class="api-item" data-search-item><ApiMethod id="run-many">runMany(input, program, options?)</ApiMethod><p>Run the same steps on a folder or a list of files and get one table. <a href="/docs/api/run-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;ManyTable&gt;</span></article>
             <article class="api-item" data-search-item><ApiMethod id="locate">locate(part, options)</ApiMethod><p>Find a picture inside another one and get its position. <a href="/docs/api/locate/">Options and example</a>.</p><span class="returns">returns Promise&lt;LocateResult&gt;</span></article>
             <article class="api-item" data-search-item><ApiMethod id="find-copies">findCopies(input, options?)</ApiMethod><p>Group the copies in a folder, or find where one picture is used, also inside PDFs. <a href="/docs/api/find-copies/">Options and example</a>.</p><span class="returns">returns Promise&lt;CopyReport&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="find-changes">findChanges(old, next, options?)</ApiMethod><p>Say what changed between two folders of pictures, two PDF files or two pictures. Import it from <code>purejsimage/changes</code>. <a href="/docs/api/find-changes/">Options and example</a>.</p><span class="returns">returns Promise&lt;FindChangesReport&gt;</span></article>
             <article class="api-item" data-search-item><ApiMethod id="compare">compare(options)</ApiMethod><p>A step of <code>openImage()</code>. List what changed between two pictures, also after a resize, crop or turn. <a href="/docs/api/compare/">Options and example</a>.</p><span class="returns">returns Chain</span></article>
             <article class="api-item" data-search-item><ApiMethod id="open-view">openView(input, options?)</ApiMethod><p>Show a large image to a vision model, zoom, and turn its answers into pixels of the file. <a href="/docs/api/open-view/">Options and example</a>.</p><span class="returns">returns Promise&lt;OpenView&gt;</span></article>
             <article class="api-item" data-search-item><ApiMethod id="open-pdf-pages">openPdfPages(input, options?)</ApiMethod><p>Draw a PDF page or read its words and their boxes. Import it from <code>purejsimage/pdf-pages</code>. <a href="/docs/api/open-pdf-pages/">Options and example</a>. <a href="/pdf/">Try it with your PDF</a>.</p><span class="returns">returns Promise&lt;PdfPages&gt;</span></article>
@@ -190,7 +191,7 @@ try {
   frame?: number
   animated?: boolean
   resolutionLevel?: number
-  tolerantDecoding?: boolean
+  tolerantDecoding?: boolean | 'partial'
   alphaChannel?: number
   alphaOutput?: 'preserve' | 'straight'
   hdrOutput?: 'encoded' | 'linear-float' | 'tone-map-srgb'
@@ -214,8 +215,8 @@ try {
               </ul>
               <h4>Read a TIFF page or a smaller preview</h4>
               <p>Use <code>frame</code> to select a top-level TIFF page, counting from zero. Set <code>resolutionLevel</code> to 0 for full size or choose a smaller SubIFD starting at 1, ordered from largest to smallest. Codecs reject unsupported nonzero selections.</p>
-              <h4>Check JPEG restart markers</h4>
-              <p>Baseline JPEG decoding tries to recover from misplaced restart markers by default. Set <code>tolerantDecoding: false</code> to require the exact sequence.</p>
+              <h4>Open a damaged JPEG</h4>
+              <p>By default, misplaced restart markers are repaired and other damage is an error. The error says how many rows can be read. Set <code>tolerantDecoding: 'partial'</code> to get those rows. The rest is gray, and <code>image.damage</code> has the number of whole rows and a message after decoding. Set <code>tolerantDecoding: false</code> to refuse any damage.</p>
               <span class="returns">returns Promise&lt;Image&gt;</span>
             </article>
           </div>
@@ -1181,7 +1182,8 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
   | <span class="tok-string">'CHOOSE_PLANE'</span>
   | <span class="tok-string">'CHOOSE_COMPONENT'</span>
   | <span class="tok-string">'CHOOSE_READER'</span>
-  | <span class="tok-string">'NOT_AN_IMAGE'</span></code></pre></div>
+  | <span class="tok-string">'NOT_AN_IMAGE'</span>
+  | <span class="tok-string">'WORDS_FAILED'</span></code></pre></div>
           <div class="table-wrap"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
             <tr><td><code>INVALID_INPUT</code></td><td>Malformed image structure, invalid options, dimensions, or source contract.</td></tr>
             <tr><td><code>LIMIT_EXCEEDED</code></td><td>A configured input, dimension, frame, decoded-byte, or temporary-storage budget was exceeded.</td></tr>
@@ -1190,6 +1192,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>UNSUPPORTED_OPERATION</code></td><td>The format is recognized, but the requested coding feature, decode subset, or encoder is not implemented.</td></tr>
             <tr><td><code>CHOOSE_DATASET</code>, <code>CHOOSE_PLANE</code>, <code>CHOOSE_COMPONENT</code>, <code>CHOOSE_READER</code></td><td><code>convert</code> or <code>openImage</code> found several images. The error lists the choices and suggests a recipe.</td></tr>
             <tr><td><code>NOT_AN_IMAGE</code></td><td><code>convert</code> or <code>openImage</code> opened the file, but it holds no image, such as a single spectrum.</td></tr>
+            <tr><td><code>WORDS_FAILED</code></td><td>The function in <code>words</code> failed, or its words for a scanned page cannot be used. The message names the mistake.</td></tr>
           </tbody></table></div>
         </section>
 

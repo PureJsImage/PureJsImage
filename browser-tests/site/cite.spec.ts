@@ -194,6 +194,63 @@ test('lets a person choose when a value stands twice @smoke', async ({ page }) =
   await expect(marks(page)).toHaveCount(0)
 })
 
+test('answers with the value of a row and a heading @smoke', async ({ page }) => {
+  await page.goto('/cite/')
+  const row = page.getByLabel('Row', { exact: true })
+  const heading = page.getByLabel('Heading', { exact: true })
+  const near = page.getByLabel('Near')
+  await expect(row).toBeHidden()
+  await page.getByRole('button', { name: 'Ask by row and heading' }).click()
+  await expect(title(page)).toHaveText('Found: 23.4 W')
+  await expect(page.locator('#reason')).toContainText('in the row "High" under "Power (W)"')
+  await expect(page.locator('#picture')).toHaveAttribute('alt', /Page 2 of fans-1\.pdf/u)
+  await expect(parts(page).first()).toHaveText(/The value\s*23\.4/u)
+  // The form shows the question, and only the fields that belong to it.
+  await expect(page.getByLabel('Find', { exact: true })).toBeHidden()
+  await expect(row).toHaveValue('High')
+  await settled(page)
+
+  await page.getByText('Do this in a terminal').click()
+  await expect(page.locator('#command-names')).toBeVisible()
+  await expect(page.locator('#command')).toContainText(
+    "cite './fans-1.pdf' --row 'High' --heading 'Power (W)' --near 'Fan A' --max-tokens 512",
+  )
+  expect(await inTerminal(page)).toEqual(await shownCitation(page))
+
+  // Without the group, two cells fit. The page picks none.
+  await near.fill('')
+  await near.press('Enter')
+  await expect(title(page)).toHaveText('Not sure')
+  const places = page.locator('#places-list button')
+  await expect(places).toHaveText([
+    /^23\.4 W: Page 2, row “High”/u,
+    /^31\.7 W: Page 2, row “High”/u,
+  ])
+  await places.nth(1).click()
+  await expect(title(page)).toHaveText('Chosen: 31.7 W')
+
+  await row.fill('Fan A, 25 cm')
+  await row.press('Enter')
+  await expect(title(page)).toHaveText('The cell is empty')
+  await expect(page.locator('#verdict')).toHaveAttribute('data-tone', 'unclear')
+  await row.fill('Turbo')
+  await row.press('Enter')
+  await expect(title(page)).toHaveText('Not found')
+  await expect(page.locator('#reason')).toContainText('The rows are "Low", "Medium", "High"')
+
+  await row.fill('')
+  await heading.fill('')
+  await heading.press('Enter')
+  await expect(page.locator('#message')).toHaveText(
+    'Type the name of a row, of a heading, or of both.',
+  )
+  await expect(row).toBeFocused()
+  await page.getByLabel('By value').check()
+  await expect(row).toBeHidden()
+  await find(page, '23.4', 'fan A high power')
+  await expect(title(page)).toHaveText('Found')
+})
+
 test('shows commands that give the citation of the page @smoke', async ({ page }) => {
   const command = page.locator('#command')
   const first = page.locator('#command-json')

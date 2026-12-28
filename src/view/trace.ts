@@ -13,6 +13,7 @@ import {
   foundOnceRead,
   given,
   imageBytes,
+  notesOf,
   ownValue,
   type Step,
   Unmet,
@@ -189,6 +190,17 @@ export async function* traceOf(
     const table = rest.find((value) => value instanceof Table)
     const unmet = rest.find((value) => value instanceof Unmet)
     if (unmet) throw unmet.failure()
+    const bars = histogram && read ? barsOf(histogram, read.component.id) : undefined
+    const roundedRange =
+      bars &&
+      typeof histogram?.origin === 'bigint' &&
+      (Math.abs(bars.low) > Number.MAX_SAFE_INTEGER ||
+        Math.abs(bars.low + bars.step * bars.counts.length) > Number.MAX_SAFE_INTEGER)
+    const warnings = table?.precisionNotes() ?? []
+    if (roundedRange)
+      warnings.push(
+        'The histogram uses float64. Its bin edges can lose digits. Use statistics for the exact limits.',
+      )
     const saved = savedProgram(steps.slice(0, step), made, numbers)[step - 1]
     const [used] = Object.values(saved ?? {})
     const { width, height, kind } = made.image
@@ -207,12 +219,16 @@ export async function* traceOf(
         rgba: painted.rgba,
         ...(isGray(made) ? { range: blackAndWhite(made, low, high) } : {}),
         scale,
-        exact,
+        exact:
+          exact &&
+          !warnings.length &&
+          !made.notes.some((note) => typeof note === 'function' && note() !== undefined),
         ...(table ? { table } : {}),
       },
-      ...(histogram && read ? { histogram: barsOf(histogram, read.component.id) } : {}),
+      ...(bars ? { histogram: bars } : {}),
       notes: [
-        ...made.notes.filter((note) => !before.notes.includes(note)),
+        ...warnings,
+        ...notesOf(made.notes.filter((note) => !before.notes.includes(note))),
         ...foundOnceRead(made).filter((note) => !foundOnceRead(before).includes(note)),
         ...(made.planes && !step
           ? [

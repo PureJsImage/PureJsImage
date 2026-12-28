@@ -1,17 +1,18 @@
-import { escaped } from '../cli/escaped.ts'
 import type { Area } from '../engine/types.ts'
-import { type Place, small, termsOf } from './find.ts'
+import { escaped } from '../escaped.ts'
+import { type Place as Found, small, termsOf } from './find.ts'
 import type { Grid } from './paper.ts'
 
 /** Words that are enough to name a place. */
 const mostWords = 5
+type Place = Pick<Found, 'page' | 'context'>
 
 /** Text of a file or a citation. It cannot end its quotes or change what stands around it. */
 export const quoted = (text: string) =>
   escaped(JSON.stringify(text.length > 60 ? `${text.slice(0, 57).trimEnd()}...` : text))
 
 /** The row and the headings of a place in a table. */
-export const whereOf = ({ page, context }: Pick<Place, 'page' | 'context'>) =>
+export const whereOf = ({ page, context }: Place) =>
   [
     `on page ${page}`,
     ...(context.label ? [`in the row ${quoted(context.label)}`] : []),

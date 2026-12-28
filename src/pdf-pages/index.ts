@@ -4,21 +4,27 @@ import { inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
 import { File } from '../readers/pdf/file.ts'
+import { Kept } from '../readers/pdf/kept.ts'
 import { multiply, visitPages } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { type Budget, bad, bound, type Dict, dict } from '../readers/pdf/syntax.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { bands } from './bands.ts'
 import type { PageFontOptions } from './font.ts'
+import { openedBytes } from './opened.ts'
+import type { WordOptions } from './page-reader.ts'
+import { paintOrder } from './paint-order.ts'
 import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
+import { opened } from './stored.ts'
 
 export type { DrawnPage } from '../picture.ts'
 
 export type PdfPages = Awaited<ReturnType<typeof openPdfPages>>
+export type * from './page-reader.ts'
 
-export interface OpenOptions extends PageFontOptions {
+export interface OpenOptions extends PageFontOptions, WordOptions {
   limits?: InspectionLimits
 }
 export interface DrawOptions {
@@ -39,7 +45,11 @@ function recover(error: unknown, signal?: AbortSignal, room?: Room, budget?: Bud
   if (error instanceof ImageError) throw error
   return bad()
 }
-export async function openPdfPages(input: ImageInput, options: OpenOptions = {}) {
+/**
+ * `kept` is for callers that read and draw a page several times: the memory for decoded pictures
+ * between drawings, and the same again for long commands.
+ */
+export async function openPdfPages(input: ImageInput, options: OpenOptions = {}, kept = 0) {
   const limits = inspectionLimits(options.limits)
   const source = await createImageSource(
     input,
@@ -60,6 +70,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
       options.signal,
     )
     const pdf = file
+    if (kept) pdf.kept = { pictures: new Kept(kept), commands: new Kept(kept) }
     root = await pdf.open()
     await visitPages(pdf, root, async (node, attrs, matrix, w, h, rotation) => {
       throwIfAborted(options.signal)
@@ -70,6 +81,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
         node,
         res: dict(attrs.get('Resources') ?? new Map()),
         matrix: multiply([unit, 0, 0, unit, 0, 0], matrix),
+        size: [w * unit, h * unit],
       })
     })
   } catch (e) {
@@ -124,10 +136,11 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
     const memory = draw.limits?.maxWorkingBytes ?? options.limits?.maxWorkingBytes
     const room = new Room(max.maxPageSteps, memory)
     const matrix = multiply([scale, 0, 0, scale, 0, 0], leaf.matrix)
+    const size = [leaf.size[0] * scale, leaf.size[1] * scale] as const
     return {
       file: file.forRead(signal),
       root,
-      leaf: { ...leaf, matrix },
+      leaf: { ...leaf, matrix, size },
       region: { ...region },
       room,
       settings: { ...options, ...(signal && { signal }) },
@@ -135,18 +148,19 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
       background,
     }
   }
-  return {
+  const paper = {
     pages: pages.map((p) => ({ ...p })),
     close() {
       file = undefined
       root = undefined
       leaves.length = 0
+      openedBytes.delete(answer)
     },
     async text(number: number, options: Omit<DrawOptions, 'background'> = {}) {
       const view = viewport(number, options)
       const { readText } = await import('./text.ts')
       try {
-        return await readText(view)
+        return await readText(view, (more) => paper.draw(number, { ...options, ...more }))
       } catch (e) {
         return recover(e, view.signal, view.room, view.file.budget)
       }
@@ -160,10 +174,12 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
         const { marks, notes } = await program(file, root, leaf, region, room, settings)
         throwIfAborted(signal)
         const color = (background[0] << 16) | (background[1] << 8) | background[2]
+        const dataset = await bands(marks, { ...region }, color, room, signal)
+        paintOrder.set(dataset, marks)
         return {
           width: region.width,
           height: region.height,
-          dataset: await bands(marks, { ...region }, color, room, signal),
+          dataset,
           notes,
         }
       } catch (e) {
@@ -171,4 +187,25 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
       }
     },
   }
+  const answer =
+    options.words || options.hiddenWords
+      ? (await import('./picture-words.ts')).withWords(paper, options)
+      : paper
+  opened.set(answer, () => file && root && { file, root, leaves })
+  if (file) openedBytes.set(answer, file.bytes)
+  return answer
+}
+
+export type { Doubt } from './doubts.ts'
+export type { TextFailure, TextOptions, TextPage, TextResult } from './read-many.ts'
+
+/** Read browser files in order. Each answer holds one page or one error. */
+export async function* readText(
+  files: Iterable<globalThis.File | import('../inspect/types.ts').NamedInput>,
+  options: import('./read-many.ts').TextOptions = {},
+) {
+  const { readMany, browserFiles } = await import('./read-many.ts')
+  yield* readMany(browserFiles(files), options, {
+    short: Array.isArray(files) && files.length === 1,
+  })
 }

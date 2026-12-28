@@ -1,13 +1,24 @@
 import { readFile, stat } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { invalidInput } from '../errors.ts'
 import { commandInput, isHttpInput, limitsFrom } from '../inspect/cli.ts'
 import { inspect } from '../inspect/node.ts'
-import { fileInfo } from '../inspect/node-input.ts'
+import { checkDirectory, fileInfo, missing } from '../inspect/node-input.ts'
 import { replaceManaged, writeNewFile, writeNewFiles } from '../inspect/output.ts'
 import { inspectionInput } from '../inspect/source.ts'
 import { nodeInput } from '../view/node.ts'
+import { replaced } from './arguments.ts'
 import type { CommandHost } from './host.ts'
+import { inputConflict } from './picture.ts'
+
+async function identity(path: string) {
+  try {
+    const { dev, ino } = await stat(resolve(path), { bigint: true })
+    return `${dev}:${ino}`
+  } catch (error) {
+    if (!missing(error)) throw error
+  }
+}
 
 /** The fonts of the computer stand in for those that a PDF omits, after the folder of the caller. */
 async function fontsFor(choice?: string) {
@@ -31,7 +42,14 @@ export const nodeHost: CommandHost<string | URL> = {
   isPdf: (file) => /\.pdf$/iu.test(typeof file === 'string' ? file : file.pathname),
   inspect,
   fonts: fontsFor,
-  async pages(input, { limits, signal }, fonts) {
+  scanHint: 'Use --words tesseract to read a scan.',
+  async words(choice, hidden) {
+    const again = replaced(choice !== undefined, hidden)
+    if (choice === undefined) return {}
+    const { wordReader } = await import('./tesseract.ts')
+    return { words: await wordReader(choice), ...again }
+  },
+  async pages(input, { limits, signal }, fonts, reading) {
     const { openPdfPages } = await import('../pdf-pages/node.ts')
     const file =
       input instanceof URL
@@ -41,6 +59,7 @@ export const nodeHost: CommandHost<string | URL> = {
       ...(limits && { limits }),
       ...(signal && { signal }),
       ...(await fontsFor(fonts)),
+      ...reading,
     })
   },
   viewed: nodeInput,
@@ -58,12 +77,44 @@ export const nodeHost: CommandHost<string | URL> = {
       options.signal,
     )
   },
+  async protect(outputs, inputs) {
+    const existing = new Map<string, string>()
+    for (const path of outputs) {
+      const id = await identity(path)
+      if (id) existing.set(id, path)
+    }
+    if (!existing.size) return this
+    for (const input of inputs) {
+      if (!input || isHttpInput(input)) continue
+      const path = existing.get((await identity(input)) ?? '')
+      if (path) throw inputConflict(path)
+    }
+    // A reader can treat a missing companion as optional. Keep the conflict until the write.
+    let conflict: string | undefined
+    return {
+      ...this,
+      viewed: (file) =>
+        nodeInput(file, (id) => {
+          conflict ??= existing.get(id)
+        }),
+      present: (path, data) => {
+        if (conflict) throw inputConflict(conflict)
+        return this.present(path, data)
+      },
+    }
+  },
   async present(path, data) {
-    const known = await fileInfo(path)
+    const known = await fileInfo(resolve(path))
     if (!known) return 'nothing'
+    if (data && (!known.isFile() || known.nlink !== 1n))
+      throw invalidInput(
+        `"${path}" is a link, folder or special file. Choose another --output name.`,
+      )
     const equal = data && known.isFile() && known.size === BigInt(data.length)
-    return equal && Buffer.compare(await readFile(path), data) === 0 ? 'same' : 'other'
+    if (equal && Buffer.compare(await readFile(resolve(path)), data) === 0) return 'same'
+    if (data) await checkDirectory(dirname(resolve(path)))
+    return 'other'
   },
   write: (path, data, replace, signal) =>
-    replace ? replaceManaged(path, data, signal) : writeNewFiles([{ path, data }], signal),
+    replace ? replaceManaged(resolve(path), data, signal) : writeNewFiles([{ path, data }], signal),
 }

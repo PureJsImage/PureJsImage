@@ -32,7 +32,7 @@ console.log(choice)
 For OCR, pass the saved scan to a text recognition tool. With Tesseract
 installed, run `tesseract picture.png stdout` to print the text.
 
-The CLI takes the same numbers. Choose a page or figure that the first
+The command line takes the same numbers. After a local install, put `npx` before `purejsimage`. Choose a page or figure that the first
 command lists.
 
 ```sh
@@ -59,7 +59,8 @@ Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
   the page has a scan, visible text or drawings. `hiddenText` means invisible
   words, such as those that OCR adds to a scan. `purejsimage text` reads them. `firstDataset` and
   `count` give its range of figures. Pass `{ page: 3 }` to inspect one page.
-- `datasetCount` counts placements. Repeated pictures count each time.
+- `datasetCount` counts placements. A picture that a file draws three times is three datasets, each
+  with its own `pdf.page` and `pdf.region`.
   A mask attached to a picture stays with it. A stencil drawn separately
   gets its own index.
 - For a scan, `preview` reports the page number in `selection.page`.
@@ -69,10 +70,18 @@ Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
   others. Pass `{ dataset: report.nextDataset }` to `inspect` when
   `nextDataset` is present. All indices work for conversion.
 - Each dataset has a `pdf` field. It gives the page, source dimensions,
-  encoding, bits per component, stencil flag, mask encoding and matrix.
-  For `[a,b,c,d,e,f]`, the position of a point `(u,v)` in the unit image
-  square is `(a*u+c*v+e, b*u+d*v+f)`. The image starts at its bottom
-  left. The displayed page starts at its top left, after cropping and rotation.
+  encoding, bits per component, stencil flag, mask encoding, region and matrix.
+- `pdf.region` is the place of the figure on its page: `{ x, y, width, height }` from the top left
+  corner of the page as a viewer shows it, after cropping and rotation. It counts in the pixels
+  of `view --page`, `text` and `cite`, where a US Letter page is 952 pixels wide and an A4 page 924.
+  On a page that is a scan, these are the pixels of the scan.
+  Pass it on as it is: `purejsimage view paper.pdf --page 3 --zoom 94,144,357,268`, or
+  `cite('paper.pdf', { page: 3, region })`. It is the part that a clip leaves visible.
+  A figure without `region` does not show on the page.
+- `pdf.matrix` gives the exact place in PDF units, also for a turned figure. It counts down from the
+  top of the displayed page, while the numbers in a PDF count up from the bottom. For
+  `[a,b,c,d,e,f]`, the position of a point `(u,v)` in the unit image square is
+  `(a*u+c*v+e, b*u+d*v+f)`. The image starts at its bottom left, so `d` is negative for an upright one.
 - `pdf.permissions` is the signed permission word from a protected PDF.
   The reader checks the empty user password. For a file that needs a password,
   open it with a PDF program and save a copy you can read. AES needs Web Crypto.
@@ -144,8 +153,9 @@ as other PDF pictures. It interpolates between the 16 solid ink combinations
 measured with `pdfimages`. Viewers can choose different colors.
 
 The reader applies the image's Decode array before the tint function. A color
-key uses the original samples. JPEG 2000 uses the precision in the codestream
-and ignores Decode except on stencils. For JPEG 2000 inks and indices, use
+key uses the original samples. JPEG 2000 uses the precision in the codestream.
+The PDF standard ignores Decode for JPEG 2000, but other PDF programs use it and
+files rely on it, so the reader uses it too. For JPEG 2000 inks and indices, use
 unsigned components of the same depth, up to 16 components. The packed samples,
 RGB result and a tile must fit in memory. Embedded palettes and channel maps
 need a PDF program.
@@ -263,15 +273,15 @@ For example, save [Papuan plants I](https://commons.wikimedia.org/wiki/File:Desc
 as `book.pdf`. Run the following command and check the printed text on page 45.
 
 ```sh
-purejsimage convert book.pdf scan.png --page 45
+npx purejsimage convert book.pdf page45.png --page 45
 ```
 
 The decoder holds a packed page and the symbols it needs. A row of 1,583
 pixels takes 198 bytes. The finished PDF page also needs space for the RGB
-layers. A decode allows up to 24 million pixels per bitmap, 16,384 segments,
-65,536 references and 65,536 symbols and patterns with up to 32 million
-pixels in total. It also limits the work and the bytes allocated across
-segments. If a scan exceeds these limits, export it at a lower resolution.
+layers. A decode allows up to 24 million pixels per bitmap, or 36 million for a
+page that is one plain region. It allows 16,384 segments, 65,536 references and
+65,536 symbols and patterns with up to 32 million pixels in total. It also
+limits the work and the bytes allocated across segments. If a scan exceeds these limits, export it at a lower resolution.
 Color extensions and extended generic templates need another decoder.
 
 The decoder also gives the right picture for 115 of the 117 comparable files in the

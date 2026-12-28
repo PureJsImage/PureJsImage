@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import type {
   OperationImplementationDescriptor,
@@ -158,13 +159,8 @@ export const defaultTileRuntimeLimits: ResolvedTileRuntimeLimits = Object.freeze
   starvationInterval: 16,
 })
 
-const positiveSafeInteger = (value: number | undefined, fallback: number, name: string): number => {
-  if (value === undefined) return fallback
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
+const positiveSafeInteger = (value: number | undefined, fallback: number, name: string): number =>
+  positiveInteger(name, value === undefined ? fallback : value)
 
 export const resolveTileRuntimeLimits = (
   limits: Readonly<TileRuntimeLimits> = {},
@@ -246,12 +242,7 @@ const safeNonNegative = (value: number, name: string): number => {
   return value
 }
 
-const safePositive = (value: number, name: string): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
+const safePositive = (value: number, name: string): number => positiveInteger(name, value)
 
 const normalizeDatasetSemanticIdentity = (
   value: TileDatasetSemanticIdentity,

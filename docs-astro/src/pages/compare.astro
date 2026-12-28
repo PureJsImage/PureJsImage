@@ -1,7 +1,22 @@
 ---
 import PictureTool from '../components/app/PictureTool.astro'
 import CompareSheets from '../components/CompareSheets.astro'
+import RecipeCode from '../components/RecipeCode.astro'
+
+const folders = `npx purejsimage compare photos-2025 photos-2026 --sheet changes.png
+npx purejsimage compare manual-1.pdf manual-2.pdf`
 ---
 <PictureTool mode="compare">
   <CompareSheets />
+  <section id="folders" aria-labelledby="folders-title">
+    <h2 id="folders-title">Compare two folders or two PDF files</h2>
+    <p>This page compares two pictures. The command also takes two folders of pictures or two PDF files. It says which pictures are the same, edited, moved, new or gone. For PDF files it also lists changed words. This needs a version after 0.31.0. The <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/compare.md">guide on GitHub</a> explains the answer.</p>
+    <RecipeCode id="compare-folders" label="Terminal" code={folders} />
+  </section>
 </PictureTool>
+
+<style>
+  section { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 32px }
+  h2 { font-size: 1.5rem; letter-spacing: -.03em }
+  p { margin: 8px 0 18px; max-width: 78ch; color: var(--text-soft) }
+</style>

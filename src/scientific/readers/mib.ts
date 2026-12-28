@@ -2,7 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -14,6 +14,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -23,7 +24,6 @@ import type {
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
-import { oneTileShape } from '../plane-storage.ts'
 
 export interface MibReaderLimits {
   readonly maxFrames?: number
@@ -58,6 +58,9 @@ interface MibHeader {
   readonly timestamp: string
   readonly exposureNanoseconds: number
 }
+
+/** Unused bytes between two selected rows that cost less to read than one more request. */
+const maximumRowGap = 4_096
 
 const positive = (value: number | undefined, fallback: number, label: string): number => {
   const resolved = value ?? fallback
@@ -304,29 +307,33 @@ class MibDataset implements ScientificDataset {
       1,
       Math.min(this.#limits.rowsPerBlock, Math.floor(this.#limits.maxRegionBytes / rowBytes)),
     )
+    const options = selected.signal === undefined ? {} : { signal: selected.signal }
+    // Neighboring rows are neighbors in the file too. One read for a whole block replaces one
+    // read for each row, unless the rows are far apart.
+    const fileRowBytes = this.#header.width * sampleBytes
+    const joined = fileRowBytes - rowBytes <= maximumRowGap
     let operations = 1
     for (let localY = 0; localY < selected.height; localY += rows) {
       throwIfAborted(selected.signal)
       const height = Math.min(rows, selected.height - localY)
       const data = new Uint8Array(rowBytes * height)
-      for (let row = 0; row < height; row += 1) {
+      const readHeight = joined ? height : 1
+      for (let row = 0; row < height; row += readHeight) {
         operations += 1
         if (operations > this.#limits.maxReadOperations)
           throw limitExceeded('MIB request exceeds maxReadOperations')
-        const fileY = this.#header.height - 1 - (selected.y + localY + row)
-        const offset =
-          recordOffset +
-          this.#header.headerBytes +
-          (fileY * this.#header.width + selected.x) * sampleBytes
-        data.set(
-          await readExactly(
-            this.#source,
-            offset,
-            rowBytes,
-            selected.signal === undefined ? {} : { signal: selected.signal },
-          ),
-          row * rowBytes,
+        // Rows are stored from the bottom up, so the last row of a read comes first in the file.
+        const fileY = this.#header.height - (selected.y + localY + row + readHeight)
+        const stored = await readExactly(
+          this.#source,
+          recordOffset + this.#header.headerBytes + fileY * fileRowBytes + selected.x * sampleBytes,
+          (readHeight - 1) * fileRowBytes + rowBytes,
+          options,
         )
+        for (let index = 0; index < readHeight; index += 1) {
+          const start = (readHeight - 1 - index) * fileRowBytes
+          data.set(stored.subarray(start, start + rowBytes), (row + index) * rowBytes)
+        }
       }
       this.storage.counts.tiles += height
       yield {

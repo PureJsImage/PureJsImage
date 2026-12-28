@@ -131,6 +131,16 @@ jobs:
           npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
           npm test --prefix examples/image-js
 
+      - name: Verify the Dynamic Worker example and bare isolates
+        if: matrix.node-version == 26
+        run: |
+          npm ci --prefix examples/cloudflare-dynamic-worker --ignore-scripts --no-audit --no-fund
+          npm run typecheck --prefix examples/cloudflare-dynamic-worker
+          npm test --prefix examples/cloudflare-dynamic-worker
+          npm test --prefix examples/cloudflare-dynamic-worker -- --checkout
+          npx tsc -p benchmark/isolates
+          node --experimental-vm-modules benchmark/isolates/bare.mts
+
   tests:
     needs: changes
     if: needs.changes.outputs.node != '[]'

@@ -88,6 +88,19 @@ whole photo and, in yellow, the strongest differences. Faint stars lost light th
 Galaxy: NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Compare two folders or two PDF files
+
+The page compares two pictures. The command also takes two folders of pictures or two PDF files:
+
+```sh
+npx purejsimage compare photos-2025 photos-2026 --sheet changes.png
+npx purejsimage compare manual-1.pdf manual-2.pdf
+```
+
+It says which pictures are the same, edited, moved, new or gone. For PDF files it also lists changed
+words. This needs a version after 0.31.0.
+[The guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/compare.md) explains the answer.
+
 ## Run it in Node.js
 
 Save [before.png](https://purejsimage.com/demo-data/app/before.png) and

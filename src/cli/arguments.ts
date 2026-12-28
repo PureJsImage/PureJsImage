@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import type { WordOptions } from '../pdf-pages/page-reader.ts'
 
 interface Flag {
   readonly type: 'string' | 'boolean'
@@ -131,14 +132,21 @@ function problemWith(
   return undefined
 }
 
+/** `run` writes with --out and other commands with --output. Take the short name for both. */
+const withOutput = (args: readonly string[], options: Flags) =>
+  options.output && !options.out
+    ? args.map((arg) => arg.replace(/^--out(?==|$)/u, '--output'))
+    : args
+
 /** The flags and files of a command, with an error that names a wrong flag. `accepted` are the flags to suggest. */
 export function commandArguments<const O extends Flags>(
   command: string,
-  args: readonly string[],
+  given: readonly string[],
   options: O,
   accepted: readonly string[] = Object.keys(options),
   hint?: Hint,
 ) {
+  const args = withOutput(given, options)
   const tokens = flagTokens(args, options)
   const positionals: string[] = []
   const found: Record<string, string | boolean | (string | boolean)[]> = {}
@@ -167,8 +175,16 @@ export function onceEach(
   const seen = new Set<string>()
   for (const { kind, name = '' } of tokens) {
     if (kind !== 'option' || lists.includes(name)) continue
-    if (seen.has(name)) throw invalidInput(`Duplicate --${name}`)
+    if (seen.has(name)) throw invalidInput(`Duplicate --${name}. Keep only one.`)
     seen.add(name)
   }
   return seen
+}
+
+/** The value of `--hidden-words`, which needs a program that reads the words. */
+export function replaced(reads: boolean, hidden?: string): Pick<WordOptions, 'hiddenWords'> {
+  if (hidden === undefined) return {}
+  if (hidden !== 'replace' || !reads)
+    throw invalidInput('Use --hidden-words replace together with --words tesseract.')
+  return { hiddenWords: hidden }
 }

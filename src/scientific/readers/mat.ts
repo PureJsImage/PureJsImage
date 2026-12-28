@@ -9,7 +9,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const matReaderDescriptor = Object.freeze({
   id: 'purejsimage/mat',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'MATLAB v7.3',
   extensions: Object.freeze(['mat']),
   mediaTypes: Object.freeze(['application/x-matlab-data']),
@@ -30,6 +30,7 @@ const signature = async (context: Readonly<ScientificOpenContext>) => {
 
 export const matReader: ScientificReader = Object.freeze({
   descriptor: matReaderDescriptor,
+  guide: { names: true },
   async probe(context: Readonly<ScientificOpenContext>) {
     const { extensions, mediaTypes } = matReaderDescriptor
     return {
@@ -42,13 +43,17 @@ export const matReader: ScientificReader = Object.freeze({
   async open(context: Readonly<ScientificOpenContext>) {
     if (!(await signature(context)))
       throw invalidInput('Expected a MATLAB 7.3 MAT-file with an HDF5 user block')
-    return openHdf5Document(context, matReaderDescriptor, async (file, options) => {
+    return openHdf5Document(context, matReaderDescriptor, async (file, options, leftOut) => {
       const entries = []
       const links = await file.list('/', options)
       if (links.length > 16384) throw limitExceeded('Too many MATLAB variables')
       for (const link of links) {
-        if (link.kind !== 'hard' || link.name.startsWith('#')) continue
+        if (link.name.startsWith('#')) continue
         const path = `/${link.name}`
+        if (link.kind !== 'hard') {
+          leftOut.push(`${path} (${link.kind} link)`)
+          continue
+        }
         // Inspect the class before opening the dataset. Cells can contain object references.
         const attrs = await attributeMap(
           file,
@@ -57,13 +62,28 @@ export const matReader: ScientificReader = Object.freeze({
           options,
         )
         const cls = attrs.get('MATLAB_class')
-        if (!cls || attrs.has('MATLAB_empty') || attrs.has('MATLAB_sparse')) continue
-        const name = hdf5StringAttributeValue(cls)
-        if (!/^(?:double|single|u?int(?:8|16|32|64))$/.test(name)) continue
+        const name = cls ? hdf5StringAttributeValue(cls) : 'missing MATLAB class'
+        const reason = attrs.has('MATLAB_empty')
+          ? 'empty'
+          : attrs.has('MATLAB_sparse')
+            ? 'sparse'
+            : name
+        if (!/^(?:double|single|u?int(?:8|16|32|64))$/.test(reason)) {
+          leftOut.push(`${path} (${reason})`)
+          continue
+        }
         const object = await file.get(path, options)
-        if (object?.kind !== 'dataset') continue
+        if (object?.kind !== 'dataset') {
+          leftOut.push(`${path} (not an array)`)
+          continue
+        }
         const { datatype, dataspace } = object.metadata
-        if (datatype.kind === 'compound' || !dataspace.elementCount || dataspace.rank < 2) continue
+        if (datatype.kind === 'compound' || !dataspace.elementCount || dataspace.rank < 2) {
+          leftOut.push(
+            `${path} (${datatype.kind === 'compound' ? 'compound' : 'empty or fewer than two dimensions'})`,
+          )
+          continue
+        }
         const sampleType = hdf5SampleType(datatype)
         if (sampleType !== (name === 'double' ? 'float64' : name === 'single' ? 'float32' : name))
           throw invalidInput('MATLAB class disagrees with HDF5 data type')

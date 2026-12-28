@@ -10,6 +10,7 @@ import type {
 import { bcfReader } from '../../scientific/readers/bcf.ts'
 import { createEdaxReader } from '../../scientific/readers/edax.ts'
 import type { ImageSource } from '../../source.ts'
+import { isEarlier } from '../measurements/graph.ts'
 import { identifyResources } from '../measurements/identify.ts'
 import { requireEqual } from '../measurements/replay.ts'
 import { maxSubsetBytes, measurementJson } from '../measurements/request.ts'
@@ -45,6 +46,8 @@ export interface RegisteredOptions extends WithIdentityProgress {
 }
 export interface RegisteredRunOptions extends WithIdentityProgress {
   readonly embedSubset?: boolean
+  /** Repeat a saved result with the calculation that made it. Absent, the current one is used. */
+  readonly implementation?: unknown
 }
 
 function imageInvalid(document: ScientificDocument, id: string) {
@@ -262,10 +265,11 @@ export async function openRegisteredMeasurement(
         binding,
       }
     }
-    async function prepare(value: unknown, request: AbortOptions) {
+    async function prepare(value: unknown, request: AbortOptions, implementation?: unknown) {
       const parsed = parseRegisteredRequest(value)
       const selected = await select(parsed.imageDataset, parsed.detectorDataset, request)
-      return prepareRegistered(selected.image, selected.detector, parsed, limits)
+      const earlier = implementation !== undefined && isEarlier(implementation)
+      return prepareRegistered(selected.image, selected.detector, parsed, limits, earlier)
     }
     let busy = false
     /** Interactive numeric result only. Save via run() to recheck source identities and bind the project. */
@@ -298,7 +302,7 @@ export async function openRegisteredMeasurement(
       busy = true
       try {
         const saved = recordValue(JSON.parse(measurementJson(value)), 'saved plan')
-        const prepared = await prepare(saved.request, abort)
+        const prepared = await prepare(saved.request, abort, request.implementation)
         const { job, counts } = prepared
         requireEqual(saved.image, job.image, 'Image identity, plane or calibration differs')
         requireEqual(

@@ -110,10 +110,11 @@ unsupported. See the [Imazen and FFmpeg checks](../../benchmark/results/heif-seq
 
 ## Compatibility checks (2026-12-14)
 
-The [Imazen run](../../benchmark/results/imazen-heic-conformance.md) passed
-148 of 154 valid files. Four multilayer files, one Brotli file and one
-row-compressed file returned unsupported errors. This check opens the default
-image, which can be a cover or the first visible frame.
+The [Imazen run](../../benchmark/results/imazen-heic-conformance.md) of 2026-12-27
+passed 147 of 154 valid files. Four multilayer files, one Brotli file, one
+row-compressed file and one picture that is cropped and turned twice returned
+unsupported errors. This check opens the default image, which can be a cover or
+the first visible frame.
 
 Separate [sequence and large photo checks](../../benchmark/results/heif-sequences-and-large-photos-2026-12-14.md)
 include 51 pictures that matched FFmpeg byte for byte in YUV and 15 resized
@@ -293,9 +294,12 @@ ship before all of them are complete.
 - [x] Independent-dimension auxiliary alpha and matching grid auxiliary alpha;
   a grid alpha item on a direct primary stays unsupported
 - [x] Explicit `resolutionLevel` selection for thumbnails linked to the primary by `thmb`
-- [x] Identity-derived images (`iden`) without recursive-reference loops
+- [x] Identity-derived images (`iden`) without recursive-reference loops. An input with a
+  crop, rotation or mirror of its own fails with `UNSUPPORTED_OPERATION`
 - [x] Uncompressed `unci` stills for 8-bit and packed sub-byte RGB with
-  component, pixel, mixed, row, and packed interleave
+  component, pixel, mixed, row, tile-component and packed interleave, padded samples, pixels,
+  rows and tiles, and half-size color. Little-endian samples and sample blocks fail with
+  `UNSUPPORTED_OPERATION`
 - [x] zlib and deflate generic compression for uncompressed stills, including
   tiled icef extents; brotli and compressed unit type 3 stay unsupported
 - [ ] Pixel aspect ratio (`pasp`) and additional display-aperture behavior

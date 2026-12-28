@@ -15,6 +15,7 @@ import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
 import { viewCommand } from '../src/view/cli.ts'
+import { comparePair } from './helpers/compare-pair.ts'
 import { twoPages } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { pixels } from './helpers/second-image.ts'
@@ -133,7 +134,7 @@ describe('commands for programs', () => {
     let made = 0
     const picture = () => at(`limits-${made++}.png`)
     const view = () =>
-      viewCommand([at('drawn.pdf'), '--page', '1', '--output', picture(), ...limits], signal)
+      viewCommand([at('drawn.pdf'), '--page', '1', '--out', picture(), ...limits], signal)
     const commands = {
       view,
       look: () => lookCommand([at('gray.json'), at('two.pgm'), picture(), ...limits], signal),
@@ -294,7 +295,10 @@ describe('commands for programs', () => {
 
   it('lists the commands in short lines, and the flags of one command', () => {
     const { commands } = commandList()
-    const first = 'inspect view text cite look convert run copies locate compare blocks'.split(' ')
+    const first =
+      'inspect view text cite look convert run tables evidence copies locate compare blocks'.split(
+        ' ',
+      )
     expect(commands.slice(0, first.length).map((line) => line.split(' ')[0])).toEqual(first)
     for (const line of commands) expect(line.length).toBeLessThan(90)
     expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)
@@ -326,7 +330,7 @@ describe('compare command', () => {
     folder = await mkdtemp(join(tmpdir(), 'purejsimage-compare-'))
   })
   afterAll(() => rm(folder, { recursive: true, force: true }))
-  const run = (...args: string[]) => compareCommand(args, new AbortController().signal)
+  const run = (...args: string[]) => comparePair(args, new AbortController().signal)
 
   it('prints the numbers and writes one picture', async () => {
     const output = join(folder, 'difference.png')
@@ -407,9 +411,9 @@ describe('compare command', () => {
     const small = join(folder, 'small.png')
     const photo = 'docs-astro/public/demo-data/app/harbor.png'
     await convertCommand([photo, small, '--width', '480'], signal)
-    await expect(run(photo, small)).rejects.toThrow('align')
-    const facts = await run(photo, small, '--align', 'auto')
-    expect(facts).toMatchObject({ similarity: expect.closeTo(1, 1) })
+    const facts = await run(photo, small)
+    expect(facts).toMatchObject({ verdict: 'same', similarity: expect.closeTo(1, 1) })
+    expect(await run(photo, small, '--align', 'auto')).toEqual(facts)
     expect(facts).not.toHaveProperty('changes')
     const loose = await run(before, after, '--tolerance', '255')
     expect(loose).toMatchObject({ different: 0 })
@@ -424,4 +428,30 @@ describe('compare command', () => {
       'Duplicate --channel',
     )
   })
+})
+
+it('rejects an output that names the program or job before reading malformed JSON', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'job-'))
+  try {
+    const job = join(folder, 'broken.json')
+    await writeFile(job, '{')
+    await expect(runCommand([job, 'missing.png', '--out', `table=${job}`], signal)).rejects.toThrow(
+      /broken.json.*exists already/,
+    )
+    const args = [
+      'run',
+      '--reader',
+      'wdf',
+      '--input',
+      'missing.wdf',
+      '--plan',
+      job,
+      '--output',
+      job,
+    ]
+    const { command } = await import('../src/analysis/measurements/command.ts')
+    await expect(command(args, signal)).rejects.toThrow(/broken.json.*--output/)
+  } finally {
+    await rm(folder, { recursive: true })
+  }
 })

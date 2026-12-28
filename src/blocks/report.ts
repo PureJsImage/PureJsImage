@@ -3,7 +3,7 @@ import type { ProgramStep } from './check.ts'
 import { isObject } from './other.ts'
 import type { Finding } from './shared/findings.ts'
 import { short } from './shared/words.ts'
-import { type Advice, type Step, sourceArea, wholeArea } from './step.ts'
+import { type Advice, notesOf, type Step, sourceArea, wholeArea } from './step.ts'
 
 function text(value: OperationJsonValue | undefined): string {
   if (typeof value === 'number') return short(value)
@@ -137,7 +137,7 @@ export function reportOf({ input, trail, steps, used, findings, more }: Told): s
       const settings = settingsOf(step, isObject(values) ? values : step.values)
       return `${i + 1} ${block}${settings ? ` ${settings}` : ''}${name ? ` as "${name}"` : ''}${found ? `: ${found}` : ''}`
     }),
-    ...last.notes,
+    ...notesOf(last.notes),
     ...facts,
     ...more,
     ...[...advice.values()].map((text) => `CHECK ${text}`),

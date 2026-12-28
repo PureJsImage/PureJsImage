@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import { validNames } from '../input-keys.ts'
+import { positiveInteger as checkPositiveInteger } from '../limits.ts'
 
 // Small checks for values that come from outside. They have a file of their own, so that a photo
 // does not load the scientific readers to check an option.
@@ -44,12 +45,8 @@ export const requiredString = (value: unknown, label: string): string => {
   return value
 }
 
-export const positiveInteger = (value: unknown, label: string): number => {
-  if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
+export const positiveInteger = (value: unknown, label: string): number =>
+  checkPositiveInteger(label, value)
 
 export const finiteNumber = (value: unknown, label: string): number => {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -75,4 +72,15 @@ export const normalizeScientificRelativeName = (value: unknown): string => {
     throw invalidInput('Scientific companion name must not contain empty or traversal segments')
   }
   return name
+}
+
+// Keep the numbers in the header's unit. The original spelling stays in the raw fields.
+export function enviUnit(unit: string) {
+  if (/^(?:nm|nanomet(?:er|re)s?)$/iu.test(unit)) return 'nm'
+  if (/^(?:[uµμ]m|micromet(?:er|re)s?|microns?)$/iu.test(unit)) return 'µm'
+  if (/^wavenumbers?$/iu.test(unit)) return 'Wavenumber'
+  if (/^mhz$/iu.test(unit)) return 'MHz'
+  if (/^index$/iu.test(unit)) return 'Index'
+  if (/^unknown$/iu.test(unit)) return 'Unknown'
+  return unit
 }

@@ -1,5 +1,9 @@
 import { limitExceeded, unsupportedOperation } from './errors.ts'
-import { MemoryTemporaryStore, memoryTemporaryStoreLimit } from './memory-temporary-store.ts'
+import {
+  MemoryTemporaryStore,
+  memoryTemporaryStoreLimit,
+  storedChunks,
+} from './memory-temporary-store.ts'
 import type { TemporaryStore, TemporaryStoreOptions } from './runtime.ts'
 
 const indexedDbChunkBytes = 4 * 1024
@@ -106,62 +110,47 @@ class IndexedDbTemporaryStore implements TemporaryStore {
   }
 
   async read(position: number, target: Uint8Array): Promise<void> {
-    if (this.#closed) throw new Error('Temporary store is closed')
-    if (position < 0 || position + target.byteLength > this.#expectedBytes) {
-      throw new Error('Temporary read exceeds its bounded store')
-    }
-    const transaction = this.#database.transaction(indexedDbStoreName, 'readonly')
-    const completion = transactionCompletion(transaction)
-    const store = transaction.objectStore(indexedDbStoreName)
-    let copied = 0
-    while (copied < target.byteLength) {
-      const absolute = position + copied
-      const chunkIndex = Math.floor(absolute / indexedDbChunkBytes)
-      const chunkOffset = absolute % indexedDbChunkBytes
-      const amount = Math.min(target.byteLength - copied, indexedDbChunkBytes - chunkOffset)
-      const result: unknown = await requestResult(store.get(chunkIndex))
-      if (!(result instanceof Uint8Array) || chunkOffset + amount > result.byteLength) {
+    const { chunks, store, completion } = this.#open(position, target, 'readonly')
+    for (const { index, offset, from, to } of chunks) {
+      const result: unknown = await requestResult(store.get(index))
+      const end = offset + to - from
+      if (!(result instanceof Uint8Array) || end > result.byteLength) {
         throw new Error('Temporary data is truncated')
       }
-      target.set(result.subarray(chunkOffset, chunkOffset + amount), copied)
-      copied += amount
+      target.set(result.subarray(offset, end), from)
     }
     await completion
   }
 
   async write(position: number, data: Uint8Array): Promise<void> {
-    if (this.#closed) throw new Error('Temporary store is closed')
-    if (position < 0 || position + data.byteLength > this.#expectedBytes) {
-      throw new Error('Temporary write exceeds its bounded store')
-    }
-    const transaction = this.#database.transaction(indexedDbStoreName, 'readwrite')
-    const completion = transactionCompletion(transaction)
-    const store = transaction.objectStore(indexedDbStoreName)
-    let copied = 0
-    while (copied < data.byteLength) {
-      const absolute = position + copied
-      const chunkIndex = Math.floor(absolute / indexedDbChunkBytes)
-      const chunkOffset = absolute % indexedDbChunkBytes
-      const amount = Math.min(data.byteLength - copied, indexedDbChunkBytes - chunkOffset)
+    const { chunks, store, completion } = this.#open(position, data, 'readwrite')
+    for (const { index, offset, from, to } of chunks) {
       const chunkBytes = Math.min(
         indexedDbChunkBytes,
-        this.#expectedBytes - chunkIndex * indexedDbChunkBytes,
+        this.#expectedBytes - index * indexedDbChunkBytes,
       )
       let chunk: Uint8Array
-      if (chunkOffset === 0 && amount === chunkBytes) {
-        chunk = data.slice(copied, copied + amount)
+      if (offset === 0 && to - from === chunkBytes) {
+        chunk = data.slice(from, to)
       } else {
-        const result: unknown = await requestResult(store.get(chunkIndex))
+        const result: unknown = await requestResult(store.get(index))
         if (result !== undefined && !(result instanceof Uint8Array)) {
           throw new Error('Temporary data has an invalid type')
         }
         chunk = result instanceof Uint8Array ? result : new Uint8Array(chunkBytes)
-        chunk.set(data.subarray(copied, copied + amount), chunkOffset)
+        chunk.set(data.subarray(from, to), offset)
       }
-      await requestResult(store.put(chunk, chunkIndex))
-      copied += amount
+      await requestResult(store.put(chunk, index))
     }
     await completion
+  }
+
+  #open(position: number, { byteLength }: Uint8Array, mode: IDBTransactionMode) {
+    const size = this.#expectedBytes
+    const chunks = storedChunks(this.#closed, position, byteLength, size, indexedDbChunkBytes)
+    const transaction = this.#database.transaction(indexedDbStoreName, mode)
+    const completion = transactionCompletion(transaction)
+    return { chunks, store: transaction.objectStore(indexedDbStoreName), completion }
   }
 
   async close(): Promise<void> {

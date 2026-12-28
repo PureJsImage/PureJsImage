@@ -43,6 +43,12 @@ it.each([
   expect(result.notes).toEqual([])
 })
 
+it('keeps the small plus and minus signs in the GB1 collection', async () => {
+  const result = await read('/Identity-H', '2742001227430013', 'GB1')
+  expect(result.lines.flat().map((w) => w[0])).toEqual(['﹢1﹣2'])
+  expect(result.notes.join()).not.toContain('Unknown letter')
+})
+
 it('keeps explicit ToUnicode and reports unknown CIDs', async () => {
   const result = await read('/Identity-H', '0cd4', 'Japan1', '/ToUnicode 5 0 R', [
     streamObject('', '1 beginbfchar <0cd4> <0041> endbfchar'),

@@ -203,7 +203,7 @@ class Whole {
  * `resize` as the first step makes a photo smaller as every other result does. Its rows come from
  * top to bottom, and a view asks for tiles in any order. So the smaller photo is read once and kept.
  */
-function withKeptSmaller(step: Step, { image, smaller }: Step = step): Step {
+function withKeptSmaller(step: Step, { image, smaller, onceRead }: Step = step): Step {
   if (!smaller) return step
   const kept: Step['smaller'] = (size, area) => {
     const photo = smaller(size, area)
@@ -246,7 +246,11 @@ function withKeptSmaller(step: Step, { image, smaller }: Step = step): Step {
       compute: (area, _inputs, [found]) => part(given(found, Whole).tile, area),
     }
   }
-  return { ...step, smaller: kept }
+  return {
+    ...step,
+    smaller: kept,
+    ...(onceRead && { onceRead: [...(step.onceRead ?? []), ...onceRead] }),
+  }
 }
 
 /** A smaller copy never equals a result, so nothing is decoded again for it. */
@@ -369,6 +373,9 @@ class LevelMaker {
       this.#copies.set(copy, [copies, i])
       const step: Step = {
         ...source,
+        ...(jump?.stored?.onceRead && {
+          onceRead: [...(rows.onceRead ?? []), ...jump.stored.onceRead],
+        }),
         ...windowOf(rows),
         image: copy,
         layout: base.layout,

@@ -1,6 +1,6 @@
 # Cite a picture, and be there when the agent starts
 
-The plan for the release after 0.30.0. All of it lands on one branch, `inprogress-31`, and in one pull request.
+Status: shipped in 0.31.0. The next plan is [Answers that can be checked](evidence.md).
 
 ## Summary
 

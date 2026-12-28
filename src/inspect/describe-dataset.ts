@@ -72,7 +72,11 @@ async function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
         ? { noData: nativeNumber(noDataValue) }
         : {}),
     ...(otherNoDataValues
-      ? { otherNoData: otherNoDataValues.slice(0, maximum).map(nativeNumber) }
+      ? {
+          otherNoData: otherNoDataValues
+            .slice(0, maximum)
+            .map((v) => (typeof v === 'string' ? v : nativeNumber(v))),
+        }
       : {}),
     ...ranges,
   }

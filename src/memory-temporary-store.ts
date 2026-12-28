@@ -5,6 +5,27 @@ export const memoryTemporaryStoreLimit = 64 * 1024 * 1024
 
 const memoryChunkBytes = 1024 * 1024
 
+/** The chunks that a read or a write touches: bytes `from` to `to` of the call lie at `offset` of a chunk. */
+export function storedChunks(
+  closed: boolean,
+  position: number,
+  length: number,
+  storeBytes: number,
+  chunkBytes: number,
+) {
+  if (closed) throw new Error('Temporary store is closed')
+  if (position < 0 || position + length > storeBytes)
+    throw new Error('Temporary access exceeds its bounded store')
+  const chunks: { index: number; offset: number; from: number; to: number }[] = []
+  for (let from = 0; from < length; ) {
+    const offset = (position + from) % chunkBytes
+    const to = Math.min(length, from + chunkBytes - offset)
+    chunks.push({ index: Math.floor((position + from) / chunkBytes), offset, from, to })
+    from = to
+  }
+  return chunks
+}
+
 export class MemoryTemporaryStore implements TemporaryStore {
   readonly #expectedBytes: number
   readonly #chunks = new Map<number, Uint8Array>()
@@ -19,44 +40,27 @@ export class MemoryTemporaryStore implements TemporaryStore {
   }
 
   async read(position: number, target: Uint8Array): Promise<void> {
-    if (this.#closed) throw new Error('Temporary store is closed')
-    if (position < 0 || position + target.byteLength > this.#expectedBytes) {
-      throw new Error('Temporary read exceeds its bounded store')
-    }
-    let copied = 0
-    while (copied < target.byteLength) {
-      const absolute = position + copied
-      const chunkIndex = Math.floor(absolute / memoryChunkBytes)
-      const chunkOffset = absolute % memoryChunkBytes
-      const amount = Math.min(target.byteLength - copied, memoryChunkBytes - chunkOffset)
-      const chunk = this.#chunks.get(chunkIndex)
+    for (const { index, offset, from, to } of this.#parts(position, target)) {
+      const chunk = this.#chunks.get(index)
       if (!chunk) throw new Error('Temporary data is truncated')
-      target.set(chunk.subarray(chunkOffset, chunkOffset + amount), copied)
-      copied += amount
+      target.set(chunk.subarray(offset, offset + to - from), from)
     }
   }
 
   async write(position: number, data: Uint8Array): Promise<void> {
-    if (this.#closed) throw new Error('Temporary store is closed')
-    if (position < 0 || position + data.byteLength > this.#expectedBytes) {
-      throw new Error('Temporary write exceeds its bounded store')
-    }
-    let copied = 0
-    while (copied < data.byteLength) {
-      const absolute = position + copied
-      const chunkIndex = Math.floor(absolute / memoryChunkBytes)
-      const chunkOffset = absolute % memoryChunkBytes
-      const amount = Math.min(data.byteLength - copied, memoryChunkBytes - chunkOffset)
-      let chunk = this.#chunks.get(chunkIndex)
+    for (const { index, offset, from, to } of this.#parts(position, data)) {
+      let chunk = this.#chunks.get(index)
       if (!chunk) {
-        chunk = new Uint8Array(
-          Math.min(memoryChunkBytes, this.#expectedBytes - chunkIndex * memoryChunkBytes),
-        )
-        this.#chunks.set(chunkIndex, chunk)
+        const rest = this.#expectedBytes - index * memoryChunkBytes
+        chunk = new Uint8Array(Math.min(memoryChunkBytes, rest))
+        this.#chunks.set(index, chunk)
       }
-      chunk.set(data.subarray(copied, copied + amount), chunkOffset)
-      copied += amount
+      chunk.set(data.subarray(from, to), offset)
     }
+  }
+
+  #parts(position: number, { byteLength }: Uint8Array) {
+    return storedChunks(this.#closed, position, byteLength, this.#expectedBytes, memoryChunkBytes)
   }
 
   async close(): Promise<void> {

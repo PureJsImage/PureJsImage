@@ -39,7 +39,7 @@ export async function image(
     state.selected = {
       id: `purejsimage/codecs/${codec.format}`,
       format: state.recognized?.name ?? codec.format,
-      version: '1',
+      version: codec[sourceFacts]?.version ?? '1',
     }
   const options = context.signal ? { signal: context.signal } : {}
   const description = codec[sourceFacts]
@@ -61,13 +61,12 @@ export async function openGeo(
 ): Promise<Opened> {
   state.selected = reader.descriptor
   const document = await reader.open(context)
-  const { pixelSpace, metadata, reader: identity } = document
-  if (document.datasets.length || !pixelSpace?.datasets.length)
-    return { kind: 'native', document, guide: reader.guide }
+  const { pixelSpace, metadata, datasets: maps, reader: identity } = document
+  const arrays = pixelSpace?.datasets ?? []
+  if (!pixelSpace || !arrays.length) return { kind: 'native', document, guide: reader.guide }
   // The arrays are readable. Only a regular grid that places them on a map is missing.
-  state.note = 'The file gives no regular map grid, so its arrays are read by pixel index.'
-  if (pixelSpace.datasets[0]?.id === 'palette')
-    state.note += ' The samples are palette indexes, not brightness.'
+  if (!maps.length)
+    state.note = `The file gives no regular map grid, so its arrays are read by pixel index.${document.note ? ` ${document.note}` : ''}`
   return {
     kind: 'native',
     guide: reader.guide,
@@ -75,8 +74,13 @@ export async function openGeo(
       reader: identity,
       format: document.format,
       metadata,
-      datasets: pixelSpace.datasets,
-      openDataset: (id, options) => pixelSpace.openDataset(id, options),
+      // The only map stays the picture of a file that also holds bounds or a covariance.
+      datasets: [
+        ...(maps.length === 1 ? maps.map((map) => ({ ...map, role: 'main' as const })) : maps),
+        ...arrays,
+      ],
+      openDataset: (id, options) =>
+        (maps.some((map) => map.id === id) ? document : pixelSpace).openDataset(id, options),
       close: () => document.close?.(),
     },
   }
@@ -124,15 +128,7 @@ export async function openSamples(
 ): Promise<Opened> {
   if (reader.openPicture) return reader.openPicture(context, header, state, open, codec)
   const document = await open()
-  const { missingArrays, omittedArrays } = document.metadata
-  const notes = []
-  if (typeof missingArrays === 'number')
-    notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
-  if (typeof omittedArrays === 'number')
-    notes.push(
-      `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
-    )
-  if (notes.length) state.note = notes.join(' ')
+  if (document.note) state.note = document.note
   return {
     kind: 'native',
     document,

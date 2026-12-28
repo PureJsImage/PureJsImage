@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
-import { noInk } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { damagedData, isDamage } from '../readers/pdf/filters.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
@@ -22,9 +21,22 @@ import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { openPageFont } from './fonts/index.ts'
 import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
 import { Contour } from './map.ts'
-import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
-import { loadPicture, type Picture, place, prepare } from './pictures.ts'
-import { extent, type Mark } from './scan.ts'
+import { Packer } from './packer.ts'
+import { passOutside } from './pass.ts'
+import {
+  type Edges,
+  identity,
+  inverse,
+  Path,
+  penRoom,
+  point,
+  type Room,
+  rectangle,
+} from './path.ts'
+import { pictures } from './picture-cache.ts'
+import type { Picture } from './pictures.ts'
+import { box, placement, window } from './placement.ts'
+import { extent, intersect, type Mark } from './scan.ts'
 import { segments } from './segments.ts'
 import {
   graphics,
@@ -34,7 +46,6 @@ import {
   lineStyle,
   list,
   numeric,
-  pageColors,
   resource,
   type State,
   setInk,
@@ -46,6 +57,8 @@ export interface Leaf {
   node: Dict
   res: Dict
   matrix: Matrix
+  /** The size of the page in pixels. It can end within a pixel. */
+  size: readonly [number, number]
 }
 export interface Note {
   kind: string
@@ -65,13 +78,15 @@ const colors = new Set('g G rg RG k K cs CS sc SC scn SCN ri'.split(' '))
 export async function program(
   file: File,
   root: Dict,
-  { node, res, matrix }: Leaf,
+  { node, res, matrix, size }: Leaf,
   region: Area,
   room: Room,
   options: PageFontOptions,
   reader?: TextReader,
 ) {
   let marks: Mark[] = []
+  let glyphNumber = 0
+  let ofLetter = false
   const pageRegion = region
   type Entry = Note & { sources?: readonly string[] }
   const notes = new Map<string, Entry>()
@@ -86,7 +101,7 @@ export async function program(
     damaged = false
   file.damage = (why) => note(why)
   const fonts = new Map<Dict, PageFont>()
-  const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
+  const findPicture = pictures(file, room)
   const active = new Set<Stream>()
   const { budget } = file
   function note(
@@ -174,7 +189,23 @@ export async function program(
       shape.top >= region.y + region.height
     )
   }
-  function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
+  /** Most of the page lies outside of the drawn part. */
+  const small = 4 * region.width * region.height < size[0] * size[1]
+  /** Once a page takes a quarter of its memory, long shapes keep their pixels and not their lines. */
+  let packer: Packer | undefined
+  function lean(s: State, shape: Edges) {
+    if (region !== pageRegion || shape.taken < 1024 || room.left > room.bytes * 0.75) return shape
+    packer ??= new Packer(region, room)
+    return packer.pack(shape, extent(s.clip))
+  }
+  function add(
+    s: State,
+    shape: Edges,
+    stroke = false,
+    picture?: Picture,
+    group?: Mark['group'],
+    letter?: string,
+  ) {
     if (outside(shape)) return
     if (stroke && s.negativeOddDash)
       note('Viewers can reverse dashes with a negative phase and an odd pattern length.', shape)
@@ -209,6 +240,8 @@ export async function program(
     }
     room.take(384)
     marks.push({
+      letter,
+      glyphNumber,
       shape,
       color: ink.rgb,
       opacity: stroke ? s.CA : s.ca,
@@ -218,66 +251,54 @@ export async function program(
       ...(s.ais && { ais: true }),
       ...(group && { group }),
       ...(picture ? { picture } : {}),
+      ...(ofLetter && { ofLetter }),
     })
   }
-  async function image(obj: Stream, s: State, resources: Dict) {
-    let m = s.matrix
+  async function image(obj: Stream, s: State, resources: Dict, letter: boolean) {
+    const m = s.matrix
     if (!inverse(m)) return
-    // A picture on the device axes covers whole samples up to its outer edge.
-    const [a, b, c, d, e, f] = m
-    if (!b && !c && Math.abs(a) >= 1 / 255 && Math.abs(d) >= 1 / 255) {
-      const x = a > 0 ? Math.floor(e + 1e-8) : Math.ceil(e - 1e-8),
-        y = d > 0 ? Math.floor(f + 1e-8) : Math.ceil(f - 1e-8)
-      m = [
-        (a > 0 ? Math.ceil(e + a - 1e-8) : Math.floor(e + a + 1e-8)) - x,
-        0,
-        0,
-        (d > 0 ? Math.ceil(f + d - 1e-8) : Math.floor(f + d + 1e-8)) - y,
-        x,
-        y,
-      ]
-    }
-    const shape = rectangle(m, 0, 0, 1, 1).fill(room)
-    if (
-      shape.right <= region.x ||
-      shape.left >= region.x + region.width ||
-      shape.bottom <= region.y ||
-      shape.top >= region.y + region.height
-    )
-      return
-    const entries = images.get(obj) ?? new Map<Dict, Map<string, Picture>>()
-    const cache = entries.get(resources) ?? new Map<string, Picture>()
-    // A reduction that ends on a pixel boundary includes that endpoint.
-    const edges =
-      b || c
-        ? 0
-        : (a > 0 && Math.abs(e + a - Math.round(e + a)) < 1e-8 ? 1 : 0) +
-          (d < 0 && Math.abs(f - Math.round(f)) < 1e-8 ? 2 : 0)
-    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), edges].join(',')
-    let pic = cache.get(key)
-    if (!pic) {
-      try {
-        const colors = pageColors(file, resources, obj.dict, !!obj.inline)
-        if (noInk(file, resources, colors.get('ColorSpace'))) return
-        const source = colors === obj.dict ? obj : { ...obj, dict: colors }
-        const [loaded, damage] = await file.damages(() =>
-          loadPicture(file, source, resources, m, room, edges),
-        )
-        pic = { ...loaded, ...(damage.length && { damage }) }
-      } catch (e) {
-        throwIfAborted(options.signal)
-        if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
-        failed ??= e
-        note(`Picture skipped. ${e.message}`, shape)
-        return
+    const stencil = file.get(obj.dict.get('ImageMask')) === true
+    // The soft mask of a picture takes the place of the current one. Shadows often store it twice.
+    if (s.soft && stream(file.get(obj.dict.get('SMask')))) s = { ...s, soft: undefined }
+    // What is thinner than one step of opacity does not get a whole pixel.
+    const thin = Math.min(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])) < 1 / 255
+    const opaque = s.ca === 1 && !s.soft && !s.blend
+    const rule =
+      thin || (stencil && letter) ? 'soft' : !stencil ? 'touched' : opaque ? 'centers' : 'once'
+    // The cell of a pattern has its own pixels.
+    const end = region === pageRegion ? size : ([Infinity, Infinity] as const)
+    const spot = placement(m, rule, end)
+    let shape: Edges
+    if (spot) {
+      let clip = s.clip,
+        part = box(spot)
+      // Pictures often have a clip around them. Its edges follow the rule of the picture, so that
+      // they open no gap between two strips.
+      while (clip?.shape.rectangle) {
+        room.spend(1)
+        part = intersect(part, clip.shape)
+        clip = clip.parent
       }
-      prepare(pic)
-      cache.set(key, pic)
-      entries.set(resources, cache)
-      images.set(obj, entries)
+      const seen = window(spot, part, rule, end)
+      if (!seen) return
+      const { left, top, right, bottom } = seen
+      shape = rectangle(identity, left, top, right - left, bottom - top).fill(room)
+      s = { ...s, clip }
+    } else shape = rectangle(m, 0, 0, 1, 1).fill(room)
+    if (outside(shape)) return
+    let pic: Picture | undefined
+    try {
+      pic = await findPicture(obj, resources, m, spot, letter, small ? region : undefined)
+    } catch (e) {
+      throwIfAborted(options.signal)
+      if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
+      failed ??= e
+      note(`Picture skipped. ${e.message}`, shape)
+      return
     }
+    if (!pic) return
     for (const why of pic.damage ?? []) note(why, shape)
-    add(s, shape, false, place(pic, m))
+    add(s, shape, false, pic)
   }
   async function form(
     obj: Stream,
@@ -485,9 +506,20 @@ export async function program(
       if (!v.length) return
       if (!s.font) {
         if (!shown || (!text && s.mode === 3)) return
-        const error = unsupportedOperation(
-          'Cannot read text without a PDF font. Save a copy with embedded fonts.',
-        )
+        // In a file that was cut off, the font is one of the parts that are gone.
+        const isDamaged = file.rebuilt || file.repaired
+        if (isDamaged && !text) {
+          warn('Text skipped. The PDF is damaged or incomplete.')
+          return
+        }
+        const error = isDamaged
+          ? new ImageError(
+              'INVALID_INPUT',
+              'The PDF is damaged or incomplete. The font of this text is not in the file. Get another copy of the file.',
+            )
+          : unsupportedOperation(
+              'Cannot read text without a PDF font. Save a copy with embedded fonts.',
+            )
         if (!text) throw error
         // The other words of the page can still be right.
         failed ??= error
@@ -501,6 +533,7 @@ export async function program(
       const face = s.font ?? bad()
       if (shown && s.textKnockout && (s.ca < 1 || s.CA < 1 || s.soft || s.blend)) knockout = true
       for (const glyph of items) {
+        glyphNumber++
         if (
           capture &&
           shown &&
@@ -513,7 +546,7 @@ export async function program(
           capture.value += glyph.text ?? '�'
         const space = glyph.bytes === 1 && glyph.code === 32
         if (text) {
-          if (shown) text.glyph(s, tm, glyph)
+          if (shown) text.glyph(s, tm, glyph, glyphNumber)
         } else if (shown && s.mode !== 3) {
           const [x, y] = glyph.origin ?? [0, 0]
           const m = multiply(multiply(s.matrix, tm), [
@@ -531,13 +564,30 @@ export async function program(
             // A glyph of a Type 3 font paints with its own small program. Text modes do not apply.
             const matrix = multiply(m, procedure.matrix)
             const own = procedure.resources ?? resources
-            await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
+            const outer = ofLetter
+            ofLetter = true
+            try {
+              await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
+            } finally {
+              ofLetter = outer
+            }
           } else if (outline?.length) {
             const at = x || y ? translate(m, -x, -y) : m
+            // A repeated warning about a letter of a pattern cell has no place of its own.
+            const isNear =
+              s.mode >= 4 ||
+              (!!glyph.issue && region !== pageRegion) ||
+              glyphs.reaches(outline, at, glyph.width, region, s.mode ? penRoom(s) : 0)
+            const top = glyph.fontHeight ?? face.height
+            if (!isNear) {
+              if (!s.mode) glyphs.prepare(outline, at, s.flat, room, top)
+              if (glyph.unknown) missing = true
+              else readable = true
+              advance(s.size * glyph.width + s.char + (space ? s.word : 0))
+              continue
+            }
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
-            const shape = drawn
-              ? drawn.fill(room)
-              : glyphs.fill(outline, at, s.flat, room, glyph.fontHeight ?? face.height)
+            const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room, top)
             const stroke =
               drawn && (s.mode % 4 === 1 || s.mode % 4 === 2)
                 ? drawn.stroke(room, s, true)
@@ -551,8 +601,9 @@ export async function program(
               )
             if (glyph.unknown) missing = true
             else readable = true
-            if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
-            if (stroke) add(s, stroke, true)
+            if (s.mode % 4 === 0 || s.mode % 4 === 2)
+              add(s, shape, false, undefined, undefined, glyph.text ?? '')
+            if (stroke) add(s, stroke, true, undefined, undefined, glyph.text ?? '')
             if (drawn && s.mode >= 4) {
               textClip ??= new Path()
               textClip.parts.push(...drawn.parts)
@@ -582,18 +633,18 @@ export async function program(
     // After d1 a Type 3 glyph has the color of the text.
     let stencil = false
     let steps = 0
+    // Up to this place of the commands nothing can be passed over.
+    let slowly = 0
     for (;;) {
       if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
       if (!code) {
         lex.skip()
         while (lex.p >= lex.b.length && index < sources.length) {
           const obj = sources[index++] ?? bad()
-          lex = new Lexer(
-            await commands((max) => file.data(obj, false, undefined, max, {})),
-            budget,
-          )
+          lex = new Lexer(await commands((max) => file.program(obj, max)), budget)
           lex.room = mostOperands
           lex.skip()
+          slowly = 0
         }
       }
       if (code ? pos >= code.length : lex.p >= lex.b.length) break
@@ -628,6 +679,7 @@ export async function program(
       }
       if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
         clear()
+        if (text && !code && lex.p >= slowly) slowly = text.pass(lex, op, s.matrix, large)
         continue
       }
       const a = args[0],
@@ -655,7 +707,8 @@ export async function program(
               warn('Incomplete PDF content. Check the page.')
               break
             }
-            if (!text) {
+            if (text) text.graphics(entry)
+            else {
               graphics(file, s, entry, warn)
               if (entry.has('SMask')) await setMask(s, entry)
             }
@@ -684,6 +737,21 @@ export async function program(
             path.take(room, 128)
             path.move(at(0))
             if (code || text) break
+            if (
+              small &&
+              lex.p >= slowly &&
+              path.parts.length === 1 &&
+              contour?.simplified !== false
+            ) {
+              const { x, y } = path.current()
+              const stop = passOutside(lex, m, x, y, region, penRoom(s), room, large)
+              if (stop === undefined) {
+                room.left += path.taken
+                path = new Path()
+                break
+              }
+              slowly = stop
+            }
             while (segments(lex, path, m, s.flat, room, contour) === 4096)
               if (budget.turns.due) await budget.turns.next()
             break
@@ -731,16 +799,16 @@ export async function program(
             if (op === 's' || op.startsWith('b')) path.close()
             if (shown) {
               const first = marks.length
-              if (op !== 'n' && op !== 'S' && op !== 's') {
+              if (op !== 'n' && op !== 'S' && op !== 's' && path.reaches(region)) {
                 const shape = path.fill(room, op.endsWith('*'))
                 if (shape.rectangle && !pending) shape.snapRule()
                 if (outside(shape)) room.left += shape.taken
-                else add(s, shape)
+                else add(s, lean(s, shape))
               }
-              if ('BbSs'.includes(op[0] ?? '')) {
+              if ('BbSs'.includes(op[0] ?? '') && path.reaches(region, penRoom(s))) {
                 const shape = path.stroke(room, s)
                 if (outside(shape)) room.left += shape.taken
-                else add(s, shape, true)
+                else add(s, lean(s, shape), true)
               }
               // ISO 32000-1, 11.7.4.4: the line of one command does not mix with its own fill.
               if (marks.length === first + 2 && (s.CA < 1 || s.soft || s.blend)) await knock(first)
@@ -884,7 +952,8 @@ export async function program(
                 label = kind ?? label
                 if (kind === 'Form') await form(obj, s, resources, depth)
                 else if (kind === 'Image') {
-                  if (!text) await image(obj, s, resources)
+                  if (text) text.picture(s)
+                  else await image(obj, s, resources, !!procedure)
                 } else warn('Unknown external object skipped')
               },
               () => warn(`${label} skipped. Check the original PDF.`),

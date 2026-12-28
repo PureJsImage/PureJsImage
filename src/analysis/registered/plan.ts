@@ -101,6 +101,7 @@ export async function prepareRegistered(
   detector: BoundPlane,
   raw: unknown,
   limits: Required<MeasurementLimits>,
+  earlier = false,
 ) {
   const request = parseRegisteredRequest(raw)
   const { alignment, recipe, patches } = request
@@ -166,10 +167,13 @@ export async function prepareRegistered(
       : fit?.registration
   if (!registration) throw invalidInput('Missing alignment')
   const { maxWorkingBytes } = limits
-  const counts = planRegisteredSpectrum(target, registration, recipe, {
-    maxWorkingBytes,
-    maxCandidates: maxPixels,
-  })
+  const counts = planRegisteredSpectrum(
+    target,
+    registration,
+    recipe,
+    { maxWorkingBytes, maxCandidates: maxPixels },
+    earlier,
+  )
   if (counts.channels > maxChannels || counts.windows.length > 8)
     throw limitExceeded('Saved results support up to 4096 bins and 8 windows')
   const { region } = counts

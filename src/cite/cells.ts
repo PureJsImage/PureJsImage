@@ -1,4 +1,5 @@
 import type { Area } from '../engine/types.ts'
+import { shared, spanOf } from './boxes.ts'
 import type { Placed } from './direction.ts'
 import type { Rule } from './rules.ts'
 
@@ -51,6 +52,14 @@ export const isYear = (text: string) =>
     text.normalize('NFKC').replace(/\s/gu, ''),
   )
 
+/** The number of a sample or a place, a date or a time. These say which row it is, and measure nothing. */
+export const isCode = ({ text }: Cell) =>
+  /^\d(?:-?\d){7,}$|^\d{1,4}([/.-])\d{1,2}\1\d{1,4}$|^\d{1,2}:\d\d(?::\d\d)?$/u.test(text)
+
+/** Whether a cell has a number among its words, as in "About 1500 sheets" and "3 to 5". */
+export const hasNumber = ({ words, text }: Cell) =>
+  words.length > 2 && !/^\(/u.test(text) && words.some((word) => /^[<>≤≥~±+−-]?\d/u.test(word.text))
+
 const middle = ({ y, height }: Area) => y + height / 2
 
 export function cellOf(words: readonly Placed[]): Cell {
@@ -62,13 +71,89 @@ export function cellOf(words: readonly Placed[]): Cell {
     bottom = Math.max(bottom, word.y + word.height)
   }
   const text = words.map((word) => word.text).join(' ')
-  return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(text) }
+  return { x, y, width: right - x, height: bottom - y, words, text, value: isValue(plainOf(words)) }
+}
+
+/** A cell with lines or gaps around it. A check box is its value. In a text it is no value. */
+export function cellBetween(words: readonly Placed[]): Cell {
+  const cell = cellOf(words)
+  return /^[☐☑☒]$/u.test(cell.text) ? { ...cell, value: true } : cell
 }
 
 /** Whether two boxes stand in one line of text. */
 export const sameLine = (a: Area, b: Area) =>
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) >=
   0.5 * Math.min(a.height, b.height)
+
+/** Whether a word of a cell stands at a place. */
+export const holds = ({ words }: Cell, place: Area) =>
+  words.some((word) => sameLine(word, place) && shared(spanOf(word), spanOf(place)) > 0)
+
+/** Whether a small word stands higher right behind another one. */
+export const isRaised = (word: Placed, before: Placed, most = 0.8) =>
+  word.turn === before.turn &&
+  word.height < most * before.height &&
+  word.x > before.x + 0.5 * before.width &&
+  word.x - before.x - before.width < 0.35 * before.height &&
+  word.y < before.y + 0.3 * before.height &&
+  word.y + word.height > before.y - 0.2 * before.height &&
+  word.y + word.height < before.y + 0.8 * before.height
+
+/**
+ * The number of a footnote behind a name, as in "Weight (kg)" with a small 1. Web pages print it
+ * nearly as large as the letters. A small number behind "m" is an exponent.
+ */
+const isNote = (word: Placed, before: Placed) =>
+  isMark(word) &&
+  isRaised(word, before, 0.9) &&
+  // A digit right behind "(02)" is lower than the parentheses, and ends higher than they do.
+  word.y < before.y + 0.03 * before.height &&
+  word.y + word.height < before.y + 0.72 * before.height &&
+  // A digit of the line above ends where the letters of this one start.
+  word.y + word.height > before.y + 0.2 * before.height &&
+  /(?:[\p{Lu}\p{Ll}]{3}|\))$/u.test(before.text)
+const isMark = ({ text }: Placed) => /^[\d*\u2020\u2021\u00a7]{1,2}$/u.test(text)
+
+const plainOf = (words: readonly Placed[]) =>
+  words
+    .filter((word, i) => !i || !isNote(word, words[i - 1] ?? word))
+    .map((word) => word.text)
+    .join(' ')
+
+/** The text of a name without the numbers of its footnotes. */
+export const nameIn = ({ words }: Cell) => plainOf(words)
+
+/** Words after a mark in which its name is looked for. A map can have thousands at one height. */
+const mostAfter = 300
+
+/** The marks of footnotes with their names, in words from top to bottom. A name is lower than its mark. */
+const notesIn = (sorted: readonly Placed[]) =>
+  sorted.flatMap((note, i): (readonly [note: Placed, name: Placed])[] => {
+    if (!isMark(note)) return []
+    const end = middle(note) + 2 * note.height
+    for (let j = i + 1; j < Math.min(sorted.length, i + mostAfter); j++) {
+      const name = sorted[j]
+      if (!name || middle(name) > end) break
+      if (isNote(note, name)) return [[note, name]]
+    }
+    return []
+  })
+
+/** Whether the lines of a cell have neither a side nor the middle in common, so they can be two cells. */
+export function isLoose({ words }: Cell, letters: number) {
+  const lines: Area[] = []
+  for (const word of words) {
+    const last = lines.at(-1)
+    if (last && word.y < last.y + 0.5 * last.height)
+      lines[lines.length - 1] = { ...last, width: word.x + word.width - last.x }
+    else lines.push(word)
+  }
+  return lines.slice(1).some((line, i) => {
+    const above = lines[i] ?? line
+    const [left, right] = [above.x - line.x, above.x + above.width - line.x - line.width]
+    return Math.min(Math.abs(left), Math.abs(right), Math.abs(left + right) / 2) > 0.25 * letters
+  })
+}
 
 /** Join words into cells, and cells into lines. A vertical line always separates. */
 export function linesOf(words: readonly Placed[], down: readonly Rule[]): readonly Line[] {
@@ -83,13 +168,26 @@ export function linesOf(words: readonly Placed[], down: readonly Rule[]): readon
     if (row) row.push(word)
     else rows.push([word])
   }
+  // The raised number of a footnote can have a row of its own above its name.
+  const notes = notesIn(sorted)
+  const rowOf = new Map(notes.length ? rows.flatMap((row) => row.map((word) => [word, row])) : [])
+  for (const [note, name] of notes) {
+    const [from, to] = [rowOf.get(note), rowOf.get(name)]
+    if (!from || !to || from === to) continue
+    from.splice(from.indexOf(note), 1)
+    to.push(note)
+  }
   return rows
     .flatMap((row) => {
       row.sort((a, b) => a.x - b.x)
       const cells: Cell[] = []
       for (const [i, part] of withoutLeaders(row).entries()) {
         const from = cells.length
-        for (const piece of pieces(part, down)) {
+        for (const [j, piece] of pieces(part, down).entries()) {
+          if (j && piece.length === 1) {
+            cells.push(cellBetween(piece))
+            continue
+          }
           const wide = spaced(piece)
           let now: Placed[] = []
           for (const word of piece) {
@@ -147,27 +245,18 @@ function continues(row: readonly Placed[], word: Placed) {
     if (to > from && to < left) [before, left] = [other, to]
     if (from >= to && from < right) [after, right] = [other, from]
   }
+  // Letters of the same size right beside the word show its line best. A raised number is smaller.
+  const isOther = (other: Placed | undefined, gap: number) =>
+    !!other &&
+    gap < 0.5 * word.height &&
+    Math.min(other.height, word.height) > 0.8 * Math.max(other.height, word.height) &&
+    !sameLine(other, word)
+  if (isOther(before, left) || isOther(after, right)) return false
   return (!!before && sameLine(before, word)) || (!!after && sameLine(after, word))
 }
 
 const gapAfter = (cell: readonly Placed[], word: Placed) =>
   word.x - Math.max(...cell.map(({ x, width }) => x + width))
-
-/** Numbers can name rows, such as sizes. Those stand in order, and measured values mostly do not. */
-export function aboutNumbers(label: readonly Cell[], column: readonly Cell[]): readonly string[] {
-  if (!label.length || label.some(({ text }) => /\p{L}/u.test(text))) return []
-  const numbers = column
-    .filter(({ text }) => /\d/u.test(text) && !/\p{L}/u.test(text))
-    .map(({ text }) => Math.abs(numberOf(text)))
-  const steps = numbers.slice(1).map((value, i) => value - (numbers[i] ?? value))
-  const up = steps.filter((step) => step >= 0).length
-  const down = steps.filter((step) => step <= 0).length
-  // Text recognition gets a few of them wrong.
-  if (Math.max(up, down) >= 0.9 * steps.length) return []
-  return [
-    'The name of this row is a number. It can be a value of the first column. Look at the page.',
-  ]
-}
 
 /** The first number of a text, or NaN. */
 export function numberOf(text: string) {
@@ -229,4 +318,11 @@ function splits(
   // One cell seldom has two numbers with decimals.
   if (gap > 0.15 && decimal.test(last.text) && decimal.test(word.text)) return true
   return gap > numberGap && isValue(word.text) && isValue(cell.map(({ text }) => text).join(' '))
+}
+
+/** A cell without a colon that a gap keeps apart from it: that belongs to the name of a field. */
+export function withoutColon(cell: Cell): Cell | undefined {
+  const [first, ...rest] = cell.words
+  if (!/^[:：]$/u.test(first?.text ?? '')) return cell
+  return rest.length ? cellOf(rest) : undefined
 }

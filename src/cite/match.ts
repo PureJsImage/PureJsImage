@@ -1,5 +1,7 @@
 import { limitExceeded } from '../errors.ts'
+import { isRaised } from './cells.ts'
 import type { Placed } from './direction.ts'
+import { touching } from './number-words.ts'
 
 /** Words of a page that say what was looked for. */
 export interface Match {
@@ -15,8 +17,11 @@ export interface Match {
   readonly likeness: 'same' | 'form' | 'meaning'
   /** Small raised digits right behind the last word. */
   readonly raised?: string
+  readonly mark?: string
   /** A sign that stands before the number with a gap. It can also mean an empty cell. */
   readonly apart?: string
+  /** The words behind an empty check box. They are not chosen. */
+  readonly notChosen?: string
 }
 
 export interface Found {
@@ -51,6 +56,9 @@ export const plain = (text: string) =>
     .replace(dashes, '-')
     .replace(/[\u2018\u2019\u02bc]/gu, "'")
     .replace(/[\u201c\u201d]/gu, '"')
+    // `text` prints check boxes in this way.
+    .replace(/[☑☒]/gu, '[x]')
+    .replace(/☐/gu, '[]')
     .toLowerCase()
 
 const isDigit = (letter: string | undefined) =>
@@ -89,7 +97,7 @@ const money = /[\p{Sc}\s]+$/u
 /** `×10³`, `E+03` and other ways to go on with a power of ten. */
 const power = /^(?:[x×*·⋅]10(?!\d)|e[-+]?\d|\^)/u
 /** How a number goes on in the next word: ` – 45` or ` 1/2`. */
-const longerNumber = /^(?:[-~\u301c]|\.{2,3})\d|^\d\/\d{1,2}(?![\d/])/u
+const longerNumber = /^(?:[-~\u301c]|\.{2,3})\d|^±\d|^\d+\/\d{1,2}(?![\d/])/u
 /** A number with a unit, and how a unit goes on: `5 m` in `5 m/s`. */
 const measure = /\d ?\p{L}{1,4}$/u
 const longerUnit = /^[/·⋅]\p{L}/u
@@ -129,7 +137,17 @@ export class Search {
     const query = this.#query
     if (!query) return { matches: [], longer: [] }
     const spelled = words.map(({ text }) => plain(text))
-    const next = followers(words)
+    const follow = followers(words)
+    const boxes = new Set(words.flatMap(({ text }, i) => (/^[☐☑☒]$/u.test(text) ? [i] : [])))
+    /** The words after this one. A check box between two words is passed over, unless it is asked for. */
+    const next = (index: number, isBox: boolean) =>
+      isBox || !boxes.size
+        ? follow(index)
+        : follow(index).flatMap((one) =>
+            boxes.has(one.word)
+              ? follow(one.word).map((after) => ({ ...after, below: after.below || one.below }))
+              : [one],
+          )
     const known = new Map<number, Step | undefined>()
     const longer = new Set<string>()
     let steps = 0
@@ -185,18 +203,29 @@ export class Search {
       const hyphen = i === text.length - 1 && text[i] === '-' && isLetter(text[i - 1])
       if (i < text.length && !hyphen) return
       const inNumber = isDigit(text[i - 1]) && isDigit(query[q])
-      for (const { word, below, gap } of next(index)) {
+      for (const { word, below, gap } of next(index, query[q] === '[')) {
         const broken = this.#breaks.has(q)
         // A sign stands close to its number. Without a space in the question, a word that is split
         // has a narrow gap, or a line of a script without spaces ends there.
         if (isDigit(query[q]) && signs.test(text) && (below || gap > 0.6)) continue
-        if (!broken && !hyphen && (below ? !ideographs.test(text) : gap > 0.6)) continue
+        if (!broken && !hyphen && (below ? !ideographs.test(text) : gap > (inNumber ? 0.65 : 0.6)))
+          continue
         // Digits of two words are one number only in groups of three, and close to each other. Two
         // cells with 12 and 345 are not 12 345.
         const one = areGroups(query, q) && (!broken || /(?<!\d)\d{1,3}$/u.test(query.slice(0, q)))
-        if (inNumber && (one ? below || gap > 0.35 : !broken)) continue
+        const a = words[index],
+          b = words[word]
+        if (inNumber && !(a && b && touching(a, b)) && (one ? below || gap > 0.65 : !broken))
+          continue
         if (hyphen && !below) continue
-        const rest = from(word, q)
+        const exponent =
+          query[q] === '^' &&
+          /[x×·⋅*]10$/u.test(query.slice(0, q)) &&
+          a &&
+          b &&
+          b.height < 0.85 * a.height &&
+          b.y < a.y
+        const rest = from(word, exponent ? q + 1 : q)
         if (rest) return { rest: [word, ...rest.rest], end: rest.end }
       }
       return
@@ -214,11 +243,6 @@ export class Search {
         if (!step) continue
         if (!this.#starts(text, start)) {
           longer.add(words[index]?.text ?? '')
-          continue
-        }
-        const before = grouped(words, spelled, index, start, query)
-        if (before) {
-          longer.add(before)
           continue
         }
         matches.push(this.#match(words, spelled, index, start, step))
@@ -266,21 +290,6 @@ export class Search {
       if (isDigit(after)) good = false
       else if ((isSeparator(after) || isMark(after)) && isDigit(text[end + 1])) good = false
       else if (after === 'e' && /^e[-+]?\d/u.test(text.slice(end))) good = false
-      else if (after === undefined) {
-        // A group of three digits right behind it belongs to the same number.
-        const [a, b] = [words[index], words[index + 1]]
-        if (
-          a &&
-          b &&
-          a.line === b.line &&
-          isGroup(spelled[index + 1] ?? '', 0) &&
-          gapOf(a, b) < 0.35 &&
-          /(?<!\d)\d{1,3}$/u.test(text)
-        ) {
-          longer.add(`${a.text} ${b.text}`)
-          return false
-        }
-      }
     } else if (isLetter(last)) good = !isLetter(after) && !isDigit(after)
     if (!good) longer.add(words[index]?.text ?? '')
     return good
@@ -303,7 +312,7 @@ export class Search {
     /** The next word of the line in some direction, when it is close. */
     const beside = (from: number, step: 1 | -1) => {
       const [a, b] = [words[from], words[from + step]]
-      return a && b && a.line === b.line && gapOf(a, b) < 0.6 ? from + step : undefined
+      return a && b && a.line === b.line && gapOf(a, b) < 0.65 ? from + step : undefined
     }
     // `-$66` and `- 66` are negative too.
     let sign = first.slice(0, start)
@@ -359,12 +368,23 @@ export class Search {
     const raised = digits && end === last.length ? raisedBehind(words, at) : undefined
     const apart = number && !start ? signApart(words, spelled, index) : undefined
     const raw = text.normalize('NFC')
+    const notChosen = isNotChosen(words, index)
+      ? index
+      : rest.find((i) => words[i - 1]?.text === '☐' && !all.includes(i - 1))
     return {
       words: all,
       text,
       likeness: raw.includes(this.#given.normalize('NFC')) ? 'same' : 'form',
       ...(raised === undefined ? {} : { raised }),
       ...(apart === undefined ? {} : { apart }),
+      ...(notChosen === undefined
+        ? {}
+        : {
+            notChosen: all
+              .slice(all.indexOf(notChosen))
+              .map((i) => words[i]?.text ?? '')
+              .join(' '),
+          }),
     }
   }
 
@@ -386,6 +406,20 @@ export class Search {
     if (/^(?:19|20)\d\d$/u.test(this.#query)) return false
     return /^\p{Sc}/u.test(before) || alone(words, from, to)
   }
+}
+
+/** Whether the words belong to an empty check box. They can stand later in its label. */
+function isNotChosen(words: readonly Placed[], index: number) {
+  for (let at = index; at > index - 12; at--) {
+    const [own, before] = [words[at], words[at - 1]]
+    if (!own || /^[☑☒]/u.test(own.text)) return false
+    // Nobody needs the note who asks for the empty box itself.
+    if (/^[☐□]/u.test(own.text)) return at < index || own.text.length > 1
+    if (before?.line !== own.line) return false
+    // A box can stand farther away than a word.
+    if (!/^[☐□]$/u.test(before.text) && gapOf(before, own) > 1) return false
+  }
+  return false
 }
 
 /** A sign that stands nearer to the number behind it than to the word before it. */
@@ -454,36 +488,12 @@ const alone = (words: readonly Placed[], from: number, to: number) => {
 function raisedBehind(words: readonly Placed[], at: number) {
   const own = words[at]
   if (!own) return
-  return words.find(
-    (word) =>
-      /^\d{1,3}$/u.test(word.text) &&
-      word.turn === own.turn &&
-      word.height < 0.8 * own.height &&
-      word.x > own.x + 0.5 * own.width &&
-      word.x - own.x - own.width < 0.35 * own.height &&
-      word.y < own.y + 0.3 * own.height &&
-      word.y + word.height > own.y - 0.2 * own.height &&
-      word.y + word.height < own.y + 0.8 * own.height,
-  )?.text
+  return words.find((word) => isRaised(word, own) && /^\d{1,3}$/u.test(word.text))?.text
 }
 
 /** The gap between two words of a line, where 1 is the height of a word. */
 const gapOf = (a: Placed, b: Placed) =>
   Math.max(b.x - a.x - a.width, a.x - b.x - b.width) / Math.max(1e-6, a.height, b.height)
-
-/** The number that a group of three digits is the end of. */
-function grouped(
-  words: readonly Placed[],
-  spelled: readonly string[],
-  index: number,
-  start: number,
-  query: string,
-) {
-  if (start || !areGroups(query, 0)) return
-  const [a, b] = [words[index - 1], words[index]]
-  if (!a || !b || a.line !== b.line || gapOf(a, b) >= 0.35) return
-  return /(?:^|\D)\d{1,3}$/u.test(spelled[index - 1] ?? '') ? `${a.text} ${b.text}` : undefined
-}
 
 interface Follower {
   readonly word: number

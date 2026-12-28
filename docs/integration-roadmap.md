@@ -1,14 +1,16 @@
 # Which PureJsImage integration should come next?
 
+This is the December 2026 comparison. The [roadmap](../ROADMAP.md#integrations) tracks the remaining proposals.
+
 The [webpack](../packages/webpack/) and [Vite](../packages/vite/) plugins
 and the [Astro image service](../packages/astro/) make up the second group of packages.
 [Try them](https://purejsimage.com/integrations/) with your own photos.
 Both build plugins limit each emitted JPEG to 150,000 bytes by default.
 The Astro service generates thumbnails for a list of local photos on demand.
 
-The other ten entries are proposals. None of the 13 names below returned a
-public package when checked with `npm view` on December 15, 2026.
-Recheck before release.
+The original list included a separate CLI. The core package now provides the [command](measurement-cli.md).
+On December 15, 2026, `npm view` found no public packages for the 13 names below.
+Check again before choosing a new package name.
 
 ## What people can use today
 
@@ -40,6 +42,30 @@ library for Workers and other runtimes. The Fastify plugins transform
 assets for delivery. The Next.js example in the table targets static exports.
 For React, Next.js, Multer, the CLI and AI inputs, start with documentation
 and npm. The review found no dedicated official directory for these helpers.
+
+## Isolates for agents
+
+Some sandboxes run the code of an agent in a V8 isolate and not in a container. An isolate starts fast and costs little, but it has no
+shell, no native programs and often no network. An image library for it must be plain JavaScript that arrives as text.
+This suits PureJsImage, because Sharp and command line tools cannot run there.
+
+[Cloudflare Dynamic Workers](https://developers.cloudflare.com/dynamic-workers/) are the first host to support. A Worker passes modules
+[as strings](https://developers.cloudflare.com/dynamic-workers/api-reference/) and can turn the network off. They need the Workers Paid plan.
+
+The [example](../examples/cloudflare-dynamic-worker) runs locally in workerd. A host gives an agent one file and a
+JavaScript module, or keeps the library behind a binding. Both return the same value and picture for the sample PDF.
+The [guide](isolates.md) shows how to build one file per job, set limits and instruct the agent.
+
+- Done locally on 27 December 2026. The [benchmark](../benchmark/isolates) measures load time, total time, CPU and
+  memory for both designs and an empty agent. It checks a JPEG thumbnail, a PDF page, a cited value and a TIFF plane.
+  The example has a standalone test for both designs and for hostile code.
+- Open. Run the test in hosted CI and check module sizes at release time. Try
+  [worker-bundler](https://www.npmjs.com/package/@cloudflare/worker-bundler). The local example uses esbuild.
+- Open. Repeat on Cloudflare with an account and approval of the cost. Local workerd does not enforce 128 MB.
+  Test a second host such as [secure-exec](https://www.npmjs.com/package/secure-exec) or
+  [isolated-vm](https://www.npmjs.com/package/isolated-vm), including the globals it lacks.
+
+Done when: the example runs in workerd in CI, the measurements of a deployed Worker are published, and a second host passes the same test.
 
 ## What would justify a package?
 

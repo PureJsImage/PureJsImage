@@ -91,12 +91,15 @@
     "docs/block-reference.md",
     "docs/blocks.md",
     "docs/cite.md",
+    "docs/compare.md",
     "docs/convert.md",
+    "docs/evidence.md",
     "docs/find-copies.md",
     "docs/index.md",
     "docs/inspect.md",
     "docs/locate.md",
     "docs/pdf-pages.md",
+    "docs/tables.md",
     "docs/view.md",
     "THIRD_PARTY_NOTICES"
   ],
@@ -198,10 +201,20 @@
       "default": "./dist/accelerator-entries/wasm-*-node.js"
     },
     "./readers/pdf": "./dist/readers/pdf.js",
+    "./changes": {
+      "types": "./dist/changes/node.d.ts",
+      "node": "./dist/changes/node.js",
+      "default": "./dist/changes/index.js"
+    },
     "./cite": {
       "types": "./dist/cite/node.d.ts",
       "node": "./dist/cite/node.js",
       "default": "./dist/cite/index.js"
+    },
+    "./collect": {
+      "types": "./dist/collect/node.d.ts",
+      "node": "./dist/collect/node.js",
+      "default": "./dist/collect/index.js"
     },
     "./pdf-pages": {
       "types": "./dist/pdf-pages/node.d.ts",

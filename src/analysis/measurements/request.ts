@@ -1,6 +1,7 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import { validNames } from '../../input-keys.ts'
 import {
+  enviUnit,
   finiteNumber,
   positiveInteger,
   recordValue,
@@ -93,7 +94,7 @@ function rectangle(value: unknown): MeasurementRoi {
   return Object.freeze({ x, y, width, height })
 }
 
-function window(value: unknown, field: string): MeasurementWindow {
+export function window(value: unknown, field: string): MeasurementWindow {
   const bounds = recordValue(value, field)
   measurementKeys(bounds, ['from', 'to'], field)
   return Object.freeze({
@@ -103,6 +104,10 @@ function window(value: unknown, field: string): MeasurementWindow {
 }
 
 export function parseMeasurementRequest(value: unknown): MeasurementRequest {
+  return readRequest(value, window)
+}
+
+export function readRequest<P>(value: unknown, peak: (value: unknown, field: string) => P) {
   const r = recordValue(value, 'Measurement request')
   if (r.schemaVersion !== 1) throw invalidInput('Unsupported measurement request version')
   if (r.operation === 'ndvi') {
@@ -114,9 +119,9 @@ export function parseMeasurementRequest(value: unknown): MeasurementRequest {
     if (r.datasetId !== 'B04') throw invalidInput('NDVI requires the B04 reference grid')
     if (typeof r.maskClouds !== 'boolean') throw invalidInput('Specify maskClouds as a boolean')
     return Object.freeze({
-      schemaVersion: 1,
-      operation: r.operation,
-      datasetId: r.datasetId,
+      schemaVersion: 1 as const,
+      operation: 'ndvi' as const,
+      datasetId: 'B04' as const,
       roi: rectangle(r.roi),
       maskClouds: r.maskClouds,
     })
@@ -138,16 +143,17 @@ export function parseMeasurementRequest(value: unknown): MeasurementRequest {
     ],
     'measurement request',
   )
+  const unit = text(r.unit, 'unit')
   return Object.freeze({
-    schemaVersion: 1,
-    operation: r.operation,
+    schemaVersion: 1 as const,
+    operation: 'peak-ratio' as const,
     datasetId: text(r.datasetId, 'datasetId'),
     roi: rectangle(r.roi),
     spectralAxis: text(r.spectralAxis, 'spectralAxis'),
-    unit: text(r.unit, 'unit'),
-    peakA: window(r.peakA, 'peakA'),
+    unit: r.datasetId === 'raster' ? enviUnit(unit) : unit,
+    peakA: peak(r.peakA, 'peakA'),
     backgroundA: window(r.backgroundA, 'backgroundA'),
-    peakB: window(r.peakB, 'peakB'),
+    peakB: peak(r.peakB, 'peakB'),
     backgroundB: window(r.backgroundB, 'backgroundB'),
   })
 }

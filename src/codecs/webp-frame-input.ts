@@ -180,14 +180,15 @@ export class WebpCompositor {
         const end = source + rowBytes
         for (let index = source; index < end; index += 4, target += 4) {
           const alpha = data[index + 3] ?? 0
-          if (alpha === 255) {
+          if (alpha === 0) continue
+          // Non-premultiplied "over", in the integer form browsers use for WebP frames.
+          const coverage = ((canvas[target + 3] ?? 0) * (256 - alpha)) >> 8
+          if (alpha === 255 || coverage === 0) {
             canvas[target] = data[index] ?? 0
             canvas[target + 1] = data[index + 1] ?? 0
             canvas[target + 2] = data[index + 2] ?? 0
-            canvas[target + 3] = 255
-          } else if (alpha !== 0) {
-            // Non-premultiplied "over", in the integer form browsers use for WebP frames.
-            const coverage = ((canvas[target + 3] ?? 0) * (256 - alpha)) >> 8
+            canvas[target + 3] = alpha
+          } else {
             const total = alpha + coverage
             const scale = Math.floor(16_777_216 / total)
             for (let channel = 0; channel < 3; channel += 1) {

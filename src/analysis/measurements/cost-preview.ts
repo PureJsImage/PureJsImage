@@ -2,6 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { createEvidenceSession } from '../../evidence.ts'
 import type { ScientificDataset } from '../../scientific/dataset.ts'
+import { spectralCenter } from '../../scientific/spectral-center.ts'
 import { withSourceSession } from '../../source.ts'
 import type { MeasurementInspection, MeasurementPlan } from './model.ts'
 import { type MeasurementRequest, parseMeasurementRequest } from './request.ts'
@@ -17,6 +18,7 @@ import type { MeasurementReads } from './source.ts'
 /** Display only. No recorded identity, graph, project or embedded samples. */
 export interface MeasurementPreview {
   readonly schemaVersion: 1
+  readonly warnings: readonly string[]
   readonly status: 'unverified'
   readonly request: MeasurementRequest
   readonly selection: MeasurementPlan['selection']
@@ -72,7 +74,8 @@ async function pointSpectrum(
   const coordinateUnit = c.type === 'lookup' || c.type === 'linear' ? (axis.unit ?? null) : null
   if (coordinateUnit && c.type === 'lookup') coordinates.set(c.values)
   else if (coordinateUnit && c.type === 'linear') {
-    for (let i = 0; i < axis.length; i++) coordinates[i] = c.origin + i * c.step
+    const centerAt = spectralCenter(axis)
+    for (let i = 0; i < axis.length; i++) coordinates[i] = centerAt(i)
   } else {
     for (let i = 0; i < axis.length; i++) coordinates[i] = i
   }
@@ -143,6 +146,7 @@ export async function openMeasurementPreview(
         return {
           schemaVersion: 1,
           status: 'unverified',
+          warnings: prepared.specification.warnings,
           request,
           selection,
           output,

@@ -5,9 +5,11 @@ import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
-import { foundOnceRead, type Range, type Step } from '../blocks/step.ts'
+import { notesOf, type Range, type Step } from '../blocks/step.ts'
+import { checkedBackground } from '../canvas-color.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { timeUnit } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { choices } from '../picture.ts'
@@ -32,6 +34,7 @@ import {
   tokensOf,
 } from './model-sizes.ts'
 import { OpenFile, type OpenInput } from './open-file.ts'
+import { dimensions, partOf } from './part.ts'
 import { decodesParts, photoPart } from './photo-part.ts'
 import { placeOf } from './place.ts'
 import {
@@ -45,7 +48,7 @@ import {
   storedFormula,
   toFile,
 } from './positions.ts'
-import { type ImageView, type ViewSettings, viewOf } from './view.ts'
+import { type ReadView, type ViewSettings, viewOf } from './view.ts'
 
 export interface OpenViewOptions
   extends SizeOptions,
@@ -150,7 +153,7 @@ const exact = 10
 
 const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
 const ownOptions = [...sizeOptions, 'range', 'background', 'store'] as const
-const openFields = ['reader', ...choices] as const
+const openFields = ['reader', 'tolerantDecoding', ...choices] as const
 const inputFields = ['name', 'companions', 'limits', 'signal'] as const
 
 /** Shades that lie within this share of all of them are hard to tell apart. */
@@ -214,26 +217,7 @@ function naturalRange(step: Step): ViewSettings['range'] {
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
 const isLimit = (error: unknown) => error instanceof ImageError && error.code === 'LIMIT_EXCEEDED'
-const dimensions = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
-  `${count(width)} x ${count(height)} pixels`
 const times = (value: number) => String(Number(value.toPrecision(3)))
-
-/** A rectangle that a model read off a picture. It can have fractions or reach over the edge. */
-export function partOf(region: Readonly<CropOptions>, { width, height }: Grid): Area {
-  const none = { x: Number.NaN, y: 0, width: 0, height: 0 }
-  const { x, y, width: across, height: down } = isObject(region) ? region : none
-  if (![x, y, across, down].every(Number.isFinite) || across <= 0 || down <= 0)
-    throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')
-  const left = Math.max(0, Math.floor(x))
-  const top = Math.max(0, Math.floor(y))
-  const right = Math.min(width, Math.ceil(x + across))
-  const lower = Math.min(height, Math.ceil(y + down))
-  if (right <= left || lower <= top)
-    throw invalidInput(
-      `This part lies outside the image, which has ${dimensions({ width, height })}. Zoom takes pixels of the file. Convert a position in a smaller picture first.`,
-    )
-  return { x: left, y: top, width: right - left, height: lower - top }
-}
 
 /** Take in whole pixels of a level, so that a part can be read from it. */
 function widened({ x, y, width, height }: Area, step: number, grid: Grid): Area {
@@ -303,7 +287,33 @@ function rangeOption(range: OpenViewOptions['range']) {
 export class Viewer {
   readonly grid: Grid
   readonly size: ModelSize
-  readonly notes: readonly string[]
+  readonly #notes: readonly string[]
+  get warnings() {
+    return [...this.#warnings]
+  }
+  get notes() {
+    return [...this.#notes, ...this.warnings]
+  }
+  readonly #axes: Step['layout']['axes']
+  notesAt(part: Area) {
+    const notes = this.notes
+    if (part.width === 1 && part.height === 1) {
+      for (const [i, axis] of this.#axes.entries()) {
+        const unit = timeUnit(axis.unit)
+        if (!unit) continue
+        const index = i === 0 ? part.x : part.y
+        const c = axis.coordinates
+        const time =
+          c.type === 'linear'
+            ? c.origin + c.step * index
+            : c.type === 'lookup'
+              ? c.values[index]
+              : undefined
+        if (Number.isFinite(time)) notes.push(`The time is ${time} ${unit}.`)
+      }
+    }
+    return notes
+  }
   readonly #file: OpenFile
   readonly #platform: FormatPlatform
   readonly #name: string
@@ -318,11 +328,11 @@ export class Viewer {
   readonly #window: Step['window']
   /** How a view gets its range when none was measured or given. */
   readonly #natural: ViewSettings['range']
-  readonly #onceRead: Pick<Step, 'onceRead'>
+  readonly #warnings = new Set<string>()
   /** Set when the decoder gives any part of the image at the size of a picture. */
   readonly #photo: boolean
   readonly #kind: ImageKind
-  #whole: ImageView | undefined
+  #whole: ReadView | undefined
   #range: Range | undefined
   /** Set until it is known whether the usual range shows anything. */
   #unsure: boolean
@@ -333,16 +343,17 @@ export class Viewer {
     platform: FormatPlatform,
     step: Step,
     grid: Grid,
-    whole: ImageView | undefined,
+    whole: ReadView | undefined,
     notes: readonly string[],
     options: OpenViewOptions,
   ) {
     const { name = 'the file', store, background } = options
+    this.#axes = step.layout.axes
     this.#file = file
     this.#platform = platform
     this.grid = grid
     this.size = modelSize(options)
-    this.notes = notes
+    this.#notes = notes
     this.#name = name
     this.#store = store
     this.#choice = choiceOf(options, step)
@@ -352,7 +363,6 @@ export class Viewer {
     this.#window = range ? undefined : step.window
     this.#usual = range === 'auto' ? undefined : (this.#window?.range ?? usualRange(step))
     this.#natural = range === 'auto' ? range : naturalRange(step)
-    this.#onceRead = step
     this.#photo = decodesParts(step)
     this.#whole = whole
     this.#range = range === 'auto' ? undefined : range
@@ -371,8 +381,7 @@ export class Viewer {
     // Wrong options fail before the file is read.
     modelSize(options)
     const range = rangeOption(options.range)
-    if (background !== undefined && !/^#[\da-f]{6}$/iu.test(background))
-      throw invalidInput('Set "background" to a color such as "#ffffff".')
+    if (background !== undefined) checkedBackground(background)
     if (store !== undefined && store !== 'memory' && store !== 'disk')
       throw invalidInput('Set "store" to "memory" or "disk".')
     const own = new Set<string>([...ownOptions, ...inputFields])
@@ -393,8 +402,8 @@ export class Viewer {
         ...(flipY ? { flipY } : {}),
         ...(photo && orientation > 1 ? { geometry: photoGeometry(photo.metadata) } : {}),
       }
-      const notes = [...step.notes]
-      let whole: ImageView | undefined
+      const notes = notesOf(step.notes)
+      let whole: ReadView | undefined
       const settings: ViewSettings = {
         tileSize,
         store,
@@ -475,6 +484,7 @@ export class Viewer {
         background: transparent ? background : undefined,
       }
     } finally {
+      for (const note of source.view.warnings) this.#warnings.add(note)
       await source.close()
     }
   }
@@ -534,7 +544,7 @@ export class Viewer {
       tokens: tokensOf(plan.width, plan.height, size),
       region: Object.freeze(mirrored(grid, area)),
       scale,
-      shows: this.#shows(mirrored(grid, area), plan, background),
+      shows: [this.#shows(mirrored(grid, area), plan, background), ...this.warnings].join(' '),
       hidden: this.#hidden(area, plan, range, unit, seen, holes),
       position: formulas(grid, pieces),
       ...(range ? { range } : {}),
@@ -557,6 +567,7 @@ export class Viewer {
       if (tile && !this.#usual) this.#learn(tile)
       return flattened(rgba, '#ffffff')
     } finally {
+      for (const note of source.view.warnings) this.#warnings.add(note)
       await source.close()
     }
   }
@@ -626,10 +637,12 @@ export class Viewer {
     const window = this.#window ? ` ${this.#window.text}` : ''
     const missing = holes ? ' Samples that are missing in the file are black too.' : ''
     return [
-      small + cut + window + missing + this.#dark(seen),
-      ...foundOnceRead(this.#onceRead),
+      (this.#warnings.size && scale <= 1 ? '' : small) + cut + window + missing + this.#dark(seen),
+      ...this.warnings,
       ...this.#others,
-    ].join(' ')
+    ]
+      .join(' ')
+      .trimStart()
   }
 
   /** All parts at full size. */
@@ -686,7 +699,7 @@ async function openAndLook(
   const viewer = await Viewer.open(input, options)
   try {
     const overview = await viewer.picture()
-    const { grid, fullSizeEdge, notes } = viewer
+    const { grid, fullSizeEdge } = viewer
     const signal = options?.signal
     signal?.throwIfAborted()
     const cancel = () => void viewer.close().catch(() => {})
@@ -697,7 +710,9 @@ async function openAndLook(
       overview,
       hidden: overview.hidden,
       fullSizeEdge,
-      notes,
+      get notes() {
+        return viewer.notes
+      },
       zoom: async (region: Readonly<CropOptions>) => {
         if (region === undefined)
           throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')

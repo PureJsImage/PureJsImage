@@ -4,6 +4,13 @@ import { type Context, cut, type Step } from '../step.ts'
 import { hasPosition, samePicture } from './place.ts'
 import { swappedSpace, turned } from './turn.ts'
 
+/** The image that "with" names, as the input of another step. */
+export function withImage({ others }: Context): Step {
+  const other = others?.get('with')
+  if (!other) throw invalidInput('Set "with" to an image.')
+  return other
+}
+
 /** A shift or a size may be off by this part of a pixel. Files round their positions. */
 const slack = 0.01
 
@@ -28,6 +35,11 @@ const sameCut = ({ layout: a }: Step, { layout: b }: Step) =>
   a.scaleX === b.scaleX &&
   a.scaleY === b.scaleY &&
   a.swapped === b.swapped
+
+export const otherSpace = (a: Place, b: Place) =>
+  invalidInput(
+    `The two images use different coordinate systems or units: ${a.space} and ${b.space}. match needs the same one too.`,
+  )
 
 /**
  * The other image with its rows and columns in the order of this one, when both count the same
@@ -79,10 +91,7 @@ export function shared(
       const note = `Step ${context.step} (${context.block}) joined this image and "${id}" by pixel position, because o${only} and both are ${sizeOf(input)}.`
       return [{ ...input, notes: [...input.notes, note] }, other]
     }
-    if (hasPosition(a))
-      throw invalidInput(
-        `The two images use different coordinate systems or units: ${a.space} and ${b.space}. match needs the same one as well.`,
-      )
+    if (hasPosition(a)) throw otherSpace(a, b)
     if (sizeOf(input) === sizeOf(other)) return [input, other]
     if (!samePicture(a, b))
       throw invalidInput(

@@ -1,8 +1,5 @@
 import { invalidInput } from '../../errors.ts'
-import {
-  normalizeOperationJsonObject,
-  type OperationJsonObject,
-} from '../../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../../json-value.ts'
 import { drawn, needKind } from '../shared/drawn.ts'
 import { Runs } from '../shared/runs.ts'
 import { type Context, derived, given, type Step, stepKey } from '../step.ts'
@@ -29,8 +26,9 @@ function fitting(table: Table, limits: readonly Limits[]) {
   const fits = new Uint8Array(table.rowCount).fill(1)
   for (const { column, min, max } of limits) {
     const values = table.column(column)
+    const integers = table.columns.find((item) => item.name === column)?.integers
     for (let i = 0; i < fits.length; i++) {
-      const value = values[i] ?? Number.NaN
+      const value = integers?.[i] || (values[i] ?? Number.NaN)
       if (!(value >= min && value <= max)) fits[i] = 0
     }
   }
@@ -41,16 +39,19 @@ function fitting(table: Table, limits: readonly Limits[]) {
 export function filterRuns(runs: Runs, fits: Uint8Array, grow: (bytes: number) => void): Runs {
   const { height, first, from, to, object, count, numbers } = runs
   const place = new Uint32Array(count + 1)
-  const kept = new Uint32Array(fits.reduce((sum, fit) => sum + fit, 0))
+  const kept = numbers
+    ? numbers.filter((_, i) => fits[i])
+    : new Uint32Array(fits.reduce((sum, fit) => sum + fit, 0))
   let objects = 0
   for (let i = 0; i < count; i++)
     if (fits[i]) {
-      kept[objects++] = numbers?.[i] ?? i + 1
+      if (!numbers) kept[objects] = i + 1
+      objects++
       place[i + 1] = objects
     }
   let length = 0
   for (let i = 0; i < object.length; i++) if (place[object[i] ?? 0]) length++
-  grow(12 * length + 4 * (height + 1 + objects))
+  grow(12 * length + 4 * (height + 1) + kept.byteLength)
   const rows = new Uint32Array(height + 1)
   const starts = new Uint32Array(length)
   const ends = new Uint32Array(length)
@@ -73,6 +74,7 @@ export function filterRuns(runs: Runs, fits: Uint8Array, grow: (bytes: number) =
 function filterTable({ columns, axes }: Table, fits: Uint8Array) {
   const kept = columns.map((column) => ({
     ...column,
+    ...(column.integers ? { integers: column.integers.filter((_, i) => fits[i]) } : {}),
     values: column.values.filter((_, i) => fits[i]),
   }))
   return new Table(kept[0]?.values.length ?? 0, kept, axes)

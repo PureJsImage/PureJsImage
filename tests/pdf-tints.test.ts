@@ -221,7 +221,7 @@ it('uses the string filter for palettes inside protected images', async () => {
     expect(await pixels(objects(items, `/ID[${id}${id}]/Encrypt 6 0 R`))).toEqual(blackWhite)
   }
 })
-it('reads six ink planes from JPEG 2000 and ignores image Decode for JPX', async () => {
+it('reads six ink planes from JPEG 2000 and uses image Decode as other programs do', async () => {
   // imagecodecs.jpeg2k_encode(numpy.arange(24,dtype='uint8').reshape(2,2,6),
   // codecformat='J2K', reversible=True, mct=False)
   const raw = Buffer.from(
@@ -237,7 +237,7 @@ it('reads six ink planes from JPEG 2000 and ignores image Decode for JPX', async
     '/DeviceRGB',
     '/Height 2/Filter/JPXDecode/Decode[1 0 1 0 1 0 1 0 1 0 1 0]',
   )
-  expect(await pixels(file)).toEqual([0, 1, 2, 6, 7, 8, 12, 13, 14, 18, 19, 20])
+  expect(await pixels(file)).toEqual([0, 1, 2, 6, 7, 8, 12, 13, 14, 18, 19, 20].map((v) => 255 - v))
 })
 it('uses the PDF tint for a boxed 16-bit JP2 and for a gray JPEG', async () => {
   // imagecodecs.jpeg2k_encode(numpy.array([[32832,32835]],dtype='uint16'),

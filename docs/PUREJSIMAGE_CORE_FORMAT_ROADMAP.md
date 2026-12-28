@@ -1,5 +1,7 @@
 # PureJsImage core format compatibility roadmap
 
+This is the original plan. Its status notes describe earlier builds. See the [manifest](../capabilities/manifest.json) for current readers and the [roadmap](../ROADMAP.md#file-layouts-that-need-examples) for remaining work.
+
 Repository state inspected:
 
 - `a-r-d/PureJsImage` at `c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d`

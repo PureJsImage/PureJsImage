@@ -31,6 +31,10 @@ supported until its output is independently validated.
 - [x] Bounded tolerant recovery for partial progressive scans ending at inter-scan
   DHT, SOS, or EOI boundaries, with strict rejection through
   `tolerantDecoding: false`
+- [x] The rows that can be read of a damaged or cut-off file with
+  `tolerantDecoding: 'partial'`, in TypeScript and opt-in Rust/WASM. The rest is
+  gray, a damaged color profile is left out, and `image.damage` has the number of
+  whole rows. Without the option the error says how many rows can be read.
 - [x] Extended sequential 8-bit JPEG (`SOF1`)
 - [x] Structured `UNSUPPORTED_OPERATION` rejection for recognized 12-bit and
   arithmetic-coded frames

@@ -139,6 +139,7 @@ export async function field(
   if (button && v && as && (checked !== on || (checked && v !== as))) {
     if (obj && !refresh) {
       warn(stale)
+      page.reader?.squares.field(a.box, checked)
       return saved(obj)
     }
     checked = on
@@ -148,6 +149,8 @@ export async function field(
   if (button && !as && v && normal instanceof Map) {
     obj = stream(file.get(normal.get(on ? v : 'Off')))
   }
+  // One appearance for both states does not say which one it is.
+  if (button) page.reader?.squares.field(a.box, as || v || !obj ? checked : undefined)
   if (obj && password) {
     // Even invisible text or ActualText in a saved stream could expose a password.
     warn('Drew dots for the form value. Ignored the saved password appearance.')

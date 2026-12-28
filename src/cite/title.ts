@@ -5,7 +5,10 @@ import { type Rule, styleOf } from './rules.ts'
 import type { Look } from './table.ts'
 
 const caption =
-  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|[ivxlc]+\b|[a-z]\b)(?=(.*)$)/iu
+  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|(?<!\p{L})(?:[ivxlc]+|[a-z])\b)(?=(.*)$)/iu
+
+/** A line right below a table with more words is no note of it. */
+const mostNote = 7
 
 /** "Table 2: Datasets" is a caption, and "Table 2 shows" is the start of a sentence. */
 export function isCaption(text: string) {
@@ -14,7 +17,7 @@ export function isCaption(text: string) {
   return rest !== undefined && !/^\)?,?\s+\p{Ll}/u.test(rest)
 }
 
-const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
+export const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
 
 /** All captions of a page, each with its further lines. */
 export function captionsOf(
@@ -40,7 +43,7 @@ const overlaps = (cell: Cell, { from, to }: { readonly from: number; readonly to
 
 /** The caption of a table, above or below it. */
 export function titleOf(
-  { lines: all, captions, letters }: Look,
+  { lines: all, captions, letters, rules }: Look,
   zone: { readonly from: number; readonly to: number },
   table: readonly Line[],
 ): Cell | undefined {
@@ -50,28 +53,63 @@ export function titleOf(
   const rows = all.filter(
     ({ cells }) => cells.filter((cell) => overlaps(cell, zone) && !isCaption(cell.text)).length > 1,
   )
-  /** Whether rows stand next to a side of a caption. */
+  const reach = 5 * letters
+  /**
+   * Two lines of one length below each other are the top or the end of a table. Its first line can be
+   * one wide heading, and its headings can run upwards.
+   */
+  const isDrawn = (cell: Cell, above: boolean) => {
+    const x = cell.x + cell.width / 2
+    const near = rules.across.filter(({ at, from, to }) => {
+      const gap = above ? cell.y - at : at - bottomOf(cell)
+      return gap > 0 && gap < reach && from <= x && to >= x
+    })
+    return near.some((one) =>
+      near.some(
+        ({ at, from, to }) =>
+          at > one.at + letters &&
+          Math.abs(from - one.from) < letters &&
+          Math.abs(to - one.to) < letters,
+      ),
+    )
+  }
+  /** Whether a table is next to a side of a caption. A sentence or a space can be between them. */
   const beside = (cell: Cell, above: boolean) =>
+    isDrawn(cell, above) ||
     rows.some((row) => {
       const gap = above ? cell.y - bottomOf(row) : row.y - bottomOf(cell)
-      return gap > -0.3 * letters && gap < 2.5 * letters
+      return gap > -0.3 * letters && gap < reach
     })
-  // Captions of two tables can stand at the same distance. Their page has one habit.
+  // Captions of two tables can stand at the same distance. Their page has one habit: the first one
+  // has no rows above it, or the last one has none below it.
   let habit = 0
+  /** A title below its table stands right below it, and not behind a sentence of the text. */
+  const isBehindText = (cell: Cell) => {
+    const before = all.findLast(
+      (line) =>
+        bottomOf(line) < cell.y + 0.3 * letters && line.cells.some((one) => overlaps(one, zone)),
+    )
+    const [text, ...others] = before?.cells ?? []
+    return !!text && !others.length && text.words.length > mostNote && !isCaption(text.text)
+  }
   for (const cell of captions) {
-    if (!overlaps(cell, zone) || isFigure(cell.text)) continue
-    habit += Number(beside(cell, false)) - Number(beside(cell, true))
+    if (!overlaps(cell, zone) || isFigure(cell.text) || !isCaption(cell.text)) continue
+    habit += Number(beside(cell, false)) - Number(beside(cell, true) && !isBehindText(cell))
   }
   const heads: { cell: Cell; cost: number }[] = []
   for (const cell of captions) {
     if (!overlaps(cell, zone)) continue
     const above = bottomOf(cell) <= first.y + 0.5 * letters
     if (!above && cell.y < bottomOf(last) - 0.5 * letters) continue
+    // A title without a number was found by the headings below it.
+    const isPlain = !isCaption(cell.text)
+    if (isPlain && !above) continue
     const gap = (above ? first.y - bottomOf(cell) : cell.y - bottomOf(last)) / letters
     if (gap >= 5 || (isFigure(cell.text) && gap >= 2)) continue
     // The rows on its other side are the ones of another table.
-    const taken = beside(cell, above) && (above ? habit <= 0 : habit > 0)
-    const against = above ? habit < 0 : habit > 0
+    // Without a habit, a caption between two tables names the next one.
+    const taken = !isPlain && beside(cell, above) && (above ? habit < 0 : habit >= 0)
+    const against = !isPlain && (above ? habit < 0 : habit > 0)
     heads.push({
       cell,
       cost: gap + (taken ? 20 : 0) + (against ? 10 : 0) + (isFigure(cell.text) ? 5 : 0),
@@ -144,6 +182,8 @@ function startsHeadings(
   if (near.length) return near.every(isShort)
   const next = all[at + 1]
   if (!next || next.y - bottomOf(cell) > 0.3 * letters) return false
+  // The other headings stand at the middle of this one, which has several lines.
+  if (next.y < bottomOf(cell) - 0.2 * letters && next.cells.every(isShort)) return true
   if (!next.cells.some((one) => one.x < rightOf(cell) && cell.x < rightOf(one))) return false
   // A word or two that would have found room in the caption.
   if (free && cell.words.length < 3 && !cell.text.startsWith('(')) return true

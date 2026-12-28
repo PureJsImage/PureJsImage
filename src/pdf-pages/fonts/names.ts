@@ -45,20 +45,40 @@ register(
   '∈∉∅∩∪⊂⊆⊄∧∨∀∃≡∗∼∇→←↔⇔ĳ■◦',
   'element nelement emptyset intersection union propersubset reflexsubset notsubset logicaland logicalor universal existential equivalence asteriskmath similar gradient arrowright arrowleft arrowboth arrowdblboth ij squaresolid openbullet',
 )
+register(
+  'ΆΈΉΊΌΎΏ',
+  'Alphatonos Epsilontonos Etatonos Iotatonos Omicrontonos Upsilontonos Omegatonos',
+)
+register(
+  'άέήίόύώ',
+  'alphatonos epsilontonos etatonos iotatonos omicrontonos upsilontonos omegatonos',
+)
+register('ΪΫϊϋ', 'Iotadieresis Upsilondieresis iotadieresis upsilondieresis')
 byName.set('equalx', '=')
 byName.set('nonbreakingspace', ' ')
 byName.set('nequal', '≠')
 byName.set('barex', '|')
-const marks = '\u0300\u0301\u0302\u0303\u0308\u030a\u0327\u030c'
-for (const c of 'ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿŠšŽžŸ') {
+const marks = '\u0300\u0301\u0302\u0303\u0308\u030a\u0327\u030c\u0328\u0306\u0307\u030b'
+for (const c of 'ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿŠšŽžŸĄąĆćĘęŃńŚśŹźŻżĞğİŞşŐőŰű') {
   const [base, mark] = c.normalize('NFD')
   register(
     c,
     base +
       String(
-        ['grave', 'acute', 'circumflex', 'tilde', 'dieresis', 'ring', 'cedilla', 'caron'][
-          marks.indexOf(mark ?? '')
-        ],
+        [
+          'grave',
+          'acute',
+          'circumflex',
+          'tilde',
+          'dieresis',
+          'ring',
+          'cedilla',
+          'caron',
+          'ogonek',
+          'breve',
+          'dotaccent',
+          'hungarumlaut',
+        ][marks.indexOf(mark ?? '')],
       ),
   )
 }

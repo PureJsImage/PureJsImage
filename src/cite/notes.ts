@@ -1,6 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
-import type { Place } from './find.ts'
+import type { Unmet } from './find.ts'
 import type { Match } from './match.ts'
 import type { Part } from './page.ts'
 import { type Paper, unionOf } from './paper.ts'
@@ -11,22 +11,27 @@ export const notSeen =
 const notAround = 'Not found around this place: '
 const inOthers = 'In the names of other rows or columns: '
 const outsideNames = 'Close to this place, but not in its row, headings or title: '
+const alsoHere = 'These other conditions stand here too: '
 
 /** What `near` does not confirm. */
-export const notesOfNear = ({ lacking, elsewhere, outside }: Place) =>
+export const notesOfNear = ({ lacking, elsewhere, outside, also }: Unmet) =>
   (
     [
       [notAround, lacking],
       [inOthers, elsewhere],
       [outsideNames, outside],
+      [alsoHere, also],
     ] as const
   ).flatMap(([start, words]) => (words.length ? [`${start}${words.map(quoted).join(', ')}.`] : []))
 /** The words of `near` are not in a citation, so these notes cannot be made again. */
 const isAboutSearch = (note: string) =>
-  [notAround, inOthers, outsideNames].some((start) => note.startsWith(start))
+  [notAround, inOthers, outsideNames, alsoHere].some((start) => note.startsWith(start))
 export const notRead = (reason: string) => `The words of this page could not be read. ${reason}`
 
-export const notesOfMatch = (find: string, { likeness, text, raised, apart }: Match) => [
+export const notesOfMatch = (find: string, { likeness, text, raised, apart, notChosen }: Match) => [
+  ...(notChosen
+    ? [`The check box before ${quoted(notChosen)} is empty. Look at the picture.`]
+    : []),
   ...(likeness === 'same'
     ? []
     : [`Not an exact match for ${quoted(find)}: the file says ${quoted(text)}.`]),
@@ -47,6 +52,10 @@ const subject = (note: string) =>
   /^(.+?)(?:, so other letters are drawn\. The words are the ones of the file\.|\. It is drawn with [^.]{1,80}\.)$/u.exec(
     note,
   )?.[1] ?? note
+
+/** The value is the one of the file. Only the picture shows other letters or, for a ratio, one channel. */
+export const isAboutPicture = (note: string) =>
+  subject(note) !== note || note.startsWith('The picture shows ')
 
 /** How the notes of a citation differ from the ones that the file gives now. */
 export function compareNotes(then: readonly string[], now: readonly string[]) {
@@ -131,7 +140,8 @@ async function located(
 
 /** What the words of the parts of a citation need a warning for. */
 export async function notesOfWords(paper: Paper, page: number, parts: readonly Part[]) {
-  const { notes, unread } = await paper.text(page)
+  const text = await paper.text(page)
+  const { notes, unread } = text
   if (unread !== undefined) return [notRead(unread)]
   const open = worded(notes)
   const places = parts.filter(({ role }) => role === 'place')
@@ -142,7 +152,8 @@ export async function notesOfWords(paper: Paper, page: number, parts: readonly P
   // One look at all other parts together often says that there is nothing to tell.
   const near = around ? worded(await read(around)) : new Set<string>()
   const left = new Set([...near].filter((text) => open.has(text)))
-  return [...found, ...(await located(others, left, read))]
+  const doubts = text.readBy ? (await import('./picture-words.ts')).notesOfDoubt(text, parts) : []
+  return [...found, ...doubts, ...(await located(others, left, read))]
 }
 
 /**

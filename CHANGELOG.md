@@ -4,19 +4,235 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [Check marked words and values](docs/evidence.md#check-the-pictures) with `--check NEW.png` in `text`, `tables` and `evidence`, or use `checkSheets` in Node.js and browsers.
+- [Tesseract](docs/scans.md) checks numbers on pictures and short scans at another size. When the readings differ, `text` and `cite` keep the original reading and warn about it.
+- [Numbers read from scans](docs/scans.md) get a warning when a digit looks more like another digit in the file. The reading stays as it was.
+- [Read text from folders and page ranges](docs/pdf-pages.md) with `text` or `readText`. Read up to 20 pages of one PDF or use `--pages all`. The summary names pages without words. Save every note with `--json`. Use `--words tesseract` for pictures and scans. It also reads the caption strip of microscope pictures.
+- `text` says which check boxes of a PDF are chosen, and keeps each name of a form beside its value. `cite` and `evidence` add a note when the box before a word is empty.
+- A scan with a few stored words, such as a stamp, no longer counts as read. The reply says that its picture has more words, and `--words tesseract` reads them.
+- [Find places above or below a peak ratio](docs/measurement-raman.md#find-places-above-a-limit) with `run`, `cite` or a folder job. Rank the matches, reject whole spectra and save one CSV per spectrum. Places without a usable ratio have a separate list with reasons.
+- [`tables --names`](docs/evidence.md#find-the-names-first) and `findTableNames` find the row names and headings that a folder of PDF files uses, with counts, units and examples. `--output JOB.json` writes them as a job for `evidence`. A column with several readings gets one question for all of its rows.
+- PDF citations warn about hidden or clipped words and drawn decimal points. When `ActualText` changes a known number, sign or unit, they give the printed value with a warning.
+- `cite` and `openCitation` warn when a line at any angle crosses the words of a PDF, including words read from a scan.
+- [Run image jobs in a V8 isolate](https://purejsimage.com/guides/isolates/). A JPEG thumbnail needs
+  only JavaScript. The PDF and TIFF examples name the extra APIs to provide.
+- A [Dynamic Worker example](docs/isolates.md) gives an agent one file with the network off. A local benchmark
+  compares keeping PureJsImage in the host with loading it in the agent.
+- Hosts can pass a scan reader in `words` to the just-bash, Pi and AI SDK integrations.
+- `purejsimage compare OLD NEW` takes two folders of pictures or two PDF files and says for each picture whether it is the same,
+  edited, another one, moved, mirrored, turned, new, gone or `unclear`, with the box of each change. For PDF files it also lists the
+  values and words that changed. Products of a catalog are paired by their code or name. In code it is `findChanges` from
+  `purejsimage/changes`. [The guide](docs/compare.md) explains the words.
+- `cite`, `compare` and `text` read scanned pages with a program or service that you choose. Pass a function in `words`, or use
+  `--words tesseract` in a shell. Every answer names the reader, and a value that it is not sure about is `unclear`.
+  `hiddenWords: 'replace'` also reads pages whose invisible words are poor. [The guide](docs/scans.md) has two examples and counts.
+- `inspect` lists commands for the file in `can`. In JavaScript it gives the arguments for each call.
+- A citation can hold a number, its unit and the way to calculate it. `cite` takes `point` for a stored sample, and `measure` for
+  the mean, minimum or maximum of a part, a peak ratio, an NDVI or a number of an object table. `openCitation` calculates the
+  number again from the file and names each field that differs. Words of a PDF give their number when it is certain.
+- `cite` finds a value of a PDF by the names of its row and its column: `--row 'Fan A' --heading 'Output power'`, or `row` and
+  `heading` in code. The names can be shorter, without the unit or in another order, and `notes` says what the file calls
+  them. When there is no such cell, `reason` says which of the two names the file has. An empty cell, a dash, a crossed-out
+  value and a cell over several rows are named as such. [The guide](docs/cite.md#ask-by-names) has the rules.
+- `purejsimage evidence FOLDER --job JOB.json --output RESULT` asks many files the same questions and writes one table. Each value
+  has its page, a small picture and a citation that opens again, and `report.html` shows them next to each other. A value is
+  compared with its limit when both are certain. Missing, doubtful and failed ones keep their line. A stopped run goes on when it is
+  started again, and reads a file again when its picture or citation is missing. `--check` checks each picture and citation against
+  the table and opens the citations again, also with a later version.
+  In code it is `collectFolder` from `purejsimage/collect`, and `collect`
+  works in browsers. [The guide](docs/evidence.md) explains the job. The name of the command can still change.
+- `purejsimage tables PDF` prints every table of a PDF. Each value has the names of its row and its column, also under merged cells,
+  and a note when a name or the number is not sure. A folder gives one CSV line for each row, and `--pictures` a small picture of
+  it. In code it is `readTables` from `purejsimage/cite`. [The guide](docs/tables.md) has three scripts.
+  A table over many pages keeps its headings and its group, and says from which page they are.
+- [Folder jobs](docs/evidence.md) with `"each": "Pump"` follow rows across PDF pages and can compare each value with a limit in its row.
+  Each citation keeps the page of the heading. Check the notes for uncertain rows and rows left out.
+- A job of `evidence` can take every value of a row or a column with `each: "value"`, and compare it with a limit in the same row:
+  `"max": { "heading": "Limit" }`.
+- `cite` reads `3,188` as a number when the other numbers of the table or the page show which mark is the decimal one. It finds more
+  headings, such as `Unit 1` and `Unit 2` in a plain first row, and no longer takes a number of a row for a year.
+- The website has a guide for [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports/),
+  with eight sample reports to try, and one for [values in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf/).
+- [Check a citation](https://purejsimage.com/cite/) also answers which value stands in a row under a heading. When it is not sure, it
+  lists the places with their values.
+- For a PDF, `inspect` gives each figure `pdf.region`, its place on the page in the pixels of `view --page`, `text` and `cite`.
+  Pass it to `cite` with `page`, or to `view --zoom`. `findCopies` gives the same `region` for a figure. An index of an
+  earlier version is built again.
+- `run --request` reports a region's mean ratio or NDVI, valid count and unit. A peak can name the nearest channel by position.
+- [24 tasks for coding agents](benchmark/evidence/README.md) that ask for values together with the page and box, or the sample, that
+  each value comes from. A script checks both. The tasks cover test reports, measured data and changed pictures.
+- A [comparison with Astropy on real TESS files](benchmark/astronomy/TESS-ASTEROID.md) that follow an asteroid. The FITS table reader
+  gives the same numbers in 18,373 rows, and sky coordinates give the same pixels within 0.000002 pixels.
+- A damaged or cut-off JPEG can be opened with `tolerantDecoding: 'partial'`, or `--tolerant-decoding partial`. You get the rows
+  that can be read, and the rest is gray. `image.damage` and the reports of `convert`, `openImage` and `view` say how many rows are
+  whole. Without the option such a file is still an error, which now gives this number and names the option.
+  [The guide](docs/image-pipeline.md#show-what-is-left-of-a-damaged-jpeg) explains the three settings.
+- TIFF files with WebP tiles open in `openImage`, `inspect` and `convert`. GDAL writes such files. For `openTiffDocument` and
+  `createTiffReader`, pass `embeddedCodecs: [webpCodec]`.
+- HDF5 and NetCDF-4 files list boolean and enum arrays, with the names of the values in the metadata. Before, they were left out
+  without a word. In such a file the index of the arrays after them changes. Their names stay the same.
+
 ### Changed
 
+- `evidence` reuses the layout of the last PDF page. Jobs that ask by name skip drawing pages
+  whose words cannot answer a row question.
+- For a drawn PDF page, the `cite` command in `inspect` covers the upper half of the page.
+- A word reader can get a 300 dpi picture of a 600 dpi PDF scan in gray or RGB. For large JPEG and Flate scans without a
+  mask, the page reader can halve each side in rows when the result fits in 10 million pixels.
+- `cite` reads numbers such as `1 203` and `4 × 10²` in PDFs. It warns when a stroke can change the sign,
+  a digit looks covered or the number is outside the range of JavaScript numbers.
+- `cite` reads two drawn tables that stand side by side as two tables. Before, a value of the right one could get the name of
+  a row of the left one.
+- `cite` ends a table at a title such as `Table 2`, so a table that stands close below another one keeps its own headings. A name
+  that goes over all columns stays in one piece. It names the table at its top, or the rows below it.
+- `cite` notices a line through a word that ends exactly with its letters.
+- `compare` with two pictures starts with the same `verdict`, and lines up pictures of different sizes without `--align auto`.
+- `copies` also takes several files, such as two editions of a catalog. Commands that write with `--output` accept `--out`.
+- The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.
 - Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
   it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray
   output. PNG output that keeps a grayscale profile with `keepIcc()` needs that call too.
+- A crop of a Merlin MIB frame reads neighboring rows together. A crop of 150 rows takes 6 reads for each frame instead of 151.
+  Virtual detector maps for 4D-STEM add up the samples faster. The results are the same. In Firefox, the
+  [4D-STEM page](https://purejsimage.com/4d-stem/) shows its first map after about 0.5 seconds instead of 2.
+- Reading some columns of a FITS table from a file or a server takes far fewer reads. Nine of the 16 columns of a 53 MB TESS table
+  take 0.3 seconds from the disk instead of 2.4 with a Blob and 4.6 with `FileSource`. The values are the same.
+- [`cite`](docs/cite.md#the-row-and-the-headings-are-experimental) names rows and headings better. A row with a name and a code
+  gets both. It also reads tables with lines between their rows only, lists of names and values, lists of contents and indexes.
+  When the page does not make the names clear, such as in a table without lines, a note gives the reasons and asks you to
+  look at the page. Many right names have this note too. Before, more names were wrong without a note.
+  In tables that are printed from a web page or a word processor, wide headings can stand at the left of their columns, and one
+  limit can stand in the middle of several rows. The values beside them now get the right headings.
+- `cite` is faster on PDF pages with very many drawn lines and letters, on scans and on maps. Compared with 0.31.0, pages with many
+  lines take about a third of the time. The slowest map in our tests takes about 9 seconds instead of 40, and most scanned pages
+  take one to two thirds of the time. Letters and lines have the same pixels. Large maps now fit into the usual memory limit
+  as a whole, so their cited pictures can show other parts. `cite` keeps up to 48 MB of decoded pictures between its drawings,
+  and as much again for the commands of a large map.
+- `purejsimage/pdf-pages` draws a map with millions of short lines in less memory, and reads the words of such a page faster. A
+  small part of a page with a large picture takes less time.
 
 ### Fixed
 
+- `near` in `cite` and `evidence` compares the sign, number and unit of a condition together, and AC or DC. A search for
+  "115 V" no longer takes "230 V, 115 Hz", and "-20 °C" no longer takes "20 °C". Without the asked condition the answer is `unclear`.
+- PDF pages draw shadows from InDesign as dark as other programs do. The mask of a picture now takes the place of the
+  soft mask that is set around it. Both were applied before.
+- PDF pages no longer lose characters of fonts such as Apple's Times, whose character map ends with a delta of -1 on
+  U+FFFF. A dash in `8–10` was left out without a note.
+- `openCitation` checks names on earlier pages. `cite --find` points to the earlier table. `evidence` counts a row split across pages once.
+- `cite`, `tables` and `evidence` follow row names and headings across PDF pages. A repeated row can give more than one answer.
+- Peak ratios keep exact ties and zero denominators for whole counts. Decimal energy windows include both endpoints. `verify` repeats results of earlier versions with the calculation that made them.
+- ENVI measurements read nm and µm spellings and warn about bad bands. Interrupted WDF maps report missing spectra and keep complete rows or columns.
+- `tables --names` finds split words, table titles and headings over row names. Its ranges include readings that distinguish rows with the same name.
+- Statistics and object measurements keep small samples beside large 64-bit integers. JSON, CSV and citations keep the full digits of integer results. Use `table.printedRow(0)` for the same text in code.
+- HDF5, NetCDF-4 and Zarr check 64-bit fill values before applying a scale and offset.
+- `text`, `tables`, `cite` and `evidence` find more lines through numbers in a PDF: over one digit, dashed, dotted, light gray or drawn by hand. They also warn about near-white numbers, and no longer mark a clean 44 or a highlighted number.
+- Folder jobs check the whole cell, units and footnote marks before comparing a limit. A resumed job checks companion files too.
+- PDF text keeps more spaced numbers and decimal points together. A raised digit after a number keeps its own box.
+  Repeated letters where two strips meet count once. The reader also checks numbers in glyph names
+  against the outlines and reads more accented letters and small plus and minus signs.
+- When you ask for a row by name, `cite` warns if the answer may include another field or only part of the text.
+  A folder job marks these answers `look`. It also reads codes separated from their label by a gap at the colon,
+  leaves that colon out of the value, and warns about a bracket that ends without a start.
+- PDF pages that a program drew in stripes have whole words. Before, the letter at the edge of a stripe stood twice, as in
+  "Au ugust". About 1 of 120 real files that we tried is drawn like this. This applies to `text`, `cite`, `compare` and `find`.
+- The command line explains how to fix repeated flags and trailing commas in JSON files.
+  `cite --help` explains when to check `found` and when to check the exit code. `convert --help` lists `--tolerant-decoding partial`.
+- `exact` is `false` when a damaged file lost data. It was `true` for a picture with gray rows.
+- NetCDF-4 skips missing 64-bit samples and coordinates. Zarr reads unsigned counts before applying a scale.
+- Time coordinates keep the reference date in inspections, point results and citations.
+- A folder scan flags damaged thumbnails and marks them in red on the sheet. Copy previews show the warning too.
+- Packed samples keep float64 when float32 would lose their range.
+- Resize keeps empty color cells missing, reports sums that overflow and rounds exact half pixels consistently.
+- Drawn PDF pages have a new reader version for the change in image placement.
+- Views and citations report damaged JPEG rows even after zooming. Citations mark the evidence as unclear.
+- NetCDF and Zarr readers check missing samples and coordinates before scaling. Repeated NetCDF dimensions
+  keep distinct names. HDF5, MATLAB 7.3 and Zarr list arrays they skip and say why.
+- TIFF export reports lost positions and reversed axes. Reader versions changed where results changed.
+- Command hosts can refuse to replace a file that appeared during a write. just-bash reserves new names
+  when the file system supports it.
+- Resizing float32 samples now keeps a correction for rounding across rows and tiles.
+- Statistics rounds the mean after division, including when small terms decide which way to round.
+- Image programs use float64 for packed values through every step. A mask that keeps a sample
+  now leaves its value unchanged. `pixels()` and sample files keep their compact output type.
+- `view` and `cite` protect input files even with `--overwrite`. `cite` checks both output names before writing either file.
+- Citations keep small terms in means, use the scale and offset of packed samples, and report when 64-bit integers can lose digits.
+  Checking a saved program names unknown fields. Statistics use the sample type when checking for clipping.
+- TIFF `metadata().frames` and `frame` skip smaller copies of a page. Select a copy with `resolutionLevel`.
+- PDF pages with a single full-page JBIG2 scan can now draw up to 36 million pixels when the scan uses the standard
+  arithmetic template 0 and its region fits in 1 MiB. The decoder writes the packed rows directly to the page.
+- Scans of scanning probe microscopes start with the top line, for every channel of a file. Before, heights and counts of the same
+  Bruker NanoScope channel had opposite orders, and JPK, Nanosurf NID, Nanonis 3DS and Asylum `.ibw` files were upside down without
+  saying so. The `y` axis now states `direction: 'up'` and has a negative step.
+  [The guide](docs/scientific-surface-formats.md#where-the-first-row-lies) lists the formats and how we checked them.
+- Nanonis SXM: backward scans were mirrored and upward scans upside down. Positions were off by half the scan, and the pixel size was
+  too large by one part in the number of pixels. All channels now show the same place at the same pixel.
+- CIELAB TIFF files use the white point of their `WhitePoint` tag, and D50 without one. Before, the reader took D65 and ignored the tag,
+  so most colors were a little off. White stays white. The change follows the
+  [TIFF notes of Adobe Photoshop](https://www.alternatiff.com/resources/TIFFphotoshop.pdf) and gives the same colors as LittleCMS.
+- `colorOutput: 'preserve'` with `toRaw()` keeps the stored samples of a PNG with up to 8 bits and `gAMA`, `cHRM` or `cICP`, and of one with
+  16 bits and `cHRM`. Before, only 16-bit samples with `gAMA` alone stayed unchanged. `colorSemantics` says what the samples mean.
+- The report of `openImage(file).pixels()` names what a decoder did to the colors: the profile, gamma, primaries or HDR curve that
+  became sRGB, CMYK and CIELAB, the limited range of video, and samples that have fewer or more bits than the file. HEIC files with
+  10 bits say that their samples have 8. For gray with 9 to 15 bits the report names the largest number.
+- A photo with a damaged name in its color profile opens. The name does not change the colors.
+- The GRIB1 reader lists every message of a file, with its parameter, level and time. Before, it read the first one and did not
+  mention the others. Missing points are NaN instead of 9999, which can also be a real value.
+- NetCDF-3 files list and read every numeric variable, as HDF5 and NetCDF-4 files do. Before, output of weather models such as WRF,
+  profiles, time series and covariances were refused or left out without a word. The files of SciPy with one record variable open too.
+- An HDF5 file opens when it links to other files or holds an array that we cannot read, such as references. Before, one of them
+  refused the whole file. The report names each array that is not listed and says why. Files from HDF5 1.2 with a shared data type,
+  and files with the newest format of enums, open too.
+- GIF files whose first frame is larger than the stated size open at the size of the frame, and later frames are cut at the edge.
+  BMP files open that have runs behind the end of a row, more than 256 colors or no number of colors. A BMP file whose pixels start
+  inside its color table is no longer called cut off. AVIF files open whose opacity has no size, as libheif wrote them before 1.12.
+- JPEG XL files without opacity can blend their frames. Splines are up to 2 of 255 levels closer to libjxl.
+- `inspect` names each dataset of HDF5, NetCDF, MATLAB, NPZ, Zarr, N5, ASDF, FITS and GRIB files, such as `T2` or `Temperature, 850 hPa`.
+  A geographic file that also holds arrays without a grid lists them after its maps.
+- Gray TIFF files with 3, 5, 6 or 7 bits round to the nearest of the 256 output values. Before, about half of the pixels were one level too dark.
+- The last row and column of a JPEG with half-size color no longer mix in samples from outside the picture. This happens when the
+  width or height is even and not a multiple of 16, or of 8 where the color is full size. In test photos the edge was off by up to
+  44 of 255 levels. It now is within 3 levels of libjpeg, like the rest of the picture. The optional WebAssembly decoder has the same fix.
+- JPEG photos of some cameras open that have zeros in the fields for progressive files, and three-color files whose Adobe marker
+  says YCCK. Both have the same pixels as in libjpeg.
+- The part of a JPEG that is lost behind a misplaced restart marker is gray, as in libjpeg. Before, it was green. A progressive JPEG
+  with a damaged restart marker is an error in the optional WebAssembly decoder too. Before, that decoder showed wrong pixels.
+- `openImage(file).pixels()` makes the same small repairs to a JPEG as `look()` and `convert`, and the report names them.
+- JPEG files that carry both a JFIF marker and an Adobe marker for RGB have the right colors. JFIF allows only YCbCr, and libjpeg and
+  browsers follow it. Before, a white picture became pink without an error.
+- Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
+  photo was beside it on the other side, and strips of a scan could have light lines between them. `compare` reported changes
+  between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.
+- PDF pages that Ghostscript saved show all their pictures. Pictures with one bit for each pixel and JPEG 2000 pictures could be
+  missing, with a note on the page.
+- A JPEG 2000 picture in a PDF uses the `Decode` array of the file, as Poppler, Ghostscript and Firefox do. Before, photos that
+  need it were drawn as negatives.
+- A JPEG in a PDF that lost its end marker is drawn. Before, its place stayed white.
+- `inspect` names the right width for a page that is not US Letter in the call that draws it, such as 924 for A4.
+- `openCitation` answers `no` when the same file has no such page, plane or part. Before, it threw an error for pictures.
+- `inspect` gives the unit of Raman shifts, `cm⁻¹`. It was left out. The thermal radiance bands of Landsat keep their unit too, now
+  written `W/(m²·sr·µm)`.
 - `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size
   that is too small, and round their ISO 21496-1 gain values to 1/4096.
 - JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,
   splines, hidden frames and Modular trees that ask for far more work than their frame size allows fail with
   `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
+- The experimental HEIF decoder reads uncompressed pictures with padded pixels, rows or samples, half-size color, or one component
+  of all tiles before the next. Before, such pictures were scrambled without an error. Little-endian samples and sample blocks
+  now fail with `UNSUPPORTED_OPERATION`. A derived picture whose input has a crop or a turn of its own fails too. That turn was
+  left out.
+- TIFF pictures with old-style JPEG use the black and white levels that the file states. Such pictures were pale. The levels may
+  also be whole numbers, as older files store them.
+- Animated JPEG XL files with progressive DC and frames smaller than the canvas show the right colors. Such frames had wrong
+  colors in parts or failed with the message that a value exceeds the 32-bit range.
+- BMP files with a wrong file size field now open. They were refused, one with the message that the file is cut off. Files
+  without all their pixels still fail.
+- Partly transparent pixels of an animated WebP frame keep their exact colors when nothing lies under them. They were up to
+  one level too dark.
+- Synthetic noise in JPEG XL frames of the Modular mode with groups other than 256 pixels is the same as in libjxl. Before,
+  samples were up to 65 of 255 levels off in a file with such a frame, without an error.
 - JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the
   built-in Brotli word list still fails with `UNSUPPORTED_OPERATION`.
 - Indexed TIFF files whose color map holds 8-bit values no longer decode to black.
@@ -50,6 +266,10 @@ All notable changes to PureJsImage are documented in this file.
   protected. Gray pictures with an RGB profile draw.
 - A transparent PDF line no longer mixes with the fill of the same command, as in many charts.
 - `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
+- On the website, a sample that loads slowly no longer replaces the file you opened in the meantime. This happened in HDR Surgery,
+  Raster X-Ray and the demo. HDR Surgery and the JPEG XL tools no longer show the last result next to the next file, and say when
+  the browser cannot read a file. The JPEG XL converter opens a 12 MP photo in about 2 seconds instead of 7 in WebKit,
+  the engine of Safari.
 
 ## [0.31.0] - 2026-12-24
 

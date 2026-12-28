@@ -218,44 +218,44 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 264096,
-      "gzipBytes": 326260,
-      "minifiedBytes": 1022342
+      "brotliBytes": 267913,
+      "gzipBytes": 330202,
+      "minifiedBytes": 1026607
     },
     "allReaders": {
-      "brotliBytes": 608168,
-      "gzipBytes": 774968,
-      "minifiedBytes": 2366481
+      "brotliBytes": 612614,
+      "gzipBytes": 779821,
+      "minifiedBytes": 2371869
     },
     "allStableCodecs": {
-      "brotliBytes": 554855,
-      "gzipBytes": 690089,
-      "minifiedBytes": 1896948
+      "brotliBytes": 556458,
+      "gzipBytes": 691197,
+      "minifiedBytes": 1893213
     },
     "commonWebCodecs": {
-      "brotliBytes": 306422,
-      "gzipBytes": 371197,
-      "minifiedBytes": 971177
+      "brotliBytes": 308030,
+      "gzipBytes": 372549,
+      "minifiedBytes": 970200
     },
     "core": {
-      "brotliBytes": 23150,
-      "gzipBytes": 25753,
-      "minifiedBytes": 71817
+      "brotliBytes": 23106,
+      "gzipBytes": 25670,
+      "minifiedBytes": 71153
     },
     "geoPlatform": {
-      "brotliBytes": 39507,
-      "gzipBytes": 46106,
-      "minifiedBytes": 160334
+      "brotliBytes": 40299,
+      "gzipBytes": 46858,
+      "minifiedBytes": 161110
     },
     "installedPackage": {
-      "bytes": 23691576,
+      "bytes": 25730839,
       "productionPackageCount": 1
     },
     "packageVersion": "0.31.0",
     "scientificPlatform": {
-      "brotliBytes": 81866,
-      "gzipBytes": 96413,
-      "minifiedBytes": 287182
+      "brotliBytes": 83378,
+      "gzipBytes": 98051,
+      "minifiedBytes": 287691
     }
   },
   "ordinary": {
@@ -678,7 +678,7 @@
       "oracle": "First dataset exposes calibrated x/y axes and a readable bounded plane.",
       "packageExport": "purejsimage/scientific/readers/nanonis-sxm",
       "resourceModel": "single",
-      "supportBoundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and Y remains in top-to-bottom file order with a negative calibrated step."
+      "supportBoundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and every image starts with the top line at its left edge, also for upward and backward scans. Y has a negative calibrated step."
     },
     {
       "benchmarkCoverage": {
@@ -754,7 +754,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
+      "supportBoundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and wavelengths in nm or µm. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
     },
     {
       "benchmarkCoverage": {
@@ -1267,7 +1267,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/hdf5",
       "resourceModel": "single",
-      "supportBoundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. No shared attributes, virtual datasets or lossy filters."
+      "supportBoundary": "Read numeric, boolean and enum arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. The report names them and every array that cannot be read. No shared attributes, virtual datasets or lossy filters."
     },
     {
       "benchmarkCoverage": {
@@ -3207,7 +3207,7 @@
         "rangeSupported": 0
       },
       "datasetKinds": ["image"],
-      "directRangeReads": false,
+      "directRangeReads": true,
       "extensions": ["grb", "grib", "grb1", "grib1"],
       "family": "weather-radar-satellite",
       "format": "GRIB edition 1",
@@ -3216,7 +3216,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/grib1",
       "resourceModel": "single",
-      "supportBoundary": "Read the first simply packed regular latitude/longitude field with explicit increments and optional inline bitmap. Missing points use 9999. No predefined grids or bitmaps. Limit 32 MiB and 8,388,608 samples."
+      "supportBoundary": "Read every message of a file as its own field: simply packed values on a regular latitude/longitude grid with explicit increments and an optional inline bitmap. Missing points are NaN. Common parameters of the international table have a name and a unit, and others keep their numbers. No predefined grids or bitmaps. At most 1,024 messages, each with up to 8,388,608 samples."
     },
     {
       "benchmarkCoverage": {

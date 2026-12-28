@@ -1,3 +1,4 @@
+import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import type { SessionInput } from '../inspect/inspect.ts'
 import { withInput } from '../inspect/inspect.ts'
@@ -17,6 +18,7 @@ type Drawn = Extract<Awaited<ReturnType<typeof previewImage>>, { readonly image:
 /** The pixels as three bytes each. Transparent ones show white, as in a JPEG. */
 async function colorsOf({ image }: Drawn, signal: AbortSignal | undefined) {
   const { width, height, data } = await image.toRaw(signal ? { signal } : {})
+  if (image.damage) throw invalidInput(image.damage.message)
   const pixels = width * height
   const channels = data.length / pixels
   const scale = data instanceof Uint16Array ? 1 / 257 : data instanceof Float32Array ? 255 : 1

@@ -1,5 +1,7 @@
 # Scientific imaging roadmap progress
 
+The measurements below record the original runs. The [roadmap](../ROADMAP.md#scientific-and-geographic-files) tracks DE5, satellite files and further checks.
+
 This is a record of checks on the [60 proposed targets](purejsimage-scientific-roadmap.md).
 Of those, 59 have an initial implementation and a check against external data.
 Some rows extend one reader or use an existing container. The registry also

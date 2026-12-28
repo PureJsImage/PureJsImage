@@ -1,5 +1,6 @@
+import { checkedBackground } from '../../canvas-color.ts'
 import { outputSize } from '../../convert/size.ts'
-import { arrays, part } from '../../engine/tile.ts'
+import { arrays, is64Bit, part } from '../../engine/tile.ts'
 import type {
   Area,
   EngineImage,
@@ -10,7 +11,7 @@ import type {
 } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import type { Background, ResizeOptions } from '../../pipeline.ts'
+import type { ResizeOptions } from '../../pipeline.ts'
 import { resizePlan } from '../../resize.ts'
 import type {
   ScientificAxisCoordinates,
@@ -22,6 +23,7 @@ import {
   type Context,
   cut,
   given,
+  isWide,
   type Layout,
   movedAxis,
   ownImage,
@@ -39,6 +41,7 @@ import {
   averageColors,
   averageValues,
   cellEdges,
+  middle,
   middles,
   pickMiddles,
 } from './average.ts'
@@ -83,12 +86,14 @@ function sides({ width, height }: EngineImage, options: ResizeOptions): readonly
 /** Coordinates of the output pixels. A position without a rule for steps takes the nearest one. */
 function resizeAxis(
   axis: ScientificAxisDescriptor,
-  { size, border, step, skipped }: Side,
+  { size, border, step, skipped, whole }: Side,
 ): ScientificAxisDescriptor {
   const { coordinates } = axis
   const first = (0.5 - border + skipped) * step - 0.5
-  const near = (values: readonly unknown[], i: number) =>
-    values[Math.max(0, Math.min(values.length - 1, Math.round(first + i * step)))]
+  const near = (values: readonly unknown[], i: number) => {
+    const index = middle(i - border + skipped, values.length, whole)
+    return values[Math.max(0, Math.min(values.length - 1, index))]
+  }
   let made: ScientificAxisCoordinates
   if (coordinates.type === 'lookup')
     made = {
@@ -125,10 +130,7 @@ function blank({ channels, type, border }: Result, width: number, height: number
   const data = new arrays[type](width * height * channels)
   const to: { [index: number]: number | bigint } = data
   if (border.some((value) => value !== 0)) {
-    const fill =
-      data instanceof BigInt64Array || data instanceof BigUint64Array
-        ? border.map((value) => BigInt(Math.round(value)))
-        : border
+    const fill = is64Bit(data) ? border.map((value) => BigInt(Math.round(value))) : border
     for (let i = 0; i < data.length; i++) to[i] = fill[i % channels] ?? 0
   }
   return data
@@ -139,6 +141,7 @@ function reducer(
   { image, components }: Step,
   [across, down]: readonly [Side, Side],
   alone: boolean,
+  precision: Context['precision'],
 ) {
   const numbers = image.kind === 'labels'
   const edges = (from: number, { whole, filled, skipped }: Side) => {
@@ -154,10 +157,11 @@ function reducer(
   const rows = y.list
   if (numbers) return { planes: 0, across: columns, down: rows, needed }
   const averager =
-    image.type.endsWith('64') && image.kind !== 'mask'
-      ? average64(components, columns, rows, image.type, image.kind === 'color')
+    (isWide(image.type) && image.kind !== 'mask') ||
+    (image.type.startsWith('float') && image.kind === 'color')
+      ? average64(components, columns, rows, image.type, image.kind === 'color', precision)
       : image.kind === 'color'
-        ? averageColors(components, columns, rows, !image.type.startsWith('float'))
+        ? averageColors(components, columns, rows)
         : averageValues(components, columns, rows, image.kind === 'mask')
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }
@@ -171,7 +175,7 @@ function smallSteps(
 ): EngineImage {
   const { image } = input
   const { channels } = shape
-  const reduce = reducer(input, [across, down], false)
+  const reduce = reducer(input, [across, down], false, context.precision)
   const { averager } = reduce
   /** The output pixels of an area that hold a picture, counted without the border. */
   const inner = (area: Area): Area => {
@@ -232,7 +236,7 @@ function onePass(
   [across, down]: readonly [Side, Side],
 ): EngineValue<Whole> {
   const { width, height, channels, type } = shape
-  const reduce = reducer(input, [across, down], true)
+  const reduce = reducer(input, [across, down], true, context.precision)
   const { averager } = reduce
   // `cover` leaves out a part of the source, which is not read then.
   const { image } = cut(context, input, `${shape.key}/kept`, reduce.needed)
@@ -312,10 +316,8 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
       : 'inside'
   if (fit !== 'inside' && (width === undefined || height === undefined))
     throw invalidInput(`"fit": "${fit}" needs both "width" and "height".`)
-  if (typeof background !== 'string' || !/^#[0-9a-f]{6}$/iu.test(background))
-    throw invalidInput('Set "background" to a color such as "#ffffff".')
   const { image, layout, components } = input
-  const color: Background = `#${background.slice(1)}`
+  const color = checkedBackground(background)
   const size = outputSize(
     image,
     {
@@ -355,7 +357,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     ...rest,
     ...(kind === 'values' ? windowOf(input) : {}),
     layout: newLayout,
-    notes: [...input.notes, ...digitsNote(image, context)],
+    notes: [...input.notes, ...digitsNote(image, context, false)],
   }
 
   const photo = smaller?.({ ...size, resize: size.resize }, wholeArea(image))
@@ -399,6 +401,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     channels: components.length,
     type,
     border: outside,
+    ...(image.compact === 'filtered' ? { compact: image.compact } : {}),
     kind: kind === 'mask' ? ('values' as const) : kind,
     ...(image.missing && type === image.type && kind !== 'values'
       ? { missing: image.missing }

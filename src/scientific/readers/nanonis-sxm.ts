@@ -1,20 +1,13 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
-import type { RasterBlock } from '../../raster.ts'
-import { type ImageSource, readExactly } from '../../source.ts'
+import type { ImageSource } from '../../source.ts'
 import type {
-  NormalizedScientificDatasetDescriptor,
+  ScientificAxisDescriptor,
   ScientificDataset,
   ScientificMetadataObject,
-  ScientificPlaneReadRequest,
 } from '../dataset.ts'
-import {
-  normalizeScientificDatasetDescriptor,
-  normalizeScientificMetadataObject,
-  normalizeScientificPlaneReadRequest,
-} from '../dataset.ts'
-import { oneTileShape } from '../plane-storage.ts'
+import { normalizeScientificMetadataObject } from '../dataset.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -22,6 +15,8 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { createContiguousArrayDataset } from './interchange-shared.ts'
+import { microscopyLimits, topLineFirst } from './microscopy-shared.ts'
 import { resourceHasHint } from './shared.ts'
 
 const signature = new TextEncoder().encode(':NANONIS_VERSION:')
@@ -57,7 +52,7 @@ interface ParsedSxm {
   readonly angle: number
   readonly bias?: number
   readonly setpoint?: string
-  readonly scanDirection: string
+  readonly scanDirection: 'up' | 'down'
   readonly channels: readonly SxmChannel[]
   readonly header: Readonly<Record<string, string>>
 }
@@ -222,6 +217,9 @@ const parseSxm = async (
   if (expected > BigInt(source.size)) throw truncatedInput('Nanonis SXM image payload is truncated')
   if (expected < BigInt(source.size))
     throw invalidInput('Nanonis SXM contains unexpected trailing data')
+  const scanDirection = required(sections, 'SCAN_DIR').trim().toLowerCase()
+  if (scanDirection !== 'up' && scanDirection !== 'down')
+    throw unsupportedOperation('Nanonis SXM requires the scan direction up or down')
   const header = Object.freeze(Object.fromEntries(sections))
   const zController = sections.get('Z-CONTROLLER')?.split(/\r?\n/u).at(-1)?.trim()
   return Object.freeze({
@@ -236,7 +234,7 @@ const parseSxm = async (
       ? {}
       : { bias: finite('BIAS', sections.get('BIAS') ?? '') }),
     ...(zController === undefined || zController.length === 0 ? {} : { setpoint: zController }),
-    scanDirection: required(sections, 'SCAN_DIR').trim().toLowerCase(),
+    scanDirection,
     channels,
     header,
   })
@@ -251,127 +249,77 @@ const datasetId = (channel: SxmChannel, index: number): string => {
   return `${name}-${channel.direction}-${index}`
 }
 
-class SxmDataset implements ScientificDataset {
-  readonly descriptor: NormalizedScientificDatasetDescriptor
-  readonly #source: ImageSource
-  readonly #channel: SxmChannel
-  readonly #width: number
-  readonly #height: number
-  readonly #rowsPerBlock: number
-  readonly storage: ReturnType<typeof oneTileShape>
+// SCAN_OFFSET is the center of the scan and the range covers whole pixels. The positions that the
+// same program writes into its 3DS grids show both.
+const scanAxis = (
+  id: 'x' | 'y',
+  length: number,
+  center: number,
+  range: number,
+  resourceId: string,
+): ScientificAxisDescriptor => {
+  const step = range / length
+  const index = id === 'x' ? 0 : 1
+  return {
+    id,
+    name: id.toUpperCase(),
+    kind: 'space',
+    length,
+    unit: 'm',
+    coordinates: { type: 'linear', origin: center - (range - step) / 2, step },
+    calibration: {
+      kind: 'embedded',
+      resourceId,
+      locator: `sxm:SCAN_OFFSET[${index}],SCAN_RANGE[${index}],SCAN_PIXELS[${index}]`,
+      note: 'Position along the scan before it is turned by SCAN_ANGLE around its center.',
+    },
+  }
+}
 
-  constructor(
-    source: ImageSource,
-    parsed: ParsedSxm,
-    channel: SxmChannel,
-    resourceId: string,
-    rowsPerBlock: number,
-  ) {
-    this.#source = source
-    this.#channel = channel
-    this.#width = parsed.width
-    this.#height = parsed.height
-    this.#rowsPerBlock = rowsPerBlock
-    this.storage = oneTileShape(parsed.width, 1)
-    this.descriptor = normalizeScientificDatasetDescriptor({
-      schemaVersion: 1,
-      axes: [
-        {
-          id: 'x',
-          name: 'X',
-          kind: 'space',
-          length: parsed.width,
-          unit: 'm',
-          coordinates: {
-            type: 'linear',
-            origin: parsed.offsetX,
-            step: parsed.rangeX / Math.max(1, parsed.width - 1),
-          },
-          calibration: {
-            kind: 'embedded',
-            resourceId,
-            locator: 'sxm:SCAN_OFFSET[0],SCAN_RANGE[0],SCAN_PIXELS[0]',
-          },
-        },
-        {
-          id: 'y',
-          name: 'Y (file row order)',
-          kind: 'space',
-          length: parsed.height,
-          unit: 'm',
-          coordinates: {
-            type: 'linear',
-            origin: parsed.offsetY + parsed.rangeY,
-            step: -parsed.rangeY / Math.max(1, parsed.height - 1),
-          },
-          calibration: {
-            kind: 'embedded',
-            resourceId,
-            locator: 'sxm:SCAN_OFFSET[1],SCAN_RANGE[1],SCAN_PIXELS[1]',
-            note: 'Rows remain in recorded top-to-bottom file order; no vertical flip is applied.',
-          },
-        },
-      ],
-      sampleType: 'float32',
-      components: [
-        {
-          id: 'value',
-          name: channel.name,
-          kind: 'scalar',
-          ...(channel.unit.length === 0 ? {} : { unit: channel.unit }),
-        },
-      ],
-      metadata: normalizeScientificMetadataObject({
-        direction: channel.direction,
-        scanDirection: parsed.scanDirection,
-        calibration: channel.calibration,
-        offset: channel.offset,
-      }),
-      capabilities: {
-        regionReads: true,
-        resolutionLevels: false,
-        planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+/** The file stores lines and points in the order of the scan. An upward scan starts at the bottom
+ * and a backward scan at the right. */
+const sxmDataset = (
+  source: ImageSource,
+  parsed: ParsedSxm,
+  channel: SxmChannel,
+  resourceId: string,
+  rowsPerBlock: number,
+): ScientificDataset => {
+  const { width, height, scanDirection } = parsed
+  const upwards = scanDirection === 'up'
+  const backward = channel.direction === 'backward'
+  const first = (upwards ? (height - 1) * width : 0) + (backward ? width - 1 : 0)
+  return createContiguousArrayDataset({
+    source,
+    dataOffset: channel.dataOffset + first * 4,
+    sourceSampleType: 'float32',
+    sourceLittleEndian: false,
+    axes: [
+      scanAxis('x', width, parsed.offsetX, parsed.rangeX, resourceId),
+      topLineFirst(scanAxis('y', height, parsed.offsetY, parsed.rangeY, resourceId)),
+    ],
+    axisStrides: [backward ? -1 : 1, upwards ? -width : width],
+    components: [
+      {
+        id: 'value',
+        name: channel.name,
+        kind: 'scalar',
+        ...(channel.unit.length === 0 ? {} : { unit: channel.unit }),
       },
-    })
-  }
-
-  async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
-    const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    const rowBytes = selected.width * 4
-    for (let localY = 0; localY < selected.height; localY += this.#rowsPerBlock) {
-      throwIfAborted(selected.signal)
-      const height = Math.min(this.#rowsPerBlock, selected.height - localY)
-      const data = new Uint8Array(rowBytes * height)
-      for (let row = 0; row < height; row += 1) {
-        const offset =
-          this.#channel.dataOffset + ((selected.y + localY + row) * this.#width + selected.x) * 4
-        data.set(
-          await readExactly(
-            this.#source,
-            offset,
-            rowBytes,
-            selected.signal === undefined ? {} : { signal: selected.signal },
-          ),
-          row * rowBytes,
-        )
-      }
-      this.storage.counts.tiles += height
-      yield {
-        x: selected.x,
-        y: selected.y + localY,
-        width: selected.width,
-        height,
-        stride: rowBytes,
-        format: Object.freeze({ sampleType: 'float32', channels: 1, planar: false }),
-        data,
-      }
-    }
-  }
+    ],
+    metadata: {
+      direction: channel.direction,
+      scanDirection,
+      calibration: channel.calibration,
+      offset: channel.offset,
+    },
+    limits: { ...microscopyLimits, rowsPerBlock },
+  })
 }
 
 export const nanonisSxmReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/nanonis-sxm',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Nanonis SXM',
   extensions: Object.freeze(['sxm']),
   mediaTypes: Object.freeze(['application/x-nanonis-sxm']),
@@ -439,7 +387,7 @@ export const createNanonisSxmReader = (
           resources: [context.primary],
         })
         const dataset = identifyScientificDataset(
-          new SxmDataset(
+          sxmDataset(
             context.primary.source,
             parsed,
             channel,

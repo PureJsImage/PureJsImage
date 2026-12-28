@@ -1,6 +1,11 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { type DecodeCounter, type RasterBlock, rasterSampleBytes } from '../raster.ts'
+import {
+  type DecodeCounter,
+  type RasterBlock,
+  type RasterSampleType,
+  rasterSampleBytes,
+} from '../raster.ts'
 import { type ZarrArrayMetadata, type ZarrStore, zarrChunkShape } from './core.ts'
 
 /** Array axes that a plane shows. */
@@ -44,7 +49,11 @@ export async function* readZarrPlane(
   { horizontal, vertical }: ZarrPlaneAxes,
   fixed: readonly number[],
   plane: Readonly<CropOptions & AbortOptions>,
-  limits: { readonly maxBytes: number; readonly rowsPerBlock: number },
+  limits: {
+    readonly maxBytes: number
+    readonly rowsPerBlock: number
+    readonly sampleType?: RasterSampleType
+  },
   counter: DecodeCounter,
   signal = plane.signal,
 ): AsyncGenerator<RasterBlock> {
@@ -52,7 +61,11 @@ export async function* readZarrPlane(
   const sampleBytes = rasterSampleBytes(array.dataType)
   const stride = width * sampleBytes
   const mostRows = Math.max(1, Math.floor(limits.maxBytes / stride))
-  const format = Object.freeze({ sampleType: array.dataType, channels: 1, planar: false })
+  const format = Object.freeze({
+    sampleType: limits.sampleType ?? array.dataType,
+    channels: 1,
+    planar: false,
+  })
   const chunkRows = zarrChunkShape(array)[vertical] ?? 1
   const start = [...fixed]
   const shape = fixed.map(() => 1)

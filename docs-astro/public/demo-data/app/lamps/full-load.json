@@ -1,0 +1,76 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "lamp-108.pdf",
+    "bytes": 33464,
+    "sha256": "07c3371b8ca7d92803f4184a50f4f3155ac04085f8704f2bb3a8aefb5c794c04"
+  },
+  "picture": {
+    "page": 1
+  },
+  "size": {
+    "width": 1168,
+    "height": 1655
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 603,
+      "y": 668,
+      "width": 98,
+      "height": 32,
+      "text": "11.6 W",
+      "pixels": {
+        "sha256": "318a815f665a3685a2f00c13c2da13f7f6c16400c7b0fae0df9af565e1b5d287",
+        "fingerprint": "da4ca531e1b313c9"
+      }
+    },
+    {
+      "role": "label",
+      "x": 163,
+      "y": 663,
+      "width": 107,
+      "height": 34,
+      "text": "Full load",
+      "pixels": {
+        "sha256": "b9d45ca7e517fc4d59884f6fcc817b289957689ab113278dbf5f22574b56c838",
+        "fingerprint": "d091a76eca4c7cb2"
+      }
+    },
+    {
+      "role": "row",
+      "x": 163,
+      "y": 663,
+      "width": 538,
+      "height": 37,
+      "text": "Full load 11.6 W",
+      "pixels": {
+        "sha256": "40719e142830459b9ff0687c3b7cc8848d9ae5f13fbb444847c7687de5b95bff",
+        "fingerprint": "87a0e857a55a0ff8"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 606,
+      "y": 526,
+      "width": 104,
+      "height": 33,
+      "text": "Reading",
+      "pixels": {
+        "sha256": "1c34d547f4784ad2585a77d587cdc9ac5c50762fd62a667aac433d3eecf8f1d9",
+        "fingerprint": "8685d43ad97afa90"
+      }
+    }
+  ],
+  "row": "Full load",
+  "heading": "Reading",
+  "value": {
+    "kind": "words",
+    "value": 11.6,
+    "unit": "W"
+  },
+  "notes": [
+    "tesseract 5.5.0 read these words from the picture. Some can be wrong or missing. Compare them with the picture."
+  ],
+  "madeBy": "purejsimage 0.31.0"
+}

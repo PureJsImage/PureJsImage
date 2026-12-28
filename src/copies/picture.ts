@@ -167,6 +167,7 @@ async function photograph(
     height,
     gray,
     reduced,
+    note: image.damage?.message ?? '',
     pixels: reduced || verify ? '' : `${type}/${digest.digest()}`,
   }
 }
@@ -437,10 +438,9 @@ export async function describe(
         throwIfAborted(options.signal)
         const picture = { file, ...choice }
         const name = label(picture)
-        const page =
-          original.opened.kind === 'native' && original.opened.pdf
-            ? pageOf(original.opened.pdf.report.pages, choice)
-            : 0
+        const pdf = original.opened.kind === 'native' ? original.opened.pdf : undefined
+        const page = pdf && pageOf(pdf.report.pages, choice)
+        const region = pdf?.pictures[choice.dataset ?? -1]?.region
         let picked: Described
         try {
           const { inspection, opened } = original
@@ -483,17 +483,18 @@ export async function describe(
               (inspection.datasetCount > 1 || (inspection.datasets[0]?.frames ?? 1) > 1))
           const pixels = many ? '' : result.pixels
           const reduced = 'reduced' in result && result.reduced
-          const note = many
-            ? 'Only the default plane was read. Compare the other planes separately.'
-            : 'note' in result && result.note
-              ? result.note
+          const note =
+            result.note ||
+            (many
+              ? 'Only the default plane was read. Compare the other planes separately.'
               : !pixels && !reduced
                 ? 'Only a preview fits. Extract a smaller plane to compare exact samples.'
-                : ''
+                : '')
           const facts = {
             name,
             picture,
             ...(page ? { page } : {}),
+            ...(region && { region }),
             width,
             height,
             byteLength: source.size,

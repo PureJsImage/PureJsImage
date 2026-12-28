@@ -1,7 +1,9 @@
 import type { Command, ExecResult, ResolvedCommandContext } from 'just-bash'
 import type { CommandFiles, CommandLimits, CommandOptions } from 'purejsimage/command'
 
-export interface PurejsimageOptions extends Pick<CommandOptions, 'fonts'> {
+// The published core still lacks the reader for scans.
+export interface PurejsimageOptions
+  extends Pick<CommandOptions, Extract<keyof CommandOptions, 'fonts' | 'words'>> {
   /** What one command may read, decode and write. The limits of the shell hold too. */
   readonly limits?: CommandLimits
 }
@@ -29,8 +31,9 @@ function textOf(bytes: Uint8Array) {
 async function execute(
   args: string[],
   { fs, cwd, stdin, limits: shell, signal, executionScope: scope }: ResolvedCommandContext,
-  { limits, fonts }: PurejsimageOptions,
+  options: PurejsimageOptions,
 ): Promise<ExecResult> {
+  const { limits, fonts } = options
   const { runCommand } = await import('purejsimage/command')
   let failure: unknown
   /** Use the shell while the command may, and keep an error that must end the script. */
@@ -65,12 +68,23 @@ async function execute(
         if (lease) leases.push(lease)
         return bytes
       }),
-    write: (path, data) => asked(path, (full) => fs.writeFile(full, data)),
+    write: (path, data, options?: { readonly exclusive: boolean }) =>
+      asked(path, async (full) => {
+        // Core 0.31.0 passes only the path and bytes.
+        if (fs.createExclusive && (options?.exclusive ?? !args.includes('--overwrite'))) {
+          // InMemoryFs.writeFile creates missing folders, but createExclusive needs its parent.
+          const parent = full.slice(0, full.lastIndexOf('/'))
+          if (parent && !(await fs.exists(parent))) await fs.mkdir(parent, { recursive: true })
+          await fs.createExclusive(full, { mode: 0o600 })
+        }
+        await fs.writeFile(full, data)
+      }),
   }
   try {
     const { stdout, stderr, exitCode } = await runCommand(args, files, {
       ...(signal && { signal }),
       ...(fonts && { fonts }),
+      ...('words' in options && { words: options.words }),
       ...(args.includes('-') && { stdin: bytesOf(stdin) }),
       limits: {
         ...limits,

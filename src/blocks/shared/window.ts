@@ -1,3 +1,4 @@
+import { is64Bit } from '../../engine/tile.ts'
 import type { Area, Samples, Tile } from '../../engine/types.ts'
 
 /** Samples that mean "nothing was measured here", in the type of the samples. */
@@ -52,31 +53,37 @@ export class Reference {
       }
     return 0
   }
-
-  /** Restore the small part lost when converting a large integer to float64. */
-  restore(delta: number) {
-    return absolute(this.value ?? 0, delta)
-  }
 }
 
 /** Subtract before converting a pair of integers to float64. */
-export function difference(value: number | bigint, base: number | bigint) {
-  return typeof value === 'bigint' && typeof base === 'bigint'
-    ? Number(value - base)
-    : Number(value) - Number(base)
+export function difference(
+  value: number | bigint,
+  base: number | bigint,
+  precision?: { rounded: boolean },
+) {
+  if (typeof value === 'number' && typeof base === 'number') return value - base
+  const a = typeof value === 'bigint' ? value : BigInt(Math.trunc(value))
+  const b = typeof base === 'bigint' ? base : BigInt(Math.trunc(base))
+  const whole = a - b
+  const fraction =
+    (typeof value === 'number' ? value % 1 : 0) - (typeof base === 'number' ? base % 1 : 0)
+  const result = Number(whole) + fraction
+  if (
+    precision &&
+    !precision.rounded &&
+    Math.abs(result) > Number.MAX_SAFE_INTEGER &&
+    (fraction !== 0 ||
+      !Number.isFinite(result) ||
+      BigInt(result) !== whole ||
+      String(result) !== String(whole))
+  )
+    precision.rounded = true
+  return result
 }
 
 export function absolute(origin: number | bigint, delta: number) {
   const base = Number(origin)
   return typeof origin === 'bigint' ? base + (Number(origin - BigInt(base)) + delta) : base + delta
-}
-
-/** Divide only once if the original integer sum is still exact. */
-export function meanOf(origin: number | bigint, sum: number, count: number) {
-  const base = Number(origin) * count
-  if (Number.isSafeInteger(base) && Number.isSafeInteger(sum) && Number.isSafeInteger(base + sum))
-    return (base + sum) / count
-  return absolute(origin, sum / count)
 }
 
 /**
@@ -96,7 +103,7 @@ export function readWindow(
   const rows = height + 2 * reachY
   const samples = buffer(stride * rows)
   const { data, channels } = tile
-  const exact = data instanceof BigInt64Array || data instanceof BigUint64Array
+  const exact = is64Bit(data)
   const shift = Number(origin)
   const plain = !missing.length && !exact && !isFloat(data)
   const left = tile.x - x + reachX

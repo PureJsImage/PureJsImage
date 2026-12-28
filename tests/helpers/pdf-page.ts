@@ -26,10 +26,10 @@ export function layerPage(state: 'ON' | 'OFF') {
     '/OCProperties<</OCGs[5 0 R]/D<</AS[<</Event/View/Category[/View]/OCGs[5 0 R]>>]>>>>',
   )
 }
-export function sentinelFontPage() {
+export function sentinelFontPage(delta: number) {
   const bytes = textFontFixture({ cmap: 4 })
-  // The last segment covers only U+FFFF. Its delta is zero instead of one.
-  new DataView(bytes.buffer).setUint16(tableOffset(bytes, 'cmap') + 12 + 32, 0)
+  // The last segment covers only U+FFFF. Its delta is usually one.
+  new DataView(bytes.buffer).setInt16(tableOffset(bytes, 'cmap') + 12 + 32, delta)
   return pageFile(
     'BT /A 16 Tf 42 46 Td (A) Tj ET',
     '/Font<</A<</Subtype/TrueType/BaseFont/Demo/Encoding/WinAnsiEncoding/FontDescriptor<</Flags 32/FontFile2 5 0 R>>>>>>',

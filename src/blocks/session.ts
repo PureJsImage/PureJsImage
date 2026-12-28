@@ -30,7 +30,7 @@ import {
   type Sources,
   withSources,
 } from './sources.ts'
-import { type Context, foundOnceRead, isExact, type Step, Unmet } from './step.ts'
+import { type Context, foundOnceRead, isExact, notesOf, type Step, Unmet } from './step.ts'
 import type { Table } from './table.ts'
 
 export type Want =
@@ -57,7 +57,7 @@ export interface Answer {
   readonly value: Table | PixelsResult | ModelNumbers | WrittenFile | Picture | LookPicture
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
-  /** False when a smaller level was read, or when `resize` made the image smaller. */
+  /** False when a smaller level was read, `resize` made the image smaller, or the file lost data. */
   readonly exact: boolean
   /** What was decided for the caller, as plain sentences. */
   readonly notes: readonly string[]
@@ -252,9 +252,16 @@ export function answerOf(
   }
   const unmet = numbers.find((made) => made instanceof Unmet)
   if (unmet) throw unmet.failure(reportOf({ ...told, more: [] }))
+  const notes = notesOf(step.notes)
+  const precision = step.notes.some((note) => typeof note === 'function' && note() !== undefined)
+  const warning = 'rowCount' in value ? value.precisionNotes() : []
+  const reduced =
+    (step.stored === 'int64' || step.stored === 'uint64') &&
+    changes.some(({ code }) => code === 'PRECISION_REDUCED' || code === 'VALUES_TO_COLORS')
   const report = reportOf({
     ...told,
     more: [
+      ...warning,
       ...('output' in value ? [writtenLine(value)] : []),
       ...changes.map(({ message }) => message),
       ...(untold ? [untoldLine] : []),
@@ -262,7 +269,15 @@ export function answerOf(
       ...(again ? [readAgain] : []),
     ],
   })
-  return { value, steps: used, exact: isExact(step), notes: step.notes, report, changes, found }
+  return {
+    value,
+    steps: used,
+    exact: isExact(step) && !found.length && !precision && !warning.length && !reduced,
+    notes: [...notes, ...warning],
+    report,
+    changes,
+    found,
+  }
 }
 
 /**

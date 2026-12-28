@@ -9,7 +9,6 @@ import {
 } from '../source.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
-import { failure } from './failure.ts'
 import type { Discover } from './formats.ts'
 import { pageMessage } from './geometry.ts'
 import { inspectionLimits } from './limits.ts'
@@ -44,15 +43,21 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
     throw invalidInput('Dataset index is outside the document')
   const { document } = opened
   const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
+  const { oneLine } = await import('./failure.ts')
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(end, start + pageSize); index++) {
     throwIfAborted(options.signal)
     const item = document.datasets[index]
     if (!item) throw invalidInput('Dataset is missing')
+    const name = opened.guide?.names && item.name?.replace(/^\//u, '').slice(0, 120)
+    const named = name ? { index, name: oneLine(name) } : undefined
     if ('diagnostics' in item) {
       const geo = await document.openDataset(item.id, options)
       if (!('scientificDataset' in geo)) throw invalidInput('Expected a geo dataset')
-      datasets.push(await describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
+      datasets.push({
+        ...named,
+        ...(await describeDataset(geo.scientificDataset.descriptor, index, item.descriptor)),
+      })
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
@@ -61,6 +66,7 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
         ['thermal', 'preview', 'visible'].includes(item.id)
       const orientation = opened.orientations?.get(item.id)
       datasets.push({
+        ...named,
         ...(await describeDataset(
           orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
           index,
@@ -117,8 +123,9 @@ async function prepare(
     !/^(?:purejsimage\/)?(?:(?:geo|codecs)\/)?[a-z0-9-]{1,64}$/u.test(reader)
   )
     throw invalidInput('Set "reader" to a catalog reader ID')
+  const blob = typeof Blob === 'function' && input instanceof Blob
   const inferred =
-    input instanceof Blob && 'name' in input && typeof input.name === 'string'
+    blob && 'name' in input && typeof input.name === 'string'
       ? ('webkitRelativePath' in input &&
           typeof input.webkitRelativePath === 'string' &&
           input.webkitRelativePath) ||
@@ -129,7 +136,7 @@ async function prepare(
   const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
-  if (input instanceof Blob && !options.limits) state.blob = input
+  if (blob && !options.limits) state.blob = input
   const common = () => {
     const selected = state.selected
     const format = selected?.format ?? state.recognized?.name
@@ -231,8 +238,14 @@ async function prepare(
               { ...reports, limits },
               issue,
             )
+      const first = opened.kind === 'native' ? opened.document.datasets[0] : undefined
+      const spectral =
+        first && !('diagnostics' in first)
+          ? (await import('../scientific/spectral-notes.ts')).spectralNote(first.descriptor)
+          : undefined
       const message = [
         state.note,
+        spectral,
         unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,
         advice?.message ?? issue,
         opened.kind === 'image' && dataset === undefined ? opened.metadata.note : undefined,
@@ -267,7 +280,10 @@ async function prepare(
     } catch (error) {
       throwIfAborted(signal)
       if (error instanceof InspectionError || error instanceof PageError) throw error
+      // An image that opens does not need these texts.
+      const { failure } = await import('./failure.ts')
       let issue = failure(error, state)
+      let partialNote: string | undefined
       let partial: InspectedDataset | undefined
       if (
         context &&
@@ -278,6 +294,7 @@ async function prepare(
         try {
           const known = await state.headerOnly(context)
           partial = known.dataset
+          partialNote = known.note
           state.selected = known.reader
         } catch (problem) {
           throwIfAborted(signal)
@@ -302,6 +319,14 @@ async function prepare(
         hint = await local[mainFileHint]?.(!!partial)
         throwIfAborted(signal)
       }
+      if (partial)
+        hint = [
+          hint ??
+            'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img, .dat, .bsq, .bil or .bip.',
+          partialNote,
+        ]
+          .filter(Boolean)
+          .join(' ')
       throw new InspectionError({
         ...common(),
         ...issue,
@@ -313,8 +338,6 @@ async function prepare(
         ...(partial
           ? {
               required: ['same stem', 'same stem + .bin, .raw, .img, .dat, .bsq, .bil or .bip'],
-              message:
-                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img, .dat, .bsq, .bil or .bip.',
             }
           : {}),
         ...(hint ? { message: hint } : {}),

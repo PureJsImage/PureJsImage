@@ -1,20 +1,23 @@
 import { selection } from '../copies/address.ts'
 import { invalidInput } from '../errors.ts'
+import { normalizeOperationJsonObject } from '../json-value.ts'
 import { recordValue } from '../scientific/input-values.ts'
+import { readValue } from './check-value.ts'
+import { hex, list, optional, record, text, whole, wrong } from './fields.ts'
 import type { Citation, CitedPixels, CitedRegion, CitedRole } from './types.ts'
 
 export const mostRegions = 64
 /** Letters of the words of one part. */
 export const mostText = 2000
 const mostNotes = 64
+/** The same as for the options of `cite`. */
+export const mostNames = 8
+export const mostQuestion = 400
 const mostName = 1024
 /** Larger than any picture that opens. */
 const mostSide = 2 ** 31
 
 const roles: readonly CitedRole[] = ['place', 'label', 'row', 'heading', 'title', 'context']
-
-const wrong = (what: string) =>
-  invalidInput(`This citation is damaged: ${what}. Pass one of the "citations" that cite() gave.`)
 
 /** Larger than a citation with the most parts and the longest words. */
 const mostJson = 2 ** 20
@@ -32,34 +35,6 @@ function parsed(value: unknown): unknown {
   }
 }
 
-function record(value: unknown, name: string) {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    throw wrong(`"${name}" must be an object`)
-  return recordValue(value, `"${name}"`)
-}
-function text(value: unknown, name: string, most: number) {
-  if (typeof value !== 'string' || value.length > most)
-    throw wrong(`"${name}" must be a text of at most ${most} characters`)
-  return value
-}
-function whole(value: unknown, name: string, least: number, most: number) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < least || value > most)
-    throw wrong(`"${name}" must be a whole number from ${least} to ${most}`)
-  return value
-}
-function hex(value: unknown, name: string, digits: number) {
-  if (typeof value !== 'string' || value.length !== digits || !/^[\da-f]+$/u.test(value))
-    throw wrong(`"${name}" must have ${digits} hexadecimal digits`)
-  return value
-}
-function list(value: unknown, name: string, most: number): readonly unknown[] {
-  if (!Array.isArray(value) || value.length > most)
-    throw wrong(`"${name}" must be a list of at most ${most} entries`)
-  return value
-}
-const optional = <T>(value: unknown, read: (value: unknown) => T) =>
-  value === undefined || value === null ? undefined : read(value)
-
 function pixelsOf(value: unknown): CitedPixels {
   const { sha256, fingerprint } = record(value, 'pixels')
   return {
@@ -68,16 +43,24 @@ function pixelsOf(value: unknown): CitedPixels {
   }
 }
 
-function regionOf(value: unknown, size: Citation['size']): CitedRegion {
+function regionOf(value: unknown, size: Citation['size'], page: number | undefined): CitedRegion {
   const region = record(value, 'regions')
   const role = roles.find((known) => known === region.role)
   if (!role) throw wrong(`the "role" of a region must be ${roles.join(', ')}`)
+  const earlier = optional(region.page, (value) => {
+    if (!page || page < 2 || role === 'place' || role === 'row')
+      throw wrong('only a name on an earlier PDF page can have a "page"')
+    return whole(value, 'regions.page', 1, page - 1)
+  })
+  // The earlier page can have a different size. Check its bounds when the PDF is open.
+  if (earlier) size = { width: mostSide, height: mostSide }
   const x = whole(region.x, 'x', 0, size.width - 1)
   const y = whole(region.y, 'y', 0, size.height - 1)
   const words = optional(region.text, (value) => text(value, 'text', mostText))
   const pixels = optional(region.pixels, pixelsOf)
   return {
     role,
+    ...(earlier ? { page: earlier } : {}),
     x,
     y,
     width: whole(region.width, 'width', 1, size.width - x),
@@ -85,6 +68,13 @@ function regionOf(value: unknown, size: Citation['size']): CitedRegion {
     ...(words === undefined ? {} : { text: words }),
     ...(pixels ? { pixels } : {}),
   }
+}
+
+/** One name, or the names from the outer one to the inner one. */
+function namesOf(value: unknown, name: string) {
+  if (!Array.isArray(value)) return text(value, name, mostQuestion)
+  if (!value.length) throw wrong(`"${name}" must have a name`)
+  return list(value, name, mostNames).map((one) => text(one, name, mostQuestion))
 }
 
 function rangeOf(value: unknown): readonly [number, number] {
@@ -140,8 +130,9 @@ function citationOf(input: unknown): Citation {
     width: whole(grid.width, 'size.width', 1, mostSide),
     height: whole(grid.height, 'size.height', 1, mostSide),
   }
+  const picture = selection(given.picture)
   const regions = list(given.regions, 'regions', mostRegions).map((region) =>
-    regionOf(region, size),
+    regionOf(region, size, picture.page),
   )
   if (regions[0]?.role !== 'place') throw wrong('the first region must have the role "place"')
   const { turn } = given
@@ -149,8 +140,14 @@ function citationOf(input: unknown): Citation {
     throw wrong('"turn" must be 90, 180 or 270')
   const name = optional(file.name, (value) => text(value, 'file.name', mostName))
   const find = optional(given.find, (value) => text(value, 'find', mostText))
+  const row = optional(given.row, (value) => namesOf(value, 'row'))
+  const heading = optional(given.heading, (value) => namesOf(value, 'heading'))
+  if (find !== undefined && (row !== undefined || heading !== undefined))
+    throw wrong('it has "find", so it cannot have "row" or "heading"')
+  if (regions.some((part) => part.page) && row === undefined && heading === undefined)
+    throw wrong('a name from an earlier page needs "row" or "heading"')
   const range = optional(given.range, rangeOf)
-  const picture = selection(given.picture)
+  const value = optional(given.value, readValue)
   const { page, ...others } = picture
   const [extra] = [...Object.keys(others), ...(range ? ['range'] : [])]
   if (page !== undefined && extra) throw wrong(`a PDF page has no "${extra}"`)
@@ -160,6 +157,14 @@ function citationOf(input: unknown): Citation {
     throw wrong('"madeBy" must be "purejsimage" and its version')
   return {
     citation: 1,
+    ...(given.spectrum === undefined
+      ? {}
+      : {
+          spectrum: normalizeOperationJsonObject(given.spectrum, {
+            maxDepth: 8,
+            maxInspectedValues: 18000,
+          }),
+        }),
     file: {
       ...(name === undefined ? {} : { name }),
       bytes: whole(file.bytes, 'file.bytes', 0, Number.MAX_SAFE_INTEGER),
@@ -168,7 +173,10 @@ function citationOf(input: unknown): Citation {
     picture,
     size,
     regions,
+    ...(value ? { value } : {}),
     ...(find === undefined ? {} : { find }),
+    ...(row === undefined ? {} : { row }),
+    ...(heading === undefined ? {} : { heading }),
     ...(turn ? { turn } : {}),
     ...(range ? { range } : {}),
     notes: list(given.notes, 'notes', mostNotes).map((note) => text(note, 'notes', mostText)),

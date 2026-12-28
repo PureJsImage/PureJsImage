@@ -346,7 +346,9 @@ const datatypeHeader = (
 } => {
   validateMessageBytes(bytes, limits, 'HDF5 datatype message')
   requireBytes(bytes, 0, 8, 'HDF5 datatype message')
-  const version = (bytes[0] ?? 0) >>> 4
+  const stored = (bytes[0] ?? 0) >>> 4
+  // Versions 4 and 5 add reference and complex types. The other types are as in version 3.
+  const version = stored === 4 || stored === 5 ? 3 : stored
   if (version !== 1 && version !== 2 && version !== 3) {
     throw unsupportedOperation(`HDF5 datatype message version ${version} is not supported`)
   }
@@ -828,7 +830,17 @@ function parseDatatypeAt(
       end: position,
     })
   }
-  throw unsupportedOperation(`HDF5 datatype class ${header.datatypeClass} is not supported by D3`)
+  const name = {
+    2: 'time',
+    4: 'bit field',
+    5: 'opaque',
+    7: 'reference',
+    10: 'array',
+    11: 'complex',
+  }[header.datatypeClass]
+  throw unsupportedOperation(
+    `HDF5 ${name ?? `class ${header.datatypeClass}`} datatypes are not supported`,
+  )
 }
 
 export const parseHdf5DatatypeMessage = (
@@ -884,13 +896,14 @@ const sharedMessageAddress = (bytes: Uint8Array, file: Hdf5FileLayer, label: str
     requireBytes(
       bytes,
       0,
-      4 + file.superblock.lengthSize + file.superblock.offsetSize,
+      8 + file.superblock.lengthSize + file.superblock.offsetSize,
       `${label} shared-message version 1 locator`,
     )
-    if (bytes[2] !== 0 || bytes[3] !== 0) {
+    if (bytes.subarray(2, 8).some(Boolean)) {
       throw invalidInput(`${label} shared-message version 1 reserved bytes are non-zero`)
     }
-    addressOffset = 4 + file.superblock.lengthSize
+    // Six reserved bytes and a position in a heap come before the address.
+    addressOffset = 8 + file.superblock.lengthSize
   } else if (version === 2) {
     if (type !== 0) throw invalidInput(`${label} shared-message version 2 type is invalid`)
     requireBytes(

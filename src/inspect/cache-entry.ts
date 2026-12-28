@@ -25,7 +25,7 @@ function axis(value: unknown) {
     !oneOf(value.kind, 'space time channel spectral reciprocal-space angle index other') ||
     !optional(value.unit, short) ||
     !optional(value.channelUnits, (v) => list(v, 16, (u) => u === null || short(u))) ||
-    !optional(value.direction, (v) => oneOf(v, 'north east')) ||
+    !optional(value.direction, (v) => oneOf(v, 'north east up')) ||
     !optional(value.calibration, (v) =>
       list(v, 4, (k) => oneOf(k, 'embedded sidecar derived format-default')),
     )

@@ -172,6 +172,14 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
       [{ file: path('out.png') }, 'inside'],
     ])
     expect(asked.places[2]?.reason).toContain('Several places')
+    const files = (...paths: string[]) => copiesCommand(paths, new AbortController().signal)
+    expect((await files(path('a.png'), path('c.png'))).groups[0]?.names).toEqual([
+      path('a.png'),
+      path('c.png'),
+    ])
+    expect((await files(path('a.png'))).groups).toEqual([])
+    await expect(files(folder, path('a.png'))).rejects.toThrow('Pass one folder, or only files')
+    await expect(files(path('a.png'), path('gone.png'))).rejects.toThrow('is not a file')
     expect(asked.groups).toEqual([])
     expect(asked.notes.at(-1)).toContain('Use --sheet NEW.png to see each place')
     const seen = await ask('--of', path('a.png'), '--sheet', path('b.png'))
@@ -509,7 +517,7 @@ it('rebuilds an index of an earlier version', async () => {
   const data = smallTiff({ width: 4, height: 3, bytesPerSample: 1 })
   const files = ['a.tif', 'b.tif'].map((name) => new File([data.slice()], name))
   const { index } = await browserCopies(files)
-  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY7')
+  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY8')
   index[3] = 53
   const result = await browserCopies(files, { index })
   expect(result.reused).toBe(0)
@@ -1615,7 +1623,10 @@ it('checks a saved figure without reopening the PDF or dropping its pixel digest
   const file = new File([Uint8Array.from(bytes)], 'paper.pdf')
   const of = Buffer.concat([Buffer.from('P5\n512 96\n255\n'), data])
   const first = await browserCopies([file], { of })
-  expect(first.places).toMatchObject([{ picture: { dataset: 0 }, same: 1 }])
+  // The page has 2 x 1 units and 1568 x 784 pixels. The figure is its left half.
+  expect(first.places).toMatchObject([
+    { picture: { dataset: 0 }, page: 1, region: { x: 0, y: 0, width: 784, height: 784 }, same: 1 },
+  ])
   const read = vi.spyOn(file, 'slice')
   const again = await browserCopies([file], { of, index: first.index })
   expect(again.places).toEqual(first.places)

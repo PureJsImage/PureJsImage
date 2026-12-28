@@ -22,19 +22,56 @@ export interface ScalarStrip extends Region {
   readonly rowStrideElements: number
 }
 
+// FastTwoSum recovers the exact rounding remainder when the larger term goes first.
+// Sum absolute remainders so cancellation cannot hide lost low bits.
+export function additionError(a: number, b: number, sum: number) {
+  return Math.abs(Math.abs(a) >= Math.abs(b) ? a - sum + b : b - sum + a)
+}
+
+// The correction planes are unused until all their inputs have been summed.
+// Store the scaled error there, including when several peaks share one background.
+export interface ErrorTarget {
+  readonly planes: number
+  readonly scale: number
+}
+
+export function addError(
+  sums: Float64Array,
+  offset: number,
+  pixels: number,
+  targets: readonly ErrorTarget[],
+  error: number,
+) {
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i]
+    if (target) {
+      const at = offset + target.planes * pixels
+      sums[at] = (sums[at] ?? 0) + target.scale * error
+    }
+  }
+}
+
 /** Keep the arithmetic shared by both plane reducers in one synchronous loop. */
 export function accumulateScalarStrip(
   strip: ScalarStrip,
   missing: ScalarNoData,
   sums: Float64Array,
   offset: number,
+  errors?: readonly ErrorTarget[],
+  pixels = 0,
 ) {
   const { width, height, rowStrideElements, data } = strip
   for (let row = 0; row < height; row++) {
     let index = row * rowStrideElements
     for (let x = 0; x < width; x++, offset++) {
       const value = data[index++] ?? Number.NaN
-      sums[offset] = usableScalar(value, missing) ? (sums[offset] ?? 0) + value : Number.NaN
+      const sum = sums[offset] ?? 0
+      const next = sum + value
+      if (errors) {
+        const error = additionError(sum, value, next)
+        if (error) addError(sums, offset, pixels, errors, error)
+      }
+      sums[offset] = usableScalar(value, missing) ? next : Number.NaN
     }
   }
 }

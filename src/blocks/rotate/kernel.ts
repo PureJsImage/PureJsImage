@@ -1,4 +1,4 @@
-import { blankTile } from '../../engine/tile.ts'
+import { blankTile, is64Bit } from '../../engine/tile.ts'
 import type { Area, EngineImage, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
@@ -11,6 +11,7 @@ import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import {
   type Component,
   type Context,
+  filteredOutput,
   type Layout,
   ownImage,
   pictureLayout,
@@ -148,7 +149,7 @@ function mixColors(
 ) {
   const { cosine, sine, from, to } = angle
   const { x, y, width, height, data } = output
-  if (data instanceof BigInt64Array || data instanceof BigUint64Array) return
+  if (is64Bit(data)) return
   const whole = !(data instanceof Float32Array || data instanceof Float64Array)
   const planes = components.map(({ missing }, channel) => {
     const buffer = buffers[channel] ?? scratch()
@@ -268,6 +269,7 @@ function slanted(context: Context, input: Step, key: string, degrees: number): S
     layout: turnedLayout(step, space, to),
     image: ownImage(context, {
       ...shape,
+      ...filteredOutput(image),
       ...to,
       key,
       type,

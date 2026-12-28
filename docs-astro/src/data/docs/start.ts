@@ -334,7 +334,7 @@ console.log(all.rowCount, all.failed.length)`,
         type: 'SelectionOptions',
         default: 'the only image of each file',
         description:
-          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. `name`, `companions`, `reader` and `limits` work as in `inspect()`. A `signal` here stops the reading of that side only.',
+          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. With `tolerantDecoding` set to `partial`, a damaged JPEG gives the rows that can be read. `name`, `companions`, `reader` and `limits` work as in `inspect()`. A `signal` here stops the reading of that side only.',
       },
       {
         name: 'options.sheet',
@@ -440,6 +440,64 @@ if (found.answer === 'yes') {
     guide: { href: packageGuide('locate'), label: 'Read the position and compare after alignment' },
   },
   {
+    id: 'find-changes',
+    name: 'findChanges',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature:
+      'findChanges(old: string | ImageInput | Iterable<ImageInput>, next: string | ImageInput | Iterable<ImageInput>, options?: FindChangesOptions): Promise<FindChangesReport>',
+    summary:
+      'Say what changed between two folders of pictures, two PDF files or two pictures: same, edited, another picture, moved, new, gone or unclear.',
+    parameters: [
+      {
+        name: 'old, next',
+        type: 'string | ImageInput | Iterable<ImageInput | NamedInput>',
+        description:
+          'The two versions: a folder, a list of files, one PDF file or one picture. Both have to be of the same kind. A browser takes `File` objects, bytes and lists of them.',
+      },
+      {
+        name: 'options.sheet',
+        type: 'boolean',
+        default: 'false',
+        description: 'Also draw a PNG with old and new next to each other, for up to 40 places.',
+      },
+      {
+        name: 'options.pictures',
+        type: 'boolean',
+        default: 'false',
+        description:
+          'Also give each changed part as two PNG files in `parts`. Their names end in `-old.png` and `-new.png`.',
+      },
+      {
+        name: 'options.onProgress',
+        type: '(event) => void',
+        default: 'undefined',
+        description: 'Called with `completed`, `total` and `file` before each picture.',
+      },
+      signal,
+    ],
+    returns:
+      'A promise for an object with `summary`, `counts`, `failed` and `notes`. For folders `kind` is `pictures`, and `pictures` has one entry for each picture. For PDF files `kind` is `documents`, with `words`, `figures`, `moved` and `pages`.',
+    example: `import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+import { findChanges } from 'purejsimage/changes'
+
+const old = await convert('galaxy.jpg', { format: 'jpeg', width: 800 })
+const next = await convert('galaxy.jpg', { format: 'webp', width: 400 })
+await writeFile('old.jpg', old.bytes)
+await writeFile('new.webp', next.bytes)
+
+const report = await findChanges('old.jpg', 'new.webp')
+console.log(report.summary)`,
+    expected: `${galaxy} The code prints \`1 picture: 1 same\`.`,
+    pitfall:
+      '`unclear` is no change and no proof of a copy. Read `reason` and look at both pictures. Files that cannot be read are in `failed`.',
+    memory: 'Holds one pair of pictures at a time, and a view of 64 pixels of each other one.',
+    related: ['compare', 'find-copies', 'locate'],
+    source: 'src/changes/node.ts',
+    guide: { href: packageGuide('compare'), label: 'Read the words for each change' },
+  },
+  {
     id: 'find-copies',
     name: 'findCopies',
     runtime: 'Node.js',
@@ -509,7 +567,7 @@ if (found.answer === 'yes') {
         name: 'places',
         type: '{ picture, box, ... }[]',
         description:
-          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. `page` is the page of a PDF. The other names are those of a link. When `of` is in the input, it finds itself as `identical`.',
+          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. `page` is the page of a PDF, and `region` the place of a figure on it, for `cite` or `view --zoom`. The other names are those of a link. When `of` is in the input, it finds itself as `identical`.',
       },
       {
         name: 'links',
@@ -542,7 +600,7 @@ if (found.answer === 'yes') {
         name: 'files',
         type: '{ name, picture, width, height, format, byteLength, ... }[]',
         description:
-          'Each picture that was read. When known, it also has the `page` of a PDF, `jpegQuality`, `exifDate`, `originalDate`, `imageNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
+          'Each picture that was read. When known, it also has the `page` of a PDF, the `region` of a figure on it, `jpegQuality`, `exifDate`, `originalDate`, `imageNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
       },
       {
         name: 'failed',
@@ -728,6 +786,13 @@ try {
         default: 'what the file says',
         description:
           'Treat the samples as `color`, `values`, `mask` or `labels`. `stored: true` shows the numbers as they are in the file.',
+      },
+      {
+        name: 'options.tolerantDecoding',
+        type: "boolean | 'partial'",
+        default: 'true',
+        description:
+          "`'partial'` shows the rows of a damaged JPEG that can be read. The rest is gray, and a note says how many rows are whole.",
       },
       {
         name: 'options.store',

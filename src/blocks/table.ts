@@ -1,11 +1,13 @@
 import { invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { Change, Program, ResultFacts } from '../programs/types.ts'
-import { csv } from './results/table-file.ts'
+import { csv, tableValue } from './results/table-file.ts'
 
 export interface TableColumn {
   readonly name: string
   readonly values: Float64Array | Uint32Array
+  /** Original whole numbers. Zero means use the numeric column. */
+  readonly integers?: BigUint64Array | BigInt64Array
   readonly unit?: string
 }
 
@@ -25,7 +27,7 @@ export class Table implements ResultFacts {
   readonly axes: readonly [string, string]
   /** The program with every number that was found. */
   readonly program: Program
-  /** False when a smaller level or a resized image was measured. The numbers are estimates then. */
+  /** False for estimates and when a numeric column has lost digits. */
   readonly exact: boolean
   /** Plain text for a person or an agent. */
   readonly report: string
@@ -83,6 +85,32 @@ export class Table implements ResultFacts {
     return Array.from({ length: this.rowCount }, (_, index) => this.row(index))
   }
 
+  /** @internal A numeric column can be rounded even when the printed row is exact. */
+  precisionNotes() {
+    for (const { integers, values } of this.columns) {
+      if (!integers) continue
+      for (let i = 0; i < integers.length; i++) {
+        const value = values[i] ?? NaN
+        if (!Number.isFinite(value) || Math.abs(value) < 2 ** 52) continue
+        const n = integers[i] ?? 0n
+        if (!n || BigInt(value) !== n || String(value) !== String(n))
+          return [
+            'The numeric table calculates in float64. For all digits of large integers, use printedRow(), CSV or JSON.',
+          ]
+      }
+    }
+    return []
+  }
+
+  /** As in JSON and CSV, whole numbers outside the safe range are decimal strings. */
+  printedRow(index: number): Readonly<Record<string, string | number>> {
+    if (!Number.isSafeInteger(index) || index < 0 || index >= this.rowCount)
+      throw invalidInput('Choose a row inside the table.')
+    return Object.fromEntries(
+      this.columns.map((column) => [column.name, tableValue(column, index)]),
+    )
+  }
+
   /** One line for each row, with the names of the columns first. */
   toCSV(): string {
     return csv(this)
@@ -94,7 +122,7 @@ export class Table implements ResultFacts {
       exact: this.exact,
       axes: this.axes,
       columns: this.columns.map(({ name, unit }) => ({ name, ...(unit ? { unit } : {}) })),
-      rows: this.rows(),
+      rows: Array.from({ length: this.rowCount }, (_, i) => this.printedRow(i)),
     }
   }
 }

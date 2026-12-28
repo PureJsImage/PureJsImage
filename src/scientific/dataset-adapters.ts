@@ -1,10 +1,10 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { positiveInteger } from '../limits.ts'
 import type { RasterBlock } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
-  ScientificAxisEntryDescriptor,
   ScientificCalibrationEvidence,
   ScientificComponentDescriptor,
   ScientificDataset,
@@ -55,14 +55,9 @@ export const isScientificDataset = (
   dataset: ScientificDatasetInput,
 ): dataset is ScientificDataset => 'descriptor' in dataset
 
-const positiveDimension = (value: number, label: string): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
+const positiveDimension = (value: number, label: string): number => positiveInteger(label, value)
 
-const channelEntry = (channel: RasterChannelInfo): ScientificAxisEntryDescriptor =>
+const channelEntry = (channel: RasterChannelInfo) =>
   Object.freeze({
     ...(channel.id === undefined ? {} : { id: channel.id }),
     ...(channel.name === undefined ? {} : { name: channel.name }),
@@ -220,22 +215,7 @@ const stringMetadata = (value: Readonly<Record<string, string>>): ScientificMeta
 }
 
 const channelMetadata = (channel: RasterChannelInfo): ScientificMetadataObject =>
-  Object.freeze({
-    samplesPerPixel: channel.samplesPerPixel,
-    ...(channel.id === undefined ? {} : { id: channel.id }),
-    ...(channel.name === undefined ? {} : { name: channel.name }),
-    ...(channel.unit === undefined ? {} : { unit: channel.unit }),
-    ...(channel.color === undefined ? {} : { color: channel.color }),
-    ...(channel.spectral === undefined
-      ? {}
-      : {
-          spectral: Object.freeze({
-            center: channel.spectral.center,
-            ...(channel.spectral.unit === undefined ? {} : { unit: channel.spectral.unit }),
-            ...(channel.spectral.fwhm === undefined ? {} : { fwhm: channel.spectral.fwhm }),
-          }),
-        }),
-  })
+  Object.freeze({ samplesPerPixel: channel.samplesPerPixel, ...channelEntry(channel) })
 
 const legacyMetadata = (dataset: MultidimensionalRasterDataset): ScientificMetadataObject => {
   const compatibility: ScientificMetadataObject = Object.freeze({

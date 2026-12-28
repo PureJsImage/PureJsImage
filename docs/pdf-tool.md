@@ -22,7 +22,8 @@ Choose **Try the sample** for a report of two pages with a photo, a table and a 
 
 A browser gives a page no access to the fonts of the computer. A PDF without its fonts gets plain
 built-in letters. A scan has no words unless someone added a text layer. Save the PNG and open it in a
-text recognition (OCR) program. A PDF that needs a password does not open here.
+text recognition (OCR) program, or [find a value in a scan](https://purejsimage.com/guides/read-scanned-pdf/)
+with the command and Tesseract. A PDF that needs a password does not open here.
 
 ## Run it in Node.js
 

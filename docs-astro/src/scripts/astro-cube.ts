@@ -485,6 +485,8 @@ export function startCube() {
   }
   input('local').onchange = () => {
     const file = input('local').files?.[0]
+    // Without this, choosing the same file again after an error does nothing.
+    input('local').value = ''
     if (!file) return
     request.abort()
     open(file)

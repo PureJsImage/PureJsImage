@@ -28,6 +28,10 @@ const answers = [
 ] as const
 const limits = [
   [
+    'A row or heading with another name',
+    'The page then says which names it found. Type one of them. A shorter name works, and a note gives the full one.',
+  ],
+  [
     'Whether the answer is right',
     'The check compares the place with the citation. Read the value, its row and its headings in the picture yourself.',
   ],
@@ -43,8 +47,8 @@ const limits = [
 ] as const
 ---
 <SiteLayout
-  title="Check a citation: see where an answer was read in a PDF | PureJsImage"
-  description="Open a document and a citation in your browser. See the exact value, its row and headings on the page, and whether they still say the same. No uploads."
+  title="Check a citation or a number in a PDF | PureJsImage"
+  description="Check a number in a PDF in your browser. Find it by its value, or by its row and heading, and see it on the page. Check citations again. No uploads."
   current="cite/"
   canonical="https://purejsimage.com/cite/"
   markdownPath="/cite.md"
@@ -55,7 +59,7 @@ const limits = [
     <h1>Check a citation</h1>
     <section class="quick-answer" aria-labelledby="quick-answer-title">
       <h2 id="quick-answer-title">Quick Answer</h2>
-      <p>A citation is a small JSON text that says where an answer was read: the file, the page and the boxes around the value, its row and its headings. Open the document and its citation here. The page shows the place and tells you whether it still says the same. You can also find a value and cite it. Both stay in your browser.</p>
+      <p>To check a number in a PDF, open the file and type the number, or the names of its row and heading. The page shows where it stands. You can also open a citation, a small JSON text that says where an answer was read. The page then tells you whether that place still says the same. The files stay in your browser.</p>
     </section>
     <noscript>Turn on JavaScript to check a citation in this browser.</noscript>
     <section class="app pictures paper cite" aria-label="Check or make a citation">
@@ -70,6 +74,7 @@ const limits = [
           <button type="button" id="sample-same">Check a citation</button>
           <button type="button" id="sample-changed">Check it in a newer file</button>
           <button type="button" id="sample-find">Find a value</button>
+          <button type="button" id="sample-names">Ask by row and heading</button>
         </div>
       </div>
 
@@ -105,9 +110,22 @@ const limits = [
         </form>
         <form id="make" aria-labelledby="make-title" novalidate>
           <h2 id="make-title">Find a value and cite it</h2>
+          <fieldset class="line">
+            <legend class="visually-hidden">What you know</legend>
+            <label><input type="radio" name="by" id="by-value" checked /> By value</label>
+            <label><input type="radio" name="by" id="by-names" /> By row and heading</label>
+          </fieldset>
           <div class="fields">
-            <label for="find">Find</label>
-            <input type="text" id="find" placeholder="23.4" autocomplete="off" spellcheck="false" maxlength="400" />
+            <div id="way-value">
+              <label for="find">Find</label>
+              <input type="text" id="find" placeholder="23.4" autocomplete="off" spellcheck="false" maxlength="400" />
+            </div>
+            <div id="way-names" hidden>
+              <label for="row">Row</label>
+              <input type="text" id="row" placeholder="High" autocomplete="off" spellcheck="false" maxlength="400" />
+              <label for="heading">Heading</label>
+              <input type="text" id="heading" placeholder="Power (W)" autocomplete="off" spellcheck="false" maxlength="400" />
+            </div>
             <label for="near">Near</label>
             <input type="text" id="near" placeholder="words of its row, heading or title" autocomplete="off" spellcheck="false" maxlength="400" />
             <label for="only">Page</label>
@@ -224,6 +242,7 @@ const limits = [
           <details>
             <summary>Do this in a terminal</summary>
             <p>Run this in the folder of the document. This needs version 0.31.0 or newer.</p>
+            <p id="command-names" hidden>The options <code>--row</code> and <code>--heading</code> need a version after 0.31.0.</p>
             <p id="command-json">First use <b>Save JSON</b> above and put the file in the same folder.</p>
             <pre id="command"></pre>
             <button type="button" data-copy="command">Copy commands</button>

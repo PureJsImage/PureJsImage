@@ -394,3 +394,47 @@ it('draws the codes of a symbolic subset with its own map', async () => {
     await draw(composite('Some', 5), hex([2, 3, 4]), letterFont(texts)),
   )
 })
+
+it('checks the original glyph numbers in a Type 1 subset against the outlines', async () => {
+  const sample = 'Power23.5mW'
+  // Neither the new codes nor the order in CharStrings tells which letter this is.
+  const names = [...sample].map((c) => `g${c.charCodeAt(0) - 29}`)
+  const font =
+    '/Font<</F<</Subtype/Type1/BaseFont/Subset/Encoding<</Differences[65/' +
+    names.join('/') +
+    ']>>/FontDescriptor<</FontFile 5 0 R/MissingWidth 600>>>>>>'
+  const make = (letters: string) => {
+    let body = 'xxxx/lenIV -1 def /CharStrings 12 dict begin /.notdef 1 RD \x0e ND\n'
+    for (const [i, c] of [...letters].entries()) {
+      const ops = [139, 248, 236, 13]
+      let x = 0,
+        y = 0
+      const number = (n: number) =>
+        ops.push(255, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255)
+      for (const part of contours(c)) {
+        for (const [j, [u, v]] of part.entries()) {
+          number(u - x)
+          number(v - y)
+          ops.push(j ? 5 : 21)
+          x = u
+          y = v
+        }
+        ops.push(9)
+      }
+      ops.push(14)
+      body += `/${names[i]} ${ops.length} RD ${String.fromCharCode(...ops)} ND\n`
+    }
+    let key = 55665
+    const bytes = Buffer.from(`${body}end closefile`, 'latin1').map((v) => {
+      const b = v ^ (key >>> 8)
+      key = ((key + b) * 52845 + 22719) & 65535
+      return b
+    })
+    return streamObject('', `%!PS\ncurrentfile eexec\n${latin1(bytes)}`)
+  }
+  const readSample = (letters: string) => read(show('(ABCDEFGHIJK)'), font, [make(letters)])
+  const page = await readSample(sample)
+  expect(page.text).toBe(sample)
+  expect(page.notes.join()).toContain('glyph order')
+  expect((await readSample(sample.replace('3', '8'))).text).not.toContain('3')
+})

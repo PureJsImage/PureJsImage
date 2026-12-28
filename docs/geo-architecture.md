@@ -83,7 +83,7 @@ The geo adapter checks node spacing and places the northern row first.
 ### Native arrays without an affine grid
 
 Look in `document.pixelSpace?.datasets` for GeoTIFF images with only RPC metadata or ground
-control points without a pixel scale, classic NetCDF variables with paired curvilinear coordinates, irregular coordinate vectors or named x and y index axes,
+control points without a pixel scale, all classic NetCDF variables without a regular grid,
 [legacy NetCDF-4 record arrays](./netcdf-cf.md#legacy-record-arrays) or explicitly selected
 [unregistered Zarr arrays](./geozarr-reader.md#pixel-only-reads). Call
 `document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method

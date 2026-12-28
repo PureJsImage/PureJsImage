@@ -18,8 +18,13 @@ export interface ShownPicture
   extends Pick<CitedPicture, 'width' | 'height' | 'tokens' | 'shows' | 'mimeType' | 'place'> {
   readonly blob: Blob
 }
+/** Words to find, or the names of a row and of a column to read the value from. */
+export type Search = { readonly near?: string; readonly page?: number } & (
+  | { readonly find: string }
+  | { readonly row?: string; readonly heading?: string }
+)
 export type Question =
-  | { readonly find: string; readonly near?: string; readonly page?: number }
+  | Search
   | {
       /** A part of the page or picture, from 0 to 1. */
       readonly part: Area
@@ -32,7 +37,10 @@ type Plain<T> = Omit<T, 'picture'> & { readonly picture?: ShownPicture }
 export interface CiteCalls {
   citeMake: Call<
     { readonly file: File; readonly question: Question; readonly budget: Budget },
-    Plain<CiteAnswer>
+    Plain<CiteAnswer> & {
+      /** The notes about the value. The others only say that the picture shows other letters. */
+      readonly doubts: readonly string[]
+    }
   >
   citeCheck: Call<
     { readonly file: File; readonly citation: Citation; readonly budget: Budget },
@@ -84,7 +92,12 @@ async function sizeOf(file: File, picture: PictureChoice, signal: AbortSignal) {
 export const citeAnswers = {
   async citeMake({ file, question, budget }: CiteCalls['citeMake']['ask'], signal: AbortSignal) {
     const { cite } = await library()
-    if (!('part' in question)) return plain(await cite(file, { ...question, ...budget, signal }))
+    const { isAboutPicture } = await import('../../../../src/cite/notes.ts')
+    const told = (answer: CiteAnswer) => ({
+      ...plain(answer),
+      doubts: answer.citations[0]?.notes.filter((note) => !isAboutPicture(note)) ?? [],
+    })
+    if (!('part' in question)) return told(await cite(file, { ...question, ...budget, signal }))
     const { part, picture } = question
     const { width, height } = question.size ?? (await sizeOf(file, picture, signal))
     const region = {
@@ -93,7 +106,7 @@ export const citeAnswers = {
       width: part.width * width,
       height: part.height * height,
     }
-    return plain(await cite({ ...picture, file }, { region, ...budget, signal }))
+    return told(await cite({ ...picture, file }, { region, ...budget, signal }))
   },
   async citeCheck({ file, citation, budget }: CiteCalls['citeCheck']['ask'], signal: AbortSignal) {
     const { openCitation } = await library()

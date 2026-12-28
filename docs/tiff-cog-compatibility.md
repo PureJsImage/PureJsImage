@@ -33,7 +33,7 @@ unsupported” and “not implemented” both fail with an explicit compression 
 | 34712 | JPEG 2000 | Fully tested | Display and native raster | Reversible raw codestreams, unsigned 8/16-bit BlackIsZero grayscale. |
 | 34887 | LERC | Fully tested | Display and native raster | LERC2 alone or wrapped in Deflate or Zstandard. |
 | 50000 | Zstandard | Fully tested | Display and native raster | First-party bounded Zstandard decoder. |
-| 50001 | WebP | Implemented but weakly COG-tested | Display with explicit codec composition | Requires explicit TIFF/WebP codec composition. |
+| 50001 | WebP | Implemented but weakly COG-tested | Display with explicit codec composition | Display and native raster with an explicit WebP codec. openImage, inspect and convert of the main package have it. |
 | 50002 | JPEG XL | Fully tested | Display and native raster | Requires explicit openJpegXlSequence. Static unfiltered Modular unsigned 8/16-bit BlackIsZero grayscale. |
 
 Native scientific TIFF reads require the “Display and native raster” surface. Old-style JPEG,

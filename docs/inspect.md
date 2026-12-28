@@ -1,8 +1,7 @@
 # Find out what a file is and read its values
 
-`inspect` names the format and size of any supported image or scientific file. `preview` makes a
-picture of it. `readPoint` and `extract` return original values. The file is never changed or
-uploaded.
+`inspect` gives the format and size. `preview` makes a picture. `readPoint` and `extract` give
+original values. Nothing is uploaded.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -26,7 +25,7 @@ await writeFile('heights.npy', npy)
 The sample is a [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)
 in metres.
 
-A photo has its size in `image`:
+Save [the photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`. Its size is in `image`:
 
 ```js
 import { inspect } from 'purejsimage'
@@ -65,31 +64,33 @@ If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `sta
 | --- | --- |
 | `format`, `reader.id` | The format in words and the reader that opened it |
 | `image` | Width, height, displayed size, bit depth and alpha of an ordinary image |
-| `datasets` | Size, axes with units, sample type, channels and `operations`, up to eight per call |
+| `datasets` | Name of an array, size, axes with units, sample type, channels and `operations`, up to eight per call |
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 | `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
-An `open` status covers the header only. Damaged pixel data shows up when it is read.
+`open` checks only the header. With a version after 0.31.0, `can` lists commands in a shell
+and options, programs or requests in code. A `reason` explains why a step is unavailable.
 
-The report leaves out names that the file gives to its channels, because they can identify people.
+The report leaves out the names of channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
 
 ## PDF files
 
-`pdf.pages` has an entry for each page.
+`pdf.pages`, for each page:
 
 | Field | Meaning |
 | --- | --- |
 | `scan` | Pictures cover the page. `page` opens it. |
 | `text`, `drawings` | It shows letters, or lines and shapes. [Draw it](pdf-pages.md). |
-| `hiddenText` | It has invisible words, such as those OCR adds to a scan. `purejsimage text` reads them. |
+| `hiddenText` | It has invisible words, as from OCR. `text` reads them. |
 | `count`, `firstDataset` | Number of figures, and the `dataset` of the first |
 
-`datasets[].pdf.page` is the page of a figure. If `nextDataset` is 8, add `--dataset 8` for more.
+`datasets[].pdf` has the `page` of a figure and the `region` on it, for `cite` or `view --zoom`.
+If `nextDataset` is 8, add `--dataset 8`.
 
 ## Choose a plane
 
-Every call after `inspect` works on one plane of one dataset.
+Every later call works on one plane of one dataset.
 
 | Option | Meaning |
 | --- | --- |
@@ -102,6 +103,7 @@ Every call after `inspect` works on one plane of one dataset.
 | `axes` | The two axes to show, such as `['x', 'z']` |
 | `level` | A smaller stored copy of a large image. 0 is full size. |
 | `reader` | A reader id, when the choice must not be automatic |
+| `tolerantDecoding` | `'partial'` tries a damaged JPEG. Check `preview` notes |
 
 A file with a choice that has no safe default throws an `InspectionError`. The message lists the
 valid values.
@@ -117,7 +119,7 @@ console.log(point.value, point.unit) // 25 counts
 console.log(point.selection.fixed[0].coordinate) // 575
 ```
 
-`selection.defaults` in each result lists the choices that were made for the caller.
+`selection.defaults` in each result lists the automatic choices.
 
 ## preview
 
@@ -128,7 +130,7 @@ console.log(point.selection.fixed[0].coordinate) // 575
 | `width`, `height` | 512 | The box to fit in, up to 4,096. A small image is not enlarged. |
 | `format`, `quality` | `png` | `jpeg` for photos |
 | `region` | All | `{ x, y, width, height }` in pixels of the chosen `level` (full size by default) |
-| `palette` | `grayscale` | `viridis`, `magma` and others, for one measured value per pixel |
+| `palette` | `grayscale` | `viridis`, `magma` and others, for one value per pixel |
 | `range` | Percentiles 1 and 99 | `[low, high]` for black and white, in the unit of the data |
 | `contactSheet` | Off | `true` or `{ axis: 'z', count: 9 }` for several planes in one picture |
 
@@ -149,18 +151,18 @@ await writeFile('slice.png', tissue.bytes)
 The [sample slice](https://purejsimage.com/demo-data/scientific/ct-phantom.dcm) is computed and holds no
 patient data. PureJsImage is not validated for diagnostic use.
 
-`display` records the range and the palette that were used. Its colors are not measurements.
+`display` records the range and the palette that were used. Colors are not measurements.
 
 ## readPoint and extract
 
 - `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. When the file stores
-  counts, `described` is the value they stand for, by the rule in `conversion`. A point with
+  counts, `described` is their value by the rule in `conversion`. A point with
   `valid: false` is missing. 64-bit integers and non-finite values are strings.
 - `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` is a file
   for `numpy.load()`, with little-endian samples and the shape `[height, width]`, or
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
 - `extract` writes no file. One call covers up to 64 MiB.
-- For a typed array in JavaScript, use [`openImage(file, { channel, at }).pixels()`](blocks.md#results).
+- For a typed array, use [`openImage(file, { channel, at }).pixels()`](blocks.md#results).
 - Photos have `preview` only. For their pixels, use [`toRaw()`](index.md#convert) or
   [`pixels()`](blocks.md#results).
 
@@ -195,8 +197,7 @@ for (const { primary, format } of entries) console.log(primary, format)
 
 ## Command line
 
-Each command prints one JSON object. Exit code 0 means success and code 1 failure. With code 2,
-check `status` and `message` for a choice, a missing companion or a problem with the file.
+Exit 0 gives JSON. Exit 1 gives an error on stderr. For 2, read `status` and `message`.
 
 ```sh
 npx purejsimage inspect hela-z.gsf
@@ -210,7 +211,7 @@ npx purejsimage extract raman.wdf --at shift=2 --point 1,1
 
 ## In a browser
 
-The same import works in a browser bundle.
+Bundle this for a page with `<input type="file">` and `<img>`.
 
 ```js
 import { inspect, preview } from 'purejsimage/inspect'
@@ -227,7 +228,7 @@ picker.onchange = async () => {
 
 ## Limits
 
-`limits` in the options lowers or raises what one call may use. A service that takes uploads can set
+Set `limits` per call. For uploads try
 `{ maxPixels: 12_000_000, maxInputBytes: 16_777_216 }`. The error or `message` names the limit that
 was reached.
 

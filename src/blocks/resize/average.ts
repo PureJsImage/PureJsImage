@@ -1,84 +1,26 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
+import { invalidInput } from '../../errors.ts'
+import { remainder } from '../../sample-sum.ts'
+import { integerMean } from '../shared/integer-mean.ts'
 import { presentColor } from '../shared/markers.ts'
-import { difference, type Markers, meanOf, readWindow, scratch } from '../shared/window.ts'
+import type { Markers } from '../shared/window.ts'
 import type { Component } from '../step.ts'
 
 /**
  * The first source sample of each output pixel, and the end of the last one. A sample belongs to the
- * pixel that holds its middle, as in the box filter of Pillow.
+ * pixel that holds its middle. Round a boundary exactly halfway up to the next index.
  */
 export function cellEdges(from: number, to: number): Int32Array {
-  const scale = from / to
-  return Int32Array.from({ length: to + 1 }, (_, i) => Math.floor(i * scale + 0.5))
+  return Int32Array.from({ length: to + 1 }, (_, i) => Math.floor((2 * i * from + to) / (2 * to)))
 }
 
-/** The source sample under the middle of each output pixel. */
+/** Multiply before dividing so an exact middle cannot fall one sample short. */
+export function middle(i: number, from: number, to: number) {
+  return Math.floor(((2 * i + 1) * from) / (2 * to))
+}
+
 export function middles(from: number, to: number): Int32Array {
-  const scale = from / to
-  return Int32Array.from({ length: to }, (_, i) =>
-    Math.min(from - 1, Math.floor((i + 0.5) * scale)),
-  )
-}
-
-/**
- * Add samples to the sums of the output pixels that they fall into. `cells` are the output pixels
- * that `sums` and `totals` hold. Without `weights`, every sample counts once.
- */
-function addSamples(
-  { x, y, width, height }: Area,
-  samples: Float64Array,
-  weights: Float64Array | undefined,
-  across: Int32Array,
-  down: Int32Array,
-  cells: Area,
-  sums: Float64Array,
-  totals: Float64Array | undefined,
-) {
-  let first = cells.x
-  while (first + 1 < across.length && (across[first + 1] ?? 0) <= x) first++
-  let last = first
-  while (last < cells.x + cells.width && (across[last] ?? 0) < x + width) last++
-  const bottom = cells.y + cells.height
-  let row = cells.y
-  for (let line = 0; line < height; line++) {
-    while (row < bottom && (down[row + 1] ?? 0) <= y + line) row++
-    if (row === bottom) return
-    if ((down[row] ?? 0) > y + line) continue
-    let to = (row - cells.y) * cells.width + first - cells.x
-    for (let column = first; column < last; column++, to++) {
-      const start = line * width - x
-      const end = start + Math.min(x + width, across[column + 1] ?? 0)
-      let i = start + Math.max(x, across[column] ?? 0)
-      let sum = 0
-      let total = 0
-      if (weights)
-        for (; i < end; i++) {
-          const weight = weights[i] ?? 0
-          sum += (samples[i] ?? 0) * weight
-          total += weight
-        }
-      else {
-        total = end - i
-        for (; i < end; i++) sum += samples[i] ?? 0
-      }
-      sums[to] = (sums[to] ?? 0) + sum
-      if (totals) totals[to] = (totals[to] ?? 0) + total
-    }
-  }
-}
-
-/** Weights of 0 for missing samples, which become 0 themselves. */
-function weigh(samples: Float64Array, weights: Float64Array) {
-  for (let i = 0; i < samples.length; i++) {
-    const missing = Number.isNaN(samples[i])
-    weights[i] = missing ? 0 : 1
-    if (missing) samples[i] = 0
-  }
-  return weights
-}
-
-const count = (samples: Float64Array) => {
-  for (let i = 0; i < samples.length; i++) if (samples[i]) samples[i] = 1
+  return Int32Array.from({ length: to }, (_, i) => middle(i, from, to))
 }
 
 /** Averages of the source samples in each output pixel. */
@@ -99,13 +41,23 @@ export interface Averager {
 
 const never: Markers = []
 
-/** A sum, a count and the first present sample per output cell, even across input tiles. */
+function checkedMean(sum: number, count: number) {
+  const mean = sum / count
+  if (!Number.isFinite(mean) || !Number.isFinite(count))
+    throw invalidInput(
+      'The sum exceeds the range of float64. Rescale the samples before measuring.',
+    )
+  return mean
+}
+
+/** Keep both words of an integer sum across tiles. Alpha weights need a third word. */
 export function average64(
   components: readonly Component[],
   across: Int32Array,
   down: Int32Array,
   type: SampleType,
   color: boolean,
+  precision?: { rounded: boolean },
 ): Averager {
   const channels = components.length
   const alpha = color && channels === 4
@@ -120,18 +72,15 @@ export function average64(
     }
     return present
   }
-  const references = (sums: Float64Array) => {
-    const count = sums.length / 3
-    const start = sums.byteOffset + 16 * count
-    if (type === 'uint64') return new BigUint64Array(sums.buffer, start, count)
-    if (type === 'int64') return new BigInt64Array(sums.buffer, start, count)
-    return sums.subarray(2 * count)
-  }
+  const wide = type === 'uint64' || type === 'int64'
+  const planes = wide && alpha ? 5 : 3
+  const words = (sums: Float64Array) =>
+    new BigUint64Array(sums.buffer, sums.byteOffset, sums.length)
   return {
-    planes: 3 * channels,
+    planes: planes * channels,
     add(tile, cells, sums) {
-      const refs = references(sums)
-      const count = refs.length
+      const count = sums.length / planes
+      const bits = words(sums)
       const right = cells.x + cells.width
       const bottom = cells.y + cells.height
       let first = cells.x
@@ -157,30 +106,65 @@ export function average64(
             const weight = c === 3 ? 1 : opacity
             if (!weight) continue
             const i = cell + c * cells.width * cells.height
-            const n = sums[count + i] ?? 0
-            if (!n) refs[i] = value
-            sums[i] = (sums[i] ?? 0) + weight * difference(value, refs[i] ?? 0)
-            sums[count + i] = n + weight
+            if (typeof value === 'number') {
+              const sum = sums[i] ?? 0
+              const term = weight * value
+              const next = sum + term
+              sums[2 * count + i] = (sums[2 * count + i] ?? 0) + remainder(sum, term, next)
+              sums[i] = next
+              sums[count + i] = (sums[count + i] ?? 0) + weight
+            } else {
+              const w = alpha && c !== 3 ? BigInt(tile.data[at + 3] ?? 0) : 1n
+              const low = (bits[i] ?? 0n) + value * w
+              const high = (bits[count + i] ?? 0n) + (low >> 64n)
+              bits[i] = low
+              bits[count + i] = high
+              const weights = (bits[2 * count + i] ?? 0n) + w
+              bits[2 * count + i] = weights
+              if (alpha) {
+                bits[3 * count + i] = (bits[3 * count + i] ?? 0n) + (high >> 64n)
+                bits[4 * count + i] = (bits[4 * count + i] ?? 0n) + (weights >> 64n)
+              }
+            }
           }
         }
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
-      const refs = references(sums)
+      const count = sums.length / planes
+      const bits = words(sums)
       for (let c = 0; c < channels; c++)
         for (let y = 0, i = c * width * height; y < rows; y++)
           for (let x = 0; x < width; x++, i++) {
-            const n = sums[refs.length + i] ?? 0
             const at = start + y * stride + x * channels + c
-            const base = refs[i] ?? 0
-            const sum = sums[i] ?? 0
-            if (typeof base === 'bigint' && color) {
-              output[at] = n ? base + BigInt(Math.round(sum / n)) : 0n
-            } else if (n) output[at] = meanOf(base, sum, n)
-            else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
-            else output[at] = color ? Number(components[c]?.missing[0] ?? 0) : Number.NaN
-            if (markers && c === 2 && n)
-              presentColor(output, at - 2, markers, Number(output[at - 2]))
+            if (wide) {
+              const upper = alpha ? (bits[3 * count + i] ?? 0n) << 128n : 0n
+              const total = BigInt.asIntN(
+                alpha ? 192 : 128,
+                upper + ((bits[count + i] ?? 0n) << 64n) + (bits[i] ?? 0n),
+              )
+              const n =
+                (bits[2 * count + i] ?? 0n) + (alpha ? (bits[4 * count + i] ?? 0n) << 64n : 0n)
+              if (!color) output[at] = integerMean(total, Number(n), precision)
+              else if (!n) output[at] = 0n
+              else {
+                const remainder = total % n
+                const adjustment = 2n * remainder >= n ? 1n : 2n * remainder < -n ? -1n : 0n
+                output[at] = total / n + adjustment
+              }
+              if (!n) continue
+            } else {
+              const n = sums[count + i] ?? 0
+              if (n) output[at] = checkedMean((sums[i] ?? 0) + (sums[2 * count + i] ?? 0), n)
+              else {
+                output[at] =
+                  alpha && sums[count + (3 * height + y) * width + x]
+                    ? 0
+                    : Number(components[c]?.missing[0] ?? NaN)
+                continue
+              }
+            }
+            if (markers && c === 2) presentColor(output, at - 2, markers, Number(output[at - 2]))
           }
     },
   }
@@ -194,34 +178,59 @@ export function averageValues(
   marked: boolean,
 ): Averager {
   const channels = components.length
-  const read = scratch()
-  const work = scratch()
   return {
-    planes: 2 * channels,
-    add(tile, cells, sums) {
+    planes: 3 * channels,
+    add({ x, y, width, height, data, stride }, cells, sums) {
       const size = cells.width * cells.height
+      let first = cells.x
+      const right = first + cells.width
+      while (first < right && (across[first + 1] ?? 0) <= x) first++
+      const bottom = cells.y + cells.height
       for (let channel = 0; channel < channels; channel++) {
         const missing = components[channel]?.missing ?? never
-        const { samples, holes } = readWindow(tile, tile, { channel, missing }, 0, 0, read)
-        const weights = holes ? weigh(samples, work(samples.length)) : undefined
-        if (marked) count(samples)
-        const plane = (i: number) => sums.subarray(i * size, (i + 1) * size)
-        const totals = plane(2 * channel + 1)
-        addSamples(tile, samples, weights, across, down, cells, plane(2 * channel), totals)
+        let row = cells.y
+        for (let line = 0; line < height; line++) {
+          while (row < bottom && (down[row + 1] ?? 0) <= y + line) row++
+          if (row === bottom) break
+          if ((down[row] ?? 0) > y + line) continue
+          let at = line * stride + channel
+          let cell = (3 * channel * cells.height + row - cells.y) * cells.width + first - cells.x
+          for (let col = first; col < right && (across[col] ?? 0) < x + width; col++, cell++) {
+            const end = line * stride + Math.min(width, (across[col + 1] ?? 0) - x) * channels
+            let sum = sums[cell] ?? 0
+            let total = sums[cell + size] ?? 0
+            let low = sums[cell + 2 * size] ?? 0
+            for (; at < end; at += channels) {
+              const raw = data[at] ?? 0
+              const sample = Number(raw)
+              if (!Number.isFinite(sample) || (missing.length && missing.includes(raw))) continue
+              const value = marked ? Number(sample !== 0) : sample
+              const next = sum + value
+              low += remainder(sum, value, next)
+              sum = next
+              total++
+            }
+            sums[cell] = sum
+            sums[cell + size] = total
+            sums[cell + 2 * size] = low
+          }
+        }
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
       const to: { [index: number]: number | bigint } = output
       const size = width * height
       for (let channel = 0; channel < channels; channel++)
-        for (let row = 0, i = 2 * channel * size; row < rows; row++)
+        for (let row = 0, i = 3 * channel * size; row < rows; row++)
           for (
             let x = 0, at = start + row * stride + channel;
             x < width;
             x++, i++, at += channels
           ) {
             const total = sums[i + size] ?? 0
-            to[at] = total ? (sums[i] ?? 0) / total : Number.NaN
+            to[at] = total
+              ? checkedMean((sums[i] ?? 0) + (sums[i + 2 * size] ?? 0), total)
+              : Number.NaN
           }
     },
   }
@@ -235,69 +244,72 @@ export function averageColors(
   components: readonly Component[],
   across: Int32Array,
   down: Int32Array,
-  whole: boolean,
 ): Averager {
   const channels = components.length
   const missing = components.slice(0, 3).map((component) => component.missing)
   const marked = missing.some((markers) => markers.length)
   const alpha = channels === 4
-  const read = scratch()
-  const work = scratch()
   const fill = components.map((component) => Number(component.missing[0] ?? 0))
 
-  /** 1 for a pixel that is present and 0 for a missing one. */
-  function presence({ data, stride, width, height }: Tile, weights: Float64Array) {
-    for (let row = 0, i = 0; row < height; row++)
-      for (let x = 0, at = row * stride; x < width; x++, i++, at += channels) {
-        let present = 0
-        for (let c = 0; c < 3 && !present; c++)
-          present = missing[c]?.includes(data[at + c] ?? 0) ? 0 : 1
-        weights[i] = present
-      }
-  }
-
   return {
-    // Three colors with their weight, and then the opacity with its own.
-    planes: alpha ? 6 : 4,
-    add(tile, cells, sums) {
-      const { width, height } = tile
-      const pixels = width * height
+    // Three colors, their combined weight and, for alpha, the count of present pixels.
+    planes: alpha ? 5 : 4,
+    add({ x, y, width, height, data, stride }, cells, sums) {
       const size = cells.width * cells.height
-      const plane = (i: number) => sums.subarray(i * size, (i + 1) * size)
-      const all = marked || alpha || !whole ? work(2 * pixels) : undefined
-      const present = all?.subarray(0, pixels).fill(1)
-      const weights = all?.subarray(pixels)
-      if (present && marked) presence(tile, present)
-      const samples = (channel: number) =>
-        readWindow(tile, tile, { channel, missing: never }, 0, 0, read).samples
-      // A color that is not a number would spoil the whole average.
-      if (present && !whole)
-        for (let c = 0; c < channels; c++) {
-          const found = samples(c)
-          for (let i = 0; i < pixels; i++) if (Number.isNaN(found[i])) present[i] = 0
+      const right = cells.x + cells.width
+      const bottom = cells.y + cells.height
+      let first = cells.x
+      while (first < right && (across[first + 1] ?? 0) <= x) first++
+      let row = cells.y
+      for (let line = 0; line < height; line++) {
+        while (row < bottom && (down[row + 1] ?? 0) <= y + line) row++
+        if (row === bottom) break
+        if ((down[row] ?? 0) > y + line) continue
+        let at = line * stride
+        let cell = (row - cells.y) * cells.width + first - cells.x
+        for (let col = first; col < right && (across[col] ?? 0) < x + width; col++, cell++) {
+          const end = line * stride + Math.min(width, (across[col + 1] ?? 0) - x) * channels
+          let red = 0
+          let green = 0
+          let blue = 0
+          let weight = 0
+          let pixels = 0
+          for (; at < end; at += channels) {
+            const r = data[at] ?? 0
+            const g = data[at + 1] ?? 0
+            const b = data[at + 2] ?? 0
+            if (
+              marked &&
+              missing[0]?.includes(r) &&
+              missing[1]?.includes(g) &&
+              missing[2]?.includes(b)
+            )
+              continue
+            const opacity = alpha ? Number(data[at + 3]) : 1
+            red += Number(r) * opacity
+            green += Number(g) * opacity
+            blue += Number(b) * opacity
+            weight += opacity
+            pixels++
+          }
+          sums[cell] = (sums[cell] ?? 0) + red
+          sums[cell + size] = (sums[cell + size] ?? 0) + green
+          sums[cell + 2 * size] = (sums[cell + 2 * size] ?? 0) + blue
+          sums[cell + 3 * size] = (sums[cell + 3 * size] ?? 0) + weight
+          if (alpha) {
+            sums[cell + 4 * size] = (sums[cell + 4 * size] ?? 0) + pixels
+          }
         }
-      if (weights && present) {
-        if (alpha) {
-          const opacity = samples(3)
-          for (let i = 0; i < pixels; i++) weights[i] = present[i] ? (opacity[i] ?? 0) : 0
-          for (let i = 0; i < pixels; i++) if (!present[i]) opacity[i] = 0
-          addSamples(tile, opacity, present, across, down, cells, plane(4), plane(5))
-        } else weights.set(present)
-      }
-      for (let c = 0; c < 3; c++) {
-        const found = samples(c)
-        if (present && !whole) for (let i = 0; i < pixels; i++) if (!present[i]) found[i] = 0
-        addSamples(tile, found, weights, across, down, cells, plane(c), c ? undefined : plane(3))
       }
     },
     write({ width, height }, sums, rows, output, start, stride) {
       const to: { [index: number]: number | bigint } = output
       const size = width * height
-      const round = (value: number) => (whole ? Math.floor(value + 0.5) : value)
+      const round = (value: number) => Math.floor(value + 0.5)
       for (let row = 0, i = 0; row < rows; row++)
         for (let x = 0, at = start + row * stride; x < width; x++, i++, at += channels) {
           const total = sums[3 * size + i] ?? 0
-          const pixels = alpha ? (sums[5 * size + i] ?? 0) : total
+          const pixels = alpha ? (sums[4 * size + i] ?? 0) : total
           for (let c = 0; c < 3; c++)
             to[at + c] = total
               ? round((sums[c * size + i] ?? 0) / total)
@@ -305,7 +317,7 @@ export function averageColors(
                 ? 0
                 : (fill[c] ?? 0)
           if (marked && total) presentColor(output, at, missing, (sums[i] ?? 0) / total)
-          if (alpha) to[at + 3] = pixels ? round((sums[4 * size + i] ?? 0) / pixels) : 0
+          if (alpha) to[at + 3] = pixels ? round(total / pixels) : 0
         }
     },
   }

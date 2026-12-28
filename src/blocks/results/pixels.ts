@@ -1,5 +1,5 @@
 import { arrays, copyTile } from '../../engine/tile.ts'
-import type { EngineValue } from '../../engine/types.ts'
+import type { EngineValue, Tile } from '../../engine/types.ts'
 import type { CropOptions } from '../../pipeline.ts'
 import type { ScientificAxisDescriptor, ScientificConversion } from '../../scientific/dataset.ts'
 import type { NumericArray, NumericSampleType } from '../../scientific/numeric-tile.ts'
@@ -26,22 +26,38 @@ export interface PixelsResult {
   readonly region: Readonly<CropOptions>
 }
 
+export const outputShape = (image: Step['image']) =>
+  image.compact ? { ...image, type: 'float32' as const } : image
+
+/** Round packed samples only when writing an output. A region can have gaps between rows. */
+export function copySamples(tile: Tile, output: Tile) {
+  const { data, x, y, width, height, channels, stride } = tile
+  if (!(data instanceof Float64Array && output.data instanceof Float32Array))
+    return copyTile(tile, output)
+  let at = (y - output.y) * output.stride + (x - output.x) * channels
+  for (let row = 0; row < height; row++, at += output.stride) {
+    const start = row * stride
+    output.data.set(data.subarray(start, start + width * channels), at)
+  }
+}
+
 /** Every sample in one array, with the facts that give it a meaning. */
 export function pixelsOf(context: Context, step: Step): EngineValue<PixelsResult> {
-  const { image, components, layout } = step
+  const { components, layout } = step
+  const image = outputShape(step.image)
   const { width, height, channels, type } = image
   return ownValue(context, {
     key: `${image.key}:pixels`,
     name: 'pixels',
     needs: [],
-    image,
+    image: step.image,
     block: 256,
     bytes: imageBytes(image),
     begin() {
       const data = new arrays[type](width * height * channels)
       const all = { x: 0, y: 0, width, height, channels, stride: width * channels, data }
       return {
-        add: (tile) => copyTile(tile, all),
+        add: (tile) => copySamples(tile, all),
         finish: () => ({
           width,
           height,

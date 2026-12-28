@@ -138,59 +138,31 @@ export const validatedProfile = (
   return { profileBytes, allTags: tags(profile, profileBytes) }
 }
 
-const utf16BigEndian = (data: Uint8Array): string => {
-  if (data.byteLength % 2 !== 0) throw invalidInput('ICC localized description is malformed')
-  const characters: string[] = []
-  for (let offset = 0; offset < data.byteLength; offset += 2) {
-    const code = uint16(data, offset)
-    if (code !== 0) characters.push(String.fromCharCode(code))
-  }
-  return characters.join('').trim()
-}
-
+/** The name of a profile. A damaged name does not change the colors, so it counts as no name. */
 const profileDescription = (
   profile: Uint8Array,
   allTags: ReadonlyMap<string, IccTag>,
 ): string | undefined => {
   const tag = allTags.get('desc')
   if (!tag) return undefined
-  const type = signature(profile, tag.offset)
-  if (type === 'desc') {
-    if (tag.size < 12) throw invalidInput('ICC profile description is truncated')
-    const length = uint32(profile, tag.offset + 8)
-    if (length < 1 || 12 + length > tag.size) {
-      throw invalidInput('ICC profile description has an invalid extent')
-    }
-    if (profile[tag.offset + 12 + length - 1] !== 0) {
-      throw invalidInput('ICC profile description is not null terminated')
-    }
-    const bytes = profile.subarray(tag.offset + 12, tag.offset + 12 + length - 1)
-    return new TextDecoder('latin1').decode(bytes).trim() || undefined
+  const { offset, size } = tag
+  const type = signature(profile, offset)
+  if (type === 'desc' && size >= 12) {
+    const end = 12 + uint32(profile, offset + 8)
+    if (end > size) return undefined
+    const text = profile.subarray(offset + 12, offset + end)
+    return new TextDecoder('latin1').decode(text).replaceAll('\0', '').trim() || undefined
   }
-  if (type === 'mluc') {
-    if (tag.size < 16) throw invalidInput('ICC localized description is truncated')
-    const count = uint32(profile, tag.offset + 8)
-    const recordBytes = uint32(profile, tag.offset + 12)
-    if (count > 4096 || recordBytes !== 12 || 16 + count * recordBytes > tag.size) {
-      throw invalidInput('ICC localized description table is invalid')
-    }
-    for (let index = 0; index < count; index += 1) {
-      const record = tag.offset + 16 + index * recordBytes
-      const length = uint32(profile, record + 4)
-      const relativeOffset = uint32(profile, record + 8)
-      if (
-        length % 2 !== 0 ||
-        relativeOffset < 16 + count * recordBytes ||
-        relativeOffset + length > tag.size
-      ) {
-        throw invalidInput('ICC localized description has an invalid extent')
-      }
-      const value = utf16BigEndian(
-        profile.subarray(tag.offset + relativeOffset, tag.offset + relativeOffset + length),
-      )
+  if (type === 'mluc' && size >= 16) {
+    const end = Math.min(size, 16 + uint32(profile, offset + 8) * 12)
+    for (let record = 16; record + 12 <= end; record += 12) {
+      const start = uint32(profile, offset + record + 8)
+      const stop = start + uint32(profile, offset + record + 4)
+      if (stop > size) continue
+      const text = profile.subarray(offset + start, offset + stop)
+      const value = new TextDecoder('utf-16be').decode(text).replaceAll('\0', '').trim()
       if (value) return value
     }
-    return undefined
   }
   return undefined
 }
@@ -806,7 +778,7 @@ export const adaptedSrgbMatrix = (
   const sourceCone = multiplyMatrixVector(bradford, white)
   const destinationCone = multiplyMatrixVector(bradford, [0.95047, 1, 1.08883])
   if (sourceCone.some((value) => !Number.isFinite(value) || Math.abs(value) < 1e-12)) {
-    throw invalidInput('PNG cHRM white point cannot be chromatically adapted')
+    throw invalidInput('The white point is not a color that can be adapted to sRGB')
   }
   const adaptation = multiply3x3(
     inverseBradford,
@@ -1327,32 +1299,40 @@ const cmykTransform = (
   }
 }
 
-export const parseJpegIccTransform = (profile: Uint8Array): JpegIccTransform => {
-  const { allTags } = validatedProfile(profile)
-  const colorSpace = signature(profile, 16)
+const connectionSpace = (profile: Uint8Array): 'Lab ' | 'XYZ ' => {
   const pcs = signature(profile, 20)
   if (pcs !== 'Lab ' && pcs !== 'XYZ ') throw invalidInput(`ICC PCS ${pcs} is unsupported`)
-  if (colorSpace === 'RGB ') return rgbTransform(profile, allTags, pcs)
-  if (colorSpace === 'CMYK') return cmykTransform(profile, allTags, pcs)
-  throw invalidInput(`ICC input color space ${colorSpace} is unsupported`)
+  return pcs
 }
 
-export const parseRgbIccTransform = (profile: Uint8Array): RgbIccTransform => {
-  const transform = parseJpegIccTransform(profile)
-  if (transform.kind !== 'rgb') {
+/** Apps without CMYK files leave out its code, so keep this apart from `parseJpegIccTransform`. */
+export const parseRgbIccTransform = (profile: Uint8Array, entries = 256): RgbIccTransform => {
+  const { allTags } = validatedProfile(profile)
+  if (signature(profile, 16) !== 'RGB ')
     throw invalidInput('Embedded ICC profile must use the RGB input color space')
-  }
-  return transform
+  return rgbTransform(profile, allTags, connectionSpace(profile), entries)
 }
 
 /** Parse the same supported RGB profile families with 16-bit input curves. */
-export const parseRgbIccTransform16 = (profile: Uint8Array): RgbIccTransform => {
+export const parseRgbIccTransform16 = (profile: Uint8Array): RgbIccTransform =>
+  parseRgbIccTransform(profile, 65_536)
+
+export const parseCmykIccTransform = (profile: Uint8Array, entries = 256): CmykIccTransform => {
   const { allTags } = validatedProfile(profile)
-  if (signature(profile, 16) !== 'RGB ')
-    throw invalidInput('Embedded ICC profile must use RGB input')
-  const pcs = signature(profile, 20)
-  if (pcs !== 'Lab ' && pcs !== 'XYZ ') throw invalidInput(`ICC PCS ${pcs} is unsupported`)
-  return rgbTransform(profile, allTags, pcs, 65_536)
+  if (signature(profile, 16) !== 'CMYK')
+    throw invalidInput('Embedded ICC profile must use the CMYK input color space')
+  return cmykTransform(profile, allTags, connectionSpace(profile), entries)
+}
+
+export const parseCmykIccTransform16 = (profile: Uint8Array): CmykIccTransform =>
+  parseCmykIccTransform(profile, 65_536)
+
+export const parseJpegIccTransform = (profile: Uint8Array): JpegIccTransform => {
+  validatedProfile(profile)
+  const colorSpace = signature(profile, 16)
+  if (colorSpace === 'RGB ') return parseRgbIccTransform(profile)
+  if (colorSpace === 'CMYK') return parseCmykIccTransform(profile)
+  throw invalidInput(`ICC input color space ${colorSpace} is unsupported`)
 }
 
 /**
@@ -1365,20 +1345,19 @@ const grayCurveLinear = (value: number, lab: boolean): number => {
   return lightness > 8 ? ((lightness + 16) / 116) ** 3 : (lightness * 27) / 24_389
 }
 
-export const parseGrayIccTransform16 = (profile: Uint8Array): Uint16Array => {
+/** Linear light from a stored gray value between 0 and 1. */
+const grayProfile = (profile: Uint8Array): ((value: number) => number) => {
   const { allTags } = validatedProfile(profile)
   if (signature(profile, 16) !== 'GRAY')
-    throw invalidInput('Embedded ICC profile must use grayscale input')
+    throw invalidInput('Embedded ICC profile must use the grayscale input color space')
   const curve = requiredTag(allTags, 'kTRC')
   const lab = signature(profile, 20) === 'Lab '
-  return Uint16Array.from({ length: 65_536 }, (_, value) =>
-    Math.round(
-      Math.max(
-        0,
-        Math.min(1, linearToSrgb(grayCurveLinear(curveValue(profile, curve, value / 65_535), lab))),
-      ) * 65_535,
-    ),
-  )
+  return (value) => grayCurveLinear(curveValue(profile, curve, value), lab)
+}
+
+export const parseGrayIccTransform16 = (profile: Uint8Array): Uint16Array => {
+  const linear = grayProfile(profile)
+  return Uint16Array.from({ length: 65_536 }, (_, value) => encodeLinear16(linear(value / 65_535)))
 }
 
 /** Float source values evaluate the declared gray curve before final display quantization. */
@@ -1392,29 +1371,14 @@ export const parseGrayIccFloatTransform16 = (profile: Uint8Array): ((sample: num
   return (sample) => encodeLinear16(curveValue(profile, curve, Math.max(0, Math.min(1, sample))))
 }
 
-export const parseCmykIccTransform16 = (profile: Uint8Array): CmykIccTransform => {
-  const { allTags } = validatedProfile(profile)
-  if (signature(profile, 16) !== 'CMYK')
-    throw invalidInput('Embedded ICC profile must use CMYK input')
-  const pcs = signature(profile, 20)
-  if (pcs !== 'Lab ' && pcs !== 'XYZ ') throw invalidInput(`ICC PCS ${pcs} is unsupported`)
-  return cmykTransform(profile, allTags, pcs, 65_536)
-}
-
 /**
  * A GRAY profile's curve applied equally to the R, G and B samples of gray pixels a decoder
  * expanded to RGB or RGBA, converting them to sRGB.
  */
 export const parseGrayIccAsRgbTransform = (profile: Uint8Array, entries = 256): RgbIccTransform => {
-  const { allTags } = validatedProfile(profile)
-  if (signature(profile, 16) !== 'GRAY')
-    throw invalidInput('Embedded ICC profile must use grayscale input')
-  const pcs = signature(profile, 20)
-  if (pcs !== 'Lab ' && pcs !== 'XYZ ') throw invalidInput(`ICC PCS ${pcs} is unsupported`)
-  const tag = requiredTag(allTags, 'kTRC')
-  const curve = Float32Array.from({ length: entries }, (_, value) =>
-    grayCurveLinear(curveValue(profile, tag, value / (entries - 1)), pcs === 'Lab '),
-  )
+  const linear = grayProfile(profile)
+  connectionSpace(profile)
+  const curve = Float32Array.from({ length: entries }, (_, value) => linear(value / (entries - 1)))
   return transformFromMatrixAndCurves(
     Float64Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1),
     curve,
@@ -1424,47 +1388,43 @@ export const parseGrayIccAsRgbTransform = (profile: Uint8Array, entries = 256): 
 }
 
 export const parseGrayIccTransform = (profile: Uint8Array): Uint8Array => {
-  const { allTags } = validatedProfile(profile)
-  if (signature(profile, 16) !== 'GRAY') {
-    throw invalidInput('Embedded ICC profile must use the grayscale input color space')
-  }
-  const curve = requiredTag(allTags, 'kTRC')
-  const lab = signature(profile, 20) === 'Lab '
+  const linear = grayProfile(profile)
   const encode = srgbEncodeLut()
-  return Uint8Array.from({ length: 256 }, (_, value) =>
-    encodeLinear(grayCurveLinear(curveValue(profile, curve, value / 255), lab), encode),
-  )
-}
-
-export const parseCmykIccTransform = (profile: Uint8Array): CmykIccTransform => {
-  const transform = parseJpegIccTransform(profile)
-  if (transform.kind !== 'cmyk') {
-    throw invalidInput('Embedded ICC profile must use the CMYK input color space')
-  }
-  return transform
+  return Uint8Array.from({ length: 256 }, (_, value) => encodeLinear(linear(value / 255), encode))
 }
 
 const encodeLinear = (value: number, table: Uint8Array): number =>
   table[value > 0 ? (value < 1 ? (value * SRGB_ENCODE_STEPS + 0.5) | 0 : SRGB_ENCODE_STEPS) : 0] ??
   0
 
-export const tiffCieLabToSrgb = (lightness: number, a: number, b: number): number => {
-  const fy = (lightness + 16) / 116
-  const fx = fy + a / 500
-  const fz = fy - b / 200
-  const epsilon = 216 / 24_389
-  const inverseScale = 27 / 24_389
-  const fx3 = fx * fx * fx
-  const fy3 = fy * fy * fy
-  const fz3 = fz * fz * fz
-  const x = 0.95047 * (fx3 > epsilon ? fx3 : (116 * fx - 16) * inverseScale)
-  const y = fy3 > epsilon ? fy3 : (116 * fy - 16) * inverseScale
-  const z = 1.08883 * (fz3 > epsilon ? fz3 : (116 * fz - 16) * inverseScale)
+/**
+ * Turns the ratios X/Xn, Y/Yn and Z/Zn of a Lab color into linear sRGB. The white point is a
+ * chromaticity, and it becomes the white of sRGB.
+ */
+export const labToSrgbMatrix = (x: number, y: number): Float64Array => {
+  const white = [x / y, 1, (1 - x - y) / y] as const
+  return adaptedSrgbMatrix(Float64Array.of(white[0], 0, 0, 0, 1, 0, 0, 0, white[2]), white)
+}
+
+export const labToSrgb = (
+  lightness: number,
+  a: number,
+  b: number,
+  matrix: Float64Array,
+): number => {
+  const ratio = (value: number): number =>
+    value > 6 / 29 ? value * value * value : ((116 * value - 16) * 27) / 24_389
+  const middle = (lightness + 16) / 116
+  const x = ratio(middle + a / 500)
+  const y = ratio(middle)
+  const z = ratio(middle - b / 200)
   const encode = srgbEncodeLut()
-  const red = encodeLinear(3.2404542 * x - 1.5371385 * y - 0.4985314 * z, encode)
-  const green = encodeLinear(-0.969266 * x + 1.8760108 * y + 0.041556 * z, encode)
-  const blue = encodeLinear(0.0556434 * x - 0.2040259 * y + 1.0572252 * z, encode)
-  return (red << 16) | (green << 8) | blue
+  const linear = (row: number): number =>
+    encodeLinear(
+      (matrix[row] ?? 0) * x + (matrix[row + 1] ?? 0) * y + (matrix[row + 2] ?? 0) * z,
+      encode,
+    )
+  return (linear(0) << 16) | (linear(3) << 8) | linear(6)
 }
 
 const sampleCurveLut = (curve: Float32Array, input: number): number => {
@@ -1788,24 +1748,25 @@ const applyRgbIccBlock = (block: PixelBlock, transform: RgbIccTransform): void =
   applyRgbPixels(block.data, channels, block.stride, block.width, block.height, transform)
 }
 
-export class ColorManagedDecoder implements ImageDecoder {
+/** A decoder whose samples are sRGB. */
+abstract class SrgbDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
   readonly capabilities: DecoderCapabilities
   readonly colorSemantics: PixelColorSemantics
-  readonly #decoder: ImageDecoder
-  readonly #transform: RgbIccTransform
+  readonly sourceColor: PixelColorSemantics | undefined
+  protected readonly decoder: ImageDecoder
 
-  constructor(decoder: ImageDecoder, transform: RgbIccTransform) {
-    this.#decoder = decoder
-    this.#transform = transform
+  constructor(decoder: ImageDecoder, family: 'gray' | 'rgb') {
+    this.decoder = decoder
     this.width = decoder.width
     this.height = decoder.height
     this.pixelFormat = decoder.pixelFormat
     this.capabilities = decoder.capabilities
+    this.sourceColor = decoder.colorSemantics
     this.colorSemantics = Object.freeze({
-      family: 'rgb',
+      family,
       primaries: 'srgb',
       transfer: Object.freeze({ kind: 'srgb' }),
       matrix: 'identity',
@@ -1815,8 +1776,19 @@ export class ColorManagedDecoder implements ImageDecoder {
     })
   }
 
+  abstract decode(request?: DecodeRequest): AsyncGenerator<PixelBlock>
+}
+
+export class ColorManagedDecoder extends SrgbDecoder {
+  readonly #transform: RgbIccTransform
+
+  constructor(decoder: ImageDecoder, transform: RgbIccTransform) {
+    super(decoder, 'rgb')
+    this.#transform = transform
+  }
+
   async *decode(request?: DecodeRequest): AsyncGenerator<PixelBlock> {
-    for await (const block of this.#decoder.decode(request)) {
+    for await (const block of this.decoder.decode(request)) {
       applyRgbIccBlock(block, this.#transform)
       yield Object.freeze({ ...block, colorSemantics: this.colorSemantics })
     }
@@ -1828,37 +1800,18 @@ export type DeepColorTransform =
   | { readonly kind: 'gray' | 'rgb'; readonly table: Uint16Array }
 
 /** Converts big-endian 16-bit gray, RGB or straight-alpha RGBA rows to 16-bit sRGB in place. */
-export class ColorManagedDecoder16 implements ImageDecoder {
-  readonly width: number
-  readonly height: number
-  readonly pixelFormat: PixelFormat
-  readonly capabilities: DecoderCapabilities
-  readonly colorSemantics: PixelColorSemantics
-  readonly #decoder: ImageDecoder
+export class ColorManagedDecoder16 extends SrgbDecoder {
   readonly #color: DeepColorTransform
 
   constructor(decoder: ImageDecoder, color: DeepColorTransform) {
-    this.#decoder = decoder
+    super(decoder, color.kind)
     this.#color = color
-    this.width = decoder.width
-    this.height = decoder.height
-    this.pixelFormat = decoder.pixelFormat
-    this.capabilities = decoder.capabilities
-    this.colorSemantics = Object.freeze({
-      family: color.kind,
-      primaries: 'srgb',
-      transfer: Object.freeze({ kind: 'srgb' }),
-      matrix: 'identity',
-      range: 'full',
-      alpha: decoder.pixelFormat === 'rgba16' ? 'straight' : 'none',
-      provenance: 'decoder-converted',
-    })
   }
 
   async *decode(request?: DecodeRequest): AsyncGenerator<PixelBlock> {
     const scratch = new Uint16Array(3)
     const color = this.#color
-    for await (const block of this.#decoder.decode(request)) {
+    for await (const block of this.decoder.decode(request)) {
       const pixelBytes =
         color.kind === 'gray'
           ? block.format === 'gray16'
@@ -1907,34 +1860,16 @@ export class ColorManagedDecoder16 implements ImageDecoder {
   }
 }
 
-export class GrayColorManagedDecoder implements ImageDecoder {
-  readonly width: number
-  readonly height: number
-  readonly pixelFormat: PixelFormat
-  readonly capabilities: DecoderCapabilities
-  readonly colorSemantics = Object.freeze({
-    family: 'gray',
-    primaries: 'srgb',
-    transfer: Object.freeze({ kind: 'srgb' as const }),
-    matrix: 'identity',
-    range: 'full',
-    alpha: 'none',
-    provenance: 'decoder-converted',
-  } as const)
-  readonly #decoder: ImageDecoder
+export class GrayColorManagedDecoder extends SrgbDecoder {
   readonly #transform: Uint8Array
 
   constructor(decoder: ImageDecoder, transform: Uint8Array) {
-    this.#decoder = decoder
+    super(decoder, 'gray')
     this.#transform = transform
-    this.width = decoder.width
-    this.height = decoder.height
-    this.pixelFormat = decoder.pixelFormat
-    this.capabilities = decoder.capabilities
   }
 
   async *decode(request?: DecodeRequest): AsyncGenerator<PixelBlock> {
-    for await (const block of this.#decoder.decode(request)) {
+    for await (const block of this.decoder.decode(request)) {
       if (block.format !== 'gray8') {
         throw unsupportedOperation(`Grayscale color conversion does not support ${block.format}`)
       }
@@ -2057,6 +1992,38 @@ export const writeCmykIcc = (
 const encodeLinear16 = (linear: number): number => {
   if (!Number.isFinite(linear)) throw invalidInput('ICC conversion produced nonfinite color')
   return Math.round(Math.max(0, Math.min(1, linearToSrgb(linear))) * 65_535)
+}
+
+/** Writes a color of the profile connection space, D50 with values from 0 to 1, as 16-bit sRGB. */
+const writeSrgb16 = (
+  first: number,
+  second: number,
+  third: number,
+  /** The number that stands for the end of the range, when the space is Lab. It is XYZ otherwise. */
+  labMaximum: number | undefined,
+  output: Uint16Array,
+  offset: number,
+): void => {
+  const scale = 65_535 / (labMaximum ?? 32_768)
+  let x = first * scale
+  let y = second * scale
+  let z = third * scale
+  if (labMaximum) {
+    const fy = (Math.min(1, x) * 100 + 16) / 116
+    const fx = fy + (Math.min(1, y) * 255 - 128) / 500
+    const fz = fy - (Math.min(1, z) * 255 - 128) / 200
+    const e = 216 / 24_389
+    const k = 27 / 24_389
+    x = 0.9642 * (fx ** 3 > e ? fx ** 3 : (116 * fx - 16) * k)
+    y = fy ** 3 > e ? fy ** 3 : (116 * fy - 16) * k
+    z = 0.8249 * (fz ** 3 > e ? fz ** 3 : (116 * fz - 16) * k)
+  }
+  const d65x = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
+  const d65y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
+  const d65z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
+  output[offset] = encodeLinear16(3.2404542 * d65x - 1.5371385 * d65y - 0.4985314 * d65z)
+  output[offset + 1] = encodeLinear16(-0.969266 * d65x + 1.8760108 * d65y + 0.041556 * d65z)
+  output[offset + 2] = encodeLinear16(0.0556434 * d65x - 0.2040259 * d65y + 1.0572252 * d65z)
 }
 
 /** Barycentric weights along the tetrahedron selected by sorted cell fractions. */
@@ -2210,32 +2177,8 @@ export const writeRgbIcc16 = (
     curves[2],
     (matrix[6] ?? 0) * m0 + (matrix[7] ?? 0) * m1 + (matrix[8] ?? 0) * m2 + (matrix[11] ?? 0),
   )
-  let x: number
-  let y: number
-  let z: number
-  if (transform.pcs === 'Lab ') {
-    const fy =
-      (Math.min(1, first * (65_535 / (transform.labMaximum ?? 65_280))) * 100) / 116 + 16 / 116
-    const fx =
-      fy + (Math.min(1, second * (65_535 / (transform.labMaximum ?? 65_280))) * 255 - 128) / 500
-    const fz =
-      fy - (Math.min(1, third * (65_535 / (transform.labMaximum ?? 65_280))) * 255 - 128) / 200
-    const e = 216 / 24_389
-    const k = 27 / 24_389
-    x = 0.9642 * (fx ** 3 > e ? fx ** 3 : (116 * fx - 16) * k)
-    y = fy ** 3 > e ? fy ** 3 : (116 * fy - 16) * k
-    z = 0.8249 * (fz ** 3 > e ? fz ** 3 : (116 * fz - 16) * k)
-  } else {
-    x = first * (65_535 / 32_768)
-    y = second * (65_535 / 32_768)
-    z = third * (65_535 / 32_768)
-  }
-  const d65x = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
-  const d65y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
-  const d65z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
-  output[offset] = encodeLinear16(3.2404542 * d65x - 1.5371385 * d65y - 0.4985314 * d65z)
-  output[offset + 1] = encodeLinear16(-0.969266 * d65x + 1.8760108 * d65y + 0.041556 * d65z)
-  output[offset + 2] = encodeLinear16(0.0556434 * d65x - 0.2040259 * d65y + 1.0572252 * d65z)
+  const maximum = transform.pcs === 'Lab ' ? (transform.labMaximum ?? 65_280) : undefined
+  writeSrgb16(first, second, third, maximum, output, offset)
 }
 
 /** Evaluates the supported lut16 CMYK family at 16-bit input and output precision. */
@@ -2273,31 +2216,6 @@ export const writeCmykIcc16 = (
   first = outputCurve(transform, 0, first)
   second = outputCurve(transform, 1, second)
   third = outputCurve(transform, 2, third)
-  let x: number
-  let y: number
-  let z: number
-  if (transform.pcs === 'Lab ') {
-    const legacy = 65_535 / 65_280
-    first = Math.min(1, first * legacy)
-    second = Math.min(1, second * legacy)
-    third = Math.min(1, third * legacy)
-    const fy = (first * 100 + 16) / 116
-    const fx = fy + (second * 255 - 128) / 500
-    const fz = fy - (third * 255 - 128) / 200
-    const e = 216 / 24_389
-    const k = 27 / 24_389
-    x = 0.9642 * (fx ** 3 > e ? fx ** 3 : (116 * fx - 16) * k)
-    y = fy ** 3 > e ? fy ** 3 : (116 * fy - 16) * k
-    z = 0.8249 * (fz ** 3 > e ? fz ** 3 : (116 * fz - 16) * k)
-  } else {
-    x = first * (65_535 / 32_768)
-    y = second * (65_535 / 32_768)
-    z = third * (65_535 / 32_768)
-  }
-  const d65x = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
-  const d65y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
-  const d65z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
-  output[offset] = encodeLinear16(3.2404542 * d65x - 1.5371385 * d65y - 0.4985314 * d65z)
-  output[offset + 1] = encodeLinear16(-0.969266 * d65x + 1.8760108 * d65y + 0.041556 * d65z)
-  output[offset + 2] = encodeLinear16(0.0556434 * d65x - 0.2040259 * d65y + 1.0572252 * d65z)
+  const maximum = transform.pcs === 'Lab ' ? 65_280 : undefined
+  writeSrgb16(first, second, third, maximum, output, offset)
 }

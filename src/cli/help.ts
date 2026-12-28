@@ -1,4 +1,5 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { commandName } from '../collect/name.ts'
 import { invalidInput } from '../errors.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import { nearest } from './arguments.ts'
@@ -8,7 +9,7 @@ const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
-  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--limits FILE]'
+  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--tolerant-decoding partial] [--limits FILE]'
 const programFlags = `[--input NAME=FILE] ${selectionFlags}`
 
 interface Usage {
@@ -43,7 +44,7 @@ const usage = {
   view: {
     line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
     commands: [
-      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--tolerant-decoding partial] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage view plan.tif',
@@ -56,26 +57,37 @@ const usage = {
     about: ['inspection'],
   },
   text: {
-    line: 'text FILE: read a PDF page as lines of text or words with pixel positions',
-    commands: ['text FILE|URL [--page N] [--json] [--fonts DIR|none] [--limits FILE]'],
-    examples: ['purejsimage text paper.pdf --page 3 --json'],
+    line: 'text FOLDER|FILE...: read PDFs and pictures as lines or words with positions',
+    commands: [
+      'text FOLDER|FILE|URL ... [--page N | --pages all|2-9|3,5] [--json] [--output NEW.txt|NEW.jsonl] [--check NEW.png] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE]',
+    ],
+    examples: [
+      'purejsimage text reports --output words.txt',
+      'purejsimage text paper.pdf --page 3 --json',
+      'purejsimage text scan.pdf --page 3 --words tesseract',
+    ],
     result:
-      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words prints only a note on stderr. A scan without text needs OCR.',
+      'Read the first 20 pages of one PDF or every page in a folder or list. Use --pages all to go past page 20. --page N reads one page. --json prints one line per page with file, page, pageCount, notes and doubts. Each word is [text,x,y,width,height] in view pixels. Check ~~crossed~~, [hidden words] and [? uncertain] against the picture. [x] is a chosen check box and [ ] an empty one. --check NEW.png shows marked words on up to eight sheets. Install Tesseract and use --words tesseract for pictures and scans, or --words tesseract:deu for German. --hidden-words replace reads scans again. Exit 2 means some input failed.',
   },
   cite: {
     line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
     commands: [
-      'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
-      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
-      'cite CITATION.json FILE|URL [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--words tesseract] [--hidden-words replace] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite FILE|URL --row NAME --heading NAME [--near TEXT] [--page N], with the other options of --find',
+      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--tolerant-decoding partial] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
+      'cite FILE|URL --point X,Y | --measure mean|minimum|maximum [--region X,Y,W,H] [--dataset N] [--at AXIS=N] [--component N]',
+      'cite FILE|URL --measure REQUEST.json [--point X,Y] | --measure PROGRAM.json [--object LABEL --column NAME]',
+      'cite CITATION.json FILE|URL, with the options above that do not say where to look',
     ],
     examples: [
-      "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
+      'purejsimage cite report.pdf --find 0.38 --max-tokens 400',
+      "purejsimage cite report.pdf --row 30 --heading 'Bits per pixel'",
       'purejsimage cite photo.jpg --region 100,200,300,150',
-      'purejsimage cite report-cite-23.4.json report.pdf',
+      'purejsimage cite map.wdf --at shift=27 --point 37,28',
+      'purejsimage cite report-cite-0.38-t400.json report.pdf',
     ],
     result:
-      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. With a citation, print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
+      'A search exits 0 even for no or unclear. Read found, reason and the places with their page, row and headings. Check the picture before using a value. Save the JSON citation to check it again. Use --row and --heading for an unknown value. Repeat one for a group and its row, or for two headings. For unclear, try --near. For scans use view and --region. Or use --words tesseract and check the digits. With CITATION.json, read same. Exit 0 means yes, 2 unclear and 1 no or an error. Errors leave stdout empty. For same no, only --output writes a picture.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -93,7 +105,7 @@ const usage = {
   convert: {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
-      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--tolerant-decoding partial] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
@@ -107,6 +119,8 @@ const usage = {
     commands: [
       `run PROGRAM.json FILE|URL [--out NAME=NEW_FILE] ${programFlags} [--region X,Y,W,H]`,
       `run PROGRAM.json FILE FILE|DIRECTORY [--out table=NEW.csv|NEW.json] [--each AXIS] ${programFlags} [--region X,Y,W,H]`,
+      'run JSON FILE|URL',
+      `run ${sourceFlags} --request REQUEST.json|JSON [--example]`,
       `run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
       `run ${registeredFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
     ],
@@ -117,14 +131,42 @@ const usage = {
       `purejsimage run ${exampleInput} --plan job.json --output result --embed-subset`,
     ],
     result:
-      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --plan the command runs a measurement plan and creates a new result directory.',
+      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --request, give a file or inline JSON for the mean and first ten positions. Add above, below or order (highest, lowest or file) for places and --output NEW_DIRECTORY for CSV and plots. Set reject to spectrum and saturation to the detector limit to check all channels. Start from inspect FILE. Set roi to {"x":0,"y":0,"width":1,"height":1} for the first pixel or change the coordinates and size in pixels. For NDVI set maskClouds to true to use the scene classification band or false to skip it. For each peak use {"from":a,"to":b} or {"nearest":position} for one channel. Give both backgrounds as inclusive windows. Replace all example windows and remove --example. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
+  },
+  tables: {
+    line: 'tables FILE|FOLDER: every table of a PDF, each value with its row, heading and doubts',
+    commands: [
+      'tables FILE|URL [--page N] [--row NAME] [--heading NAME] [--csv | --json] [--output NEW.csv|NEW.json] [--pictures NEW_FOLDER] [--check NEW.png] [--max-tokens N] [--for MODEL] [--max-cells N] [--words tesseract] [--hidden-words replace] [--fonts DIR|none] [--limits FILE] [--overwrite]',
+      'tables FOLDER|FILE... [the same flags without --page]',
+      'tables FOLDER|FILE... --names [PHRASE] [--names PHRASE] [--max-names N] [--all] [--json] [--output JOB.json]',
+    ],
+    examples: [
+      'purejsimage tables report.pdf --page 3',
+      "purejsimage tables reports --row 'Standby power' --output power.csv --pictures power",
+    ],
+    result:
+      'Merged cells repeat in every row. ? marks a doubt explained below. --csv gives one line for each row of all files, with one column per heading. See "unit of numbers" for shared units. "sure" says no for a row with a doubt. --row and --heading keep the rows and columns with this name, by the rules of cite. Repeat them for names from the group down. Use --row alone to keep the limit beside the readings. --pictures saves each row. --check NEW.png shows uncertain cells. A folder gives CSV. --names lists common names of rows and headings, or finds each phrase in all files. --output JOB.json saves them as a job for evidence. Without a phrase it reads a sample, unless --all is given. Exit code 2 means that a file could not be read.',
+  },
+  [commandName]: {
+    line: `${commandName} FOLDER --job JOB.json: one table of values from many files, each with a citation`,
+    commands: [
+      `${commandName} FOLDER|FILE... --job JOB.json --output RESULT [--check NEW.png] [--max-seconds N] [--fonts DIR|none] [--limits FILE]`,
+      `${commandName} RESULT [FOLDER] --check [NEW.png]`,
+    ],
+    examples: [
+      `purejsimage ${commandName} reports --job power.json --output result`,
+      `purejsimage ${commandName} result --check`,
+    ],
+    result:
+      'JOB.json asks for values as cite does, for example {"values":{"power":{"row":"Output power","heading":"Measured","unit":"W","max":"limit"},"limit":{"row":"Output power","heading":"Limit","unit":"W"}}}. "ask" tries questions until one has a certain answer. "each" gives a line for every row of a table: set it to the heading over the names of the rows. {"row":"Standby power","each":"value","unit":"W","max":{"heading":"Limit"}} compares each reading with its limit, even in a merged cell. "unit" converts prefixes, and "min" and "max" take a number, the name of another value or such a heading. RESULT gets table.csv, report.html, and a citation and a picture for each value. States are yes, look (found with a note), unclear, no and failed. A limit is compared only when both numbers are yes. --check NEW.png shows places for look, unclear and no. Repeat a stopped job to resume. Bare --check reopens every citation. Exit 2 calls for a person. Exit 1 means a missing value, wrong citation or error.',
   },
   copies: {
     line: 'copies FOLDER: group copies, or find every place of one picture',
     commands: [
       'copies FOLDER [--index FILE] [--sheet NEW.png] [--max-entries N]',
       'copies FOLDER --of PICTURE [--index FILE] [--sheet NEW.png] [--max-checks N] [--max-entries N]',
+      'copies FILE... [the same flags]',
     ],
     examples: [
       'purejsimage copies photos --index photos.index --sheet groups.png',
@@ -144,16 +186,19 @@ const usage = {
       'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions. The sheet shows PART, the same place in WHOLE, turned and scaled to match, and the difference. For a page or a figure of a PDF, save it with convert first, or search a folder with copies FOLDER --of PART.',
   },
   compare: {
-    line: 'compare BEFORE AFTER: how much of an image changed, and where',
+    line: 'compare OLD NEW: what changed between two folders, PDF files or pictures',
     commands: [
+      'compare OLD_FOLDER NEW_FOLDER [--sheet NEW.png] [--pictures FOLDER] [--all]',
+      'compare OLD.pdf NEW.pdf [--words tesseract] [--hidden-words replace] [--sheet NEW.png] [--pictures FOLDER] [--all]',
       `compare BEFORE AFTER [--fonts DIR|none] [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
     ],
     examples: [
+      'purejsimage compare photos-2025 photos-2026 --sheet changes.png',
+      'purejsimage compare manual-1.pdf manual-2.pdf',
       'purejsimage compare before.png after.png --output difference.png',
-      'purejsimage compare original.png small.jpg --align auto --sheet places.png',
     ],
     result:
-      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
+      'For two folders or PDF files, say for each picture whether it is same, edited, other, moved, mirrored, turned, new, gone or unclear, with the box of each change, and list the values and words that changed in a PDF. --words tesseract reads the words of scans. --pictures saves the changed parts, old and new. For two pictures, print the same verdict and then the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. A copy of another size is lined up. Use --align auto for a cropped or turned copy of the same size. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',
@@ -279,7 +324,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'Except for text without --json, read one JSON result on stdout. Errors use JSON on stderr.'
+  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. Errors use JSON on stderr.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,

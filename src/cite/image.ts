@@ -2,7 +2,8 @@ import { invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { arrange } from '../view/arrange.ts'
 import { modelSize, type SizeOptions, tokensOf } from '../view/model-sizes.ts'
-import { partOf, Viewer } from '../view/open-view.ts'
+import { Viewer } from '../view/open-view.ts'
+import { partOf } from '../view/part.ts'
 import { quoted } from './choose.ts'
 import type { OpenedFile } from './host.ts'
 import { mostPixels, pixelsOf } from './pixels.ts'
@@ -15,6 +16,7 @@ export interface SeenPart {
   readonly range: Citation['range']
   readonly picture: CitedPicture
   readonly overviewTokens: number
+  readonly warning?: string | undefined
   readonly notes: readonly string[]
   /** Set when the reader used more files than the one with the SHA-256. */
   readonly more: string | undefined
@@ -40,6 +42,9 @@ export async function lookAt(
     host,
     {
       ...choice,
+      ...(options.tolerantDecoding === undefined
+        ? {}
+        : { tolerantDecoding: options.tolerantDecoding }),
       ...(name === undefined ? {} : { name }),
       ...(model === undefined ? {} : { for: model }),
       ...(maxEdge === undefined ? {} : { maxEdge }),
@@ -71,6 +76,9 @@ export async function lookAt(
       y: seen.height - 1,
     }
     const { toFile, fromFile, bytes, mimeType, tokens, shows, position } = seen
+    // Adjacent 64-bit integers can round to the same end of the display range.
+    const span = viewer.range
+    const flat = span && span[0] === span[1]
     const [other] = beside
     const more =
       other === undefined
@@ -80,11 +88,17 @@ export async function lookAt(
       size: { width, height },
       region: part,
       pixels,
-      range: viewer.range,
+      range: flat ? undefined : span,
       more,
       overviewTokens: overview({ width, height }, options),
+      warning: viewer.warnings[0],
       notes: [
-        ...viewer.notes,
+        ...viewer.notesAt(part),
+        ...(flat
+          ? [
+              'Black and white round to the same number. Check the stored samples before using this picture.',
+            ]
+          : []),
         ...(more === undefined ? [] : [more]),
         ...(small ? [] : ['This part is too large for a check of its pixels.']),
       ],

@@ -3,7 +3,8 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
+import type { RasterSampleType } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
@@ -409,6 +410,9 @@ export async function nativeSource(
     const window = windowAt(fixedIndices, components)
     const step: Step = {
       ...source,
+      ...(values && 'precisionNote' in values && (type === 'int64' || type === 'uint64')
+        ? { notes: [...source.notes, values.precisionNote] }
+        : {}),
       ...(window ? { window } : {}),
       ...(associated
         ? {

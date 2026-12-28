@@ -2,7 +2,7 @@ import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.t
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
-export const frtReaderDescriptor = instrument('frt', 'FRT MicroProf', ['frt'], '1.1.0')
+export const frtReaderDescriptor = instrument('frt', 'FRT MicroProf', ['frt'], '1.2.0')
 export const frtReader = arrayReader(
   frtReaderDescriptor,
   (b) => new TextDecoder().decode(b.subarray(0, 16)) === 'FRTM_GLIDERV1.00',

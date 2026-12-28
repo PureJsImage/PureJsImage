@@ -184,7 +184,7 @@ export async function previewCopy(
     const first = part.toFile(0, 0),
       last = part.toFile(part.width - 1, part.height - 1)
     const blob = new Blob([Uint8Array.from(image.bytes)], { type: image.mimeType })
-    return { blob, flipY: first.y > last.y, flipX: first.x > last.x }
+    return { blob, notes: view.notes, flipY: first.y > last.y, flipX: first.x > last.x }
   } finally {
     await view.close()
   }

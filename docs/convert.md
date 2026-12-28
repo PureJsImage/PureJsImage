@@ -1,6 +1,6 @@
 # Convert, resize and shrink images
 
-`convert` returns a file, its settings and any losses. It works in Node.js and browsers.
+`convert` runs in Node.js and browsers. Save [the photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -15,10 +15,8 @@ console.log(result.mimeType, result.width, result.height) // image/webp 480 326
 npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
-Photos come out upright in sRGB without enlargement. EXIF, XMP and color profiles are dropped.
-
-It reads these [image formats](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
-other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
+Photos come out upright in sRGB without enlargement. Encoding drops EXIF, XMP and color profiles.
+Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks](blocks.md).
 
 ## Recipe
 
@@ -37,6 +35,7 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
+| `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
 
 An animated GIF, WebP or PNG stays animated when `format` is `gif`, `webp`, `png` or `avif`.
 
@@ -94,8 +93,6 @@ drop to 1. If nothing fits, the error gives the smallest size.
 
 ## Send a picture to a service or a model
 
-Look up the limits of the service.
-
 ```js
 import { convert } from 'purejsimage'
 
@@ -108,7 +105,7 @@ const { mimeType, unchanged } = await convert('galaxy.jpg', {
 console.log(mimeType, unchanged) // image/jpeg true
 ```
 
-A file that fits comes back unchanged if it has an accepted format, one frame, upright pixels, no GPS
+A file that fits comes back unchanged with an accepted format, one frame, upright pixels, no GPS
 position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or
 lossless WebP. A photo becomes the first of JPEG, WebP and AVIF in the list. An animation gives its
 first frame, unless `accept` has only one format.
@@ -133,7 +130,7 @@ Each of `changes` has a `code` and a `message`. `report` is the same as text.
 | `MISSING_SAMPLES` | Missing samples became colors. |
 | `QUALITY_CHOSEN` | A size limit lowered quality or size. |
 | `POSITION_DROPPED` | It has a map position. |
-| `SOURCE_SHORTENED` | A lossless DICOM file lost data. |
+| `SOURCE_SHORTENED` | A JPEG or lossless DICOM lost data. `exact` is `false`, and rows can be gray or wrong. Get a complete copy. |
 | `BLANK_OUTPUT` | All pixels are equal or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.
@@ -159,10 +156,10 @@ console.log(small.height, square.height) // 271 200
 
 ## When a file holds several images
 
-In a PDF, `dataset` is a figure and `page` a scan. `inspect` lists them.
+In PDFs, `dataset` picks a figure from 0 and `page` a scan from 1. `inspect` lists them.
 The command's `--page` draws any page. In code, [draw it first](pdf-pages.md).
 PNG and WebP keep transparency. JPEG fills with white.
-A PNG on white needs version 0.30.0 or newer.
+PNG on white needs 0.30.0.
 
 ```sh
 npx purejsimage convert logo.png white.png --background=#ffffff
@@ -185,18 +182,17 @@ The CLI exits 2 for a choice or 1 for failure. Import `ChoiceError` and types fr
 
 | Option | Use |
 | --- | --- |
-| `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The error code is `LIMIT_EXCEEDED`. |
-| `signal` | An `AbortSignal` that stops the work. |
+| `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The code is `LIMIT_EXCEEDED`. |
+| `signal` | An `AbortSignal` to stop the work. |
 | `sink` | Write there and return no `bytes`, such as `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
 | `codecs` | Extra codecs, such as HEIC. |
 
 HEIC is experimental and read only. Import `experimentalHeicCodec` from
-`purejsimage/codecs/experimental/heic`. HEIC files often carry HEVC video data, which may be covered
-by patents. The MIT license of this package grants no patent rights for it.
+`purejsimage/codecs/experimental/heic`. HEIC files often carry HEVC data, which patents may cover. The MIT license of this package grants no patent rights for it.
 
 ## In a browser
 
-The input is a `File`, `Blob`, `Uint8Array` or `URL`. No build step is needed:
+Pass a `File`, `Blob`, `Uint8Array` or `URL`:
 
 ```html
 <!doctype html>
@@ -216,7 +212,7 @@ Pin the version in production. With a bundler, import from `purejsimage`.
 
 ## Other steps: createImageLibrary
 
-Use it to filter, turn, draw or keep metadata. It contains only the codecs that you pass.
+Use it to filter, turn, draw or keep metadata. It has only the codecs that you pass.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -234,8 +230,8 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
   `modulate()`, `blur()`, `composite()` for a watermark, `text()`.
 - `resize({ width, height })` fills the box, cuts off the rest and enlarges small images, unlike
   `convert`. `withoutEnlargement: true` stops that.
-- `toFile()`, `toUint8Array()` and `toBlob()` write the result.
+- Write with `toFile()`, `toUint8Array()` or `toBlob()`.
 
 [index.md](index.md#convert) lists the steps. The
 [image pipeline guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md)
-has an example for each one.
+has examples.

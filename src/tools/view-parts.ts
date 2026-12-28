@@ -1,4 +1,5 @@
 import * as blocksChoice from '../blocks/choice.ts'
+import * as blocksColorNotes from '../blocks/color-notes.ts'
 import * as blocksColorPlanes from '../blocks/color-planes.ts'
 import * as blocksDescribed from '../blocks/described.ts'
 import * as blocksEveryPlane from '../blocks/every-plane.ts'
@@ -23,15 +24,18 @@ import * as convertChoice from '../convert/choice.ts'
 import * as convertChoiceError from '../convert/choice-error.ts'
 import * as executor from '../executor.ts'
 import * as inspectDescribeDataset from '../inspect/describe-dataset.ts'
+import * as inspectFailure from '../inspect/failure.ts'
 import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as cfProjection from '../netcdf/cf-projection.ts'
+import * as spectralNotes from '../scientific/spectral-notes.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 
 /** What `createOpenView` loads when it needs it. An app in one file has nowhere to load it from. */
 export const viewParts: readonly object[] = [
   blocksChoice,
+  blocksColorNotes,
   blocksColorPlanes,
   blocksDescribed,
   blocksEveryPlane,
@@ -56,6 +60,8 @@ export const viewParts: readonly object[] = [
   convertChoice,
   executor,
   inspectDescribeDataset,
+  inspectFailure,
+  spectralNotes,
   inspectPlanes,
   inspectProjection,
   jpegxlWorker,

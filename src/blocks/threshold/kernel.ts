@@ -2,7 +2,7 @@ import type { Area, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../../operations/descriptor.ts'
 import type { Rule } from '../shared/levels.ts'
-import { measured } from '../shared/measured.ts'
+import { digitsNote, measured } from '../shared/measured.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import {
   type Automatic,
@@ -134,6 +134,7 @@ export async function connect(
   )
   const component = { id: 'mask', kind: 'scalar', missing: [] } as const
   const step = oneComponent(chosen.step, mask, component, [0, 1])
+  const notes = automatic.length ? [...step.notes, ...digitsNote(image, context)] : step.notes
   // A mask has no more precision to lose, whatever the file stores.
-  return { ...step, stored: 'uint8', automatic: [...step.automatic, ...automatic] }
+  return { ...step, notes, stored: 'uint8', automatic: [...step.automatic, ...automatic] }
 }

@@ -119,6 +119,36 @@ describe('Animated WebP decoding', () => {
     }
   })
 
+  it('keeps the exact colors of a partly transparent frame that has nothing under it', async () => {
+    const width = 85
+    const data = new Uint8Array(width * 3 * 4)
+    for (let index = 0; index < 255; index += 1) data.set([182, 90, 7, index + 1], index * 4)
+    const still = await sharp(data, { raw: { width, height: 3, channels: 4 } })
+      .webp({ lossless: true, exact: true })
+      .toBuffer()
+    const chunk = (type: string, body: Uint8Array) => {
+      const header = Buffer.alloc(8)
+      header.write(type, 'latin1')
+      header.writeUInt32LE(body.byteLength, 4)
+      return Buffer.concat([header, body, Buffer.alloc(body.byteLength % 2)])
+    }
+    // Blend with the canvas, then clear it.
+    const frame = Buffer.from([0, 0, 0, 0, 0, 0, width - 1, 0, 0, 2, 0, 0, 40, 0, 0, 1])
+    const bitstream = still.subarray(still.indexOf('VP8L'))
+    const chunks = [
+      chunk('VP8X', Buffer.from([0x12, 0, 0, 0, width - 1, 0, 0, 2, 0, 0])),
+      chunk('ANIM', Buffer.alloc(6)),
+      ...[0, 1].map(() => chunk('ANMF', Buffer.concat([frame, bitstream]))),
+    ]
+    const input = chunk('RIFF', Buffer.concat([Buffer.from('WEBP'), ...chunks]))
+    const { frames } = await ourFrames(input)
+    expect(frames).toHaveLength(2)
+    for (const actual of frames) expect(same(actual, data)).toBe(true)
+    // Sharp is one level low in the second frame.
+    const [reference] = await libwebpFrames(input)
+    expect(same(reference ?? new Uint8Array(), data)).toBe(true)
+  })
+
   it('stays within the lossy WebP tolerance for lossy frames', async () => {
     const input = await sharp(Buffer.from(syntheticAnimatedGif()), { animated: true })
       .webp({ quality: 75 })

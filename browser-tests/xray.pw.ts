@@ -1,18 +1,21 @@
 import { expect, test } from '@playwright/test'
+import { holdSample } from './held-sample.ts'
+
+const graymap = {
+  name: 'fixture.pgm',
+  mimeType: 'image/x-portable-graymap',
+  buffer: Buffer.concat([
+    Buffer.from('P5\n4 2\n255\n', 'ascii'),
+    Buffer.from([0, 32, 64, 96, 128, 160, 192, 255]),
+  ]),
+}
 
 test('Raster X-Ray transfers a local file through its worker and renders bounded evidence', async ({
   page,
 }) => {
   await page.goto('/xray/')
   await expect(page.getByRole('heading', { name: 'Raster X-Ray' })).toBeVisible()
-  await page.locator('#xray-file').setInputFiles({
-    name: 'fixture.pgm',
-    mimeType: 'image/x-portable-graymap',
-    buffer: Buffer.concat([
-      Buffer.from('P5\n4 2\n255\n', 'ascii'),
-      Buffer.from([0, 32, 64, 96, 128, 160, 192, 255]),
-    ]),
-  })
+  await page.locator('#xray-file').setInputFiles(graymap)
   await expect(page.locator('#xray-status')).toContainText('NETPBM 4 × 2')
   await expect(page.locator('#xray-summary')).toContainText('logical reads')
   await expect(page.locator('#xray-plan')).toContainText('requestedOperations')
@@ -65,6 +68,46 @@ test('Raster X-Ray safe sample uses an ordinary PNG', async ({ page }) => {
   await expect(page.locator('#xray-status')).toContainText(
     'Structural inspection completed without decoding pixels.',
   )
+})
+
+for (const [ending, answer] of [
+  ['arrives', undefined],
+  ['fails', 503],
+] as const) {
+  test(`Raster X-Ray keeps the file of the user when the sample ${ending} later`, async ({
+    page,
+  }) => {
+    const sample = await holdSample(page, '/assets/ome-zarr-open-graph.png')
+    await page.goto('/xray/')
+    await page.locator('#xray-sample').click()
+    const file = page.locator('#xray-file')
+    await file.setInputFiles(graymap)
+    await expect(page.locator('#xray-status')).toContainText('NETPBM 4 × 2')
+
+    await sample(answer)
+    await expect(page.locator('#xray-status')).toContainText('NETPBM 4 × 2')
+    await expect(page.locator('#xray-plan')).toContainText('netpbm')
+    // An empty field lets the user choose the same file once more.
+    await expect(file).toHaveValue('')
+  })
+}
+
+test('Raster X-Ray shows nothing of an inspection that a newer one replaced', async ({ page }) => {
+  await page.route('https://xray.test/slow.png', () => {})
+  await page.goto('/xray/')
+  const shown = await page.locator('#xray-status').evaluateHandle((status) => {
+    const texts: (string | null)[] = []
+    new MutationObserver(() => texts.push(status.textContent)).observe(status, { childList: true })
+    return texts
+  })
+  await page.locator('#xray-url').fill('https://xray.test/slow.png')
+  const slow = page.waitForRequest('https://xray.test/slow.png')
+  await page.locator('#xray-open-url').click()
+  await slow
+  await page.locator('#xray-file').setInputFiles(graymap)
+  await expect(page.locator('#xray-status')).toContainText('NETPBM 4 × 2')
+  const texts = await shown.jsonValue()
+  expect(texts.filter((text) => !/^(?:Inspecting structure|NETPBM)/u.test(text ?? ''))).toEqual([])
 })
 
 test('Raster X-Ray inspects a CORS range URL and reports physical transfers', async ({ page }) => {

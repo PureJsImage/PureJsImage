@@ -40,21 +40,18 @@ const decode = async (codec: ImageCodec, input: Uint8Array, region = whole) => {
   return output
 }
 
-// The last column and row of a half-size plane differ: libjpeg repeats the last real
-// sample and this decoder reads the padding that the encoder stored.
 const expectSamePicture = (actual: Uint8Array, expected: Uint8Array, channels: number) => {
   expect(actual).toHaveLength(expected.length)
   const sums = new Float64Array(channels)
   let largest = 0
-  for (let y = 0; y < height - 1; y++)
-    for (let i = y * width * channels; i < ((y + 1) * width - 1) * channels; i++) {
-      const difference = (actual[i] ?? 0) - (expected[i] ?? 0)
-      const channel = i % channels
-      sums[channel] = (sums[channel] ?? 0) + difference
-      largest = Math.max(largest, Math.abs(difference))
-    }
+  for (let i = 0; i < expected.length; i++) {
+    const difference = (actual[i] ?? 0) - (expected[i] ?? 0)
+    const channel = i % channels
+    sums[channel] = (sums[channel] ?? 0) + difference
+    largest = Math.max(largest, Math.abs(difference))
+  }
   expect(largest).toBeLessThanOrEqual(2)
-  for (const sum of sums) expect(Math.abs(sum / ((width - 1) * (height - 1)))).toBeLessThan(0.05)
+  for (const sum of sums) expect(Math.abs((sum * channels) / expected.length)).toBeLessThan(0.05)
 }
 
 const pixels = new Uint8Array(width * height * 3)
@@ -94,6 +91,35 @@ it.each([
     )
     const expected = await sharp(input).raw().toBuffer()
     for (const codec of codecs) expectSamePicture(await decode(codec, input), expected, 3)
+  },
+)
+
+it.each([
+  ['420', false],
+  ['420', true],
+  ['422', false],
+  ['422', true],
+] as const)(
+  'keeps the padding of the last %s blocks out of the picture (progressive: %s)',
+  async (chromaSubsampling, progressive) => {
+    // The picture is red. The rest of its last blocks is blue. Only an even size has a chroma
+    // sample at the edge that would reach for a neighbor.
+    const visible = { x: 0, y: 0, width: 42, height: 26 }
+    const padded = new Uint8Array(48 * 32 * 3)
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 48; x++)
+        padded[(y * 48 + x) * 3 + (x < visible.width && y < visible.height ? 0 : 2)] = 200
+    const input = await createImageLibrary([jpegCodec])
+      .fromRaw(padded, { width: 48, height: 32, format: 'rgb8' })
+      .jpeg({ quality: 100, chromaSubsampling, progressive })
+      .toUint8Array()
+    const frame = input.findIndex(
+      (byte, i) => byte === 0xff && input[i + 1] === (progressive ? 0xc2 : 0xc0),
+    )
+    input[frame + 6] = visible.height
+    input[frame + 8] = visible.width
+    const expected = await sharp(input).raw().toBuffer()
+    for (const codec of codecs) expectSamePicture(await decode(codec, input, visible), expected, 3)
   },
 )
 

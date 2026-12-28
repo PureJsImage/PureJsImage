@@ -13,7 +13,6 @@ import {
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
-import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -94,7 +93,12 @@ export function objectTable(runs: Runs, layout: Layout): Table {
     columns.push({ name, values, ...(unit ? { unit } : {}) })
     return values
   }
-  const label = add('label')
+  const label = new Float64Array(count)
+  columns.push({
+    name: 'label',
+    values: label,
+    ...(numbers && !(numbers instanceof Uint32Array) ? { integers: numbers } : {}),
+  })
   const x = add('x', 'pixel')
   const y = add('y', 'pixel')
   const width = add('width', 'pixel')
@@ -130,7 +134,7 @@ export function objectTable(runs: Runs, layout: Layout): Table {
       width: (sums.right[i] ?? 0) - left,
       height: (sums.bottom[i] ?? 0) - top,
     })
-    label[i] = numbers?.[i] ?? i + 1
+    label[i] = Number(numbers?.[i] ?? i + 1)
     x[i] = box.x
     y[i] = box.y
     width[i] = box.width
@@ -196,13 +200,13 @@ export async function connect(
   const {
     table,
     found,
-    notes = [],
     advice = [],
-  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes, found: undefined }
+  } = bright
+    ? (await import('./measure.ts')).measure(context, key, runs, shapes, bright)
+    : { table: shapes, found: undefined }
   const result = {
     ...{ runs, table, measured: table },
     ...(found ? { found } : {}),
-    notes: [...input.notes, ...notes],
     ...(advice.length ? { advice: [...(input.advice ?? []), ...advice] } : {}),
   }
   // The numbers that a file stores are the numbers in the table.

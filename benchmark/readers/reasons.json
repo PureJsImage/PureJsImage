@@ -1,0 +1,576 @@
+{
+  "limits": {
+    "jpeg": {
+      "max": 3,
+      "mean": 0.2,
+      "from": "Pillow 13.0.0 (libjpeg-turbo) and the planes of FFmpeg 8.0.1 on 73 photos of codec-corpus. 67 of them differ by 3 at most."
+    },
+    "avif": {
+      "max": 11,
+      "mean": 0.75,
+      "from": "imagecodecs 2026.11.11 (libavif) and FFmpeg 8.0.1 on the files of codec-corpus/avif-conformance/valid that both show the same way. libavif calculates RGB with fewer bits."
+    },
+    "jpegxl": {
+      "max": 1,
+      "mean": 0.42,
+      "from": "imagecodecs 2026.11.11 (libjxl) and jxl-oxide 0.12.6 on 160 of 184 files of codec-corpus. Both give the same color space there."
+    },
+    "heif": {
+      "max": 24,
+      "mean": 0.83,
+      "from": "ImageMagick 7.1.2-18 (libheif) and FFmpeg 8.0.1 on codec-corpus/heic-conformance. They place the color samples differently."
+    }
+  },
+  "reasons": [
+    {
+      "files": "\\.avif$",
+      "what": ["values"],
+      "says": "HDR colors",
+      "why": "HDR picture. Ours is tone mapped for a normal screen, the other readers give the stored code values.",
+      "right": "both",
+      "evidence": "The file states PQ or HLG. The docs of pixels() promise tone mapping. The code values are not compared."
+    },
+    {
+      "files": "(apple_|Apple_).*\\.avif$",
+      "what": ["values"],
+      "max": 16,
+      "why": "Display P3 photo with half-size color. Rounding before the change to sRGB is larger in strong colors.",
+      "right": "both",
+      "evidence": "Mean difference below 0.5, largest 16. libavif rounds the P3 colors to 8 bits first, we do not."
+    },
+    {
+      "files": "wcg[_-]sdr[_-]rec2020\\.avif$",
+      "what": ["values"],
+      "max": 21,
+      "why": "BT.2020 colors change to sRGB. Values outside sRGB are cut after a different rounding.",
+      "right": "both",
+      "evidence": "Largest difference 21, in 5% of the samples and only at the edge of sRGB."
+    },
+    {
+      "files": "(kimono[_-]crop|cropped_to_1920x1008|cropped_480x256|blue-and-magenta-crop|clean-aperture-\\S*|imir-clap-irot\\S*)\\.avif$",
+      "what": ["size", "shape"],
+      "why": "The file has a clean aperture. The other readers show the whole coded picture.",
+      "right": "ours",
+      "evidence": "ISO/IEC 23008-12 makes clap a transformative property that a reader applies. The names of the files state the cropped size."
+    },
+    {
+      "files": "(plum_p\\d_\\d+bpc_alpha_(full|limited|mono)|plum-10bpc-alpha-full|xiph-alpha-limited\\S*)\\.avif$",
+      "what": ["values"],
+      "why": "FFmpeg leaves out the alpha picture, libavif refuses the file.",
+      "right": "ours",
+      "evidence": "Our alpha is the second AV1 stream of the file, exactly, after the change from limited to full range."
+    },
+    {
+      "files": "grid1x5_420_dimg_repeat\\.avif$",
+      "what": ["size", "shape"],
+      "why": "The grid uses one tile five times. FFmpeg shows the tile once and libavif refuses the file.",
+      "right": "ours",
+      "evidence": "The grid item states 1x5 tiles and 1024x770. HEIF does not forbid the repetition."
+    },
+    {
+      "files": "libaom-(full-header-tile-groups|lossy-multitile)-yuv420\\S*\\.avif$",
+      "what": ["values"],
+      "max": 15,
+      "why": "Strong artificial colors with half-size color. libavif interpolates and converts with fewer bits.",
+      "right": "ours",
+      "evidence": "Ours equals the BT.709 formula with interpolated color exactly, computed from the planes that FFmpeg decodes. libavif is up to 15 away in blue."
+    },
+    {
+      "files": "\\.bmp$",
+      "what": ["values"],
+      "max": 1,
+      "why": "Colors with 5 or 6 bits. Others repeat the high bits, we round the exact fraction.",
+      "right": "ours",
+      "evidence": "value * 255 / 31 rounded, for example 3 gives 24.68. Largest difference 1."
+    },
+    {
+      "files": "(rgb16-(231|3103)|rgb32-(111110|7187)|rgba16-1924|rgba32-(1010102|61754|81284)|[AX]4_?R4_?G4_?B4\\w*|rgba16-4444)\\.bmp$",
+      "what": ["values"],
+      "why": "Unusual color masks. ImageMagick shifts the bits and never reaches 255.",
+      "right": "ours",
+      "evidence": "The largest value of a mask is full brightness, as the BMP Suite pages show it. Ours gives 255 there, ImageMagick 128 to 254."
+    },
+    {
+      "files": "(rgba16-5551|A1_R5_G5_B5\\w*)\\.bmp$",
+      "what": ["values"],
+      "why": "One bit of alpha. Pillow and FFmpeg ignore it.",
+      "right": "ours",
+      "evidence": "The V3 header states an alpha mask. ImageMagick gives the same alpha as we do for the image-rs files."
+    },
+    {
+      "files": "\\.gif$",
+      "what": ["values", "size", "shape"],
+      "why": "Parts of the canvas without a frame are transparent in ours. Others fill them with the background color.",
+      "right": "ours",
+      "evidence": "Browsers leave them transparent. The specification has a background color, but no browser uses it."
+    },
+    {
+      "files": "blend_over\\.png$",
+      "what": ["values"],
+      "why": "Pillow changes pixels under a partly transparent APNG frame.",
+      "right": "ours",
+      "evidence": "FFmpeg gives the same samples as we do."
+    },
+    {
+      "files": "(tbbn0g04\\.png|png/4e76c3ae\\w+)$",
+      "what": ["values"],
+      "why": "Gray PNG with one transparent level. Pillow and FFmpeg use the 8-bit value of the level, not the 4-bit one.",
+      "right": "ours",
+      "evidence": "Sharp and imagecodecs give the same alpha as we do. The tRNS chunk names a 4-bit level."
+    },
+    {
+      "files": "bench-oriented-brg/ref\\.png$",
+      "what": ["orientation", "shape", "size"],
+      "why": "Pillow takes a turn from an old text chunk with EXIF data. The pixels are upright.",
+      "right": "ours",
+      "evidence": "Sharp, imagecodecs and FFmpeg give 606x500 as we do. The PNG has no eXIf chunk."
+    },
+    {
+      "files": "multiple_entries_with_different_bit_depth\\.ico$",
+      "what": ["values", "size", "pages", "shape"],
+      "why": "Pillow takes the 48x48 picture with 8 bits, we take the one with 32 bits.",
+      "right": "ours",
+      "evidence": "Ours equals picture 5 of ImageMagick exactly. Windows takes the deepest picture of a size."
+    },
+    {
+      "files": "b5-cmap\\.tga$",
+      "what": ["values"],
+      "max": 1,
+      "why": "Palette with 5 bits for each color. Others repeat the high bits, we round.",
+      "right": "ours",
+      "evidence": "value * 255 / 31 rounded. Largest difference 1."
+    },
+    {
+      "files": "(rgbe-2x2|small-codec-\\w+)\\.hdr$",
+      "what": ["values"],
+      "why": "We add half a step to each stored byte, as Radiance does. imagecodecs and FFmpeg do not.",
+      "right": "both",
+      "evidence": "colr_color() of Radiance returns (byte + 0.5) * scale. The difference is half a step of the file."
+    },
+    {
+      "files": "jd_125_oob_access\\.jpg$",
+      "what": ["values"],
+      "why": "Gray JPEG with a gray profile. Pillow does not use the profile.",
+      "right": "ours",
+      "evidence": "LittleCMS gives the same colors as we do: largest difference 2, mean 0.01."
+    },
+    {
+      "files": "(ycck|Kiara_limited_progressive_four_components)\\.jpg$",
+      "what": ["values"],
+      "why": "CMYK JPEG with a profile. Pillow and FFmpeg use a simple formula.",
+      "right": "ours",
+      "evidence": "LittleCMS with the profile of the file: mean difference 0.35 and 0.05, largest 11 and 6."
+    },
+    {
+      "files": "(zj_276_vsample_not_pow2|fox410|generated-yuv411)\\.jpg$",
+      "what": ["values"],
+      "why": "Color with a quarter of the columns or a third of the rows. libjpeg repeats it, we interpolate.",
+      "right": "both",
+      "evidence": "The brightness agrees: mean 0.12 to 0.22, largest 1.8."
+    },
+    {
+      "files": "hdr-surgery-synthetic\\S*\\.jpg$",
+      "what": ["pages"],
+      "why": "Pillow counts the gain map as a second picture. FFmpeg mixes up the two.",
+      "right": "ours",
+      "evidence": "The file has one picture and a gain map that belongs to it. The samples of Pillow agree."
+    },
+    {
+      "files": "jp2/ffmpeg-lossy\\S*\\.jp2$",
+      "what": ["values"],
+      "max": 1,
+      "why": "Lossy JPEG 2000. OpenJPEG rounds a few samples another way.",
+      "right": "both",
+      "evidence": "3 of 2,304 samples differ by 1. FFmpeg gives the same samples as we do."
+    },
+    {
+      "files": "partial_progressive\\.jpg$",
+      "what": ["values"],
+      "why": "The last scans are missing. libjpeg smooths the blocks to hide this.",
+      "right": "both",
+      "evidence": "FFmpeg does not smooth and differs by 3 at most."
+    },
+    {
+      "files": "ljt_347_signed_overflow_dc_\\d\\.jpg$",
+      "what": ["values"],
+      "why": "Broken file whose brightness values overflow. Each decoder wraps or cuts in its own way.",
+      "right": "neither",
+      "evidence": "Made by a fuzzer for libjpeg-turbo issue 347. No reader has a right answer."
+    },
+    {
+      "files": "tiff\\S*[/-].*(cmyk|separated).*\\.tiff?$",
+      "what": ["values"],
+      "max": 1,
+      "why": "CMYK without a profile. GDAL rounds in another place.",
+      "right": "both",
+      "evidence": "Largest difference 1. libtiff through Pillow equals ours."
+    },
+    {
+      "files": "(ojpeg_\\w+\\.tiff|smallliz\\.tif|zackthecat\\.tif|ycbcr-cat\\.tif)$",
+      "what": ["values"],
+      "max": 34,
+      "why": "Half-size color. libtiff repeats each color sample, we interpolate.",
+      "right": "both",
+      "evidence": "The brightness agrees: mean 0.0 to 0.6. Only the color between two samples differs."
+    },
+    {
+      "files": "tiff-cielab8-\\S*\\.tiff$",
+      "what": ["values"],
+      "why": "CIELAB without a stated white point. We take D50, ImageMagick takes D65.",
+      "right": "ours",
+      "evidence": "The Adobe Photoshop TIFF Technical Notes of 2002 make D50 the default. LittleCMS gives the same colors as we do."
+    },
+    {
+      "files": "sample-get-lzw-stuck\\.tiff$",
+      "what": ["unreadable"],
+      "why": "Broken LZW data. libtiff keeps what it has, we stop with an error.",
+      "right": "both",
+      "evidence": "libtiff reports \"decoder error -2\" through Pillow."
+    },
+    {
+      "files": "dscf0013\\.tif$",
+      "what": ["unreadable"],
+      "why": "The strips hold fewer bytes than the picture needs. We stop with an error, GDAL reads on.",
+      "right": "both",
+      "evidence": "Strip 0 has 19,200 bytes and needs 28,800. Pillow stops as well."
+    },
+    {
+      "files": "alpha-premultiplied/input\\.jxl$|alpha_premultiplied\\.jxl$",
+      "what": ["values"],
+      "why": "16-bit alpha beside 12-bit colors. libjxl through imagecodecs scales alpha to 12 bits.",
+      "right": "both",
+      "evidence": "We keep both depths and state them in sampleBitDepths."
+    },
+    {
+      "files": "samsung-s24-200mp\\.heic$",
+      "what": ["size", "shape"],
+      "why": "The picture is a grid of tiles. FFmpeg shows only the first tile.",
+      "right": "ours",
+      "evidence": "The grid item states 16320x12240. FFmpeg gives one tile of 512x512."
+    },
+    {
+      "files": "\\.(heic|heif|hif)$",
+      "what": ["pages"],
+      "why": "ImageMagick counts every picture item. We show the main picture and list only its own series.",
+      "right": "both",
+      "evidence": "The other items are thumbnails, inputs of a derived picture or alternatives."
+    },
+    {
+      "files": "\\.(heic|heif|hif)$",
+      "what": ["type", "values", "pages"],
+      "why": "Our HEIC reader gives 8 bits. Files with 10 or 16 bits lose the rest, and the report says so.",
+      "right": "the other",
+      "evidence": "docs/codecs/heif-codec-support.md states 8-bit output."
+    },
+    {
+      "files": "cint16\\.tif$",
+      "what": ["type"],
+      "why": "Complex whole numbers. NumPy has no such type and gives float32 pairs.",
+      "right": "ours",
+      "evidence": "The file states SampleFormat 5 with 16-bit parts. All values agree."
+    },
+    {
+      "files": "arco-era5-temperature$",
+      "what": ["unreadable"],
+      "why": "The download lacks a chunk of /time and the store has no fill value.",
+      "right": "ours",
+      "evidence": "The file time/0 is not in the corpus copy."
+    },
+    {
+      "files": "iristest\\.dat$",
+      "what": ["values"],
+      "why": "Raw 0 means no data. Ours gives the -9999 that it names, GDAL a level.",
+      "right": "ours",
+      "evidence": "The IRIS manual says that 0 is \"no data available\". Our missing value is stated."
+    },
+    {
+      "files": "test_00_master\\.h5$",
+      "what": ["type"],
+      "why": "We join the frames as uint16, the file stores uint32.",
+      "right": "both",
+      "evidence": "A count above 65,535 is refused, so no value changes."
+    },
+    {
+      "files": "\\.bcf$",
+      "what": ["type", "axis", "unit"],
+      "why": "Our EDX maps are uint32. rosettasciio takes the smallest type and copies the y step to x.",
+      "right": "ours",
+      "evidence": "All counts agree. The pictures of the same reader give the x step 0.01273 as we do."
+    },
+    {
+      "files": "\\.gwy$",
+      "what": ["values"],
+      "why": "SurfaceTopography removes the points of the mask channel.",
+      "right": "both",
+      "evidence": "All other points agree. We give the mask as its own channel."
+    },
+    {
+      "files": "\\.ibw$",
+      "what": ["order"],
+      "why": "igor2 gives the stored order. We start with the top line of the scan.",
+      "right": "both",
+      "evidence": "SurfaceTopography turns the rows as we do. Our y axis says direction up. All numbers agree."
+    },
+    {
+      "files": "\\.lext$",
+      "what": ["values", "type", "shape"],
+      "why": "tifffile takes the mask page for the height scale.",
+      "right": "ours",
+      "evidence": "Ours is the HEIGHT page times HeightDataPerPixelZ exactly."
+    },
+    {
+      "files": "\\.(mar2300|mar3450)$",
+      "what": ["values"],
+      "why": "FabIO writes the bright pixels one place too early.",
+      "right": "ours",
+      "evidence": "The pixels that FabIO leaves at 65,535 are exactly the addresses of the table when counted from zero."
+    },
+    {
+      "files": "test3dmatrix\\S*\\.mat$",
+      "what": ["type"],
+      "why": "MATLAB stores small double values as bytes. We give the class of the array.",
+      "right": "ours",
+      "evidence": "The array class is double. All values agree."
+    },
+    {
+      "files": "001_4x2_6bit\\.mib$",
+      "what": ["shape"],
+      "why": "The header counts 8 frames and has no scan size. rosettasciio finds 4x2 outside of it.",
+      "right": "both",
+      "evidence": "All counts agree."
+    },
+    {
+      "files": "minc2_4d\\.mnc$",
+      "what": ["axis"],
+      "why": "nibabel doubles the time step.",
+      "right": "ours",
+      "evidence": "The attribute step of the time variable is 1.0."
+    },
+    {
+      "files": "Si100_2D_3D\\S*\\.emd$",
+      "what": ["values"],
+      "why": "rosettasciio stacks arrays of the file in another order.",
+      "right": "ours",
+      "evidence": "h5py gives the same values as we do."
+    },
+    {
+      "files": "pvol\\.h5$",
+      "what": ["scale", "missing", "unit"],
+      "why": "ODIM keeps gain and offset in a group beside the data. h5py does not look there.",
+      "right": "ours",
+      "evidence": "ODIM_H5 defines what/gain and what/offset. All raw values agree."
+    },
+    {
+      "files": "(ldem_4|pds_3355)\\.lbl$",
+      "what": ["missing"],
+      "why": "GDAL adds a missing value that the label does not name.",
+      "right": "ours",
+      "evidence": "The labels have no MISSING_CONSTANT."
+    },
+    {
+      "files": "test_streamline\\.wdf$",
+      "what": ["values"],
+      "why": "StreamLine map. rosettasciio fills the map row by row.",
+      "right": "ours",
+      "evidence": "The X and Y lists of the file put spectrum 1 below spectrum 0."
+    },
+    {
+      "files": "(1cbb1bb37d62c44f67374cd451643dc4\\.jpg|7e6883ae5f8022373016dc4291cab5b2d6cc621c)$",
+      "what": ["values"],
+      "why": "A scan of this progressive JPEG ends too early. Decoders fill the block at that place in different ways.",
+      "right": "both",
+      "evidence": "Pillow differs in 1 to 5 percent of the samples and FFmpeg in most of them. Our report says that the file is damaged."
+    },
+    {
+      "files": "QuikSCAT\\.grb$",
+      "what": ["values"],
+      "max": 2e-15,
+      "why": "The last bit of the 64-bit result.",
+      "right": "ours",
+      "evidence": "Ours divides by the power of ten and gives -9.402. ecCodes multiplies and gives -9.402000000000001."
+    },
+    {
+      "files": "plasmids\\.spm$",
+      "what": ["unit"],
+      "why": "Channels other than height stay in stored counts. SurfaceTopography writes V.",
+      "right": "ours",
+      "evidence": "The file gives the scale of Adhesion in Arb. It has no V."
+    },
+    {
+      "files": "foo_5dimensional\\.nc$",
+      "what": ["unreadable"],
+      "why": "An array with x and y gives planes of x and y, and lines along each axis. It does not give a plane of time and station.",
+      "right": "the other",
+      "evidence": "The map position of an array belongs to one plane. The error names the axes. Our lines have the values of netCDF4."
+    },
+    {
+      "files": "fuzz-corpus/",
+      "status": "refused by us",
+      "why": "Made by a fuzzer. The start of the file, a checksum or a table is broken.",
+      "right": "both",
+      "evidence": "The fuzz corpora of zune-image. Other readers show parts of a few of them."
+    },
+    {
+      "files": "\\.[jJ][pP][eE]?[gG]$",
+      "status": "refused by us",
+      "says": "tolerantDecoding",
+      "why": "Damaged or cut-off JPEG. The default is an error. It names tolerantDecoding partial, which shows the part that is left.",
+      "right": "both",
+      "evidence": "With partial, rows above the damage are within 3 levels of libjpeg, and the rest is gray in both."
+    },
+    {
+      "files": "\\.[jJ][pP][eE]?[gG]$",
+      "status": "refused by us",
+      "why": "JPEG with arithmetic coding, 12 bits or four colors without an Adobe marker, or without one readable row.",
+      "right": "both",
+      "evidence": "Only test files of decoders. Cameras and web programs do not write them."
+    },
+    {
+      "files": "(invalid|edge-cases|png-conformance|apng-conformance|pngsuite|negative)/.*\\.png$",
+      "status": "refused by us",
+      "why": "Broken PNG of a test suite: a wrong checksum or a wrong order of APNG chunks.",
+      "right": "both",
+      "evidence": "PngSuite says of its x files that a reader must refuse them."
+    },
+    {
+      "files": "invalid/\\S*\\.pgm$",
+      "status": "refused by us",
+      "why": "The largest value of the file is 0 or above 65,535.",
+      "right": "both",
+      "evidence": "The Netpbm documentation allows 1 to 65,535."
+    },
+    {
+      "files": "dimension-limit/\\S*\\.qoi$",
+      "status": "refused by us",
+      "why": "The header states a size beyond our limit.",
+      "right": "both",
+      "evidence": "maxWidth is 100,000 unless the caller raises it."
+    },
+    {
+      "files": "\\.gif$",
+      "status": "refused by us",
+      "why": "The compressed data starts with a wrong code, or the end of the file is missing.",
+      "right": "both",
+      "evidence": "Without the end mark nobody can say whether frames are missing. Made for the tests of decoders."
+    },
+    {
+      "files": "(rgb24rle24|pal1huff[lm]sb|rgb24(jpeg|png)|pal8os2v2-16|pal2(color)?|rletopdown)\\.(bad_)?bmp$",
+      "status": "refused by us",
+      "why": "Rare kinds of BMP: OS/2 compression, an embedded JPEG or PNG, 2 bits, or run lengths from the top.",
+      "right": "both",
+      "evidence": "Only the BMP Suite has them. The suite calls most of them questionable."
+    },
+    {
+      "files": "\\.(bad_)?bmp$",
+      "status": "refused by us",
+      "why": "BMP with a wrong header or a palette index without a color.",
+      "right": "both",
+      "evidence": "The BMP Suite and Pillow made them as bad files. Colors would be a guess."
+    },
+    {
+      "files": "libavif_color_grid_alpha_grid_tile_shared_in_dimg\\.avif$|zero_dimensions\\.avif$|corrupted_mdat\\.avif$|gammazero\\.avif$",
+      "status": "refused by us",
+      "why": "Broken AVIF of the libavif tests.",
+      "right": "both",
+      "evidence": "The names of the files say what is wrong."
+    },
+    {
+      "files": "netflix_\\S*\\.avif$",
+      "status": "refused by us",
+      "why": "AV1 video with tools that our AVIF reader for pictures does not have.",
+      "right": "the other",
+      "evidence": "Two animations of Netflix. The error names the tool."
+    },
+    {
+      "files": "(spot|cmyk)\\S*(/input)?\\.jxl$",
+      "status": "refused by us",
+      "why": "JPEG XL with spot colors or black ink. We refuse it instead of leaving out an ink.",
+      "right": "the other",
+      "evidence": "libjxl gives RGB. Conformance files only."
+    },
+    {
+      "files": "(large_header|squeeze_empty_residual)\\.jxl$",
+      "status": "refused by us",
+      "why": "Rare corners of the JPEG XL format.",
+      "right": "the other",
+      "evidence": "Test files of libjxl and jxl-oxide."
+    },
+    {
+      "files": "h5repack_objs\\.h5$",
+      "status": "refused by us",
+      "why": "An array type with 134 MB for one element is beyond our limit.",
+      "right": "both",
+      "evidence": "A test file of the HDF5 library."
+    },
+    {
+      "files": "eiger/\\S*_master\\.h5$",
+      "status": "refused by us",
+      "why": "The frames lie in a second file that is not in the folder.",
+      "right": "both",
+      "evidence": "The error asks for it. h5py shows the other arrays."
+    },
+    {
+      "files": "flower-\\S*-24\\.tif$",
+      "status": "refused by us",
+      "why": "TIFF with whole numbers of 24 bits.",
+      "right": "both",
+      "evidence": "Only the test files of libtiff have them. NumPy has no such type either."
+    },
+    {
+      "files": "(off_l(uv|16)|logluv)\\S*\\.tiff?$",
+      "status": "refused by us",
+      "why": "TIFF with LogLuv, an old format for HDR pictures. openImage cannot read it yet.",
+      "right": "the other",
+      "evidence": "The codec of the library decodes it to linear numbers."
+    },
+    {
+      "files": "ifd_loop\\S*\\.tif$",
+      "status": "refused by us",
+      "why": "The list of pages points back to itself.",
+      "right": "both",
+      "evidence": "Test files of libtiff. The first page may be right, but the number of pages is not known."
+    },
+    {
+      "files": "overlapping-regions/\\S*\\.tiff$",
+      "status": "refused by us",
+      "why": "The pixels lie on top of the page data.",
+      "right": "both",
+      "evidence": "Made as a bad file."
+    },
+    {
+      "files": "\\.nef$",
+      "status": "refused by us",
+      "why": "Camera raw file that is cut off.",
+      "right": "both",
+      "evidence": "We do not read NEF. The error says so."
+    },
+    {
+      "files": "\\.hei[cf]$",
+      "status": "refused by us",
+      "why": "HEIF with several layers, derived pictures or packed data. HEIC support is experimental.",
+      "right": "the other",
+      "evidence": "The error names the part. docs/codecs/heif-codec-support.md has the list."
+    },
+    {
+      "files": "fakegsc\\.gsc$",
+      "status": "refused by us",
+      "why": "GSC Geogrid. We have no reader for it.",
+      "right": "the other",
+      "evidence": "GDAL opens it. The file is made up."
+    },
+    {
+      "files": "aea_compressed\\.dat$",
+      "status": "refused by us",
+      "why": "ENVI data. Our reader starts from the header file.",
+      "right": "both",
+      "evidence": "The error names aea_compressed.hdr, which opens."
+    },
+    {
+      "files": "\\.bad_ico$",
+      "status": "refused by us",
+      "why": "Broken icon of the image-rs tests.",
+      "right": "both",
+      "evidence": "The name says so."
+    }
+  ]
+}

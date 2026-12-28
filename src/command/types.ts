@@ -1,16 +1,25 @@
 import type { AbortOptions } from '../abort.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import type { PageFontOptions } from '../pdf-pages/font.ts'
+import type { ReadWords } from '../pdf-pages/page-reader.ts'
 
 /** The files that a shell gives to a command. Paths come as they were typed. */
 export interface CommandFiles {
   /** Nothing when there is no file. Follow links as the shell does. */
-  stat(path: string): Promise<{ readonly bytes: number; readonly folder: boolean } | undefined>
+  stat(path: string): Promise<
+    | {
+        readonly bytes: number
+        readonly folder: boolean
+        /** Same for all names of one file, if known. */
+        readonly id?: string
+      }
+    | undefined
+  >
   read(path: string): Promise<Uint8Array>
   /** The names in a folder. */
   list(path: string): Promise<readonly string[]>
-  /** Write a whole file. The command has checked that a file with this name may be replaced. */
-  write(path: string, data: Uint8Array): Promise<void>
+  /** Write a whole file. With exclusive, fail if the name is taken when you create the file. */
+  write(path: string, data: Uint8Array, options?: { readonly exclusive: boolean }): Promise<void>
 }
 
 export interface CommandLimits extends InspectionLimits {
@@ -23,6 +32,8 @@ export interface CommandOptions extends AbortOptions, Pick<PageFontOptions, 'fon
   readonly stdin?: Uint8Array
   /** The person who runs the shell chooses these. A command cannot change them. */
   readonly limits?: CommandLimits
+  /** Reads the words of PDF pages that have none stored, for `text` and `cite`. */
+  readonly words?: ReadWords | undefined
 }
 
 export interface CommandAnswer {

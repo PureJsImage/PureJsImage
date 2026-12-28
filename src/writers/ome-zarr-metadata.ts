@@ -101,7 +101,9 @@ export function omeZarrMetadata(
     let high = highest[at] ?? 0
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
-        const value = Number(data[y * stride + x])
+        const sample = data[y * stride + x]
+        if (typeof sample === 'bigint' && image.wideMissing?.includes(sample)) continue
+        const value = Number(sample)
         if (value === missing.marker) continue
         if (value < low) low = value
         if (value > high) high = value

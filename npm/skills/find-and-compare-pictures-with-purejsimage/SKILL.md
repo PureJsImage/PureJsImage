@@ -9,7 +9,7 @@ Check the project's package manager and installed version with `npm ls purejsima
 
 Use local inputs, preserve originals and choose unused paths for contact sheets and reports. Do not upload pictures or put private metadata in logs. Finding matches does not authorize deleting or moving any files.
 
-Read `node_modules/purejsimage/docs/find-copies.md` for copies in a folder or in PDF files, and `node_modules/purejsimage/docs/locate.md` for a crop or for changes. Use those calls before you write a matcher or a pixel diff.
+Read `node_modules/purejsimage/docs/find-copies.md` for copies in a folder or in PDF files, and `node_modules/purejsimage/docs/locate.md` for a crop or for changes. If `node_modules/purejsimage/docs/compare.md` exists, read it for two folders of pictures or two PDF files: `purejsimage compare OLD NEW` says for each picture whether it is the same, edited or another one. Look at both pictures when it says `unclear`. Use those calls before you write a matcher or a pixel diff.
 
 - Group a folder once and search again only for single crops, not file by file.
 - Compare scans that do not line up with `--align auto`.

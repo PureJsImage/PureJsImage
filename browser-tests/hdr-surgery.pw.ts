@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { holdSample } from './held-sample.ts'
+
+const samples = 'benchmark/.tmp/browser-tests/demo-data'
 
 test('HDR Surgery renders and reopens its deterministic sample locally', async ({ page }) => {
   await page.goto('/hdr-surgery/')
@@ -32,6 +35,44 @@ test('HDR Surgery renders and reopens its deterministic sample locally', async (
 
   await page.locator('#hdr-reset').click()
   await expect(page.locator('#hdr-status')).toContainText('software preview rendered at 4.00×')
+})
+
+for (const [ending, answer] of [
+  ['arrives', undefined],
+  ['fails', 503],
+] as const) {
+  test(`HDR Surgery keeps the file of the user when the first sample ${ending} later`, async ({
+    page,
+  }) => {
+    const sample = await holdSample(page, '/demo-data/hdr-surgery-synthetic-dual.jpg')
+    await page.goto('/hdr-surgery/')
+    await page.locator('#hdr-file').setInputFiles(`${samples}/hdr-surgery-synthetic-xmp.jpg`)
+    const status = page.locator('#hdr-status')
+    await expect(status).toContainText('hdr-surgery-synthetic-xmp.jpg: software preview')
+
+    await sample(answer)
+    await expect(status).toContainText('hdr-surgery-synthetic-xmp.jpg: software preview')
+    await expect(page.locator('#hdr-metadata')).not.toContainText('iso-21496-1')
+  })
+}
+
+test('HDR Surgery removes the old result when the next file cannot be read', async ({ page }) => {
+  await page.addInitScript(() => {
+    File.prototype.arrayBuffer = () =>
+      Promise.reject(new DOMException('The file changed on disk', 'NotReadableError'))
+  })
+  await page.goto('/hdr-surgery/')
+  await expect(page.locator('#hdr-status')).toContainText('software preview rendered')
+  await expect(page.locator('#hdr-metadata')).toContainText('iso-21496-1')
+  const file = page.locator('#hdr-file')
+  await file.setInputFiles(`${samples}/hdr-surgery-synthetic-xmp.jpg`)
+  await expect(page.locator('#hdr-status')).toContainText('The file changed on disk')
+  for (const id of ['summary', 'metadata', 'ranges', 'evidence'])
+    await expect(page.locator(`#hdr-${id}`)).toBeEmpty()
+  await expect(page.locator('#hdr-jpeg')).toBeDisabled()
+  await expect(page.locator('#hdr-cancel')).toBeDisabled()
+  // An empty field lets the user choose the same file once more.
+  await expect(file).toHaveValue('')
 })
 
 test('HDR Surgery rejects stale worker responses', async ({ page }) => {

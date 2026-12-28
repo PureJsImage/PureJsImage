@@ -1,4 +1,4 @@
-import type { DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
+import type { DecodeDamage, DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
 import {
   type DecodeScalePlan,
   type DecodeScales,
@@ -12,6 +12,7 @@ import {
 import { invalidInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type PixelBlock, resumePixelBlocks } from '../pixel.ts'
+import type { DecodeCounter } from '../raster.ts'
 import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
 import type { ImageSource } from '../source.ts'
 import type { JpegAcceleration } from './jpeg.ts'
@@ -26,6 +27,9 @@ import {
   parseCoefficientJpegSource,
   type ThumbnailDecoder,
 } from './jpeg-baseline.ts'
+import { jpegDamage, mixedRows } from './jpeg-damage.ts'
+
+type JpegDamage = ReturnType<typeof jpegDamage>
 
 const region = (width: number, height: number, request: DecodeRequest = {}): JpegRegion => {
   const x = request.x ?? 0
@@ -94,6 +98,12 @@ async function* acceleratedRows(
   yield* resumePixelBlocks(reference, emitted)
 }
 
+const colorsAsStored = ({
+  iccTransform,
+  colorTransform,
+}: Pick<BaselineJpeg, 'iccTransform' | 'colorTransform'>) =>
+  !iccTransform && colorTransform !== 'cmyk' && colorTransform !== 'ycck'
+
 class JpegDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -105,23 +115,29 @@ class JpegDecoder implements ImageDecoder {
     progressive: false,
   })
   readonly storage?: ScientificPlaneStorage
+  readonly colorsAsStored: boolean
   readonly [decodeScales]?: DecodeScales
   readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly #jpeg: BaselineJpeg
   readonly #accelerations: readonly JpegAcceleration[]
-  readonly #tolerantDecoding: boolean
+  readonly #tolerantDecoding: boolean | 'partial'
+  readonly #damage: JpegDamage
 
   constructor(
     jpeg: BaselineJpeg,
     accelerations: readonly JpegAcceleration[],
-    tolerantDecoding: boolean,
+    tolerantDecoding: boolean | 'partial',
+    damage: JpegDamage,
   ) {
     this.width = jpeg.width
     this.height = jpeg.height
     this[jpegSubsampling] = subsampling(jpeg.components)
+    this.colorsAsStored = colorsAsStored(jpeg)
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
+    damage.mixed = mixedRows(jpeg.components, jpeg.maximumVerticalSampling)
+    this.#damage = damage
     if (!accelerations.length) {
       this.storage = mcuRows(jpeg)
       this[decodeScales] = ([first = 1, ...others]) =>
@@ -133,8 +149,15 @@ class JpegDecoder implements ImageDecoder {
           tolerantDecoding,
           undefined,
           others,
+          undefined,
+          undefined,
+          damage.report,
         )
     }
+  }
+
+  get damage() {
+    return this.#damage.found
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
@@ -149,27 +172,36 @@ class JpegDecoder implements ImageDecoder {
           region: output,
           scaleDenominator: scale,
           tolerantDecoding: this.#tolerantDecoding,
+          onDamage: this.#damage.report,
         })
       } catch {
         continue
       }
       if (!accelerated) continue
 
-      yield* acceleratedRows(
-        accelerated,
-        decodeBaselineJpeg(this.#jpeg, output, scale, undefined, this.#tolerantDecoding),
-      )
+      yield* acceleratedRows(accelerated, this.#rows(this.#jpeg, output, scale))
       return
     }
-    yield* decodeBaselineJpeg(
-      this.#jpeg,
+    const { thumbnail: _thumbnail, ...jpeg } = this.#jpeg
+    const rows = this.#rows(jpeg, output, scale, request.counter)
+    // The fast path for small pictures cannot go on after damage.
+    if (_thumbnail && scale === 8)
+      yield* acceleratedRows(this.#rows(this.#jpeg, output, scale, request.counter), rows)
+    else yield* rows
+  }
+
+  #rows(jpeg: BaselineJpeg, output: JpegRegion, scale: 1 | 2 | 4 | 8, counter?: DecodeCounter) {
+    return decodeBaselineJpeg(
+      jpeg,
       output,
       scale,
       undefined,
       this.#tolerantDecoding,
       undefined,
       undefined,
-      request.counter,
+      counter,
+      undefined,
+      this.#damage.report,
     )
   }
 }
@@ -181,21 +213,26 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   readonly pixelFormat = 'rgb8' as const
   readonly capabilities: ImageDecoder['capabilities']
   readonly storage: ScientificPlaneStorage
+  readonly colorsAsStored: boolean
   readonly #jpeg: JpegCoefficientRenderImage
 
   readonly #acceleration: JpegAcceleration | undefined
+  readonly damage: DecodeDamage | undefined
 
   constructor(
     jpeg: JpegCoefficientRenderImage,
     progressive: boolean,
     acceleration?: JpegAcceleration,
+    damage?: DecodeDamage,
   ) {
+    this.damage = damage
     this.width = jpeg.width
     this.height = jpeg.height
     this.#jpeg = jpeg
     this.#acceleration = acceleration
     this.storage = mcuRows(jpeg)
     this[jpegSubsampling] = subsampling(jpeg.components)
+    this.colorsAsStored = colorsAsStored(jpeg)
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: false,
@@ -226,12 +263,17 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   }
 }
 
+const withEdge = <T extends { width: number; height: number }>(image: T) => ({
+  ...image,
+  chromaBounds: image,
+  boundsAtFullSize: true,
+})
+
 export const createJpegDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> &
     DecodeScalePlan & {
-      clampChroma?: boolean
       pdfColorTransform?: 0 | 1
       fullSizeTransform?: InverseDct
     } = {},
@@ -240,22 +282,26 @@ export const createJpegDecoder = async (
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
+  const { tolerantDecoding } = options
+  const damage = jpegDamage(tolerantDecoding)
   const baseline = await parseBaselineJpegSource(
     source,
     applyIcc,
     !!budget,
     options.pdfColorTransform,
+    false,
+    damage.report,
+    tolerantDecoding === 'partial',
   )
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
     if (budget) budget.check({ ...baseline, storage: 'bands' })
     const input = {
-      ...baseline,
-      ...(options.clampChroma && { chromaBounds: baseline }),
+      ...withEdge(baseline),
       ...(options.fullSizeTransform && { fullSizeTransform: options.fullSizeTransform }),
       ...(thumbnail && !budget && { thumbnail }),
     }
-    return new JpegDecoder(input, accelerations, options.tolerantDecoding === true)
+    return new JpegDecoder(input, accelerations, tolerantDecoding ?? false, damage)
   }
   for (const acceleration of accelerations) {
     if (!acceleration.progressiveCoefficients) continue
@@ -263,7 +309,7 @@ export const createJpegDecoder = async (
       const image = await acceleration.progressiveCoefficients(source, limits, options)
       if (image) {
         validateImageDimensions(image.width, image.height, 1, limits)
-        return new ProgressiveJpegDecoder(image, true, acceleration)
+        return new ProgressiveJpegDecoder(withEdge(image), true, acceleration)
       }
     } catch {
       // No rows have been emitted. The reference parser owns error reporting.
@@ -276,16 +322,21 @@ export const createJpegDecoder = async (
     },
     applyIcc,
     limits.maxDecodedBytes,
-    options.tolerantDecoding === true,
+    tolerantDecoding ?? false,
     options[plannedDecodeScale],
     budget,
     options.pdfColorTransform,
+    false,
+    damage.report,
   )
   const header = budget?.header
   if (header) return header
   if (!progressive) throw invalidInput('JPEG coding process is unsupported')
+  const { found } = damage
   return new ProgressiveJpegDecoder(
-    options.clampChroma ? { ...progressive, chromaBounds: progressive } : progressive,
+    withEdge(progressive),
     progressive.progressive,
+    undefined,
+    found,
   )
 }

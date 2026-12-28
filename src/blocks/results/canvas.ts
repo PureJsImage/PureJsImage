@@ -1,5 +1,7 @@
 import type { CropOptions } from '../../pipeline.ts'
 
+type Rgb = readonly [number, number, number]
+
 /** Three bytes for each pixel, row by row. */
 export interface Colors {
   readonly data: Uint8Array
@@ -84,14 +86,14 @@ export class Canvas {
   }
 
   /** The border of a rectangle. */
-  frame({ x, y, width, height }: CropOptions) {
+  frame({ x, y, width, height }: CropOptions, [red, green, blue]: Rgb = [0, 255, 0]) {
     for (const edge of [
       { x, y, width, height: 1 },
       { x, y: y + height - 1, width, height: 1 },
       { x, y, width: 1, height },
       { x: x + width - 1, y, width: 1, height },
     ])
-      this.fill(edge, 0, 255, 0)
+      this.fill(edge, red, green, blue)
   }
 
   /** Copy a picture and repeat its pixels `zoom` times. */

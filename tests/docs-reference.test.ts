@@ -47,6 +47,7 @@ const selection = keys<SelectionOptions>({
   channel: true,
   component: true,
   stored: true,
+  tolerantDecoding: true,
   kind: true,
   region: true,
 })
@@ -116,12 +117,13 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         index: true,
         sheet: true,
       }),
-      ...keys<Place>({ ...link, picture: true, page: true, box: true }),
+      ...keys<Place>({ ...link, picture: true, page: true, region: true, box: true }),
       ...keys<CopyLink>({ ...link, from: true, to: true }),
       ...keys<CopyFile>({
         name: true,
         picture: true,
         page: true,
+        region: true,
         width: true,
         height: true,
         format: true,
@@ -151,6 +153,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
       frame: true,
       kind: true,
       stored: true,
+      tolerantDecoding: true,
       store: true,
     }),
     fields: [

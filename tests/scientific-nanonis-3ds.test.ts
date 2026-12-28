@@ -106,7 +106,8 @@ describe('Nanonis 3DS bias grids', () => {
           id: 'y',
           unit: 'm',
           length: 2,
-          coordinates: { type: 'lookup', values: [Math.fround(8e-9), Math.fround(12e-9)] },
+          direction: 'up',
+          coordinates: { type: 'lookup', values: [Math.fround(12e-9), Math.fround(8e-9)] },
         },
         {
           id: 'bias',
@@ -117,14 +118,15 @@ describe('Nanonis 3DS bias grids', () => {
         },
       ],
     })
-    expect(await curve(current, 0, 0)).toEqual([1, 11, 21, 31, 41])
-    expect(await curve(current, 2, 1)).toEqual([6, 16, 26, 36, 46])
+    // The file starts with the bottom line of points.
+    expect(await curve(current, 0, 1)).toEqual([1, 11, 21, 31, 41])
+    expect(await curve(current, 2, 0)).toEqual([6, 16, 26, 36, 46])
     const bias = nearestSpectralChannel(current, 0.21, 'bias')
     expect(bias).toMatchObject({ channel: 1, selected: 0.25, unit: 'V' })
     expect(await plane(current, [{ axisId: 'bias', index: bias.channel }])).toEqual([
-      11, 12, 13, 14, 15, 16,
+      14, 15, 16, 11, 12, 13,
     ])
-    expect(await plane(current, [{ axisId: 'bias', index: 4 }], 1, 1)).toEqual([45, 46])
+    expect(await plane(current, [{ axisId: 'bias', index: 4 }], 1, 1)).toEqual([42, 43])
     const start = await doc.openDataset('sweep/start')
     expect(start.descriptor.components[0]?.unit).toBe('V')
     expect(start.readSeries).toBeUndefined()
@@ -141,9 +143,9 @@ describe('Nanonis 3DS bias grids', () => {
     const sum = reduceSpectralRange(current, { ...window, reduction: 'sum' })
     expect(sum.sourceIndices).toEqual([1, 2, 3])
     expect(sum.descriptor.components[0]?.unit).toBe('A')
-    expect(await plane(sum)).toEqual([63, 66, 69, 72, 75, 78])
+    expect(await plane(sum)).toEqual([72, 75, 78, 63, 66, 69])
     const mean = reduceSpectralRange(current, { ...window, reduction: 'mean' })
-    expect(await plane(mean, [], 1)).toEqual([22, 23, 25, 26])
+    expect(await plane(mean, [], 1)).toEqual([25, 26, 22, 23])
   })
 
   it('keeps varying limits and directions local and exposes the corresponding bias series', async () => {
@@ -162,13 +164,17 @@ describe('Nanonis 3DS bias grids', () => {
       startDataset: 'sweep/start',
       endDataset: 'sweep/end',
     })
-    expect(await plane(await doc.openDataset('sweep/start'), [], 0, 1)).toEqual([0.5, -0.25, 0.5])
-    expect(await plane(await doc.openDataset('sweep/end'), [], 0, 1)).toEqual([-0.5, 0.75, -0.5])
-    expect(await curve(await doc.openDataset('channel/1'), 1, 1, 'sample')).toEqual([
+    expect(await plane(await doc.openDataset('sweep/start'), [], 0, 0)).toEqual([
+      0.5, -0.25, 0.5, 0.5, 0.5, 0.5,
+    ])
+    expect(await plane(await doc.openDataset('sweep/end'), [], 0, 0)).toEqual([
+      -0.5, 0.75, -0.5, -0.5, -0.5, -0.5,
+    ])
+    expect(await curve(await doc.openDataset('channel/1'), 1, 0, 'sample')).toEqual([
       -0.25, 0, 0.25, 0.5, 0.75,
     ])
-    expect(await curve(current, 1, 1, 'sample')).toEqual([5, 15, 25, 35, 45])
-    expect(await plane(current, [{ axisId: 'sample', index: 2 }])).toEqual([21, 22, 23, 24, 25, 26])
+    expect(await curve(current, 1, 0, 'sample')).toEqual([5, 15, 25, 35, 45])
+    expect(await plane(current, [{ axisId: 'sample', index: 2 }])).toEqual([24, 25, 26, 21, 22, 23])
     expect(() =>
       reduceSpectralRange(current, {
         spectralAxis: 'sample',
@@ -209,11 +215,12 @@ describe('Nanonis 3DS bias grids', () => {
       ]).flat(),
     )
     reads.length = 0
-    expect(await curve(current, 2, 1, 'bias', 1, 2)).toEqual([16, 26])
-    expect(await plane(current, [{ axisId: 'bias', index: 4 }], 2, 1)).toEqual([46])
+    expect(await curve(current, 2, 0, 'bias', 1, 2)).toEqual([16, 26])
+    expect(await plane(current, [{ axisId: 'bias', index: 4 }], 2, 0)).toEqual([46, 43])
     expect(reads).toEqual([
       [first + 5 * 60 + 24, 8],
       [first + 5 * 60 + 36, 4],
+      [first + 2 * 60 + 36, 4],
     ])
     await expect(
       plane(current, [{ axisId: 'bias', index: 1 }], 0, 0, AbortSignal.abort()),
@@ -221,7 +228,7 @@ describe('Nanonis 3DS bias grids', () => {
     await expect(curve(current, 2, 1, 'bias', 4, 2)).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     })
-    expect(reads).toHaveLength(2)
+    expect(reads).toHaveLength(3)
   })
 
   it('splits wide row spans and preserves the raw sample bits in each block', async () => {
@@ -261,7 +268,7 @@ describe('Nanonis 3DS bias grids', () => {
       for (let k = 0; k < block.width; k++) raw.push(bytes.getUint32(k * 4))
       block.release?.()
     }
-    expect(raw).toEqual([0x3f800000, 0x7fc00017, 0x40400000, 0x40800000, 0x40a00000, 0x80000000])
+    expect(raw).toEqual([0x40800000, 0x40a00000, 0x80000000, 0x3f800000, 0x7fc00017, 0x40400000])
     expect(largest).toBeLessThanOrEqual(1_048_576)
   })
 

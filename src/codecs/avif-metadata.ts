@@ -1613,7 +1613,13 @@ export const describeAvifItems = async (
     const layerSizes = oneProperty(itemProperties, 'a1lx')?.layerSizes
     const configuration = firstProperty(itemProperties, 'av1C')?.configuration
     if (!configuration) throw invalidInput(`AVIF item ${itemId} has no av1C property`)
-    const dimensions = firstProperty(itemProperties, 'ispe')
+    // libheif before 1.12 wrote no size for the opacity. It is the size of the colors.
+    const colorItemId = alphaAssociations.find((alpha) => alpha.alphaItemId === itemId)?.colorItemId
+    const dimensions =
+      firstProperty(itemProperties, 'ispe') ??
+      (colorItemId === undefined
+        ? undefined
+        : firstProperty(propertiesFor(meta, colorItemId), 'ispe'))
     if (!dimensions) throw invalidInput(`AVIF item ${itemId} has no spatial extents`)
     const { total: payloadBytes } = itemRanges(source, meta, itemId)
     const itemNclx = itemColor(itemProperties)?.nclx

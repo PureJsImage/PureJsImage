@@ -32,7 +32,7 @@ import { createGeoDatasetFromScientific, satelliteWindow } from './shared.ts'
 
 const descriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf4',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'NetCDF-4 rectilinear CF grids',
   extensions: Object.freeze(['nc', 'nc4', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),
@@ -62,6 +62,7 @@ function spatialRole(axis: ScientificAxisDescriptor) {
 
 const reader: GeoRasterReader = {
   descriptor,
+  guide: { names: true },
   probe(context) {
     return probeHdf5Container(context, 'netcdf4', descriptor)
   },
@@ -245,6 +246,7 @@ const reader: GeoRasterReader = {
         reader: Object.freeze({ id: descriptor.id, version: descriptor.version }),
         format,
         metadata: normalizeScientificMetadataObject({ container: 'HDF5' }),
+        ...(file.note ? { note: file.note } : {}),
         ...(file.pixelArrays.length
           ? {
               pixelSpace: await arrayDocument(context, { ...descriptor, format }, file.pixelArrays),

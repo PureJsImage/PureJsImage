@@ -9,6 +9,7 @@ import { inspect } from '../src/inspect/index.ts'
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { normalizeZipPath, openZipArchive } from '../src/scientific/formats/zip.ts'
+import { rasterBlockToNumericTile } from '../src/scientific/numeric-tile.ts'
 import { createDigitalSurfReader } from '../src/scientific/readers/digital-surf.ts'
 import { createIgorBinaryWaveReader } from '../src/scientific/readers/igor-binary-wave.ts'
 import { createNanonisSxmReader } from '../src/scientific/readers/nanonis-sxm.ts'
@@ -386,47 +387,74 @@ describe('bounded scientific ZIP container', () => {
   })
 })
 
-describe('Nanonis SXM scientific reader', () => {
-  it('matches two independent acquisition families and preserves file-row Y orientation', async () => {
-    const reader = createNanonisSxmReader()
-    const cases = [
-      {
-        name: 'nanonis-afm-generic4.sxm',
-        datasets: 18,
-        width: 128,
-        step: 1.5748031496062993e-11,
-        first: -2.1861611188001007e-8,
-      },
-      {
-        name: 'nanonis-stm-generic5.sxm',
-        datasets: 4,
-        width: 256,
-        step: 1.5686274509803923e-11,
-        first: 1.7243860853111137e-11,
-      },
-    ] as const
-    for (const expected of cases) {
-      const bytes = fixture(expected.name)
-      const document = await reader.open({
-        primary: { id: expected.name, name: expected.name, source: new MemorySource(bytes) },
-      })
-      expect(document.datasets).toHaveLength(expected.datasets)
-      const summary = document.datasets[0]
-      if (summary === undefined) throw new Error('Expected an SXM dataset')
-      expect(summary.descriptor.axes[0]).toMatchObject({
-        length: expected.width,
-        unit: 'm',
-        coordinates: { step: expected.step },
-      })
-      expect(summary.descriptor.axes[1]).toMatchObject({
-        length: expected.width,
-        unit: 'm',
-        coordinates: { step: -expected.step },
-      })
-      expect(JSON.stringify(summary.descriptor.axes[1]?.calibration)).toContain('no vertical flip')
-      expect(await firstValues(await document.openDataset(summary.id), 1)).toEqual([expected.first])
+/** Correlation of the lines of two planes, without the mean of each line. */
+const correlation = (a: readonly number[], b: readonly number[], width: number) => {
+  let both = 0
+  let first = 0
+  let second = 0
+  for (let start = 0; start < a.length; start += width) {
+    const [p, q] = [a, b].map((values) => values.slice(start, start + width))
+    if (!p?.every(Number.isFinite) || !q?.every(Number.isFinite)) continue
+    const [meanP, meanQ] = [p, q].map((line) => line.reduce((sum, v) => sum + v, 0) / width)
+    for (let i = 0; i < width; i++) {
+      const u = (p[i] ?? 0) - (meanP ?? 0)
+      const v = (q[i] ?? 0) - (meanQ ?? 0)
+      both += u * v
+      first += u * u
+      second += v * v
     }
-  })
+  }
+  return both / Math.sqrt(first * second)
+}
+
+describe('Nanonis SXM scientific reader', () => {
+  it.each([
+    // The upward scan stores its bottom line first, the downward one its top line.
+    {
+      name: 'nanonis-afm-generic4.sxm',
+      size: 128,
+      step: 1.5625e-11,
+      center: -3.335099e-7,
+      pair: 4,
+    },
+    { name: 'nanonis-stm-generic5.sxm', size: 256, step: 1.5625e-11, center: 1.500662e-7, pair: 2 },
+  ])(
+    'puts both directions of $name at the same place',
+    async ({ name, size, step, center, pair }) => {
+      const bytes = fixture(name)
+      const document = await createNanonisSxmReader().open({
+        primary: { id: name, name, source: new MemorySource(bytes) },
+      })
+      const read = async (index: number) => {
+        const data = await document.openDataset(document.datasets[index]?.id ?? '')
+        const values: number[] = []
+        for await (const block of data.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+          const tile = rasterBlockToNumericTile(block)
+          for (const value of tile.data) values.push(Number(value))
+          tile.release()
+        }
+        return { axes: data.descriptor.axes, values }
+      }
+      const forward = await read(pair)
+      const backward = await read(pair + 1)
+      // The current of both directions shows the same surface. Mirrored, it does not.
+      expect(correlation(forward.values, backward.values, size)).toBeGreaterThan(0.94)
+      const [x, y] = forward.axes
+      expect(x).toMatchObject({ length: size, unit: 'm' })
+      expect(y).toMatchObject({ length: size, unit: 'm', direction: 'up' })
+      if (x?.coordinates.type !== 'linear' || y?.coordinates.type !== 'linear')
+        throw new Error('Step')
+      expect(x.coordinates.step).toBeCloseTo(step, 15)
+      expect(y.coordinates.step).toBeCloseTo(-step, 15)
+      expect(x.coordinates.origin + (step * (size - 1)) / 2).toBeCloseTo(center, 12)
+      const view = new DataView(bytes.buffer)
+      const planeBytes = size * size * 4
+      const start = bytes.length - planeBytes * (document.datasets.length - pair)
+      const first = start + (name.includes('afm') ? planeBytes - size * 4 : 0)
+      expect(forward.values[0]).toBe(view.getFloat32(first))
+      expect(backward.values[0]).toBe(view.getFloat32(first + planeBytes + size * 4 - 4))
+    },
+  )
 
   it('keeps selected-channel reads sparse and rejects truncated or oversized headers', async () => {
     const bytes = fixture('nanonis-afm-generic4.sxm')
@@ -459,7 +487,13 @@ describe('Igor Binary Wave v5 scientific reader', () => {
     if (summary === undefined) throw new Error('Expected an IBW dataset')
     expect(summary.descriptor.axes.slice(0, 2)).toMatchObject([
       { id: 'x', length: 512, unit: 'm', coordinates: { step: 1.5655577299412918e-9 } },
-      { id: 'y', length: 512, unit: 'm', coordinates: { step: 1.5655577299412918e-9 } },
+      {
+        id: 'y',
+        length: 512,
+        unit: 'm',
+        direction: 'up',
+        coordinates: { origin: 511 * 1.5655577299412918e-9, step: -1.5655577299412918e-9 },
+      },
     ])
     expect(summary.descriptor.axes[2]).toMatchObject({ id: 'dim2', length: 8 })
     expect(summary.descriptor.axes[2]?.entries?.[0]?.unit).toBe('m')
@@ -481,7 +515,7 @@ describe('Igor Binary Wave v5 scientific reader', () => {
     })
     const before = source.reads.length
     expect(await firstValues(await document.openDataset(summary.id), 2)).toEqual([
-      -8.26381835850043e-7, -8.263509698736016e-7,
+      -8.318572213283915e-7, -8.319218522956362e-7,
     ])
     expect(source.reads.slice(before)).toHaveLength(1)
   })

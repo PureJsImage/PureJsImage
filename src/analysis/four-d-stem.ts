@@ -1,6 +1,13 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import type {
+  OperationJsonObject,
+  OperationJsonValue,
+  OperationValidationResult,
+  ParameterSchema,
+} from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
+import type {
   OperationCostEstimate,
   OperationExecutionRequest,
   OperationImplementation,
@@ -9,13 +16,6 @@ import type {
   OperationProvider,
 } from '../operations/provider.ts'
 import { createOperationProvider } from '../operations/provider.ts'
-import type {
-  OperationJsonObject,
-  OperationJsonValue,
-  OperationValidationResult,
-  ParameterSchema,
-} from '../operations/descriptor.ts'
-import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
 import type {
   OperationDefinition,
   OperationRegistry,
@@ -468,15 +468,30 @@ const includes = (roi: DetectorRoi | NavigationRoi, x: number, y: number): boole
   )
 }
 
-const roiSampleCount = (roi: DetectorRoi | NavigationRoi, bounds: PixelBounds): number => {
-  let count = 0
-  for (let y = bounds.y; y < bounds.y + bounds.height; y += 1) {
-    for (let x = bounds.x; x < bounds.x + bounds.width; x += 1) {
-      if (includes(roi, x, y)) count += 1
+/** The selected samples of an ROI as runs along a row, relative to its bounds. */
+interface RoiRuns {
+  /** Row, first column and the column after the last, for each run. */
+  readonly runs: Int32Array
+  readonly samples: number
+}
+
+const roiRuns = (roi: DetectorRoi | NavigationRoi, bounds: PixelBounds): RoiRuns => {
+  const runs: number[] = []
+  let samples = 0
+  for (let y = 0; y < bounds.height; y += 1) {
+    let start = -1
+    for (let x = 0; x <= bounds.width; x += 1) {
+      if (x < bounds.width && includes(roi, bounds.x + x, bounds.y + y)) {
+        if (start < 0) start = x
+      } else if (start >= 0) {
+        runs.push(y, start, x)
+        samples += x - start
+        start = -1
+      }
     }
   }
-  if (count === 0) throw invalidInput('ROI contains no sample centers')
-  return count
+  if (samples === 0) throw invalidInput('ROI contains no sample centers')
+  return { runs: Int32Array.from(runs), samples }
 }
 
 const integerMaximumMagnitude = (data: NumericArray): number | undefined => {
@@ -502,6 +517,15 @@ const declaredMissing = (value: number | bigint, missing: SampleNoData): boolean
     ? !usableSample(value, missing)
     : missing.nan && Number.isNaN(value)
 
+const declaresNoMissing = (missing: SampleNoData): boolean =>
+  !missing.nan &&
+  Number.isNaN(missing.sample) &&
+  Number.isNaN(missing.spatial) &&
+  missing.others === undefined &&
+  missing.excluded === undefined &&
+  missing.minimum === undefined &&
+  missing.maximum === undefined
+
 const exactFloat64 = (value: bigint, label: string): number => {
   const maximum = BigInt(Number.MAX_SAFE_INTEGER)
   if (value > maximum || value < -maximum) {
@@ -510,9 +534,26 @@ const exactFloat64 = (value: bigint, label: string): number => {
   return Number(value)
 }
 
+/** The sum of number samples when the dataset declares no missing value. NaN propagates. */
+const runSum = (
+  data: Exclude<NumericArray, BigInt64Array | BigUint64Array>,
+  runs: Int32Array,
+  rowStride: number,
+  sampleStride: number,
+): number => {
+  let sum = 0
+  for (let index = 0; index < runs.length; index += 3) {
+    const row = (runs[index] ?? 0) * rowStride
+    const end = row + (runs[index + 2] ?? 0) * sampleStride
+    for (let at = row + (runs[index + 1] ?? 0) * sampleStride; at < end; at += sampleStride)
+      sum += data[at] ?? 0
+  }
+  return sum
+}
+
 const reducedTileValue = (
   tile: NumericTile,
-  roi: DetectorRoi | NavigationRoi,
+  { runs, samples }: RoiRuns,
   bounds: PixelBounds,
   reduction: FourDStemReduction,
   missing: SampleNoData,
@@ -524,15 +565,27 @@ const reducedTileValue = (
   ) {
     throw limitExceeded('Integer ROI worst-case sum exceeds exact float64 accumulation')
   }
+  if (
+    !(tile.data instanceof BigInt64Array) &&
+    !(tile.data instanceof BigUint64Array) &&
+    declaresNoMissing(missing)
+  ) {
+    const total = runSum(
+      tile.data,
+      runs,
+      tile.rowStrideElements,
+      tile.layout === 'planar' ? 1 : tile.componentCount,
+    )
+    return reduction === 'mean' ? total / samples : total
+  }
   let sum = 0
   let exact = 0n
   let count = 0
   let bigint = false
-  for (let y = 0; y < tile.height; y += 1) {
-    for (let x = 0; x < tile.width; x += 1) {
-      const sourceX = bounds.x + x
-      const sourceY = bounds.y + y
-      if (!includes(roi, sourceX, sourceY)) continue
+  for (let index = 0; index < runs.length; index += 3) {
+    const y = runs[index] ?? 0
+    const end = runs[index + 2] ?? 0
+    for (let x = runs[index + 1] ?? 0; x < end; x += 1) {
       const value = sampleAt(tile, x, y)
       if (declaredMissing(value, missing)) continue
       count += 1
@@ -840,8 +893,8 @@ const virtualDataset = async (
   const detectorX = axis(source.descriptor, parameters.roles.detectorX)
   const detectorY = axis(source.descriptor, parameters.roles.detectorY)
   const bounds = boundsFor(parameters.roi, detectorX.length, detectorY.length)
-  const selectedSamples = roiSampleCount(parameters.roi, bounds)
-  if (selectedSamples > limits.maxRoiPixels)
+  const selected = roiRuns(parameters.roi, bounds)
+  if (selected.samples > limits.maxRoiPixels)
     throw limitExceeded('Detector ROI exceeds maxRoiPixels')
   const descriptor = outputDescriptor(
     source.descriptor,
@@ -885,7 +938,7 @@ const virtualDataset = async (
             }
             data[outputIndex] = reducedTileValue(
               sourceTile,
-              parameters.roi,
+              selected,
               bounds,
               parameters.reduction,
               missing,

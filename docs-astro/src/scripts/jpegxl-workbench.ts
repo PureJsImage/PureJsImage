@@ -135,6 +135,11 @@ const beginOpen = (): number => {
   button('jxl-transcode').disabled = true
   button('jxl-reconstruct').disabled = true
   button('jxl-transform').disabled = true
+  // Do not leave the results of the last file next to the name of the next one.
+  summary.replaceChildren()
+  details.textContent = ''
+  for (const target of [canvas, sourceCanvas])
+    target.getContext('2d')?.clearRect(0, 0, target.width, target.height)
   return generation
 }
 
@@ -164,14 +169,29 @@ const rows = (values: readonly (readonly [string, string])[]): void => {
   )
 }
 
-const openSample = async (name: string): Promise<void> => {
+/** Open bytes that arrive later, unless the user has opened something else by then. */
+const openLater = async (
+  name: string,
+  message: string,
+  read: () => Promise<ArrayBuffer>,
+): Promise<void> => {
   const openGeneration = beginOpen()
-  status.textContent = `Loading ${name}…`
-  const response = await fetch(`/demo-data/${name}`)
-  if (!response.ok) throw new Error(`Sample request failed with HTTP ${response.status}`)
-  const bytes = await response.arrayBuffer()
-  if (openGeneration !== generation) return
-  request({ type: 'open', name, bytes }, openGeneration)
+  status.textContent = message
+  try {
+    const bytes = await read()
+    if (openGeneration === generation) request({ type: 'open', name, bytes }, openGeneration)
+  } catch (error) {
+    if (openGeneration === generation)
+      status.textContent = error instanceof Error ? error.message : `Could not read ${name}`
+  }
+}
+
+const openSample = (name: string): void => {
+  void openLater(name, `Loading ${name}…`, async () => {
+    const response = await fetch(`/demo-data/${name}`)
+    if (!response.ok) throw new Error(`Sample request failed with HTTP ${response.status}`)
+    return response.arrayBuffer()
+  })
 }
 
 receive = (event: MessageEvent<unknown>) => {
@@ -373,42 +393,25 @@ receive = (event: MessageEvent<unknown>) => {
   }
 }
 
-button('jxl-open-gray').addEventListener('click', () => {
-  void openSample('jpegxl-gray.jpg').catch((error: unknown) => {
-    status.textContent = String(error)
-  })
-})
-button('jxl-open-jpeg').addEventListener('click', () => {
-  void openSample(
-    document.querySelector('[data-tool]')?.getAttribute('data-tool') === 'exact'
-      ? 'jpegxl-progressive-yuv420.jpg'
-      : 'jpegxl-pixel-lossless.png',
-  ).catch((error: unknown) => {
-    status.textContent = error instanceof Error ? error.message : 'Could not load JPEG sample'
-  })
-})
-button('jxl-open-jxl').addEventListener('click', () => {
-  void openSample('jpegxl-progressive-yuv420.jxl').catch((error: unknown) => {
-    status.textContent = error instanceof Error ? error.message : 'Could not load JPEG XL sample'
-  })
-})
-button('jxl-open-png').addEventListener('click', () => {
-  void openSample('jpegxl-pixel-lossless.png').catch((error: unknown) => {
-    status.textContent = error instanceof Error ? error.message : 'Could not load PNG sample'
-  })
-})
+const firstSample =
+  document.querySelector('[data-tool]')?.getAttribute('data-tool') === 'exact'
+    ? 'jpegxl-progressive-yuv420.jpg'
+    : 'jpegxl-pixel-lossless.png'
+button('jxl-open-gray').addEventListener('click', () => openSample('jpegxl-gray.jpg'))
+button('jxl-open-jpeg').addEventListener('click', () => openSample(firstSample))
+button('jxl-open-jxl').addEventListener('click', () => openSample('jpegxl-progressive-yuv420.jxl'))
+button('jxl-open-png').addEventListener('click', () => openSample('jpegxl-pixel-lossless.png'))
 file.addEventListener('change', () => {
   const selected = file.files?.[0]
+  // Without this, choosing the same file again after a sample or an error does nothing.
+  file.value = ''
   if (!selected) return
   if (selected.size > jpegXlWorkbenchMaximumInputBytes) {
+    beginOpen()
     status.textContent = 'Choose a file no larger than 64 MiB.'
     return
   }
-  const openGeneration = beginOpen()
-  void selected.arrayBuffer().then((bytes) => {
-    if (openGeneration !== generation) return
-    request({ type: 'open', name: selected.name, bytes }, openGeneration)
-  })
+  void openLater(selected.name, `Reading ${selected.name}…`, () => selected.arrayBuffer())
 })
 button('jxl-transcode').addEventListener('click', () =>
   request({ type: 'transcode', onlyIfSmaller: onlyIfSmaller.checked }),
@@ -491,13 +494,7 @@ window.addEventListener('pagehide', () => {
   worker.reset()
 })
 
-void openSample(
-  document.querySelector('[data-tool]')?.getAttribute('data-tool') === 'exact'
-    ? 'jpegxl-progressive-yuv420.jpg'
-    : 'jpegxl-pixel-lossless.png',
-).catch((error: unknown) => {
-  status.textContent = error instanceof Error ? error.message : 'Could not load JPEG sample'
-})
+openSample(firstSample)
 
 button('jxl-transform').addEventListener('click', () => {
   const width = element('jxl-width'),

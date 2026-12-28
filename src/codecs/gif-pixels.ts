@@ -10,7 +10,7 @@ import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts
 import { type ImageLimits, validateAnimationPixels, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
-import { colorTableBytes, isGif } from './gif.ts'
+import { colorTableBytes, gifCanvas, isGif } from './gif.ts'
 import { createGifLzwDecodeScratch, decodeGifLzw, type GifLzwDecodeScratch } from './gif-lzw.ts'
 import { canvasBlocks, canvasRegion } from './rgba-frame.ts'
 
@@ -36,6 +36,9 @@ export interface GifFrameDescriptor {
   readonly top: number
   readonly width: number
   readonly height: number
+  /** The part of the frame that lies inside the picture. */
+  readonly visibleWidth: number
+  readonly visibleHeight: number
   readonly interlaced: boolean
   readonly palette: Uint8Array
   readonly transparentIndex: number
@@ -79,8 +82,8 @@ const skipSubBlocks = (data: Uint8Array, start: number): number => {
 /** Reads every frame descriptor without decompressing image data. */
 export const parseGif = (data: Uint8Array, limits: ImageLimits): GifStructure => {
   if (data.byteLength < 13 || !isGif(data)) throw invalidInput('GIF header is invalid')
-  const width = littleEndian(data, 6)
-  const height = littleEndian(data, 8)
+  let width = littleEndian(data, 6)
+  let height = littleEndian(data, 8)
   validateImageDimensions(width, height, 1, limits)
   const screenPacked = byte(data, 10)
   let offset = 13
@@ -138,15 +141,9 @@ export const parseGif = (data: Uint8Array, limits: ImageLimits): GifStructure =>
     const frameHeight = littleEndian(data, offset + 6)
     const imagePacked = byte(data, offset + 8)
     offset += 9
-    if (
-      frameWidth < 1 ||
-      frameHeight < 1 ||
-      left + frameWidth > width ||
-      top + frameHeight > height
-    ) {
-      throw invalidInput(
-        `GIF frame ${left},${top} ${frameWidth}x${frameHeight} exceeds ${width}x${height}`,
-      )
+    validateImageDimensions(frameWidth, frameHeight, 1, limits)
+    if (frames.length === 0) {
+      ;({ width, height } = gifCanvas(width, height, left + frameWidth, top + frameHeight, limits))
     }
     let palette = globalPalette
     if ((imagePacked & 0x80) !== 0) {
@@ -166,6 +163,8 @@ export const parseGif = (data: Uint8Array, limits: ImageLimits): GifStructure =>
       top,
       width: frameWidth,
       height: frameHeight,
+      visibleWidth: Math.max(0, Math.min(frameWidth, width - left)),
+      visibleHeight: Math.max(0, Math.min(frameHeight, height - top)),
       interlaced: (imagePacked & 0x40) !== 0,
       palette,
       transparentIndex,
@@ -259,8 +258,8 @@ export class GifCompositor {
         candidate.transparentIndex < 0 &&
         candidate.left === 0 &&
         candidate.top === 0 &&
-        candidate.width === this.#structure.width &&
-        candidate.height === this.#structure.height
+        candidate.visibleWidth === this.#structure.width &&
+        candidate.visibleHeight === this.#structure.height
       ) {
         this.#next = index
         this.#pendingDisposal = undefined
@@ -277,23 +276,23 @@ export class GifCompositor {
     const canvasWidth = this.#structure.width
     const owed = this.#pendingDisposal
     if (owed?.disposal === 2) {
-      for (let y = 0; y < owed.height; y += 1) {
+      for (let y = 0; y < owed.visibleHeight; y += 1) {
         const start = ((owed.top + y) * canvasWidth + owed.left) * 4
-        canvas.fill(0, start, start + owed.width * 4)
+        canvas.fill(0, start, start + owed.visibleWidth * 4)
       }
     } else if (owed?.disposal === 3) {
-      const rowBytes = owed.width * 4
-      for (let y = 0; y < owed.height; y += 1) {
+      const rowBytes = owed.visibleWidth * 4
+      for (let y = 0; y < owed.visibleHeight; y += 1) {
         const start = ((owed.top + y) * canvasWidth + owed.left) * 4
         canvas.set(this.#saved.subarray(y * rowBytes, (y + 1) * rowBytes), start)
       }
     }
     if (frame.disposal === 3) {
-      const rowBytes = frame.width * 4
-      if (this.#saved.byteLength < rowBytes * frame.height) {
-        this.#saved = new Uint8Array(rowBytes * frame.height)
+      const rowBytes = frame.visibleWidth * 4
+      if (this.#saved.byteLength < rowBytes * frame.visibleHeight) {
+        this.#saved = new Uint8Array(rowBytes * frame.visibleHeight)
       }
-      for (let y = 0; y < frame.height; y += 1) {
+      for (let y = 0; y < frame.visibleHeight; y += 1) {
         const start = ((frame.top + y) * canvasWidth + frame.left) * 4
         this.#saved.set(canvas.subarray(start, start + rowBytes), y * rowBytes)
       }
@@ -308,10 +307,10 @@ export class GifCompositor {
     palette32(frame.palette, colors)
     const canvas32 = this.#canvas32
     const transparent = frame.transparentIndex
-    for (let y = 0; y < frame.height; y += 1) {
+    for (let y = 0; y < frame.visibleHeight; y += 1) {
       let source = (rows[y] ?? 0) * frame.width
       let target = (frame.top + y) * canvasWidth + frame.left
-      const end = source + frame.width
+      const end = source + frame.visibleWidth
       if (transparent < 0) {
         for (; source < end; source += 1, target += 1)
           canvas32[target] = colors[indices[source] ?? 0] ?? 0

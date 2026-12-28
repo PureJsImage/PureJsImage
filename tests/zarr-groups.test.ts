@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { extract, inspect, scanDirectory } from '../src/inspect/node.ts'
+import { extract, inspect, readPoint, scanDirectory } from '../src/inspect/node.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createZarrReader } from '../src/scientific/readers/zarr.ts'
 import { directoryContext, directoryPlane } from './helpers/scientific-directory.ts'
@@ -82,6 +82,7 @@ it('opens the arrays that a group names, with their coordinates, place and missi
   const { status, message, datasets } = await inspect(path)
   expect(status).toBe('open')
   expect(message).toContain('Arrays that the group lists but that were not found: 1.')
+  expect(message).toContain('day/gone (missing)')
   expect(message).toContain('Arrays left out because they hold text')
   const heat = datasets.findIndex(({ height }) => height === 2)
   expect(datasets[heat]).toMatchObject({
@@ -221,4 +222,60 @@ it.each(['sample.n5', 'sample.precomputed', 'sample-v2.zarr'])(
 it('names the kinds of folders that are one image', async () => {
   const plain = await store('no store', { 'notes.json': {} })
   await expect(inspect(plain)).rejects.toThrow('not a Zarr, N5 or Neuroglancer store')
+})
+
+it('checks all missing markers before scaling Zarr samples and coordinates', async () => {
+  const path = await store('holes.zarr', {
+    'zarr.json': group(),
+    'x/zarr.json': array('int16', [3], ['x'], { _FillValue: 4, scale_factor: 0.5 }),
+    'x/c/0': Int16Array.of(0, 1, 4),
+    'data/zarr.json': array('int16', [1, 3], ['y', 'x'], {
+      _FillValue: -9,
+      missing_value: [-1, -2],
+    }),
+    'data/c/0/0': Int16Array.of(-9, -1, -2),
+  })
+  const dataset = (await inspect(path)).datasets.findIndex(
+    (d) => d.height === 1 && d.axes.length === 2,
+  )
+  for (const x of [0, 1, 2]) {
+    const point = await readPoint(path, { dataset, x, y: 0 })
+    expect(point.position[0]).not.toHaveProperty('coordinate')
+    expect(point.valid).toBe(false)
+  }
+})
+
+it('reads unsigned samples, limits and axes before scaling', async () => {
+  const attrs = { _Unsigned: 'true', scale_factor: 0.5, units: 'mm', valid_range: [-5, -1] }
+  const path = await store('unsigned.zarr', {
+    'zarr.json': group(),
+    'x/zarr.json': array('int16', [5], ['x'], attrs),
+    'x/c/0': Int16Array.of(-5, -4, -3, -2, -1),
+    'data/zarr.json': array('int16', [1, 5], ['y', 'x'], {
+      ...attrs,
+      _FillValue: -2,
+      missing_value: -3,
+    }),
+    'data/c/0/0': Int16Array.of(0, -4, -3, -2, -1),
+  })
+  const point = (x: number) => readPoint(path, { dataset: 0, x, y: 0 })
+  expect(await point(4)).toMatchObject({
+    value: 65535,
+    described: 32767.5,
+    position: [{ coordinate: 32767.5, unit: 'mm' }, { axis: 'y' }],
+  })
+  for (const x of [0, 2, 3]) expect((await point(x)).valid).toBe(false)
+  expect((await point(1)).valid).toBe(true)
+})
+
+it('compares unsigned 64-bit limits and missing codes without rounding', async () => {
+  const attrs = { _Unsigned: 'true', valid_range: [-5, -2], missing_value: -3 }
+  const path = await store('wide.zarr', {
+    'zarr.json': group(),
+    'data/zarr.json': array('int64', [1, 5], ['y', 'x'], attrs),
+    'data/c/0/0': BigInt64Array.of(-6n, -5n, -4n, -3n, -1n),
+  })
+  const valid = []
+  for (let x = 0; x < 5; x++) valid.push((await readPoint(path, { dataset: 0, x, y: 0 })).valid)
+  expect(valid).toEqual([false, true, true, false, false])
 })

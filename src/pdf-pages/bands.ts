@@ -67,7 +67,7 @@ export async function bands(
   list: Mark[],
   region: Area,
   background: number,
-  { left: space, steps }: Room,
+  { left: space, steps, painted }: Room,
   signal?: AbortSignal,
 ): Promise<ScientificDataset> {
   const descriptor = normalizeScientificDatasetDescriptor({
@@ -104,6 +104,7 @@ export async function bands(
       const turns = new Turns(abort)
       const rows = Math.min(height, Math.floor(bytes / (width * (5 + extra) + 4)))
       const scanner = new Scanner(width, rows, steps)
+      scanner.work -= painted
       const mask = new Uint8Array(width * rows),
         clip = new Uint8Array(width * rows)
       const painter = layers && new layers.Painter(scanner, mask, clip)

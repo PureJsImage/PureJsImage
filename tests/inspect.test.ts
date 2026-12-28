@@ -51,6 +51,13 @@ describe('portable file inspection', () => {
     expect(JSON.stringify(report)).not.toContain('private')
     expect(await inspect(new Blob([Uint8Array.from(encoded)]), { reader: 'gsf' })).toEqual({
       ...report,
+      can: report.can?.map((op) =>
+        'options' in op
+          ? { ...op, options: { ...op.options, reader: 'gsf' } }
+          : 'program' in op
+            ? { ...op, program: { ...op.program, open: { reader: 'gsf' } } }
+            : op,
+      ),
       message: 'Use preview(file, { reader: "gsf" }) for a small picture.',
       next: ['preview', 'INPUT', '--reader', 'gsf', '--output', 'preview.png'],
     })
@@ -272,7 +279,7 @@ describe('portable file inspection', () => {
     const raw = await readFile('tests/fixtures/jpegxl/remediation/gray-alpha-12-8.jxl')
     expect(await inspect(raw)).toMatchObject({
       format: 'JPEG XL codestream',
-      reader: { id: 'purejsimage/codecs/jpegxl' },
+      reader: { id: 'purejsimage/codecs/jpegxl', version: '2' },
       image: { width: 5, height: 3, bitDepth: 12, hasAlpha: true, orientation: 1 },
       datasets: [{ channels: 2, operations: ['preview'] }],
     })
@@ -343,6 +350,21 @@ describe('portable file inspection', () => {
     expect(thermal.datasets.map((d) => d.id)).toEqual(['thermal', 'preview', 'visible'])
     const icon = await inspectPath('benchmark/corpus/files/ico-mixed-16-32-256.ico')
     expect(icon.datasets[0]).toMatchObject({ width: 256, height: 256, frames: 1 })
+  })
+
+  it.each([
+    ['climate.nc', ['temp']],
+    ['coordinates.h5', ['coord', 'image', 'mask']],
+    ['matrix.mat', ['A', 'B']],
+    ['compressed.npz', undefined],
+    ['weather.grib2', ['Temperature']],
+    // Channels and series can name a person or a sample.
+    ['channels.lif', []],
+  ])('names the arrays of %s', async (file, expected) => {
+    const { datasets } = await inspectPath(`${fixtures}${file}`)
+    const names = datasets.flatMap(({ name }) => name ?? [])
+    if (expected) expect(names).toEqual(expected)
+    else expect(names).toHaveLength(datasets.length)
   })
 
   it('separates unknown bytes, broken data, and an explicit opt-in', async () => {
@@ -465,12 +487,16 @@ describe('select, preview and extract', () => {
 
   it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {
     const path = `${fixtures}raman.wdf`
+    expect((await inspectPath(path)).datasets[0]?.axes[2]).toMatchObject({
+      id: 'shift',
+      unit: 'cm⁻¹',
+    })
     await expect(preview(path)).rejects.toMatchObject({ inspection: { code: 'CHOOSE_PLANE' } })
     const point = await readPoint(path, { channel: 2, x: 1, y: 1 })
     expect(point).toMatchObject({
       value: 25,
       unit: 'counts',
-      selection: { fixed: [{ axis: 'shift', index: 2, coordinate: 575 }] },
+      selection: { fixed: [{ axis: 'shift', index: 2, coordinate: 575, unit: 'cm⁻¹' }] },
     })
     const sheet = await preview(path, {
       width: 60,

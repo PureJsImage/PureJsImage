@@ -76,6 +76,11 @@ export async function encode(pipeline: Image) {
             <a href="/guides/text-watermark/">Add a text watermark</a>
             <a href="/exif-orientation-test/">Test all eight EXIF orientations</a>
             <a href="/guides/find-duplicate-images/">Find similar photos</a>
+            <h2 class="next">PDF files</h2>
+            <a href="/guides/one-table-from-many-reports/">Extract values from many PDF reports</a>
+            <a href="/cite/">Check a number in a PDF</a>
+            <a href="/guides/read-scanned-pdf/">Find a value in a scanned PDF</a>
+            <a href="/guides/cloudflare-pdf-page/">Draw a PDF page in a Cloudflare Worker</a>
           </div>
           <div>
             <h2>Frameworks and tools</h2>
@@ -97,7 +102,7 @@ export async function encode(pipeline: Image) {
             <a href="/guides/jimp-webp/">Keep Jimp and add WebP</a>
             <a href="/guides/migrate-from-sharp/">Migrate from Sharp</a>
             <a href="/guides/upgrade-from-0-17/">Upgrade a Worker from 0.17</a>
-            <a href="/guides/cloudflare-pdf-page/">Draw a PDF page in a Cloudflare Worker</a>
+            <a href="/guides/isolates/">Give an agent one file in a V8 isolate</a>
             <a href="/guides/offline-install/">Install in an agent sandbox without a network</a>
             <a href="#lambda">Deploy on AWS Lambda</a>
             <a href="/blog/sharp-aws-lambda/">Fix Sharp packaging on Lambda</a>
@@ -491,6 +496,10 @@ console.<span class="tok-method">log</span>(&#123;
     padding-bottom: 10px;
     font-size: 1.05rem;
     letter-spacing: -0.02em;
+  }
+
+  .tasks .next {
+    margin-top: 24px;
   }
 
   .tasks a {

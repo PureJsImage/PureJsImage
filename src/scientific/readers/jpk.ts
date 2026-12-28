@@ -5,12 +5,12 @@ import { bindImageSourceSignal, readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { microscopyLimits, viewOf } from './microscopy-shared.ts'
+import { microscopyLimits, topLineFirst, viewOf } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
 export const jpkReaderDescriptor = Object.freeze({
   id: 'purejsimage/jpk',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'JPK image TIFF',
   extensions: Object.freeze(['jpk']),
   mediaTypes: Object.freeze(['image/x-jpk']),
@@ -196,7 +196,7 @@ const axis = async (
       resourceId,
       locator: id === 'x' ? 'JPK GridULength' : 'JPK GridVLength',
       formula: 'index * gridLength / resolution',
-      note: 'Scan-local distance in stored order.',
+      note: 'Distance from the line that the file stores first.',
     },
   }
 }
@@ -228,6 +228,8 @@ export const jpkReader: ScientificReader = Object.freeze({
       throw unsupportedOperation('JPK requires a 2.0 thumbnail and image pages')
     await strips(doc, first, second.offset, true)
     const x = await axis(first, 'x', resourceId)
+    // The first stored line is the bottom of the scan. A reflected grid stores the top line first.
+    const reflected = (await scalar(first, 0x8045, 0)) !== 0
     const y = await axis(first, 'y', resourceId)
     const direction = await text(first, 0x804b)
     if (direction !== 'topDown' && direction !== 'bottomUp')
@@ -235,6 +237,7 @@ export const jpkReader: ScientificReader = Object.freeze({
     const grid = {
       direction,
       rotation: await scalar(first, 0x8044),
+      reflected,
       xOrigin: await scalar(first, 0x8040),
       yOrigin: await scalar(first, 0x8041),
     }
@@ -260,10 +263,11 @@ export const jpkReader: ScientificReader = Object.freeze({
       for (const raw of [false, true]) {
         const dataset = createContiguousArrayDataset({
           source,
-          dataOffset,
+          dataOffset: reflected ? dataOffset : dataOffset + (y.length - 1) * x.length * 4,
           sourceSampleType: 'int32',
           sourceLittleEndian: false,
-          axes: [x, y],
+          axes: [x, reflected ? y : topLineFirst(y)],
+          axisStrides: [1, reflected ? x.length : -x.length],
           components: [
             { id: 'value', name: label, kind: 'scalar', unit: raw ? 'counts' : target.unit },
           ],

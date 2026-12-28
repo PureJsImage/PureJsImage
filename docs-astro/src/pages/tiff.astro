@@ -72,7 +72,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li>SGILog Compression 34676 and SGILog24 Compression 34677.</li>
             <li>Zstandard Compression 50000 through the bounded first-party decoder.</li>
             <li>LERC and LERC-plus-Deflate Compression 34887 through the bounded first-party LERC2 decoder.</li>
-            <li>WebP Compression 50001 through explicit <code>createTiffCodec(&#123; embeddedCodecs: [webpCodec] &#125;)</code> composition.</li>
+            <li>WebP Compression 50001 in <code>openImage</code>, <code>inspect</code> and <code>convert</code>. In your own codec list, use <code>createTiffCodec(&#123; embeddedCodecs: [webpCodec] &#125;)</code>.</li>
             <li>Horizontal Predictor 2 for supported 2- through 64-bit samples and floating Predictor 3 for float16/32/64.</li>
             <li>FillOrder 2 normalization before predictor reversal.</li>
           </ul>

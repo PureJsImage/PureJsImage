@@ -219,7 +219,8 @@ export function otherChecks(paths: string[], full?: string) {
     .map(([, name]) => `src/${name}.ts`)
   const integrations = check('Integrations', [
     'packages/',
-    ...imports(entries, { types: true }),
+    // The tools draw PDF pages and never read folders of pictures, which needs every codec.
+    ...imports(entries, { types: true, skip: /^src\/pdf-pages\/text-picture\.ts$/u }),
     ...programs('build', 'integrations:pack', 'integrations:check'),
   ])
   // Compile the harnesses that import packages of their own lanes.

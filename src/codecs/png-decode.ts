@@ -1098,10 +1098,12 @@ const pngColorRenderer = (
     throw unsupportedOperation(
       'Only PNG output can keep both PNG cICP and its fallback ICC profile',
     )
-  if (keep || (options.displayWindow && grayOnly(description))) return
+  // The caller asks for the stored samples, and `colorSemantics` says what they mean.
+  const stored = raw && options.colorOutput === 'preserve' && signal.kind !== 'icc'
+  if (keep || stored || (options.displayWindow && grayOnly(description))) return
   const srgb = renderSrgb(options)
   if (description.bitDepth === 16) {
-    const deep = deepPngColorTransform(description, srgb, raw && options.colorOutput !== 'preserve')
+    const deep = deepPngColorTransform(description, srgb, raw)
     return deep && ((decoder) => new ColorManagedDecoder16(decoder, deep))
   }
   let rgb = description.colorTransform

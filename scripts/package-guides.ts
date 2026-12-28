@@ -39,7 +39,9 @@ export const guideCommands = (markdown: string): string[][] =>
   fences(markdown)
     .filter(({ info }) => info === 'sh')
     .flatMap(({ code }) => [...code.matchAll(/^npx purejsimage (.+)$/gmu)])
-    .map(([, line = '']) => line.split(' '))
+    .map(([, line = '']) =>
+      Array.from(line.matchAll(/'([^']*)'|\S+/gu), ([word, inQuotes]) => inQuotes ?? word),
+    )
 
 /** The anchor that GitHub gives to a heading. */
 const anchor = (heading: string) =>

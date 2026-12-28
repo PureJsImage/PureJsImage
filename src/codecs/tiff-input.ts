@@ -44,6 +44,7 @@ export const createTiffInput = (
       return preserveTiffMetadata(source, limits, preserveOptions, options.openJpegXlSequence)
     },
     [sourceFacts]: {
+      version: '2',
       cameraMetadata: true,
       grayNumbers: true,
       frameGeometry: true,

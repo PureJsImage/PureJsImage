@@ -2,7 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { combineAbortSignals, throwIfAborted } from './abort.ts'
 import { ImageError, invalidInput, truncatedInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
-import { validateInputSize } from './limits.ts'
+import { positiveInteger, validateInputSize } from './limits.ts'
 import type { SourceIdentity } from './source-identity-contract.ts'
 import {
   createSourceSessionIdentity,
@@ -325,9 +325,7 @@ export class BufferedSource implements ImageSource {
   #accessCounter = 0
 
   constructor(source: ImageSource, bufferBytes = defaultBufferBytes) {
-    if (!Number.isSafeInteger(bufferBytes) || bufferBytes < 1) {
-      throw invalidInput('Source buffer size must be a positive safe integer')
-    }
+    positiveInteger('Source buffer size', bufferBytes)
     this.#source = source
     this.#bufferBytes = bufferBytes
     // Large reads bypass the cache and keep the underlying buffer lifetime.
@@ -455,7 +453,7 @@ export const createImageSource = async (
 ): Promise<ImageSource> => {
   throwIfAborted(options.signal)
   let source: ImageSource
-  if (input instanceof Blob) source = new BlobSource(input)
+  if (typeof Blob === 'function' && input instanceof Blob) source = new BlobSource(input)
   else if (input instanceof Uint8Array || input instanceof ArrayBuffer)
     source = new MemorySource(input)
   else if (
@@ -469,7 +467,7 @@ export const createImageSource = async (
     source = new ValidatedSource(input)
   else
     throw invalidInput(
-      'Pass a File, Blob, Uint8Array or ArrayBuffer. Open a URL with HttpRangeSource.open(url).',
+      'Pass a File, Blob, Uint8Array or ArrayBuffer. Open a URL with HttpRangeSource.open(url), and a path in Node.js with openAsBlob(path).',
     )
 
   validateInputSize(source.size, limits)

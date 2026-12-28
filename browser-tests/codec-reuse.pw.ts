@@ -73,6 +73,21 @@ test('decodes from reusable source views and honors the GIF input limit', async 
     )
     expect(actual).toEqual(await decode(format, new MemorySource(input)))
   }
+  await test.step('a TIFF pyramid has one page and three levels', async () => {
+    const pyramid = await sharp(syntheticPhotoPng(64, 64))
+      .tiff({ pyramid: true, tile: true, tileWidth: 16, tileHeight: 16, compression: 'none' })
+      .toBuffer()
+    const metadata = await page.evaluate(
+      (bytes) =>
+        codecs.tiffCodec.metadata(
+          codecs.reusedSource(Uint8Array.from(bytes)),
+          codecs.defaultImageLimits,
+          { resolutionLevel: 2 },
+        ),
+      [...pyramid],
+    )
+    expect(metadata).toMatchObject({ frames: 1, resolutionLevels: 3, width: 16, height: 16 })
+  })
   const limit = await page.evaluate(
     (bytes) => {
       try {

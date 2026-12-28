@@ -218,20 +218,24 @@ it('tells the shell user what each file needs next', async () => {
     await writeFile(letter, file)
 
     const { status, stdout, stderr } = run('text', scan)
-    expect([status, stdout]).toEqual([0, ''])
-    expect(stderr).toBe(
-      '"Page 1 has no stored words to print. A scan needs OCR from another tool."\n"This is page 1 of 2. Use --page 2 for the next one."\n',
-    )
+    expect([status, stdout]).toEqual([0, `=== ${scan} p. 1\n=== ${scan} p. 2\n`])
+    expect(stderr).toContain('p. 1-2  No stored words. Use --words tesseract')
     expect(run('text', scan, '--page', '2').stderr).not.toContain('This is page')
-    const words: unknown = JSON.parse(run('text', scan, '--json').stdout)
-    expect(words).toMatchObject({ page: 1, pageCount: 2, lines: [] })
+    const words: unknown[] = run('text', scan, '--json')
+      .stdout.trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(words).toMatchObject([
+      { page: 1, pageCount: 2, lines: [] },
+      { page: 2, pageCount: 2, lines: [] },
+    ])
 
     const choice = 'Choose any page with --page starting at 1 or a figure with --dataset starting'
     expect(run('convert', scan, join(dir, 'a.png'))).toMatchObject({
       status: 2,
       stdout: expect.stringContaining(choice),
     })
-    expect(run('compare', scan, scan).stderr).toContain(choice)
+    expect(run('compare', picture, scan).stderr).toContain(choice)
 
     const located = run('locate', picture, scan)
     expect(located.status).toBe(1)

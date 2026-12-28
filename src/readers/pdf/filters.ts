@@ -134,9 +134,11 @@ export function predictor(d: Dict) {
   const stride = mode === 2 ? row : row + 1
   // Keep the last reconstructed PNG row when a new band arrives.
   let previous: Uint8Array | undefined
+  /** Bytes in `count` stored bytes. The last row of PNG filters can end with the picture. */
+  const lengthOf = (count: number) => (mode === 2 ? count : count - Math.ceil(count / stride))
   /** With `part`, the result ends before a row that has no known filter. */
   function undo(b: Uint8Array, part = false) {
-    if (b.length % stride) bad()
+    if (mode === 2 && b.length % stride) bad()
     if (mode === 2) {
       for (let y = 0; y < b.length; y += row)
         for (let i = colors; i < samples; i++) {
@@ -163,7 +165,7 @@ export function predictor(d: Dict) {
       }
       const above = p ? b : previous
       let up = p ? p - row : 0
-      for (let x = 0; x < row; x++, up++) {
+      for (let x = 0; x < row && i < b.length; x++, up++) {
         const a = x >= step ? (b[p - step] ?? 0) : 0,
           u = above?.[up] ?? 0,
           c = x >= step ? (above?.[up - step] ?? 0) : 0
@@ -171,13 +173,13 @@ export function predictor(d: Dict) {
         b[p++] = (b[i++] ?? 0) + v
       }
     }
-    if (p) {
+    if (p >= row && p % row === 0) {
       previous ??= new Uint8Array(row)
       previous.set(b.subarray(p - row, p))
     }
     return b.subarray(0, p)
   }
-  return { row, stride, undo }
+  return { row, stride, lengthOf, undo }
 }
 
 async function* pieces(b: Uint8Array, end: number) {
@@ -260,6 +262,6 @@ export async function decodeFilter(
   // Damage can end in the middle of a row. Before that, it can give rows that make no sense.
   const full = whole ? data.length : data.length - (data.length % rows.stride)
   const result = rows.undo(data.subarray(0, full), !!damaged)
-  if (whole && result.length * rows.stride < full * rows.row) damaged?.()
+  if (whole && result.length < rows.lengthOf(full)) damaged?.()
   return result
 }

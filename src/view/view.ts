@@ -1,6 +1,6 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { type ConnectOptions, checkFlat, connector } from '../blocks/connect.ts'
-import type { PixelsResult } from '../blocks/results/pixels.ts'
+import { copySamples, outputShape, type PixelsResult } from '../blocks/results/pixels.ts'
 import { rangeOf } from '../blocks/shared/histogram.ts'
 import { blackAndWhite, isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
@@ -10,6 +10,7 @@ import {
   cut,
   foundOnceRead,
   given,
+  notesOf,
   type Range,
   type Step,
   sourceArea,
@@ -18,7 +19,7 @@ import {
 } from '../blocks/step.ts'
 import { refusalOf } from '../engine/engine.ts'
 import { before, valuesOf } from '../engine/plan.ts'
-import { blankTile, copyTile } from '../engine/tile.ts'
+import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { kept } from './answers.ts'
@@ -117,6 +118,10 @@ export interface ImageView extends PicturePlace {
   tile(at: TileRequest): Promise<ViewTile>
   /** Stop all work, and close the file and every temporary file. */
   close(): Promise<void>
+}
+
+export interface ReadView extends ImageView {
+  readonly warnings: readonly string[]
 }
 
 const context: Context = { step: 0, block: 'view', images: new Map() }
@@ -337,7 +342,7 @@ function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
     width,
     height,
     data,
-    sampleType: image.type,
+    sampleType: outputShape(image).type,
     components: components.map(({ id, unit, conversion, missing }) => ({
       id,
       ...(unit ? { unit } : {}),
@@ -420,7 +425,7 @@ export async function viewOf(
   program: Request,
   { tileSize = 256, store = 'memory', signal, range, scale = 0 }: ViewSettings = {},
   end: () => Promise<void> = async () => {},
-): Promise<ImageView> {
+): Promise<ReadView> {
   // Nothing is read for this. It gives the size of the result, and a wrong program fails here.
   const main = firstOf(file.main, program)
   await file.open([program])
@@ -460,7 +465,7 @@ async function show(
     readonly notes: readonly string[]
   },
   end: () => Promise<void>,
-): Promise<ImageView> {
+): Promise<ReadView> {
   const { engine } = file
   const { memory } = engine
   const steps = shown.map(({ step }) => (wanted ? withoutWindow(step) : step))
@@ -598,8 +603,8 @@ async function show(
       })
       .finally(() => level.active--)
     const { width, height } = place
-    const samples = blankTile(picture, place)
-    copyTile(tile, samples)
+    const samples = blankTile(outputShape(step.image), place)
+    copySamples(tile, samples)
     const [low = 0, high = 1] = displayed
     return {
       width,
@@ -631,6 +636,7 @@ async function show(
   }
 
   const pixelSize = pixelSizeOf(result)
+  const warnings = () => [...new Set(levels.flatMap(({ step }) => foundOnceRead(step)))]
   const { width, height } = result.image
   const notes = [
     ...new Set(levels.flatMap(({ step }) => step.notes)),
@@ -649,8 +655,11 @@ async function show(
     ...placeOf(result),
     ...(pixelSize ? { pixelSize } : {}),
     levels: Object.freeze(levels.map(({ facts }) => facts)),
+    get warnings() {
+      return warnings()
+    },
     get notes() {
-      return Object.freeze([...notes, ...foundOnceRead(result)])
+      return Object.freeze([...notesOf(notes), ...warnings()])
     },
     async tile(at: TileRequest) {
       const made = draw(at)

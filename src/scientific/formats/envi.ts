@@ -14,6 +14,7 @@ import {
   stableSourceBuffers,
 } from '../../source.ts'
 import type { ScientificPlaneStorage } from '../dataset.ts'
+import { enviUnit } from '../input-values.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
@@ -376,7 +377,9 @@ const parseEnviHeader = (text: string): ParsedEnviHeader => {
       : { noDataValue: numericValue(noDataRaw, 'data ignore value') }),
     ...(description === undefined || description.length === 0 ? {} : { description }),
     ...(sensorType === undefined || sensorType.length === 0 ? {} : { sensorType }),
-    ...(wavelengthUnit === undefined || wavelengthUnit.length === 0 ? {} : { wavelengthUnit }),
+    ...(wavelengthUnit === undefined || wavelengthUnit.length === 0
+      ? {}
+      : { wavelengthUnit: enviUnit(wavelengthUnit) }),
     ...(classes === undefined ? {} : { classes }),
   }
 }

@@ -173,7 +173,7 @@ export interface TiffReaderOptions {
 
 export const tiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/tiff',
-  version: '1.2.0',
+  version: '1.3.0',
   format: 'TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
@@ -813,15 +813,6 @@ const pageCompatibilityKey = (
           },
   })
 
-const isReducedResolutionDirectory = async (directory: TiffDirectory): Promise<boolean> => {
-  try {
-    const value = await directory.getTag(254, { maxBytes: 16 })
-    return value?.kind === 'numbers' && ((value.values[0] ?? 0) & 1) === 1
-  } catch {
-    return false
-  }
-}
-
 const describePage = async (
   directory: TiffDirectory,
   page: number,
@@ -929,7 +920,7 @@ const scientificLevels = (
 }
 
 const scientificAxis = (
-  axisId: 'x' | 'y',
+  axisId: 'x' | 'y' | 'z',
   length: number,
   calibration: TiffAxisCalibration | undefined,
   resourceId: string,
@@ -967,28 +958,7 @@ const scientificAxis = (
 const calibratedPageAxis = (
   calibration: TiffPageAxisCalibration,
   resourceId: string,
-): ScientificAxisDescriptor =>
-  Object.freeze({
-    id: 'z',
-    name: 'Z',
-    kind: 'space',
-    length: calibration.length,
-    unit: calibration.unit,
-    coordinates: Object.freeze({
-      type: 'linear',
-      origin: calibration.origin,
-      step: calibration.step,
-    }),
-    calibration: Object.freeze({
-      kind: calibration.evidence.kind ?? 'embedded',
-      resourceId,
-      locator: calibration.evidence.locator,
-      ...(calibration.evidence.formula === undefined
-        ? {}
-        : { formula: calibration.evidence.formula }),
-      ...(calibration.evidence.note === undefined ? {} : { note: calibration.evidence.note }),
-    }),
-  })
+): ScientificAxisDescriptor => scientificAxis('z', calibration.length, calibration, resourceId)
 
 const calibratedComponents = (
   components: readonly ScientificComponentDescriptor[],
@@ -1343,6 +1313,7 @@ const createDocument = async (
       : new TiffEncodedCacheSource(context.primary.source)
   const document = await readTiffDocument(source, {
     maxFrames: 16_384,
+    ...(context.embeddedCodecs ? { embeddedCodecs: context.embeddedCodecs } : {}),
     ...(options.limits ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
@@ -1369,33 +1340,12 @@ const createDocument = async (
     maximumTagBytes: maximumMetadataTagBytes,
   }
   const pages: TiffPageDescription[] = []
-  const consumed = new Set<number>()
-  for (let page = 0; page < document.topLevelDirectories.length; page += 1) {
+  const { frameStarts, topLevelDirectories } = document
+  for (const [page, start] of frameStarts.entries()) {
     throwIfAborted(context.signal)
-    const directory = document.topLevelDirectories[page]
-    if (directory === undefined || consumed.has(directory.index)) continue
-    const extraOverviews: TiffDirectory[] = []
-    if (directory.subIfds.length === 0) {
-      let previousWidth = directory.width
-      let previousHeight = directory.height
-      for (let next = page + 1; next < document.topLevelDirectories.length; next += 1) {
-        const candidate = document.topLevelDirectories[next]
-        if (candidate === undefined || !(await isReducedResolutionDirectory(candidate))) break
-        if (
-          candidate.samplesPerPixel !== directory.samplesPerPixel ||
-          candidate.photometric !== directory.photometric ||
-          candidate.planar !== directory.planar ||
-          candidate.width >= previousWidth ||
-          candidate.height >= previousHeight
-        ) {
-          break
-        }
-        extraOverviews.push(candidate)
-        consumed.add(candidate.index)
-        previousWidth = candidate.width
-        previousHeight = candidate.height
-      }
-    }
+    const directory = topLevelDirectories[start]
+    if (!directory) continue
+    const extraOverviews = topLevelDirectories.slice(start + 1, frameStarts[page + 1])
     const directoryCalibration = calibration.value?.directories.find(
       ({ directoryIndex }) => directoryIndex === directory.index,
     )

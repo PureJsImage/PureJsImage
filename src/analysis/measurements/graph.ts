@@ -8,7 +8,7 @@ import {
   createValueTypeDefinition,
   createValueTypeRegistry,
 } from '../../operations/registry.ts'
-import { normalizeScientificDatasetDescriptor } from '../../scientific/dataset.ts'
+import { normalizeScientificDatasetDescriptor, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { scientificDatasetValueTypeId } from '../builtin-dataset-operations.ts'
 import { scientificDatasetValueTypeDefinition } from '../builtins.ts'
@@ -46,8 +46,15 @@ export const measurementImplementation = Object.freeze({
   ...measurementBuild,
   providerId: measurementPolicy.providerId,
   providerVersion: measurementPolicy.providerVersion,
-  implementationVersion: '1.0.0',
+  implementationVersion: '1.1.0',
 })
+
+/**
+ * Version 1.0.0 compared a limit only with the calculated position of a channel and rounded each
+ * mean before the subtraction. Its saved results are repeated in the same way.
+ */
+export const isEarlier = (implementation: unknown) =>
+  recordValue(implementation, 'Measurement implementation').implementationVersion === '1.0.0'
 export const sourceType = { id: scientificDatasetValueTypeId, version: 1 }
 export const roiType = { id: roiValueTypeId, version: 1 }
 const resultType = { id: 'purejsimage.measurements.planes', version: 1 }

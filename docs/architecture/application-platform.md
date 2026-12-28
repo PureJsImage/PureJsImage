@@ -1,8 +1,8 @@
 # Application platform architecture
 
-Status: design checkpoint approved on 2026-08-12; all ten implementation slices and the final
-merge-hardening fixes are included in the authorized 0.10.0 alpha release candidate dated
-2026-08-13. Provider and extension APIs remain experimental.
+The ten initial steps shipped in the 0.10.0 alpha. See the roadmap for open [platform](../../ROADMAP.md#application-platform) and [scientific](../../ROADMAP.md#scientific-and-geographic-files) work.
+
+The design was approved on 2026-08-12. Provider and extension APIs remain experimental. The checklist records each stage at the time of the work.
 
 This document defines a target architecture for scientific web applications built on
 PureJsImage. It is deliberately additive. The existing image API, codec registry, and streaming
@@ -1560,11 +1560,8 @@ to own only generic descriptors, definitions, providers, and registries.
       `AnalysisDatasetOperationContext` without an explicit session ID now receives a bounded
       runtime-scoped identity rather than the shared `reference-analysis` literal. Explicit session
       IDs remain available when the caller intentionally owns stable identity semantics.
-- [ ] Converge built-in dataset operations and generic `DerivedTileSource` on one accelerated tile
-      path before freezing the analysis API. Define a narrow tile-kernel contract separately from
-      graph-level dataset-to-dataset implementations, then route threshold and Gaussian blur through
-      it first to prove pointwise and halo semantics. This is a distinct architecture slice rather
-      than part of the scheduler correctness fix.
+- [x] Threshold and Gaussian blur use the shared tile interface for pointwise and neighborhood work.
+      [Resampling and projection](#tile-execution-convergence-and-public-entry-organization) still use separate paths.
 - [x] Bound total runtime-managed memory separately from cache residency. Tile runtimes now enforce
       `maxTileBytes`, `maxInFlightBytes`, `maxLeasedBytes`, `maxOperationWorkingBytes`, and
       `maxTotalManagedBytes`, expose current/high-water memory metrics, and reserve declared derived
@@ -2094,9 +2091,8 @@ to own only generic descriptors, definitions, providers, and registries.
 - [x] Make the Velox E2 metadata contract explicitly per-frame: read and retain every JSON column
       under per-column and total budgets, require calibration-critical fields to remain invariant
       before publishing global physical axes, and report conflicts with index axes and warnings.
-- [ ] Add Velox EMD E3 sparse spectra only after Lab Viewer has a scientific spectrum surface and
-      the event binning, detector/frame selection, summing, overflow, and point/ROI memory contracts
-      are approved. The adjacent app currently exposes analysis-series export, not this surface.
+- The public reader now includes sparse Velox spectra. The [Velox reader tests](../../tests/scientific-velox-stream.test.ts)
+  cover separate detectors and explicit frames.
 - [x] Fix the E3 sparse-stream contract from pinned producer files: native `uint16` channel events
       and `65535` pixel gates, separate detector datasets, explicit frames bounded by the monotonic
       frame table, cropped scan geometry, no implicit rebinning or summing, checked uint32 counts,
@@ -2109,9 +2105,8 @@ to own only generic descriptors, definitions, providers, and registries.
       geometry and frame tables, decode one point in bounded event blocks with checked `uint32`
       counts, cover hostile limits and missing gates, and pin version-11, EELS/EDS, and empty-selection
       producer archives with exact point-spectrum hashes.
-- [ ] Publish Bruker NanoScope SPM only after three acquisition/software families independently
-      reproduce dimensions, scan direction, physical X/Y coordinates, and the complete Z scaling
-      chain. Keep the existing capability planned while only one full image family is available.
+- NanoScope now has separate checks for [stored counts and calibrated heights](../../tests/scientific-nanoscope.test.ts).
+  Only the layouts in the [manifest](../../capabilities/manifest.json) expose heights in nanometers.
 - [x] Publish Nanonis SXM v2 images with bounded headers, all channel/direction datasets, exact
       X/Y calibration, scan metadata, explicit top-to-bottom file-row Y semantics, and selected-row
       reads verified against independent AFM and STM files.

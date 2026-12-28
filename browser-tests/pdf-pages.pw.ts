@@ -55,7 +55,7 @@ test('draws PDF pictures, shadings, patterns and transparency in a browser', asy
       tiles.gaps,
       transparency.alphaMask,
       indexedJpx(),
-      sentinelFontPage(),
+      sentinelFontPage(-1),
       jpegPdf(taggedRedJpeg(), '', '/DeviceRGB'),
       layerPage('ON'),
     ].map((input) => [...input]),

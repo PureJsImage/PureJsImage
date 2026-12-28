@@ -1,4 +1,5 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
+import type { CropOptions } from '../../pipeline.ts'
 import { type File, mostCommands } from './file.ts'
 import {
   bad,
@@ -18,6 +19,15 @@ export type Matrix = readonly [number, number, number, number, number, number]
 type Box = readonly [number, number, number, number]
 export interface Picture {
   page: number
+  /**
+   * The part of the page where the figure shows, from the top left, in the pixels of `view` with
+   * this `page`. `view`, `text` and `cite` count in the same pixels. Left out when none of it shows.
+   */
+  region?: CropOptions
+  /**
+   * Puts the unit square of the figure on the page as a viewer shows it, in PDF units from the top
+   * left. The square runs up, so an upright figure has a negative fourth number.
+   */
   matrix: Matrix
   width: number
   height: number
@@ -63,18 +73,27 @@ export interface Page {
   /** Pixels for one PDF unit when `page` opens the scan. */
   scale: number
 }
-export function multiply([a, b, c, d, e, f]: Matrix, v: readonly number[]): Matrix {
-  const [x = 1, y = 0, z = 0, w = 1, h = 0, k = 0] = v
-  const result: Matrix = [
-    x * a + y * c,
-    x * b + y * d,
-    z * a + w * c,
-    z * b + w * d,
-    h * a + k * c + e,
-    h * b + k * d + f,
-  ]
-  if (!result.every(Number.isFinite)) bad()
-  return result
+export function multiply(m: Matrix, v: readonly number[]): Matrix {
+  // A dense page has several products for each of 100,000 letters, so no array is taken apart here.
+  const a = m[0]
+  const b = m[1]
+  const c = m[2]
+  const d = m[3]
+  const x = v[0] ?? 1
+  const y = v[1] ?? 0
+  const z = v[2] ?? 0
+  const w = v[3] ?? 1
+  const h = v[4] ?? 0
+  const k = v[5] ?? 0
+  const p = x * a + y * c
+  const q = x * b + y * d
+  const r = z * a + w * c
+  const s = z * b + w * d
+  const t = h * a + k * c + m[4]
+  const u = h * b + k * d + m[5]
+  // Only a number that is not finite gives something else than 0 here.
+  if (p - p + (q - q) + (r - r) + (s - s) + (t - t) + (u - u) !== 0) bad()
+  return [p, q, r, s, t, u]
 }
 export function bounds({ matrix: [a, b, c, d, e, f], clip: [x, y, r, s] }: State): Box {
   return [

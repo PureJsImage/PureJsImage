@@ -44,6 +44,28 @@ import {
   upsampleJpegXlNativePlane,
 } from './jpegxl-vardct-render.ts'
 
+type DcPlanes = readonly [Float64Array, Float64Array, Float64Array]
+
+/** A DC frame covers the whole canvas. A frame that is smaller uses the top left part of it. */
+const dcPlanesOf = (
+  header: Readonly<JpegXlFrameStructure>,
+  planes: DcPlanes | undefined,
+  dcWidth: number,
+): DcPlanes | undefined => {
+  const width = Math.ceil(header.codedWidth / 8)
+  const length = width * Math.ceil(header.codedHeight / 8)
+  if (!planes || (width === dcWidth && planes[0].length === length)) return planes
+  if (width > dcWidth || (length / width) * dcWidth > planes[0].length)
+    throw invalidJpegXlInput('DC frame is smaller than the frame that uses it')
+  const part = (plane: Float64Array) => {
+    const output = new Float64Array(length)
+    for (let from = 0, to = 0; to < length; from += dcWidth, to += width)
+      output.set(plane.subarray(from, from + width), to)
+    return output
+  }
+  return [part(planes[0]), part(planes[1]), part(planes[2])]
+}
+
 const normalizedReferenceAlpha = (
   source: Int32Array,
   header: Readonly<JpegXlFrameStructure>,
@@ -150,7 +172,9 @@ const composite = (
     const alpha = layer[alphaIndex]
     const backgroundAlpha = background?.[alphaIndex]
     const associated = header.extraChannels[blend.alphaChannel]?.associatedAlpha ?? false
-    if ((blend.mode === 2 || blend.mode === 3) && !alpha)
+    // A picture without extra channels is opaque.
+    const opaque = header.extraChannels.length === 0
+    if ((blend.mode === 2 || blend.mode === 3) && !alpha && !opaque)
       throw invalidJpegXlInput('composition alpha channel is missing')
     const firstX = Math.max(0, -header.frameOriginX)
     const lastX = Math.min(header.frameWidth, header.width - header.frameOriginX)
@@ -168,7 +192,8 @@ const composite = (
         else if (blend.mode === 1) value = back + front
         else if (blend.mode === 4) value = back * (blend.clamp ? clampAlpha(front) : front)
         else {
-          const a = blend.clamp ? clampAlpha(alpha?.[source] ?? 0) : (alpha?.[source] ?? 0)
+          const stored = opaque ? 1 : (alpha?.[source] ?? 0)
+          const a = blend.clamp ? clampAlpha(stored) : stored
           const b = backgroundAlpha?.[target] ?? 0
           if (blend.mode === 3) value = channel === alphaIndex ? back : back + a * front
           else {
@@ -225,7 +250,8 @@ export const openJpegXlSequence = async (
       { width: number; height: number; planes: readonly Float64Array[] }
     >()
     const xybReferences = new Map<number, JpegXlVarDctReference>()
-    let dcPlanes: readonly [Float64Array, Float64Array, Float64Array] | undefined
+    let dcPlanes: DcPlanes | undefined
+    let dcWidth = 0
     let decodedPixels = 0
     let index = 0,
       internalFrameIndex = 0,
@@ -319,7 +345,7 @@ export const openJpegXlSequence = async (
               limits,
               memory,
               sections.length === 1 ? undefined : sections.slice(1),
-              dcPlanes,
+              dcPlanesOf(header, dcPlanes, dcWidth),
               true,
               xybReferences,
             )
@@ -334,6 +360,7 @@ export const openJpegXlSequence = async (
             memory.releaseAll()
           }
         }
+        dcWidth = header.codedWidth
         continue
       }
       if (header.encoding === 'vardct') {
@@ -360,7 +387,7 @@ export const openJpegXlSequence = async (
             { ...limits, maxDecodedBytes: remaining },
             memory,
             sections.length === 1 ? undefined : sections.slice(1),
-            (header.frameFlags & 32) !== 0 ? dcPlanes : undefined,
+            (header.frameFlags & 32) !== 0 ? dcPlanesOf(header, dcPlanes, dcWidth) : undefined,
             header.frameType === 'reference' || header.saveBeforeColorTransform,
             xybReferences,
           )
@@ -687,7 +714,8 @@ export const openJpegXlSequence = async (
   async function* layers(signal?: AbortSignal): AsyncGenerator<JpegXlNativeLayer> {
     const active = activeSignal(signal)
     const references = new Map<number, JpegXlVarDctReference>()
-    let dcPlanes: readonly [Float64Array, Float64Array, Float64Array] | undefined
+    let dcPlanes: DcPlanes | undefined
+    let dcWidth = 0
     let internalFrameIndex = 0,
       decodedPixels = 0
     for await (const header of headers(active)) {
@@ -738,7 +766,7 @@ export const openJpegXlSequence = async (
             { ...limits, maxDecodedBytes: available - bytes },
             memory,
             sections.length === 1 ? undefined : sections.slice(1),
-            (header.frameFlags & 32) !== 0 ? dcPlanes : undefined,
+            (header.frameFlags & 32) !== 0 ? dcPlanesOf(header, dcPlanes, dcWidth) : undefined,
             true,
             references,
           )
@@ -750,8 +778,10 @@ export const openJpegXlSequence = async (
                 decoded.dcPlanes[1].slice(),
                 decoded.dcPlanes[2].slice(),
               ] as const
-              if (header.frameType === 'dc') dcPlanes = copied
-              else {
+              if (header.frameType === 'dc') {
+                dcPlanes = copied
+                dcWidth = header.codedWidth
+              } else {
                 const encodedAlpha = decoded.nativeExtraPlanes?.[header.selectedAlphaChannel ?? 0]
                 const alpha =
                   decoded.referenceAlpha?.slice() ??
@@ -813,6 +843,7 @@ export const openJpegXlSequence = async (
               header,
             )
           : decodeJpegXlMultiGroupModularDcFrameSections(sections, header, active)
+        dcWidth = header.codedWidth
       } else if (saving && header.colorTransform === 'xyb') {
         const y = decoded.planes[0],
           x = decoded.planes[1],

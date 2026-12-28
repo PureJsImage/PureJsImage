@@ -148,7 +148,7 @@ export function suggest(
         step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
     }
     const whole = selected ?? pages.find((p) => !p.scan)
-    if (whole && !whole.scan) hint.push(pdfHint(whole.page, options.name))
+    if (whole && !whole.scan) hint.push(pdfHint(whole, options.name))
     const hidden = selected ?? pages.find((p) => p.hiddenText)
     if (hidden?.hiddenText) hint.push(hiddenTextHint(hidden.page, options.name))
     const broken = pages.filter((p) => p.unsupported === 'damaged' || p.unsupported === 'complex')

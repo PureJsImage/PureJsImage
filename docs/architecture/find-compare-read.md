@@ -1,8 +1,7 @@
 # Find, compare and read: the plan after 0.29
 
-Status: being built on the local branch `inprogress-30` since 22 December 2026. The maintainer chose
-the order, put PDF before PSD, and asked for an ambitious pull request that holds all of it. Names of
-functions can still change until then. The [progress list](#progress) says what is finished.
+Status: shipped in 0.30.0. The [progress list](#progress) says what was open at that time. The next plan is
+[Answers that can be checked](evidence.md).
 
 It builds on [image programs](image-programs.md) and lists what it
 [changes in earlier plans](#changes-to-earlier-plans).

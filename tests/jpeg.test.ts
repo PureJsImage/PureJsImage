@@ -898,30 +898,41 @@ describe('JPEG pixel pipeline', () => {
     ])
   })
 
-  it('honors an explicit Adobe RGB component transform', async () => {
-    const input = withAdobeTransform(Buffer.from(baselineJpegFixtures['4:4:4'], 'base64'), 0)
-    const reference = jpeg.decode(input, {
-      useTArray: true,
-      formatAsRGBA: false,
-      colorTransform: false,
-      tolerantDecoding: false,
-    })
-    const image = await Image.open(input)
-    await expect(image.metadata()).resolves.toMatchObject({
-      colorSpace: 'rgb',
-      chromaSubsampling: '444',
-    })
-    const output = PNG.sync.read(await image.png().toBuffer())
-    for (let pixel = 0; pixel < output.width * output.height; pixel += 1) {
-      for (let channel = 0; channel < 3; channel += 1) {
-        expect(
-          Math.abs(
-            (output.data[pixel * 4 + channel] ?? 0) - (reference.data[pixel * 3 + channel] ?? 0),
-          ),
-        ).toBeLessThanOrEqual(3)
+  it.each([
+    ['ycbcr', 'with', false],
+    ['rgb', 'without', false],
+    ['ycbcr', 'with', true],
+    ['rgb', 'without', true],
+  ] as const)(
+    'reads %s from an Adobe RGB marker %s a JFIF marker, as libjpeg does (progressive=%s)',
+    async (colorSpace, jfif, progressive) => {
+      const source = progressive
+        ? progressiveJpeg
+        : Buffer.from(baselineJpegFixtures['4:4:4'], 'base64')
+      expect(source.readUInt16BE(2)).toBe(0xffe0)
+      const plain =
+        jfif === 'with'
+          ? source
+          : Buffer.concat([source.subarray(0, 2), source.subarray(4 + source.readUInt16BE(4))])
+      const input = withAdobeTransform(plain, 0)
+      const reference = await sharp(input).removeAlpha().raw().toBuffer()
+      expect(reference.equals(await sharp(source).removeAlpha().raw().toBuffer())).toBe(
+        jfif === 'with',
+      )
+      const image = await Image.open(input)
+      await expect(image.metadata()).resolves.toMatchObject({ colorSpace })
+      const output = PNG.sync.read(await image.png().toBuffer())
+      for (let pixel = 0; pixel < output.width * output.height; pixel += 1) {
+        for (let channel = 0; channel < 3; channel += 1) {
+          expect(
+            Math.abs(
+              (output.data[pixel * 4 + channel] ?? 0) - (reference[pixel * 3 + channel] ?? 0),
+            ),
+          ).toBeLessThanOrEqual(3)
+        }
       }
-    }
-  })
+    },
+  )
 
   it('decodes a multi-scan progressive JPEG consistently with the development oracle', async () => {
     const reference = await sharp(progressiveJpeg)
@@ -1367,13 +1378,13 @@ describe('JPEG pixel pipeline', () => {
       (await Image.open(wrongSequence, { tolerantDecoding: false })).png().toBuffer(),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'Expected JPEG restart marker 1',
+      message: expect.stringContaining('Expected JPEG restart marker 1'),
     })
     await expect(
       (await Image.open(extraBytes, { tolerantDecoding: false })).png().toBuffer(),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'Expected JPEG restart marker 1',
+      message: expect.stringContaining('Expected JPEG restart marker 1'),
     })
 
     const recovered = await Promise.all(

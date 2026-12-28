@@ -22,7 +22,11 @@ const entries: Readonly<Record<string, Entry>> = {
     worldFile: true,
   },
   tiff: {
-    codec: async () => (await import('../codecs/tiff-input.ts')).createTiffInput({}, true),
+    codec: async () =>
+      (await import('../codecs/tiff-input.ts')).createTiffInput(
+        await import('./embedded-codecs.ts'),
+        true,
+      ),
     reader: 'samples',
     worldFile: true,
   },

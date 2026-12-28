@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'esbuild'
+import { powerReport } from '../tests/helpers/merged-table.ts'
 import { type GuideProgram, guideCommands, guidePrograms } from './package-guides.ts'
 
 // The guides name these files.
@@ -12,6 +13,7 @@ const samples = {
   'photo.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'raman.wdf': 'tests/fixtures/scientific-containers/raman.wdf',
+  'raman.json': 'examples/verified-measurements/raman.json',
   'ct-phantom.dcm': 'docs-astro/public/demo-data/scientific/ct-phantom.dcm',
   'colors.npy': 'tests/fixtures/arrays/colors.npy',
   'crop.jpg': 'docs-astro/public/demo-data/app/copies/crop.jpg',
@@ -23,7 +25,14 @@ const samples = {
   'scans/hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'photos/first.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'photos/second.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'photos-2025/A-104.jpg': 'docs-astro/public/demo-data/app/before.png',
+  'photos-2026/A-104.jpg': 'docs-astro/public/demo-data/app/after.png',
+  'manual-1.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
+  'manual-2.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
   'report.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
+  'reports/fans-1.pdf': 'docs-astro/public/demo-data/app/cite/fans-1.pdf',
+  'reports/fans-2.pdf': 'docs-astro/public/demo-data/app/cite/fans-2.pdf',
+  'power.json': 'examples/evidence/fans.json',
   'papers/paper.pdf': 'docs-astro/public/demo-data/app/copies/paper.pdf',
 }
 
@@ -80,6 +89,9 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
     await mkdir(directory, { recursive: true })
     await writeFile(join(directory, 'package.json'), '{ "type": "module" }\n')
     for (const [name, source] of Object.entries(samples)) await cp(source, join(directory, name))
+    await writeFile(join(directory, 'power-report.pdf'), powerReport())
+    await mkdir(join(directory, 'labs'))
+    await writeFile(join(directory, 'labs/lab-1.pdf'), powerReport())
     for (const program of guidePrograms(guide, markdown)) {
       await runProgram(directory, program)
       examples++
@@ -87,7 +99,15 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
     for (const args of guideCommands(markdown)) {
       const command = join(consumerDirectory, 'node_modules/.bin/purejsimage')
       const printed = execFileSync(command, args, { cwd: directory, encoding: 'utf8' })
-      assert.equal(typeof JSON.parse(printed), 'object', args.join(' '))
+      // `tables` and `text` print lines for a reader. With --output they can print one line.
+      const saved = args.includes('--output')
+      let lines: RegExp | undefined
+      if (args.includes('--names')) lines = /^All \d/u
+      else if (args[0] === 'tables' && !saved) lines = /^Page \d/u
+      else if (args[0] === 'text' && !args.includes('--json'))
+        lines = saved ? /^\d+ pages written\. 0 errors\./u : /^=== /u
+      if (lines) assert.match(printed, lines, args.join(' '))
+      else assert.equal(typeof JSON.parse(printed), 'object', args.join(' '))
       examples++
     }
   }

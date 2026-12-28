@@ -108,8 +108,13 @@ A photo with 24 million pixels takes 2 to 4 seconds. A page of a PDF usually tak
 Pi keeps the last picture open for a minute, so a zoom into the same photo takes about 0.1 seconds. That
 can hold more than 100 MB of memory for a large photo.
 
-`find` reads the text that is stored in a PDF. A scan without stored text has to be looked at page by
+By default, `find` reads the text that is stored in a PDF. A scan without stored text has to be looked at page by
 page. The answer names these pages. Words from text recognition can be wrong, and the answer says so.
+
+In your own Pi extension, call the default export as `purejsimage(pi, { words: readScan })`.
+Only the extension chooses the [reader](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scans.md)
+that `find` uses for scans. Add `hiddenWords: 'replace'` to read pages with invisible text again.
+These options need a version of PureJsImage after 0.31.0.
 
 ## Compatibility
 

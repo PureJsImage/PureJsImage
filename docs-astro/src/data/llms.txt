@@ -8,6 +8,8 @@ Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The 
 
 To [set up a project for an agent](https://purejsimage.com/docs/agents/#skill), copy one line, install the [three skills](https://github.com/PureJsImage/skills) or use a prompt. The skills are for photos and other image files, for finding and comparing pictures, and for PDF files.
 
+[Give an agent one file in a V8 isolate](https://purejsimage.com/guides/isolates/).
+
 ## Short Markdown examples
 
 - [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
@@ -29,9 +31,10 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [Format support as JSON](https://purejsimage.com/capabilities.json). Check `read.status`, `write.status` and `boundary` separately. HEIC is experimental, read only and needs its own import.
 - [Fixes by symptom](https://purejsimage.com/troubleshooting/index.md), such as [HTTP 413](https://purejsimage.com/troubleshooting/http-413.md)
 - [Ultra HDR and gain maps](https://purejsimage.com/hdr-surgery/) and [JPEG XL](https://purejsimage.com/jpeg-xl/)
-- With version 0.30.0 or newer: [find, compare and read pictures, also in PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [see what changed between two pictures](https://purejsimage.com/docs/api/compare.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
-- With version 0.30.0 or newer: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
-- With version 0.31.0 or newer: [cite the place of an answer in a PDF or picture, and check it again](https://purejsimage.com/cite.md) with `cite` and `openCitation` from `purejsimage/cite`. People check the citation on [this page](https://purejsimage.com/cite/), without an upload.
+- From 0.30.0 on: [find, compare and read pictures and PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [see what changed between two pictures](https://purejsimage.com/docs/api/compare.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
+- From 0.30.0 on: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
+- From 0.31.0 on: [cite the place of an answer in a PDF or picture](https://purejsimage.com/cite.md). People check it [here](https://purejsimage.com/cite/).
+- In a version after 0.31.0: [one table from many PDF reports](https://purejsimage.com/guides/one-table-from-many-reports.md) and [scanned PDFs](https://purejsimage.com/guides/read-scanned-pdf.md)
 - [Inspect a file in the browser](https://purejsimage.com/tools/image-inspector/) without uploading it, or use the [other tools](https://purejsimage.com/tools/)
 
 ## Measure scientific files
@@ -48,7 +51,7 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [HDF5 chunk cache for repeated reads](https://purejsimage.com/scientific/hdf5/index.md)
 - [OME-Zarr writer for calibrated stacks](https://purejsimage.com/scientific/ome-zarr-writing/index.md)
 - [Verify a measurement bundle](https://purejsimage.com/scientific/reproducibility/index.md)
-- [PureJsImage CLI for scientific measurements](https://purejsimage.com/cli/index.md)
+- [Command line](https://purejsimage.com/cli/index.md)
 - [Scientific reader and measurement benchmarks](https://purejsimage.com/scientific/benchmarks/index.md)
 - [Scientific measurement test corpus](https://purejsimage.com/scientific/corpus/index.md)
 - [Benchmark with coding agents](https://purejsimage.com/agent-benchmarks/index.md)
@@ -77,7 +80,7 @@ These are the projects of the [PureJsImage organization](https://github.com/Pure
 
 - [PureJsImage](https://github.com/PureJsImage/PureJsImage): this library
 - [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer): browser applications for [microscopy](https://lab.purejsimage.com/) and [maps](https://geo.purejsimage.com/)
-- [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus): test files, some in formats that the library cannot read
+- [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus): test files
 - [Skills for coding agents](https://github.com/PureJsImage/skills): when to use this library and how to check a result
 
 Keep Sharp when native binaries work and speed matters most. Keep Jimp when the code uses its plugins or edits bitmaps in place.

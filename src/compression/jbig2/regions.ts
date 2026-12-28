@@ -1,6 +1,6 @@
 import { atOnce } from '../../turns.ts'
 import { decodeCcittGroup4 } from '../ccitt.ts'
-import { Bitmap, type Budget, bad, type Input, type MQ } from './core.ts'
+import { Bitmap, type Budget, bad, bound, type Input, type MQ } from './core.ts'
 
 export function offsets(r: Input, n: number) {
   const a = new Int16Array(n * 2)
@@ -67,8 +67,9 @@ export function* genericSteps(
   a: Int16Array,
   typical = false,
   skip?: Bitmap,
+  page?: Bitmap,
 ): Generator<undefined, Bitmap> {
-  const out = new Bitmap(b, w, h)
+  const out = page ?? new Bitmap(b, w, h)
   b.spend(w * h)
   const ltp = [0x9b25, 0x0795, 0xe5, 0x195][t] ?? bad()
   const bits = t === 0 ? 4 : t === 1 ? 3 : t === 2 ? 2 : 4
@@ -98,6 +99,7 @@ export function* genericSteps(
     dy === -2
   )
     return yield* standardSymbols(mq, c, out)
+  bound(!page)
   for (let i = 0; i < a.length; i += 2) {
     const y = a[i + 1] ?? 0
     if (y > 0 || (!y && (a[i] ?? 0) >= 0)) bad('an adaptive pixel after the current pixel')

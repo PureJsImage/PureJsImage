@@ -24,6 +24,7 @@ const selection = {
   component: string,
   kind: string,
   stored: { type: 'boolean' },
+  'tolerant-decoding': string,
   reader: string,
   limits: string,
 } as const
@@ -98,7 +99,7 @@ function viewOptions(
 }
 
 /** `plan-view.png`, or `stack-view-z3-2100-900-800-600.jpg` for a part of one plane. */
-function outputName(file: string, values: Values, { mimeType }: ViewPicture) {
+function outputStem(file: string, values: Values) {
   const stem = file.replace(/\.[a-z0-9]{1,8}$/iu, '').replace(/[^\p{L}\p{N}._-]+/gu, '-') || 'image'
   const zoom = values.zoom?.split(',').map((part) => String(Math.round(Number(part))))
   const parts = [
@@ -110,7 +111,7 @@ function outputName(file: string, values: Values, { mimeType }: ViewPicture) {
     ...(values.component ? [`v${values.component}`] : []),
     ...(zoom ?? []),
   ]
-  return `${[stem.slice(0, 100), 'view', ...parts].join('-')}.${mimeType === 'image/png' ? 'png' : 'jpg'}`
+  return [stem.slice(0, 100), 'view', ...parts].join('-')
 }
 
 /** The next command, with every flag that this one had and the range that it found. */
@@ -189,6 +190,11 @@ export async function viewWith<File>(
   const zoom = values.zoom === undefined ? undefined : zoomOf(values.zoom)
   const format = values.output === undefined ? undefined : pictureFormat(values.output)
   const name = host.nameOf(path)
+  const stem = outputStem(name, values)
+  host = await host.protect(values.output ? [values.output] : [`${stem}.png`, `${stem}.jpg`], [
+    path,
+    values.limits,
+  ])
   try {
     const limits = await host.limits(values.limits, signal)
     const options = viewOptions(values, name, signal, limits)
@@ -202,7 +208,7 @@ export async function viewWith<File>(
     )
     try {
       const picture = await viewer.picture(page?.detail ? undefined : zoom, format)
-      const output = values.output ?? outputName(name, values, picture)
+      const output = values.output ?? `${stem}.${picture.mimeType === 'image/png' ? 'png' : 'jpg'}`
       await writePicture(host, output, picture.bytes, values.overwrite === true, signal)
       const facts = report(host, path, output, picture, viewer, values)
       if (!page) return facts

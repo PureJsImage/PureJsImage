@@ -102,6 +102,7 @@ console.log(table.report)
 
 - [PDF page to PNG and words with coordinates](https://purejsimage.com/pdf.md) and [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
 - [Cite the place of an answer and check it again](https://purejsimage.com/cite.md) with `purejsimage/cite`. This needs version 0.31.0 or newer.
+- [Extract values from many PDF reports into one table](https://purejsimage.com/guides/one-table-from-many-reports.md) with `purejsimage/collect`, and [find a value in a scanned PDF](https://purejsimage.com/guides/read-scanned-pdf.md) with Tesseract or your own reader. Both need a version after 0.31.0.
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md), [compare()](https://purejsimage.com/docs/api/compare.md) after `openImage()`, and [openView()](https://purejsimage.com/docs/api/open-view.md)
 
@@ -921,6 +922,7 @@ Before emitting PureJsImage code, an LLM should verify all of the following:
 - [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0](https://purejsimage.com/guides/upgrade-from-0-17/).
 - [Package a Lambda function without Sharp](https://purejsimage.com/blog/sharp-aws-lambda/) or [resize uploads in Deno and Supabase](https://purejsimage.com/guides/deno-supabase/).
 - [Serve JPEGs in Astro](https://purejsimage.com/guides/astro-image-service/), [set a webpack JPEG budget](https://purejsimage.com/guides/webpack-jpeg-budget/) or [resize JPEG and PNG images in Nifra](https://purejsimage.com/guides/nifra/).
+- [Give an agent one file in a V8 isolate](https://purejsimage.com/guides/isolates/) with a binding or a bundled JavaScript module.
 - [Draw a PDF page in a Cloudflare Worker](https://purejsimage.com/guides/cloudflare-pdf-page/), with the memory and CPU time of public files.
 - [Install PureJsImage in an agent sandbox or dev container](https://purejsimage.com/guides/offline-install/) that has no network later.
 - [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes](https://purejsimage.com/guides/find-duplicate-images/).

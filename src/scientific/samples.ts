@@ -1,8 +1,10 @@
 import { invalidInput } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
 import { floatToHalf } from '../float16-encode.ts'
-import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../raster.ts'
+import type { RasterBlock, RasterSampleType } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 
+/** Reads one sample from canonical big-endian raster bytes. */
 export const readRasterSample = (
   data: Uint8Array,
   view: DataView,
@@ -15,7 +17,7 @@ export const readRasterSample = (
   if (sampleType === 'uint64') {
     const value = view.getBigUint64(offset, false)
     if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw invalidInput('Scientific uint64 sample exceeds exact numeric conversion')
+      throw invalidInput('Raster uint64 sample exceeds exact numeric conversion')
     }
     return Number(value)
   }
@@ -25,7 +27,7 @@ export const readRasterSample = (
   if (sampleType === 'int64') {
     const value = view.getBigInt64(offset, false)
     if (value > BigInt(Number.MAX_SAFE_INTEGER) || value < BigInt(Number.MIN_SAFE_INTEGER)) {
-      throw invalidInput('Scientific int64 sample exceeds exact numeric conversion')
+      throw invalidInput('Raster int64 sample exceeds exact numeric conversion')
     }
     return Number(value)
   }

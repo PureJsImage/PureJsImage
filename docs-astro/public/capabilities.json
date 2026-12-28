@@ -119,6 +119,10 @@
         },
         {
           "status": "supported",
+          "text": "The rows that can be read of a damaged or cut-off file with `tolerantDecoding: 'partial'`, in TypeScript and opt-in Rust/WASM. The rest is gray, a damaged color profile is left out, and `image.damage` has the number of whole rows. Without the option the error says how many rows can be read."
+        },
+        {
+          "status": "supported",
           "text": "Extended sequential 8-bit JPEG (`SOF1`)"
         },
         {
@@ -722,7 +726,11 @@
         },
         {
           "status": "supported",
-          "text": "Keep 16-bit samples and their `gAMA` value in PNG output, or in raw pixels with `colorOutput: 'preserve'`."
+          "text": "Keep 16-bit samples and their `gAMA` value in PNG output."
+        },
+        {
+          "status": "supported",
+          "text": "Keep the stored samples of every depth in raw pixels with `colorOutput: 'preserve'`. `colorSemantics` gives the meaning from `gAMA`, `cHRM` or `cICP`. Samples with an `iCCP` profile still become sRGB."
         },
         {
           "status": "supported",
@@ -1645,6 +1653,10 @@
         },
         {
           "status": "supported",
+          "text": "Longer palettes, of which the first 256 colors count, and palettes without a count"
+        },
+        {
+          "status": "supported",
           "text": "Uncompressed 16-bit RGB555"
         },
         {
@@ -1710,6 +1722,10 @@
         {
           "status": "supported",
           "text": "RLE end-of-line, end-of-bitmap, and delta commands"
+        },
+        {
+          "status": "supported",
+          "text": "RLE runs that end after the row, cut at its end"
         },
         {
           "status": "supported",
@@ -1873,7 +1889,11 @@
         },
         {
           "status": "supported",
-          "text": "Validate the declared file size does not exceed the input or precede the pixels, plus pixel offset, DIB size, dimensions, plane count, bit-depth/compression combinations, row extents, and palette bounds"
+          "text": "Validate pixel offset, DIB size, dimensions, plane count, bit-depth/compression combinations, row extents, and palette bounds"
+        },
+        {
+          "status": "supported",
+          "text": "Ignore the file size field, which many writers fill in wrongly. The pixel array itself must be complete"
         },
         {
           "status": "supported",
@@ -2235,7 +2255,7 @@
         },
         {
           "status": "supported",
-          "text": "TIFF 6 8-bit CIELab L* and L*a*b* display conversion from D65 to sRGB with unassociated alpha"
+          "text": "TIFF 6 8-bit CIELab L* and L*a*b* display conversion to sRGB from the WhitePoint tag, or D50 without it, with unassociated alpha"
         },
         {
           "status": "supported",
@@ -2295,7 +2315,7 @@
         },
         {
           "status": "supported",
-          "text": "WebP-in-TIFF (`Compression=50001`) through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition"
+          "text": "WebP-in-TIFF (`Compression=50001`) for pictures and stored samples in `openImage`, `inspect` and `convert`, and elsewhere through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition"
         },
         {
           "status": "supported",
@@ -2419,7 +2439,7 @@
         },
         {
           "status": "supported",
-          "text": "Verify low packed depths, CMYK-alpha, and lossless WebP-in-TIFF output exactly against ImageMagick/LibTIFF"
+          "text": "Verify CMYK-alpha and lossless WebP-in-TIFF output exactly against ImageMagick/LibTIFF, and gray with 3, 5, 6 or 7 bits, rounded to the nearest 8-bit value, exactly against GDAL"
         },
         {
           "status": "supported",
@@ -2443,7 +2463,7 @@
         },
         {
           "status": "supported",
-          "text": "Verify TIFF 6 CIELab samples exactly against an independent colour-science oracle and CMYK lut16 ICC output within one 8-bit code value of ImageMagick/LittleCMS"
+          "text": "Verify CIELab samples exactly against colour-science for D65, and against LittleCMS and the Bradford formula for D50, and CMYK lut16 ICC output within one 8-bit code value of ImageMagick/LittleCMS"
         },
         {
           "status": "supported",
@@ -2549,6 +2569,10 @@
         {
           "status": "supported",
           "text": "Frame rectangles and offsets within the logical screen"
+        },
+        {
+          "status": "supported",
+          "text": "A first frame beyond the logical screen enlarges the picture, and later frames are cut at its edge"
         },
         {
           "status": "supported",
@@ -4153,7 +4177,7 @@
         },
         {
           "status": "supported",
-          "text": "Spatial extents through `ispe`"
+          "text": "Spatial extents through `ispe`, also for an alpha item that leaves them out"
         },
         {
           "status": "supported",
@@ -5748,11 +5772,11 @@
         },
         {
           "status": "supported",
-          "text": "Identity-derived images (`iden`) without recursive-reference loops"
+          "text": "Identity-derived images (`iden`) without recursive-reference loops. An input with a crop, rotation or mirror of its own fails with `UNSUPPORTED_OPERATION`"
         },
         {
           "status": "supported",
-          "text": "Uncompressed `unci` stills for 8-bit and packed sub-byte RGB with component, pixel, mixed, row, and packed interleave"
+          "text": "Uncompressed `unci` stills for 8-bit and packed sub-byte RGB with component, pixel, mixed, row, tile-component and packed interleave, padded samples, pixels, rows and tiles, and half-size color. Little-endian samples and sample blocks fail with `UNSUPPORTED_OPERATION`"
         },
         {
           "status": "supported",
@@ -6315,7 +6339,7 @@
         },
         {
           "status": "supported",
-          "text": "Saved peak ratios and replay for uncompressed ENVI Standard int16 and uint16 cubes with wavelengths in `nm`. Open the header and one matching binary. See the [measurement guide](../measurement-workflow.md#envi)."
+          "text": "Saved peak ratios and replay for uncompressed ENVI Standard int16 and uint16 cubes with wavelengths in `nm` or `µm`. Open the header and one matching binary. See the [measurement guide](../measurement-workflow.md#envi)."
         },
         {
           "status": "supported",
@@ -8372,7 +8396,7 @@
     },
     {
       "id": "purejsimage/nanonis-sxm",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Nanonis SXM",
       "packageExport": "purejsimage/scientific/readers/nanonis-sxm",
       "extensions": ["sxm"],
@@ -8380,7 +8404,7 @@
       "resourceModel": "single",
       "datasetKinds": ["surface"],
       "directRangeReads": true,
-      "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and Y remains in top-to-bottom file order with a negative calibrated step.",
+      "boundary": "Nanonis SXM v2 FLOAT MSBFIRST images; every recorded channel and direction is separate, binary values retain declared channel units, and every image starts with the top line at its left edge, also for upward and backward scans. Y has a negative calibrated step.",
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": [
         "tests/fixtures/scientific-surface/nanonis-afm-generic4.sxm",
@@ -8389,7 +8413,7 @@
     },
     {
       "id": "purejsimage/igor-binary-wave",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "Igor Binary Wave v5",
       "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
       "extensions": ["ibw"],
@@ -8445,7 +8469,7 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection.",
+      "boundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and wavelengths in nm or µm. Raw band reads remain available without units. Gzip input expands into bounded memory before selection.",
       "evidence": [
         "tests/envi.test.ts",
         "tests/measurement-envi.test.ts",
@@ -8605,7 +8629,7 @@
     },
     {
       "id": "purejsimage/jpeg",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "JPEG",
       "packageExport": "purejsimage/scientific/readers/jpeg",
       "extensions": ["jpg", "jpeg", "jpe"],
@@ -8619,7 +8643,7 @@
     },
     {
       "id": "purejsimage/webp",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "WebP",
       "packageExport": "purejsimage/scientific/readers/webp",
       "extensions": ["webp"],
@@ -8676,7 +8700,7 @@
     },
     {
       "id": "purejsimage/tiff",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "format": "TIFF",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "extensions": ["tif", "tiff"],
@@ -8706,7 +8730,7 @@
     },
     {
       "id": "purejsimage/ome-tiff",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "format": "OME-TIFF",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
@@ -8727,7 +8751,7 @@
     },
     {
       "id": "purejsimage/ome-zarr",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "format": "OME-Zarr",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "extensions": ["zarr", "ozx"],
@@ -8866,7 +8890,7 @@
     },
     {
       "id": "purejsimage/velox-emd",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "FEI/Thermo Velox EMD",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "extensions": ["emd"],
@@ -9005,7 +9029,7 @@
     },
     {
       "id": "purejsimage/hdf5",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "HDF5",
       "packageExport": "purejsimage/scientific/readers/hdf5",
       "extensions": ["h5", "hdf5", "hdf", "he5"],
@@ -9013,7 +9037,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. No shared attributes, virtual datasets or lossy filters.",
+      "boundary": "Read numeric, boolean and enum arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. The report names them and every array that cannot be read. No shared attributes, virtual datasets or lossy filters.",
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
@@ -9045,7 +9069,7 @@
     },
     {
       "id": "purejsimage/ims",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "Imaris IMS",
       "packageExport": "purejsimage/scientific/readers/ims",
       "extensions": ["ims"],
@@ -9126,7 +9150,7 @@
     },
     {
       "id": "purejsimage/netcdf4",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "NetCDF-4",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "extensions": ["nc", "nc4", "netcdf"],
@@ -9148,7 +9172,7 @@
     },
     {
       "id": "purejsimage/nexus",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NeXus NXdata",
       "packageExport": "purejsimage/scientific/readers/nexus",
       "extensions": ["nxs", "nx5", "nexus"],
@@ -9188,7 +9212,7 @@
     },
     {
       "id": "purejsimage/bdv",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "BigDataViewer HDF5",
       "packageExport": "purejsimage/scientific/readers/bdv",
       "extensions": ["bdv", "h5", "xml"],
@@ -9206,7 +9230,7 @@
     },
     {
       "id": "purejsimage/mat",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "MATLAB v7.3",
       "packageExport": "purejsimage/scientific/readers/mat",
       "extensions": ["mat"],
@@ -9220,7 +9244,7 @@
     },
     {
       "id": "purejsimage/delmic",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Delmic Odemis HDF5",
       "packageExport": "purejsimage/scientific/readers/delmic",
       "extensions": ["h5", "hdf5"],
@@ -9239,7 +9263,7 @@
     },
     {
       "id": "purejsimage/tofwerk",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Tofwerk fibTOF",
       "packageExport": "purejsimage/scientific/readers/tofwerk",
       "extensions": ["h5", "hdf5"],
@@ -9257,7 +9281,7 @@
     },
     {
       "id": "purejsimage/hspy",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "HyperSpy HSpy",
       "packageExport": "purejsimage/scientific/readers/hspy",
       "extensions": ["hspy"],
@@ -9313,7 +9337,7 @@
     },
     {
       "id": "purejsimage/nanonis-3ds",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Nanonis 3DS",
       "packageExport": "purejsimage/scientific/readers/nanonis-3ds",
       "extensions": ["3ds"],
@@ -9380,7 +9404,7 @@
     },
     {
       "id": "purejsimage/eiger",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "EIGER NXmx",
       "packageExport": "purejsimage/scientific/readers/eiger",
       "extensions": ["h5", "hdf5", "nxs"],
@@ -9478,7 +9502,7 @@
     },
     {
       "id": "purejsimage/h5oina",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Oxford H5OINA",
       "packageExport": "purejsimage/scientific/readers/h5oina",
       "extensions": ["h5oina"],
@@ -9558,7 +9582,7 @@
     },
     {
       "id": "purejsimage/odim-h5",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "ODIM_H5 radar",
       "packageExport": "purejsimage/scientific/readers/odim-h5",
       "extensions": ["h5", "hdf5"],
@@ -9620,7 +9644,7 @@
     },
     {
       "id": "purejsimage/minc2",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "MINC2",
       "packageExport": "purejsimage/scientific/readers/minc2",
       "extensions": ["mnc", "mnc2"],
@@ -9742,7 +9766,7 @@
     },
     {
       "id": "purejsimage/nanoscope",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "Bruker NanoScope raw images",
       "packageExport": "purejsimage/scientific/readers/nanoscope",
       "extensions": ["spm"],
@@ -9926,7 +9950,7 @@
     },
     {
       "id": "purejsimage/nid",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "Nanosurf NID",
       "packageExport": "purejsimage/scientific/readers/nid",
       "extensions": ["nid"],
@@ -9940,7 +9964,7 @@
     },
     {
       "id": "purejsimage/jpk",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "JPK image TIFF",
       "packageExport": "purejsimage/scientific/readers/jpk",
       "extensions": ["jpk"],
@@ -9954,7 +9978,7 @@
     },
     {
       "id": "purejsimage/zarr",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zarr",
       "packageExport": "purejsimage/scientific/readers/zarr",
       "extensions": ["zarr"],
@@ -10532,7 +10556,7 @@
     },
     {
       "id": "purejsimage/frt",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "FRT MicroProf",
       "packageExport": "purejsimage/scientific/readers/frt",
       "extensions": ["frt"],
@@ -10546,7 +10570,7 @@
     },
     {
       "id": "purejsimage/mdt",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NT-MDT scanned height",
       "packageExport": "purejsimage/scientific/readers/mdt",
       "extensions": ["mdt"],
@@ -10560,7 +10584,7 @@
     },
     {
       "id": "purejsimage/mi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Molecular Imaging MI",
       "packageExport": "purejsimage/scientific/readers/mi",
       "extensions": ["mi"],
@@ -10574,7 +10598,7 @@
     },
     {
       "id": "purejsimage/opd",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "Wyko OPD",
       "packageExport": "purejsimage/scientific/readers/opd",
       "extensions": ["opd"],
@@ -10658,7 +10682,7 @@
     },
     {
       "id": "purejsimage/arina",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Dectris ARINA",
       "packageExport": "purejsimage/scientific/readers/arina",
       "extensions": ["h5", "hdf5"],
@@ -10672,21 +10696,21 @@
     },
     {
       "id": "purejsimage/grib1",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "GRIB edition 1",
       "packageExport": "purejsimage/scientific/readers/grib1",
       "extensions": ["grb", "grib", "grb1", "grib1"],
       "mediaTypes": ["application/x-grib1"],
       "resourceModel": "single",
       "datasetKinds": ["image"],
-      "directRangeReads": false,
-      "boundary": "Read the first simply packed regular latitude/longitude field with explicit increments and optional inline bitmap. Missing points use 9999. No predefined grids or bitmaps. Limit 32 MiB and 8,388,608 samples.",
+      "directRangeReads": true,
+      "boundary": "Read every message of a file as its own field: simply packed values on a regular latitude/longitude grid with explicit increments and an optional inline bitmap. Missing points are NaN. Common parameters of the international table have a name and a unit, and others keep their numbers. No predefined grids or bitmaps. At most 1,024 messages, each with up to 8,388,608 samples.",
       "evidence": ["tests/scientific-instrument-arrays.test.ts"],
       "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
     },
     {
       "id": "purejsimage/datx",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "Zygo DATX",
       "packageExport": "purejsimage/scientific/readers/datx",
       "extensions": ["datx"],

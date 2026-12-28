@@ -5,6 +5,7 @@ import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { encodeTiffDocument, type TiffPageEncodeRequest } from '../src/tiff/index.ts'
+import { holdSample } from './held-sample.ts'
 
 const playbackTiff = async (): Promise<Buffer> => {
   const blocks = (width: number, height: number, data: Uint8Array): AsyncIterable<PixelBlock> => ({
@@ -97,13 +98,9 @@ test('links the homepage examples to recipes, task search and format support', a
   // The scan shows the two pixels the code reads.
   const scan = page.locator('#measure-heights .scan img')
   await scan.scrollIntoViewIfNeeded()
-  expect(
-    await scan.evaluate((image) =>
-      image instanceof HTMLImageElement
-        ? image.decode().then(() => [image.naturalWidth, image.naturalHeight])
-        : [],
-    ),
-  ).toEqual([600, 600])
+  // The picture is lazy, so its request can start later. Firefox rejects decode() until then.
+  await expect(scan).toHaveJSProperty('naturalWidth', 600)
+  await expect(scan).toHaveJSProperty('naturalHeight', 600)
   await expect(page.locator('#measure-heights .scan svg text')).toHaveText([
     'a (144, 81)',
     'b (81, 144)',
@@ -283,6 +280,49 @@ test('detects, transforms, converts, measures, and downloads from the docs demo'
     `Unexpected external request: ${networkRequests.find((url) => !url.startsWith('http://127.0.0.1:')) ?? 'unknown'}`,
   ).toBe(true)
 })
+
+for (const [ending, answer] of [
+  ['arrives', undefined],
+  ['fails', 503],
+] as const) {
+  test(`keeps the file of the user when an example ${ending} later`, async ({ page }) => {
+    const example =
+      'https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/webp-lossless-tux-386x395.webp'
+    const body = await readFile('benchmark/corpus/files/webp-lossless-tux-386x395.webp')
+    await page.route(example, (route) =>
+      route.fulfill({
+        body,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'content-length',
+          'content-length': String(body.length),
+          'content-type': 'image/webp',
+        },
+      }),
+    )
+    const sample = await holdSample(page, new URL(example).pathname)
+    await page.goto('/demo/')
+    await page.waitForFunction(() => window.pureJsImageDemoReady === true)
+    const button = page.locator(`[data-sample-url="${example}"]`)
+    await button.click()
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    const file = page.locator('#demo-file')
+    await file.setInputFiles({
+      buffer: await readFile('benchmark/.tmp/browser-tests/fixtures/benchmark-input.png'),
+      mimeType: 'image/png',
+      name: 'mine.png',
+    })
+    await expect(page.locator('#demo-source-details')).toContainText('640 × 480')
+
+    await sample(answer)
+    await expect(button).toBeEnabled()
+    await expect(page.locator('#demo-source-name')).toHaveText('mine.png')
+    await expect(page.locator('#demo-source-details')).toContainText('640 × 480')
+    await expect(page.locator('#demo-example-status')).toContainText('you opened another file')
+    // An empty field lets the user choose the same file once more.
+    await expect(file).toHaveValue('')
+  })
+}
 
 test('views, pans, zooms, and clips a TIFF without leaving the browser', async ({ page }) => {
   const requestedUrls: string[] = []

@@ -1,0 +1,71 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "lamp-104.pdf",
+    "bytes": 13454,
+    "sha256": "ad234276a28f7f2962c6863088d9ac651fb91232a5216eb889cd6565479fdb4e"
+  },
+  "picture": {
+    "page": 1
+  },
+  "size": {
+    "width": 924,
+    "height": 1309
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 476,
+      "y": 452,
+      "width": 76,
+      "height": 28,
+      "text": "11.8 W",
+      "pixels": {
+        "sha256": "dc78993529fb5a1565f525bf9f5240aee3c20264e0d4a2de571cefe522ffdd20",
+        "fingerprint": "8ee9e992943de846"
+      }
+    },
+    {
+      "role": "label",
+      "x": 114,
+      "y": 452,
+      "width": 177,
+      "height": 28,
+      "text": "Power at full load",
+      "pixels": {
+        "sha256": "f62a88d09b1393cb9dc283c8f064cfe9841e193119375beacb94d3070df383a2",
+        "fingerprint": "c4a0fb5ebe778180"
+      }
+    },
+    {
+      "role": "row",
+      "x": 114,
+      "y": 452,
+      "width": 438,
+      "height": 28,
+      "text": "Power at full load 11.8 W",
+      "pixels": {
+        "sha256": "b950427027f1b65552c3f2ce59048aa56fb3bd5774c76e83e05cb9c0c164fff1",
+        "fingerprint": "90e4ef0bea5ee540"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 476,
+      "y": 396,
+      "width": 161,
+      "height": 28,
+      "text": "Measured value",
+      "pixels": {
+        "sha256": "4b2a3e5a33681365d492c8e39955913ba38ad29fdfc244c07eb3771a876a4b9e",
+        "fingerprint": "9281fd7b857e8184"
+      }
+    }
+  ],
+  "row": "Power at full load",
+  "heading": "Measured value",
+  "notes": [
+    "Look at \"11.8\". A line runs through it, so it can be crossed out."
+  ],
+  "madeBy": "purejsimage 0.31.0"
+}

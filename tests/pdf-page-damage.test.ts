@@ -218,6 +218,10 @@ it('draws a JPEG with wrong restart markers like the correct one, with a note', 
   }
   // Without restart intervals there is nothing to hold on to.
   const plain = await createTerminalRestartFixture(0)
+  // Only the end marker is lost, so every pixel is known.
+  const unended = await drawn(file(plain.subarray(0, -2)))
+  expect(unended.data).toEqual((await drawn(file(plain))).data)
+  expect(unended.notes).toHaveLength(1)
   const cut = plain.slice()
   cut.set([255, 0xd0], plain.length - 40)
   await expect(drawn(file(cut))).rejects.toThrow(/JPEG/)
@@ -353,4 +357,19 @@ it.each(['', '/Decode[1 0]'])('does not paint the missing part of a stencil %s',
       expect(data.subarray(0, row * width * 4).every(blue)).toBe(false)
       expect(data.subarray(row * (width * 7 + 1)).every(blue)).toBe(true)
     }
+})
+
+it('says that a file was cut off, and not that a font has to be embedded', async () => {
+  const whole = pageFile('BT /A 12 Tf 10 50 Td (Power) Tj ET', '/Font<</A 5 0 R>>', [
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ])
+  const pdf = await openPdfPages(whole.subarray(0, latin(whole).indexOf('5 0 obj')))
+  await expect(pdf.text(1)).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    message: expect.stringContaining('The PDF is damaged or incomplete.'),
+  })
+  const said = JSON.stringify((await pdf.draw(1)).notes)
+  expect(said).toContain('The PDF is damaged or incomplete.')
+  expect(said).not.toContain('embedded fonts')
+  pdf.close()
 })

@@ -4,7 +4,7 @@ import { quoted } from '../inspect/pdf-hint.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import { nodeHost } from './node-host.ts'
-import { drawnPage, pageText } from './page.ts'
+import { drawnPage } from './page.ts'
 
 /** The page of a PDF that a command shows, or nothing when the reader of figures takes the file. */
 export const commandPage = (
@@ -28,8 +28,4 @@ export function savedFirst(error: unknown, args: readonly string[]) {
   )
 }
 
-export async function textCommand(args: string[], signal: AbortSignal) {
-  const { text, notes } = await pageText(nodeHost, args, signal)
-  for (const note of notes) process.stderr.write(`${JSON.stringify(note)}\n`)
-  return text
-}
+export { textCommand } from './text-command.ts'

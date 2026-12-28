@@ -47,6 +47,10 @@ Cb/Y/Cr planes. The last two combine YCbCr with synthetic noise or a spline.
 Regenerate with `node benchmark/jpegxl/generate-m8-ycbcr.ts`. Every output is
 compared to native sRGB, with maximum error one 8-bit code value.
 
+`modular-ycbcr-noise-wide.jxl` is a flat 300x8 picture with noise in one group of
+512 pixels. Make it with `node benchmark/jpegxl/generate-m8-ycbcr.ts wide`.
+libjxl 0.13.0 in imagecodecs gives the same samples within one 8-bit code value.
+
 `noise-upsampling.jxl` combines photon noise with factor-two reconstruction.
 The repository generated input is `noise-upsampling.source.png`. Reproduce with
 the pinned `cjxl` and arguments `-d 2 -e 3 --resampling=2

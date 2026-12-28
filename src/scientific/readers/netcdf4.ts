@@ -10,7 +10,7 @@ export const netcdf4Reader: ScientificReader = Object.freeze({
     'NetCDF-4',
     ['nc', 'nc4', 'netcdf'],
     ['application/x-netcdf'],
-    '1.1.0',
+    '1.2.0',
   ),
   [imageReader]: () => createNetcdf4Reader({ coordinates: true }),
 })
@@ -53,12 +53,13 @@ export const createNetcdf4Reader = (
     [imageReader]: undefined,
     descriptor,
     open(context: Readonly<ScientificOpenContext>) {
-      return openHdf5Document(context, descriptor, (file, readOptions) =>
+      return openHdf5Document(context, descriptor, (file, readOptions, leftOut) =>
         (decodeCF ? netcdf4CFVariables : storedNetcdf4Variables)(
           file,
           context.primary.id,
           maximum,
           readOptions,
+          leftOut,
         ),
       )
     },

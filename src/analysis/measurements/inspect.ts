@@ -3,6 +3,7 @@ import { recordValue, type ScientificAxisDescriptor } from '../../scientific/dat
 import type { ScientificDatasetSummary, ScientificDocument } from '../../scientific/reader.ts'
 import { bcfReaderDescriptor } from '../../scientific/readers/bcf-descriptor.ts'
 import { enviReaderDescriptor } from '../../scientific/readers/envi-descriptor.ts'
+import { spectralNote } from '../../scientific/spectral-notes.ts'
 import type { MeasurementAxis, MeasurementDataset, MeasurementInspection } from './model.ts'
 import { measurementJson } from './request.ts'
 import type { MeasurementLimits, MeasurementReads } from './source.ts'
@@ -114,9 +115,9 @@ function enviRefusal(document: ScientificDocument) {
     !descriptor ||
     axis?.kind !== 'spectral' ||
     axis.coordinates.type !== 'lookup' ||
-    axis.unit !== 'nm'
+    (axis.unit !== 'nm' && axis.unit !== 'µm')
   )
-    return 'ENVI requires wavelengths with explicit nm units. Read raw indices with readPlane().'
+    return 'ENVI peak ratios need wavelengths in nm (Nanometers) or µm (Micrometers or um). Use readPlane() for raw bands on other axes.'
   const fields = recordValue(document.metadata.fields, 'ENVI fields')
   if (
     document.metadata.fileType !== 'ENVI Standard' ||
@@ -132,6 +133,23 @@ function enviRefusal(document: ScientificDocument) {
   return null
 }
 
+export function peakProfile(document: ScientificDocument) {
+  const bcf = document.reader.id === bcfReaderDescriptor.id ? inspectBcf(document) : undefined
+  const envi = document.reader.id === enviReaderDescriptor.id
+  const map = document.datasets.find((d) => d.id === 'image')?.descriptor
+  const plane = map && map.capabilities.planeReads.kind !== 'none'
+  const reason = envi
+    ? enviRefusal(document)
+    : bcf
+      ? bcf.reason
+      : plane && map.axes.some((a) => a.id === 'shift' && a.unit)
+        ? null
+        : plane
+          ? 'The Raman map has no calibrated shift unit. Read counts by channel index.'
+          : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
+  return { bcf, envi, reason, datasetId: envi ? 'raster' : bcf ? 'map/0' : 'image' }
+}
+
 export function inspectDocument(
   document: ScientificDocument,
   sourceBytes: number,
@@ -140,18 +158,9 @@ export function inspectDocument(
   verbose: boolean,
 ): MeasurementInspection {
   const datasets = document.datasets.map((d) => describeDataset(d, verbose))
-  const bcf = document.reader.id === bcfReaderDescriptor.id ? inspectBcf(document) : undefined
-  const envi = document.reader.id === enviReaderDescriptor.id
-  const map = datasets.find((d) => d.id === 'image')
-  const reason = envi
-    ? enviRefusal(document)
-    : bcf
-      ? bcf.reason
-      : map?.rawReads.includes('plane') && map.axes.some((a) => a.id === 'shift' && a.unit)
-        ? null
-        : map?.rawReads.includes('plane')
-          ? 'The Raman map has no calibrated shift unit. Read counts by channel index.'
-          : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
+  const { bcf, envi, datasetId, reason } = peakProfile(document)
+  const descriptor = document.datasets[0]?.descriptor
+  const note = descriptor && spectralNote(descriptor)
   const inspection: MeasurementInspection = Object.freeze({
     schemaVersion: 1,
     reader: document.reader,
@@ -159,7 +168,7 @@ export function inspectDocument(
     operations: Object.freeze([
       Object.freeze({
         operation: 'peak-ratio' as const,
-        datasetId: envi ? 'raster' : bcf ? 'map/0' : 'image',
+        datasetId,
         available: reason === null,
         reason,
       }),
@@ -170,13 +179,16 @@ export function inspectDocument(
     observedMetadata,
     sourceBytes,
     limits,
-    warnings: Object.freeze(
-      envi
+    warnings: Object.freeze([
+      ...(note ? [note] : []),
+      ...(envi
         ? [
             'ENVI windows use stored samples and the header wavelengths. No radiometric conversion is applied.',
           ]
-        : (bcf?.warnings ?? ['Opening a WDF map checks stage coordinates across the acquisition.']),
-    ),
+        : (bcf?.warnings ?? [
+            'Opening a WDF map checks stage coordinates across the acquisition.',
+          ])),
+    ]),
   })
   measurementJson(inspection)
   return inspection

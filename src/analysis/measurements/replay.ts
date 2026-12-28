@@ -14,7 +14,12 @@ import { wdfReaderDescriptor } from '../../scientific/readers/wdf-descriptor.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import { reduceSelectedSpectra } from '../../scientific/spectral-windows.ts'
 import { type AnalysisProjectV1, validateAnalysisProjectV1 } from '../project.ts'
-import { createMeasurementProject, measurementGraph, measurementImplementation } from './graph.ts'
+import {
+  createMeasurementProject,
+  isEarlier,
+  measurementGraph,
+  measurementImplementation,
+} from './graph.ts'
 import { describeAxis, validEnviMarker } from './inspect.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
 import { restoreNdvi } from './ndvi.ts'
@@ -101,7 +106,11 @@ function enviSamples(selection: Record<string, unknown>) {
   return { sampleType, missingSamples } as const
 }
 
-function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest) {
+function restoreSpectral(
+  job: Record<string, unknown>,
+  request: PeakRatioRequest,
+  earlier: boolean,
+) {
   const source = recordValue(job.selection, 'Measurement selection')
   const axis = recordValue(source.axis, 'Spectral axis')
   const length = positiveInteger(axis.length, 'Axis length')
@@ -122,7 +131,7 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
     if (
       request.datasetId !== 'raster' ||
       request.spectralAxis !== 'channel' ||
-      request.unit !== 'nm' ||
+      (request.unit !== 'nm' && request.unit !== 'µm') ||
       length < 2 ||
       length > defaultImageLimits.maxFrames
     )
@@ -203,7 +212,11 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
     throw invalidInput('Invalid measurement spatial grid')
   if (bcf && (spectral.coordinates.type !== 'linear' || spectral.coordinates.step <= 0))
     throw invalidInput('Invalid BCF energy calibration')
-  const plan = resolveSpectralWindows(descriptor, spectralRequest(request, 16 * 1024 * 1024))
+  const plan = resolveSpectralWindows(
+    descriptor,
+    spectralRequest(request, 16 * 1024 * 1024),
+    earlier,
+  )
   // Linear calibration is sufficient to rederive the entire membership.
   if (bcf)
     requireEqual(selectedIndices, plan.selectedIndices, 'BCF subset differs from energy windows')
@@ -293,7 +306,10 @@ export function recordedImplementation(raw: unknown, project: AnalysisProjectV1)
     policy.buildFingerprint !== measurementImplementation.buildFingerprint
   )
     replayIssue = 'The pinned measurement provider build is unavailable'
-  else if (producer.implementationVersion !== measurementImplementation.implementationVersion)
+  else if (
+    producer.implementationVersion !== measurementImplementation.implementationVersion &&
+    !isEarlier(producer)
+  )
     replayIssue = 'Unsupported measurement implementation version for replay'
   return { producer, policy, replayIssue }
 }
@@ -327,7 +343,9 @@ export async function restoreMeasurement(
   const request = parseMeasurementRequest(job.request)
   requireEqual(job.request, request, 'Noncanonical measurement request')
   const { definition, replay } =
-    request.operation === 'ndvi' ? restoreNdvi(job, request) : restoreSpectral(job, request)
+    request.operation === 'ndvi'
+      ? restoreNdvi(job, request)
+      : restoreSpectral(job, request, isEarlier(implementation))
   requireEqual(job.reader, definition.reader, 'Unknown measurement reader version')
   requireEqual(job.spatialAxes, definition.spatialAxes, 'Measurement spatial grid changed')
   requireEqual(

@@ -2,11 +2,11 @@ import { measurementBuild } from '../analysis/measurements/build-id.generated.ts
 import { answered, refused } from '../cli/answer.ts'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
 import type { CommandHost } from '../cli/host.ts'
-import { invalidInput } from '../errors.ts'
+import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { cliReport, inputArgument, sourceOptions } from '../inspect/flags.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { Inspection } from '../inspect/types.ts'
-import { commandHelp, commandList, commandNamed } from './help.ts'
+import { commandHelp, commandList, commandNamed, commandNames } from './help.ts'
 import { filesHost } from './host.ts'
 import type { CommandAnswer, CommandFiles, CommandOptions } from './types.ts'
 
@@ -55,11 +55,22 @@ async function inspectWith<File>(
     throw invalidInput(`Unexpected "${positionals.at(-1)}". Use purejsimage inspect --help.`)
   const path = inputArgument(positionals[0], values.input)
   const options = sourceOptions(values, signal, await host.limits(undefined, signal))
-  return cliReport(withNext(await host.inspect(await host.open(path, signal), options)))
+  const { can, ...report } = await host.inspect(await host.open(path, signal), options)
+  const { commands } = await import('../inspect/commands.ts')
+  // The command line can also run programs and extract samples.
+  const here = commands(can ?? [], path, { program: host.program, inShell: true }).filter(
+    ({ name }) => commandNames.some((known) => known === name),
+  )
+  return cliReport({ ...withNext(report), ...(here.length && { can: here }) })
 }
 
 /** Run a command. The notes of `text` come next to its answer. */
-async function run<File>(host: CommandHost<File>, args: readonly string[], signal: AbortSignal) {
+async function run<File>(
+  host: CommandHost<File>,
+  args: readonly string[],
+  signal: AbortSignal,
+  files: CommandFiles,
+) {
   const [first, ...rest] = args
   const only = args.length === 1
   if (only && (first === '--help' || first === '-h')) return { answer: commandList() }
@@ -71,8 +82,8 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
   if (name === 'inspect') return { answer: await inspectWith(host, rest, signal) }
   if (name === 'text') {
     const { pageText } = await import('../cli/page.ts')
-    const { text, notes } = await pageText(host, rest, signal)
-    return { answer: text, notes }
+    const { text, notes, failures } = await pageText(host, rest, signal, files)
+    return { answer: text, notes, failures }
   }
   if (name === 'view') {
     const { viewWith } = await import('../view/command.ts')
@@ -95,6 +106,10 @@ export async function runCommand(
   files: CommandFiles,
   options: CommandOptions = {},
 ): Promise<CommandAnswer> {
+  if (typeof AbortController !== 'function' || typeof AbortSignal !== 'function')
+    throw unsupportedOperation('Provide AbortController and AbortSignal to run commands.')
+  if (typeof TextDecoder !== 'function' || typeof TextEncoder !== 'function')
+    throw unsupportedOperation('Provide TextDecoder and TextEncoder to run commands.')
   const signal = options.signal ?? new AbortController().signal
   // A wrong limit is a mistake of the host, not of the command.
   const { maxOutputBytes, ...reading } = options.limits ?? {}
@@ -104,8 +119,9 @@ export async function runCommand(
   const { host, piped, toPipe } = filesHost(files, options, signal)
   try {
     signal.throwIfAborted()
-    const { answer, notes = [] } = await run(host, args, signal)
-    const { stdout, exitCode } = answered(answer, args, host.nameOf)
+    const { answer, notes = [], failures } = await run(host, args, signal, files)
+    const { stdout, exitCode: code } = answered(answer, args, host.nameOf)
+    const exitCode = failures ? 2 : code
     const lines = notes.map((note) => `${JSON.stringify(note)}\n`).join('')
     if (!toPipe()) return { stdout, stderr: lines, exitCode }
     // The bytes go to the next command. Tell only what the new file lost, or which choice is open.

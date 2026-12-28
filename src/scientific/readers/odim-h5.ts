@@ -10,7 +10,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const odimH5ReaderDescriptor = Object.freeze({
   id: 'purejsimage/odim-h5',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'ODIM_H5 radar',
   extensions: Object.freeze(['h5', 'hdf5']),
   mediaTypes: Object.freeze(['application/x-hdf5']),

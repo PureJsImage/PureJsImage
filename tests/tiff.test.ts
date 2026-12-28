@@ -28,6 +28,7 @@ import type { RasterBlock } from '../src/raster.ts'
 import { isOmeTiff, omeTiffProfile, openOmeTiff } from '../src/scientific/ome-tiff.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { omeTiffReader } from '../src/scientific/readers/ome-tiff.ts'
+import { tiffReader } from '../src/scientific/readers/tiff.ts'
 import { renderScientificPlane } from '../src/scientific/render.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
@@ -1237,6 +1238,80 @@ describe('TIFF codec', () => {
     expect(pixel(cropped, 0, 1)).toEqual([255, 255, 255, 255])
   })
 
+  it.each([false, true])(
+    'keeps a page and its smaller copies together (BigTIFF %s)',
+    async (big) => {
+      const input = tiffGraphFixture(
+        [8, 4, 2, 8, 4, 2].map((side, i) => ({
+          width: side,
+          height: side,
+          pixels: new Uint8Array(side * side).fill(20 + i),
+          newSubfileType: i % 3 ? 1 : 0,
+          ...(i < 5 && { next: i + 1 }),
+        })),
+        big,
+      )
+      const document = await openTiffDocument(new MemorySource(input))
+      expect(document.topLevelDirectories).toHaveLength(6)
+      const scientific = await tiffReader.open({
+        primary: { id: 'primary', source: new MemorySource(input) },
+      })
+      const { descriptor } = await scientific.openDataset('series-0')
+      expect(descriptor.levels).toHaveLength(3)
+      expect(descriptor.axes).toContainEqual(expect.objectContaining({ id: 'page', length: 2 }))
+      for (const frame of [0, 1]) {
+        for (const resolutionLevel of [0, 1, 2]) {
+          const image = await Image.open(input, { frame, resolutionLevel })
+          const side = 8 >> resolutionLevel
+          expect(await image.metadata()).toMatchObject({
+            frames: 2,
+            resolutionLevels: 3,
+            width: side,
+            height: side,
+          })
+          const png = PNG.sync.read(await image.png().toBuffer())
+          expect(png.width).toBe(side)
+          expect(png.data[0]).toBe(20 + 3 * frame + resolutionLevel)
+        }
+      }
+      await expect((await Image.open(input, { frame: 2 })).metadata()).rejects.toThrow(
+        'outside the 2-frame image',
+      )
+    },
+  )
+
+  it.each([
+    ['one pixel wide', [1, 17, 1, 9, 1, 5, 1, 3]],
+    ['three pixels wide', [3, 31, 2, 16, 1, 8, 1, 4]],
+  ])('keeps the smaller copies of a page that is %s', async (_, sides) => {
+    const input = tiffGraphFixture(
+      [0, 1, 2, 3].map((i) => {
+        const [width = 0, height = 0] = sides.slice(2 * i)
+        const pixels = new Uint8Array(width * height)
+        return { width, height, pixels, newSubfileType: i && 1, ...(i < 3 && { next: i + 1 }) }
+      }),
+    )
+    expect(await (await Image.open(input, { resolutionLevel: 3 })).metadata()).toMatchObject({
+      frames: 1,
+      resolutionLevels: 4,
+      height: sides[7],
+    })
+  })
+
+  it('keeps smaller pages that are not marked, or have another shape', async () => {
+    const input = tiffGraphFixture([
+      { width: 4, height: 4, pixels: new Uint8Array(16), next: 1 },
+      { width: 2, height: 2, pixels: new Uint8Array(4), next: 2 },
+      { width: 2, height: 1, pixels: new Uint8Array(2), newSubfileType: 1, next: 3 },
+      { width: 40, height: 40, pixels: new Uint8Array(1600), next: 4 },
+      { width: 30, height: 10, pixels: new Uint8Array(300), newSubfileType: 1 },
+    ])
+    expect(await (await Image.open(input)).metadata()).toMatchObject({
+      frames: 5,
+      resolutionLevels: 1,
+    })
+  })
+
   it('selects top-level TIFF frames and reduced-resolution SubIFDs', async () => {
     const input = tiffGraphFixture([
       {
@@ -1713,6 +1788,11 @@ describe('TIFF codec', () => {
     const decoded = await decodeDirect(input, composed)
     expect(decoded.format).toBe('rgba8')
     expect(Array.from(decoded.data)).toEqual(Array.from(source.data))
+    // Blocks compose the codec themselves and read the stored samples.
+    const pixels = await (await openImage(input)).pixels()
+    expect(Buffer.from(pixels.data.buffer)).toEqual(source.data)
+    const lower = (await openImage(input)).region({ x: 1, y: 1, width: 2, height: 1 })
+    expect(Buffer.from((await lower.pixels()).data.buffer)).toEqual(source.data.subarray(16))
 
     // An embedded decoder may return a view ending at the final pixel.
     const padded = new Uint8Array(16 + 12)
@@ -1905,7 +1985,7 @@ describe('TIFF codec', () => {
           .map((_, i) => (bits > 8 ? uint16BigEndian(direct.data, 2 * i) : direct.data[i]))
         expect(samples).toEqual(
           rows.flat().map((value) => {
-            const gray = bits > 8 ? scaleTo16(value, bits) : Math.floor((value * white) / maximum)
+            const gray = bits > 8 ? scaleTo16(value, bits) : Math.round((value * white) / maximum)
             return photometric === 0 ? white - gray : gray
           }),
         )
@@ -2018,7 +2098,7 @@ describe('TIFF codec', () => {
     })
     const decoded = await decodedPng(gray6)
     expect(pixel(decoded, 0, 0)).toEqual([0, 0, 0, 255])
-    expect(pixel(decoded, 1, 0)).toEqual([129, 129, 129, 255])
+    expect(pixel(decoded, 1, 0)).toEqual([130, 130, 130, 255])
     expect(pixel(decoded, 2, 0)).toEqual([255, 255, 255, 255])
   })
 
@@ -2028,8 +2108,9 @@ describe('TIFF codec', () => {
       'SUkqAAgAAAAMAAABBAABAAAABQAAAAEBBAABAAAAAgAAAAIBAwABAAAABgAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAAAoBAwABAAAAAgAAABEBBAACAAAAngAAABUBAwABAAAAAQAAABYBBAABAAAAAQAAABcBBAACAAAApgAAABwBAwABAAAAAQAAAFMBAwABAAAAAQAAAAAAAACuAAAAsgAAAAQAAAAEAAAAACgGP38gggA=',
       'base64',
     )
+    // LibTIFF rounds down to 68 and 129. The exact values are 68.8 and 129.5.
     const grayscalePixels = await decodeDirect(grayscale)
-    expect(grayscalePixels.data).toEqual(Uint8Array.of(0, 4, 68, 129, 255, 255, 129, 68, 4, 0))
+    expect(grayscalePixels.data).toEqual(Uint8Array.of(0, 4, 69, 130, 255, 255, 130, 69, 4, 0))
 
     // Big-endian padded edge tile from the same independent fixture generator and oracle.
     const tiledRgb = Buffer.from(
@@ -2088,7 +2169,7 @@ describe('TIFF codec', () => {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const decoder = await tiffCodec.createDecoder(source, defaultImageLimits)
         for await (const block of decoder.decode()) {
-          expect(block.data).toEqual(Uint8Array.of(0, 129, 255))
+          expect(block.data).toEqual(Uint8Array.of(0, 130, 255))
         }
       }
     }
@@ -2943,7 +3024,7 @@ describe('TIFF codec', () => {
     expect(pixel(tilePixels, 4, 2)).toEqual([238, 202, 66, 255])
   })
 
-  it('converts TIFF 6 CIELab samples to D65 sRGB in chunky and planar layouts', async () => {
+  it('converts CIELab with the white point of the file, or D50, and keeps white white', async () => {
     // tifffile 2026.3.3 encoded this chunky TIFF independently.
     const chunky = Buffer.from(
       'SUkqAAgAAAAOAAABBAABAAAABgAAAAEBBAABAAAAAQAAAAIBAwADAAAAtgAAAAMBAwABAAAAAQAAAAYBAwABAAAACAAAABEBBAABAAAA4AAAABUBAwABAAAAAwAAABYBBAABAAAAAQAAABcBBAABAAAAEgAAABoBBQABAAAAvAAAABsBBQABAAAAxAAAABwBAwABAAAAAQAAACgBAwABAAAAAQAAADEBAgAMAAAAzAAAAAAAAAAIAAgACAABAAAAAQAAAAEAAAABAAAAdGlmZmZpbGUucHkAAAAAAAAAAAAAAAD/AACKUUbgsVFLRJCAKNg=',
@@ -2963,29 +3044,37 @@ describe('TIFF codec', () => {
         Uint8Array.of(0, 0, 70, 81, 144, 216),
       ],
     })
-    // colour-science 0.4.7 independently converted the TIFF 6 D65 Lab values to sRGB.
-    const expected = Uint8Array.of(
-      0,
-      0,
-      0,
-      255,
-      255,
-      255,
-      255,
-      1,
-      0,
-      73,
-      253,
-      26,
-      0,
-      34,
-      254,
-      152,
-      95,
-      188,
+    // numpy gives the same with the Bradford adaptation from D50 to D65.
+    const expected = Uint8Array.from(
+      [
+        [0, 0, 0],
+        [255, 255, 255],
+        [255, 0, 0],
+        [10, 255, 0],
+        [0, 1, 254],
+        [159, 93, 189],
+      ].flat(),
     )
     expect(await decodeDirect(chunky)).toMatchObject({ format: 'rgb8', data: expected })
     expect(await decodeDirect(planar)).toMatchObject({ format: 'rgb8', data: expected })
+    // colour-science 0.4.7 independently converted the same samples with a D65 white.
+    // tifffile wrote the file with the WhitePoint tag 0.3127, 0.3290.
+    const daylight = Buffer.from(
+      'SUkqAAgAAAAOAAABBAABAAAABgAAAAEBBAABAAAAAQAAAAIBAwADAAAAtgAAAAMBAwABAAAAAQAAAAYBAwABAAAACAAAABEBBAABAAAA4AAAABUBAwABAAAAAwAAABYBBAABAAAAAQAAABcBBAABAAAAEgAAABoBBQABAAAAvAAAABsBBQABAAAAxAAAABwBAwABAAAAAQAAACgBAwABAAAAAQAAAD4BBQACAAAAzAAAAAAAAAAIAAgACAABAAAAAQAAAAEAAAABAAAANwwAABAnAADaDAAAECcAAAAAAAAAAAD/AACKUUbgsVFLRJCAKNg=',
+      'base64',
+    )
+    expect((await decodeDirect(daylight)).data).toEqual(
+      Uint8Array.from(
+        [
+          [0, 0, 0],
+          [255, 255, 255],
+          [255, 1, 0],
+          [73, 253, 26],
+          [0, 34, 254],
+          [152, 95, 188],
+        ].flat(),
+      ),
+    )
     if (!tiffCodec.metadata) throw new Error('TIFF metadata inspector is unavailable')
     await expect(
       tiffCodec.metadata(new MemorySource(chunky), defaultImageLimits),
@@ -3019,7 +3108,7 @@ describe('TIFF codec', () => {
     })
     expect(await decodeDirect(alpha)).toMatchObject({
       format: 'rgba8',
-      data: Uint8Array.of(255, 1, 0, 127),
+      data: Uint8Array.of(255, 0, 0, 127),
     })
 
     const associated = tiffFixture({
@@ -3031,7 +3120,7 @@ describe('TIFF codec', () => {
       extraSamples: [1],
       strips: [Uint8Array.of(138, 81, 70, 127)],
     })
-    const invalidChroma = tiffFixture({
+    const lowestChroma = tiffFixture({
       width: 1,
       height: 1,
       bitsPerSample: [8, 8, 8],
@@ -3052,10 +3141,8 @@ describe('TIFF codec', () => {
       code: 'UNSUPPORTED_OPERATION',
       message: 'TIFF CIELab associated alpha is unsupported',
     })
-    await expect(decodeDirect(invalidChroma)).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      message: 'TIFF CIELab a* and b* samples must be within -127 to 127',
-    })
+    // -128 is a valid value since the TIFF notes of Adobe Photoshop from 2002.
+    expect((await decodeDirect(lowestChroma)).data).toEqual(Uint8Array.of(0, 156, 116))
     await expect(decodeDirect(profiled)).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
       message: 'TIFF CIELab ICC transforms are not implemented',
@@ -3407,6 +3494,37 @@ describe('TIFF codec', () => {
     }
     expect(pixel(newPixels, 0, 0)[0]).toBeGreaterThan(220)
     expect(pixel(newPixels, 2, 0)[1]).toBeGreaterThan(190)
+  })
+
+  it('applies the black and white levels of old-style JPEG', async () => {
+    const width = 24
+    const data = new Uint8Array(width * 8 * 4).fill(255)
+    for (let index = 0; index < width * 8; index += 1)
+      data.fill([16, 125, 235][Math.floor((index % width) / 8)] ?? 0, index * 4, index * 4 + 3)
+    const picture = {
+      width,
+      height: 8,
+      bitsPerSample: [8, 8, 8],
+      compression: 6,
+      photometric: 6,
+      jpegInterchange: jpeg.encode({ width, height: 8, data }, 100).data,
+      strips: [],
+    }
+    const levels = async (values: readonly number[]) => {
+      const extraEntries = [{ tag: 532, type: 4 as const, values }]
+      const png = await decodedPng(tiffFixture({ ...picture, extraEntries }))
+      return [0, 8, 16].map((x) => pixel(png, x, 0))
+    }
+    expect(await levels([16, 235, 128, 240, 128, 240])).toEqual([
+      [0, 0, 0, 255],
+      [127, 127, 127, 255],
+      [255, 255, 255, 255],
+    ])
+    expect(await levels([0, 255, 128, 255, 128, 255])).toEqual([
+      [16, 16, 16, 255],
+      [125, 125, 125, 255],
+      [235, 235, 235, 255],
+    ])
   })
 
   it('decodes Aperio JPEG2000 MCT and YCbCr TIFF tiles', async () => {
@@ -4612,7 +4730,7 @@ describe('OME-TIFF scientific semantics', () => {
     expect(second.datasets.map(({ id }) => id)).toEqual(['image-0', 'image-1'])
     expect(first.datasets[1]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/ome-tiff', version: '1.2.0' },
+      reader: { id: 'purejsimage/ome-tiff', version: '1.3.0' },
       datasetId: 'image-1',
       resources: [{ id: 'ome', identity: { size: input.byteLength } }],
     })

@@ -74,6 +74,7 @@ export function cliMessage(message: string) {
   return message
     .replaceAll('"contactSheet.axis"', '--axis')
     .replaceAll('"point.reference"', '--like')
+    .replaceAll('Set "tolerantDecoding" to "partial"', 'Add --tolerant-decoding partial')
     .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
     .replace(/"(page|dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
 }
@@ -89,7 +90,7 @@ export function typedPath(
 ) {
   let text = message
   for (const arg of args) {
-    const name = URL.canParse(arg) ? new URL(arg).pathname : arg
+    const name = typeof URL === 'function' && URL.canParse(arg) ? new URL(arg).pathname : arg
     text = text.replaceAll(` ${quoted(basename(name))} --page `, () => ` ${quoted(arg)} --page `)
   }
   return text
@@ -136,6 +137,13 @@ export interface SelectionFlags extends SourceFlags {
   frame?: string | undefined
   channel?: string | undefined
   region?: string | undefined
+  'tolerant-decoding'?: string | undefined
+}
+
+export function toleranceArgument(value: string) {
+  if (value === 'partial') return value
+  if (value === 'true' || value === 'false') return value === 'true'
+  throw invalidInput('Use --tolerant-decoding with partial, true or false')
 }
 
 export const planeOptions = (
@@ -150,4 +158,7 @@ export const planeOptions = (
   ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
   ...(values.channel !== undefined ? { channel: channelArgument(values.channel) } : {}),
   ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
+  ...(values['tolerant-decoding'] !== undefined
+    ? { tolerantDecoding: toleranceArgument(values['tolerant-decoding']) }
+    : {}),
 })

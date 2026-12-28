@@ -2,11 +2,14 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
 import { isTiff } from '../codecs/tiff-signature.ts'
 import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
-import type { GeoRasterDocument } from '../geo/readers/index.ts'
+import type { GeoRasterDataset } from '../geo/contracts.ts'
+import type { GeoRasterDatasetSummary, GeoRasterDocument } from '../geo/readers/index.ts'
 import { hasWorldFileName, worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
+import type { ScientificDataset } from '../scientific/dataset.ts'
 import type {
+  ScientificDatasetSummary,
   ScientificDocument,
   ScientificOpenContext,
   ScientificReader,
@@ -45,6 +48,15 @@ export interface Photo {
   native?: { reader: string; components: number; open: () => Promise<ScientificDocument> }
 }
 
+/** Maps with their grid, followed by arrays of the same file that are read by pixel index. */
+export type MapsAndArrays = Pick<GeoRasterDocument, 'reader' | 'format' | 'metadata' | 'close'> & {
+  readonly datasets: readonly (GeoRasterDatasetSummary | ScientificDatasetSummary)[]
+  openDataset(
+    id: string,
+    options?: Readonly<AbortOptions>,
+  ): Promise<GeoRasterDataset | ScientificDataset>
+}
+
 export type Opened =
   | Photo
   | {
@@ -55,7 +67,7 @@ export type Opened =
       namedChannels?: { summary: string; rgb: boolean; display: boolean; single: boolean }
       dng?: import('../scientific/formats/dng/header.ts').Dng['info']
       pdf?: import('../readers/pdf.ts').PdfSelection
-      document: ScientificDocument | GeoRasterDocument
+      document: ScientificDocument | GeoRasterDocument | MapsAndArrays
       /** The stored samples of the first dataset are the picture. Each of them can also be read alone. */
       samplesArePicture?: true
       /** TIFF Orientation tags other than 1, by dataset ID. */
@@ -67,6 +79,8 @@ export interface ReaderGuide {
   readonly verboseAxes?: boolean
   readonly tileRows?: number
   readonly pyramidRows?: number
+  /** The names of the datasets say what they hold, such as the variables of a NetCDF file. */
+  readonly names?: boolean
 }
 
 export interface Discovery {
@@ -93,6 +107,7 @@ export interface Discovery {
 }
 
 export interface HeaderOnly {
+  readonly note?: string
   readonly dataset: InspectedDataset
   readonly reader: ScientificReaderDescriptor
 }
@@ -194,11 +209,12 @@ async function checkCutOff(source: ImageSource, header: Uint8Array, options: Abo
 }
 
 export async function discover(
-  context: ScientificOpenContext,
+  given: ScientificOpenContext,
   header: Uint8Array,
   companionNames: string[],
   state: Discovery,
 ): Promise<Opened> {
+  const context = isTiff(header) ? { ...given, ...(await import('./embedded-codecs.ts')) } : given
   state.suggest = async (...input) => (await import('./suggest.ts')).suggest(...input)
   const { name } = context.primary
   const { readerId } = context

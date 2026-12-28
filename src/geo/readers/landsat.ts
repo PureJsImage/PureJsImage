@@ -124,7 +124,7 @@ interface BandSpec {
   color: GeoColorInterpretation
   calibration?: NonNullable<OpticalBand['calibration']>
 }
-const radiance = { scale: 0.001, offset: 0, unit: 'W/(m² sr µm)' }
+const radiance = { scale: 0.001, offset: 0, unit: 'W/(m²·sr·µm)' }
 const fraction = { scale: 0.0001, offset: 0 }
 const specs: readonly BandSpec[] = [
   ...colors.map(

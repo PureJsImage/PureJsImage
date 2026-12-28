@@ -9,7 +9,7 @@ import { scientificResourceHints } from './shared.ts'
 
 export const h5oinaReaderDescriptor = Object.freeze({
   id: 'purejsimage/h5oina',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Oxford H5OINA',
   extensions: Object.freeze(['h5oina']),
   mediaTypes: Object.freeze(['application/x-hdf5']),

@@ -553,7 +553,7 @@ give public input files and independent reference values.
 
 | Target | Selection | Current boundary |
 | --- | --- | --- |
-| 01 · Renishaw WiRE WDF | Import `wdfReader` from `purejsimage/scientific/readers/wdf`. Read an XY map at a fixed `shift` index or call `readSeries` along `shift` at fixed X and Y. | Complete rectangular X-fast or Y-fast scans. Opening checks the recorded stage positions. Irregular or interrupted maps and white-light registration are outside this profile. |
+| 01 · Renishaw WiRE WDF | Import `wdfReader` from `purejsimage/scientific/readers/wdf`. Read an XY map at a fixed `shift` index or call `readSeries` along `shift` at fixed X and Y. | Complete rectangular X-fast or Y-fast scans. Opening checks the recorded stage positions. A scan that stopped early gives its complete rows or columns, with a warning. Irregular maps and white-light registration are outside this profile. |
 | 02 · imzML | Open the XML with the matching IBD file. For a continuous cube reduce `mz`. For a processed image, call `createImzmlReader({ massWindow: { from: 500, to: 505, reduction: 'sum' } })` or select `point: { x, y }`. | Processed spectra have separate mass coordinates. Choose the window or point before opening. The reader checks the UUID and requires a complete 2D grid. |
 | 03 · Nanonis 3DS | Select a `channel/` dataset and read a spectrum along `bias`. Inspect the per-point sweep limits before comparing regions. | The calibration must agree across the map for a physical bias window. Descending sweeps retain their order. |
 | 04 · Bruker BCF | Import `bcfReader` from `purejsimage/scientific/readers/bcf`. Select `map/0` and reduce `energy` in keV, or read a point spectrum. `SpectrumData0` is the independently stored sum. See `descriptor.metadata.bcf` for both totals. | Single-detector grids with up to 1,048,576 sites and 4,096 channels. Each member must fit in 16 MiB before and after decompression. AACS requires `DecompressionStream`. Unsupported maps leave the embedded images and summed spectra available. Check `document.metadata.bcf.skippedMap` for the reason. |
@@ -576,8 +576,8 @@ const science = createScientificLibrary({
 })
 ```
 
-SXM exposes each recorded channel and direction separately and preserves top-to-bottom file-row
-order with a negative Y coordinate step. IBW accepts numeric version-5 waves with two through four
+SXM exposes each recorded channel and direction separately, with the top line of the scan first and a
+negative Y coordinate step. See [where the first row lies](scientific-surface-formats.md#where-the-first-row-lies). IBW accepts numeric version-5 waves with two through four
 dimensions. Digital Surf accepts the bounded integer surface/profile subset and converts values to
 float64 with the declared scale and offset. X3P accepts one-layer ISO 5436-2 surface matrices through
 the shared bounded ZIP/ZIP64 layer. The exact exclusions are documented in

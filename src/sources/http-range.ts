@@ -2,6 +2,7 @@ import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts
 import { ImageError, invalidInput, truncatedInput } from '../errors.ts'
 import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
 import {
+  readLength,
   sourceReadEvidenceDependencies,
   stableSourceBuffers,
   type ImageSource,
@@ -12,14 +13,6 @@ import { imageSourceIdentity, normalizeSourceIdentity } from '../source-identity
 
 const defaultBufferBytes = 262_144
 const defaultBufferSlots = 4
-
-const readLength = (size: number, offset: number, length: number): number => {
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw invalidInput('Read offset must be non-negative')
-  if (!Number.isSafeInteger(length) || length < 0)
-    throw invalidInput('Read length must be non-negative')
-  return offset >= size ? 0 : Math.min(length, size - offset)
-}
 
 export interface HttpRangeSourceOptions {
   /** Fixed remote read size. Defaults to 256 KiB. */
@@ -552,17 +545,19 @@ export class HttpRangeSource implements ImageSource {
 
   /** Release retained cache accounting and drop cached response blocks. */
   clearCache(): void {
-    for (const block of this.#cache.values()) {
-      block.evidenceLease?.release()
-      this.#evidence?.cache({
-        action: 'evict',
-        start: block.start,
-        end: block.start + block.data.byteLength,
-        bytes: block.data.byteLength,
-      })
-    }
-    this.#cache.clear()
-    this.#cacheBytes = 0
+    for (const block of this.#cache.values()) this.#evict(block)
+  }
+
+  #evict(block: HttpRangeBlock): void {
+    this.#cache.delete(block.start)
+    this.#cacheBytes -= block.data.byteLength
+    block.evidenceLease?.release()
+    this.#evidence?.cache({
+      action: 'evict',
+      start: block.start,
+      end: block.start + block.data.byteLength,
+      bytes: block.data.byteLength,
+    })
   }
 
   [imageSourceIdentity](): RemoteSourceIdentity {
@@ -608,17 +603,7 @@ export class HttpRangeSource implements ImageSource {
 
   #store(block: HttpRangeBlock): HttpRangeBlock {
     const previous = this.#cache.get(block.start)
-    if (previous) {
-      this.#cacheBytes -= previous.data.byteLength
-      previous.evidenceLease?.release()
-      this.#evidence?.cache({
-        action: 'evict',
-        start: previous.start,
-        end: previous.start + previous.data.byteLength,
-        bytes: previous.data.byteLength,
-      })
-    }
-    this.#cache.delete(block.start)
+    if (previous) this.#evict(previous)
     const evidenceLease = this.#evidence?.allocate(
       'http-range-source-cache',
       block.data.byteLength,
@@ -630,21 +615,9 @@ export class HttpRangeSource implements ImageSource {
     })
     this.#cache.set(block.start, stored)
     this.#cacheBytes += stored.data.byteLength
-    while (this.#cacheBytes > this.#maxCacheBytes) {
-      const oldestStart = this.#cache.keys().next().value
-      if (typeof oldestStart !== 'number') break
-      const oldest = this.#cache.get(oldestStart)
-      this.#cache.delete(oldestStart)
-      if (oldest !== undefined) {
-        this.#cacheBytes -= oldest.data.byteLength
-        oldest.evidenceLease?.release()
-        this.#evidence?.cache({
-          action: 'evict',
-          start: oldest.start,
-          end: oldest.start + oldest.data.byteLength,
-          bytes: oldest.data.byteLength,
-        })
-      }
+    for (const oldest of this.#cache.values()) {
+      if (this.#cacheBytes <= this.#maxCacheBytes) break
+      this.#evict(oldest)
     }
     return stored
   }

@@ -13,13 +13,13 @@ import {
   createGeneratedSharedMessageLocator,
   createGeneratedVersion2ObjectHeader,
 } from '../benchmark/hdf5/generated-object-fixture.ts'
+import { openHdf5FileLayer } from '../src/scientific/formats/hdf5.ts'
 import {
   parseHdf5DataspaceMessage,
   parseHdf5DatatypeMessage,
   readHdf5DatasetTypeAndSpace,
 } from '../src/scientific/formats/hdf5-dataset.ts'
 import { readHdf5ObjectHeader } from '../src/scientific/formats/hdf5-object.ts'
-import { openHdf5FileLayer } from '../src/scientific/formats/hdf5.ts'
 import { MemorySource } from '../src/source.ts'
 
 const openDatasetObject = async (dataspace: Uint8Array, datatype: Uint8Array, flags = 0) => {
@@ -283,7 +283,7 @@ describe('HDF5 D3 primitive datatypes', () => {
     expect(() => parseHdf5DatatypeMessage(array)).toThrowError(
       expect.objectContaining({
         code: 'UNSUPPORTED_OPERATION',
-        message: expect.stringContaining('class 10'),
+        message: expect.stringContaining('array datatypes'),
       }),
     )
 

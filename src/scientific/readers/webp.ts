@@ -4,7 +4,7 @@ import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const webpReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/webp',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'WebP',
   extensions: Object.freeze(['webp']),
   mediaTypes: Object.freeze(['image/webp']),

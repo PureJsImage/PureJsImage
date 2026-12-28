@@ -209,3 +209,14 @@ describe('advice in a report', () => {
     expect(await advice(gaps.threshold({ above: 50 }).objects())).toEqual([])
   })
 })
+
+it('does not infer an 8-bit limit from four signed samples', async () => {
+  const file = npyFile(2, Int16Array.of(0, 255, 100, 200))
+  const image = openImage(file, npyPlane)
+  for (const chain of [
+    image.statistics(),
+    image.threshold({ above: -1 }).objects({ measure: 'source' }),
+  ]) {
+    expect((await chain.table()).report).not.toContain('largest value')
+  }
+})

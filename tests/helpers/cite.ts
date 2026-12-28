@@ -1,23 +1,76 @@
 import { deflateSync } from 'node:zlib'
-import { streamObject } from './pdf.ts'
+import { objects, streamObject } from './pdf.ts'
 import { pageFile } from './pdf-page.ts'
 
 const fonts = '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>>>'
 /** Words at places in points from the lower left corner. */
 export type Written = readonly [text: string, x: number, y: number, size?: number]
 
+const codeOf = (words: readonly Written[], more: string) =>
+  `${more} BT ${words
+    .map(([text, x, y, size = 10]) => `/F ${size} Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj`)
+    .join(' ')} ET`
+
 /** One page with some words, of 612 by 792 points if no other size is given. */
 export const sheet = (words: readonly Written[], more = '', attrs = '', size = '612 792') =>
-  pageFile(
-    `${more} BT ${words
-      .map(([text, x, y, size = 10]) => `/F ${size} Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj`)
-      .join(' ')} ET`,
-    fonts,
-    [],
-    attrs,
-    '',
-    size,
+  pageFile(codeOf(words, more), fonts, [], attrs, '', size)
+
+/** Several pages with words and lines. */
+export const sheets = (
+  pages: readonly { readonly words: readonly Written[]; readonly lines: string }[],
+  size = '612 792',
+) =>
+  objects([
+    '<</Type/Catalog/Pages 2 0 R>>',
+    `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + 2 * i} 0 R`).join(' ')}]/MediaBox[0 0 ${size}]/Resources<<${fonts}>>>>`,
+    ...pages.flatMap(({ words, lines }, i) => [
+      `<</Type/Page/Parent 2 0 R/Contents ${4 + 2 * i} 0 R>>`,
+      streamObject('', codeOf(words, lines)),
+    ]),
+  ])
+
+/** Rows of 18 points without lines around their cells. An empty text gives an empty cell. */
+export const rowsOfWords = (
+  x: readonly number[],
+  top: number,
+  cells: readonly (readonly string[])[],
+) =>
+  cells.flatMap((row, i) =>
+    row.flatMap((text, j): Written[] => (text ? [[text, x[j] ?? 0, top - 18 * i]] : [])),
   )
+
+export const line = (x: number, y: number, right: number, top: number) =>
+  `${x} ${y} m ${right} ${top} l S`
+/**
+ * Cells with lines around them. An empty text gives an empty cell. `open` has the row and the column
+ * of each cell that goes on in the next row.
+ */
+export function drawn(
+  x: readonly number[],
+  top: number,
+  cells: readonly (readonly string[])[],
+  open: readonly (readonly [row: number, column: number])[] = [],
+) {
+  const bottom = top - 20 * cells.length
+  const sides = x.slice(0, -1).map((left, column) => [left, x[column + 1] ?? left] as const)
+  return {
+    words: cells.flatMap((row, i) =>
+      row.flatMap((text, j): Written[] =>
+        text ? [[text, (x[j] ?? 0) + 6, top - 14 - 20 * i]] : [],
+      ),
+    ),
+    lines: [
+      ...[...cells, []].flatMap((_, i) =>
+        sides.flatMap(([left, right], j) =>
+          open.some(([row, column]) => row === i - 1 && column === j)
+            ? []
+            : [line(left, top - 20 * i, right, top - 20 * i)],
+        ),
+      ),
+      ...x.map((at) => line(at, bottom, at, top)),
+    ].join(' '),
+  }
+}
 
 /** A page whose background is a gray picture of 24 million pixels, with one small line of text. */
 export function sheetOnPicture(text: string) {

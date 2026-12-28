@@ -109,12 +109,12 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('96 × 64 × 16')
   await expect(page.locator('#scientific-metric-detail')).toHaveText('16 spectral bands')
   await expect(page.locator('#scientific-metric-bytes-label')).toHaveText('Source size')
-  await expect(page.locator('#scientific-selection')).toHaveText('Band 9 of 16, 722 Nanometers')
+  await expect(page.locator('#scientific-selection')).toHaveText('Band 9 of 16, 722 nm')
   await page.locator('#scientific-wavelength').fill('10')
-  await expect(page.locator('#scientific-selection')).toHaveText('Band 11 of 16, 809 Nanometers')
+  await expect(page.locator('#scientific-selection')).toHaveText('Band 11 of 16, 809 nm')
   await page.locator('#scientific-display-mode').selectOption('composite')
   await expect(page.locator('#scientific-selection')).toHaveText(
-    'R band 11 (809 Nanometers); G band 7 (641 Nanometers); B band 3 (501 Nanometers)',
+    'R band 11 (809 nm); G band 7 (641 nm); B band 3 (501 nm)',
   )
   await expect(page.locator('#scientific-relief-controls')).toHaveAttribute('hidden', '')
 
@@ -599,7 +599,7 @@ test('uses the same calibrated sum on an existing ENVI cube and recovers from an
   const prefix = 'docs-astro/public/demo-data/scientific/synthetic-hyperspectral'
   await page.locator('#scientific-generic-files').setInputFiles([`${prefix}.hdr`, `${prefix}.bin`])
   await page.locator('#scientific-open-generic').click()
-  await expect(page.locator('#scientific-spectral-label')).toContainText('Nanometers')
+  await expect(page.locator('#scientific-spectral-label')).toContainText('nm')
   await page.locator('#scientific-spectral-reduction').selectOption('sum')
   const range = page.locator('#scientific-metric-range')
   // Independently summed the first two BIL rows for each line (450 and 472 nm).

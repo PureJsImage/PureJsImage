@@ -1,26 +1,64 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { defaultFill } from '../../netcdf/samples.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
+import type { RasterSampleType } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificMetadataObject,
+  type ScientificMetadataValue,
 } from '../dataset.ts'
 import type {
+  ScientificDocument,
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
   ScientificResource,
 } from '../reader.ts'
-import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
+import { arrayDocument, leftOutNote, resourceHasHint } from '../readers/shared.ts'
+import { readRasterBigIntSample, readRasterSample } from '../samples.ts'
 import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { hdf5StringAttributeValue } from './hdf5-attributes.ts'
-import { packingFor, text } from './hdf5-cf.ts'
+import { integerMarkers, packingFor, scalar, text } from './hdf5-cf.ts'
 import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
-import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from './hdf5-raster.ts'
+import {
+  Hdf5ScientificDataset,
+  hdf5SampleType,
+  packedHdf5Samples,
+  storedNumber,
+} from './hdf5-raster.ts'
+
+// The library notes in the HDF5 creation properties that it filled the array before the first write.
+function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSampleType) {
+  const { fillValue, datatype } = metadata
+  const marker =
+    sampleType === 'int64'
+      ? -9223372036854775806n
+      : sampleType === 'uint64'
+        ? 18446744073709551614n
+        : defaultFill[sampleType]
+  if (
+    marker === undefined ||
+    !fillValue.value ||
+    fillValue.status !== 'defined' ||
+    fillValue.writeTime === 'never' ||
+    (datatype.kind !== 'integer' && datatype.kind !== 'float') ||
+    hdf5SampleType(datatype) !== sampleType
+  )
+    return
+  const bytes = fillValue.value.slice()
+  if (datatype.byteOrder === 'little-endian') bytes.reverse()
+  const view = new DataView(bytes.buffer)
+  const value =
+    sampleType === 'int64' || sampleType === 'uint64'
+      ? readRasterBigIntSample(view, 0, sampleType)
+      : readRasterSample(bytes, view, 0, sampleType)
+  return value === marker ? marker : undefined
+}
 
 type Container = 'hdf5' | 'ims' | 'nexus' | 'netcdf4'
 
@@ -36,14 +74,14 @@ export const imageDataset = (
   metadata: ScientificMetadataObject = {},
   volume = false,
   meaning: ReturnType<typeof storedUnit> = {},
-  missing: ReturnType<typeof storedMissing> = {},
+  missing: ReturnType<typeof storedMissing> | ReturnType<typeof integerMarkers> = {},
   place?: (length: number, index: number) => Partial<ScientificAxisDescriptor> | undefined,
 ) => {
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
   const datatype = base.object.metadata.datatype
   const packed = packedHdf5Samples(datatype)
-  const primitive = packed?.first ?? datatype
+  const primitive = packed?.first ?? storedNumber(datatype)
   const type = hdf5SampleType(primitive)
   const axes = base.shape.map((length, index) => ({
     id: volume ? (['z', 'y', 'x'][index] ?? '') : `axis${index}`,
@@ -62,7 +100,7 @@ export const imageDataset = (
     metadata: { hdf5: { paths, shape: base.shape, ...metadata } },
     levels: levels.map(({ object, shape }, level) => {
       const dt = object.metadata.datatype
-      const dtPrimitive = packedHdf5Samples(dt)?.first ?? dt
+      const dtPrimitive = packedHdf5Samples(dt)?.first ?? storedNumber(dt)
       if (
         hdf5SampleType(dtPrimitive) !== type ||
         !('byteOrder' in dtPrimitive) ||
@@ -106,19 +144,18 @@ export const hdf5NumericArrays = async (
   kind: Container,
   options: AbortOptions,
   describe = true,
+  /** Takes the path of each array that cannot be read, with the reason, in place of an error. */
+  leftOut?: string[],
 ) => {
   const entries: ReturnType<typeof imageDataset>[] = []
   const seen = new Set<bigint>()
   const stack = ['/']
   let visited = 0
-  while (stack.length > 0) {
-    throwIfAborted(options.signal)
-    const path = stack.pop()
-    if (!path) break
+  const visit = async (path: string) => {
     const object = await file.get(path, options)
     if (!object) throw invalidInput(`Missing HDF5 object ${path}`)
     if (object.kind === 'group') {
-      if (seen.has(object.address)) continue
+      if (seen.has(object.address)) return
       seen.add(object.address)
       if (kind === 'nexus') {
         const attrs = await attributeMap(file, path, ['NX_class', 'signal', 'axes'], options)
@@ -151,7 +188,7 @@ export const hdf5NumericArrays = async (
             entries.push(
               imageDataset(file, path, [{ object: data, shape }], { signal: 'data', axes: labels }),
             )
-            continue
+            return
           }
         }
         if (cls && hdf5StringAttributeValue(cls) === 'NXdata') {
@@ -170,22 +207,24 @@ export const hdf5NumericArrays = async (
               { signal: name },
             ),
           )
-          continue
+          return
         }
       }
       const children = await file.list(path, options)
       visited += children.length
       if (visited > 16384) throw limitExceeded('HDF5 enumeration exceeds 16384 links')
       for (const child of children) {
-        if (child.kind !== 'hard') continue
         const next = childPath(path, child.name)
+        if (child.kind === 'external') leftOut?.push(`${next} (in the file ${child.filename})`)
+        if (child.kind !== 'hard') continue
         if (next.length > 4096) throw limitExceeded('HDF5 path exceeds 4096 characters')
         stack.push(next)
       }
-      continue
+      return
     }
-    if (object.kind !== 'dataset' || kind === 'nexus') continue
-    const { datatype, dataspace } = object.metadata
+    if (object.kind !== 'dataset' || kind === 'nexus') return
+    const { datatype: stored, dataspace } = object.metadata
+    const datatype = storedNumber(stored)
     if (
       (datatype.kind === 'float' ||
         datatype.kind === 'integer' ||
@@ -193,9 +232,28 @@ export const hdf5NumericArrays = async (
       dataspace.rank > 0 &&
       dataspace.elementCount > 0
     ) {
-      const metadata: Record<string, string> = {}
+      const metadata: Record<string, ScientificMetadataValue> = {}
+      if (stored.kind === 'enum' && stored.members.length <= 256)
+        metadata.names = Object.fromEntries(
+          stored.members.map(({ name, value }) => [`${value}`, name]),
+        )
+      let fill: number | undefined
+      let wide: ReturnType<typeof integerMarkers> | undefined
       if (kind === 'netcdf4') {
-        const attrs = await attributeMap(file, path, ['NAME', 'units', 'long_name'], options)
+        const attrs = await attributeMap(
+          file,
+          path,
+          ['NAME', 'units', 'long_name', '_FillValue', 'missing_value', '_Unsigned'],
+          options,
+        )
+        const type = hdf5SampleType(datatype)
+        const implicit =
+          !attrs.has('_FillValue') && text(attrs, '_Unsigned')?.toLowerCase() !== 'true'
+            ? unwrittenMarker(object, type)
+            : undefined
+        if (type === 'int64' || type === 'uint64')
+          wide = integerMarkers(attrs, type, typeof implicit === 'bigint' ? implicit : undefined)
+        else if (typeof implicit === 'number') fill = implicit
         const name = attrs.get('NAME')
         if (
           name &&
@@ -203,14 +261,14 @@ export const hdf5NumericArrays = async (
             'This is a netCDF dimension but not a netCDF variable',
           )
         )
-          continue
+          return
         for (const key of ['units', 'long_name']) {
           const attr = attrs.get(key)
           if (attr) metadata[key] = hdf5StringAttributeValue(attr)
         }
       }
       let meaning = {}
-      let missing = {}
+      let missing = storedMissing(fill)
       if (
         describe &&
         (kind === 'hdf5' || kind === 'netcdf4') &&
@@ -233,9 +291,23 @@ export const hdf5NumericArrays = async (
             options,
           )
           const type = hdf5SampleType(datatype)
-          const packing = packingFor(attrs, type, type)
-          missing = storedMissing(packing?.marker, packing?.mask, packing?.lower, packing?.upper)
-          meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
+          if (type === 'int64' || type === 'uint64') {
+            wide ??= integerMarkers(attrs, type, undefined)
+            meaning = storedUnit(
+              text(attrs, 'units'),
+              scalar(attrs, 'scale_factor'),
+              scalar(attrs, 'add_offset'),
+            )
+          } else {
+            const packing = packingFor(attrs, type, type)
+            missing = storedMissing(
+              fill ?? packing?.marker,
+              packing?.mask,
+              packing?.lower,
+              packing?.upper,
+            )
+            meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
+          }
         } catch (error) {
           // Generic HDF5 arrays can use these names for unrelated attributes.
           if (
@@ -253,9 +325,21 @@ export const hdf5NumericArrays = async (
           metadata,
           false,
           meaning,
-          missing,
+          wide ?? missing,
         ),
       )
+    } else if (dataspace.rank && dataspace.elementCount) leftOut?.push(`${path} (${datatype.kind})`)
+  }
+  while (stack.length > 0) {
+    throwIfAborted(options.signal)
+    const path = stack.pop()
+    if (!path) break
+    try {
+      await visit(path)
+    } catch (error) {
+      const known = error instanceof ImageError && error.code === 'UNSUPPORTED_OPERATION'
+      if (!known || path === '/' || !leftOut) throw error
+      leftOut.push(`${path} (${error.message})`)
     }
   }
   return entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -281,8 +365,8 @@ export const createHdf5ContainerReader = (
   extensions: string[],
   mediaTypes: string[],
   version = '1.0.0',
-  enumerate: Parameters<typeof openHdf5Document>[2] = (file, options) =>
-    hdf5NumericArrays(file, kind, options),
+  enumerate: Parameters<typeof openHdf5Document>[2] = (file, options, leftOut) =>
+    hdf5NumericArrays(file, kind, options, true, leftOut),
 ): ScientificReader => {
   const descriptor = Object.freeze({
     id: `purejsimage/${kind}`,
@@ -294,6 +378,7 @@ export const createHdf5ContainerReader = (
   })
   return Object.freeze({
     descriptor,
+    guide: { names: true },
     probe(context: Readonly<ScientificOpenContext>) {
       return probeHdf5Container(context, kind, descriptor)
     },
@@ -309,28 +394,35 @@ export const openHdf5Document = async (
   enumerate: (
     file: Hdf5File,
     options: AbortOptions,
+    leftOut: string[],
   ) => Promise<readonly { id: string; name: string; dataset: ScientificDataset }[]>,
   resource: ScientificResource = context.primary,
-) => {
+): Promise<ScientificDocument> => {
+  const leftOut: string[] = []
   const options = context.signal ? { signal: context.signal } : {}
   const file = await openHdf5FileWithCache(resource.source, {
     ...options,
+    allowExternalLinkMetadata: true,
     ...(context.hdf5ChunkCacheBytes === undefined
       ? {}
       : { decodedChunkCacheBytes: context.hdf5ChunkCacheBytes }),
     ...(context.evidence ? { evidence: context.evidence } : {}),
   })
   try {
-    const arrays = await enumerate(file, options)
+    const arrays = await enumerate(file, options, leftOut)
+    const note = leftOutNote(leftOut)
     if (!arrays.length)
-      throw unsupportedOperation(`No supported ${descriptor.format} numeric datasets`)
+      throw unsupportedOperation(
+        `No supported ${descriptor.format} numeric datasets${note && `. ${note}`}`,
+      )
     const datasets =
       resource === context.primary
         ? arrays
         : arrays.map((array) => ({ ...array, resources: [context.primary, resource] }))
-    return await arrayDocument(context, descriptor, datasets, { container: 'HDF5' }, () =>
+    const document = await arrayDocument(context, descriptor, datasets, { container: 'HDF5' }, () =>
       file.close(),
     )
+    return note ? Object.freeze({ ...document, note }) : document
   } catch (error) {
     file.close()
     throw error

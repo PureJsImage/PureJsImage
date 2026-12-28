@@ -63,6 +63,7 @@ export async function photoPlane(
       codec.format === 'avif' || (codec[sourceFacts]?.normalizeDepth && oneChannel)
         ? 'preserve'
         : 'srgb',
+    tolerantDecoding: select.tolerantDecoding ?? true,
     ...(oneChannel && grayAvifProfile(metadata) && { preserveIcc: true, displayWindow: true }),
     // Measurements use the numbers of a gray file, without its gamma or profile.
     ...(metadata.colorSpace === 'gray' &&

@@ -1,9 +1,17 @@
+import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
 import { checkNewFile, writeFiles } from '../cli/files.ts'
 import { invalidInput } from '../errors.ts'
 import { indexArgument } from '../inspect/cli.ts'
 import { findCopies } from './node.ts'
+
+/** A path that does not exist gets the message of the search. */
+const isFolder = (path: string) =>
+  stat(path).then(
+    (info) => info.isDirectory(),
+    () => true,
+  )
 
 export async function copiesCommand(args: string[], signal: AbortSignal) {
   const { values, positionals, tokens } = commandArguments('copies', args, {
@@ -14,11 +22,11 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
     'max-entries': { type: 'string' },
   })
   onceEach(tokens, [])
-  const [folder] = positionals
+  const [first, ...more] = positionals
   const { index, sheet: path, of, 'max-checks': checks, 'max-entries': entries } = values
-  if (!folder || positionals.length !== 1)
+  if (!first)
     throw invalidInput(
-      'Use purejsimage copies FOLDER [--of PICTURE] [--index FILE] [--sheet NEW.png].',
+      'Use purejsimage copies FOLDER [--of PICTURE] [--index FILE] [--sheet NEW.png]. Several files can take the place of FOLDER.',
     )
   if (checks !== undefined && of === undefined)
     throw invalidInput('Use --max-checks together with --of PICTURE.')
@@ -27,6 +35,13 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       throw invalidInput('Choose a separate .png file for the contact sheet.')
     await checkNewFile(path)
   }
+  const folder = await isFolder(first)
+  for (const path of more)
+    if (folder || (await isFolder(path)))
+      throw invalidInput(
+        `Pass one folder, or only files. ${JSON.stringify(folder ? first : path)} is not a file.`,
+      )
+  const files = folder ? first : positionals
   // Nobody can tell a long run from a hanging one. The report itself stays alone on stdout.
   // Each line costs an agent tokens, so only a terminal gets one every second.
   const pause = process.stderr.isTTY ? 1_000 : 10_000
@@ -34,7 +49,7 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
   let told = start,
     waiting = false
   let reading: number | undefined, searching: number | undefined
-  const report = await findCopies(folder, {
+  const report = await findCopies(files, {
     signal,
     onProgress({ phase, completed, total, entries, page, file, waiting: busy }) {
       const now = performance.now()
