@@ -1,0 +1,19 @@
+src/inspect/failure.ts
+  s_0670a1203ba462::t_c3681f4dee7f0f 92-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "22d059d774365269f9d8995093454b956d78088c",
+  "prompts": {},
+  "sessions": {
+    "s_0670a1203ba462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb42-244f-7390-8842-928b16cccf7b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
