@@ -149,8 +149,8 @@ The API and CLI omit `program` for animations and unchanged files they cannot en
 
 ## Several files from one photo
 
-`convertMany` decodes the photo once, or twice when a PNG keeps more than 8 bits.
-`explainConvert` tells the size, losses and memory of one recipe without decoding pixels.
+`convertMany` decodes once, or twice for PNG above 8 bits.
+`explainConvert` gives size, losses and memory without decoding pixels.
 
 ```js
 import { convertMany } from 'purejsimage'
@@ -173,8 +173,8 @@ PNG on white needs 0.30.0.
 npx purejsimage convert logo.png white.png --background=#ffffff
 ```
 
-For a whole-slide image, `convert` selects the main scan.
-If you need to choose, a `CHOOSE_` error lists `choices` and a `suggested` recipe.
+For slides, `convert` selects the main scan.
+A `CHOOSE_` error lists `choices` and a `suggested` recipe.
 `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
@@ -194,9 +194,11 @@ The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimag
 | `limits` | Exceeding `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }` gives `LIMIT_EXCEEDED`. |
 | `maxManagedBytes` | [Bytes per call](image-memory.md). |
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
-| `signal` | An `AbortSignal` to cancel. Your sink must obey it. |
-| `sink` | `new FileSink('out.webp')` from `purejsimage` replaces returned `bytes`. With `accept` or a size limit the file stays in memory first. |
+| `signal` | Your source and sink must obey this `AbortSignal`. |
+| `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. With `accept` or size limits it buffers in memory. |
 | `codecs` | Extra codecs, such as HEIC. |
+
+If `close` fails, `variants` calls `abort` on that sink and leaves unopened sinks alone.
 
 HEIC is experimental and read only. Import `experimentalHeicCodec` from
 `purejsimage/codecs/experimental/heic`. HEIC files often carry HEVC data, which patents may cover. The MIT license of this package grants no patent rights for it.
