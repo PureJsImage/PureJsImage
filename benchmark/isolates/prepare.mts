@@ -20,7 +20,7 @@ import { build, version as esbuild } from 'esbuild'
 import { hash, type Job } from './check.mts'
 import { extra, optional } from './extra.mts'
 import { inputs } from './inputs.mts'
-import { picture } from './pictures.mts'
+import { picture, scanSource } from './pictures.mts'
 import { record } from './result.ts'
 
 const report = '68bb0466ed0b293fe75a4a5d610ab58995db5150ca0f3e6c03e6e111da682e58'
@@ -57,7 +57,7 @@ async function fixture(job: Job) {
     const part = `${file}.${process.pid}`
     writeFileSync(part, data)
     renameSync(part, file)
-  }
+  } else if (job === 'scan-page') scanSource()
   const data = readFileSync(file)
   assert.equal(hash(data), sha256, 'Cached fixture changed')
   assert.equal(data.length, bytes)

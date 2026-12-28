@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { outcome } from './cell.mts'
 import { proofs, stressChecks, verify } from './check.mts'
+import { scanSource } from './pictures.mts'
 import { csv, paired } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
 
@@ -183,4 +184,8 @@ test('pairs alternating trials and marks changes that cross zero', () => {
       { ...last, status: 'ok' },
     ]),
   ).toEqual([])
+})
+
+test('rejects a substitute scan before decoding it', () => {
+  expect(() => scanSource(import.meta.filename)).toThrow('Wrong Haeckel scan')
 })

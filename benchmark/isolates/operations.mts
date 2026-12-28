@@ -138,17 +138,22 @@ export async function rows(file: Uint8Array) {
     pdf.close()
   }
 }
-export async function figure(file: Uint8Array) {
+async function draw(file: Uint8Array, scan: boolean) {
   const { source, result } = counted(file)
   const pdf = await openPdfPages(source())
   try {
-    const crop = await pdf.draw(1, { region: { x: 60, y: 264, width: 480, height: 162 } })
+    const crop = await pdf.draw(
+      1,
+      scan ? { width: 637 } : { region: { x: 60, y: 264, width: 480, height: 162 } },
+    )
     const { bytes } = await createConvert({ codecs: [pngCodec] })(crop, { format: 'png' })
     return result('png', bytes)
   } finally {
     pdf.close()
   }
 }
+export const scan = (file: Uint8Array) => draw(file, true)
+export const figure = (file: Uint8Array) => draw(file, false)
 export async function webp(file: Uint8Array) {
   const { source, result } = counted(file)
   const image = await createImageLibrary([webpCodec, jpegCodec]).open(source())

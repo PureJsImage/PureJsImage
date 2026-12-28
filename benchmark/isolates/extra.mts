@@ -94,6 +94,13 @@ export const extra = {
     alpha,
   ),
   'thumbnail-sink': task('drain', photo, [83318, 829731178, true]),
+  'scan-page': task(
+    'scan',
+    input('haeckel', 397937, 'c21f02b94ac7a2aa7087b265b7e1028f46a5afc3a4b4622c48ebc8a7c0273af1'),
+    'png',
+    '637x978:b586f880b1cbc19089e967c6b69239bd5dc44db4986bec6df64e15d446298770',
+    'pdf-pages',
+  ),
   'report-rows': task('rows', fans, table, '', 'pdf-pages'),
   figure: task(
     'figure',

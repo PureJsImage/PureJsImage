@@ -73,6 +73,7 @@ API takes the whole file. The 4K pair has a four-byte length prefix outside the 
 | progressive, exif-rotated | Sharp makes a 3,000 px progressive photo and a 1,800 px photo with orientation 6. Check the 512 px JPEGs against Sharp. |
 | png-alpha, png-interlaced | The same 3,072 by 2,048 pattern with four alpha levels. Check all pixels against ImageMagick with `-sample 384x256!`. |
 | thumbnail-sink | Count and checksum chunks as they arrive. The reference script checks the collected JPEG and the same checksum. |
+| scan-page | Render a PDF with a scan of a 1904 title page. Compare with Sharp at 637 by 978 pixels. |
 | report-rows | Read page 2 of the fans report once. Look up 18 values and both matches for 23.4 W. Check against `pdftotext -layout`. |
 | figure | Draw the box of Figure 1 on page 1. Check the pixels after comparing with `pdftoppm -r 72 -x 60 -y 264 -W 480 -H 162`. |
 | stack-plane | Sum red samples of the second plane in the reference stack. |
@@ -86,6 +87,23 @@ The runner checks pinned bytes on every call. See [the original input credits](.
 for the geyser, portrait and GIF. The report and screenshots come from the website demos.
 [The generator](pictures.mts) uses the locked Sharp and Node zlib. If a fixture hash changes,
 check these versions and the picture before changing the pin.
+
+### Use the optional scan
+
+The scan is page 0007 of Ernst Haeckel's [Kunstformen der Natur](https://archive.org/details/kunstformenderna00haec)
+(1904, University of Illinois and Biodiversity Heritage Library). The public
+[corpus manifest](https://codec-corpus.r2.imazen.org/imazen-26-unprocessed/6800-ia-scans-manuscript-text/MANIFEST.tsv)
+lists it as public domain. Use the 2,223,566 byte PNG from that manifest. An earlier copy
+with the same name has a different hash. The runner checks the SHA-256 digest and adds
+three white rows before wrapping the JPEG in a one-page PDF. The reference script resizes
+the padded PNG directly. Without `PJI_SCAN_PNG`, the runner marks the job untested.
+
+```sh
+export PJI_SCAN_PNG="$TMPDIR/haeckel.png"
+curl -fsS https://codec-corpus.r2.imazen.org/imazen-26-unprocessed/6800-ia-scans-manuscript-text/6800_scans-text_haeckel-de-title_p0007_2548x3909.png -o "$PJI_SCAN_PNG"
+npm run bench:isolates -- --jobs scan-page
+node benchmark/isolates/references.mts
+```
 
 ## Compare builds
 

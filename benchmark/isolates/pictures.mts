@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { inputs } from './inputs.mts'
@@ -68,6 +69,16 @@ export async function picture(id: string) {
       return tiled()
   }
   const { default: sharp } = await import('sharp')
+  if (id === 'haeckel') {
+    const png = scanSource()
+    const { jpegPdf } = await import('../../tests/helpers/pdf-jpeg.ts')
+    // Pad to a multiple of four for the quarter-size reference.
+    const jpeg = await sharp(png)
+      .extend({ bottom: 3, background: 'white' })
+      .jpeg({ quality: 85 })
+      .toBuffer()
+    return jpegPdf(jpeg, '', '/DeviceRGB', [], 2548, 3912)
+  }
   if (id === 'screens') {
     const parts = [Buffer.alloc(4)]
     for (const side of ['before', 'after']) {
@@ -117,4 +128,15 @@ export async function picture(id: string) {
   return sharp(pixels, { raw: { width, height, channels: 4 } })
     .png({ progressive: id === 'adam7' })
     .toBuffer()
+}
+
+export function scanSource(path = process.env.PJI_SCAN_PNG) {
+  if (!path) throw Error('Set PJI_SCAN_PNG to the Haeckel scan')
+  const png = readFileSync(path)
+  if (
+    createHash('sha256').update(png).digest('hex') !==
+    'e36e9b0a0769ab467ad19f30e267944cc5746406c8dea143f1994d445b03b417'
+  )
+    throw Error('Wrong Haeckel scan')
+  return png
 }

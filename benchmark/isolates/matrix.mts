@@ -169,6 +169,8 @@ async function main() {
     try {
       if (optional(job) && hosts.includes(mode))
         return problem(base, 'skipped', 'This host adapter accepts only reference jobs')
+      if (job === 'scan-page' && !process.env.PJI_SCAN_PNG)
+        return problem(base, 'untested', 'Set PJI_SCAN_PNG to the Haeckel scan')
       const { assets, bundle } = await prepare(t, v.stress ? 'stress' : job, mode === 'node-public')
       base.bundle = bundle
       return invoke(base, job, assets)
