@@ -42,7 +42,7 @@ const result = await images.open(bytes)
 const { width, height } = await result.metadata()
 console.log(width, height, bytes.length)`,
     check:
-      'The local JavaScript example prints `320 197 16684` for width, height and JPEG bytes. For the Sharp fix, confirm the deployed handler can load Sharp and process a sample image.',
+      'The local JavaScript example prints `320 197 16810` for width, height and JPEG bytes. For the Sharp fix, confirm the deployed handler can load Sharp and process a sample image.',
     links: [
       {
         href: '/blog/sharp-aws-lambda/#sharp',
@@ -174,7 +174,7 @@ async function preview(bytes) {
 const jpeg = await preview(await readFile('photo.jpg'))
 console.log(jpeg.byteLength)`,
     check:
-      'The sample returns a 36,158-byte JPEG. Change `maxPixels` to `1_000_000` to see a controlled `LIMIT_EXCEEDED` error for this 1400 × 864 image. That error comes from the library before the resize.',
+      'The sample prints `37374` for the JPEG size in bytes. Change `maxPixels` to `1_000_000` to see a controlled `LIMIT_EXCEEDED` error for this 1400 × 864 image. That error comes from the library before the resize.',
     links: [
       {
         href: '/guides/upgrade-from-0-17/#limit',
