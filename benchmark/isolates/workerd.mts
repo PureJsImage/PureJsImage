@@ -5,6 +5,8 @@ import { createRequire } from 'node:module'
 import { local, post } from '../../examples/cloudflare-dynamic-worker/local.ts'
 import { Miniflare } from '../../examples/cloudflare-dynamic-worker/node_modules/miniflare/dist/src/index.js'
 import { argumentsForCell, failure, rss, samples } from './adapter.mts'
+import { hash } from './check.mts'
+import { inputs } from './inputs.mts'
 import { inspect, meter, port, stops } from './memory.mts'
 import { record } from './result.ts'
 
@@ -138,4 +140,60 @@ async function run() {
     await worker.dispose()
   }
 }
-if (import.meta.main) await run().catch(failure)
+// Fixed test code. Use two independent agent instances, as in the public example.
+// The host must hold both calls before either returns. Only the digest leaves it.
+async function users() {
+  const worker = await local(
+    `let entered=0
+    export async function run(file) {
+      entered++
+      for(let n=0; entered<2; n++) {
+        if(n===500) throw Error('The requests did not overlap')
+        await new Promise(resolve=>setTimeout(resolve,5))
+      }
+      const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',file))
+      const digest=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')
+      return {answer:{entered,digest}}
+    }`,
+    true,
+  )
+  try {
+    await worker.ready
+    async function check(name: string, file: Uint8Array) {
+      const code = `const name=${JSON.stringify(name)}
+        export default async tools=>{
+          const size=await tools.size()
+          const {answer}=await tools.run()
+          const consumed=(await tools.size())===undefined
+          let refused=false
+          try{await tools.run()}catch{refused=true}
+          return {answer:{name,size,consumed,refused,...answer}}
+        }`
+      const response = await post(worker, code, file)
+      assert.equal(response.status, 200)
+      const expected = {
+        name,
+        size: file.length,
+        consumed: true,
+        refused: true,
+        entered: 2,
+        digest: hash(file),
+      }
+      const result: unknown = await response.json()
+      assert.deepEqual(result, { answer: expected, pictures: [] })
+      return expected
+    }
+    const results = await Promise.all([
+      check('first.pdf', inputs.page),
+      check('second.jpg', inputs.thumbnail),
+    ])
+    console.log(JSON.stringify({ workerd: version('workerd'), results }))
+  } finally {
+    await worker.dispose()
+  }
+}
+
+if (import.meta.main) {
+  if (process.argv[2] === '--users') await users()
+  else await run().catch(failure)
+}

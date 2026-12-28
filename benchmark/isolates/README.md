@@ -358,3 +358,19 @@ largest sample. `managedRequiredBytes` is the reservation. Short-lived stores
 between samples and allocations that bypass the constructors can be missed.
 Runtime buffers exposed through views can be included. The sample cannot prove
 an upper bound or predict process RSS.
+
+## Check the binding with two callers
+
+Run `node benchmark/isolates/workerd.mts --users`. The local example gives each upload
+a fresh agent and a tool bound to a random host-side file ID. Two different agent modules
+supply different display names. The host waits for both calls to enter, then returns only
+the hash of the file to each caller. The test checks each exact reply including the name
+and size. The names are test labels. The example does not authenticate callers.
+
+Only `size()` and `run()` cross the binding. The former returns a byte count before use
+and nothing after. The latter consumes the file once and rejects a second attempt.
+In the citation job the host reads the PDF and returns the answer and picture bytes by
+RPC. The agent encodes the bytes in base64. The host buffers up to 1 MB of response
+before returning it. The client reads text and decodes the pictures for verification.
+The upload, RPC result, text and decoded images may coexist. These copies are outside
+the managed conversion reservation.
