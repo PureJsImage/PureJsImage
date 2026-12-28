@@ -13,7 +13,9 @@ import { assertPortableInputs } from './check-packed-browser.ts'
 import { type PackageExports, resolveExport } from './package-exports.ts'
 
 const exports: PackageExports = packageJson.exports
-const specifiers = Object.keys(published).map((path) => `purejsimage${path.slice(1)}`)
+const specifiers = [...Object.keys(published), './cite', './cite/pdf'].map(
+  (path) => `purejsimage${path.slice(1)}`,
+)
 const privatePaths = [
   ...Object.keys(exports).filter((path) => exports[path] === null && !path.includes('*')),
   './image-core',

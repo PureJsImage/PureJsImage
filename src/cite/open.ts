@@ -25,10 +25,12 @@ export const reopenWith = (
   value: unknown,
   host: Host,
   options: PictureOptions,
-): Promise<ReopenedCitation> => cancellable(reopen(value, host, options), options.signal)
-
-const reopen = async (value: unknown, host: Host, options: PictureOptions) =>
-  reopenIn(value, () => openFile(host, options), options)
+  open = openFile,
+): Promise<ReopenedCitation> =>
+  cancellable(
+    reopenIn(value, () => open(host, options), options),
+    options.signal,
+  )
 
 /** Look at a citation in a file. `known` is a file that is open already. */
 export async function reopenIn(

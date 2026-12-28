@@ -211,6 +211,11 @@
       "node": "./dist/cite/node.js",
       "default": "./dist/cite/index.js"
     },
+    "./cite/pdf": {
+      "types": "./dist/cite/pdf/node.d.ts",
+      "node": "./dist/cite/pdf/node.js",
+      "default": "./dist/cite/pdf/index.js"
+    },
     "./collect": {
       "types": "./dist/collect/node.d.ts",
       "node": "./dist/collect/node.js",
