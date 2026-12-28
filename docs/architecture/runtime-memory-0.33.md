@@ -58,11 +58,11 @@ The numbers need a fresh check on each build.
 ```json
 {
   "code": "LIMIT_EXCEEDED",
-  "message": "The resize needs 9398929 bytes, above maxManagedBytes (8388608).",
+  "message": "The resize needs 8780929 bytes, above maxManagedBytes (8388608).",
   "details": {
     "stage": "plan", "limit": "maxManagedBytes", "unit": "bytes",
-    "allowed": 8388608, "required": 9398929, "bytesWritten": 0,
-    "alternatives": [{ "change": "sink", "sameOutput": true, "requiredBytes": 5786737 }]
+    "allowed": 8388608, "required": 8780929, "bytesWritten": 0,
+    "alternatives": [{ "change": "sink", "sameOutput": true, "requiredBytes": 5168737 }]
   }
 }
 ```
@@ -234,9 +234,9 @@ the image comparison. Add `--convenience` to `--jobs thumbnail --modes node` for
 
 ### The same photo at two limits
 
-At quality 80 the JPEG needs a reservation of 9,398,929 bytes to collect the result
-or 5,786,737 to drain it. At 8 MiB collection failed with zero writes. The sink gave
-the same 83,318 bytes as collection at 16 MiB. The [limit](../image-memory.md#which-limit-applies)
+At quality 80 the JPEG needs a reservation of 8,780,929 bytes to collect the result
+or 5,168,737 to drain it. At 8 MiB collection failed with zero writes. The sink gave
+the same 84,236 bytes as collection at 16 MiB. The [limit](../image-memory.md#which-limit-applies)
 covers library buffers for one call.
 
 ### Exact limits and live buffers

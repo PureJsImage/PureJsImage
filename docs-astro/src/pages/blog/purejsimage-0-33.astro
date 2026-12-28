@@ -93,7 +93,7 @@ if (picture) await writeFile('crop.png', picture.bytes, { flag: 'wx' })`
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Yes, if you write this thumbnail as the encoder produces it. With 8 MiB for its buffers, PureJsImage refused to collect the JPEG in memory and stopped with zero writes. A second call wrote the same 83,318 bytes as an ordinary conversion.</p>
+          <p>Yes, if you write this thumbnail as the encoder produces it. With 8 MiB for its buffers, PureJsImage refused to collect the JPEG in memory and stopped with zero writes. A second call wrote the same 84,236 bytes as an ordinary conversion.</p>
         </section>
         <section id="plan">
           <h2>Check the photo before decoding</h2>
@@ -104,15 +104,15 @@ if (picture) await writeFile('crop.png', picture.bytes, { flag: 'wx' })`
           <p>Try the photo in the <a href="/tools/image-memory-calculator/#live">memory calculator</a> or follow along in Node.js 26. The examples need a version after 0.32.0. Run <code>npm install purejsimage</code> in an empty folder and check <code>npm ls purejsimage</code>. If npm has an older version, <a href="/guides/image-memory/">install a local build</a>.</p>
           <p>Save the photo in that folder. Put this code in <code>photo.mjs</code> and run <code>node photo.mjs</code>. The call to <code>explainConvert</code> reads the headers and works out an upper bound for each way of returning the JPEG.</p>
           <RecipeCode id="photo-plan" label="photo.mjs" code={plan} />
-          <p>The first line reads <code>collect over 9398929</code>. The default is to collect the encoded chunks and copy them into one byte array. The encoder has to allow for a file whose size it won’t know until the last row. A crowd of people can take more bytes to encode than a clear sky of the same dimensions.</p>
-          <p>The second line reads <code>sink fits 5786737</code>. A sink takes each chunk as it arrives. That brings the bound below our limit of 8,388,608 bytes. Both bounds include the buffers for reading, decoding, resizing and encoding the photo.</p>
+          <p>The first line reads <code>collect over 8780929</code>. The default is to collect the encoded chunks and copy them into one byte array. The encoder has to allow for a file whose size it won’t know until the last row. A crowd of people can take more bytes to encode than a clear sky of the same dimensions.</p>
+          <p>The second line reads <code>sink fits 5168737</code>. A sink takes each chunk as it arrives. That brings the bound below our limit of 8,388,608 bytes. Both bounds include the buffers for reading, decoding, resizing and encoding the photo.</p>
         </section>
         <section id="retry">
           <h2>Retry once and compare the files</h2>
           <p>Append this block to <code>photo.mjs</code> and run it again. The script refuses to overwrite <code>small.jpg</code>.</p>
           <RecipeCode id="photo-retry" label="photo.mjs continued" code={retry} />
           <p>Look for <code>LIMIT_EXCEEDED 0</code>. The first conversion checked the limit again and refused before writing. The error offered a sink with <code>sameOutput</code> set to true. We kept the original photo, recipe and limit for the retry.</p>
-          <p>The last line, <code>83318 true</code>, gives the file size and confirms that every byte matches. Skip the final comparison on your server. It runs an extra conversion without a limit and keeps both files in memory.</p>
+          <p>The last line, <code>84236 true</code>, gives the file size and confirms that every byte matches. Skip the final comparison on your server. It runs an extra conversion without a limit and keeps both files in memory.</p>
           <p>If every upload goes to storage, use a sink on the first call. Wait for each write to finish and let go of the chunk. An array of saved chunks would still take up room in your function.</p>
         </section>
         <section id="process">
