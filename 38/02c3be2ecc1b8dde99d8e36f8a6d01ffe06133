@@ -1,0 +1,22 @@
+src/cite/packed.ts
+  s_1436ef1f702b2f::t_c59b5a219abdde 81-91
+  s_1436ef1f702b2f::t_cb0d9a4adbd980 80,92-101
+tests/cite-packed.test.ts
+  s_1436ef1f702b2f::t_2b7b912e143a42 26-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3802c3be2ecc1b8dde99d8e36f8a6d01ffe06133",
+  "prompts": {},
+  "sessions": {
+    "s_1436ef1f702b2f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be1d-893b-7822-ae9d-a383dcd516f5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
