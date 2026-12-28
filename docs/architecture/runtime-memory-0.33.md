@@ -396,9 +396,17 @@ column of each comparison uses 0.32.0. The second uses `ebd62dc33`.
 Warnings accompanied 4 and 380 wrong answers in the first two sets. All 177 negative
 review cases now warn. Version 0.32.0 silently dropped 74 minus signs.
 
-Across four random seeds and 30,006 numbers, silent errors fell from 496 to 114.
-None was new in those tables. The reader withheld 40 more correct positive values
-beside dashes marking empty cells. See [known limits](#known-limits).
+At `e443aae4c`, a reviewer asked for each of 32,088 numbers in 1,008 random tables. The tables have separate
+and drawn signs, dashes for empty cells and all four page rotations. A silent error is a wrong
+number, sign or unit without a warning.
+
+| Call | Silent errors before | After | Sure and right before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Row and column named | 1,453 | 0 | 23,285 | 22,757 |
+| `find` | 574 | 0 | 8,656 | 8,473 |
+| `readTables` | 440 | 0 | 9,113 | 8,920 |
+
+See [known limits](#known-limits) for the values that now come with a warning.
 
 - A [separate sign](../../tests/collect-limits.test.ts) can leave text and a warning
   without a `value` or limit comparison. Cells like `(30)` or `<5` keep their text in `value`.
@@ -969,9 +977,12 @@ Local runs cannot establish hosted limits or prices.
 
 - At 16 MB, isolated-vm cannot allocate the buffers for the sample citation and plane.
 - The PDF reader can miss a minus more than six text heights before its number.
-- In a table without ruling lines, a minus more than one text height after a number
-  can go unnoticed when another number follows. On pages rotated by 270 degrees,
-  0.32.0 warned about some of these trailing signs. We no longer warn about them.
+- The PDF reader withholds some correct values when a separate sign stands beside them. In
+  [1,008 random tables](#reading-tables) a question that names a row and a column gave 528 fewer
+  sure answers than 0.32.0. Most of these numbers stood beside a separate plus.
+- A sign that stands alone in a cell can be returned as text without its number or a warning.
+  This also happens in 0.32.0.
+- When a row name wraps on a page turned by 180 degrees, `find` can lose the unit of the heading. It warns.
 - A JPEG profile between scans can stop a planned resize before output.
 - A caller's sink can retain output. Its own exception has no byte count. Sent bytes may be irreversible.
 - On larger inputs WebP, GIF and BMP read the first 256 KiB twice. AVIF and JPEG 2000 reread
