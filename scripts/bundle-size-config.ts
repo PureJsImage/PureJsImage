@@ -377,6 +377,13 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'entry',
   }),
   sourceTarget({
+    id: 'cite-pdf',
+    implementation: 'package-core',
+    name: 'PDF citations in one file',
+    packageExport: 'purejsimage/cite/pdf',
+    sourceEntries: ['./src/cite/pdf/index.ts'],
+  }),
+  sourceTarget({
     id: 'collect',
     implementation: 'package-core',
     name: 'The same values of many files, initial chunk',

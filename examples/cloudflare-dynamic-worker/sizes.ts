@@ -1,8 +1,10 @@
 import { gzipSync } from 'node:zlib'
 import { jobs, library } from './module.ts'
 
+const checkout = process.argv.includes('--checkout')
 for (const job of jobs) {
-  const text = await library(job, process.argv.includes('--checkout'))
+  if (job === 'cite-pdf' && !checkout) continue
+  const text = await library(job, checkout)
   const uses = [
     'eval(',
     'new Function(',

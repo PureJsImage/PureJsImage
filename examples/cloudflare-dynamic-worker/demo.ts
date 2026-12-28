@@ -14,10 +14,13 @@ export default async file => {
 }`
 
 const binding = process.argv.includes('--binding')
-const [name = 'cite', source, path] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
+const checkout = process.argv.includes('--checkout')
+const [name = checkout ? 'cite-pdf' : 'cite', source, path] = process.argv
+  .slice(2)
+  .filter((arg) => !arg.startsWith('--'))
 const job = jobs.find((j) => j === name)
 assert(
-  job && ((source && path) || (!source && !path && job === 'cite')),
+  job && ((source && path) || (!source && !path && (job === 'cite' || job === 'cite-pdf'))),
   'Pass a job, an agent module and one file, or omit all three for the sample',
 )
 assert(
@@ -26,7 +29,7 @@ assert(
 )
 const code = source ? readFileSync(source, 'utf8') : binding ? bound : agent
 const file = path ? readFileSync(path) : report()
-const worker = await local(await library(job, process.argv.includes('--checkout')), binding)
+const worker = await local(await library(job, checkout), binding)
 try {
   const response = await post(worker, code, file)
   const body = await response.text()

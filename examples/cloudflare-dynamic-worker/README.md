@@ -14,7 +14,9 @@ that file on the next run.
 - `npm start` gives the uploaded file and the library to the agent in [demo.ts](demo.ts).
 - `npm start -- --binding` keeps both in the host. The agent calls `tools.run()` once.
   [jobs/cite.ts](jobs/cite.ts) fixes the question and the limits.
-- Inside a built checkout add `--checkout` after `--` to use the local build.
+- In a built checkout, `npm start -- --checkout` uses `purejsimage/cite/pdf` for the sample.
+  Run `npm run module -- cite-pdf image.js --checkout` to save this bundle. Use `cite` in place of
+  `cite-pdf` for other file types or with the older release pinned here.
 
 ## Supply the agent and file
 

@@ -89,6 +89,7 @@ await build({
     'src/svg/index.ts',
     'src/changes/index.ts',
     'src/cite/index.ts',
+    'src/cite/pdf/index.ts',
     'src/collect/index.ts',
     'src/command/index.ts',
     'src/pdf-pages/index.ts',

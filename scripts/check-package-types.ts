@@ -406,6 +406,10 @@ try {
     'dist/inspect/node.js',
     'dist/cite/index.js',
     'dist/cite/node.js',
+    'dist/cite/pdf/index.js',
+    'dist/cite/pdf/node.js',
+    'dist/cite/pdf/index.d.ts',
+    'dist/cite/pdf/node.d.ts',
     'dist/collect/index.js',
     'dist/collect/node.js',
     'dist/pdf-pages/index.js',
@@ -470,6 +474,7 @@ try {
     './svg',
     './changes',
     './cite',
+    './cite/pdf',
     './collect',
     './command',
     './pdf-pages',
@@ -803,6 +808,8 @@ export async function changedNames(old: string | File, next: string | File) {
   return report.pictures.filter(({ verdict }) => verdict !== 'same').map(({ new: name }) => name)
 }
 import { cite, openCitation, type Citation } from 'purejsimage/cite'
+import * as pdfCitations from 'purejsimage/cite/pdf'
+export const pdfOnly: typeof import('purejsimage/cite') = pdfCitations
 export async function citeValue(file: string | File): Promise<Citation | undefined> {
   const { citations: [first] } = await cite(file, { find: '23.41', near: 'power' })
   if (first) (await openCitation(first, { file })).same satisfies 'yes' | 'no' | 'unclear'
