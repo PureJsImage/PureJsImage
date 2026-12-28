@@ -1,0 +1,23 @@
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_609efe45083398 190,1769,1775,1784,1787,1790,1799,1805,1814,1820,1829,1832,1835
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_4861b8bf7522eb 251
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_213b325d055856 190,1769,1775,1784,1787,1790,1799,1805,1814,1820,1829,1832,1835
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae1daddade2f5087e1d00c11913895641469897f",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
