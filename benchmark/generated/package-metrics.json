@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.32.0",
-    "unpackedPackageBytes": 25902111,
+    "unpackedPackageBytes": 25903643,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1781,18 +1781,18 @@
         "packageExports": ["purejsimage/cite"],
         "sourceEntries": ["./src/cite/index.ts"]
       },
-      "gzipBytes": 2342,
+      "gzipBytes": 2337,
       "id": "cite",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 249439,
-        "gzipBytes": 279428,
-        "minifiedJsBytes": 632426
+        "brotliBytes": 249408,
+        "gzipBytes": 279426,
+        "minifiedJsBytes": 632430
       },
       "minifiedJsBytes": 7216,
       "name": "Citations of pictures and pages, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1939
+      "brotliBytes": 1943
     },
     {
       "category": "purejsimage-entry",
@@ -1801,13 +1801,13 @@
         "packageExports": ["purejsimage/cite/pdf"],
         "sourceEntries": ["./src/cite/pdf/index.ts"]
       },
-      "gzipBytes": 712045,
+      "gzipBytes": 712053,
       "id": "cite-pdf",
       "implementation": "package-core",
-      "minifiedJsBytes": 1782492,
+      "minifiedJsBytes": 1782551,
       "name": "PDF citations in one file",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 583287
+      "brotliBytes": 583347
     },
     {
       "category": "purejsimage-entry",
@@ -1820,14 +1820,14 @@
       "id": "collect",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 254384,
-        "gzipBytes": 285192,
-        "minifiedJsBytes": 644227
+        "brotliBytes": 254413,
+        "gzipBytes": 285200,
+        "minifiedJsBytes": 644231
       },
       "minifiedJsBytes": 26635,
       "name": "The same values of many files, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 9263
+      "brotliBytes": 9257
     },
     {
       "category": "purejsimage-entry",
@@ -1836,18 +1836,18 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 12806,
+      "gzipBytes": 12807,
       "id": "command",
       "implementation": "package-core",
       "initialLoad": {
         "brotliBytes": 55897,
-        "gzipBytes": 63081,
+        "gzipBytes": 63082,
         "minifiedJsBytes": 144981
       },
       "minifiedJsBytes": 33920,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 11069
+      "brotliBytes": 11071
     },
     {
       "category": "purejsimage-entry",
