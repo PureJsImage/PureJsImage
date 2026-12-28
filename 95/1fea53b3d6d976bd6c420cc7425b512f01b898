@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_09d8c9ffd30193 23-24
+docs/index.md
+  s_8ccd3553d86d61::t_fe33c31c53469c 76
+scripts/render-docs-index.ts
+  s_8ccd3553d86d61::t_0cf40308dd4fec 142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "951fea53b3d6d976bd6c420cc7425b512f01b898",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
