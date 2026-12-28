@@ -7,6 +7,7 @@ import {
   createOperationRegistry,
   createValueTypeDefinition,
   createValueTypeRegistry,
+  type OperationRegistry,
 } from '../../operations/registry.ts'
 import { normalizeScientificDatasetDescriptor, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
@@ -122,7 +123,7 @@ const ndvi = defineOperation('ndvi', 'Normalized difference vegetation index', {
   maskClouds: { type: 'boolean' },
   selectionHash: text,
 })
-const operations = createOperationRegistry([ratio, ndvi])
+let operations: OperationRegistry | undefined
 
 /** The ROI lives on the output grid. A spectral window is not a fixed channel. */
 export async function measurementGraph({
@@ -186,6 +187,7 @@ export async function measurementGraph({
     ],
     outputs: [{ name: 'planes', source: { kind: 'node', nodeId: 'measure', output: 'planes' } }],
   }
+  operations ??= createOperationRegistry([ratio, ndvi])
   const valueTypes = createValueTypeRegistry([
     scientificDatasetValueTypeDefinition,
     ...createRoiValueTypeDefinitions(descriptor),
