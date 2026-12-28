@@ -29,8 +29,9 @@ All notable changes to PureJsImage are documented in this file.
 - Thumbnails of ordinary photos (JPEG with 4:2:0 color) take less time and smaller buffers. PureJsImage now decodes color at the size
   it needs instead of enlarging it first. **The pixels and the file size of these thumbnails change a little.** Compared with the original
   picture they are closer on average. Some sharp color edges move by up to 0.17 pixels. `locate`, `findChanges`, `findCopies` and `perceptualHash`
-  still read the old pixels, so stored hashes stay valid. A registered WebAssembly decoder keeps the old pixels too.
+  still read the old pixels, so stored hashes stay valid.
 - `variants` makes several sizes of one photo from fewer decoded pixels.
+- The optional WebAssembly JPEG decoder makes the same new thumbnails, takes less time to shrink photos and needs less memory of its own.
 - `findChanges` keeps the pixels of two small pictures in memory while it draws the changes.
 - PDF table questions share page drawings, search words and headings within one file. Each answer keeps its own picture and citation.
 - Long PDF reports need less memory. A question for every row of a table no longer keeps a gray picture of each page until the end.
