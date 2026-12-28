@@ -111,18 +111,28 @@ Use a browser bundle from the checkout. Give it a Uint8Array made in its own con
 These results apply to the four sample inputs. Other fonts, metadata or embedded pictures can
 need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane.
 
-| Job | Globals beyond ECMAScript |
+| Browser import | What the sample needs beyond ECMAScript |
 | --- | --- |
-| thumbnail | None |
-| page | None |
-| cite, cite-pdf | None |
-| plane | None |
-| command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder |
+| `purejsimage/browser` with a codec | None for the JPEG thumbnail or TIFF plane |
+| `purejsimage/convert` | None for a plain PNG, collected or sent to a sink |
+| `purejsimage/pdf-pages`, `purejsimage/cite`, `purejsimage/cite/pdf` | None for the sample page or citation |
+| `openView` from `purejsimage/browser` | AbortController, AbortSignal and TextDecoder for a PNG |
+| `purejsimage/command` | AbortController, AbortSignal, TextEncoder and TextDecoder |
+| A reader, codec or `purejsimage/tools` alone | DecompressionStream to inflate, Blob for compressed buffers, CompressionStream to stream PNG output |
 
-The browser uses its compression streams when available. Without them the checkout loads
-JavaScript compression on demand. Allow up to 512 KiB per Deflate encoder and 68 KiB per
-decoder for buffers, including one output chunk. Count the input and any output you keep
-separately. A PNG can have different compressed bytes with the same pixels.
+Complete imports use the host streams first. When a stream is absent they load JavaScript
+compression on demand. The page sample combines `pdf-pages` with `tools` in one bundle.
+They share the same compression code. A single reader without it throws an `ImageError`
+at the call. For example, `Provide DecompressionStream.` has code `UNSUPPORTED_OPERATION`
+and `details.missing` is `DecompressionStream`.
+
+Allow up to 512 KiB per JavaScript Deflate encoder and 68 KiB per decoder for buffers,
+including one output chunk. Count the input and any output you keep separately.
+A PNG can have different compressed bytes with the same pixels.
+
+On this machine we ran two calls per job in isolated-vm 7.0.3 with no added globals.
+At 16 MB the thumbnail and page passed. The citation and TIFF plane failed to allocate
+a buffer. At 32, 64 and 128 MB all four passed. Other files can need more memory.
 
 In the example folder of a built checkout, run `npm run module -- cite-pdf image.js --checkout`.
 Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
@@ -197,6 +207,29 @@ matched Node.js with the globals above. Each ran in a fresh worker with
 `maxOldGenerationSizeMb: 128`. This limits the old generation of the V8 heap. Array buffers can
 live outside it. It gives no bound on total memory. All four samples finished before the first
 `setImmediate` callback with the JavaScript fallback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+
+### Node compile cache
+
+The [Node module compile cache](https://nodejs.org/api/module.html#module-compile-cache)
+is off by default in Node.js 26.15.1. It saves compiled code on disk. A later process can
+reuse it if the directory and the code are still there.
+
+We ran the 768-byte citation sample twice per process in a fresh Linux cgroup with a
+128 MiB limit and no swap. The median cgroup peak over three trials was 116.7 MiB with
+the cache off, 117.4 MiB on first use and 73.2 MiB on reuse. At the end of each run the
+file charge was zero. The largest change was in anonymous memory.
+
+From the repository root, set `PJI_ASSETS` to the folder with `cite.mjs` and `cite.bin`
+from the same checkout. Run this on Linux with a systemd user session. The second and
+third commands that run Node share a new directory.
+
+```sh
+export PJI_LIMIT_MB=128
+cache=$(mktemp -d "$TMPDIR/compile.XXXXXX")
+env -u NODE_COMPILE_CACHE NODE_DISABLE_COMPILE_CACHE=1 node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+```
 
 ## Module sizes
 
