@@ -101,3 +101,34 @@ AWS_PROFILE=your-profile node benchmark/aws-lambda/hosted.ts --cleanup pji-lambd
 
 The older [stack](stack.ts) and [runner](run.ts) cover other jobs. They import source code and
 have no PDF job, so do not use them to compare two packages.
+
+## Results
+
+<!-- numbers: lambda-results.json -->
+On 28 December 2026 we ran one trial per setting in `us-east-1` with Node.js v24.24.0 on x86_64
+and arm64. This table shows x86_64. Dev is the development version after 0.32.0 at `fb882d686`.
+Both packages report 0.32.0. Times are the median of five warm calls with the package installed.
+One trial cannot establish a speed change.
+
+| Job | 0.32.0 ms at 256 MB | Dev ms at 256 MB | Dev ms at 1769 MB | Dev peak MiB at 256 MB | Bundled peak MiB at 256 MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `thumbnail` | 3182 | 2002 | 328 | 141 | 199 |
+| `thumbnail-warmup` | 3082 | 1942 | 320 | 157 | 187 |
+| `sizes` | 11781 | 7482 | 989 | 148 | 152 |
+| `limit` | skipped | 2462 | 336 | 145 | 199 |
+| `png-resize-jpeg` | 6623 | 6743 | 1198 | 181 | 167 |
+| `page` | 454 | 514 | 76 | 139 | 194 |
+| `cite` | 2120 | 2199 | 261 | 180 | 167 |
+| `questions` | 14332 | 5180 | 669 | 193 | 229 |
+| `plane` | 1123 | 1123 | 162 | 193 | 190 |
+| `compare` | 2962 | 1655 | 190 | 144 | 189 |
+| `locate` | 6263 | 5840 | 855 | 164 | 202 |
+
+The pixels changed slightly for `thumbnail` (with and without warmup) and `sizes`.
+The memory limit needs a version after 0.32.0. At 128 MB the bundled `questions` job timed out.
+
+Run `node benchmark/aws-lambda/summary.ts RESULT.json COMMIT` with the measured development
+commit to refresh [the public data](../../docs-astro/src/data/lambda-results.json).
+Each build records the number of successful trials and the highest memory reading in bytes.
+`ms` holds the median, lowest and highest of the warm trial medians, then the median first call.
+Only successful trials contribute times. Check `status` for failures or skipped trials.

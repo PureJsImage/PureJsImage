@@ -2,6 +2,7 @@
 import { readResult } from '../../../../benchmark/isolates/result.ts'
 import citation from '../../../../benchmark/isolates/site.json'
 import TableWrap from '../../components/TableWrap.astro'
+import lambda from '../../data/lambda-results.json'
 import crop from '../../data/runtime-citation.png'
 import run from '../../data/runtime-results.json'
 import SiteLayout from '../../layouts/SiteLayout.astro'
@@ -33,6 +34,42 @@ const { rows } = readResult(run)
 const tables = tasks.map(([job, title, description]) => {
   const selected = rows.filter((row) => row.job === job)
   return { job, title, description, sets: groups(selected), ...columns(selected) }
+})
+
+const lambdaJobs = {
+  thumbnail: 'Resize a 24 megapixel photo to 800 pixels wide',
+  'thumbnail-warmup': 'Make the same thumbnail after three smaller ones',
+  sizes: 'Make three JPEGs at 1600, 800 and 320 pixels wide',
+  limit: 'Write the thumbnail in chunks under a memory limit',
+  'png-resize-jpeg': 'Save a 12 megapixel PNG as a JPEG 1024 pixels wide',
+  page: 'Draw a PDF page as a PNG 800 pixels wide',
+  cite: 'Find a number in a PDF and crop the row',
+  questions: 'Read three columns of a PDF table with citations',
+  plane: 'Read the second image in a TIFF and sum its red values',
+  compare: 'Show the changes between two screenshots',
+  locate: 'Find a 900 × 600 crop in the original photo',
+}
+function lambdaRow(job: string, memoryMB: number) {
+  const row = lambda.rows.find(
+    (r) => r.architecture === 'x86_64' && r.memoryMB === memoryMB && r.job === job,
+  )
+  if (!row) throw new Error(`Missing Lambda result for ${job} at ${memoryMB} MB`)
+  return row
+}
+const lambdaRows = Object.entries(lambdaJobs).map(([job, title]) => {
+  const { baseline, candidate } = lambdaRow(job, 256)
+  const large = lambdaRow(job, 1769).candidate
+  const before = baseline.ms?.[0]
+  const after = candidate.ms?.[0]
+  const change = before && after != null ? Math.round(100 * (after / before - 1)) : null
+  const percent = change === null ? 'N/A' : `${change > 0 ? '+' : ''}${change}%`
+  return { title, cells: [baseline, candidate, percent, large], peak: candidate.maxMemoryBytes }
+})
+const thumbnail = lambdaRow('thumbnail', 256).candidate
+const trials = Math.max(...lambda.rows.map((r) => r.candidate.trials))
+const date = new Date(lambda.date).toLocaleDateString('en-GB', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
 })
 ---
 <SiteLayout title="Image memory by runtime | PureJsImage"
@@ -105,6 +142,46 @@ const tables = tasks.map(([job, title, description]) => {
         <a href="#method">How to read the numbers</a>
         <a href="/tools/image-memory-calculator/#live">Try a live JPEG or PNG resize</a>
       </p>
+      <!-- numbers: lambda-results.json -->
+      <section id="lambda">
+        <h2 id="lambda-title">On AWS Lambda</h2>
+        <p>Warm calls reuse the same environment. Times exclude startup and S3 transfers.
+          We tested the installed package on {date} in <code>us-east-1</code> on x86_64 with Node.js {lambda.node}.
+          Dev is the development version after {lambda.baseline} at <code>{lambda.commit}</code>.</p>
+        <TableWrap><table aria-labelledby="lambda-title">
+          <caption>{trials === 1
+            ? 'Each time is the median of five warm calls. One trial per setting cannot establish a speed change.'
+            : `Median of up to ${trials} trials. The range shows the lowest and highest trial medians of five warm calls. Overlapping ranges show no clear change.`}
+          </caption>
+          <thead><tr>
+            <th scope="col">Job</th>
+            <th scope="col">{lambda.baseline}<br />256 MB<br />Warm ms</th>
+            <th scope="col">Dev<br />256 MB<br />Warm ms</th>
+            <th scope="col">Change<br />256 MB</th>
+            <th scope="col">Dev<br />1769 MB<br />Warm ms</th>
+            <th scope="col">Dev<br />256 MB<br />Peak MiB</th>
+          </tr></thead>
+          <tbody>
+            {lambdaRows.map(({title, cells, peak}) => (
+              <tr>
+                <th scope="row">{title}</th>
+                {cells.map(cell => typeof cell === 'string' ? <td>{cell}</td> : (
+                  <td>
+                    {cell.ms && Math.round(cell.ms[0])}
+                    {cell.ms && cell.trials > 1 && <small>{Math.round(cell.ms[1])}–{Math.round(cell.ms[2])}</small>}
+                    {'status' in cell && <small>{cell.status}{cell.trials > 0 && ` (${cell.trials} passed)`}</small>}
+                  </td>
+                ))}
+                <td>{peak == null ? 'N/A' : peak / 2 ** 20}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></TableWrap>
+        {thumbnail.ms && <p>At 256 MB the development version took {Math.round(thumbnail.ms[3])} ms on the first thumbnail and {Math.round(thumbnail.ms[0])} ms on a warm call.</p>}
+        <p>At 128 MB the thumbnail and PDF page took longer and left little memory free.
+          The pixels changed slightly for the thumbnail and the three JPEG sizes.</p>
+        <p><a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/aws-lambda/README.md#read-a-hosted-result">How we measured time and peak memory</a></p>
+      </section>
       <section class="citation" id="citation">
         <div>
           <h2>Where does the code run?</h2>
@@ -186,6 +263,15 @@ const tables = tasks.map(([job, title, description]) => {
   @media (min-width: 721px) { .matrix :global(tbody th:first-child) { position: sticky; left: 0; background: var(--surface); } }
   .matrix :global(td button:disabled) { color: inherit; cursor: auto; }
   .matrix :global(td button:hover:enabled) { text-decoration: underline; }
+  #lambda th:first-child { width: 36%; min-width: 8rem; overflow-wrap: normal; }
+  #lambda caption { position: sticky; left: 0; }
+  #lambda thead th { text-transform: none; }
+  #lambda th:not(:first-child), #lambda td { width: auto; min-width: 5rem; text-align: right; white-space: nowrap; }
+  #lambda td small { display: block; color: var(--text-soft); }
+  #lambda tbody tr:last-child th { border-bottom: 0; }
+  @media (max-width: 720px) {
+    #lambda th:first-child { position: sticky; left: 0; width: 8rem; background: var(--surface); }
+  }
   .citation { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding-block: 2rem; border-block: 1px solid var(--line); }
   img { max-width:100%; height:auto; background:white; border:1px solid var(--line); }
   fieldset { padding:0; border:0; margin:0; min-width:0; }

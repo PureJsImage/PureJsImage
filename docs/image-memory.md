@@ -139,17 +139,15 @@ resident memory (RSS) on your host with one cold call, repeated calls and concur
 If only concurrent jobs fail, run fewer at once. If one job still fails and the requested
 output must stay the same, test a larger host.
 
-Follow the [local Lambda setup](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/aws-lambda/README.md)
-to prepare the pack and gradient. From the checkout run three trials per tier in a fresh folder.
+In [local tests](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/aws-lambda/README.md),
+compare RSS and the Linux cgroup peak separately. Lambda gives more CPU with more memory.
 
-```sh
-node benchmark/aws-lambda/local.ts "$TMPDIR/$pack" \
-  benchmark/corpus/files/rgba-gradient-4000x3000.png "$TMPDIR/local" 3
-```
-
-Compare process RSS and the Linux cgroup peak separately. These local runs cannot establish
-an AWS Lambda tier. [Try the photo](https://purejsimage.com/tools/image-memory-calculator/#live)
-or [compare runtimes](https://purejsimage.com/benchmarks/memory/).
+<!-- numbers: lambda-results.json -->
+On AWS Lambda, start at 256 MB. In [one x86_64 trial](https://purejsimage.com/benchmarks/memory/#lambda)
+the warm thumbnail took 2002 ms there. At 1769 MB it took about a sixth as long (328 ms).
+At 128 MB it used 117 MiB.
+Import `purejsimage/convert` for thumbnails. Install the package and mark it external if you
+bundle your code. At 256 MB the thumbnail peaked at 141 MiB installed and 199 MiB in one file.
 
 ## Which limit applies?
 
