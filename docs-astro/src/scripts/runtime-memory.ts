@@ -279,7 +279,7 @@ export function startMatrix() {
   }
   const restoreTask = () => {
     const job = location.hash.slice(1)
-    if (tasks.some(([id]) => id === job)) task.value = job
+    if (!rows.length && tasks.some(([id]) => id === job)) task.value = job
     update()
   }
   task.onchange = () => {
@@ -306,7 +306,6 @@ export function startMatrix() {
       const result = readLocal(JSON.parse(text))
       rows = result.rows
       task.value = rows[0]?.job ?? 'cite'
-      history.replaceState(history.state, '', `#${task.value}`)
       notice.textContent = `Loaded ${rows.length} rows. Skipped ${result.skipped} invalid or unrelated rows.`
       update()
     } catch (error) {
@@ -327,7 +326,7 @@ export function startMatrix() {
     task.value = 'cite'
     element('raw').textContent = ''
     element('input-info').textContent = ''
-    history.replaceState(history.state, '', location.pathname + location.search)
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
     notice.textContent = 'Restored the recorded run.'
     update()
     task.focus()

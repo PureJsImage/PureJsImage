@@ -87,6 +87,7 @@ test('downloads per-pass values and matches only comparable local rows', async (
     buffer: Buffer.from(JSON.stringify({ schema, rows })),
   })
   await expect(page.locator('#import-status')).toContainText('Loaded 4 rows. Skipped 1')
+  expect(new URL(page.url()).hash).toBe('')
   const body = page.locator('#local-body')
   await expect(body).toContainText('⊘ Refused')
   await expect(body).toContainText('? Untested')
