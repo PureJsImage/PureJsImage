@@ -1,0 +1,92 @@
+src/scientific/readers/gsf.ts
+  s_92b246082e17e2::t_274c1d7f7fd1f8 2,16
+src/scientific/formats/gsf.ts
+  s_92b246082e17e2::t_ad65daad54a746 3
+  s_92b246082e17e2::t_0b98ed93e14354 29
+  s_92b246082e17e2::t_929294fb7db03a 189
+src/scientific/formats/exr/header.ts
+  s_92b246082e17e2::t_4364911b94d422 3
+  s_92b246082e17e2::t_1bb1157bec955c 9,34,39-40
+src/codecs/hdr-pixels.ts
+  s_92b246082e17e2::t_474997788b2ab4 3,8,10,16
+src/codecs/jpegxl-gain-map.ts
+  s_92b246082e17e2::t_88e517748dcc3c 12,100
+src/codecs/netpbm-pixels.ts
+  s_92b246082e17e2::t_a01facc2dadd96 3,9-10,12,16
+src/inspect/checkpoint.ts
+  s_92b246082e17e2::t_a6c561a9041047 7-8,47,61-62
+src/jpeg-metadata.ts
+  s_92b246082e17e2::t_959836a9a68b0f 4,17-22
+src/pdf-pages/system-fonts.ts
+  s_92b246082e17e2::t_b8e8118da067f7 2,6,85
+src/photo-metadata.ts
+  s_92b246082e17e2::t_98b3e5b46312e6 9,23-26,32,34
+src/photo-tags.ts
+  s_92b246082e17e2::t_a6351189cc2072 2,4
+src/scientific/formats/asdf.ts
+  s_92b246082e17e2::t_40f33d934403db 4,12,47
+src/scientific/formats/bcf.ts
+  s_92b246082e17e2::t_e72f9d9c95b5f6 2,10,135
+src/scientific/formats/mirax.ts
+  s_92b246082e17e2::t_172b0024b069bd 3,32,162,230
+src/scientific/formats/oir.ts
+  s_92b246082e17e2::t_381100d6bc27d9 3,10,31,238,262
+src/scientific/formats/pds4-label.ts
+  s_92b246082e17e2::t_df0c4fa3b13b2e 2,208
+src/scientific/formats/ptu.ts
+  s_92b246082e17e2::t_4cd7e23c4d17de 3,7
+src/scientific/formats/sentinel1.ts
+  s_92b246082e17e2::t_8eac17c8ad3e08 3,17
+src/scientific/formats/tia-emi.ts
+  s_92b246082e17e2::t_c832605e39d398 3,8,33-34,263
+src/scientific/readers/czi-layout.ts
+  s_92b246082e17e2::t_af7db990a0e763 2,5
+src/scientific/readers/ebsd-text.ts
+  s_92b246082e17e2::t_027f32fb0cd70a 3,17,338,367
+src/scientific/readers/edax.ts
+  s_92b246082e17e2::t_e449990d5221f1 3,37,170
+src/scientific/readers/empad.ts
+  s_92b246082e17e2::t_68c31a0be3a7f6 3,94,111
+src/scientific/readers/gwy.ts
+  s_92b246082e17e2::t_cd8eaf6d845b39 3,20,32
+src/scientific/readers/mar345.ts
+  s_92b246082e17e2::t_7071b5e11ec0c0 3,37
+src/scientific/readers/mib.ts
+  s_92b246082e17e2::t_081219681fa941 3,84,167
+src/scientific/readers/nanonis-sxm.ts
+  s_92b246082e17e2::t_c79cfc3ae84488 4,23-24,184-187
+src/scientific/readers/nd2-metadata.ts
+  s_92b246082e17e2::t_89581afc42828d 2,13,148
+src/scientific/readers/nd2.ts
+  s_92b246082e17e2::t_b287e6fd662652 2,31
+src/scientific/readers/nid.ts
+  s_92b246082e17e2::t_3bf6f6f0223bce 3,20,42
+src/scientific/readers/nrrd.ts
+  s_92b246082e17e2::t_0b1ed175fc6edd 3,117,402
+src/scientific/readers/opdx.ts
+  s_92b246082e17e2::t_6c103844ef8173 2,8
+src/scientific/readers/sfrm.ts
+  s_92b246082e17e2::t_41d1e0f775a4cd 3,25
+src/scientific/readers/spe.ts
+  s_92b246082e17e2::t_a9c2cbb2d4ab47 3,40
+src/scientific/readers/xisf.ts
+  s_92b246082e17e2::t_e896068e3fb2e8 3,35,59,469
+src/scientific/writers/xisf.ts
+  s_92b246082e17e2::t_e04c663679e94e 3,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "93468927d357f92b61e6c282fc4b572db854d197",
+  "prompts": {},
+  "sessions": {
+    "s_92b246082e17e2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb37-db22-7f12-969f-1f9cf45515a0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
