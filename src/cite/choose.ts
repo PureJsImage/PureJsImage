@@ -5,7 +5,13 @@ import type { Grid } from './paper.ts'
 
 /** Words that are enough to name a place. */
 const mostWords = 5
-type Place = Pick<Found, 'page' | 'context'>
+type Place = {
+  readonly page: number
+  readonly context: Pick<
+    Found['context'],
+    'label' | 'headings' | 'line' | 'row' | 'around' | 'parts'
+  >
+}
 
 /** Text of a file or a citation. It cannot end its quotes or change what stands around it. */
 export const quoted = (text: string) =>

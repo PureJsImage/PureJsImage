@@ -1,6 +1,8 @@
 import { beforeAll, expect, it, vi } from 'vitest'
+import * as answers from '../src/cite/ask.ts'
 import { openCitation } from '../src/cite/index.ts'
 import { Paper } from '../src/cite/paper.ts'
+import { noOthers } from '../src/cite/support.ts'
 import { collect, type JobValue } from '../src/collect/index.ts'
 import { collect as collectNode } from '../src/collect/node.ts'
 import { drawn, rowsOfWords, sheet, sheets } from './helpers/cite.ts'
@@ -57,6 +59,34 @@ beforeAll(async () => {
 it('releases each page and reads its words at most twice', () => {
   expect([...forgotten]).toEqual([1, 2, 3])
   expect(Math.max(...[...reads.values()].map((calls) => calls.size))).toBeLessThanOrEqual(2)
+})
+
+it('keeps no page lookup or gray pixels in the rows waiting for citations', async () => {
+  const pages = Array.from({ length: 8 }, (_, i) =>
+    drawn(x, 75, [head, [`P${2 * i}`, '10', '11'], [`P${2 * i + 1}`, '12', '13']]),
+  )
+  const cite = vi.spyOn(answers, 'citationOf')
+  // A function can keep the whole drawing alive through its closure.
+  function hasPageData(value: unknown): boolean {
+    if (typeof value === 'function' || ArrayBuffer.isView(value)) return true
+    return value !== null && typeof value === 'object' && Object.values(value).some(hasPageData)
+  }
+  try {
+    const lines = await ask(sheets(pages, '540 90'), {
+      unit: 'W',
+      near: '11 W',
+      max: { heading: 'Limit' },
+    })
+    expect(lines).toHaveLength(16)
+    expect(new Set(cite.mock.calls.map(([, , place]) => place.page)).size).toBe(pages.length)
+    for (const [, , place] of cite.mock.calls) {
+      expect(place).not.toHaveProperty('words')
+      expect(place.named.table.others).toBe(noOthers)
+      expect(hasPageData(place.context)).toBe(false)
+    }
+  } finally {
+    cite.mockRestore()
+  }
 })
 
 it('keeps the heading on its page when citing a value two pages later', async () => {
