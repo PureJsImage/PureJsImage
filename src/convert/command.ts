@@ -1,5 +1,5 @@
 import { commandArguments, onceEach } from '../cli/arguments.ts'
-import { endingOf, endings, formatsOf } from '../cli/endings.ts'
+import { checkName, endings, formatsOf } from '../cli/endings.ts'
 import type { CommandHost } from '../cli/host.ts'
 import { drawnPage } from '../cli/page.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -16,10 +16,11 @@ import {
 } from '../inspect/flags.ts'
 import { ChoiceError } from './choice-error.ts'
 import { type ConvertRecipe, checkRecipe, isPictureFormat } from './recipe.ts'
-import { formatName } from './report.ts'
 
 const string = { type: 'string' } as const
 const options = {
+  'max-managed-bytes': string,
+  explain: { type: 'boolean' },
   reader: string,
   limits: string,
   fonts: string,
@@ -108,15 +109,12 @@ function readRecipe(
     throw invalidInput(
       `Set --format, or end the output name in ${Object.keys(endings).join(', ')}.`,
     )
-  return checkRecipe(fields)
-}
-
-function checkName(output: string, format: string) {
-  const named = formatsOf(output)
-  if (named && !named.some((known) => known === format))
-    throw invalidInput(
-      `The output is ${formatName(format)}, but its name ends in ${endingOf(output)}. Choose a name that fits.`,
-    )
+  try {
+    return checkRecipe(fields)
+  } catch (error) {
+    if (error instanceof ImageError) error.message = flagMessage(error.message)
+    throw error
+  }
 }
 
 /** `purejsimage convert INPUT OUTPUT [options]`. A needed choice is a result, not an error. */
@@ -125,12 +123,17 @@ export async function convertWith<File>(
   args: readonly string[],
   signal: AbortSignal,
 ) {
+  signal.throwIfAborted()
   const { positionals, tokens, values } = argumentsFor(args)
   onceEach(tokens)
   const [input, output, ...more] = positionals
   if (!input || !output || more.length)
     throw invalidInput('Use purejsimage convert INPUT OUTPUT [options].')
   if (output.length > 1024) throw invalidInput('Choose a shorter output name.')
+  const budget = values['max-managed-bytes']
+  const maxManagedBytes =
+    budget === undefined ? undefined : indexArgument(budget, '--max-managed-bytes')
+  if (maxManagedBytes === 0) throw invalidInput('Use at least 1 for --max-managed-bytes.')
   try {
     const requested = readRecipe(values, formatsOf(output)?.[0])
     if (requested.format) checkName(output, requested.format)
@@ -139,7 +142,35 @@ export async function convertWith<File>(
     // The recipe names the dataset.
     const selection = sourceOptions(values, signal, await host.limits(values.limits, signal))
     const { dataset: _dataset, page: _page, ...settings } = selection
+    const planning = values.explain || maxManagedBytes !== undefined
+    if (planning && !host.explainConvert)
+      throw invalidInput('Use the Node command line for --explain or --max-managed-bytes.')
     const source = await host.open(input, signal)
+    // Drawing a PDF page before convert would decode pixels outside the plan.
+    if (
+      planning &&
+      selection.dataset === undefined &&
+      (selection.page !== undefined || host.isPdf(source))
+    ) {
+      throw new ImageError('UNSUPPORTED_OPERATION', 'The plan cannot include drawing a PDF page.', {
+        details: {
+          stage: 'plan',
+          bytesWritten: 0,
+          ...(maxManagedBytes !== undefined && {
+            limit: 'maxManagedBytes',
+            allowed: maxManagedBytes,
+            unit: 'bytes',
+          }),
+        },
+      })
+    }
+    if (values.explain && host.explainConvert) {
+      const plan = await host.explainConvert(source, requested, {
+        ...settings,
+        ...(maxManagedBytes !== undefined && { maxManagedBytes, destination: 'sink' }),
+      })
+      return { schemaVersion: 1, output, plan }
+    }
     const page = await drawnPage(
       host,
       source,
@@ -153,8 +184,13 @@ export async function convertWith<File>(
     const { reader: _reader, ...rest } = settings
     const recipe = page ? drawn : requested
     const options = page ? rest : settings
-    if (recipe.format && !isPictureFormat(recipe.format)) {
-      const facts = await host.convertTo(output, file, recipe, options)
+    if (maxManagedBytes !== undefined || (recipe.format && !isPictureFormat(recipe.format))) {
+      const facts = await host.convertTo(
+        output,
+        file,
+        recipe,
+        maxManagedBytes === undefined ? options : { ...options, maxManagedBytes },
+      )
       return { schemaVersion: 1, output, ...facts }
     }
     const { bytes, ...facts } = await host.convert(file, recipe, options)
@@ -162,6 +198,7 @@ export async function convertWith<File>(
     await host.write(output, bytes, false, signal)
     return { schemaVersion: 1, output, ...facts }
   } catch (error) {
+    signal.throwIfAborted()
     if (error instanceof ChoiceError) {
       const { code, choices, suggested } = error
       return {
@@ -175,7 +212,6 @@ export async function convertWith<File>(
     }
     const choice = readerChoice(error)
     if (choice) return choice
-    if (error instanceof ImageError) throw new ImageError(error.code, flagMessage(error.message))
     throw error
   }
 }

@@ -1,3 +1,5 @@
+import { formatName } from '../convert/report.ts'
+import { invalidInput } from '../errors.ts'
 import type { OutputFormat } from '../programs/types.ts'
 
 /**
@@ -25,3 +27,11 @@ export const endingOf = (path: string) =>
 export const formatsOf = (path: string) => endings[endingOf(path) ?? '']
 /** OME-Zarr is a folder of files, unless the name asks for one ZIP file. */
 export const isZarrFolder = (path: string) => endingOf(path) === '.zarr'
+
+export function checkName(output: string, format: string) {
+  const named = formatsOf(output)
+  if (named && !named.some((known) => known === format))
+    throw invalidInput(
+      `The output is ${formatName(format)}, but its name ends in ${endingOf(output)}. Choose a name that fits.`,
+    )
+}

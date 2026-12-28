@@ -20,6 +20,14 @@ const inputPng = (): Uint8Array => {
 describe('browser image library', () => {
   const images = createImageLibrary([pngCodec, jpegCodec])
 
+  it('reports pixel limits from a browser input', async () => {
+    const image = await images.open(inputPng(), { limits: { maxPixels: 5 } })
+    await expect(image.metadata()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { limit: 'maxPixels', unit: 'pixels', allowed: 5, required: 6 },
+    })
+  })
+
   it('accepts Blob input and returns Uint8Array and Blob output', async () => {
     const image = await images.open(new Blob([Uint8Array.from(inputPng())]))
     await expect(image.metadata()).resolves.toMatchObject({ width: 3, height: 2, format: 'png' })

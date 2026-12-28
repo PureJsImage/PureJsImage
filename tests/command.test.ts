@@ -385,6 +385,31 @@ it('keeps the limits of the host and ends damaged files with one line', async ()
   expect(message(refusal)).toBe('"a.png" cannot be written: read-only file system.')
 })
 
+it('refuses file sink flags before loading a file into a shell', async () => {
+  const { run } = shell()
+  for (const flag of ['--max-managed-bytes=1', '--explain']) {
+    const reply = await run(['convert', 'missing.jpg', 'out.png', flag])
+    expect(reply).toMatchObject({ stdout: '', exitCode: 1 })
+    expect(message(reply)).toContain('Node command line')
+  }
+})
+
+it('suggests checking a forced reader before looking for a companion', async () => {
+  const { run } = shell([
+    ['photo.jpg', await readFile('tests/fixtures/geo/synthetic-rmf-tile.jpg')],
+  ])
+  const reply = await run(['convert', 'photo.jpg', 'view.png', '--reader=envi'])
+  expect(reply).toMatchObject({ stdout: '', exitCode: 1 })
+  expect(message(reply)).toContain('inspect without --reader')
+  const limit = await run(['convert', 'photo.jpg', 'view.png'], { limits: { maxPixels: 1 } })
+  expect(JSON.parse(limit.stderr).error.details).toMatchObject({
+    limit: 'maxPixels',
+    unit: 'pixels',
+    allowed: 1,
+    required: 5796,
+  })
+})
+
 it('stops when it is cancelled, and touches no file after that', async () => {
   const photo = join(folder, 'photo.png')
   const { files } = shell()
