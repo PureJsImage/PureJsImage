@@ -113,6 +113,10 @@ function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
 
 const convertOptions = [...optionNames, 'sink', 'maxManagedBytes']
 
+const loadData = () => import('./single-data.ts')
+
+const loadInspection = () => import('../inspect/inspect.ts')
+
 const isChain = (input: unknown): input is Chain =>
   typeof input === 'object' && input !== null && 'file' in input && 'toJSON' in input
 
@@ -310,7 +314,7 @@ export function createSingleConvert<Source>(
     const { formats } = await host.platform()
     memory?.checkInput?.(input)
     if (isDrawnPage(input)) {
-      const { withInput } = await import('../inspect/inspect.ts')
+      const { withInput } = await loadInspection()
       return withInput(
         (await import('../inspect/drawn-page.ts')).pageInput(input),
         options,
@@ -343,7 +347,7 @@ export function createSingleConvert<Source>(
     memory?.refuse?.()
     const { input: source, options: settings } = remote ?? (await host.resolve(input, options))
     const [{ withInput, InspectionError }, discover] = await Promise.all([
-      import('../inspect/inspect.ts'),
+      loadInspection(),
       formats.discover(),
     ])
     try {
@@ -440,7 +444,7 @@ export function createSingleConvert<Source>(
     if (place.photo && takesPicture(place.photo, recipe))
       return (await import('./single-photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
     const request = await dataRequest(place, recipe, job)
-    return (await import('./single-data.ts')).runData(request)
+    return (await loadData()).runData(request)
   }
 
   const chainRequest = (chain: Chain, recipe: ConvertRecipe, job: Job): DataRequest => {
@@ -471,8 +475,7 @@ export function createSingleConvert<Source>(
         const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, convertOptions)
         const memory = job.budget && managed(job.budget, file)
-        if (isChain(file))
-          return await (await import('./single-data.ts')).runData(chainRequest(file, recipe, job))
+        if (isChain(file)) return await (await loadData()).runData(chainRequest(file, recipe, job))
         const execute = memory?.convert ?? run
         return await open(file, [recipe], options, (place) => execute(place, recipe, job), memory)
       } catch (error) {
