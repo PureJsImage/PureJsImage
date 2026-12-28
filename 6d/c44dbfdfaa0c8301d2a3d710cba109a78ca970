@@ -1,0 +1,19 @@
+benchmark/isolates/stress-agent.mts
+  s_9162065fdd0c22::t_da02d27b4b83eb 70-71,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6dc44dbfdfaa0c8301d2a3d710cba109a78ca970",
+  "prompts": {},
+  "sessions": {
+    "s_9162065fdd0c22": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb35-459c-7122-8f3a-5461572eb885",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
