@@ -9,6 +9,7 @@ import type {
   ConvertOptions,
   ConvertPlan,
   ConvertResult,
+  ExplainConvertOptions,
 } from './types.ts'
 
 export * from './public.ts'
@@ -53,7 +54,7 @@ export function convertMany<K extends string>(
 export function explainConvert(
   input: ConvertInput<ImageInput>,
   recipe: ConvertRecipe,
-  options?: ConvertOptions,
+  options?: ExplainConvertOptions,
 ): Promise<ConvertPlan> {
   return entry.explainConvert(input, recipe, options)
 }

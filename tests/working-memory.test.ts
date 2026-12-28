@@ -216,3 +216,20 @@ describe('JPEG working memory', () => {
     }
   })
 })
+
+it('plans the same JPEG resize for a sink and for collection', async () => {
+  const { convert, explainConvert } = await import('../src/convert/node.ts')
+  const input = await fixture()
+  const recipe = { format: 'jpeg', width: 80, quality: 80 } as const
+  const maxManagedBytes = 8 * 1024 * 1024
+  const plan = await explainConvert(input, recipe, { maxManagedBytes, destination: 'sink' })
+  expect(plan.managedMemory).toMatchObject({
+    status: 'fits',
+    destination: 'sink',
+    maxBytes: maxManagedBytes,
+  })
+  const sink = new Uint8ArraySink()
+  await convert(input, recipe, { maxManagedBytes, sink })
+  const result = await convert(input, recipe, { maxManagedBytes })
+  expect(sink.toUint8Array()).toEqual(result.bytes)
+})

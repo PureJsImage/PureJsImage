@@ -4,6 +4,7 @@ import type { InspectionOptions } from '../inspect/types.ts'
 import type { DrawnPage, PictureInput } from '../picture.ts'
 import type { FileFacts, Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
+import type { WorkingMemoryBuffer } from '../working-memory.ts'
 import type { ConvertRecipe } from './recipe.ts'
 
 /** A file, or a chain of blocks. With a chain, the recipe takes the size, show and write fields. */
@@ -13,8 +14,27 @@ export type ConvertInput<Source = ImageInput> =
 
 /** What is not part of the recipe, because it cannot be saved as JSON. */
 export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'page'> {
+  /** Refuse a single conversion unless its managed buffers fit this many bytes. */
+  readonly maxManagedBytes?: number
   /** Codecs to use before the built-in ones, such as the experimental HEIC codec. */
   readonly codecs?: readonly ImageCodec[]
+}
+
+export interface ExplainConvertOptions extends ConvertOptions {
+  /** Plan a collected result by default. No sink is opened. */
+  readonly destination?: 'collect' | 'sink'
+}
+
+export interface ManagedMemory {
+  readonly status: 'fits' | 'over' | 'unknown'
+  readonly destination: 'collect' | 'sink'
+  readonly maxBytes: number
+  /** Upper bound for fits and over. */
+  readonly requiredBytes?: number
+  /** Partial count for unknown paths. */
+  readonly countedBytes?: number
+  readonly buffers: readonly WorkingMemoryBuffer[]
+  readonly reason: string
 }
 
 export interface ConvertFacts extends Omit<FileFacts, 'program'> {
@@ -34,6 +54,7 @@ export interface ConvertResult extends ConvertFacts {
 
 /** What `convert` would do, from the headers alone. */
 export interface ConvertPlan extends Omit<ConvertFacts, 'size' | 'mimeType'> {
+  readonly managedMemory?: ManagedMemory
   /** Missing when `accept` leaves the choice of format to the pixels. */
   readonly mimeType?: string
   readonly reads: {

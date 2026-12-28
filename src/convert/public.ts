@@ -8,4 +8,6 @@ export type {
   ConvertOptions,
   ConvertPlan,
   ConvertResult,
+  ExplainConvertOptions,
+  ManagedMemory,
 } from './types.ts'
