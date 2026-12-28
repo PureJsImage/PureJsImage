@@ -626,10 +626,11 @@ A reference to part of an item only covers that part. A reference to its number 
 - [ ] D14 (P1, needs D33). Test available [sandbox templates](../../sandboxes/) with a local pack. Distinguish
       building a template, running a hosted job and solving a task.
       `a10139d11` and `run.test.ts` cover a staged job. The template images are [deferred](#deferred-work).
-- [ ] D15 (P1, needs D31, D32). Run handlers locally and verify the deployment instructions against their
+- [x] D15 (P1, needs D31, D32). Run handlers locally and verify the deployment instructions against their
       inputs and outputs. List live runs separately.
-      D31 and D32 cover local handlers and instructions. Check the full deployment inputs and outputs
-      together.
+      Someone new to the project followed the Lambda, Express, Next.js, Workers, PDF Worker, Dynamic Worker
+      and Supabase guides with the local pack. Each got a JPEG, a PNG, text, an empty body and a body over
+      the limit. `416dd6b06` corrects what did not match. [Live runs](#optional-hosted-work) are separate.
 - [x] D16 (P2, needs D17). Test one unresolved compatibility question on another available JS host. Record the
       version and answer without adding required tools.
       GNOME JavaScript 1.88.0 ran all five browser bundles of `661d46ff8` with the right answers. See
@@ -960,6 +961,8 @@ Local runs cannot establish hosted limits or prices.
 | --- | --- | --- |
 | [AWS Lambda](../../benchmark/aws-lambda/README.md) | Untested | D31 tiers, region, architecture, runtime, package size, init, billed duration, reuse, peak memory, errors and storage time |
 | [Cloudflare Workers](../../benchmark/isolates/hosted/README.md) | Untested | D32 modes, CPU, overlap, output and provider limits |
+| [Web servers](../../examples/image-endpoints/README.md) | Untested | Express, Next.js and Workers behind a login, with status, headers and picture |
+| [Supabase](../../examples/deno-supabase/README.md) | Untested | Upload, JWT check, previews, storage rules, CPU and memory |
 | [Hosted sandboxes](../../sandboxes/README.md) | Untested | D14 and D33 job, image, offline setup, process use and sandbox overhead |
 
 ## Known limits

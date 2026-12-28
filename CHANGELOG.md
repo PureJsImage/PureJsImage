@@ -48,6 +48,7 @@ All notable changes to PureJsImage are documented in this file.
 - `openImage`, `findChanges`, `findCopies` and `openInspection` take bytes on hosts without `File`, `Blob` or `URL`.
 - PDF tables and searches with `find` warn about a separate sign inside a ruled cell, also on turned pages, and about a drawn sign on either side of an amount. A table keeps an amount with a separate plus and adds a warning.
 - Questions that name a row and a column of a PDF table warn about a minus between two amounts when it is not clear which one it belongs to.
+- The Cloudflare example that draws PDF pages stops an upload after 30 s. Before, a held upload let a second page start beside it.
 - Repeated answers have their own picture coordinates and file details. Changing one answer leaves the others as they are.
 - PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
 - Closing a PDF document or image view releases its input buffers.
