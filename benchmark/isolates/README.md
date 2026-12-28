@@ -25,6 +25,7 @@ npm run bench:isolates -- --jobs page --modes all --trials 3 --calls 3
 npm run bench:isolates -- --full --out "$TMPDIR/local.json"
 npm run bench:isolates -- --report "$TMPDIR/local.json" --csv "$TMPDIR/local.csv" --site "$TMPDIR/site.json"
 npm run bench:isolates -- --stress
+npm run bench:isolates -- --stress --modes agent
 ```
 
 The default is one Node thumbnail trial with two calls. Smoke runs a one-byte control once.
@@ -147,10 +148,20 @@ unavailable. Inspect each row for the reason. Bytes are integers. One MiB is 1,0
   encoders can write different compressed bytes. Picture sizes refer to the last checked call.
 - Stress uses one Node process and one JPEG library. After the first resize it runs 50 warm
   resizes with a large photo among small ones. It also checks a truncated input and cancellation
-  during a read, then recovery. It runs 100 sequential pictures and groups of 1, 2 and 4 with
+  during a read. A second read overlaps the cancelled call and must still succeed. After
+  recovery it runs 100 sequential pictures and groups of 1, 2 and 4 with
   independent inputs, signals and outputs. It counts simultaneous pending reads. Synchronous
   computation still shares one thread. Memory and active resource counts follow a turn of
   the event loop and an explicit GC request. These readings cannot prove absence of leaks.
+- Agent stress runs the same series through the example's private stress session. Each isolate
+  makes a UUID at first use. The runner checks the host and agent IDs, each request number
+  and each output. Each call has its own abort controller. The agent holds the first read until
+  the group has entered. Four reads stay open for another 100 ms so the client can check that
+  a fifth upload gets HTTP 429. This wait counts in the stress times. The requests overlap
+  while waiting. JPEG computation runs serially on one thread in the agent.
+  The four-request limit applies to that host isolate. A slot covers upload and response
+  collection. The client checks for zero active requests between stages and samples workerd
+  RSS without forcing collection.
 
 ## Run the seven-round Dynamic Worker benchmark
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { outcome } from './cell.mts'
-import { proofs, verify } from './check.mts'
+import { proofs, stressChecks, verify } from './check.mts'
 import { csv } from './report.mts'
 import { type Row, readResult, schema } from './result.ts'
 
@@ -132,4 +132,18 @@ test('requires the sink to finish and check the complete JPEG', () => {
   expect(drain([83318, 829731178, true]).bytes).toBe(83318)
   expect(() => drain([83318, 829731178, false])).toThrow()
   expect(() => drain([83317, 829731178, true])).toThrow()
+})
+
+test('requires both instance IDs for a Dynamic Worker stress run', () => {
+  const stress = { ...row, job: 'stress', mode: 'agent', settings: { calls: stressChecks.length } }
+  const data = {
+    ...adapter,
+    timing: { ...adapter.timing, warmMs: stressChecks.slice(1).map(() => 1) },
+    checks: stressChecks,
+  }
+  const run = (instances: unknown) =>
+    outcome(stress, 'thumbnail', { ...response, stdout: JSON.stringify({ ...data, instances }) })
+  expect(run({ hostInstance: 'h' }).status).toBe('failed')
+  const ids = { hostInstance: 'h', guestInstance: 'g' }
+  expect(run(ids)).toMatchObject({ status: 'ok', settings: ids })
 })

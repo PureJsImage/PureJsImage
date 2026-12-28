@@ -114,6 +114,23 @@ export function outcome(
     )
   )
     return problem(row, 'wrong', `Expected ${calls} matching ${proof.kind} checks`)
+  if (stress && row.mode === 'agent') {
+    if (
+      !strings(data.instances) ||
+      !data.instances.hostInstance ||
+      !data.instances.guestInstance ||
+      !row.settings
+    )
+      return problem(row, 'failed', 'Missing stress instance IDs')
+    row = {
+      ...row,
+      settings: {
+        ...row.settings,
+        hostInstance: data.instances.hostInstance,
+        guestInstance: data.instances.guestInstance,
+      },
+    }
+  }
   const { timing, versions } = data
   if (
     !isTiming(timing) ||
