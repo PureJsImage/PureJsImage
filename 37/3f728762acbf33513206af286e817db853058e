@@ -1,0 +1,25 @@
+docs-astro/src/pages/blog/purejsimage-0-33.astro
+  s_6c66c728ae6491::t_819a2f17d6a66b 1-9,11-67,69-81,83-95,97-119,121-124,127-128,130-132,134-141,143-147
+  s_6c66c728ae6491::t_bdaaabb0c81e60 82,120,125-126,133
+  s_6c66c728ae6491::t_c5b9f247912426 129
+  s_6c66c728ae6491::t_a294501897fdbb 10,68,96,142
+docs-astro/src/data/blog.ts
+  s_6c66c728ae6491::t_819a2f17d6a66b 8-13
+  s_6c66c728ae6491::t_612b78d1d3c758 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "373f728762acbf33513206af286e817db853058e",
+  "prompts": {},
+  "sessions": {
+    "s_6c66c728ae6491": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb66-4e21-7261-8aa4-d87062d237a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
