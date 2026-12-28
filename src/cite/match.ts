@@ -19,6 +19,8 @@ export interface Match {
   /** Small raised digits right behind the last word. */
   readonly raised?: string
   readonly mark?: string
+  /** Whether a nearby trailing minus is inside the ruled cell. */
+  readonly trailing?: boolean
   /** A sign that stands beside the number with a gap. It can also mean an empty cell. */
   readonly apart?: { readonly sign: string; readonly side: 'before' | 'after' }
   /** The words behind an empty check box. They are not chosen. */
@@ -460,6 +462,19 @@ function rightOf(words: readonly Word[], own: Word) {
   return nearest
 }
 
+/** A rule between an amount and a minus puts the minus in the next cell. */
+export function ruledMinus(words: readonly Word[], last: number, edge: number) {
+  let end = words[last]
+  if (!end) return
+  let after = rightOf(words, end)
+  if (after && isUnit(after.text) && after.x < edge) {
+    end = after
+    after = rightOf(words, end)
+  }
+  if (after && signOf(after) === '-' && gapOf(end, after) <= 2)
+    return after.x + after.width / 2 < edge
+}
+
 /** A cell can stop just short of a separate sign, even when a search includes it. */
 export function signApart(
   words: readonly Word[],
@@ -477,17 +492,25 @@ export function signApart(
     return words[at]?.line === end?.line ? words[at] : undefined
   }
   const after = beside(end, last + 1)
-  const next = beside(after, last + 2)
-  if (
-    end &&
-    after &&
-    /^[-+±∓)]$/u.test(signOf(after)) &&
-    gapOf(end, after) <= 2 &&
-    (!next || gapOf(end, after) <= gapOf(after, next)) &&
-    !inNextColumn(words, end, after, next) &&
-    !emptyColumn(words, after, own)
-  )
-    return { sign: after.text, side: 'after' }
+  if (end && after && /^[-+±∓)]$/u.test(signOf(after)) && gapOf(end, after) <= 2) {
+    const next = beside(after, last + 2)
+    if (
+      (!next || gapOf(end, after) <= gapOf(after, next)) &&
+      !inNextColumn(words, end, after, next) &&
+      !emptyColumn(words, after, own)
+    )
+      return { sign: after.text, side: 'after' }
+  }
+  return signBefore(words, first, allLines)
+}
+
+export function signBefore(
+  words: readonly Word[],
+  first: number,
+  allLines: boolean,
+): Match['apart'] {
+  const own = words[first]
+  if (!own) return
   let at = first - 1
   while (words[at]?.line === own.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
   // Search only needs a hint. Check the whole gap once for each selected reading.

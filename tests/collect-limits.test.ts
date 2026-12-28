@@ -527,3 +527,62 @@ it('checks a trailing minus before a column of text', async () => {
   expect(found.value?.lines[0]).toMatchObject({ state: 'look' })
   expect(found.value?.lines[0]?.value).toBeUndefined()
 })
+
+it('uses the cell border for a stored minus and checks strokes on both sides', async () => {
+  const power = { heading: 'Power (W)', unit: 'W', min: 0 }
+  const words = [
+    ['Device', 20, 168, 12],
+    ['Power (W)', 145, 168, 12],
+    ['Limit (W)', 265, 168, 12],
+    ['Alpha', 20, 143, 12],
+    ['15.16', 150, 143, 12],
+    ['-', 194, 143, 12],
+    ['40', 265, 143, 12],
+    ['Beta', 20, 118, 12],
+    ['35.92', 150, 118, 12],
+    ['41', 265, 118, 12],
+    ['Gamma', 20, 93, 12],
+    ['64.19', 150, 93, 12],
+    ['52', 265, 93, 12],
+    ['Delta', 20, 68, 12],
+    ['27.10', 150, 68, 12],
+    ['53', 265, 68, 12],
+    ['Eta', 20, 43, 12],
+    ['18.25', 182, 43, 12],
+    ['-', 225, 43, 12],
+    ['Zeta', 20, 18, 12],
+    ['23.41', 182, 18, 12],
+  ] as const
+  const rules = [
+    '0.6 w',
+    ...[10, 100, 220, 340].map((x) => `${x} 10 m ${x} 185 l S`),
+    ...[10, 35, 60, 85, 110, 135, 160, 185].map((y) => `10 ${y} m 340 ${y} l S`),
+    '1.2 w 184 122 m 191 122 l S',
+    '139 97 m 146 97 l 142.5 93.5 m 142.5 100.5 l S',
+    '184 72 m 191 72 l 187.5 68.5 m 187.5 75.5 l S',
+    '225 22 m 232 22 l S',
+  ].join(' ')
+  const input = sheet(words, rules, '/Rotate 270', '380 205')
+  const lines = await linesOf(input, { power: { ...power, each: 'row' } })
+  for (const line of lines.slice(0, 4)) {
+    expect(line.state).toBe('look')
+    expect(line.value).toBeUndefined()
+    expect(line.notes.join(' ')).toContain('sign')
+  }
+  expect(lines.slice(4).map((line) => line.value)).toEqual([18.25, 23.41])
+  const cells = (await readTables(input)).tables[0]?.rows.map((row) => row.values[0])
+  expect(cells?.map((cell) => [cell?.number, cell?.notes.join(' ').includes('sign')])).toEqual([
+    [undefined, true],
+    [undefined, true],
+    [64.19, true],
+    [27.1, true],
+    [18.25, false],
+    [23.41, false],
+  ])
+
+  // The dash in the next cell must not hide a drawn minus before the amount.
+  const both = sheet([...words, ['-', 225, 18, 12]], `${rules} 165 22 m 172 22 l S`, '', '380 205')
+  const last = (await readTables(both)).tables[0]?.rows.at(-1)?.values[0]
+  expect(last?.number).toBeUndefined()
+  expect(last?.notes.join(' ')).toContain('sign')
+})

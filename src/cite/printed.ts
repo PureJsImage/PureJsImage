@@ -3,7 +3,7 @@ import { type Again, compareValues } from './compare-value.ts'
 import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { isQualified, type NumberContext } from './number-context.ts'
-import { marks, possibleMinus, separateSign } from './number-marks.ts'
+import { marks, possibleMinus, possiblePlus, separateSign } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import type { CitedValue, CitedWords } from './types.ts'
@@ -132,10 +132,11 @@ function markedLimit(text: string, symbol: string, words: readonly Word[]) {
 /** Read the whole cell even when the search matched only its digits. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes, mark }: Match,
+  { text, likeness, raised, apart, words: indexes, mark, trailing }: Match,
   words: readonly Word[],
   facts?: NumberContext,
   decimalMark?: DecimalMark,
+  table = false,
 ): Printed {
   const first = words[indexes[0] ?? -1]
   mark ??= first && marks.get(first)
@@ -152,10 +153,17 @@ export function printed(
   }
   const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
   // A separate sign can also mean an empty cell. Do not compare the bare digits.
+  if (trailing === false) {
+    if (apart?.side === 'after') apart = undefined
+    if (mark === separateSign) mark = undefined
+  } else if (trailing) mark = separateSign
   if (apart) return { why: `${noNumber(text, `has ${quoted(apart.sign)} beside it`)} ${signNote}` }
   // A check on the first word sees the dash in a range such as "20 - 23".
   if (mark === separateSign && /\d *[-+±∓] *\d/u.test(amountText)) mark = undefined
-  if (mark === possibleMinus || mark === separateSign)
+  // A plus leaves the amount unchanged. A table can retain it with a warning.
+  const plus = mark === possiblePlus && table
+  if (plus) mark = undefined
+  if (mark === possibleMinus || mark === separateSign || mark === possiblePlus)
     return { why: `${noNumber(text, mark)} ${signNote}` }
   if (qualified.test(amountText)) return { why: noNumber(text, 'is not one plain number') }
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
@@ -195,6 +203,7 @@ export function printed(
   const { unit, why } = unitOf(text, inline, facts)
   if (why) return { why: start + why }
   return {
+    ...(plus ? { why: signNote } : {}),
     value: {
       kind: 'words',
       value,
