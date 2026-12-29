@@ -338,6 +338,31 @@ describe('WebP codec', () => {
     expect(losslessRows).toBe(193)
   })
 
+  it('reuses released VP8L rows without overwriting a retained row', async () => {
+    const { decoder } = await boundedWebpInput(lossless, defaultImageLimits)
+    const rows = decoder.decode({ x: 3, y: 2, width: 23, height: 4 })[Symbol.asyncIterator]()
+    const next = async () => {
+      const row = await rows.next()
+      if (row.done) throw new Error('Missing WebP row')
+      return row.value
+    }
+    const first = await next()
+    first.release?.()
+    const retained = await next()
+    expect(retained.data.buffer).toBe(first.data.buffer)
+    const saved = retained.data.slice()
+    first.release?.()
+    const third = await next()
+    expect(third.data.buffer).not.toBe(retained.data.buffer)
+    third.release?.()
+    const fourth = await next()
+    expect(fourth.data.buffer).toBe(third.data.buffer)
+    expect(retained.data).toEqual(saved)
+    retained.release?.()
+    fourth.release?.()
+    expect((await rows.next()).done).toBe(true)
+  })
+
   it('converts an ICCP RGB profile to sRGB and preserves alpha', async () => {
     const reference = PNG.sync.read(await (await Image.open(lossless)).png().toBuffer())
     const profiled = withIccProfile(lossless, channelSwappingRgbProfile())
