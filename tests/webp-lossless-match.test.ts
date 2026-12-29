@@ -57,6 +57,20 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('keeps copy and cache positions across tiles with different symbol costs', async () => {
+    const data = randomBytes(128 * 96 * 4, 351)
+    for (let y = 0; y < 96; y++) {
+      const start = y * 128 * 4
+      data.copyWithin(start + 28 * 4, start, start + 24 * 4)
+      for (let x = 52; x < 128; x++) {
+        const color = ((x * y) % 13) * 4
+        data.copyWithin(start + x * 4, color, color + 4)
+      }
+    }
+    await roundTrip(data, 128, 4)
+    await roundTrip(data, 128, 6)
+  })
+
   it('prices cache hits and extensions across collisions, wrapped batches and skipped runs', () => {
     const pixels = Uint32Array.from(randomBytes(12000, 91), (byte, i) =>
       i % 7 === 0 ? byte * 0x01010101 : byte % 5,

@@ -904,37 +904,11 @@ const TOKEN_LITERAL = 0
 const TOKEN_CACHE = 1
 const TOKEN_MATCH = 2
 
+// Length zero marks a cache hit, one a literal. Longer tokens store a copy distance.
 interface Lz77Stream {
   readonly count: number
-  readonly distances: Int32Array
-  readonly kinds: Uint8Array
   readonly lengths: Uint16Array
-  readonly positions: Int32Array
   readonly values: Uint32Array
-}
-
-const recordToken = (
-  stream: {
-    count: number
-    readonly distances: Int32Array
-    readonly kinds: Uint8Array
-    readonly lengths: Uint16Array
-    readonly positions: Int32Array
-    readonly values: Uint32Array
-  },
-  kind: number,
-  value: number,
-  length: number,
-  distance: number,
-  position: number,
-): void => {
-  const index = stream.count
-  stream.kinds[index] = kind
-  stream.values[index] = value
-  stream.lengths[index] = length
-  stream.distances[index] = distance
-  stream.positions[index] = position
-  stream.count += 1
 }
 
 const addHistogramToken = (
@@ -988,10 +962,7 @@ const collectLz77 = (
   const capacity = maximumTokenCount(pixels)
   const stream = {
     count: 0,
-    distances: new Int32Array(capacity),
-    kinds: new Uint8Array(capacity),
     lengths: new Uint16Array(capacity),
-    positions: new Int32Array(capacity),
     values: new Uint32Array(capacity),
   }
   resetMatchTable(matches)
@@ -1017,7 +988,8 @@ const collectLz77 = (
       pixels[position] !== pixels[position - 1] &&
       bestMatch(pixels, position + 1, width, matches, budget).length > match.length
     if (match.length >= 2 && !defer) {
-      recordToken(stream, TOKEN_MATCH, 0, match.length, match.distance, position)
+      stream.values[stream.count] = match.distance
+      stream.lengths[stream.count++] = match.length
       addHistogramToken(histograms, TOKEN_MATCH, 0, match.length, match.distance, distanceCodes)
       updateMatches(matches, pixels, position, match.length)
       updateColorCache(cache, cacheBits, pixels, position, match.length)
@@ -1027,14 +999,16 @@ const collectLz77 = (
     const color = pixels[position] ?? 0
     const cacheEntry = cache ? colorCacheIndex(color, cacheBits) : -1
     if (cache && (cache[cacheEntry] ?? 0) === color) {
-      recordToken(stream, TOKEN_CACHE, cacheEntry, 1, 0, position)
+      stream.values[stream.count] = cacheEntry
+      stream.lengths[stream.count++] = 0
       addHistogramToken(histograms, TOKEN_CACHE, cacheEntry, 1, 0, distanceCodes)
       updateMatches(matches, pixels, position, 1)
       updateColorCache(cache, cacheBits, pixels, position, 1)
       position += 1
       continue
     }
-    recordToken(stream, TOKEN_LITERAL, color, 1, 0, position)
+    stream.values[stream.count] = color
+    stream.lengths[stream.count++] = 1
     addHistogramToken(histograms, TOKEN_LITERAL, color, 1, 0, distanceCodes)
     updateMatches(matches, pixels, position, 1)
     updateColorCache(cache, cacheBits, pixels, position, 1)
@@ -1050,15 +1024,18 @@ const collectSpatialHistograms = (
 ): readonly PrefixHistograms[] => {
   const groups = Array.from({ length: map.count }, () => createPrefixHistograms(cacheSize))
   const distanceCodes = createDistanceCodeMap(width)
+  let position = 0
   for (let index = 0; index < stream.count; index += 1) {
-    const histograms = groups[entropyGroup(map, stream.positions[index] ?? 0, width)]
+    const length = stream.lengths[index] ?? 0
+    const histograms = groups[entropyGroup(map, position, width)]
+    position += length || 1
     if (!histograms) throw invalidInput('WebP entropy group is missing')
     addHistogramToken(
       histograms,
-      stream.kinds[index] ?? 0,
+      length > 1 ? TOKEN_MATCH : length === 1 ? TOKEN_LITERAL : TOKEN_CACHE,
       stream.values[index] ?? 0,
-      stream.lengths[index] ?? 0,
-      stream.distances[index] ?? 0,
+      length,
+      length > 1 ? (stream.values[index] ?? 0) : 0,
       distanceCodes,
     )
   }
@@ -1102,22 +1079,25 @@ const writeStreamTokens = (
   writer: BitOutput,
   stream: Lz77Stream,
   width: number,
-  tablesFor: (index: number) => PrefixTables,
+  tablesFor: (position: number) => PrefixTables,
 ): void => {
   const distanceCodes = createDistanceCodeMap(width)
+  let position = 0
   for (let index = 0; index < stream.count; index += 1) {
-    const tables = tablesFor(index)
-    const kind = stream.kinds[index] ?? 0
-    if (kind === TOKEN_MATCH) {
-      const lengthCode = prefixCode(stream.lengths[index] ?? 0, 23)
+    const length = stream.lengths[index] ?? 0
+    const tables = tablesFor(position)
+    position += length || 1
+
+    if (length > 1) {
+      const lengthCode = prefixCode(length, 23)
       writeHuffmanSymbol(writer, tables.green, 256 + lengthCode.prefix)
       writer.writeBits(lengthCode.extra, lengthCode.extraBits)
-      const distance = distanceCode(stream.distances[index] ?? 0, distanceCodes)
+      const distance = distanceCode(stream.values[index] ?? 0, distanceCodes)
       writeHuffmanSymbol(writer, tables.distance, distance.prefix)
       writer.writeBits(distance.extra, distance.extraBits)
       continue
     }
-    if (kind === TOKEN_CACHE) {
+    if (length === 0) {
       writeHuffmanSymbol(writer, tables.green, 280 + (stream.values[index] ?? 0))
       continue
     }
@@ -1509,8 +1489,8 @@ const writeMainImage = (
     writer.writeBits(map.bits - 2, 3)
     writeAuxiliaryImage(writer, map.image, map.width)
     for (const groupTables of spatialTables) writePrefixTrees(writer, groupTables)
-    writeStreamTokens(writer, collected.stream, width, (index) => {
-      const group = spatialTables[entropyGroup(map, collected.stream.positions[index] ?? 0, width)]
+    writeStreamTokens(writer, collected.stream, width, (position) => {
+      const group = spatialTables[entropyGroup(map, position, width)]
       if (!group) throw invalidInput('WebP entropy group is missing')
       return group
     })
