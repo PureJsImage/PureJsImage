@@ -122,6 +122,26 @@ describe('VP8L match selection', () => {
     expect(file.length).toBeLessThanOrEqual(395984)
   })
 
+  it('keeps the hash search when only horizontal neighbors repeat', async () => {
+    const width = 400
+    const data = new Uint8Array(width * 320 * 4)
+    let seed = 23
+    for (let y = 0; y < 320; y++) {
+      for (let x = 0; x < width; x++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const i = (y * width + x) * 4
+        if (x & 1) data.copyWithin(i, i - 4, i)
+        else {
+          const shade = x + y + (seed >>> 31)
+          data.set([shade + ((seed >>> 8) & 31), shade, shade + ((seed >>> 16) & 31), 255], i)
+        }
+      }
+    }
+    // Checking only the mean of both directions gave 127,052 bytes.
+    const file = await roundTrip(data, width, 4)
+    expect(file.length).toBeLessThanOrEqual(123268)
+  })
+
   // Byte counts from encoding each page both ways at effort 4.
   it.each([
     { width: 512, height: 384, photo: 24, prediction: 28204, direct: 32704 },

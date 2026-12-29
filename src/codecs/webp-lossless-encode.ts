@@ -574,27 +574,30 @@ const hasPhotoDetail = (pixels: Uint32Array): boolean => {
       }
     }
   }
-  // Uniform noise fills both tables but seldom has a predictable neighbor.
-  return sequences >= 3072 && colors >= 256 && smooth >= 320
+  // Noise has few predictable neighbors. At the other extreme, when
+  // seven in eight steps are smooth, repeated residuals can pay for a hash search.
+  return sequences >= 3072 && colors >= 256 && smooth >= 320 && smooth < 7168
 }
 
 const neighborStats = (pixels: Uint32Array, width: number) => {
   let opaque = true
-  let equalNeighbors = 0
-  let comparisons = 0
+  let left = 0
+  let above = 0
   for (let position = 0; position < pixels.length; position += 1) {
     const color = pixels[position] ?? 0
     if (color >>> 24 !== 255) opaque = false
-    if (position % width !== 0) {
-      if ((pixels[position - 1] ?? 1) === color) equalNeighbors += 1
-      comparisons += 1
-    }
-    if (position >= width) {
-      if ((pixels[position - width] ?? 1) === color) equalNeighbors += 1
-      comparisons += 1
-    }
+    if (position % width !== 0 && pixels[position - 1] === color) left++
+    if (position >= width && pixels[position - width] === color) above++
   }
-  return { equal: comparisons ? equalNeighbors / comparisons : 1, opaque }
+  const horizontal = pixels.length - pixels.length / width
+  const vertical = pixels.length - width
+  const comparisons = horizontal + vertical
+  // Check each direction separately. Repeated columns can hide in the mean.
+  return {
+    equal: comparisons ? (left + above) / comparisons : 1,
+    varied: left * 3 < horizontal && above * 3 < vertical,
+    opaque,
+  }
 }
 
 const applyPredictorTransform = (
@@ -2012,13 +2015,15 @@ const encodeImageStream = (
       )
     restorePaletteEncoding(pixels, palette)
   }
-  const { equal, opaque } =
-    effort >= 2 && nearLossless === 100 ? neighborStats(pixels, width) : { equal: 0, opaque: false }
+  const { equal, opaque, varied } =
+    effort >= 2 && nearLossless === 100
+      ? neighborStats(pixels, width)
+      : { equal: 0, opaque: false, varied: false }
   const simpleEncoding = effort < 2 || equal >= 0.75
   // Hash chains seldom pay for detailed photos. Use the same parse
   // at maximum effort instead of trying both direct and lazy copies.
   const detailed = effort >= 4 && !palette && opaque && pixels.length > 10 * sampleSize
-  const local = detailed && equal < 0.2 && hasPhotoDetail(pixels)
+  const local = detailed && varied && hasPhotoDetail(pixels)
   // At these sizes pricing both samples can visit a third of the image.
   // Keep prediction for icons and compare whole streams on the next sizes.
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
@@ -2056,7 +2061,7 @@ const encodeImageStream = (
   const currentRow = new Uint32Array(width)
   // A page can mix smooth gradients and repeated text. Compare both
   // complete streams, restoring the trial in place for the hash search.
-  if (detailed && equal >= 0.2 && equal < 0.85) {
+  if (detailed && !local && equal >= 0.2 && equal < 0.85) {
     const predictor = selectPredictorModes(pixels, width, height, true)
     applyPredictorTransform(
       pixels,
