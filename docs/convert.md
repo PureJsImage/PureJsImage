@@ -16,7 +16,7 @@ npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
 `width` sets the largest width. A small original stays small. `maxBytes` can shrink it further.
-For an exact canvas, set both dimensions with `fit: 'contain'`. Check the result size.
+For an exact canvas, set both with `fit: 'contain'`.
 Photos come out upright in sRGB. Encoding strips tags by default.
 
 ## Recipe
@@ -93,7 +93,7 @@ console.log(small.size <= 8_000, small.recipe.quality) // true 63
 Quality drops to 50 before shrinking. With `cover`, `contain` or `fill` it can drop to 1.
 
 On `LIMIT_EXCEEDED`, check `error.details.limit`. For `maxBytes`, `smallest` gives
-the smallest trial. A fixed canvas can force low quality.
+the smallest trial.
 
 <a id="limit-memory-for-one-jpeg-resize"></a>
 <a id="which-limit-applies"></a>
@@ -218,7 +218,8 @@ npx esbuild chat.js --bundle --minify --splitting --format=esm --outdir=dist
 ```
 
 Serve all of `dist`. Load `<script type="module" src="dist/chat.js"></script>`.
-Keep dynamic imports split to defer loading until selection in Vite or webpack.
+Vite, webpack and Next.js split by default. Without a build step, import
+from `https://cdn.jsdelivr.net/npm/purejsimage`. Pin the version in production.
 
 ## SVG to PNG
 
@@ -232,7 +233,7 @@ console.log((await convert(svg, { format: 'png' })).width) // 8
 
 ## Other steps: createImageLibrary
 
-Only the codecs you pass are available.
+Filter, draw or keep metadata. Only the codecs you pass work.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -246,7 +247,7 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
 `resize({ width, height })` crops to fill. Set `withoutEnlargement: true` to avoid enlarging.
-Center a smaller PNG on a transparent canvas with
+Center a smaller PNG on a clear canvas:
 `images.create({ width: 256, height: 256 }).composite(bytes, { gravity: 'center' }).webp().toUint8Array()`.
 
 [Steps](index.md#convert) and [optional WebAssembly](https://purejsimage.com/api/#wasm-acceleration).
