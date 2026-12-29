@@ -1001,6 +1001,16 @@ describe('a background in every picture format', () => {
     expect((await pixels(jpeg.bytes)).every((value) => value < 3)).toBe(true)
   })
 
+  it('saves the metadata policy that GIF used when chosen through accept', async () => {
+    const recipe = { accept: ['gif'], metadata: 'basic', color: 'keep', width: 8 } as const
+    const options = { describe: true, verify: true }
+    const made = await convert(files.gps, recipe, options)
+    expect(made.recipe).toMatchObject({ format: 'gif', metadata: 'none', color: 'srgb' })
+    expect(codes(made)).toContain('METADATA_DROPPED')
+    expect(same((await convert(files.gps, made.recipe, options)).bytes, made.bytes)).toBe(true)
+    expect(recipe.metadata).toBe('basic')
+  })
+
   it('fills uncovered parts of a GIF canvas even without a transparent palette entry', async () => {
     const input = await sharp({ create: { width: 8, height: 4, channels: 3, background: 'black' } })
       .gif()
