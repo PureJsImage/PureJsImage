@@ -5,6 +5,7 @@ import type { PhotoJob, Plan } from './photo.ts'
 import type { ConvertFacts, ConvertOptions, ConvertPlan, SourceDescription } from './types.ts'
 
 export interface UploadOptions extends Pick<ConvertOptions, 'describe' | 'verify'> {
+  readonly declared?: { readonly extension?: string; readonly mimeType?: string }
   readonly prepareUpload?: typeof prepareUpload
 }
 export type Upload =

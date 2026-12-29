@@ -57,6 +57,8 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
       const png = await api.convert(small.bytes, { accept })
       const jpeg = await api.convert(square.bytes, { accept })
       const plan = await api.explainConvert(file, { format: 'webp', width: 50 })
+      const mislabeled = new Blob([Uint8Array.from(data)], { type: 'image/png' })
+      const fromBlob = await api.explainConvert(mislabeled, { format: 'webp', width: 50 })
       let refusal: unknown
       try {
         await api.convert(file, { format: 'png', width: 20, maxBase64Bytes: 5 })
@@ -94,6 +96,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
         same: one.bytes.join() === again.bytes.join(),
         many: [small.width, small.height, square.width, square.height],
         plan: [plan.width, plan.height],
+        fromBlob: [fromBlob.width, fromBlob.height],
         wrong,
       }
     },
@@ -107,6 +110,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
     same: true,
     many: [20, 32, 40, 40],
     plan: [50, 80],
+    fromBlob: [50, 80],
   })
   expect(result.changes).toContain('TURNED')
   expect(result.refusal).toEqual({

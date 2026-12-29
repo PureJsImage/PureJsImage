@@ -13,6 +13,7 @@ import { allCodecs } from '../src/codec-entries/all.ts'
 import { chooseImage } from '../src/convert/choice.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { convertWith } from '../src/convert/command.ts'
+import * as descriptions from '../src/convert/describe.ts'
 import { convert as convertPortable } from '../src/convert/index.ts'
 import {
   ChoiceError,
@@ -229,6 +230,28 @@ describe('convert photos', () => {
     await expect(
       convert(files.turned, { format: 'png', region: { ...region, x: 60 } }),
     ).rejects.toThrow('outside the picture of 80 x 120 upright pixels')
+  })
+
+  it('passes a declared Blob type to the reporter without using it to select a reader', async () => {
+    const file = new Blob([Uint8Array.from(files.jpeg)], { type: 'image/png' })
+    const describe = vi
+      .spyOn(descriptions, 'describeSource')
+      .mockImplementation(async () => ({ changes, report }) => ({ changes, report }))
+    try {
+      const recipe = { format: 'png' } as const
+      const options = { describe: true }
+      await convertPortable(file, recipe, options)
+      await explainConvert({ file }, recipe, options)
+      await convertMany({ file }, { small: recipe }, options)
+      expect(describe).toHaveBeenCalledTimes(3)
+      for (const [input] of describe.mock.calls)
+        expect(input).toMatchObject({
+          plan: { file: { metadata: { format: 'jpeg' } } },
+          job: { declared: { mimeType: 'image/png' } },
+        })
+    } finally {
+      describe.mockRestore()
+    }
   })
 
   it('says what the output no longer carries', async () => {

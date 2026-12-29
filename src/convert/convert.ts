@@ -22,6 +22,7 @@ import {
   withSourceSession,
 } from '../source.ts'
 import type { EntrySink } from '../writers/entries.ts'
+import { declaredInput } from './browser-host.ts'
 import {
   type Budget,
   checkBudget,
@@ -248,6 +249,7 @@ export const sourceOf = (input: ImageInput, options: AbortOptions) =>
   createImageSource(input, anySize, options)
 
 function fullOptions(
+  input: unknown,
   options: ConvertOptions & Partial<SinkOptions>,
   destination: Budget['destination'] | undefined,
   names: readonly string[],
@@ -268,7 +270,7 @@ function fullOptions(
 
   const upload = describe || verify || recipes.some((r) => r.metadata || r.color)
   return {
-    ...(describe && { describe }),
+    ...(describe && { describe, declared: declaredInput(input, options.name) }),
     ...(verify && { verify }),
     ...(budget && { budget }),
     ...(upload && { prepareUpload }),
@@ -393,6 +395,7 @@ export function createSingleConvert<Source>(
 
   /** Check the options and give the parts that every route needs. */
   async function start(
+    input: unknown,
     options: ConvertOptions & Partial<SinkOptions>,
     names: readonly string[],
     recipes: readonly ConvertRecipe[],
@@ -402,7 +405,7 @@ export function createSingleConvert<Source>(
       throw invalidInput('Set "dataset" in the recipe, the second argument.')
     checkKeys(options, names, 'option')
     const { signal, codecs = [] } = options
-    const settings = full?.setup(options, destination, names, recipes)
+    const settings = full?.setup(input, options, destination, names, recipes)
     throwIfAborted(signal)
     return {
       platform: await host.platform(),
@@ -471,7 +474,7 @@ export function createSingleConvert<Source>(
         const recipe = validate(merged)
         if (!full && options.maxManagedBytes !== undefined) toolsBudget(options.maxManagedBytes)
         const recipes = [recipe]
-        const job = await start(sink ? { ...options, sink } : options, allowed, recipes)
+        const job = await start(file, sink ? { ...options, sink } : options, allowed, recipes)
         const memory = job.budget && full?.managed(job.budget, file, progress)
         if (isChain(file)) return await (await loadData()).runData(chainRequest(file, recipe, job))
         const execute = memory?.convert ?? run
@@ -520,42 +523,40 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
           throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
         }
       }
-      const job = await start(options, optionNames, Object.values(recipes))
+      const file = isChain(input)
+        ? input
+        : splitPicture<DrawnPage | Source | URL | ReadableStream<Uint8Array>, ConvertRecipe>(
+            input,
+            {},
+          ).file
+      const job = await start(file, options, optionNames, Object.values(recipes))
       const outputs: Record<string, Output> = {}
-      if (isChain(input)) {
+      if (isChain(file)) {
         const names = Object.keys(recipes)
-        const requests = Object.values(recipes).map((recipe) => chainRequest(input, recipe, job))
+        const requests = Object.values(recipes).map((recipe) => chainRequest(file, recipe, job))
         const made = await (await import('./data.ts')).runAll(requests)
         for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
       } else {
-        await open(
-          splitPicture<DrawnPage | Source | URL | ReadableStream<Uint8Array>, ConvertRecipe>(
-            input,
-            {},
-          ).file,
-          Object.values(recipes),
-          options,
-          async (place) => {
-            const pictures = Object.fromEntries(
-              Object.entries(recipes).filter(
-                ([, recipe]) => place.photo && takesPicture(place.photo, recipe),
-              ),
-            )
-            if (place.photo && Object.keys(pictures).length) {
-              const { convertPhotos } = await import('./photo.ts')
-              Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
-            }
-            const names = Object.keys(recipes).filter((name) => !outputs[name])
-            const requests: DataRequest[] = []
-            for (const name of names) {
-              const recipe = recipes[name]
-              if (recipe) requests.push(await dataRequest(place, recipe, job))
-            }
-            if (!requests.length) return
-            const made = await (await import('./data.ts')).runAll(requests)
-            for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
-          },
-        )
+        await open(file, Object.values(recipes), options, async (place) => {
+          const pictures = Object.fromEntries(
+            Object.entries(recipes).filter(
+              ([, recipe]) => place.photo && takesPicture(place.photo, recipe),
+            ),
+          )
+          if (place.photo && Object.keys(pictures).length) {
+            const { convertPhotos } = await import('./photo.ts')
+            Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
+          }
+          const names = Object.keys(recipes).filter((name) => !outputs[name])
+          const requests: DataRequest[] = []
+          for (const name of names) {
+            const recipe = recipes[name]
+            if (recipe) requests.push(await dataRequest(place, recipe, job))
+          }
+          if (!requests.length) return
+          const made = await (await import('./data.ts')).runAll(requests)
+          for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
+        })
       }
       const results: Partial<Record<K, ConvertResult>> = {}
       for (const name in raw) {
@@ -580,7 +581,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const { destination } = options
       if (destination !== undefined && destination !== 'collect' && destination !== 'sink')
         throw invalidInput('Set "destination" to "collect" or "sink".')
-      const job = await start(options, explainOptions, [recipe], destination ?? 'collect')
+      const job = await start(file, options, explainOptions, [recipe], destination ?? 'collect')
       const { explainData } = await import('./data.ts')
       const data = async (request: DataRequest, reason?: string) => {
         const plan = await explainData(request)
