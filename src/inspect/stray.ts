@@ -1,3 +1,5 @@
+import { pdfStart } from '../input-format.ts'
+
 /** SVG has no pixels until the caller draws it. */
 export const svgAdvice =
   'This is SVG. Import rasterizeSvg from purejsimage/svg and call await convert(rasterizeSvg(text), { format: "webp", width: 320 }).'
@@ -50,6 +52,8 @@ export function strayFile(header: Uint8Array): {
       message:
         'This is JSON text, often an error message saved under the name of an image. Read it as text.',
     }
+  // A PDF can start after a print job header and several lines of plain text.
+  if (pdfStart(header) > 0) return { input: 'unknown' }
   if (/\p{L}/u.test(text) && !/[\uFFFD\p{C}]/u.test(text.replace(/[\t\r\n]/gu, '')))
     return {
       input: 'text',

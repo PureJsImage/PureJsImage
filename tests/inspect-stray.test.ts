@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest'
 import { convert, explainConvert } from '../src/convert/index.ts'
 import { inspect } from '../src/inspect/index.ts'
+import { pdf } from './helpers/pdf.ts'
+
+it('opens a PDF whose first bytes look like plain text', async () => {
+  const scan = pdf()
+  const file = Buffer.concat([Buffer.from('scan\n'), scan])
+  const recipe = { format: 'png' } as const
+  expect((await convert(file, recipe)).bytes).toEqual((await convert(scan, recipe)).bytes)
+})
 
 const lfs = `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 12\n`
 
