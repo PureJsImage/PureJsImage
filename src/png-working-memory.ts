@@ -4,13 +4,15 @@ import { PngChunkBudget, readChunkHeader, sourceReadSize } from './codecs/png-ch
 import { decodeBlockRows, scanlineBlockRows } from './codecs/png-common.ts'
 import { parsePng } from './codecs/png-metadata.ts'
 import type { PhotoFile } from './convert/photo.ts'
-import type { ConvertRecipe } from './convert/recipe.ts'
+import { type ConvertRecipe, defaultQuality } from './convert/recipe.ts'
 import { outputSize } from './convert/size.ts'
+import { referenceJpegCodecs } from './decode-scale.ts'
 import { ImageError, invalidInput } from './errors.ts'
 import { imageLimits } from './inspect/limits.ts'
+import { passBytes } from './pass-memory.ts'
 import { boxShrinkFactor } from './resize.ts'
 import { readExactly } from './source.ts'
-import type { WorkingMemoryBuffer } from './working-memory.ts'
+import { jpegWriter, type WorkingMemoryBuffer } from './working-memory.ts'
 
 const KiB = 1024
 
@@ -21,10 +23,13 @@ const KiB = 1024
 export async function pngWorkingMemory(
   ...args:
     | [input: Pick<PhotoFile, 'source' | 'codec'>, reserveHeaders: (bytes: number) => void]
-    | [file: PhotoFile, recipe: ConvertRecipe, destination: 'sink' | 'collect']
+    | [file: PhotoFile, recipe: ConvertRecipe, destination: 'sink' | 'collect', writer?: ImageCodec]
 ) {
   const { source } = args[0]
-  if (args[0].codec !== pngCodec || (args.length === 3 && args[1].format !== 'png'))
+  if (
+    args[0].codec !== pngCodec ||
+    (args.length !== 2 && args[1].format !== 'png' && args[1].format !== 'jpeg')
+  )
     return { reason: 'Choose the built-in PNG reader and PNG output.' }
 
   // Four source pages, a replacement, a crossing read and small header and color tables.
@@ -70,8 +75,16 @@ export async function pngWorkingMemory(
     return { reason: undefined }
   }
   const [file, recipe, destination] = args
+  const jpeg = recipe.format === 'jpeg'
+  const writer = args[3]
+  if (
+    jpeg &&
+    (!writer?.createEncoder ||
+      referenceJpegCodecs.get(writer)?.createEncoder !== writer.createEncoder)
+  )
+    return { reason: 'Choose the built-in JPEG writer.' }
   const { metadata } = file
-  if ((metadata.orientation ?? 1) !== 1 || recipe.region || recipe.background)
+  if ((metadata.orientation ?? 1) !== 1 || recipe.region || (!jpeg && recipe.background))
     return { reason: 'The PNG bound covers a resize without rotation, cropping or a background.' }
   if (recipe.maxBytes !== undefined || recipe.maxBase64Bytes !== undefined)
     return { reason: 'A file size limit can require several PNG encodes.' }
@@ -108,11 +121,7 @@ export async function pngWorkingMemory(
   add('headers', headers)
   const { format, channels } = pngReader(header, pages, add)
   pngResize(width, height, w, h, channels, add)
-  const { primary, indexed } = pngWriter(w, h, channels, destination, add)
-  if (!Number.isSafeInteger(buffers.reduce((sum, item) => sum + item.bytes, 0)))
-    return { reason: 'The PNG memory bound exceeds the safe integer range.' }
-
-  const codec: ImageCodec = {
+  const reader: ImageCodec = {
     ...pngCodec,
     async metadata() {
       return metadata
@@ -121,6 +130,33 @@ export async function pngWorkingMemory(
       const { createPngDecoder } = await import('./codecs/png-decode.ts')
       return createPngDecoder(input, limits, options, undefined, undefined, header)
     },
+  }
+  if (jpeg) {
+    // The JPEG encoder fills transparent samples as it copies a row into its MCU strip.
+    const quality = recipe.quality ?? defaultQuality.jpeg ?? 80
+    jpegWriter(
+      {
+        name: 'output',
+        width: w,
+        height: h,
+        options: { quality },
+        collect: destination === 'collect',
+      },
+      add,
+    )
+    return {
+      requiredBytes: passBytes(buffers),
+      buffers,
+      codec: reader,
+      reason: 'The PNG bound excludes memory inside runtime decompression.',
+    }
+  }
+  const { primary, indexed } = pngWriter(w, h, channels, destination, add)
+  if (!Number.isSafeInteger(buffers.reduce((sum, item) => sum + item.bytes, 0)))
+    return { reason: 'The PNG memory bound exceeds the safe integer range.' }
+
+  const codec: ImageCodec = {
+    ...reader,
     async createEncoder(sink, request) {
       const { runtime } = request
       if (

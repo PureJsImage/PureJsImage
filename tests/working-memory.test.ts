@@ -8,8 +8,11 @@ import { convert, explainConvert } from '../src/convert/node.ts'
 import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { imageLimits, inspectionLimits } from '../src/inspect/limits.ts'
+import { requireMemory } from '../src/pass-memory.ts'
+import { pngWorkingMemory } from '../src/png-working-memory.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
+import { MemorySource, sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { encodeWithBudget, explainVariants, variants } from '../src/variants.ts'
 
 import { encoderStorage } from '../src/working-memory.ts'
@@ -786,3 +789,44 @@ describe('managed conversion', () => {
     },
   )
 })
+
+it.each(['gray', 'palette', 'rgb', 'rgba'])(
+  'bounds %s PNG resized to JPEG with a filled background',
+  async (kind) => {
+    const raw = sharp({ create: { width: 73, height: 45, channels: 4, background: '#b9465875' } })
+    if (kind === 'gray') raw.removeAlpha().toColourspace('b-w')
+    if (kind === 'rgb') raw.removeAlpha()
+    const input = await raw.png({ palette: kind === 'palette', colours: 4 }).toBuffer()
+    const source = new MemorySource(input)
+    const limits = inspectionLimits({})
+    const metadata = await pngCodec.metadata(source, imageLimits(limits, pngCodec))
+    const recipe = { format: 'jpeg', width: 37, quality: 91, background: '#123456' } as const
+    const plan = await pngWorkingMemory(
+      { source, codec: pngCodec, limits, metadata },
+      recipe,
+      'sink',
+      jpegCodec,
+    )
+    if (!plan.requiredBytes || !plan.codec) throw Error(plan.reason)
+    const { requiredBytes, codec } = plan
+    const sink = new Uint8ArraySink()
+    const write = vi.spyOn(sink, 'write')
+    const run = async (limit: number) => {
+      requireMemory(requiredBytes, limit)
+      const image = await createImageLibrary([codec, jpegCodec]).open(source, {
+        colorOutput: 'srgb',
+      })
+      await image
+        .autoOrient()
+        .resize({ width: 37, withoutEnlargement: true })
+        .jpeg({ quality: 91, background: recipe.background })
+        .toSink(sink)
+    }
+    await expect(run(requiredBytes - 1)).rejects.toMatchObject({
+      details: { required: requiredBytes, bytesWritten: 0 },
+    })
+    expect(write).not.toHaveBeenCalled()
+    await run(requiredBytes)
+    expect(sink.toUint8Array()).toEqual((await convert(input, recipe)).bytes)
+  },
+)
