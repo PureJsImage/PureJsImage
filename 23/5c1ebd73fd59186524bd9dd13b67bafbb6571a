@@ -1,0 +1,39 @@
+src/codecs/heif.ts
+  s_8ccd3553d86d61::t_456d74e3b0a2c8 2038-2073,2125-2126,2290,2323-2324,2363,2365-2367,2376
+src/codecs/hevc-cabac.ts
+  s_8ccd3553d86d61::t_ae6c9ae7b7d772 3-16,53-64,138,160,163,167-169,171-172,192-196,198-206
+src/codecs/hevc-picture.ts
+  s_8ccd3553d86d61::t_9a2dfe0ff2cdb2 1171-1174,1179-1182,1195
+src/codecs/hevc-residual.ts
+  s_8ccd3553d86d61::t_7213d832d99ff2 81-83,86-88,122-133,178-193,222-226,232-233,245-247,250-256,312-313,341
+src/codecs/hevc-sao.ts
+  s_8ccd3553d86d61::t_c5b7a916facd70 46-47,53,101
+src/codecs/hevc-transform.ts
+  s_8ccd3553d86d61::t_3990b33cd74518 76-142,214-219
+tests/heif.test.ts
+  s_8ccd3553d86d61::t_428f343c0adf1c 2201-2231
+tests/hevc-cabac.test.ts
+  s_8ccd3553d86d61::t_9b04fb2c99b849 72-88
+tests/hevc-residual.test.ts
+  s_8ccd3553d86d61::t_776237c1e93edc 115-129
+tests/hevc-sao.test.ts
+  s_8ccd3553d86d61::t_1b420ac4de8c54 12-21
+tests/hevc-transform.test.ts
+  s_8ccd3553d86d61::t_db16ea429fd147 1,28-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "235c1ebd73fd59186524bd9dd13b67bafbb6571a",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
