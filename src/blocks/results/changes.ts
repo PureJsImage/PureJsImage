@@ -42,6 +42,27 @@ export const northMessage = change(
   'Drawn with north at the top. The file stores the southern row first, and a region counts from that row.',
 )
 
+export function picturePosition(step: Step): Change[] {
+  return step.map
+    ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]
+    : sizeChanges(step)
+}
+
+export function pictureUnits({ components }: Step): Change[] {
+  const changes: Change[] = []
+  const units = new Set(
+    components.map((item) => item.unit ?? item.conversion?.unit).filter(Boolean),
+  )
+  if (units.size)
+    changes.push(
+      change(
+        'UNITS_DROPPED',
+        `The picture leaves out the units of the values (${[...units].join(', ')}).`,
+      ),
+    )
+  return changes
+}
+
 /** What a picture no longer says about the samples it was made from. */
 export function pictureChanges(
   { step, turned }: Drawing,
@@ -52,7 +73,7 @@ export function pictureChanges(
     background,
   }: Pick<OutputOptions, 'palette' | 'background'> & { readonly format: PictureFormat },
 ): Change[] {
-  const { image, components, map, window } = step
+  const { image, components, window } = step
   const { stored = image.type } = step
   const { kind } = image
   const changes: Change[] = []
@@ -85,16 +106,7 @@ export function pictureChanges(
     changes.push(
       change('PRECISION_REDUCED', `${bitsOf(stored)} bits for each sample became ${seen.bits}.`),
     )
-  const units = new Set(
-    components.map((item) => item.unit ?? item.conversion?.unit).filter(Boolean),
-  )
-  if (units.size)
-    changes.push(
-      change(
-        'UNITS_DROPPED',
-        `The picture leaves out the units of the values (${[...units].join(', ')}).`,
-      ),
-    )
+  changes.push(...pictureUnits(step))
   const { missing } = painted
   if (missing)
     changes.push(
@@ -103,9 +115,7 @@ export function pictureChanges(
         `${upper(percent(missing, painted.present + missing))} of the samples are missing. They have the color ${background ?? '#000000'}.`,
       ),
     )
-  if (map)
-    changes.push(change('POSITION_DROPPED', 'The file has a place on a map. The output has none.'))
-  else changes.push(...sizeChanges(step))
+  changes.push(...picturePosition(step))
   changes.push(...alphaChanges(seen, format, background))
   changes.push(...blankChanges(seen, !!background || format === 'jpeg'))
   return changes

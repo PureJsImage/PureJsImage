@@ -8,9 +8,14 @@ import {
 } from '../blocks/chain.ts'
 import { blocks, checkProgram, type ProgramStep } from '../blocks/check.ts'
 import { OpenChoiceError } from '../blocks/choice.ts'
-import { pictureChanges } from '../blocks/results/changes.ts'
+import {
+  northMessage,
+  pictureChanges,
+  picturePosition,
+  pictureUnits,
+} from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
-import { mimeTypeOf } from '../blocks/results/samples.ts'
+import { mimeTypeOf, sampleLosses, turnSamples } from '../blocks/results/samples.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
 import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
@@ -32,7 +37,7 @@ import {
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import type { ImageSink } from '../sink.ts'
 import type { EntrySink } from '../writers/entries.ts'
-import { sampleBytes } from '../writers/tiles.ts'
+import { isFloat, sampleBytes } from '../writers/tiles.ts'
 import {
   backgroundOf,
   encodingFor,
@@ -287,6 +292,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
 class Fit {
   /** The image before it, and what became of it. */
   input: Step | undefined
+  resized: Step | undefined
   size: OutputSize | undefined
   resize: OperationJsonObject | undefined
   readonly step: ProgramStep
@@ -321,7 +327,8 @@ class Fit {
             }
             this.resize = values
             const { connect } = await load('resize')
-            return connect(input, { ...values }, context)
+            this.resized = await connect(input, { ...values }, context)
+            return this.resized
           },
         }),
       },
@@ -647,6 +654,25 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     format === 'png' && input.image.kind === 'color' && type === 'uint16' && !recipe.range
   if (pictures && !deep && input.image.kind !== 'labels' && bits > 8)
     changes.push(precisionLoss(bits, 8))
+  if (request.describe) {
+    const step = fit.resized ?? input
+    if (format && !isPictureFormat(format)) {
+      changes.push(...sampleLosses(step, format, turnSamples(step, format)))
+    } else {
+      if (step.southFirst) changes.push(northMessage)
+      changes.push(...pictureUnits(step), ...picturePosition(step))
+      if (
+        step.image.kind !== 'labels' &&
+        (isFloat(type) ||
+          input.components.some((c) => c.missing.length) ||
+          (size.resize?.fit === 'contain' && step.image.kind === 'values'))
+      )
+        changes.push({
+          ...change('MISSING_SAMPLES', 'Some samples may be missing.'),
+          possible: true,
+        })
+    }
+  }
   const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
   const result: ConvertPlan = {
     ...(format

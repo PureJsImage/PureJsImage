@@ -103,7 +103,7 @@ function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
 }
 
 /** What the file cannot say, besides the changes that its writer reports. */
-function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
+export function sampleLosses(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const { unit, conversion } = components.find((item) => item.unit || item.conversion) ?? {}
   const own = !map && !lengthUnit(image.place.space) && !lengthOf(step)
@@ -170,6 +170,9 @@ function writtenImage(
   }
 }
 
+export const turnSamples = (input: Step, format: SampleFormat) =>
+  input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
+
 /** A file that holds the samples as numbers. NPY keeps the rows in the order of the file. */
 export async function samplesOf(
   context: Context,
@@ -180,7 +183,7 @@ export async function samplesOf(
 ): Promise<EngineValue<WrittenFile>> {
   if (sink && 'put' in sink && format !== 'ome-zarr')
     throw invalidInput(`A folder takes "ome-zarr" only. "${format}" is one file.`)
-  const turned = input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
+  const turned = turnSamples(input, format)
   const planes = (input.planes?.steps ?? [input]).map((plane) => {
     const step = turned ? northFirst(context, plane) : plane
     if (!step.image.compact) return step
@@ -288,7 +291,7 @@ export async function samplesOf(
     await file.finish()
     const { writer, output } = file
     const bytes = output.bytes()
-    const changes = [...lost(step, format, turned), ...stack.changes, ...writer.changes]
+    const changes = [...sampleLosses(step, format, turned), ...stack.changes, ...writer.changes]
     if (dropped.size)
       changes.push(
         change(
