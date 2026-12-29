@@ -1,0 +1,69 @@
+docs/uploads.md
+  s_9f74f7604127cc::t_96b2f703744043 1-8,14-29,31-32,34-36,39-175,178,180-183
+  s_9f74f7604127cc::t_36c002502f1bf2 11,30
+  s_9f74f7604127cc::t_e5b7643a058531 9-10,12-13,33,37-38,176-177,179,184-185
+scripts/check-docs-examples.ts
+  s_9f74f7604127cc::t_96cfa5dc37c0f2 44
+  s_9f74f7604127cc::t_2fe7c3598784db 146-153
+scripts/check-package-guides.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 92
+docs-astro/src/pages/guides/uploads.astro
+  s_9f74f7604127cc::t_36c002502f1bf2 1-47
+README.md
+  s_9f74f7604127cc::t_36c002502f1bf2 75
+docs/image-memory.md
+  s_9f74f7604127cc::t_36c002502f1bf2 144-146
+  s_9f74f7604127cc::t_72a5b7ff982658 10,68-70,72-73,90-91,93-95,97,99-104,111-112,116-119,127-133
+docs/convert.md
+  s_9f74f7604127cc::t_9b1f19ace94e94 126,135
+  s_9f74f7604127cc::t_36c002502f1bf2 110,134
+  s_9f74f7604127cc::t_e5b7643a058531 202
+  s_9f74f7604127cc::t_72a5b7ff982658 18-19,30,35,38-39,41,61-62,105-106,144,160,183-184,194-195,222,226
+docs-astro/src/pages/guides.astro
+  s_9f74f7604127cc::t_36c002502f1bf2 74
+docs-astro/src/pages/guides/image-memory.md.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 3,5
+docs-astro/src/pages/image-upload-test.md.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 9
+scripts/stage-package.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 36
+docs-astro/src/pages/guides/uploads.md.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 1-5
+docs-astro/src/pages/image-upload-test.astro
+  s_9f74f7604127cc::t_36c002502f1bf2 93
+npm/AGENTS.md
+  s_9f74f7604127cc::t_36c002502f1bf2 21,52
+docs-astro/src/pages/search.json.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 25-27,30
+  s_9f74f7604127cc::t_f594d741d5f1bf 28-29
+  s_9f74f7604127cc::t_66f1695f11a30b 24
+tests/package-guides.test.ts
+  s_9f74f7604127cc::t_36c002502f1bf2 62,283
+  s_9f74f7604127cc::t_2fe7c3598784db 13-14,151-153,155-213
+  s_9f74f7604127cc::t_96cfa5dc37c0f2 16
+  s_9f74f7604127cc::t_40cc101c4082a7 154,214-215
+docs-astro/src/pages/guides/image-memory.astro
+  s_9f74f7604127cc::t_36c002502f1bf2 37
+docs/index.md
+  s_9f74f7604127cc::t_36c002502f1bf2 87,90-92,94-95
+  s_9f74f7604127cc::t_9b1f19ace94e94 89,98
+docs-astro/src/data/llms.txt
+  s_9f74f7604127cc::t_2fe7c3598784db 9
+  s_9f74f7604127cc::t_36c002502f1bf2 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "66785290168a336076a52d2603cc5853b0be42c5",
+  "prompts": {},
+  "sessions": {
+    "s_9f74f7604127cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c245-afc5-7ad2-a07c-ae358ebfa350",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
