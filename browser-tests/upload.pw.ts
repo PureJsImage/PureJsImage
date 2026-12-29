@@ -1,122 +1,24 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { build } from 'esbuild'
 import sharp from 'sharp'
-import { defaults, exampleCode, hosts } from '../docs-astro/src/scripts/upload-worker/settings.ts'
+import { defaults, exampleCode } from '../docs-astro/src/scripts/upload-worker/settings.ts'
+import { checkPrograms } from './upload-programs.ts'
 
 const route = '/image-upload-test/'
 const input = resolve('docs-astro/public/demo-data/upload/sideways.jpg')
-test('the four displayed programs make the same three upright copies', async ({ page }) => {
-  await page.goto(route)
-  for (const host of hosts) {
-    await page.getByRole('button', { name: host, exact: true }).click()
-    const source = exampleCode(defaults, host)
-    expect(await page.locator('#snippet').textContent()).toBe(source)
-    expect(source).not.toContain('\n\n\n')
-    expect(source.slice(0, 750)).toContain('return convertMany(input, recipes, options)')
-  }
-  const folder = mkdtempSync(join(tmpdir(), 'upload-'))
-  try {
-    // Node resolves from this checkout. Change directories only after loading the module.
-    const node = (source: string) =>
-      execFileSync(process.execPath, ['--input-type=module', '-', input], {
-        input: `process.chdir(${JSON.stringify(folder)})\n${source}`,
-        encoding: 'utf8',
-      })
-    node(exampleCode(defaults, 'Node.js'))
-    const lambda = node(`${exampleCode(defaults, 'Lambda')}
-import {readFileSync} from 'node:fs'
-const answer=await handler({image:readFileSync(process.argv[2]).toString('base64')})
-console.log(Object.values(answer).map(x=>x.image).join(' '))`)
-      .trim()
-      .split(' ')
-    const bundle = await build({
-      stdin: {
-        contents:
-          exampleCode(defaults, 'Browser') +
-          '\n' +
-          "import endpoint from './endpoint.js'; globalThis.endpoint=endpoint",
-        resolveDir: process.cwd(),
-      },
-      plugins: [
-        {
-          name: 'example',
-          setup(api) {
-            api.onResolve({ filter: /^\.\/endpoint\.js$/ }, () => ({
-              path: 'endpoint',
-              namespace: 'upload',
-            }))
-            api.onLoad({ filter: /.*/, namespace: 'upload' }, () => ({
-              contents: exampleCode(defaults, 'Worker'),
-              resolveDir: process.cwd(),
-            }))
-          },
-        },
-      ],
-      tsconfigRaw: {},
-      bundle: true,
-      format: 'esm',
-      platform: 'browser',
-      write: false,
-      metafile: true,
+for (const heic of [false, true])
+  for (const format of ['webp', 'jpeg', 'avif'] as const)
+    test(`packed programs with ${heic ? 'HEIC' : 'JPEG'} input and ${format} output`, async ({
+      page,
+    }) => {
+      await checkPrograms(page, heic, format)
     })
-    expect(Object.keys(bundle.metafile.inputs).some((key) => key === 'dist/convert/index.js')).toBe(
-      true,
-    )
-    const body = bundle.outputFiles[0]?.text
-    if (!body) throw Error('Missing browser example')
-    await page.route('/upload-example', (r) =>
-      r.fulfill({ contentType: 'text/html', body: '<input type="file"><output></output>' }),
-    )
-    await page.goto('/upload-example')
-    await page.addScriptTag({ type: 'module', content: body })
-    await page.locator('input').setInputFiles(input)
-    await expect(page.locator('output a')).toHaveCount(3)
-    const images = await page.evaluate(async () => {
-      const file = document.querySelector('input')?.files?.[0]
-      const scope: unknown = globalThis
-      if (!file || !scope || typeof scope !== 'object' || !('endpoint' in scope))
-        throw Error('No input')
-      const endpoint = scope.endpoint
-      if (
-        !endpoint ||
-        typeof endpoint !== 'object' ||
-        !('fetch' in endpoint) ||
-        typeof endpoint.fetch !== 'function'
-      )
-        throw Error('No handler')
-      const reply: unknown = await endpoint.fetch({ method: 'POST', body: file.stream() })
-      if (!(reply instanceof Response)) throw Error('No response')
-      if (!reply.ok) throw Error(await reply.text())
-      const data = await reply.formData()
-      const result = []
-      for (const a of document.querySelectorAll<HTMLAnchorElement>('output a')) {
-        const part = data.get(a.download.split('.')[0] ?? '')
-        if (!(part instanceof Blob)) throw Error('Missing copy')
-        const bytes = await (await fetch(a.href)).arrayBuffer()
-        const encode = (buffer: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
-        result.push([encode(bytes), encode(await part.arrayBuffer())])
-      }
-      return result
-    })
-    for (const [i, key] of ['small', 'medium', 'large'].entries()) {
-      const expected = readFileSync(join(folder, `${key}.webp`))
-      expect(await sharp(expected).metadata()).toMatchObject({
-        format: 'webp',
-        width: [320, 600, 600][i],
-      })
-      expect(lambda[i]).toBe(expected.toString('base64'))
-      expect(images[i]).toEqual([lambda[i], lambda[i]])
-    }
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-})
 
-test('only previews load at first and HEIC needs a new choice on every file', async ({ page }) => {
+test('only previews load at first and HEIC needs a new choice on every file', async ({
+  page,
+  browserName,
+}) => {
   const requests: string[] = []
   page.on('request', (req) => requests.push(req.url()))
   await page.goto(route)
@@ -126,10 +28,15 @@ test('only previews load at first and HEIC needs a new choice on every file', as
   await page.goto(`${route}?example=heic`)
   await expect(page.locator('#heicPreview')).toBeVisible()
   await expect(page.locator('#gate')).toContainText('patent rights')
-  await expect(page.locator('#allow')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Load the experimental HEIC reader' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'All examples' })).toBeVisible()
   expect(requests.some((url) => /\/heic-[\w-]+\.js/.test(url))).toBe(false)
   await page.locator('#allow').click()
   await expect(page.locator('#outputs a')).toHaveCount(2)
+  if (browserName === 'chromium')
+    expect(requests.some((url) => /\/heic-[\w-]+\.js/.test(url))).toBe(true)
   await expect(page.locator('#embedded img')).toHaveCount(1)
   await page.locator('#pick').setInputFiles('docs-astro/public/demo-data/upload/galaxy.heic')
   await expect(page.locator('#allow')).toBeVisible()
@@ -143,7 +50,7 @@ test('only previews load at first and HEIC needs a new choice on every file', as
 test('replacement, cancellation, page selection and refused limits', async ({ page }) => {
   await page.goto(route)
   await page.locator('[data-id=large]').click()
-  await page.locator('#cancel').click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.locator('#gallery')).toBeVisible()
   await page.locator('[data-id=large]').click()
   await page.locator('#pick').setInputFiles(input)
@@ -154,7 +61,7 @@ test('replacement, cancellation, page selection and refused limits', async ({ pa
   await page.locator('#back').click()
   await page.locator('[data-id=fax]').click()
   await expect(page.locator('#afterTitle')).toContainText('Page 2')
-  await page.locator('[name=page]').selectOption({ value: '0' })
+  await page.getByRole('combobox', { name: 'Page', exact: true }).selectOption({ value: '0' })
   await expect(page.locator('#snippet')).toContainText('frame: 0')
   await expect(page.locator('#outputs a')).toHaveCount(2)
   await expect(page.locator('#heading')).toHaveText('Two-page fax')
@@ -168,7 +75,8 @@ test('the examples and instructions work without scripts', async ({ browser }) =
   await page.goto(route)
   await expect(page.locator('#gallery img')).toHaveCount(40)
   await expect(page.locator('#more tbody a')).toHaveCount(20)
-  await expect(page.locator('#snippet')).toContainText('convertMany')
+  await expect(page.locator('#quick')).toContainText('Your picture stays in this browser')
+  await expect(page.locator('#snippet')).toHaveText(exampleCode(defaults, 'Browser'))
   await expect(page.locator('#drop')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await page.close()
@@ -193,6 +101,8 @@ for (const first of [0, 5, 10, 15])
       await expect(page.locator('#before > *').first()).toBeVisible()
       await expect(page.locator('#after > *').first()).toBeVisible()
       await expect(page.locator('#answer')).toContainText('→')
+      for (const img of await page.locator('#report img, #outputs img, #report video').all())
+        await expect(img).toHaveAccessibleName(/\S/)
       expect(new URL(page.url()).searchParams.get('example')).toBe(id)
       if (['psd', 'fax', 'raw'].includes(id ?? '')) {
         await expect(page.locator('#step')).toHaveText('What <img> shows')
@@ -207,9 +117,8 @@ for (const first of [0, 5, 10, 15])
         await expect(page.locator('#before img')).toHaveJSProperty('naturalWidth', 720)
       if (id === 'large') {
         await expect(page.locator('#before .square')).toContainText('96 MB')
-        if (await page.locator('#boundNote').isVisible())
-          await expect(page.locator('.square')).toHaveCount(2)
-        else await expect(page.locator('#after img')).toBeVisible()
+        await expect(page.locator('#boundNote')).toBeVisible()
+        await expect(page.locator('.square')).toHaveCount(2)
       }
       if (id === 'bmp') await expect(page.locator('.square')).toHaveCount(2)
       if (id !== 'cut') {
@@ -263,28 +172,33 @@ test('small and large screens keep the controls, comparisons and code in view', 
 test('format, quality and the joint memory limit follow the latest settings', async ({ page }) => {
   await page.goto(route)
   await page.locator('[data-id=position]').click()
-  await page.locator('[name=format]').selectOption('jpeg')
+  await page.locator('[name=metadata]').selectOption('basic')
   await page.locator('[name=quality]').fill('72')
   await page.locator('[name=limit]').selectOption('128')
   await expect(page.locator('#progress')).toBeHidden()
-  if (await page.locator('#boundNote').isVisible()) {
-    await expect(page.locator('#outputs a')).toHaveCount(2)
-    await expect(page.locator('#plan')).toContainText('Upper bound for all copies')
-    await expect(page.locator('#bars .fill')).toHaveCount(2)
-    for (const bar of await page.locator('#bars .fill').all()) await expect(bar).toBeVisible()
-  } else {
-    await expect(page.locator('#finding')).toContainText('No copies were made')
-    await expect(page.locator('#plan')).toContainText('no upper bound')
-    await expect(page.locator('#outputs a')).toHaveCount(0)
-    await expect(page.locator('#bars .fill')).toHaveCount(0)
-  }
+  await expect(page.locator('#outputs a')).toHaveCount(2)
+  await expect(page.locator('#written')).toContainText('Demo camera')
+  await expect(page.locator('#plan')).toHaveText(
+    /Upper bound for all copies · [\d,]+ bytes · 128\sMiB limit/,
+  )
+  await expect(page.locator('#bars .fill')).toHaveCount(2)
+  for (const bar of await page.locator('#bars .fill').all()) await expect(bar).toBeVisible()
+  for (const host of ['Worker · 128 MB', 'Lambda · 256 MB', 'Lambda · 512 MB'])
+    await expect(page.locator('#bars')).toContainText(host)
   await expect(page.locator('#snippet')).toHaveText(
-    exampleCode({ ...defaults, quality: 72, format: 'jpeg', limit: 128 }, 'Browser'),
+    exampleCode({ ...defaults, quality: 72, metadata: 'basic', limit: 128 }, 'Browser'),
   )
   await page.locator('[name=limit]').selectOption('0')
   await page.locator('[name=format]').selectOption('avif')
   await expect(page.locator('#afterTitle')).toContainText('AVIF', { timeout: 30000 })
   await expect(page.locator('#outputs a').last()).toHaveAttribute('download', 'large.avif')
+  await page.locator('#back').click()
+  await page.locator('[data-id=sunrise]').click()
+  await expect(page.locator('#plan')).toContainText(
+    '16-bit PNG samples need larger rows and color tables.',
+  )
+  await expect(page.locator('#bars')).toBeEmpty()
+  await expect(page.locator('#boundNote')).toBeHidden()
 })
 
 test('a dropped file named position.jpg shows only what its pixels and tags support', async ({
@@ -322,7 +236,7 @@ test('share a comparison and reveal a local position only by choice', async ({ p
   await expect(slider).toHaveValue('50')
   await slider.press('ArrowRight')
   await expect(slider).toHaveValue('51')
-  await expect(page.locator('#bars .fill')).toHaveCount(0)
+  await expect(page.locator('#bars .fill')).toHaveCount(2)
   await page.locator('#pick').setInputFiles('docs-astro/public/demo-data/upload/position.jpg')
   await expect(page.locator('#before')).toContainText('This photo says where it was taken')
   expect(new URL(page.url()).search).toBe('')
