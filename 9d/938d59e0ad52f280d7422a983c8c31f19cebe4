@@ -1,0 +1,23 @@
+tests/webp-intra-modes.test.ts
+  s_e0afdd05acf6bf::t_dffacdb04b4234 181-208
+src/codecs/webp-lossy-encode.ts
+  s_e0afdd05acf6bf::t_ce9907b143798c 675-712,2199
+tests/webp-encode.test.ts
+  s_e0afdd05acf6bf::t_4c9c91678fff93 143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d938d59e0ad52f280d7422a983c8c31f19cebe4",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
