@@ -10,13 +10,13 @@ import { pngCodec } from '../src/codec-entries/png.ts'
 import { exifPosition } from '../src/convert/metadata.ts'
 import { convert } from '../src/convert/node.ts'
 import { inspectGainMapImage } from '../src/hdr/index.ts'
-import { createPureJsImageSrgbIcc } from '../src/srgb-icc.ts'
 import { inspect } from '../src/inspect/index.ts'
 import { defaultImageLimits as limits } from '../src/limits.ts'
 import { readXmp } from '../src/photo-metadata.ts'
 import { directory } from '../src/photo-tags.ts'
 import { header, isDng } from '../src/scientific/formats/dng/header.ts'
 import { MemorySource } from '../src/source.ts'
+import { createPureJsImageSrgbIcc } from '../src/srgb-icc.ts'
 import { adobeRgbProfile, displayP3RgbProfile } from './icc-fixtures.ts'
 
 const folder = '/demo-data/upload/'
@@ -239,10 +239,21 @@ it.each(uploadExamples)('$id matches its bytes, pictures and metadata', async (e
         width * height * 3,
       )
       break
-    case 'logo':
+    case 'logo': {
       expect(m.hasAlpha).toBe(true)
       expect((await sharp(await sharp(b).jpeg().toBuffer()).metadata()).hasAlpha).toBe(false)
+      const alpha = await sharp(b).extractChannel('alpha').raw().toBuffer()
+      expect(alpha.filter((v) => v > 0 && v < 255)).toHaveLength(47532)
+      const web = await convert(
+        b,
+        { format: 'webp', quality: 78, metadata: 'none', color: 'srgb', width: 1600 },
+        { describe: true, verify: true },
+      )
+      expect((await sharp(web.bytes).extractChannel('alpha').raw().toBuffer()).equals(alpha)).toBe(
+        true,
+      )
       break
+    }
     case 'screen': {
       const pixels = await sharp(b).raw().toBuffer()
       const copy = await sharp(await sharp(b).jpeg({ quality: 80 }).toBuffer())
