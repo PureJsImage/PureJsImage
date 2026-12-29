@@ -406,13 +406,10 @@ const subtractGreen = (color: number): number => {
 
 const clampByte = (value: number): number => (value < 0 ? 0 : value > 255 ? 255 : value)
 
+// Average each byte separately. Drop its low bit before shifting to
+// prevent carry between adjacent channels.
 const averageColors = (first: number, second: number): number =>
-  pack(
-    (channel(first, 24) + channel(second, 24)) >>> 1,
-    (channel(first, 16) + channel(second, 16)) >>> 1,
-    (channel(first, 8) + channel(second, 8)) >>> 1,
-    (channel(first, 0) + channel(second, 0)) >>> 1,
-  )
+  ((first & second) + (((first ^ second) & 0xfefefefe) >>> 1)) >>> 0
 
 const selectColor = (left: number, top: number, topLeft: number): number => {
   const blueEstimate = channel(left, 0) + channel(top, 0) - channel(topLeft, 0)
@@ -471,18 +468,12 @@ const predictedColor = (
   throw invalidInput('WebP predictor mode is invalid')
 }
 
-const residualCost = (residual: number): number => {
-  const blue = channel(residual, 0)
-  const green = channel(residual, 8)
-  const red = channel(residual, 16)
-  const alpha = channel(residual, 24)
-  return (
-    Math.min(blue, 256 - blue) +
-    Math.min(green, 256 - green) +
-    Math.min(red, 256 - red) +
-    Math.min(alpha, 256 - alpha)
-  )
-}
+// The magnitude of a signed byte is its distance from zero modulo 256.
+const residualCost = (residual: number): number =>
+  Math.abs((residual << 24) >> 24) +
+  Math.abs((residual << 16) >> 24) +
+  Math.abs((residual << 8) >> 24) +
+  Math.abs(residual >> 24)
 
 const predictorSizeBits = 4
 const predictorBlockSize = 1 << predictorSizeBits
@@ -1509,11 +1500,11 @@ const applyNearLossless = (pixels: Uint32Array, quality: number): void => {
   }
 }
 
-const chooseColorCacheBits = (pixels: Uint32Array): number => {
+const chooseColorCacheBits = (pixels: Uint32Array, direct: boolean): number => {
   if (pixels.length < 4096) return 0
   const cache8 = new Uint32Array(256)
   const cache9 = new Uint32Array(512)
-  const wideBits = pixels.length >= 65536 ? 11 : 10
+  const wideBits = direct && pixels.length >= 65536 ? 11 : 10
   const wideCache = new Uint32Array(1 << wideBits)
   let hits8 = 0
   let hits9 = 0
@@ -1569,9 +1560,10 @@ const writeMainImage = (
   alphaCounts?: Uint32Array,
   rows = 0,
   search: MaskSearch = 'full',
+  direct = false,
 ): void => {
   const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
-  const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
+  const cacheBits = deepSearch ? chooseColorCacheBits(pixels, direct) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
@@ -1683,56 +1675,44 @@ const encodePaletteImageBits = (
   return writer.finish()
 }
 
-// A few runs of adjacent pixels distinguish flat artwork from noisy photos.
-// Prediction breaks up repeated colors in drawings with antialiased edges.
-const directTransform = (
-  pixels: Uint32Array,
-  width: number,
-  compare: boolean,
-): 'green' | 'raw' | 'compare' | undefined => {
-  if (pixels.length < 16384) return
-  const colors = new Uint8Array(2048)
-  let distinct = 0
-  let equal = 0
-  let vertical = 0
-  let gray = 0
-  let opaque = true
-  for (let run = 0; run < 256; run++) {
-    const start = Math.floor(((run + 0.5) * (pixels.length - 16)) / 256)
-    for (let i = start; i < start + 16; i++) {
-      const pixel = pixels[i] ?? 0
-      const index = colorCacheIndex(pixel, 11)
-      if (!colors[index]) {
-        colors[index] = 1
-        distinct++
-      }
-      if (!compare && distinct > 512) return
-      if (pixel >>> 24 !== 255) opaque = false
-      if (pixel === pixels[i - width]) vertical++
-      if (pixel === pixels[i - 1]) equal++
-      if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
-    }
+// Price strips from across the image with the actual match finder, cache
+// and prefix codes. Stagger the offsets so a regular grid does not keep
+// sampling the same column. Stay below the large match table cutoff.
+const sampleSize = 12 * 1024
+const sampleRatio = (pixels: Uint32Array, width: number, simple: boolean, size: number): number => {
+  const span = Math.min(128, width)
+  const sample = new Uint32Array(size)
+  for (let i = 0; i < sample.length; i += span) {
+    const offset = ((i / span) * 0.618033989) % 1
+    const start = Math.floor(((i + span * offset) * (pixels.length - span)) / sample.length)
+    const end = Math.min(sample.length, i + span)
+    for (let j = i; j < end; j++) sample[j] = subtractGreen(pixels[start + j - i] ?? 0)
   }
-  // A gradient across rows can have long horizontal runs. Preserve
-  // prediction when most of those runs change color in the next row.
-  if (equal >= 3072 && vertical * 2 < equal) return compare ? 'compare' : undefined
-  const mostlyGray = gray >= 3840
-  // Antialiasing adds many shades to text. Broad flat areas in both
-  // directions still favor copying the original colors on opaque screens.
-  if (!compare && opaque && !mostlyGray && distinct <= 512 && equal >= 2816 && vertical >= 2560)
-    return 'green'
-  // A few off-gray colors can push an otherwise regular gray pattern
-  // past the palette limit. Prediction still captures its repeated rows.
-  if (opaque && mostlyGray && gray < 4096 && vertical >= 2048) return
-  // Short gray runs alone can be noise. Look for structure between rows.
-  if (distinct <= 320 && equal >= 2048 && (!mostlyGray || vertical >= 1024)) {
-    if (compare && vertical < 1024) return 'compare'
-    return mostlyGray && equal < 3072 ? 'raw' : 'green'
-  }
-  // At maximum effort compare prediction with subtract-green unless the
-  // sample has many colors and few repeated neighbors in either direction.
-  if (compare && (distinct <= 320 || equal + vertical >= 512)) return 'compare'
+  const direct = new BitCounter()
+  writeMainImage(direct, sample, span, true, 4)
+  // Left prediction commutes with subtract-green. Work backwards to
+  // preserve the preceding pixel without another sample buffer.
+  for (let i = sample.length - 1; i > 0; i--)
+    sample[i] = pixelResidual(sample[i] ?? 0, sample[i - 1] ?? 0)
+  const predicted = new BitCounter()
+  writeMainImage(predicted, sample, span, !simple, 4)
+  return direct.bits / predicted.bits
 }
+
+const preferDirect = (pixels: Uint32Array, width: number, simple: boolean): boolean => {
+  const ratio = sampleRatio(pixels, width, simple, sampleSize)
+  // On detailed images the full predictor search can beat the left
+  // predictor in the sample. Require a larger saving to skip it.
+  if (!simple) return ratio < 0.875
+  if (ratio < 0.9) return true
+  if (ratio >= 1) return false
+  // A different spacing catches photos between strips on mixed pages.
+  // Give each sample equal weight and leave a margin for sampling error.
+  return (ratio + sampleRatio(pixels, width, true, 8192)) / 2 < 0.9375
+}
+
+const smaller = (best: Uint8Array | undefined, candidate: Uint8Array): Uint8Array =>
+  best && best.length <= candidate.length ? best : candidate
 
 // Encodes packed ARGB pixels as a VP8L image stream without the 5-byte VP8L
 // header. The transforms run in place, so `pixels` is consumed.
@@ -1751,40 +1731,52 @@ const encodeImageStream = (
     if (mask) return mask
   }
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
-  let alternative = palette
-    ? encodePaletteImageBits(palette, effort >= 3, effort, capacity)
-    : undefined
-  if (palette) restorePaletteEncoding(pixels, palette)
-
-  if (!palette && effort >= 4 && nearLossless === 100) {
-    const direct = directTransform(pixels, width, effort === 6)
-    if (direct) {
-      const writer = new BitWriter(capacity)
-      if (direct !== 'raw') {
-        writer.writeBits(1, 1)
-        writer.writeBits(2, 2)
-        applySubtractGreen(pixels, kernel)
-      }
-      writer.writeBits(0, 1)
-      writeMainImage(writer, pixels, width, true, effort)
-      if (direct !== 'compare') return writer.finish()
-      alternative = writer.finish()
-      // Restore the original in place for the second pass.
-      for (let i = 0; i < pixels.length; i++) {
-        const pixel = pixels[i] ?? 0
-        const green = channel(pixel, 8)
-        pixels[i] = pack(
-          channel(pixel, 24),
-          channel(pixel, 16) + green,
-          green,
-          channel(pixel, 0) + green,
-        )
-      }
-    }
+  // Keep only the shortest completed stream and one trial writer. At
+  // effort 6 include the default parse before trying lazy matches.
+  const first = effort === 6 ? 4 : effort
+  let alternative: Uint8Array | undefined
+  if (palette) {
+    for (let pass = first; pass <= effort; pass += 2)
+      alternative = smaller(
+        alternative,
+        encodePaletteImageBits(palette, effort >= 3, pass, capacity),
+      )
+    restorePaletteEncoding(pixels, palette)
   }
-
   const simpleEncoding =
     effort < 2 || (nearLossless === 100 && prefersSimpleEncoding(pixels, width))
+  // At these sizes pricing both samples can visit a third of the image.
+  // Keep prediction for icons and compare whole streams on the next sizes.
+  const compare = effort === 6 || pixels.length <= 10 * sampleSize
+  if (
+    !palette &&
+    effort >= 4 &&
+    nearLossless === 100 &&
+    pixels.length >= (effort === 6 ? 16384 : 2 * sampleSize) &&
+    (compare || preferDirect(pixels, width, simpleEncoding))
+  ) {
+    applySubtractGreen(pixels, kernel)
+    for (let pass = first; pass <= effort; pass += 2) {
+      const writer = new BitWriter(capacity)
+      writer.writeBits(1, 1)
+      writer.writeBits(2, 2)
+      writer.writeBits(0, 1)
+      writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', true)
+      if (!compare) return writer.finish()
+      alternative = smaller(alternative, writer.finish())
+    }
+    // Restore the original in place for the second pass.
+    for (let i = 0; i < pixels.length; i++) {
+      const pixel = pixels[i] ?? 0
+      const green = channel(pixel, 8)
+      pixels[i] = pack(
+        channel(pixel, 24),
+        channel(pixel, 16) + green,
+        green,
+        channel(pixel, 0) + green,
+      )
+    }
+  }
   const predictor = simpleEncoding
     ? leftPredictorModes(width, height)
     : selectPredictorModes(pixels, width, height)
@@ -1801,19 +1793,19 @@ const encodeImageStream = (
   const deepSearch = effort >= 2 && !simpleEncoding
   if (colorTransform) applyColorTransform(pixels, width, colorTransform, kernel)
   else applySubtractGreen(pixels, kernel)
-  const predictiveBits = encodeImageBits(
-    pixels,
-    width,
-    predictor.modes,
-    predictor.width,
-    colorTransform,
-    deepSearch,
-    effort,
-    capacity,
-  )
-  return alternative && alternative.byteLength < predictiveBits.byteLength
-    ? alternative
-    : predictiveBits
+  const predicted = (pass: number) =>
+    encodeImageBits(
+      pixels,
+      width,
+      predictor.modes,
+      predictor.width,
+      colorTransform,
+      deepSearch,
+      pass,
+      capacity,
+    )
+  alternative = smaller(alternative, predicted(first))
+  return effort === 6 ? smaller(alternative, predicted(6)) : alternative
 }
 
 // Sample changes along both axes before writing the plane. The ALPH
