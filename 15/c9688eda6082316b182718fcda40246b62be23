@@ -1,0 +1,21 @@
+docs/architecture/any-image-0.34.md
+  s_8ccd3553d86d61::t_9f0ad62ec762f0 89-90
+src/analysis/measurements/build-id.generated.ts
+  s_8ccd3553d86d61::t_319763147897a1 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15c9688eda6082316b182718fcda40246b62be23",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
