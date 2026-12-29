@@ -73,6 +73,54 @@ const transformMatrix = (size: number, dst = false): Int8Array => {
 const DCT = [transformMatrix(4), transformMatrix(8), transformMatrix(16), transformMatrix(32)]
 const DST = transformMatrix(4, true)
 
+// The even frequencies give the transform of half the length. The odd
+// frequencies have opposite signs at mirrored outputs. Keep the partial
+// sums in the destination until the last stage so we only round once.
+const inverseDctLine = (
+  input: Int32Array,
+  output: Int32Array,
+  start: number,
+  stride: number,
+  size: number,
+  matrix: Int8Array,
+  shift: number,
+) => {
+  let count = size
+  while (count && input[start + (count - 1) * stride] === 0) count--
+  const dc = (input[start] ?? 0) * 64 + (1 << (shift - 1))
+  if (count <= 1) {
+    for (let i = 0; i < size; i++) output[start + i * stride] = dc >> shift
+    return
+  }
+  const step = (size >> 2) * stride
+  const b = input[start + step] ?? 0
+  const c = (input[start + 2 * step] ?? 0) * 64
+  const d = input[start + 3 * step] ?? 0
+  const odd0 = 83 * b + 36 * d
+  const odd1 = 36 * b - 83 * d
+  output[start] = dc + c + odd0
+  output[start + stride] = dc - c + odd1
+  output[start + 2 * stride] = dc - c - odd1
+  output[start + 3 * stride] = dc + c - odd0
+  for (let length = 8; length <= size; length *= 2) {
+    const gap = size / length
+    for (let i = 0; i < length / 2; i++) {
+      let odd = 0
+      for (let k = gap; k < count; k += gap * 2) {
+        odd += (matrix[i * size + k] ?? 0) * (input[start + k * stride] ?? 0)
+      }
+      const index = start + i * stride
+      const even = output[index] ?? 0
+      output[index] = even + odd
+      output[start + (length - 1 - i) * stride] = even - odd
+    }
+  }
+  for (let i = start; i < start + size * stride; i += stride) {
+    const value = (output[i] ?? 0) >> shift
+    output[i] = shift === 7 ? clip(value, -32768, 32767) : value
+  }
+}
+
 export interface HevcInverseTransformOptions {
   readonly bitDepth: number
   readonly component: 0 | 1 | 2
@@ -144,6 +192,12 @@ export const inverseHevcTransform = (
   const matrix = options.intra && options.component === 0 && size === 4 ? DST : DCT[log2Size - 2]
   if (!matrix) throw invalidInput('HEVC transform matrix is missing')
   const intermediate = workspace ?? new Int32Array(coefficients.length)
+  if (size >= 16) {
+    for (let x = 0; x < size; x++) inverseDctLine(scaled, intermediate, x, size, size, matrix, 7)
+    for (let row = 0; row < intermediate.length; row += size)
+      inverseDctLine(intermediate, scaled, row, 1, size, matrix, finalShift)
+    return scaled
+  }
   if (workspace) intermediate.fill(0)
   // Both passes sum at most 32 products of a signed 16-bit sample and a
   // matrix entry of magnitude <= 90, so rounded shifts fit in signed 32 bits.
