@@ -90,6 +90,8 @@ const emptyAxis = () => invalidInput('Resize vertical coefficients are empty')
 const outputBlockRows = 32
 const coefficientCache = new Map<string, AxisCoefficients>()
 const maximumCachedAxes = 16
+// Each sample needs 12 bytes. Later resizes seldom use the table of a very long axis again.
+const maximumCachedSamples = 90_000
 
 const channels = (format: PixelFormat): number => eightBitChannels(format, 'Resize')
 
@@ -245,6 +247,7 @@ const coefficients = (
   const cached = cache.get(key)
   if (cached) return cached
   const created = calculateAxis(sourceSize, scaledSize, outputStart, outputSize, kernel)
+  if (cache === coefficientCache && created.indices.length > maximumCachedSamples) return created
   cache.set(key, created)
   if (cache.size > maximumCachedAxes) {
     const oldest = cache.keys().next().value
