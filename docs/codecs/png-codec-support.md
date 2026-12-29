@@ -135,13 +135,14 @@ have focused fixture or benchmark coverage.
 ## Uploads
 
 - [x] Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`,
-  including basic tags, header inspection and verification of collected bytes.
+  including crops, borders, basic tags, inspection and checks on collected bytes.
+  The plan covers byte targets and `accept` when every candidate has a bound.
   See [memory limits](../image-memory.md#which-resizes-have-a-bound).
 - [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
   XMP for available camera, capture time and credit fields. It skips unsafe
   fields. Use `metadata: 'none'` to strip tags even with `accept`.
 - [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
-  to sRGB. Profile preservation has no managed memory bound.
+  to sRGB. Supported still resizes can keep the profile under a memory limit.
 - [x] Animated output omits basic tags and uses sRGB.
 
 ## Encode

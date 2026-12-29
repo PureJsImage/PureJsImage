@@ -24,7 +24,7 @@ const pictureInput: Parameter = {
   name: 'input',
   type: 'ConvertInput',
   description:
-    'A path in Node.js, bytes, File, Blob, URL, ImageSource, chain, baseline JPEG stream or WebP stream. A browser cannot open a local path.',
+    'A path in Node.js, bytes, File, Blob, URL, ImageSource, chain, baseline JPEG stream or WebP stream. A browser cannot open a local path. For ConvertPixels, pass ImageData or rasterizeSvg output. Supply width, height and data (Uint8Array or Uint8ClampedArray). The format is rgba8. Optional stride counts bytes per row. Set alpha to straight (default) or premultiplied. Only srgb colorSpace works. For Display P3 request sRGB from getImageData. Leave the pixels unchanged until the call ends. Pixels have no managed bound.',
 }
 const memoryOptions: Parameter[] = [
   {
@@ -32,7 +32,7 @@ const memoryOptions: Parameter[] = [
     type: 'number',
     default: 'off',
     description:
-      'Maximum managed bytes for this job. An unknown bound gives UNSUPPORTED_OPERATION. An excess gives LIMIT_EXCEEDED. Supported resizes can include describe, verify and basic tags. Keeping a profile has no bound.',
+      'Maximum managed bytes for this job. An unknown bound gives UNSUPPORTED_OPERATION. An excess gives LIMIT_EXCEEDED. Still JPEG, PNG and WebP resizes can include accept, borders, describe, verify, basic tags and profile preservation. For a refusal, read details.alternatives for each change, sameOutput and optional requiredBytes.',
   },
   {
     name: 'options.memoryBudget',
@@ -119,7 +119,7 @@ const resultFields: NonNullable<Method['fields']> = [
     name: 'checks',
     type: 'readonly ConversionCheck[] | undefined',
     description:
-      'With verify, each check reports name, expected, actual and ok. Checks cover the decoded file and its settings. They cannot judge visual quality.',
+      'With verify, each check reports name, expected, actual and ok. Checks cover the decoded file and its settings. The metadata check tests the policy. It can pass with no fields under basic. Compare required credits separately.',
   },
 ]
 const planFields: NonNullable<Method['fields']> = [
@@ -183,7 +183,7 @@ const { status, format, datasets } = await inspect('photo.jpg')
 console.log(status, format, datasets[0].width, datasets[0].height)`,
     expected: 'Prints `open JPEG 1400 864`.',
     pitfall:
-      'A damaged or unknown file does not throw. Check that `status` is `open`, and read `message` when it is not. A path that does not exist throws.',
+      'A damaged or unknown file does not throw. Check that `status` is `open`, and read `message` when it is not. For rejected uploads, `details.input` can identify the file kind. A path that does not exist throws.',
     memory: 'Reads headers and metadata, and decodes no pixels.',
     related: ['preview', 'convert', 'open-image'],
     source: 'src/inspect/node.ts',
@@ -209,13 +209,14 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
         type: 'readonly string[]',
         default: 'undefined',
         description:
-          'The formats the receiver accepts. A fitting file can come back unchanged if the metadata and color policies allow it.',
+          'Several formats keep only the first frame. For animated chat use WebP with maxBytes. A fitting file can come back unchanged if the metadata and color policies allow it.',
       },
       {
         name: 'recipe.width, recipe.height',
         type: 'number',
         default: 'the size of the source',
-        description: 'The largest size. The shape stays the same and nothing is enlarged.',
+        description:
+          'Maximum dimensions by default. A byte target can shrink them. Read the returned width and height. For an exact canvas use both dimensions and contain.',
       },
       {
         name: 'recipe.fit',
@@ -254,7 +255,7 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
         type: "'srgb' | 'keep'",
         default: 'sRGB on encode',
         description:
-          'keep retains a checked RGB profile when possible. Check recipe.color and COLOR_CONVERTED for a fallback. Omit keep for GIF.',
+          'With accept, request srgb explicitly to convert a different profile. keep retains a checked RGB profile when possible. Check recipe.color and COLOR_CONVERTED for a fallback. Omit keep for GIF.',
       },
       ...uploadOptions,
       streamLength,
@@ -274,6 +275,9 @@ import { convert } from 'purejsimage/convert'
 const small = await convert('photo.jpg', {
   format: 'webp', width: 480, maxBytes: 20_000, metadata: 'none', color: 'srgb'
 }, { describe: true, verify: true }).catch(error => {
+  const d = error.details
+  if (d?.input) console.error('Detected', d.input)
+  if (d?.suggested) console.error(d.suggested, d.rows, d.height)
   if (error.code === 'VERIFICATION_FAILED') {
     const { check, expected, actual } = error.details
     console.error(check, expected, actual)
@@ -285,7 +289,7 @@ await writeFile('small.webp', small.bytes)
 console.log(small.mimeType, small.width, small.height, small.size <= 20_000)`,
     expected: 'Writes small.webp and prints `jpeg true` and `image/webp 480 296 true`.',
     pitfall:
-      'When accept returns the original file, it can retain tags. Use metadata: "none" for private uploads.',
+      'On rejection, details.input can be empty, text, html, svg, archive, compound, audio, video, media or unknown. A container says nothing about its contents. For damaged JPEGs, details.suggested can offer tolerantDecoding: "partial". Check rows against height before deciding whether to retry.',
     memory:
       'Photos are decoded and resized in rows where the format allows it. The finished file is in memory unless you pass `sink`.',
     related: ['convert-many', 'explain-convert', 'memory-budget', 'inspect', 'resize'],
@@ -351,6 +355,10 @@ console.log(large.height, square.height)`,
       'Read width, height, kind, exact, unchanged, report, reads and memory. mimeType can depend on the pixels. managedMemory and strategy are optional on a single plan.',
     fields: [...sourceFields, ...planFields],
     example: `import { explainConvert } from 'purejsimage/convert'
+import { rasterizeSvg } from 'purejsimage/svg'
+
+const pixels = rasterizeSvg('<svg width="8" height="8"><circle cx="4" cy="4" r="3"/></svg>')
+console.log((await explainConvert(pixels, { format: 'png' })).width)
 
 const plan = await explainConvert('photo.jpg',
   { format: 'webp', width: 320, metadata: 'none' },
@@ -361,7 +369,7 @@ for (const change of plan.changes) {
   console.log(change.code, change.loss, change.from, change.to, change.because,
     change.possible ? 'possible' : 'planned')
 }`,
-    expected: 'Prints `jpeg 320 197` followed by changes including RESIZED.',
+    expected: 'Prints `8` and `jpeg 320 197` followed by changes including RESIZED.',
     pitfall:
       'A plan cannot detect every damaged scan or predict every effect of a file size limit.',
     memory:
@@ -452,7 +460,7 @@ console.log(a.width, b.width, memoryBudget.usedBytes)`,
     pitfall:
       'Create the budget outside the handler. For a baseline JPEG stream, pass its exact inputBytes. Discard partial writes after an abort.',
     memory:
-      'Calls wait in order and release reservations on success, cancellation or failure. Allow separate space for inputs, stream queues and completed files.',
+      'Calls wait in order. A job fails as soon as it is known to exceed the budget. Inspection can need space first. Never await another job on this budget inside a sink. It could wait forever. Allow separate space for inputs, stream queues and completed files.',
     related: ['convert', 'explain-convert-many'],
     source: 'src/convert/budget.ts',
     guide: memoryGuide,
@@ -1350,7 +1358,8 @@ const { bytes, width, height } = await preview('hela-z.gsf', { width: 150, palet
 await writeFile('cell.png', bytes)
 console.log(width, height)`,
     expected: `${heights} The code writes cell.png and prints \`150 150\`.`,
-    pitfall: 'A preview has display colors. Use `readPoint()` or `extract()` for the numbers.',
+    pitfall:
+      'For a missing choice read `error.inspection.code`. A preview has display colors. Use `readPoint()` or `extract()` for the numbers.',
     memory: 'Reads a smaller stored level when the file has one.',
     related: ['read-point', 'extract', 'inspect'],
     source: 'src/inspect/node.ts',

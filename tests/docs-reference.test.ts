@@ -16,6 +16,7 @@ import { compare } from '../src/blocks/compare/block.ts'
 import type {
   ConversionCheck,
   ConvertManyPlan,
+  ConvertPixels,
   ConvertStrategy,
   ManagedMemory,
   SourceDescription,
@@ -29,6 +30,7 @@ import {
   entryLimit,
   type Place,
 } from '../src/copies/types.ts'
+import type { ImageErrorDetails } from '../src/errors.ts'
 import type { SelectionOptions } from '../src/inspect/selection.ts'
 import type { LocateOptions } from '../src/locate/input.ts'
 import type { Location } from '../src/locate/match.ts'
@@ -82,6 +84,15 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
       'maxManagedBytes',
       'memoryBudget',
       'inputBytes',
+      ...keys<ConvertPixels>({
+        width: true,
+        height: true,
+        data: true,
+        format: true,
+        stride: true,
+        alpha: true,
+        colorSpace: true,
+      }),
     ],
     fields: [
       ...keys<SourceDescription>({
@@ -303,6 +314,23 @@ describe('documentation index', () => {
       if (!page) throw new Error(`Missing ${id} page`)
       for (const { name } of method.fields ?? []) expect(pageMarkdown(page)).toContain(name)
     }
+  })
+
+  it('names every rejected upload kind in the conversion reference', () => {
+    const kinds = {
+      empty: true,
+      text: true,
+      html: true,
+      svg: true,
+      archive: true,
+      compound: true,
+      audio: true,
+      video: true,
+      media: true,
+      unknown: true,
+    } satisfies Record<NonNullable<ImageErrorDetails['input']>, true>
+    const advice = methodById('convert').pitfall
+    for (const kind of Object.keys(kinds)) expect(advice).toMatch(new RegExp(`\\b${kind}\\b`, 'u'))
   })
 
   it('preserves examples, related methods and stable destinations in Markdown', () => {

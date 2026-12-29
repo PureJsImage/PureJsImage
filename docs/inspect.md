@@ -68,7 +68,10 @@ If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `sta
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 | `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
-`open` checks only the header. With version 0.32.0 or newer, `can` lists commands in a shell
+For rejected uploads, `details.input` can identify text, empty files or media.
+See [upload errors](uploads.md#errors).
+
+`open` checks only the header. `can` lists commands in a shell
 and options, programs or requests in code. A `reason` explains why a step is unavailable.
 
 The report leaves out the names of channels, because they can identify people.
@@ -105,8 +108,7 @@ Every later call works on one plane of one dataset.
 | `reader` | A reader id, when the choice must not be automatic |
 | `tolerantDecoding` | `'partial'` tries a damaged JPEG. Check `preview` notes |
 
-A file with a choice that has no safe default throws an `InspectionError`. The message lists the
-valid values.
+An `InspectionError` lists valid choices.
 
 ```js
 import { readPoint } from 'purejsimage/inspect'
@@ -168,9 +170,7 @@ patient data. PureJsImage is not validated for diagnostic use.
 
 ## Many reads of one file
 
-`openInspection` keeps the header in memory between calls. It has `preview`, `readPoint` and
-`extract`, with the options above. A `page` or `dataset` passed to `openInspection` applies to each
-read. Pass either to a read to choose another picture for that call.
+`openInspection` reuses the header. Override its `page` or `dataset` on each read.
 
 ```js
 import { openInspection } from 'purejsimage/inspect'
@@ -184,15 +184,22 @@ console.log(((a.value - b.value) * 1e9).toFixed(2), 'nm') // 7.81 nm
 
 ## Folders
 
-`scan(files)` groups files that belong together and lists what each group is. `scanDirectory(path)`
-does the same for a folder in Node.js.
+`scan(files)` groups companions. Try a folder named `scans` with the two samples
+`galaxy.jpg` and `hela-z.gsf`. If `preview` needs a choice, read
+`error.inspection.code`. Conversion gives the choice directly in `error.code`.
 
 ```js
-import { scanDirectory } from 'purejsimage/inspect'
+import { preview, scanDirectory } from 'purejsimage/inspect'
 
 const { summary, entries } = await scanDirectory('scans')
 console.log(summary.files, summary.open) // 2 2
-for (const { primary, format } of entries) console.log(primary, format)
+for (const { primary } of entries) {
+  try {
+    await preview('scans/' + primary)
+  } catch (error) {
+    console.log(primary, error.inspection?.code ?? error.code)
+  }
+}
 ```
 
 ## Command line
@@ -207,7 +214,7 @@ npx purejsimage extract hela-z.gsf --region 143,81,3,2 --output crop.npy
 npx purejsimage extract raman.wdf --at shift=2 --point 1,1
 ```
 
-`npx purejsimage extract --help` lists the options of a command. An output file must not exist yet.
+Use new output names.
 
 ## In a browser
 

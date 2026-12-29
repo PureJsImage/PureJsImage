@@ -19,20 +19,39 @@ export function GET(): Response {
       title: 'Inspect, preview, extract and scan files',
       href: '/docs/image-inspector/',
       markdown: '/docs/image-inspector.md',
-      keywords: 'CLI JavaScript native sample inventory resume missing companion',
+      keywords:
+        'CLI JavaScript native sample inventory resume missing companion preview error.inspection.code',
     },
     {
       title: 'Which picture does convert use?',
       href: '/guides/main-picture/',
       markdown: '/guides/main-picture.md',
-      keywords: 'frame poster pages dataset composite thumbnail grid HEIC PSD APNG TIFF ICO PDF',
+      keywords:
+        'frame poster pages dataset composite thumbnail grid HEIC EXIF orientation PSD APNG TIFF ICO PDF',
     },
     {
       title: 'Accept image uploads',
       href: '/guides/uploads/',
       markdown: '/guides/uploads.md',
       keywords:
-        'convertMany WebP thumbnails metadata privacy color describe verify losses changes errors HEIC',
+        'convertMany WebP thumbnails metadata privacy color describe verify losses changes errors HEIC SVG ImageData canvas RGBA details.input suggested damaged JPEG',
+    },
+    {
+      title: 'Plan memory for image uploads',
+      href: '/guides/image-memory/',
+      markdown: '/guides/image-memory.md',
+      keywords:
+        'maxManagedBytes MemoryBudget queue sink stream inputBytes details.alternatives crop',
+    },
+    {
+      title: 'Split a browser bundle',
+      href: '/guides/#browser',
+      keywords: 'esbuild Vite webpack Next.js dynamic imports chunks',
+    },
+    {
+      title: 'Optional WebAssembly acceleration',
+      href: '/api/#wasm-acceleration',
+      keywords: 'WASM SIMD cost JPEG writer WebP AVIF resize',
     },
     {
       title: 'Brand assets',

@@ -19,6 +19,11 @@ All notable changes to PureJsImage are documented in this file.
   Check the saved recipe and changes for a fallback to sRGB.
 - Use `verify: true` to reopen collected files and decode every frame or sample plane.
   A failed check gives `VERIFICATION_FAILED` with the expected and actual values.
+- Pass sRGB `ImageData` or `rasterizeSvg(text)` directly to `convert`, `convertMany`
+  or either planner. For a Display P3 canvas, request sRGB when reading pixels.
+- Errors and inventories can identify rejected files by their headers, including
+  HTML, archives and ID3 audio. Read `error.details.input`. For damaged JPEGs,
+  `details.suggested` can offer partial decoding. Check `rows` against `height`.
 - The `convert` command accepts `--describe`, `--metadata`, `--color` and `--verify`.
 
 ### Memory
@@ -26,10 +31,15 @@ All notable changes to PureJsImage are documented in this file.
 - [Limit managed buffers](docs/image-memory.md) for several outputs together with
   `maxManagedBytes`. Use `explainConvertMany` to see the passes and peak reservation.
   Share a `MemoryBudget` across calls. Import both from `purejsimage/convert`.
-- Added bounds for PNG to JPEG, JPEG and PNG to WebP, and still WebP to JPEG,
-  PNG or WebP. Supported file size searches include trial files in the bound.
-- The bound can include `describe`, basic tags and verification of collected bytes.
-  Keeping a color profile still needs a conversion without this limit.
+- Still JPEG, PNG and WebP can each produce all three formats under a limit.
+  This includes original sizes, turns, upright crops, borders, unchanged originals,
+  byte targets and `accept` when all candidates have a bound.
+- The bound can include `describe`, basic tags, `color: 'keep'` and verification
+  of collected bytes. Raw pixels, animations and HEIC remain outside the limit.
+- A queued call can check headers and reject a job that cannot fit before
+  the writer is free. Check `details.alternatives` for changes that can help.
+- Without a limit, `explainConvertMany` also plans data files and reports
+  losses such as units and missing samples.
 - Pass the exact `inputBytes` for a baseline JPEG or still WebP stream.
   JPEG can use one pass. WebP keeps the compressed file for repeated reads.
 
@@ -42,6 +52,13 @@ All notable changes to PureJsImage are documented in this file.
   with identical decoded pixels. Effort 6 compares more transforms.
 - Lossless files and the alpha data in lossy files can differ byte for byte from
   0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
+- Soft edges, shadows and fades can take fewer bytes, including on transparent
+  HEIC uploads. Some masks can grow. To compare with 0.33.0, encode 1200 × 800
+  `rgba8` pixels with RGB (200, 200, 200) using `.webp({ quality: 80, effort: 4 })`.
+  Start x and y at zero. With alpha `Math.round(255 * (x + y) / 2000)` the file
+  went from 53,712 to 2,002 bytes. With alpha
+  `Math.round(255 * Math.min(1, Math.hypot(x - 600, y - 400) / 600))`
+  it went from 131,848 to 32,194 bytes.
 - Faster lossy encoding and decoding, and faster reading of lossless files without a color cache.
 
 ### AVIF and HEIC
@@ -61,13 +78,17 @@ All notable changes to PureJsImage are documented in this file.
 
 - Faster orientation, rotation, half-size and bilinear resizing, and conversion of RGB
   and gray rows to RGBA. Compatible outputs can share a decode with explicit tag settings.
-- Custom tools can leave out more unused readers.
+- Surface measurements can read rows in groups, reducing file reads.
+- Custom tools can leave out more readers. [Split browser bundles](docs/convert.md#in-a-browser)
+  to defer WebP and other codecs until needed.
+- [Choose optional WebAssembly modules](https://purejsimage.com/api/#wasm-acceleration)
+  by job. SIMD JPEG output can differ from JavaScript in bytes and decoded colors.
 
 ### Upload test page
 
 - [Try a file in the browser](https://purejsimage.com/image-upload-test/) or pick a sample.
   Compare previews, inspect extra pictures and saved fields, download checked WebP
-  sizes and copy the JavaScript. Local files stay in the browser.
+  sizes, see the memory bound and copy the JavaScript. Local files stay in the browser.
 
 ### Repairs
 
@@ -82,7 +103,15 @@ All notable changes to PureJsImage are documented in this file.
 - Animated GIF output reports when soft transparency becomes binary.
 - HEIC reports extra pictures without counting grid tiles or the main alpha plane.
   Conversion plans report known losses of sample precision. Blob inputs keep their declared type.
-- Clearer advice for empty files, text, SVG and JPEGs missing the end marker.
+- Explicit `color: 'srgb'` with `accept` now converts a non-sRGB original.
+  Replaying a PNG recipe uses the decoded sRGB colors. WebP reads under a limit
+  apply the color profile. Padding a photo preserves gray values for palettes.
+- `convertMany` now chooses between an embedded preview and developing the
+  DNG for each output. Changing the order no longer changes that choice.
+  Data outputs save the quality actually used.
+- A final resize for PNG output keeps JPEG XL precision longer.
+  These color, preview and precision fixes can change saved bytes.
+- Incremental WebP readers handle short VP8 prediction partitions.
 
 ## [0.33.0] - 2026-12-28
 
