@@ -1544,3 +1544,14 @@ it('describes an unchanged JPEG and a kept PNG profile exactly as single outputs
     expect(one.recipe).toEqual(result.a.recipe)
   }
 })
+
+it('plans named data outputs without promising a memory bound', async () => {
+  const input = await uploadImage().removeAlpha().toColourspace('grey16').png().toBuffer()
+  const a = { format: 'png', width: 23 } as const
+  const plan = await portable.explainConvertMany(input, { a })
+  expect(plan.outputs.a).toEqual(await portable.explainConvert(input, a))
+  expect(plan.managedMemory.status).toBe('unknown')
+  expect(plan.managedMemory.reason).toMatch(/16-bit gray.*PNG/u)
+  const result = await portable.convertMany(input, { a })
+  expect(plan.outputs.a?.width).toBe(result.a.width)
+})

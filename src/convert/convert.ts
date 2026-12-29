@@ -532,16 +532,22 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
     budget: Budget,
     explain: boolean,
     use: (plan: Awaited<ReturnType<typeof import('./managed.ts').managedMany>>) => Promise<T>,
+    data?: (place?: Place) => Promise<T>,
   ) {
-    if (isChain(file)) refuse(unknownMemory(budget))
+    if (isChain(file)) {
+      if (data && !job.budget) return data()
+      refuse(unknownMemory(budget))
+    }
     const all = Object.values(recipes)
     return open(
       file,
       all,
       options,
       async (place) => {
-        if (!place.photo || !all.every((r) => place.photo && takesPicture(place.photo, r)))
+        if (!place.photo || !all.every((r) => place.photo && takesPicture(place.photo, r))) {
+          if (data && !job.budget) return data(place)
           refuse(unknownMemory(budget, dataReaderReason(place)))
+        }
         const { managedMany } = await import('./managed.ts')
         return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))
       },
@@ -564,7 +570,34 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       const job = await start(file, options, optionNames, Object.values(recipes))
       const budget =
         job.budget ?? ({ destination: 'collect', maxBytes: Number.MAX_SAFE_INTEGER } as const)
-      return planned(file, recipes, job, options, budget, true, async (result) => result.plan)
+      const data = async (place?: Place): Promise<ConvertManyPlan> => {
+        const { explainData } = await import('./data.ts')
+        const outputs: Record<string, ConvertPlan> = Object.create(null)
+        const reason = place ? dataReaderReason(place) : readerReason()
+        const passes = []
+        for (const [name, recipe] of Object.entries(recipes)) {
+          let output: ConvertPlan
+          if (isChain(file)) output = await explainData(chainRequest(file, recipe, job))
+          else if (place?.photo && takesPicture(place.photo, recipe)) {
+            const { explainPhoto } = await import('./photo.ts')
+            output = await explainPhoto(place.photo, recipe, photoJob(job))
+          } else if (place) output = await explainData(await dataRequest(place, recipe, job))
+          else throw invalidInput('This file was not opened for its values.')
+          outputs[name] = output
+          passes.push({
+            outputs: [name],
+            scaleDenominators: [output.reads.scaleDenominator],
+            retained: [],
+            purpose: 'Render the selected image.',
+          })
+        }
+        return {
+          outputs,
+          managedMemory: unknownMemory(budget, reason),
+          strategy: { passes, repeat: 'none', reason },
+        }
+      }
+      return planned(file, recipes, job, options, budget, true, async (result) => result.plan, data)
     },
 
     convert(
