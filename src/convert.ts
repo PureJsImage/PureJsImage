@@ -112,7 +112,7 @@ export const convertPixelBlocks = async function* (
   options: Readonly<ConvertPixelFormatOptions>,
   abort: Readonly<AbortOptions> = {},
   sampleBitDepths?: readonly number[],
-  byteAlpha = false,
+  byteAlpha: boolean | Uint8Array = false,
   canvasColor?: PixelColorSemantics,
   observed?: { transparent: boolean },
 ): AsyncGenerator<PixelBlock> {
@@ -120,6 +120,7 @@ export const convertPixelBlocks = async function* (
   if (!isConvertiblePixelFormat(inputFormat)) {
     throw unsupportedOperation(`Pixel conversion does not support ${inputFormat} input`)
   }
+  const destination = typeof byteAlpha === 'object' ? byteAlpha : undefined
   const input = pixelStorage(inputFormat)
   const output = pixelStorage(options.format)
   const inputFloat = input.sampleType === 'floating-point'
@@ -180,7 +181,9 @@ export const convertPixelBlocks = async function* (
         byteAlpha || observed ? Math.max(1, Math.floor(65536 / stride)) : block.height
       for (let firstRow = 0; firstRow < block.height; firstRow += capacity) {
         const height = Math.min(capacity, block.height - firstRow)
-        const data = new Uint8Array(stride * height)
+        const offset = (block.y + firstRow) * stride
+        const data =
+          destination?.subarray(offset, offset + stride * height) ?? new Uint8Array(stride * height)
 
         if (byteAlpha) {
           // Full-range byte formats only. The executor skips identity conversions.
