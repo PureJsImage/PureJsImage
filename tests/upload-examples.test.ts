@@ -50,6 +50,7 @@ it('keeps the twenty examples small, credited and in page order', () => {
   ).toBeLessThan(2_500_000)
   for (const e of uploadExamples) {
     expect(e.title.split(/\s+/).length).toBeLessThanOrEqual(4)
+    expect(e.special.length).toBeLessThanOrEqual(60)
     expect(e.source).toMatch(/^https:\/\//)
     if (e.id !== 'renamed' && e.id !== 'large') expect(e.url.endsWith(`/${e.name}`)).toBe(true)
     for (const value of [e.credit, e.licence, e.changes, e.sender, e.mistake, e.check])

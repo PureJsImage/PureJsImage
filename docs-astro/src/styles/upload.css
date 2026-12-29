@@ -1,0 +1,439 @@
+.upload {
+  padding-block: 42px 80px;
+  overflow-wrap: anywhere;
+}
+#main.upload [hidden] {
+  display: none;
+}
+.upload h1 {
+  max-width: none;
+  font-size: clamp(34px, 4vw, 54px);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  margin: 12px 0;
+}
+.upload h2 {
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.upload h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+}
+.upload p {
+  color: var(--text-soft);
+  line-height: 1.5;
+  margin: 10px 0;
+}
+.upload #intro p:last-child,
+.upload #finding {
+  font-size: 18px;
+  color: var(--text);
+}
+.upload button,
+.upload select,
+.upload .action {
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-weight: 600;
+}
+.upload button:hover,
+.upload button[aria-pressed="true"] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.upload :focus-visible,
+.upload .action:focus-within {
+  outline: 3px solid var(--ocean);
+  outline-offset: 3px;
+}
+.upload .action {
+  background: var(--brand-strong);
+  color: var(--surface);
+  position: relative;
+  overflow: hidden;
+}
+#pick {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.upload #drop,
+.upload #progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 24px 0 30px;
+  padding: 30px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 2px dashed var(--brand);
+}
+.upload #drop.over {
+  background: var(--brand-soft);
+}
+.upload :where(#drop) span,
+.upload details,
+.upload .samples span,
+.upload #facts,
+#legend,
+.upload #settings p {
+  font-size: 14px;
+  color: var(--text-soft);
+}
+.upload :where(#drop) strong {
+  font-size: 21px;
+}
+.upload .samples {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 16px 0 24px;
+}
+.upload .samples button {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0 0 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius);
+  font-weight: 400;
+}
+.upload .samples img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  background: var(--surface-soft);
+  margin-bottom: 12px;
+}
+.upload .samples strong,
+.upload .samples span {
+  padding: 0 15px;
+  line-height: 1.4;
+}
+.upload .samples strong {
+  font-size: 17px;
+}
+.upload summary {
+  cursor: pointer;
+  color: var(--brand-strong);
+  font-weight: 600;
+}
+.upload .line,
+#hosts,
+#legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.upload .box,
+.upload figure {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  padding: 22px;
+  margin: 20px 0;
+}
+.upload .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.upload figure {
+  margin: 8px 0 0;
+  padding: 14px;
+}
+.upload figcaption {
+  font-weight: 700;
+  padding: 0 0 10px;
+}
+#method {
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-block;
+  margin-inline-start: 10px;
+}
+.upload .view {
+  display: grid;
+  place-items: center;
+  background:
+    repeating-conic-gradient(var(--surface-soft) 0 25%, var(--surface) 0 50%) 50% / 24px 24px;
+  border-radius: 9px;
+  height: clamp(205px, 23vw, 320px);
+  overflow: hidden;
+  grid-template-rows: 100%;
+}
+.upload .view :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-width: 0;
+}
+.upload .view :is(strong, p) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 12px;
+  max-width: 85%;
+  font-size: 18px;
+}
+#strip {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 20px;
+  margin-bottom: 10px;
+}
+:where(#strip) .segment,
+#legend span[data-index]::before,
+:where(#bars) .fill {
+  background: var(--brand);
+}
+#strip span:nth-child(2),
+#legend span:nth-child(2)::before {
+  background: var(--mint);
+}
+#strip span:nth-child(3),
+#legend span:nth-child(3)::before {
+  background: var(--orange);
+}
+#strip .lit {
+  border: 3px solid var(--text);
+}
+#legend span[data-index]::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+#controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 20px 0;
+}
+#controls label {
+  font-weight: 600;
+  flex: 1;
+  min-width: 145px;
+}
+#controls select,
+#controls input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  accent-color: var(--brand);
+}
+#controls input {
+  height: 40px;
+}
+#outputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+#outputs section {
+  background: var(--surface-soft);
+  padding: 16px;
+  border-radius: 10px;
+}
+#outputs strong,
+#outputs a {
+  display: block;
+}
+#bars > div {
+  display: grid;
+  grid-template-columns: 80px 1fr 80px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+:where(#bars) .track {
+  background: var(--surface-soft);
+  border-radius: 8px;
+  height: 12px;
+  min-width: 2px;
+}
+.upload pre {
+  padding: 18px;
+  max-height: 420px;
+  overflow: auto;
+  background: #101421;
+  border-radius: 12px;
+  color: #f8f9fd;
+}
+.upload pre code {
+  color: inherit;
+  background: none;
+}
+.upload #failure {
+  color: var(--danger);
+}
+.upload #failure:empty {
+  display: none;
+}
+.upload #report:not([hidden]) ~ #gallery {
+  display: none;
+}
+#more h3 {
+  margin-top: 22px;
+}
+@media (max-width: 960px) {
+  .upload .samples {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .upload figcaption :where(span) {
+    display: block;
+  }
+}
+@media (max-width: 700px) {
+  .upload {
+    padding-block: 22px 50px;
+  }
+  .upload .samples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .upload .samples :is(strong, span) {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .upload .samples strong {
+    font-size: 15px;
+  }
+  .upload .pair,
+  #outputs {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .upload .box,
+  .upload figure {
+    padding: 12px;
+  }
+  .upload #drop {
+    padding: 14px;
+    gap: 8px;
+    margin: 12px 0 18px;
+  }
+  .upload #drop strong,
+  .upload #drop span:first-of-type {
+    display: none;
+  }
+  .upload #intro p:last-child,
+  .upload #finding,
+  .upload .view :is(strong, p) {
+    font-size: 16px;
+  }
+  #method {
+    margin-left: 0;
+    display: block;
+  }
+  .upload .view {
+    height: 180px;
+  }
+  #hosts {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .upload button {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.upload) {
+    scroll-behavior: auto;
+  }
+}
+.upload #progress {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  margin: 0;
+  width: 380px;
+  flex-wrap: nowrap;
+  max-width: 96vw;
+  padding: 12px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--brand);
+}
+#progress #status {
+  flex: 1;
+  min-height: 2lh;
+  display: flex;
+  align-items: center;
+}
+.upload:has(#intro[hidden]) {
+  padding-top: 14px;
+}
+.upload #intro[hidden] + #drop {
+  margin: 0 0 16px;
+  padding: 10px;
+  border: 1px solid var(--line);
+}
+.upload #intro[hidden] + #drop strong {
+  font-size: 16px;
+}
+.upload:has(#progress:not([hidden])) {
+  min-height: 100vh;
+}
+#report[aria-busy] .pair,
+#report[aria-busy] #inside {
+  visibility: hidden;
+}
+#bars .fill {
+  height: 100%;
+  border-radius: inherit;
+}
+#report .view:has(p, strong) {
+  background: var(--surface-soft);
+}
+.upload #report .view :is(p, strong) {
+  font-size: clamp(16px, 2vw, 22px);
+  text-align: center;
+  border: 0;
+  background: transparent;
+}
+#outputs {
+  min-height: 120px;
+}
+#settings {
+  scroll-margin-top: 90px;
+}
+.upload button.action:hover {
+  color: var(--text);
+}
+#decline {
+  margin-block: 8px;
+}
+.upload:has(#progress:not([hidden])) #more {
+  visibility: hidden;
+}
+.upload #outputs:empty {
+  min-height: 0;
+}
+.upload #progress:not([hidden]) ~ #settings :is(#plan, #bars, #outputs) {
+  visibility: hidden;
+}

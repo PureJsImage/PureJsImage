@@ -20,6 +20,7 @@ interface Facts {
 export interface UploadExample {
   id: string
   title: string
+  special: string
   url: string
   /** Pass this name and type to File, even when they disagree with the bytes. */
   name: string
@@ -82,6 +83,7 @@ const nebula = {
 export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'hdr',
+    special: 'A second picture restores highlights',
     title: 'HDR photo',
     url: '/demo-data/upload/pixel.jpg',
     name: 'pixel.jpg',
@@ -101,6 +103,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'sideways',
+    special: 'Saved on its side',
     title: 'Sideways photo',
     url: '/demo-data/upload/sideways.jpg',
     name: 'sideways.jpg',
@@ -117,6 +120,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'position',
+    special: 'Invented coordinates at 0°, 0°',
     title: 'Photo with GPS',
     url: '/demo-data/upload/position.jpg',
     name: 'position.jpg',
@@ -132,6 +136,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'large',
+    special: '96 MB for one pixel buffer',
     title: '24 MP photo',
     url: geyser,
     name: 'geyser.jpg',
@@ -148,6 +153,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'heic',
+    special: 'A rotated photo and a small copy',
     title: 'HEIC with thumbnail',
     url: '/demo-data/upload/galaxy.heic',
     name: 'galaxy.heic',
@@ -165,6 +171,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'depth',
+    special: 'A map of near and far objects',
     title: 'Depth picture',
     url: '/demo-data/upload/depth.jpg',
     name: 'depth.jpg',
@@ -182,6 +189,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'motion',
+    special: 'Three seconds of film after the still',
     title: 'Motion photo',
     url: '/demo-data/upload/motion.jpg',
     name: 'motion.jpg',
@@ -198,6 +206,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'adobe',
+    special: 'A color profile for print',
     title: 'Adobe RGB map',
     url: '/demo-data/upload/adobe.jpg',
     name: 'adobe.jpg',
@@ -214,6 +223,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'p3',
+    special: 'Colors beyond sRGB',
     title: 'Display P3 nebula',
     url: '/demo-data/upload/p3.jpg',
     name: 'p3.jpg',
@@ -231,6 +241,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'print',
+    special: 'Four ink channels',
     title: 'CMYK print file',
     url: '/demo-data/upload/print.jpg',
     name: 'print.jpg',
@@ -247,6 +258,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'logo',
+    special: 'Clear corners around the icon',
     title: 'Transparent logo',
     url: '/assets/brand/purejsimage-brand-mark-512.png',
     name: 'purejsimage-brand-mark-512.png',
@@ -265,6 +277,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'screen',
+    special: 'Small text and sharp edges',
     title: 'API screenshot',
     url: '/demo-data/app/screenshot.png',
     name: 'screenshot.png',
@@ -283,6 +296,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'apng',
+    special: 'The cover leaves out the ferry',
     title: 'Animated ferry',
     url: '/demo-data/upload/crossing.png',
     name: 'crossing.png',
@@ -300,6 +314,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'fax',
+    special: 'Return times on page two',
     title: 'Two-page fax',
     url: '/demo-data/upload/ferry.tiff',
     name: 'ferry.tiff',
@@ -317,6 +332,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'sunrise',
+    special: 'Fine steps in the sky',
     title: '16-bit sunrise',
     url: '/demo-data/upload/sunrise.png',
     name: 'sunrise.png',
@@ -334,6 +350,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'bmp',
+    special: 'Compressed rows of pixels',
     title: 'Old Windows screenshot',
     url: '/demo-data/upload/billing.bmp',
     name: 'billing.bmp',
@@ -350,6 +367,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'psd',
+    special: 'The title has its own layer',
     title: 'Layered poster',
     url: '/demo-data/upload/poster.psd',
     name: 'poster.psd',
@@ -365,6 +383,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'raw',
+    special: 'A sensor pattern and a JPEG',
     title: 'RAW with preview',
     url: '/demo-data/upload/bay.dng',
     name: 'bay.dng',
@@ -383,6 +402,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'renamed',
+    special: 'The name disagrees with the bytes',
     title: 'WebP named JPG',
     url: '/demo-data/upload/island.webp',
     name: 'island.jpg',
@@ -400,6 +420,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'cut',
+    special: 'The last rows are missing',
     title: 'Interrupted JPEG',
     url: '/demo-data/upload/cut.jpg',
     name: 'cut.jpg',
