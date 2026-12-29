@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { findChanges } from '../src/changes/node.ts'
+import { convert, convertMany, explainConvert } from '../src/convert/node.ts'
 import { findCopies, locate } from '../src/index.ts'
 import {
   inspect,
@@ -29,6 +30,7 @@ import {
 import { scanDirectory, scanToFile } from '../src/inspect/node.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { damagedJpeg } from './helpers/damaged-jpeg.ts'
 
 const fixture = 'tests/fixtures/scientific-containers/'
@@ -420,4 +422,41 @@ it('warns about repaired pixels in copies and refuses to match them as edits', a
     ],
   })
   await expect(locate(input, { in: input })).rejects.toThrow('damaged')
+})
+
+it('identifies rejected uploads from the header across inspection, conversion and a managed refusal', async () => {
+  const { root } = await folder()
+  const samples = [
+    ['empty', ''],
+    ['text', 'no image here'],
+    ['html', '<html>'],
+    ['svg', '<svg width="1" height="1"/>'],
+    ['archive', 'PK\x03\x04\x14\0\0\0'],
+    ['compound', '\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'],
+    ['audio', 'RIFF\x24\0\0\0WAVE'],
+    ['video', 'RIFF\x24\0\0\0AVI '],
+    ['media', '\0\0\0\x14ftypisom\0\0\0\0mp42'],
+    ['unknown', '\0\xff\x81'],
+  ] as const
+  const recipe = { format: 'png' } as const
+  for (const [input, header] of samples) {
+    const file = Buffer.from(header, 'latin1')
+    await writeFile(join(root, `${input}.jpg`), file)
+    const details = { input }
+    expect(await inspect(file), input).toMatchObject({ details })
+    await expect(convert(file, recipe)).rejects.toMatchObject({ details })
+    await expect(convertMany(file, { one: recipe })).rejects.toMatchObject({ details })
+    await expect(explainConvert(file, recipe)).rejects.toMatchObject({ details })
+    await expect(
+      convert(file, recipe, {
+        maxManagedBytes: 1 << 24,
+        sink: new Uint8ArraySink(),
+      }),
+    ).rejects.toMatchObject({
+      details: { input, bytesWritten: 0 },
+    })
+  }
+  const { entries } = await scanDirectory(root)
+  expect(entries).toHaveLength(samples.length)
+  for (const entry of entries) expect(entry.details?.input).toBe(entry.primary.slice(0, -4))
 })

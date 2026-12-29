@@ -108,8 +108,13 @@ export function failure(error: unknown, state: Discovery) {
       message:
         'The store metadata names an array that was not found. Select the whole store folder.',
     } as const
-  if (state.stray && !selected && error.code === 'UNSUPPORTED_FORMAT')
-    return { status: 'unsupported', code: 'UNKNOWN_FORMAT', message: state.stray } as const
+  if (state.stray?.message && !selected && error.code === 'UNSUPPORTED_FORMAT')
+    return {
+      status: 'unsupported',
+      code: 'UNKNOWN_FORMAT',
+      message: state.stray.message,
+      details: { input: state.stray.input },
+    } as const
   if (state.missing)
     return { status: 'unsupported', code: 'UNKNOWN_FORMAT', message: state.missing } as const
   if (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'UNSUPPORTED_FORMAT') {
@@ -123,6 +128,7 @@ export function failure(error: unknown, state: Discovery) {
       return {
         status: 'recognized',
         code: 'SIGNATURE_ONLY',
+        ...(recognized.name === 'SVG' && { details: { input: 'svg' as const } }),
         message:
           state.signatureMessage ?? 'The header is recognized. No reader confirmed this profile.',
       } as const
@@ -130,6 +136,7 @@ export function failure(error: unknown, state: Discovery) {
       return {
         status: 'unsupported',
         code: 'UNKNOWN_FORMAT',
+        details: { input: state.stray?.input ?? 'unknown' },
         message:
           'No reader confirmed this input. Supply its original name, companions or a reader.',
       } as const

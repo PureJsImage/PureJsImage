@@ -102,7 +102,7 @@ export interface Discovery {
   /** Why nothing opened the input, when only some codecs and readers are there. */
   missing?: string
   /** What the input is when it is no image at all. */
-  stray?: string | undefined
+  stray?: ReturnType<typeof import('./stray.ts').strayFile>
   /** Describe an ENVI header without its data file. */
   headerOnly?: (context: ScientificOpenContext) => Promise<HeaderOnly>
 }
