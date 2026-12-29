@@ -248,11 +248,11 @@ function markOn(
         words.some(
           (other) =>
             other !== from &&
-            !isSign(other) &&
             other.x < (step < 0 ? from.x : x1) &&
             other.x + other.width > (step < 0 ? x0 : from.x + from.width) &&
             other.y < level &&
-            other.y + other.height > level,
+            other.y + other.height > level &&
+            !isSign(other),
         )
       )
         continue
