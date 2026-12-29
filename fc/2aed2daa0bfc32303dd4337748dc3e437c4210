@@ -1,0 +1,94 @@
+src/cli/help.ts
+  s_9d32b31cb4bec7::t_3ddf89563ef7cd 108
+src/convert/verify.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 14,553
+docs/convert.md
+  s_9d32b31cb4bec7::t_8303533550209a 33,250
+src/convert/data.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 684-685
+  s_9d32b31cb4bec7::t_86896dcc96e1e7 351-354,364,608-616
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 451
+  s_9d32b31cb4bec7::t_b775a898dd3c6f 302,306,309,323,606,686
+src/convert/photo.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 42,168,273,416,569
+  s_9d32b31cb4bec7::t_2b25ac9be73283 321-323,579-580,623-625
+  s_9d32b31cb4bec7::t_e6aea2c067abbe 284,292
+src/convert/describe.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 15,17-23
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 236-238,515,525
+src/convert/managed.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 292-297
+src/png-working-memory.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 330-335
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 325,327,366
+  s_9d32b31cb4bec7::t_3ddf89563ef7cd 177-180,184,197
+src/convert/encode.ts
+  s_9d32b31cb4bec7::t_b70c7a83ff8e7c 14,110-112,127
+  s_9d32b31cb4bec7::t_10f17f19ae8a23 206-208
+  s_9d32b31cb4bec7::t_86896dcc96e1e7 199
+  s_9d32b31cb4bec7::t_2b25ac9be73283 115-118,120-123,125,209
+  s_9d32b31cb4bec7::t_ae9b27ec1bb115 124
+src/convert/recipe.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 241,335,340,392-393
+  s_9d32b31cb4bec7::t_2b25ac9be73283 243-244,450-455
+  s_9d32b31cb4bec7::t_829d4c720281c8 336-337,339
+  s_9d32b31cb4bec7::t_3ddf89563ef7cd 53-54,242,245,338
+  s_9d32b31cb4bec7::t_10f17f19ae8a23 394
+  s_9d32b31cb4bec7::t_664ca5b4872ec7 371,395,449,456
+src/blocks/photo.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 116
+  s_9d32b31cb4bec7::t_c43fc90594167c 121-122
+  s_9d32b31cb4bec7::t_8d59eff3b99f46 123-130
+src/execution-plan-contract.ts
+  s_9d32b31cb4bec7::t_b70c7a83ff8e7c 9
+  s_9d32b31cb4bec7::t_3e90b40f6ab2b6 8
+src/convert/managed-upload.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 9,100
+  s_9d32b31cb4bec7::t_2b25ac9be73283 120-123
+src/convert/convert.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 329-335
+  s_9d32b31cb4bec7::t_b9d32dc6499189 327-328,336
+src/codecs/webp-lossy-encode.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 2341-2348,2351,2360-2361,2363-2364,2786
+  s_9d32b31cb4bec7::t_b70c7a83ff8e7c 2337-2340,2349-2350,2352-2353,2357-2359,2362,2365-2376,2448,2499,2512,2544,2546
+  s_9d32b31cb4bec7::t_2d09e7b326e32f 2354-2356
+tests/convert.test.ts
+  s_9d32b31cb4bec7::t_7e2f5b5b78b558 1268,1279,1290-1309,1329,1337,2227
+  s_9d32b31cb4bec7::t_a51649a93fff3b 1244-1267,1269-1278,1280-1289,1310-1328,1330-1336,1338,2210-2226,2228
+src/convert/managed-webp.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 367
+  s_9d32b31cb4bec7::t_2b25ac9be73283 22,193-201,368,460-464
+src/blocks/resize/kernel.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 320
+  s_9d32b31cb4bec7::t_2b25ac9be73283 392
+  s_9d32b31cb4bec7::t_5e2ac9c972bbfe 393
+src/codecs/webp.ts
+  s_9d32b31cb4bec7::t_2b25ac9be73283 11
+  s_9d32b31cb4bec7::t_b70c7a83ff8e7c 108-109
+src/convert/policy.ts
+  s_9d32b31cb4bec7::t_99bf955c12b3b1 16,538-539,544
+CHANGELOG.md
+  s_9d32b31cb4bec7::t_8303533550209a 9
+src/codecs/webp-animation.ts
+  s_9d32b31cb4bec7::t_b70c7a83ff8e7c 11,159
+src/codecs/avif-encode.ts
+  s_9d32b31cb4bec7::t_2223df05671296 4,689,726-727,1234-1250
+tests/working-memory.test.ts
+  s_9d32b31cb4bec7::t_2f7231686390d8 1736-1745
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fc2aed2daa0bfc32303dd4337748dc3e437c4210",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
