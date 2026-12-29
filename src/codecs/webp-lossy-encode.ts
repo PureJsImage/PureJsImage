@@ -2414,7 +2414,9 @@ export function boundedLossyWebp(
   // Raw and trial alpha, ARGB residuals, six-byte tokens, shallow match
   // table, predictor map and prefix tables. The fixed 2 MiB includes up
   // to 16384 heads, 16 Int32 slots per head and the 256 mask labels.
-  // The trial stops at raw size.
+  // Auxiliary mode and palette tokens finish before the main tokens.
+  // Their 65536-entry match tables fit in the same allowance. The trial
+  // stops at raw size.
   const mask = alpha
     ? 12 * pixels + 4 * Math.ceil(width / 16) * Math.ceil(height / 16) + 2097152
     : 0

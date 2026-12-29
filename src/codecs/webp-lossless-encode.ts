@@ -302,18 +302,21 @@ const codeLengthTokens = (lengths: Uint8Array): readonly CodeLengthToken[] => {
 
 const writeHuffmanTree = (writer: BitOutput, table: HuffmanTable): void => {
   let symbolCount = 0
-  let singleSymbol = 0
+  let first = 0
+  let last = 0
   for (let symbol = 0; symbol < table.lengths.length; symbol += 1) {
     if ((table.lengths[symbol] ?? 0) === 0) continue
     symbolCount += 1
-    singleSymbol = symbol
+    if (symbolCount === 1) first = symbol
+    last = symbol
   }
-  if (symbolCount === 1 && singleSymbol <= 255) {
+  if ((symbolCount === 1 || symbolCount === 2) && last <= 255) {
     writer.writeBits(1, 1)
-    writer.writeBits(0, 1)
-    const useEightBits = singleSymbol > 1
+    writer.writeBits(symbolCount - 1, 1)
+    const useEightBits = first > 1
     writer.writeBits(useEightBits ? 1 : 0, 1)
-    writer.writeBits(singleSymbol, useEightBits ? 8 : 1)
+    writer.writeBits(first, useEightBits ? 8 : 1)
+    if (symbolCount === 2) writer.writeBits(last, 8)
     return
   }
 
@@ -908,17 +911,22 @@ const bestMatch = (
       distance = d
     }
   }
-  const hash = matchHash(pixels, position, matches.heads.length - 1)
+  if (candidateCount === 0) return { length, distance }
+  // For flat runs, the transition at the end distinguishes otherwise
+  // identical triples. Always verify the entire copy from its start.
+  const key =
+    matches.rows === 2 && pixels.length >= 16384 && length >= 8 ? position + length - 2 : position
+  const hash = matchHash(pixels, key, matches.heads.length - 1)
   const bucket = hash * candidateCount
   const head = matches.heads[hash] ?? 0
   let index = head === 0 ? candidateCount - 1 : head - 1
   for (let visited = 0; visited < candidateCount && length < maximumMatchLength; visited += 1) {
     const candidate = matches.slots[bucket + index] ?? -1
-    const candidateDistance = position - candidate
+    const candidateDistance = key - candidate
     // The bucket is newest first. A longer match must agree at the
     // first pixel beyond the current match, even for overlapping copies.
     if (candidate < 0 || candidateDistance > 1_048_456) break
-    if (pixels[position + length] === pixels[candidate + length]) {
+    if (pixels[position + length] === pixels[position + length - candidateDistance]) {
       const candidateLength = matchLength(pixels, position, candidateDistance)
       if (
         candidateLength > length &&
@@ -957,6 +965,7 @@ const updateMatches = (
   length: number,
 ): void => {
   const candidateCount = matches.candidateCount
+  if (candidateCount === 0) return
   const end = position + length
   for (let current = position; current < end; current += 1) {
     const hash = matchHash(pixels, current, matches.heads.length - 1)
@@ -1528,12 +1537,17 @@ const writeMainImage = (
   effort: number,
   alphaCounts?: Uint32Array,
   rows = 0,
+  localOnly = false,
 ): void => {
   const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
-  const matches = createMatchTable(pixels.length, deepSearch, rows)
+  // Sparse edges need very few distances. Using just left and above
+  // gives the distance alphabet a two-symbol tree and needs no hash.
+  const matches = localOnly
+    ? { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
+    : createMatchTable(pixels.length, deepSearch, rows)
   const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
@@ -1653,6 +1667,7 @@ const directTransform = (
   let equal = 0
   let vertical = 0
   let gray = 0
+  let opaque = true
   for (let run = 0; run < 256; run++) {
     const start = Math.floor(((run + 0.5) * (pixels.length - 16)) / 256)
     for (let i = start; i < start + 16; i++) {
@@ -1663,6 +1678,7 @@ const directTransform = (
         distinct++
       }
       if (!compare && distinct > 320) return
+      if (pixel >>> 24 !== 255) opaque = false
       if (pixel === pixels[i - width]) vertical++
       if (pixel === pixels[i - 1]) equal++
       if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
@@ -1671,7 +1687,7 @@ const directTransform = (
   const mostlyGray = gray >= 3840
   // A few off-gray colors can push an otherwise regular gray pattern
   // past the palette limit. Prediction still captures its repeated rows.
-  if (mostlyGray && gray < 4096 && vertical >= 2048) return
+  if (opaque && mostlyGray && gray < 4096 && vertical >= 2048) return
   // Short gray runs alone can be noise. Look for structure between rows.
   if (distinct <= 320 && equal >= 2048 && (!mostlyGray || vertical >= 1024)) {
     if (compare && vertical < 1024) return 'compare'
@@ -1767,16 +1783,23 @@ const encodeImageStream = (
 // Sample changes along both axes before writing the plane. The ALPH
 // filters use the first pixel above at the left edge and the pixel to
 // the left in the first row. Mode 3 of VP8L can also follow a diagonal.
-// Values 0 to 3 are the ALPH filter codes. Value 4 uses VP8L prediction instead.
+// Values 0 to 3 are ALPH filters. Higher values use VP8L prediction.
+const topRightMask = 4
+const selectMask = 5
+const tiledMask = 6
 const maskFilter = (
   alpha: Uint8Array | Uint32Array,
   width: number,
   shift = 0,
-): 0 | 1 | 2 | 3 | 4 => {
+): 0 | 1 | 2 | 3 | 4 | 5 | 6 => {
   let horizontal = 0
   let vertical = 0
   let smooth = 0
   let diagonal = 0
+  let topLeft = 0
+  let gradient = 0
+  let minStep = 255
+  let maxStep = 0
   let both = 0
   let samples = 0
   const step = Math.ceil(alpha.length / 4096)
@@ -1786,6 +1809,18 @@ const maskFilter = (
     const value = (alpha[i] ?? 0) >>> shift
     const dx = Math.abs(value - ((alpha[i - 1] ?? 0) >>> shift))
     const dy = Math.abs(value - ((alpha[i - width] ?? 0) >>> shift))
+    if (dx) {
+      topLeft += Number(value !== (alpha[i - width - 1] ?? 0) >>> shift)
+      minStep = Math.min(minStep, dx)
+      maxStep = Math.max(maxStep, dx)
+      if (dy) {
+        const corner = (alpha[i - width - 1] ?? 0) >>> shift
+        const prediction = clampByte(
+          ((alpha[i - 1] ?? 0) >>> shift) + ((alpha[i - width] ?? 0) >>> shift) - corner,
+        )
+        gradient += Number(Math.abs(value - prediction) < 32)
+      }
+    }
     horizontal += Number(dx !== 0)
     vertical += Number(dy !== 0)
     both += Number(dx !== 0 && dy !== 0)
@@ -1793,10 +1828,20 @@ const maskFilter = (
     diagonal += Number(value !== (alpha[i - width + 1] ?? 0) >>> shift)
   }
   if (!horizontal || !vertical) return 1
-  if (!diagonal && horizontal < samples) return 4
+  if (!diagonal && horizontal < samples) return topRightMask
+  if (!shift && horizontal < samples && !topLeft) return tiledMask
+  if (!shift && horizontal * 5 < samples && both * 2 > horizontal) {
+    if (alpha.length >= 16384 && smooth * 3 > horizontal * 2) return tiledMask
+    if (gradient * 8 > both * 7) return 3
+  }
   if (smooth * 8 < horizontal * 7)
     return smooth * 3 > horizontal * 2 && horizontal * 32 < samples ? 1 : 0
-  if (both * 8 < Math.min(horizontal, vertical)) return horizontal * 16 < samples ? 1 : 2
+  if (both * 8 < Math.min(horizontal, vertical)) {
+    if (horizontal * 16 < samples) return 1
+    // A soft shadow can change direction at each corner. Select the
+    // neighbor along its contour. A uniform ramp packs better vertically.
+    return !shift && maxStep - minStep > 1 ? selectMask : 2
+  }
   if (horizontal * 5 < samples && both * 2 > horizontal) return 3
   return 1
 }
@@ -1840,7 +1885,7 @@ const encodeFlatColor = (
       counts[value] = (counts[value] ?? 0) + 1
     }
     writer.writeBits(0, 1)
-    writeMainImage(writer, pixels, width, false, 4, counts, 2)
+    writeMainImage(writer, pixels, width, false, 4, counts, 0, true)
     return writer.finish()
   }
   const mode = filter === 4 ? 3 : 1
@@ -1866,16 +1911,60 @@ const encodeFlatColor = (
   return writer.finish()
 }
 
+// Along an antialiased outline, the best direction can change every
+// few pixels. Price the four neighbors and the clamped gradient in one pass.
+const maskModes = (alpha: Uint8Array, width: number, height: number): Uint32Array => {
+  const modes = new Uint32Array(
+    Math.ceil(width / predictorBlockSize) * Math.ceil(height / predictorBlockSize),
+  )
+  const costs = new Uint32Array(13)
+  let index = 0
+  for (let y = 0; y < height; y += predictorBlockSize) {
+    for (let x = 0; x < width; x += predictorBlockSize) {
+      costs.fill(0)
+      const right = Math.min(x + predictorBlockSize, width)
+      const bottom = Math.min(y + predictorBlockSize, height)
+      for (let row = Math.max(1, y); row < bottom; row++) {
+        for (let col = Math.max(1, x); col < right; col++) {
+          const i = row * width + col
+          const value = alpha[i] ?? 0
+          const left = alpha[i - 1] ?? 0
+          const top = alpha[i - width] ?? 0
+          const corner = alpha[i - width - 1] ?? 0
+          const next = alpha[i - width + 1] ?? 0
+          if (value === left && value === top && value === corner && value === next) continue
+          costs[1] = (costs[1] ?? 0) + maskCost(value - left)
+          costs[2] = (costs[2] ?? 0) + maskCost(value - top)
+          costs[3] = (costs[3] ?? 0) + maskCost(value - next)
+          costs[4] = (costs[4] ?? 0) + maskCost(value - corner)
+          costs[12] = (costs[12] ?? 0) + maskCost(value - clampByte(left + top - corner))
+        }
+      }
+      let mode = 1
+      for (let k = 2; k <= 4; k++) if ((costs[k] ?? 0) < (costs[mode] ?? 0)) mode = k
+      if ((costs[12] ?? 0) < (costs[mode] ?? 0)) mode = 12
+      modes[index++] = mode << 8
+    }
+  }
+  return modes
+}
+
+const maskCost = (delta: number): number => Math.min(delta & 255, -delta & 255)
+
 const writeMask = (
   writer: BitWriter,
   pixels: Uint32Array,
   width: number,
   height: number,
   counts: Uint32Array,
+  filter: number,
 ) => {
   let colors = 0
   for (const n of counts) if (n) colors++
-  if (colors >= 2 && colors <= 16) {
+  // Leave the contour of a shadow unpacked so diagonal copies can
+  // follow it one pixel at a time, even across byte boundaries.
+  const packedMask = colors >= 2 && colors <= 16 && filter !== selectMask
+  if (packedMask) {
     // Filtered fades often have just two or three values. The histogram
     // already gives the palette, so pack in place in a single pass.
     const labels = new Uint8Array(256)
@@ -1907,8 +1996,27 @@ const writeMask = (
     width = Math.ceil((width * bits) / 8)
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, false, 4, counts, colors <= 16 ? 32 : 2)
+  const sparse = (counts[0] ?? 0) + (counts[255] ?? 0) > 0.8 * pixels.length
+  const axial =
+    filter === tiledMask ||
+    (colors > 64 && sparse && pixels.length >= 16384 && (filter === 0 || filter === 3))
+  const rows = packedMask ? 32 : axial ? 0 : 2
+  writeMainImage(
+    writer,
+    pixels,
+    width,
+    false,
+    4,
+    counts,
+    rows,
+    !packedMask && (axial || filter === selectMask),
+  )
   return writer.finish()
+}
+
+const repeatsAbove = (alpha: Uint8Array, width: number): boolean => {
+  for (let i = width; i < alpha.length; i++) if (alpha[i] === alpha[i - width]) return true
+  return false
 }
 
 export const encodeAlphaImageStream = (
@@ -1920,9 +2028,18 @@ export const encodeAlphaImageStream = (
 ): { readonly header: number; readonly data: Uint8Array } => {
   const capacity = bounded ? alpha.length : 0
   try {
-    if (alpha.length < 16384)
-      return { header: 1, data: encodeSmallAlpha(alpha, width, height, kernel, capacity) }
     const filter = maskFilter(alpha, width)
+    // Keep left prediction on tiny images and short ramps with no repeated rows.
+    if (
+      alpha.length < 16384 &&
+      (width === 1 ||
+        height === 1 ||
+        alpha.length < 128 ||
+        (filter === 0 && !repeatsAbove(alpha, width)))
+    )
+      return { header: 1, data: encodeSmallAlpha(alpha, width, height, kernel, capacity) }
+    const modes = filter === tiledMask ? maskModes(alpha, width, height) : undefined
+    const modeWidth = Math.ceil(width / predictorBlockSize)
     const pixels = new Uint32Array(alpha.length)
     const counts = new Uint32Array(256)
     if (filter === 0) {
@@ -1950,16 +2067,26 @@ export const encodeAlphaImageStream = (
           const i = y * width + x
           const top = alpha[i - width] ?? 0
           const value = alpha[i] ?? 0
-          const predicted =
-            x === 0
-              ? top
-              : y === 0
+          let predicted: number
+          if (x === 0) predicted = top
+          else if (y === 0) predicted = left
+          else if (modes) {
+            const index = (y >>> predictorSizeBits) * modeWidth + (x >>> predictorSizeBits)
+            const mode = (modes[index] ?? 0) >>> 8
+            predicted =
+              mode === 1
                 ? left
-                : filter === 2
+                : mode === 2
                   ? top
-                  : filter === 3
-                    ? clampByte(left + top - corner)
-                    : (alpha[i - width + 1] ?? 0)
+                  : mode === 3
+                    ? (alpha[i - width + 1] ?? 0)
+                    : mode === 4
+                      ? corner
+                      : clampByte(left + top - corner)
+          } else if (filter === 2) predicted = top
+          else if (filter === 3) predicted = clampByte(left + top - corner)
+          else if (filter === topRightMask) predicted = alpha[i - width + 1] ?? 0
+          else predicted = Math.abs(top - corner) < Math.abs(left - corner) ? left : top
           const symbol = (value - predicted) & 255
           pixels[i] = symbol << 8
           counts[symbol] = (counts[symbol] ?? 0) + 1
@@ -1969,14 +2096,18 @@ export const encodeAlphaImageStream = (
       }
     }
     const writer = new BitWriter(capacity)
-    if (filter === 4) {
+    if (filter >= topRightMask) {
       writer.writeBits(1, 1)
       writer.writeBits(0, 2)
       writer.writeBits(predictorSizeBits - 2, 3)
-      writePredictorImage(writer, Uint32Array.of(3 << 8), 1)
+      writePredictorImage(
+        writer,
+        modes ?? Uint32Array.of((filter === topRightMask ? 3 : 11) << 8),
+        modeWidth,
+      )
     }
-    const data = writeMask(writer, pixels, width, height, counts)
-    return { header: filter === 4 ? 1 : 1 + (filter << 2), data }
+    const data = writeMask(writer, pixels, width, height, counts, filter)
+    return { header: filter >= topRightMask ? 1 : 1 + (filter << 2), data }
   } catch (error) {
     if (bounded && error instanceof StreamFull) return { header: 0, data: alpha }
     throw error

@@ -137,8 +137,8 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       ],
       [
         logoRgba(),
-        'bc22ffb358acdb7ab2f92b81b0516f9c8e0f5830eb190090f82d09edd8a94604',
-        '6f599c8b86a94bdfbfabacdff590d207b86800f78ade14af38c162168a925595',
+        '438f50f5fd7c16aaa7ea820ee6e31b631410a933be4beb0060291726667a748c',
+        'be28cf649bc8353aa2e9d91f7c339940cc97f8d77bd406f8c90c46db0b879bf9',
       ],
     ] as const) {
       const image = await Image.open(source)
@@ -254,16 +254,16 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
 
   it('keeps pinned lossless bitstreams for the official logo and odd RGBA fixtures', async () => {
     const logo = await (await Image.open(logoRgba(1200, 480))).webp({ lossless: true }).toBuffer()
-    expect(logo.byteLength).toBe(1918)
-    expect(sha256(logo)).toBe('c4f6814086bd1a3085c142accd67954e24170abb669f44e66bf75b04db3f5819')
+    expect(logo.byteLength).toBe(1906)
+    expect(sha256(logo)).toBe('bc9c860886661a95e30c89819ec968fbdeb3bd835a781b2d2d17a925aa40cfb5')
     const logoPixels = await sharpRgba(logo)
     const logoDecoded = PNG.sync.read(await (await Image.open(logo)).png().toBuffer())
     expect(logoDecoded.data).toEqual(logoPixels)
     expect(sample(logoDecoded.data, 1200, 0, 0)).toEqual([0, 0, 0, 0])
 
     const odd = await (await Image.open(oddRgba())).webp({ lossless: true }).toBuffer()
-    expect(odd.byteLength).toBe(1860)
-    expect(sha256(odd)).toBe('273620e3a0c34efd64c7fac090e1a56d75d5328d66cac5fec1a3465d176cc456')
+    expect(odd.byteLength).toBe(1856)
+    expect(sha256(odd)).toBe('05a554feec0420594d81a439ea9ff27ed7f0c2db0493c137d2c5a321ef6bbd36')
     const oddDecoded = PNG.sync.read(await (await Image.open(odd)).png().toBuffer())
     expect(await sharpRgba(odd)).toEqual(oddDecoded.data)
   })
@@ -401,6 +401,62 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
         .toBuffer()
       expect(sha256(await sharpRgba(encoded))).toBe(sha256(expected))
     }
+  })
+
+  it('uses short code tables for a two-color 16 pixel icon', async () => {
+    const source = writeRgbaPng(16, 16, (x, y) => [200, 200, 200, x > y ? 255 : 0])
+    const image = await Image.open(source)
+    const expected = PNG.sync.read(Buffer.from(source)).data
+    const lossless = await image.webp({ lossless: true }).toBuffer()
+    expect(lossless.length).toBeLessThanOrEqual(48)
+    expect(Buffer.from(await sharpRgba(lossless)).equals(expected)).toBe(true)
+    const lossy = await image.webp({ quality: 80 }).toBuffer()
+    expect(webpChunk(lossy, 'ALPH').length).toBeLessThanOrEqual(21)
+    const raw = await (await Image.open(lossy)).toRaw({ format: 'rgba8' })
+    if (raw.format !== 'rgba8') throw Error('Expected RGBA8 icon')
+    expect(Buffer.from(await sharpRgba(lossy)).equals(raw.data)).toBe(true)
+    for (let i = 3; i < expected.length; i += 4)
+      if (raw.data[i] !== expected[i]) throw Error('alpha mismatch')
+  })
+
+  it('keeps tiled prediction exact along a curved edge in the bounded writer', async () => {
+    const width = 151
+    const height = 137
+    const data = new Uint8Array(width * height * 4).fill(90)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const radius = Math.hypot(x - 75, y - 68)
+        data[(y * width + x) * 4 + 3] = Math.round(Math.max(0, Math.min(255, (55 - radius) * 22)))
+      }
+    const sink = new Uint8ArraySink()
+    const writer = boundedLossyWebp(width, height, 'rgba8').create(sink)
+    await writer.write({ x: 0, y: 0, width, height, format: 'rgba8', stride: 4 * width, data })
+    await writer.finish()
+    const file = sink.toUint8Array()
+    const chunk = webpChunk(file, 'ALPH')
+    expect(chunk[0]).toBe(1)
+    expect((chunk[1] ?? 0) & 7).toBe(1)
+    const expected = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+      .webp({ quality: 80 })
+      .toBuffer()
+    expect(Buffer.from(file).equals(expected)).toBe(true)
+    const decoded = await sharpRgba(file)
+    for (let i = 3; i < data.length; i += 4)
+      if (decoded[i] !== data[i]) throw Error('alpha mismatch')
+  })
+
+  it('follows a soft shadow around corners without changing opacity', async () => {
+    const source = writeRgbaPng(300, 200, (x, y) => {
+      const d = Math.max(Math.abs(x - 150) - 100, Math.abs(y - 100) - 200 / 3, 0)
+      return [200, 200, 200, Math.round(255 * Math.exp((-d * d) / 800))]
+    })
+    const file = await (await Image.open(source)).webp({ quality: 80 }).toBuffer()
+    expect(webpChunk(file, 'ALPH').length).toBeLessThanOrEqual(312)
+    const expected = PNG.sync.read(Buffer.from(source)).data
+    const decoded = await sharpRgba(file)
+    const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    for (let i = 3; i < expected.length; i += 4)
+      if (decoded[i] !== expected[i] || own.data[i] !== expected[i]) throw Error('alpha mismatch')
   })
 
   it('encodes row boundaries in compressed alpha like an effort-zero gray VP8L stream', async () => {
