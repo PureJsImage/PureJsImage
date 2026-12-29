@@ -25,7 +25,7 @@ test('shows four local tasks and the Lambda jobs even with scripting disabled', 
       )
       if (index < 2) continue
       const cells = await table.locator(`tbody td:nth-child(${index + 1})`).allTextContents()
-      expect(cells.some((text) => !text.includes('No reading'))).toBe(true)
+      expect(cells.some((text) => !text.includes('Not measured'))).toBe(true)
     }
   }
   await expect(page.locator('#citation')).toContainText('23.4 dBm')
@@ -46,15 +46,15 @@ test('selects a task, inspects a measurement, and switches recorded citation des
   await expect(detail).toContainText('High water mark')
   await expect(detail).toContainText('npm run bench:isolates -- --jobs')
   await expect(detail).toContainText('--trials')
-  await expect(detail).toContainText('--out')
+  await expect(detail.locator('#command')).not.toContainText('--out')
   await page.keyboard.press('Escape')
   await expect(sample).toBeFocused()
   await expect(page.locator('#agent')).toContainText('The host sends')
   await page.getByLabel('Fixed binding').check()
   await expect(page.locator('#agent')).toBeHidden()
   await expect(page.locator('#binding')).toContainText('The host keeps')
-  await expect(page.locator('#binding')).toContainText('Guest sample')
-  await expect(page.locator('#binding')).toContainText('Host sample')
+  await expect(page.locator('#binding')).toContainText('Guest memory sample')
+  await expect(page.locator('#binding')).toContainText('Host memory sample')
   await expect(page.locator('#citation img')).toHaveJSProperty('naturalWidth', 279)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
@@ -175,8 +175,8 @@ test('shows both samples together and keeps limits and missing capabilities dist
   const table = page.locator('#local-results')
   await expect(table).toContainText('16 MB')
   await expect(table).toContainText('! Missing capability')
-  await expect(table.getByRole('row').last()).toContainText('· No reading')
-  await table.getByRole('button', { name: /Guest 1.00/ }).press('Enter')
+  await expect(table.getByRole('row').last()).toContainText('· Not measured')
+  await table.getByRole('button', { name: /Guest memory 1.00/ }).press('Enter')
   await expect(page.locator('#pair')).toContainText('Guest · 1.00 / Host · 2.00')
 })
 

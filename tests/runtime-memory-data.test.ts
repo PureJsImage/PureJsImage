@@ -21,7 +21,7 @@ it('records a checked run reproducibly and rejects incomplete trials before writ
   expect(recorded.configuration?.commit).toBe(run.label)
   expect(recorded.configuration?.created).toBe(run.configuration?.created)
   expect(recorded.configuration?.command).toBe(
-    `npm run bench:isolates -- --jobs cite --modes agent,binding --trials 1 --calls 2 --label ${run.label} --out "$TMPDIR/sample.json"`,
+    `npm run bench:isolates -- --jobs cite --modes agent,binding --trials 1 --calls 2 --label ${run.label}`,
   )
   write()
   expect(readFileSync(output, 'utf8')).toBe(first)

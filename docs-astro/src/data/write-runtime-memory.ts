@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { basename } from 'node:path'
 import { readResult } from '../../../benchmark/isolates/result.ts'
 import { tasks } from '../scripts/runtime-memory.ts'
 
@@ -62,9 +61,8 @@ assert(
 )
 const rows = result.rows.filter((row) => tasks.some(([job]) => row.job === job))
 assert(rows.length, 'No tasks for the memory page.')
-const name = basename(file)
-assert(/^[a-zA-Z0-9._-]+$/.test(name), 'Use a simple file name.')
-const command = `npm run bench:isolates -- --jobs ${jobs} --modes ${modes} --trials ${trials} --calls ${calls}${instrument ? '' : ' --no-instrument'}${result.label === commit ? ` --label ${commit}` : ''} --out "$TMPDIR/${name}"`
+// The runner writes a new file each time and prints its path. A fixed path fails on the second run.
+const command = `npm run bench:isolates -- --jobs ${jobs} --modes ${modes} --trials ${trials} --calls ${calls}${instrument ? '' : ' --no-instrument'}${result.label === commit ? ` --label ${commit}` : ''}`
 const data = { ...result, configuration: { ...config, commit, command }, rows }
 const input = JSON.stringify(data)
 assert(

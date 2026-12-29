@@ -23,8 +23,8 @@ export const statusText: Record<Status, string> = {
   untested: '? Untested',
 }
 export const metrics = [
-  ['guestSampleBytes', 'Guest', 'Largest V8 heap and backing storage sample in the guest.'],
-  ['hostSampleBytes', 'Host', 'Largest V8 heap and backing storage sample in the host.'],
+  ['guestSampleBytes', 'Guest memory', 'Largest V8 heap and backing storage sample in the guest.'],
+  ['hostSampleBytes', 'Host memory', 'Largest V8 heap and backing storage sample in the host.'],
   ['processPeakRssBytes', 'Peak RSS', 'High water mark for the process, including startup.'],
   ['managedRequiredBytes', 'Managed', 'Buffer bound for one library call.'],
   ['loadMs', 'Load', 'Time to load the job. In isolated-vm this includes setup and compilation.'],
@@ -50,8 +50,8 @@ export function reading(rows: Row[], key: Metric) {
   if (min === undefined || max === undefined) {
     const reasons = new Set(rows.map((row) => row.reason ?? row.unavailable[key]).filter(Boolean))
     return {
-      value: '· No reading',
-      detail: [...reasons].join('. ') || 'No reading for this measure.',
+      value: '· Not measured',
+      detail: [...reasons].join('. ') || 'This run has no number for this measure.',
     }
   }
   const center = Math.floor(all.length / 2)
@@ -292,7 +292,7 @@ export function startMatrix() {
         const [key, label] = metric
         const button = document.createElement('button')
         button.textContent = reading([row], key).value
-        button.classList.toggle('missing', button.textContent.includes('No reading'))
+        button.classList.toggle('missing', button.textContent.includes('Not measured'))
         button.setAttribute('aria-label', `${runtime(row)} ${label} ${button.textContent}`)
         button.onclick = () => show(metrics.indexOf(metric), row)
         const cell = tr.insertCell()

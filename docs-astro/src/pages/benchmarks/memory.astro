@@ -118,6 +118,7 @@ const date = new Date(lambda.date).toLocaleDateString('en-GB', {
         <section data-task={job}>
           <h2 id={job}>{title}</h2>
           <p>{description}</p>
+          {shown.some(([key])=>key==='guestSampleBytes') && <p><strong>Guest memory</strong> is held by the code of the job. <strong>Host memory</strong> is held by the program that starts it. <strong>Not measured</strong> means that this run has no number.</p>}
           {!sets.length && <p>? Untested in this run.</p>}
           {sets.length > 0 && <TableWrap><table aria-labelledby={job}>
             <caption>{config.trials===1?'One trial':`${config.trials} trials`} · medians in MiB and ms. {shown.some(([key])=>key==='warmMs') && 'Warm combines all later calls across trials.'}</caption>
@@ -134,7 +135,7 @@ const date = new Date(lambda.date).toLocaleDateString('en-GB', {
                     const [key,label] = metric
                     const { value } = reading(group, key)
                     return <td class:list={{sample:key==='guestSampleBytes'||key==='hostSampleBytes'}}><button data-metric={metrics.indexOf(metric)} disabled
-                      class:list={{missing:value.includes('No reading')}} aria-label={`${runtime(first)} ${label} ${value}`}>{value}</button></td>
+                      class:list={{missing:value.includes('Not measured')}} aria-label={`${runtime(first)} ${label} ${value}`}>{value}</button></td>
                   })}
                 </tr>
               })}
@@ -235,7 +236,7 @@ const date = new Date(lambda.date).toLocaleDateString('en-GB', {
       <p id="pair"></p>
       <p id="matched" role="status"></p>
       <div id="reproduce">
-        <p>Use a <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">built development checkout</a> at <code>{config.commit}</code> and a fresh output path.</p>
+        <p>Use a <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/isolates">built development checkout</a> at <code>{config.commit}</code>. Each run writes a new file and prints its path.</p>
         <pre><code id="command">{config.command}</code></pre>
         <button id="copy" class="button secondary">Copy command</button> <span role="status" id="copy-status"></span>
       </div>

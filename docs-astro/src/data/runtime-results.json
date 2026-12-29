@@ -17,7 +17,7 @@
     "instrument": true,
     "method": "Fresh process per pass. Times in ms. Worker requests include transport. RSS from Linux VmHWM. Inspector samples heap plus backing storage.",
     "commit": "582dd9bdbcaf",
-    "command": "npm run bench:isolates -- --jobs cite,thumbnail,page,plane --modes node,node-public,bun,deno,bare,isolated-vm,direct,agent,binding --trials 3 --calls 6 --label 582dd9bdbcaf --out \"$TMPDIR/site.json\""
+    "command": "npm run bench:isolates -- --jobs cite,thumbnail,page,plane --modes node,node-public,bun,deno,bare,isolated-vm,direct,agent,binding --trials 3 --calls 6 --label 582dd9bdbcaf"
   },
   "rows": [
     {
