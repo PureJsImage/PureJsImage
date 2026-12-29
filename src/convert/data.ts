@@ -441,8 +441,8 @@ function saved(
     ...size,
     ...output,
   }
-  // A quality for a list of formats does not apply when PNG or GIF wins.
-  if (chosen.format === 'png' || chosen.format === 'gif') delete chosen.quality
+  // The selected encoder may have no quality setting.
+  if (chosen.lossless || chosen.format === 'png' || chosen.format === 'gif') delete chosen.quality
   const recipe: ConvertRecipe = chosen
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
@@ -506,6 +506,7 @@ function factsOf(
   const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
   const changes = [...request.changes, ...place.changes, ...made.changes, ...answer.found]
+  const finished = saved(job, fit.size?.recipe ?? {}, output, answer.steps)
   return {
     ...(bytes ? { bytes } : {}),
     mimeType,
@@ -514,11 +515,11 @@ function factsOf(
     height,
     kind: kindOf(job),
     unchanged: false,
-    ...saved(job, fit.size?.recipe ?? {}, output, answer.steps),
+    ...finished,
     exact: answer.exact,
     changes,
     report: [
-      outputLine(output, size, length, planes),
+      outputLine(finished.recipe, size, length, planes),
       ...sourceLines(job),
       ...changes.map(({ message }) => message),
       ...answer.notes,

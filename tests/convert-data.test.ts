@@ -435,12 +435,25 @@ describe('convert for measured values', () => {
       const input = npyFile(4, new Uint8Array(16))
       const plan = await explainConvert(input, recipe)
       const result = await convert(input, recipe)
+      expect(result.report).not.toContain('quality 70')
       for (const saved of [plan.recipe, result.recipe]) {
         expect(saved.quality).toBeUndefined()
         expect((await convert(input, saved)).bytes).toEqual(result.bytes)
       }
     },
   )
+
+  it('drops the requested quality when a lossless WebP fits the limit', async () => {
+    const input = npyFile(24, new Uint8Array(24 * 12))
+    const recipe = { accept: ['webp', 'png'], maxBytes: 64, quality: 73 } as const
+    const result = await convert(input, recipe, { describe: true, verify: true })
+    expect(result.recipe).toMatchObject({ format: 'webp', lossless: true })
+    expect(result.recipe.quality).toBeUndefined()
+    expect(result.report).not.toContain('quality 73')
+    expect((await convert(input, result.recipe)).bytes).toEqual(result.bytes)
+    if (!result.program) throw Error('Missing program')
+    expect(await runSaved(input, result.program)).toEqual(result.bytes)
+  })
 
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
     const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
