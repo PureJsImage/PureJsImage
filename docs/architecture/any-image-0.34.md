@@ -76,11 +76,11 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [ ] A07 `color: 'keep'` keeps Display P3 and other checked RGB profiles. Every color conversion can be reported.
 - [ ] A08 Transparency is kept, or filled and reported, in every pair of formats.
 - [ ] A09 A wrong extension or MIME type is reported and does not change the result.
-- [ ] A10 SVG, text, empty and shortened files get a message that says what to do.
+- [x] A10 SVG, text, empty and shortened files get a message that says what to do. Tests in `tests/inspect-stray.test.ts`.
 - [ ] A11 `metadata: 'none'` holds for every output, also when `accept` could return the original.
 - [ ] A12 `metadata: 'basic'` writes the listed fields in JPEG, PNG, WebP and AVIF. Another reader confirms them.
 - [ ] A13 Each loss can be read by a program. Plan and result agree, and the plan marks what depends on pixels.
-- [ ] A14 `verify: true` opens the finished file again and checks it against the recipe.
+- [x] A14 `verify: true` opens the finished file again and checks it against the recipe. Tests in `tests/convert-verify.test.ts`.
 - [x] A15 `convertMany` gives the same files in any order of recipes. Test in `tests/convert.test.ts`.
 - [ ] A16 The set of 145 uploads runs again on the final build, with an independent reader next to it.
 
@@ -108,11 +108,11 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 ### D. The page
 
-- [ ] D01 20 examples with clear licences, a credit and checked facts.
+- [x] D01 20 examples with clear licences, a credit and checked facts. Tests in `tests/upload-examples.test.ts`.
 - [ ] D02 The page works with the keyboard, a screen reader, a phone and without scripts for the static part.
 - [ ] D03 Nothing leaves the browser. No example or reader loads before it is asked for.
 - [ ] D04 Code for the browser, Node.js, Lambda and a Worker is made from the choices on the page and tested.
-- [ ] D05 Links, search entry and a Markdown copy for agents.
+- [x] D05 Links, search entry and a Markdown copy for agents.
 
 ### E. Hand over
 

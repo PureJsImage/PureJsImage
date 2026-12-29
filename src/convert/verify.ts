@@ -167,6 +167,8 @@ function extraParts(
     return at !== bytes.length
   }
   if (format === 'png' || format === 'avif') {
+    // A second file can follow the first one. Only the media data may repeat.
+    const boxes = new Set<string>()
     let at = format === 'png' ? 8 : 0
     while (at + 8 <= bytes.length) {
       const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8))
@@ -177,6 +179,8 @@ function extraParts(
         at += 12 + size
       } else {
         if (size < 8 || !['ftyp', 'meta', 'mdat', 'moov'].includes(type)) return true
+        if (type !== 'mdat' && boxes.has(type)) return true
+        boxes.add(type)
         at += size
       }
     }

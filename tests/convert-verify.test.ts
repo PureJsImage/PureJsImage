@@ -3,7 +3,11 @@ import sharp from 'sharp'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { openImage } from '../src/blocks/node.ts'
 import type { ImageCodec } from '../src/codec.ts'
+import { avifCodec } from '../src/codec-entries/avif.ts'
+import { gifCodec } from '../src/codec-entries/gif.ts'
+import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
+import { webpCodec } from '../src/codec-entries/webp.ts'
 import { type ConversionCheck, convert, convertMany } from '../src/convert/node.ts'
 import * as policies from '../src/convert/policy.ts'
 import * as verifier from '../src/convert/verify.ts'
@@ -121,6 +125,23 @@ it.each(wrong)('rejects the wrong %s from a replacement encoder', async (check, 
   await expect(convert(png, recipe, { ...verify, codecs })).rejects.toMatchObject({
     code: 'VERIFICATION_FAILED',
     details: { check, expected: expect.anything(), actual: expect.anything() },
+  })
+})
+
+it.each([
+  ['jpeg', jpegCodec],
+  ['webp', webpCodec],
+  ['png', pngCodec],
+  ['avif', avifCodec],
+  ['gif', gifCodec],
+] as const)('rejects a second %s file behind the first one', async (format, base) => {
+  const { bytes } = await convert(png, { format })
+  const { createEncoder } = replacement(Buffer.concat([bytes, bytes]))
+  if (!createEncoder) throw Error('No encoder')
+  const codec: ImageCodec = { ...base, createEncoder }
+  await expect(convert(png, { format }, { ...verify, codecs: [codec] })).rejects.toMatchObject({
+    code: 'VERIFICATION_FAILED',
+    details: { check: 'metadata' },
   })
 })
 
