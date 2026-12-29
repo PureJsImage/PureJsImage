@@ -20,7 +20,7 @@ All notable changes to PureJsImage are documented in this file.
 - Use `verify: true` to reopen collected files and decode every frame or sample plane.
   A failed check gives `VERIFICATION_FAILED` with the expected and actual values.
 - Pass sRGB `ImageData` or `rasterizeSvg(text)` directly to `convert`, `convertMany`
-  or either planner. For a Display P3 canvas, request sRGB when reading pixels.
+  or either planner. A saved program accepts the same pixels in `run`. For a Display P3 canvas, request sRGB when reading pixels.
 - Errors and inventories can identify rejected files by their headers, including
   HTML, archives and ID3 audio. Read `error.details.input`. For damaged JPEGs,
   `details.suggested` can offer partial decoding. Check `rows` against `height`.

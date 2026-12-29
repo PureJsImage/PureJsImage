@@ -343,9 +343,9 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 
 | Component | Import | What it is for | Minified | gzip |
 | --- | --- | --- | ---: | ---: |
-| [Core](https://github.com/PureJsImage/PureJsImage/blob/main/docs/index.md) | `purejsimage` | `inspect`, `convert`, `openImage`, `run` and `createImageLibrary` | 110.6&nbsp;KiB | 46.2&nbsp;KiB |
-| [Convert](https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md) | `purejsimage/convert` | A new size, format or byte limit in one call | 57.0&nbsp;KiB | 26.5&nbsp;KiB |
-| [Blocks](https://github.com/PureJsImage/PureJsImage/blob/main/docs/blocks.md) | `purejsimage/blocks` | Find, count, measure and draw objects | 102.8&nbsp;KiB | 42.5&nbsp;KiB |
+| [Core](https://github.com/PureJsImage/PureJsImage/blob/main/docs/index.md) | `purejsimage` | `inspect`, `convert`, `openImage`, `run` and `createImageLibrary` | 110.7&nbsp;KiB | 46.2&nbsp;KiB |
+| [Convert](https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md) | `purejsimage/convert` | A new size, format or byte limit in one call | 57.6&nbsp;KiB | 26.8&nbsp;KiB |
+| [Blocks](https://github.com/PureJsImage/PureJsImage/blob/main/docs/blocks.md) | `purejsimage/blocks` | Find, count, measure and draw objects | 103.0&nbsp;KiB | 42.6&nbsp;KiB |
 | [Operations](https://github.com/PureJsImage/PureJsImage/blob/main/docs/operations-and-extensions.md) | `purejsimage/operations` | Descriptions of each operation, and your own | 47.6&nbsp;KiB | 13.6&nbsp;KiB |
 
 ### Edit and encode images

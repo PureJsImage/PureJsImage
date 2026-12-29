@@ -1,4 +1,6 @@
 import { invalidInput } from '../errors.ts'
+import type { Session } from '../inspect/inspect.ts'
+import type { InspectionOptions } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
 import { rawInput } from '../raw-input.ts'
 import type { PhotoFile } from './photo.ts'
@@ -44,17 +46,16 @@ export async function pixelPhoto(
 }
 
 /** Give a saved program the same borrowed reader as the conversion. */
-export function pixelInput(input: ConvertPixels): import('../inspect/inspect.ts').SessionInput {
-  return {
-    async openSession(options) {
-      const { inspectionLimits } = await import('../inspect/limits.ts')
-      const { acquire } = await import('../inspect/inspect.ts')
-      const photo = await pixelPhoto(input, inspectionLimits(options.limits))
-      return acquire(photo.source, options, async ({ primary }) => ({
-        kind: 'image',
-        ...photo,
-        source: primary.source,
-      }))
-    },
-  }
+export async function pixelSession(
+  input: ConvertPixels,
+  options: InspectionOptions,
+): Promise<Session> {
+  const { inspectionLimits } = await import('../inspect/limits.ts')
+  const { acquire } = await import('../inspect/inspect.ts')
+  const photo = await pixelPhoto(input, inspectionLimits(options.limits))
+  return acquire(photo.source, options, async ({ primary }) => ({
+    kind: 'image',
+    ...photo,
+    source: primary.source,
+  }))
 }

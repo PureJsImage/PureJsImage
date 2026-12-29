@@ -64,7 +64,7 @@ export function inputOf(options: InspectionOptions & KeepOptions) {
   if (signal !== undefined && !(signal instanceof AbortSignal))
     throw invalidInput('Set "signal" to the signal of an AbortController.')
   if (keep !== undefined && (!Number.isSafeInteger(keep) || keep < 0))
-    throw invalidInput('Set "cacheBytes" to a whole number of bytes or 0.')
+    throw invalidInput('Set "cacheBytes" to a whole number of bytes, or 0 to keep nothing.')
   if (companions !== undefined && !isObject(companions))
     throw invalidInput('Set "companions" to a list of files, or to { resolve }.')
   if (limits !== undefined) {
@@ -119,17 +119,14 @@ export function createEntry<Source>(
     source: DrawnPage | ConvertPixels | Source | URL | ImageInput,
     what: string,
   ): FileInput {
-    if (isChain(source))
-      throw invalidInput(`This is an image that is open already. Pass its file as ${what}.`)
+    if (isChain(source)) throw invalidInput(`This image is open already. Pass its file as ${what}.`)
     if (source === undefined || source === null) throw invalidInput(`Pass a file as ${what}.`)
     const input = isUrl(source) ? new URL(source.href) : source
     return {
       resolve: async (options) =>
-        isDrawnPage(input)
+        isPixels(input) || isDrawnPage(input)
           ? { input: (await import('../inspect/drawn-page.ts')).pageInput(input), options }
-          : isPixels(input)
-            ? { input: (await import('../convert/pixels.ts')).pixelInput(input), options }
-            : resolve(input, options),
+          : resolve(input, options),
     }
   }
 
@@ -197,7 +194,7 @@ export function createEntry<Source>(
       >(input, {})
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       checkKeys(options, [...inputOptions, 'reader', 'inputs', 'blocks'], 'run option')
-      if (!isObject(program)) throw invalidInput('Pass a program object.')
+      if (!isObject(program)) throw invalidInput('Pass a program object. Parse JSON text first.')
       checkKeys(program, ['version', 'library', 'open', 'steps', 'outputs'], 'program field')
       const { version, open = {}, steps, outputs } = program
       if (version !== 1)

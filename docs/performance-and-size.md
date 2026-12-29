@@ -86,7 +86,7 @@ Generated for purejsimage 0.33.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API | `purejsimage` | 110.6 KiB | 46.2 KiB | 41.4 KiB |
+| Core API | `purejsimage` | 110.7 KiB | 46.2 KiB | 41.4 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 959.6 KiB | 370.3 KiB | 306.8 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1861.2 KiB | 681.5 KiB | 549.7 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 280.1 KiB | 96.4 KiB | 82.3 KiB |

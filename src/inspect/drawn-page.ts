@@ -1,3 +1,4 @@
+import type { ConvertPixels } from '../convert/types.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import type { DrawnPage } from '../picture.ts'
 import {
@@ -5,14 +6,17 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../scientific/dataset.ts'
-import type { Session } from './inspect.ts'
+import type { Session, SessionInput } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { SessionMeter } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
 /** There are no encoded bytes to probe. Account for the RGB regions the caller reads. */
-export const pageInput = (page: DrawnPage) => ({
-  openSession: (options: InspectionOptions) => pageSession(page, options),
+export const pageInput = (page: DrawnPage | ConvertPixels): SessionInput => ({
+  openSession: async (options) =>
+    'data' in page
+      ? (await import('../convert/pixels.ts')).pixelSession(page, options)
+      : pageSession(page, options),
 })
 async function pageSession(page: DrawnPage, options: InspectionOptions): Promise<Session> {
   const { width, height, dataset, notes } = page
