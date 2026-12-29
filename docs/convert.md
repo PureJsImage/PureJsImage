@@ -97,10 +97,31 @@ details.limit === 'maxBytes'` means even `smallest` exceeded the file limit.
 <a id="limit-memory-for-one-jpeg-resize"></a>
 <a id="which-limit-applies"></a>
 
-## Limit memory for one JPEG or PNG resize
+<a id="limit-memory-for-one-jpeg-or-png-resize"></a>
+
+## Limit memory for JPEG and PNG
 
 `maxManagedBytes` in `purejsimage/convert` limits [buffers per call](image-memory.md#which-limit-applies).
-This needs version 0.33.0 or newer.
+For a transparent screenshot, use `{ format: 'jpeg', background: '#ffffff', maxBytes: 200000 }`.
+The default `inside` can shrink the picture to meet the file limit. The memory limit
+allows only a plan that gives the same bytes. See [the bounds and server example](image-memory.md#which-resizes-have-a-bound).
+
+### Read a baseline JPEG upload
+
+Pass a `ReadableStream<Uint8Array>` as the first argument. Set `inputBytes` in the third
+argument to the exact number of bytes in the stream.
+In Node, use `Readable.toWeb(stream)`. This works with or without a memory limit.
+Stream input, PNG to JPEG bounds and shared limits need a version after 0.33.0.
+
+The reader keeps the first 512 KiB and a moving 512 KiB window. It reserves up to
+256 KiB for reads across the window and 4 MiB for one incoming chunk. The whole
+buffer behind a chunk must fit, even if the chunk shows only part of it.
+For a progressive JPEG, a file size search or another pass, pass the bytes, a file
+or a source that can be read again. Explaining a stream consumes it too.
+
+The reader checks the length through the end. A wrong length, missing end marker
+or late color profile can stop the job after a write. The sink gets one `abort`.
+**Discard the partial file on abort.**
 
 ## Send a picture to a service or a model
 
@@ -151,7 +172,10 @@ The API and CLI omit `program` for animations and unchanged files they cannot en
 
 ## Several files from one photo
 
-`convertMany` decodes once, or twice for PNG above 8 bits.
+`convertMany` shares a decode when the requested outputs can use the same pixels.
+With a memory limit, use `explainConvertMany` from `purejsimage/convert` to see
+which outputs share a pass. Read `plan.managedMemory` for the whole job,
+`plan.outputs` for each recipe and `plan.strategy.repeat` for size or quality trials.
 `explainConvert` gives size, losses and memory without decoding pixels.
 
 ```js
@@ -195,6 +219,8 @@ The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimag
 | --- | --- |
 | `limits` | Exceeding `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }` gives `LIMIT_EXCEEDED`. |
 | `maxManagedBytes` | [Bytes per call](image-memory.md). |
+| `memoryBudget` | Share one `new MemoryBudget(bytes)` across calls. |
+| `inputBytes` | Exact byte count of a baseline JPEG stream. Discard an aborted file. |
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
 | `signal` | Your source and sink must obey this `AbortSignal`. |
 | `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. `accept` and size limits buffer output. |

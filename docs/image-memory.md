@@ -85,22 +85,72 @@ Run `npm pkg set type=module` if you used `npm init`. Without it Node.js refuses
 
 ## Which resizes have a bound?
 
-Use a file, bytes or a source you control. A URL adds a cache. Crops, `accept` and jobs
-without a resize have no bound here.
+Use a file, bytes or a source you control. A URL adds a cache. Crops and `accept` have no bound here.
+The new pairs, shared limits and stream input need a version after 0.33.0.
 
-- **JPEG to JPEG** covers smaller baseline and progressive photos, including ICC profiles
-  and EXIF rotation. For `maxBytes` or `maxBase64Bytes`, set both dimensions and use
-  `cover`, `contain` or `fill`. Each quality trial decodes again and counts both the current
-  and best files, even with a sink. The default `inside` can try smaller sizes, so its
-  bound with a file limit is unknown.
-- **PNG to PNG** covers RGB, RGBA, palette and gray with or without alpha, up to 8 bits
-  per sample. Use a smaller size with `inside` or `fill`, with no interlacing, ICC profile,
-  animation, rotation, background or file limit. The bound needs `CompressionStream` and
-  `DecompressionStream`. Try the shared helper with a PNG upload and a PNG sink.
-  Call `thumbnail(file, sink, maxManagedBytes, { format: 'png', width: 480 })`.
+- **JPEG to JPEG** covers smaller baseline and progressive photos, ICC profiles and EXIF rotation.
+- **PNG to PNG or JPEG** covers RGB, RGBA, palette and gray up to 8 bits per sample.
+  Use a smaller size with `inside` or `fill`. Use a still PNG without interlacing, an ICC profile
+  or rotation. JPEG fills transparency with white or your `background`. For PNG output, leave
+  out the background and file limit. The current check requires both `DecompressionStream` and
+  `CompressionStream`.
+- **JPEG output with a file limit** counts the best file and the current trial even with a sink.
+  Each trial reads the picture again. With `inside`, the bound covers smaller sizes too.
+  The first output width plus height must be at most 8192 pixels. For a large original,
+  set `width: 800` before asking for `maxBytes` or `maxBase64Bytes`.
 
-Read `managedMemory.buffers` for the breakdown. The bound counts file probes, read buffers,
-metadata, decoder and encoder storage, resize filters, rows and collection. A memory limit never lowers quality or size.
+### How many bytes?
+
+These are `managedMemory.requiredBytes` for an 800 pixel wide output to a sink.
+The inputs came from the geyser photo above. Sharp resized it with `fit: 'fill'`,
+then wrote JPEG at quality 88 or PNG with alpha 0.6 and compression level 1.
+The JPEG outputs used quality 80 and the PNG inputs used `background: '#b06312'` for JPEG.
+The two rows with a file limit use `maxBytes: 50000` and `fit: 'inside'`.
+
+| Job | 4000 × 3000 input | 6000 × 4000 input |
+| --- | ---: | ---: |
+| JPEG to JPEG | 5,062,395 | 5,168,737 |
+| PNG to PNG | 8,642,790 | 8,578,282 |
+| PNG to JPEG | 5,519,896 | 5,757,038 |
+| JPEG to JPEG with a file limit | 5,162,496 | 5,454,882 |
+| PNG to JPEG with a file limit | 8,479,005 | 9,532,083 |
+
+Read `managedMemory.buffers` for file probes, read buffers, metadata, codec storage,
+resize filters, rows and collection. A memory limit never lowers quality or size.
+
+## Several sizes under one limit
+
+Pass the same named recipes and `maxManagedBytes` to `explainConvertMany` and `convertMany`
+from `purejsimage/convert`. The limit includes files kept from earlier passes.
+Read `plan.strategy.passes` for the output names, JPEG scales and retained buffers.
+The planner tries the fewest passes first, then the lowest peak. For the 4000 × 3000 JPEG
+above, collecting JPEG widths 800, 400 and 200 takes 12,385,357 bytes in one pass
+or 9,098,587 bytes in two. A byte below the minimum stops the job before encoding.
+
+## Share a limit across requests
+
+Create one `MemoryBudget` outside the handler. Calls wait in order for room to inspect
+headers and then to run. A job stops when the planner finds no bound or a bound above
+the limit. Cancelling a waiter removes it from the queue. A finished or failed call gives
+back its reservation. If you also set `maxManagedBytes`, the smaller limit applies.
+
+```js
+import { convert, MemoryBudget } from 'purejsimage/convert'
+
+const memoryBudget = new MemoryBudget(32 * 1024 * 1024)
+export async function thumbnail(request) {
+  const inputBytes = Number(request.headers.get('content-length'))
+  if (!request.body || !inputBytes) return new Response(null, { status: 411 })
+  const { bytes } = await convert(request.body, { format: 'jpeg', width: 800 }, {
+    inputBytes, memoryBudget, signal: request.signal
+  })
+  return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } })
+}
+```
+
+This example expects a baseline JPEG. Limit upload sizes at the server too.
+The pool counts library buffers until the call settles. Allow extra space for responses
+you keep, waiting requests, the host's stream queues and garbage collection.
 
 ## When to stop
 
@@ -170,4 +220,4 @@ The ordinary photo path reads its own headers. The read counters apply to inspec
 | Recipe `maxBase64Bytes` | Off | The encoder allows three file bytes per four whole Base64 characters. The tighter file limit wins. |
 | [JPEG pass `maxWorkingBytes`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#limit-jpeg-working-memory) | Required by `encodeWithBudget`, optional for variants | The pipeline checks managed buffers for the JPEG pass after opening the source. |
 | Variant `maxBatchBytes` | 64 MiB | Variants group outputs by area at four or more bytes per pixel. A larger output runs alone. |
-| Simultaneous calls | No shared limit | The application chooses how many conversions to start together. Allow space for each. |
+| `memoryBudget` | Off | Calls that share one budget wait for their managed buffers to fit. |
