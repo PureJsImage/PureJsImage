@@ -767,3 +767,13 @@ it('keeps the bilinear half-size rounding for partial coverage', async () => {
     '998d359b0c7c7adf21db17c02b4d76273b2874f157e7ca7a5a8e52e37b12a1f8',
   )
 })
+
+it('rounds unequal vertical bilinear weights before the second tap', async () => {
+  const raw = Uint8Array.from({ length: 17 * 23 * 4 }, (_, i) => i * 37 + (i >>> 1))
+  const out = await Image.fromRaw(raw, { width: 17, height: 23, format: 'rgba8' })
+    .resize({ width: 13, height: 17, fit: 'fill', kernel: 'bilinear' })
+    .toRaw()
+  expect(createHash('sha256').update(out.data).digest('hex')).toBe(
+    'ab557e6db377a30ad932fa0dc847825e73ceed08d3f8c3ef03e8dd2511d43cb3',
+  )
+})

@@ -112,6 +112,21 @@ export const convertedPixelColorSemantics = (
   return formatColorSemantics(semantics, outputFormat)
 }
 
+// Replace the next red byte with opaque alpha. Read just three bytes
+// for the final pixel so the word reads never cross a row boundary.
+const expandRgbRow = (
+  rgb: DataView,
+  rgba: DataView,
+  start: number,
+  bytes: number,
+  dst: number,
+): void => {
+  const last = start + bytes - 3
+  for (let i = start; i < last; i += 3, dst += 4) rgba.setUint32(dst, rgb.getUint32(i) | 255)
+  rgba.setUint16(dst, rgb.getUint16(last))
+  rgba.setUint16(dst + 2, (rgb.getUint8(last + 2) << 8) | 255)
+}
+
 export const convertPixelBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
   inputFormat: PixelFormat,
@@ -194,9 +209,24 @@ export const convertPixelBlocks = async function* (
           // Full-range byte formats only. The executor skips identity conversions.
           const source = block.data
           const alpha = Math.round((options.alpha ?? 1) * 255)
+          const expand =
+            destination &&
+            inputFormat === 'rgb8' &&
+            options.format === 'rgba8' &&
+            alpha === 255 &&
+            !backgroundValues &&
+            block.width > 0 &&
+            data.length === stride * height
+          const rgb = expand && pixelView(source)
+          const rgba = expand && pixelView(data)
           for (let y = 0, dst = 0; y < height; y++) {
             throwIfAborted(abort.signal)
             const start = (y + firstRow) * block.stride
+            if (rgb && rgba) {
+              expandRgbRow(rgb, rgba, start, inputRowBytes, dst)
+              dst += stride
+              continue
+            }
             for (let i = start; i < start + inputRowBytes; i += inputBytesPerPixel) {
               if (inputBytesPerPixel === 1) {
                 const v = Number(source[i])
