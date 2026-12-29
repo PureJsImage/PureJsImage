@@ -29,6 +29,7 @@ import {
   Progress,
   photoMemory,
   readerReason,
+  refuse,
   toolsBudget,
   unknownMemory,
   urlReason,
@@ -53,6 +54,7 @@ import {
 import type {
   ConvertFacts,
   ConvertInput,
+  ConvertManyPlan,
   ConvertOptions,
   ConvertPlan,
   ConvertResult,
@@ -496,7 +498,75 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       options.sink && options.maxManagedBytes !== undefined ? new Progress() : undefined,
     options: convertOptions,
   })
+  type Input = ConvertInput<Source | ImageSource>
+  function named(input: Input, raw: Readonly<Record<string, ConvertRecipe>>) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !Object.keys(raw).length)
+      throw invalidInput('Pass named recipes, such as { small: { format: "webp", width: 400 } }.')
+    const recipes: Record<string, ConvertRecipe> = Object.create(null)
+    for (const [name, recipe] of Object.entries<ConvertRecipe>(raw)) {
+      try {
+        recipes[name] = checkRecipe(
+          splitPicture<
+            DrawnPage | Source | ImageSource | URL | Chain | ReadableStream<Uint8Array>,
+            ConvertRecipe
+          >(input, recipe).options,
+        )
+      } catch (error) {
+        throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
+      }
+    }
+    const file = isChain(input)
+      ? input
+      : splitPicture<
+          DrawnPage | Source | ImageSource | URL | ReadableStream<Uint8Array>,
+          ConvertRecipe
+        >(input, {}).file
+    return { file, recipes }
+  }
+
+  function planned<T>(
+    file: ReturnType<typeof named>['file'],
+    recipes: Record<string, ConvertRecipe>,
+    job: Job,
+    options: ConvertOptions,
+    budget: Budget,
+    explain: boolean,
+    use: (plan: Awaited<ReturnType<typeof import('./managed.ts').managedMany>>) => Promise<T>,
+  ) {
+    if (isChain(file)) refuse(unknownMemory(budget))
+    const all = Object.values(recipes)
+    return open(
+      file,
+      all,
+      options,
+      async (place) => {
+        if (!place.photo || !all.every((r) => place.photo && takesPicture(place.photo, r)))
+          refuse(unknownMemory(budget))
+        const { managedMany } = await import('./managed.ts')
+        return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))
+      },
+      explain ? photoMemory() : photoMemory(budget, file),
+    )
+  }
   const entry = {
+    async explainConvertMany(
+      input: Input,
+      raw: Readonly<Record<string, ConvertRecipe>>,
+      options: ConvertOptions = {},
+    ): Promise<ConvertManyPlan> {
+      const { file, recipes } = named(input, raw)
+      if (isStream(file)) {
+        const { withResources } = await import('./managed.ts')
+        return withResources(file, Object.values(recipes), options, true, (source, settings) =>
+          entry.explainConvertMany(source, recipes, settings),
+        )
+      }
+      const job = await start(file, options, optionNames, Object.values(recipes))
+      const budget =
+        job.budget ?? ({ destination: 'collect', maxBytes: Number.MAX_SAFE_INTEGER } as const)
+      return planned(file, recipes, job, options, budget, true, async (result) => result.plan)
+    },
+
     convert(
       input: ConvertInput<Source>,
       recipe: ConvertRecipe,
@@ -510,34 +580,25 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       )
     },
     async convertMany<K extends string>(
-      input: ConvertInput<Source>,
+      input: ConvertInput<Source | ImageSource>,
       raw: Readonly<Record<K, ConvertRecipe>>,
       options: ConvertOptions = {},
     ): Promise<Record<K, ConvertResult>> {
-      if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !Object.keys(raw).length)
-        throw invalidInput('Pass named recipes, such as { small: { format: "webp", width: 400 } }.')
-      const recipes: Record<string, ConvertRecipe> = {}
-      for (const [name, recipe] of Object.entries<ConvertRecipe>(raw)) {
-        try {
-          recipes[name] = checkRecipe(
-            splitPicture<
-              DrawnPage | Source | URL | Chain | ReadableStream<Uint8Array>,
-              ConvertRecipe
-            >(input, recipe).options,
-          )
-        } catch (error) {
-          throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
-        }
+      const { file, recipes } = named(input, raw)
+      if (options.memoryBudget || isStream(input)) {
+        const { withResources } = await import('./managed.ts')
+        return withResources(input, Object.values(recipes), options, false, (source, settings) =>
+          entry.convertMany(source, raw, settings),
+        )
       }
-      const file = isChain(input)
-        ? input
-        : splitPicture<DrawnPage | Source | URL | ReadableStream<Uint8Array>, ConvertRecipe>(
-            input,
-            {},
-          ).file
       const job = await start(file, options, optionNames, Object.values(recipes))
       const outputs: Record<string, Output> = {}
-      if (isChain(file)) {
+      if (job.budget) {
+        Object.assign(
+          outputs,
+          await planned(file, recipes, job, options, job.budget, false, (result) => result.run()),
+        )
+      } else if (isChain(file)) {
         const names = Object.keys(recipes)
         const requests = Object.values(recipes).map((recipe) => chainRequest(file, recipe, job))
         const made = await (await import('./data.ts')).runAll(requests)

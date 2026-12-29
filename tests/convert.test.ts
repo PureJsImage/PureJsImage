@@ -1276,7 +1276,7 @@ describe('convert command', () => {
     await expect(run(...args, '--max-base64-bytes', '1')).rejects.toThrow('--max-base64-bytes')
     await expect(
       run(...args, '--width', '40', '--max-managed-bytes', '4000000', '--max-bytes', '900'),
-    ).rejects.toThrow('With --fit inside, --max-bytes or --max-base64-bytes')
+    ).rejects.toThrow('No path fits --max-managed-bytes (4000000). A sink needs 5183569 bytes.')
   })
 
   it('prints the plan without creating an output', async () => {

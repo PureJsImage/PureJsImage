@@ -208,20 +208,29 @@ it('aborts when the producer was cancelled before opening', async () => {
   expect(stream.locked).toBe(false)
 })
 
-it('checks a long trailer before committing streamed output', async () => {
-  const input = await fixture()
-  const bytes = new Uint8Array(2 * MiB)
-  bytes.set(input)
-  const { stream } = upload(bytes, 65536)
-  const target = output()
-  await expect(run(stream, bytes.length + 1, target)).rejects.toMatchObject({
-    code: 'TRUNCATED_INPUT',
-  })
-  expect(target.write).toHaveBeenCalled()
-  expect(target.close).not.toHaveBeenCalled()
-  expect(target.abort).toHaveBeenCalledOnce()
-  expect(stream.locked).toBe(false)
-})
+it.each([true, false])(
+  'checks a long trailer before committing streamed output, managed=%s',
+  async (managed) => {
+    const input = await fixture()
+    const expected = await convert(input, recipe)
+    const bytes = new Uint8Array(2 * MiB)
+    bytes.set(input)
+    const { stream } = upload(bytes, 65536)
+    const target = output()
+    await expect(
+      managed
+        ? run(stream, bytes.length + 1, target)
+        : convert(stream, recipe, { inputBytes: bytes.length + 1, sink: target.sink }),
+    ).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+      details: { bytesWritten: expected.size },
+    })
+    expect(target.write).toHaveBeenCalled()
+    expect(target.close).not.toHaveBeenCalled()
+    expect(target.abort).toHaveBeenCalledOnce()
+    expect(stream.locked).toBe(false)
+  },
+)
 
 it('releases the input even when the sink fails first', async () => {
   const bytes = new Uint8Array(2 * MiB)
@@ -257,18 +266,4 @@ it('charges the stream window once and also reads without a limit', async () => 
   await expect(
     convert(upload(bytes).stream, recipe, { inputBytes, maxManagedBytes: required - 1 }),
   ).rejects.toMatchObject({ details: { bytesWritten: 0 } })
-})
-
-it('aborts a partial destination once when the trailing bytes stop early', async () => {
-  const bytes = new Uint8Array(MiB)
-  bytes.set(await fixture())
-  const target = output()
-  const { stream } = upload(bytes, 65536)
-  await expect(run(stream, bytes.length + 1, target)).rejects.toMatchObject({
-    code: 'TRUNCATED_INPUT',
-  })
-  expect(target.write).toHaveBeenCalled()
-  expect(target.abort).toHaveBeenCalledOnce()
-  expect(target.close).not.toHaveBeenCalled()
-  expect(stream.locked).toBe(false)
 })

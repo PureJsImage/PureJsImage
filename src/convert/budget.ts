@@ -8,9 +8,9 @@ import type { ImageSink } from '../sink.ts'
 import { type ImageSource, sameSourceBuffers } from '../source.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { isChain, type Job, type Place, photoJob, takesPicture } from './convert.ts'
-import type { PhotoFile } from './photo.ts'
+import type { PhotoFile, Plan } from './photo.ts'
 import type { ConvertRecipe } from './recipe.ts'
-import type { ConvertOptions, ManagedMemory } from './types.ts'
+import type { ConvertOptions, ConvertStrategy, ManagedMemory } from './types.ts'
 
 /** A limit shared by concurrent calls. Reservations include header inspection. */
 export class MemoryBudget {
@@ -172,7 +172,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
     reserveHeaders(budget, 262144)
   }
   // Watch the caller before validation adds its own errors and buffering.
-  const caller = progress && isSource(file) ? file : undefined
+  const caller = progress && !budget?.[resources]?.streamBytes && isSource(file) ? file : undefined
   const input: ImageSource | undefined = caller &&
     progress && {
       size: caller.size,
@@ -233,5 +233,24 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
         )
       },
     }),
+  }
+}
+
+export function photoStrategy(plan: Plan, scale = 1, memory?: ManagedMemory): ConvertStrategy {
+  const repeat =
+    plan.limit === Infinity
+      ? 'none'
+      : (plan.recipe.fit ?? 'inside') === 'inside'
+        ? 'quality-and-size'
+        : 'quality'
+  const retained =
+    memory?.buffers.filter(
+      (b) => b.kind === 'trials' || b.kind === 'coefficients' || b.kind === 'previous-filters',
+    ) ?? []
+  const purpose = repeat === 'none' ? 'Encode the picture.' : 'Try the allowed qualities and sizes.'
+  return {
+    passes: [{ outputs: ['output'], scaleDenominators: [scale], retained, purpose }],
+    repeat,
+    reason: memory?.reason ?? 'Use the requested format and size.',
   }
 }

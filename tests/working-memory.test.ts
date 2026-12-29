@@ -1087,3 +1087,86 @@ it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing 
   expect(peak).toBeGreaterThan(memoryBudget.maxBytes / 2)
   expect(memoryBudget.usedBytes).toBe(0)
 })
+
+it('chooses the fewest JPEG passes that fit and charges earlier files', async () => {
+  const input = await fixture(true)
+  const recipes = {
+    large: { format: 'jpeg', width: 149 },
+    medium: { format: 'jpeg', width: 87 },
+    small: { format: 'jpeg', width: 37 },
+  } as const
+  const expected = await portable.convertMany(input, recipes)
+  const whole = await portable.explainConvertMany(input, recipes)
+  expect(whole.strategy.passes.map((p) => p.outputs)).toEqual([Object.keys(recipes)])
+  const minimum = await portable.explainConvertMany(input, recipes, { maxManagedBytes: 1 })
+  const required = minimum.managedMemory.requiredBytes
+  if (!required) throw Error(minimum.managedMemory.reason)
+  const memoryBudget = new portable.MemoryBudget(required)
+  const plan = await portable.explainConvertMany(input, recipes, { memoryBudget })
+  expect(plan.strategy.passes.length).toBeGreaterThan(1)
+  expect(plan.strategy.passes.flatMap((p) => p.outputs)).toEqual(Object.keys(recipes))
+  expect(plan.strategy.passes[1]?.retained.some((b) => b.kind === 'previous-outputs')).toBe(true)
+  expect(await portable.convertMany(input, recipes, { memoryBudget })).toEqual(expected)
+  expect(memoryBudget.usedBytes).toBe(0)
+  await expect(
+    portable.convertMany(input, recipes, { maxManagedBytes: required - 1 }),
+  ).rejects.toMatchObject({ details: { required, bytesWritten: 0 } })
+})
+
+it('separates different damage policies and counts repeated searches in the plan', async () => {
+  const input = await fixture()
+  const recipes = {
+    a: { format: 'jpeg', width: 101 },
+    b: { format: 'jpeg', width: 77, tolerantDecoding: false },
+    c: { format: 'jpeg', width: 89, maxBytes: 1200 },
+  } as const
+  const plan = await portable.explainConvertMany(input, recipes)
+  expect(plan.strategy.repeat).toBe('quality-and-size')
+  expect(plan.outputs.c?.strategy?.repeat).toBe('quality-and-size')
+  expect(plan.strategy.passes.map((p) => p.outputs)).toEqual([['a'], ['b'], ['c']])
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(await portable.convertMany(input, recipes, { maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes),
+  )
+})
+
+it('reserves PNG filters and collected files across passes', async () => {
+  const input = await sharp(await fixture())
+    .ensureAlpha(0.5)
+    .png()
+    .toBuffer()
+  const recipes = {
+    png: { format: 'png', width: 107 },
+    jpeg: { format: 'jpeg', width: 79, background: '#ffff00' },
+  } as const
+  const plan = await portable.explainConvertMany(input, recipes)
+  expect(plan.strategy.passes[1]?.retained.map((b) => b.kind)).toEqual([
+    'previous-outputs',
+    'previous-filters',
+  ])
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(await portable.convertMany(input, recipes, { maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes),
+  )
+  await expect(
+    portable.convertMany(input, recipes, { maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ details: { required: maxManagedBytes, bytesWritten: 0 } })
+})
+
+it('checks a screenshot file limit even without a starting width', async () => {
+  const png = await sharp(await fixture())
+    .ensureAlpha(0.5)
+    .png()
+    .toBuffer()
+  const recipe = { format: 'jpeg', maxBytes: 200000, background: '#ffffff' } as const
+  const expected = await convert(png, recipe)
+  const { managedMemory } = await explainConvert(png, recipe, { maxManagedBytes: 1 })
+  const maxManagedBytes = managedMemory?.requiredBytes
+  if (!maxManagedBytes) throw Error(managedMemory?.reason)
+  expect(await convert(png, recipe, { maxManagedBytes })).toEqual(expected)
+  await expect(
+    convert(png, recipe, { maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ details: { required: maxManagedBytes, bytesWritten: 0 } })
+})

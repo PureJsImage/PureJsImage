@@ -8,12 +8,14 @@ import type { SinkOptions } from '../programs/types.ts'
 import { type ImageSink, sinkSignal } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
 import type { StreamSource } from '../stream-source.ts'
-import type { VariantOptions } from '../variants.ts'
+import type { ImageVariant, VariantOptions } from '../variants.ts'
 import type { WorkingMemoryBuffer } from '../working-memory.ts'
 import {
   type Budget,
   checkBudget,
   type MemoryBudget,
+  Progress,
+  photoStrategy,
   refuse,
   reservations,
   reserveHeaders,
@@ -23,6 +25,7 @@ import {
 import {
   type Encoding,
   encode,
+  encoderChoice,
   encodingFor,
   outputCodec,
   type Picture,
@@ -32,6 +35,8 @@ import {
   writeWithinLimit,
 } from './encode.ts'
 import {
+  convertPhotos,
+  explainPhoto,
   facts,
   held,
   openPicture,
@@ -41,9 +46,15 @@ import {
   planPhoto,
   writePhoto,
 } from './photo.ts'
-import { type ConvertRecipe, headerBytes } from './recipe.ts'
+import { type ConvertRecipe, defaultQuality, headerBytes } from './recipe.ts'
 import { SeenRows, watched } from './rows.ts'
-import type { ConvertOptions, ManagedMemory } from './types.ts'
+import type {
+  ConvertFacts,
+  ConvertOptions,
+  ConvertPlan,
+  ConvertStrategy,
+  ManagedMemory,
+} from './types.ts'
 
 // The outer read cache can survive the codec's own cache. Charge its four slots and
 // a replacement, the signature, FLIR probes, two overlapping marker windows, XMP,
@@ -133,7 +144,7 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const inside = trials && (recipe.fit ?? 'inside') === 'inside'
   if (!size.resize && !inside) return 'Choose a smaller size to use the JPEG resize bound.'
   if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
-  const { decoderBytes } = await import('../working-memory.ts')
+  const { decoderBytes, jpegConversionMemory } = await import('../working-memory.ts')
   if (enforce) {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
     await budget[resources]?.grow(jpegHeaders + decoderBytes)
@@ -148,7 +159,6 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   let explained: ImageExecutionPlanDescription
   try {
     if (inside) {
-      const { jpegConversionMemory } = await import('../working-memory.ts')
       const trial = await explainJpegTrials(jpeg, limit, signal.signal)
       return {
         explained: trial.explained,
@@ -168,19 +178,17 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   }
   const pass = explained.workingMemory
   if (!pass) return 'The JPEG decoder did not provide a memory bound.'
-  const outputs = ['output']
-  const buffers: WorkingMemoryBuffer[] = [{ kind: 'headers', bytes: jpegHeaders, outputs }]
-  for (const buffer of pass.buffers) {
-    // Only the conversion plan lists the profile separately from the JPEG decoder.
-    if (buffer.kind === 'decoder' && buffer.bytes > decoderBytes) {
-      buffers.push({ ...buffer, bytes: decoderBytes })
-      buffers.push({ kind: 'icc', bytes: buffer.bytes - decoderBytes, outputs })
-    } else if (!trials || buffer.kind !== 'collection') buffers.push(buffer)
-    else {
-      // findQuality holds the best file and the current trial. After the
-      // search the result replaces the trial. Quality never exceeds the first,
-      // so its file and scratch bounds cover every pass.
-      buffers.push({ kind: 'trials', bytes: 101 + Math.min(2 * limit, buffer.bytes), outputs })
+  const { buffers } = jpegConversionMemory(pass, jpegHeaders)
+  if (trials) {
+    // Replace collection by the best file and the current trial.
+    const { trialReservation } = await import('../encode-trials.ts')
+    const index = buffers.findIndex((b) => b.kind === 'collection')
+    const collection = buffers[index]
+    if (!collection) return 'Choose a JPEG resize with a known collection size.'
+    buffers[index] = {
+      ...collection,
+      kind: 'trials',
+      bytes: trialReservation(limit, collection.bytes / 2),
     }
   }
   return { jpeg, explained, buffers }
@@ -193,13 +201,17 @@ export async function managedPhoto(
   enforce: boolean,
 ): Promise<{
   memory: ManagedMemory
+  strategy: ConvertStrategy
   explained?: ImageExecutionPlanDescription
   jpeg?: Picture
   codec?: ImageCodec
 }> {
   const result = await photoBuffers(plan, job, budget, enforce)
   throwIfAborted(job.signal)
-  if (typeof result === 'string') return { memory: unknownMemory(budget, result) }
+  function describe(memory: ManagedMemory, scale = 1) {
+    return { memory, strategy: photoStrategy(plan, scale, memory) }
+  }
+  if (typeof result === 'string') return describe(unknownMemory(budget, result))
   const { reason, buffers: pass, ...execution } = result
   const extra = budget[resources]?.streamBytes ?? 0
   const buffers: readonly WorkingMemoryBuffer[] = extra
@@ -207,19 +219,22 @@ export async function managedPhoto(
     : pass
   const requiredBytes = buffers.reduce((sum, buffer) => sum + buffer.bytes, 0)
   if (!Number.isSafeInteger(requiredBytes))
-    return { memory: unknownMemory(budget, 'The bound exceeds the safe integer range.') }
+    return describe(unknownMemory(budget, 'The bound exceeds the safe integer range.'))
   const fits = requiredBytes <= budget.maxBytes
   return {
     ...execution,
-    memory: {
-      ...budget,
-      buffers,
-      requiredBytes,
-      status: fits ? 'fits' : 'over',
-      reason: fits
-        ? (reason ?? 'The resize fits maxManagedBytes.')
-        : `The resize needs ${requiredBytes} bytes, above maxManagedBytes (${budget.maxBytes}).${reason ? ` ${reason}` : ''}`,
-    },
+    ...describe(
+      {
+        ...budget,
+        buffers,
+        requiredBytes,
+        status: fits ? 'fits' : 'over',
+        reason: fits
+          ? (reason ?? 'The resize fits maxManagedBytes.')
+          : `The resize needs ${requiredBytes} bytes, above maxManagedBytes (${budget.maxBytes}).${reason ? ` ${reason}` : ''}`,
+      },
+      execution.explained?.scaleDenominator,
+    ),
   }
 }
 
@@ -327,22 +342,30 @@ export async function convertManagedPhoto(
   job: PhotoJob,
   budget: Budget,
 ) {
+  if (job.prepareUpload)
+    refuse(
+      unknownMemory(
+        budget,
+        'Extra upload checks have no bound. Use the default color and metadata without describe or verify.',
+      ),
+    )
   const plan = await planPhoto(file, recipe, job)
-  const { memory, jpeg, codec } = await managedPhoto(plan, job, budget, true)
+  const { memory, strategy, jpeg, codec } = await managedPhoto(plan, job, budget, true)
   if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(memory)
   const working = memory.requiredBytes - (budget[resources]?.streamBytes ?? 0)
   await budget[resources]?.grow(working, true)
   const metadata = await held(plan)
   const trials = memory.buffers.find((buffer) => buffer.kind === 'trials')
-  const written = trials
-    ? await managedTrials(
-        codec ? { ...plan, file: { ...plan.file, codec } } : plan,
-        job,
-        working - trials.bytes,
-      )
-    : jpeg
-      ? await writeManagedJpeg(plan, job, jpeg, working)
-      : await writePhoto(codec ? { ...plan, file: { ...plan.file, codec } } : plan, job)
+  const written =
+    strategy.repeat !== 'none' && trials
+      ? await managedTrials(
+          codec ? { ...plan, file: { ...plan.file, codec } } : plan,
+          job,
+          working - trials.bytes,
+        )
+      : jpeg
+        ? await writeManagedJpeg(plan, job, jpeg, working)
+        : await writePhoto(codec ? { ...plan, file: { ...plan.file, codec } } : plan, job)
   const result = facts(plan, written, metadata)
   const output = written.bytes ? { ...result, bytes: written.bytes } : result
   return plan.upload ? plan.upload.finish(output, written) : output
@@ -374,8 +397,8 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
     (b) => b.kind === 'headers' || b.kind === 'decoder' || b.kind === 'decode-bands',
   )
   const { width, height, hasAlpha } = file.metadata
-  const channels = hasAlpha ? 4 : (await file.source.read(25, 1))[0] === 0 ? 1 : 3
-  const options = { quality: recipe.quality ?? 80 }
+  const channels = hasAlpha ? 4 : file.metadata.colorSpace === 'gray' ? 1 : 3
+  const options = { quality: recipe.quality ?? defaultQuality.jpeg ?? 80 }
   const outputs = ['output']
   let peak = 0
   let axes = 0
@@ -451,11 +474,19 @@ function enqueue(pool: MemoryBudget, signal?: AbortSignal) {
 }
 
 function finishSink(sink: ImageSink, source: StreamSource): ImageSink {
+  // The length check is part of reading the input. A late failure here
+  // must carry the bytes already handed to the destination.
+  const progress = new Progress()
   return {
-    write: (chunk) => sink.write(chunk),
+    write(chunk) {
+      progress.bytesWritten += chunk.length
+      return sink.write(chunk)
+    },
     abort: (reason) => sink.abort(reason),
     async close() {
-      await source.finish()
+      await source.finish().catch((error: unknown) => {
+        throw progress.report(error)
+      })
       await sink.close()
     },
     ...(sink.patch && { patch: sink.patch.bind(sink) }),
@@ -472,7 +503,7 @@ export async function withResources<T, R>(
   use: (input: T | ImageSource, options: ConvertOptions & Partial<SinkOptions>) => Promise<R>,
 ): Promise<R> {
   const { memoryBudget, inputBytes, sink, signal, ...rest } = options
-  const stream =
+  const stream: ReadableStream<Uint8Array> | undefined =
     typeof ReadableStream === 'function' && input instanceof ReadableStream ? input : undefined
   let ticket: ReturnType<typeof enqueue> | undefined
   let source: StreamSource | undefined
@@ -554,5 +585,189 @@ export async function withResources<T, R>(
   } finally {
     source?.cancel()
     ticket?.release()
+  }
+}
+
+type Named = Readonly<Record<string, ConvertRecipe>>
+type Output = ConvertFacts & { readonly bytes?: Uint8Array }
+
+// Groups are local to one open file. Only the fixed 8-bit sRGB JPEG
+// path can share a reader. Searches and PNG readers need separate passes.
+function readerGroups(file: PhotoFile, recipes: Named) {
+  const groups: [string, ConvertRecipe][][] = []
+  let previous: ConvertRecipe | undefined
+  for (const entry of Object.entries(recipes)) {
+    const recipe = entry[1]
+    const share =
+      file.codec.format === 'jpeg' &&
+      recipe.format === 'jpeg' &&
+      !recipe.color &&
+      !recipe.metadata &&
+      !recipe.region &&
+      recipe.maxBytes === undefined &&
+      recipe.maxBase64Bytes === undefined
+    const last = groups.at(-1)
+    if (
+      share &&
+      last &&
+      previous &&
+      (previous.frame ?? 0) === (recipe.frame ?? 0) &&
+      (previous.dataset ?? 0) === (recipe.dataset ?? 0) &&
+      previous.tolerantDecoding === recipe.tolerantDecoding
+    )
+      last.push(entry)
+    else groups.push([entry])
+    previous = share ? recipe : undefined
+  }
+  return groups
+}
+
+/** Finish the entire plan before encoding. Keep the earlier files through the last pass. */
+export async function managedMany(
+  file: PhotoFile,
+  recipes: Named,
+  job: PhotoJob,
+  budget: Budget,
+  explain: boolean,
+) {
+  const { decoderBytes, jpegConversionMemory } = await import('../working-memory.ts')
+  const { passBytes } = await import('../pass-memory.ts')
+  if (!explain && job.prepareUpload)
+    refuse(
+      unknownMemory(
+        budget,
+        'Extra upload checks have no bound. Use the default color and metadata without describe or verify.',
+      ),
+    )
+  if (!explain && file.codec.format === 'jpeg') {
+    reserveHeaders(budget, jpegHeaders + decoderBytes)
+    await budget[resources]?.grow(jpegHeaders + decoderBytes)
+  }
+  const outputs: Record<string, ConvertPlan> = Object.create(null)
+  const passes: ConvertStrategy['passes'][number][] = []
+  const steps: (() => Promise<Record<string, Output>>)[] = []
+  let repeat: ConvertStrategy['repeat'] = 'none'
+  let unknown: string | undefined
+  let peak = 0
+  let buffers: readonly WorkingMemoryBuffer[] = []
+  let files = 0
+  let filters = 0
+  function record(
+    names: string[],
+    scales: number[],
+    charges: readonly WorkingMemoryBuffer[],
+    purpose: string,
+  ) {
+    const cost: WorkingMemoryBuffer[] = [...charges]
+    if (files) cost.push({ kind: 'previous-outputs', bytes: files, outputs: [] })
+    if (filters) cost.push({ kind: 'previous-filters', bytes: filters, outputs: [] })
+    const required = passBytes(cost)
+    if (required > peak) {
+      peak = required
+      buffers = cost
+    }
+    const retained = cost.filter(
+      (b) =>
+        b.kind === 'previous-outputs' ||
+        b.kind === 'previous-filters' ||
+        b.kind === 'coefficients' ||
+        b.kind === 'trials',
+    )
+    passes.push({ outputs: names, scaleDenominators: scales, retained, purpose })
+  }
+  for (const group of readerGroups(file, recipes)) {
+    const first = group[0]
+    if (!first) continue
+    let collected = 0
+    let cached = 0
+    for (const [name, recipe] of group) {
+      const output = await explainPhoto(file, recipe, { ...job, budget })
+      outputs[name] = output
+      const memory = output.managedMemory
+      if (!memory?.requiredBytes) {
+        unknown ??= memory?.reason ?? 'Choose a JPEG or PNG resize.'
+        continue
+      }
+      if (output.strategy?.repeat === 'quality-and-size') repeat = 'quality-and-size'
+      else if (output.strategy?.repeat === 'quality' && repeat === 'none') repeat = 'quality'
+      for (const b of memory.buffers) {
+        if (b.kind === 'collection') collected += b.bytes / 2
+        if (b.kind === 'trials') collected += (b.bytes - 101) / 2
+        if (file.codec.format === 'png' && (b.kind === 'filters' || b.kind === 'previous-filters'))
+          cached += b.bytes
+      }
+      if (group.length === 1) {
+        record(
+          [name],
+          [output.reads.scaleDenominator],
+          memory.buffers.map((b) => ({ ...b, outputs: b.outputs.length ? [name] : [] })),
+          output.strategy?.passes[0]?.purpose ?? 'Encode the picture.',
+        )
+        const local: Budget = { maxBytes: memory.requiredBytes, destination: 'collect' }
+        steps.push(async () => ({
+          [name]: await convertManagedPhoto(file, recipe, { ...job, budget: local }, local),
+        }))
+      }
+    }
+    if (group.length > 1 && !unknown) {
+      const { explainVariants } = await import('../variants.ts')
+      const requests: Record<string, ImageVariant> = Object.create(null)
+      const plan = await planPhoto(file, first[1], job)
+      for (const [name, recipe] of group) {
+        const item = await planPhoto(file, recipe, job)
+        const { width, height, resize } = item.size
+        requests[name] = {
+          ...(resize ?? { width, height, fit: 'fill' }),
+          ...encoderChoice({ ...encodingFor('jpeg', recipe), format: 'jpeg' }, item),
+        }
+      }
+      const image = await openPicture(plan, ['jpeg'], job)
+      const maxWorkingBytes = Math.max(
+        decoderBytes,
+        budget.maxBytes - files - filters - jpegHeaders,
+      )
+      const batches = await explainVariants(image, requests, { ...plan.signal, maxWorkingBytes })
+      let limit = 0
+      for (const batch of batches) {
+        if (!batch.workingMemory)
+          throw unsupportedOperation('Choose the built-in JPEG codec to share a pass.')
+        const names = batch.outputs.map((o) => o.name)
+        const charges = jpegConversionMemory(batch.workingMemory, jpegHeaders).buffers.map((b) =>
+          b.kind === 'headers' ? { ...b, outputs: names } : b,
+        )
+        record(
+          names,
+          batch.outputs.map((o) => o.scaleDenominator),
+          charges,
+          batch.reason === 'working-memory'
+            ? 'Split the outputs to fit the limit.'
+            : 'Share the JPEG reader.',
+        )
+        limit = Math.max(limit, batch.workingMemory.requiredBytes)
+      }
+      steps.push(() => convertPhotos(file, Object.fromEntries(group), job, limit))
+    }
+    files += collected
+    filters += cached
+  }
+  const fits = peak <= budget.maxBytes
+  const reason =
+    unknown ??
+    (fits
+      ? 'Use the fewest passes that fit.'
+      : `The outputs need ${peak} bytes. Try smaller widths or fewer outputs.`)
+  const managedMemory: ManagedMemory = unknown
+    ? unknownMemory(budget, unknown)
+    : { ...budget, status: fits ? 'fits' : 'over', buffers, requiredBytes: peak, reason }
+  const strategy: ConvertStrategy = { passes, repeat, reason }
+  return {
+    plan: { outputs, managedMemory, strategy },
+    async run() {
+      if (managedMemory.status !== 'fits') refuse(managedMemory, unknown ? {} : { required: peak })
+      await budget[resources]?.grow(peak - (budget[resources]?.streamBytes ?? 0), true)
+      const results: Record<string, Output> = Object.create(null)
+      for (const step of steps) Object.assign(results, await step())
+      return results
+    },
   }
 }
