@@ -1601,3 +1601,25 @@ it('bounds PNG trials from JPEG and deep PNG through the final size', async () =
   }
   await exactUpload(photo, { format: 'png', width: 33 })
 })
+
+it('releases JPEG filters when a kept profile falls back to sRGB in a group', async () => {
+  const input = await sharp(await fixture())
+    .toColourspace('cmyk')
+    .jpeg()
+    .toBuffer()
+  const recipes = {
+    a: { format: 'jpeg', width: 43, color: 'keep' },
+    b: { accept: ['webp', 'jpeg'], width: 59, maxBytes: 200000 },
+  } as const
+  const options = { verify: true, describe: true }
+  const plan = await portable.explainConvertMany(input, recipes, { ...options, maxManagedBytes: 1 })
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(plan.outputs.a?.recipe.color).toBe('srgb')
+  expect(await portable.convertMany(input, recipes, { ...options, maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes, options),
+  )
+  await expect(
+    portable.convertMany(input, recipes, { ...options, maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+})

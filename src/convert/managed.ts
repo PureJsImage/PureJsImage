@@ -864,10 +864,10 @@ export async function managedMany(
       // A group still quotes a bound without a limit. Only a real limit
       // changes how an individual output is planned.
       const item = await explanationPlan(file.previews?.get(recipe) ?? file, recipe, planning)
-      const output = await explainPrepared(item, planning, explain)
+      const managed = await managedPhoto(item, planning, budget, !explain)
+      const output = await explainPrepared(item, planning, explain, managed)
       outputs[name] = output
-      const memory =
-        output.managedMemory ?? (await managedPhoto(item, planning, budget, false)).memory
+      const { memory } = managed
       if (group.length > 1) {
         shared ??= item
         const { width, height, resize } = item.size
@@ -885,13 +885,9 @@ export async function managedMany(
       for (const b of memory.buffers) {
         if (b.kind === 'collection') collected += recipe.format === 'webp' ? b.bytes : b.bytes / 2
         if (b.kind === 'trials') collected += (b.bytes - 101) / 2
-        if (
-          (file.codec.format !== 'jpeg' ||
-            recipe.region ||
-            recipe.accept ||
-            recipe.color === 'keep') &&
-          (b.kind === 'filters' || b.kind === 'previous-filters')
-        )
+        // The JPEG thumbnail pass owns a local cache. Only the guarded
+        // raster reader can leave axes in the shared resize cache.
+        if (managed.codec && (b.kind === 'filters' || b.kind === 'previous-filters'))
           cached += b.bytes
       }
       if (group.length === 1) {

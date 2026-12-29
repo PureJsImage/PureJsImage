@@ -536,8 +536,15 @@ export async function explanationPlan(file: PhotoFile, recipe: ConvertRecipe, jo
   return planPhoto(file, recipe, job)
 }
 
-export async function explainPrepared(plan: Plan, job: PhotoJob, inspectOriginal = true) {
-  const details = await explainPlan(plan, job, inspectOriginal)
+type ManagedPlan = Awaited<ReturnType<typeof import('./managed.ts').managedPhoto>>
+
+export async function explainPrepared(
+  plan: Plan,
+  job: PhotoJob,
+  inspectOriginal = true,
+  managed?: ManagedPlan,
+) {
+  const details = await explainPlan(plan, job, inspectOriginal, managed)
   const result = details.strategy
     ? details
     : { ...details, strategy: photoStrategy(plan, details.reads.scaleDenominator) }
@@ -548,10 +555,12 @@ async function explainPlan(
   plan: Plan,
   job: PhotoJob,
   inspectOriginal: boolean,
+  prepared?: ManagedPlan,
 ): Promise<ConvertPlan> {
   const { file, recipe, size, area, animated } = plan
   const managed =
-    job.budget && (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false))
+    job.budget &&
+    (prepared ?? (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false)))
   // Headers alone cannot establish that every alpha sample is solid.
   const same =
     !inspectOriginal || managed?.memory.status === 'unknown' || (recipe.background && plan.hasAlpha)
