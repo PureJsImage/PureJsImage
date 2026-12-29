@@ -1048,6 +1048,30 @@ describe('a background in every picture format', () => {
     expect([...actual.subarray(24 * 12 * 3, 24 * 12 * 3 + 3)]).toEqual([255, 136, 0])
   })
 
+  it('reports soft edges in a later GIF frame only when the output loses them', async () => {
+    const first = await sharp({ create: { width: 8, height: 4, channels: 3, background: 'red' } })
+      .png()
+      .toBuffer()
+    for (const opacity of [0, 0.5]) {
+      const last = await sharp({
+        create: {
+          width: 8,
+          height: 4,
+          channels: 4,
+          background: { r: 0, g: 0, b: 255, alpha: opacity },
+        },
+      })
+        .png()
+        .toBuffer()
+      const input = await sharp([first, last], { join: { animated: true } })
+        .webp({ lossless: true })
+        .toBuffer()
+      const made = await convert(input, { accept: ['gif'], maxBytes: 2000 }, { verify: true })
+      expect(codes(made).filter((code) => code === alpha)).toHaveLength(opacity ? 1 : 0)
+      expect((await sharp(made.bytes, { animated: true }).metadata()).pages).toBe(2)
+    }
+  })
+
   it('fills each displayed frame and reports the change once', async () => {
     const frame = await edge()
     const input = await sharp([frame, await sharp(frame).flop().png().toBuffer()], {
