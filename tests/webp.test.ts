@@ -681,11 +681,12 @@ describe('WebP codec', () => {
   })
 
   it.each([
+    { input: lossless, region: { x: 3, y: 1, width: 17, height: 2 } },
     { input: lossy, region: { x: 0, y: 14, width: 32, height: 7 } },
     { input: lossy, region: { x: 5, y: 14, width: 19, height: 7 } },
     { input: lossyRawAlpha, region: { x: 1, y: 1, width: 2, height: 1 } },
     { input: lossyCompressedAlpha, region: { x: 3, y: 15, width: 11, height: 3 } },
-  ])('emits exact RGBA rows for a lossy region %#', async ({ input, region }) => {
+  ])('emits exact RGBA rows for a WebP region %#', async ({ input, region }) => {
     const full = PNG.sync.read(await (await Image.open(input)).png().toBuffer())
     const decoder = await webpCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
     if (!decoder) throw new Error('WebP decoder is unavailable')
