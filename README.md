@@ -72,7 +72,7 @@ console.log(photo.report)
 For still JPEG, PNG and WebP resizes, use `explainConvert` to check the buffer bound and `maxManagedBytes` to enforce it.
 [Try an 8 MiB resize](https://purejsimage.com/tools/image-memory-calculator/#live) · [Memory by runtime](https://purejsimage.com/benchmarks/memory/) · [Memory guide](docs/image-memory.md)
 
-[Convert](docs/convert.md) · [Uploads](docs/uploads.md) · [Split browser bundles](docs/convert.md#in-a-browser) · [Options](docs/index.md)
+[Convert](docs/convert.md) · [Uploads](docs/uploads.md) · [Browser](docs/convert.md#in-a-browser) · [Options](docs/index.md)
 
 <a id="usage"></a>
 

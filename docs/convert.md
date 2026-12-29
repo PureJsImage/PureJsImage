@@ -219,7 +219,8 @@ npx esbuild chat.js --bundle --minify --splitting --format=esm --outdir=dist
 ```
 
 Serve all of `dist`. Load `<script type="module" src="dist/chat.js"></script>`.
-In Vite, webpack and Next.js, keep dynamic imports split so codecs load on demand.
+Vite, webpack and Next.js split by default, so codecs load on demand. Without a build step, import
+from `https://cdn.jsdelivr.net/npm/purejsimage`. Pin the version in production.
 
 ## SVG to PNG
 

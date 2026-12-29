@@ -46,7 +46,7 @@ limited process. Only an unknown bound allows a retry. `LIMIT_EXCEEDED` stops it
 
 Import `explainConvertMany` from the same entry and check
 `(await explainConvertMany(file, sizes, options)).managedMemory.requiredBytes`.
-The 12 and 24 MP geyser JPEGs needed 64 and 59 MiB rounded up.
+The 24 MP sample needs 59 MiB for these three files.
 Allow extra space for input and runtime.
 
 ## What people send

@@ -52,13 +52,9 @@ All notable changes to PureJsImage are documented in this file.
   with identical decoded pixels. Effort 6 compares more transforms.
 - Lossless files and the alpha data in lossy files can differ byte for byte from
   0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
-- Soft edges, shadows and fades can take fewer bytes, including on transparent
-  HEIC uploads. Some masks can grow. To compare with 0.33.0, encode 1200 × 800
-  `rgba8` pixels with RGB (200, 200, 200) using `.webp({ quality: 80, effort: 4 })`.
-  Start x and y at zero. With alpha `Math.round(255 * (x + y) / 2000)` the file
-  went from 53,712 to 2,002 bytes. With alpha
-  `Math.round(255 * Math.min(1, Math.hypot(x - 600, y - 400) / 600))`
-  it went from 131,848 to 32,194 bytes.
+- Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
+  In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
+  from 53,712 to 2,002 bytes. A few small masks can grow.
 - Faster lossy encoding and decoding, and faster reading of lossless files without a color cache.
 
 ### AVIF and HEIC
