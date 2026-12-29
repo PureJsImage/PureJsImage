@@ -1620,6 +1620,13 @@ const encodeImageBits = (
   return writer.finish()
 }
 
+const writePalette = (writer: BitOutput, deltas: Uint32Array): void => {
+  writer.writeBits(1, 1)
+  writer.writeBits(3, 2)
+  writer.writeBits(deltas.length - 1, 8)
+  writeAuxiliaryImage(writer, deltas, deltas.length)
+}
+
 const encodePaletteImageBits = (
   encoding: PaletteEncoding,
   deepSearch: boolean,
@@ -1627,10 +1634,7 @@ const encodePaletteImageBits = (
   capacity = 0,
 ): Uint8Array => {
   const writer = new BitWriter(capacity)
-  writer.writeBits(1, 1)
-  writer.writeBits(3, 2)
-  writer.writeBits(encoding.size - 1, 8)
-  writeAuxiliaryImage(writer, encoding.deltas, encoding.size)
+  writePalette(writer, encoding.deltas)
   writer.writeBits(0, 1)
   writeMainImage(writer, encoding.pixels, encoding.width, deepSearch, effort)
   return writer.finish()
@@ -1665,6 +1669,9 @@ const directTransform = (
     }
   }
   const mostlyGray = gray >= 3840
+  // A few off-gray colors can push an otherwise regular gray pattern
+  // past the palette limit. Prediction still captures its repeated rows.
+  if (mostlyGray && gray < 4096 && vertical >= 2048) return
   // Short gray runs alone can be noise. Look for structure between rows.
   if (distinct <= 320 && equal >= 2048 && (!mostlyGray || vertical >= 1024)) {
     if (compare && vertical < 1024) return 'compare'
@@ -1687,6 +1694,10 @@ const encodeImageStream = (
   capacity = 0,
 ): Uint8Array => {
   applyNearLossless(pixels, nearLossless)
+  if (effort >= 4 && nearLossless === 100 && pixels.length >= 16384) {
+    const mask = encodeFlatColor(pixels, width, height, capacity)
+    if (mask) return mask
+  }
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
   let alternative = palette
     ? encodePaletteImageBits(palette, effort >= 3, effort, capacity)
@@ -1757,7 +1768,11 @@ const encodeImageStream = (
 // filters use the first pixel above at the left edge and the pixel to
 // the left in the first row. Mode 3 of VP8L can also follow a diagonal.
 // Values 0 to 3 are the ALPH filter codes. Value 4 uses VP8L prediction instead.
-const maskFilter = (alpha: Uint8Array, width: number): 0 | 1 | 2 | 3 | 4 => {
+const maskFilter = (
+  alpha: Uint8Array | Uint32Array,
+  width: number,
+  shift = 0,
+): 0 | 1 | 2 | 3 | 4 => {
   let horizontal = 0
   let vertical = 0
   let smooth = 0
@@ -1768,14 +1783,14 @@ const maskFilter = (alpha: Uint8Array, width: number): 0 | 1 | 2 | 3 | 4 => {
   for (let i = width + 1; i < alpha.length; i += step) {
     if (i % width === 0) continue
     samples++
-    const value = alpha[i] ?? 0
-    const dx = Math.abs(value - (alpha[i - 1] ?? 0))
-    const dy = Math.abs(value - (alpha[i - width] ?? 0))
+    const value = (alpha[i] ?? 0) >>> shift
+    const dx = Math.abs(value - ((alpha[i - 1] ?? 0) >>> shift))
+    const dy = Math.abs(value - ((alpha[i - width] ?? 0) >>> shift))
     horizontal += Number(dx !== 0)
     vertical += Number(dy !== 0)
     both += Number(dx !== 0 && dy !== 0)
     smooth += Number(dx > 0 && dx < 32)
-    diagonal += Number(value !== alpha[i - width + 1])
+    diagonal += Number(value !== (alpha[i - width + 1] ?? 0) >>> shift)
   }
   if (!horizontal || !vertical) return 1
   if (!diagonal && horizontal < samples) return 4
@@ -1784,6 +1799,71 @@ const maskFilter = (alpha: Uint8Array, width: number): 0 | 1 | 2 | 3 | 4 => {
   if (both * 8 < Math.min(horizontal, vertical)) return horizontal * 16 < samples ? 1 : 2
   if (horizontal * 5 < samples && both * 2 > horizontal) return 3
   return 1
+}
+
+// A constant RGB plane with a fading alpha can use a palette after
+// prediction. A palette of the original colors hides the gradient.
+const encodeFlatColor = (
+  pixels: Uint32Array,
+  width: number,
+  height: number,
+  capacity: number,
+): Uint8Array | undefined => {
+  const rgb = (pixels[0] ?? 0) & 0xffffff
+  if (((pixels[1] ?? 0) & 0xffffff) !== rgb) return
+  const seen = new Uint8Array(256)
+  let levels = 0
+  for (let i = 0; i < pixels.length; i++) {
+    const color = pixels[i] ?? 0
+    if ((color & 0xffffff) !== rgb) return
+    const opacity = color >>> 24
+    if (levels <= 16 && !seen[opacity]) {
+      levels++
+      seen[opacity] = 1
+    }
+  }
+  // Small palettes already pack several pixels into one byte.
+  if (levels <= 16) return
+  const filter = maskFilter(pixels, width, 24)
+  if (filter === 2) return
+  const writer = new BitWriter(capacity)
+  if (filter === 0) {
+    // For hard edges, keep long constant runs intact. A palette ordered
+    // by opacity has one repeated delta, even for antialiased boundaries.
+    const deltas = new Uint32Array(256).fill(1 << 24)
+    deltas[0] = rgb
+    writePalette(writer, deltas)
+    const counts = new Uint32Array(256)
+    for (let i = 0; i < pixels.length; i++) {
+      const value = (pixels[i] ?? 0) >>> 24
+      pixels[i] = value << 8
+      counts[value] = (counts[value] ?? 0) + 1
+    }
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, false, 4, counts, 2)
+    return writer.finish()
+  }
+  const mode = filter === 4 ? 3 : 1
+  writer.writeBits(1, 1)
+  writer.writeBits(0, 2)
+  writer.writeBits(predictorSizeBits - 2, 3)
+  writePredictorImage(writer, Uint32Array.of(mode << 8), 1)
+  // Work backwards to keep each neighbor available, including the
+  // first pixel in the row at the right boundary of mode 3.
+  for (let i = pixels.length - 1; i > 0; i--) {
+    const distance = i % width === 0 ? width : mode === 3 && i >= width ? width - 1 : 1
+    pixels[i] = ((pixels[i] ?? 0) - (pixels[i - distance] ?? 0)) & 0xff000000
+  }
+  pixels[0] = ((pixels[0] ?? 0) - 0xff000000) >>> 0
+  const palette = createPaletteEncoding(pixels, width, height)
+  if (palette) {
+    writePalette(writer, palette.deltas)
+    pixels = palette.pixels
+    width = palette.width
+  }
+  writer.writeBits(0, 1)
+  writeMainImage(writer, pixels, width, false, 4, undefined, palette && palette.size <= 16 ? 32 : 2)
+  return writer.finish()
 }
 
 const writeMask = (
@@ -1808,10 +1888,7 @@ const writeMask = (
       deltas[index++] = (value - previous) << 8
       previous = value
     }
-    writer.writeBits(1, 1)
-    writer.writeBits(3, 2)
-    writer.writeBits(colors - 1, 8)
-    writeAuxiliaryImage(writer, deltas, colors)
+    writePalette(writer, deltas)
     const bits = colors <= 2 ? 1 : colors <= 4 ? 2 : 4
     counts.fill(0)
     let end = 0

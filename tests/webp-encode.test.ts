@@ -338,6 +338,41 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('predicts before building the lossless palette for a fade with hidden color', async () => {
+    const width = 300
+    const height = 200
+    const data = new Uint8Array(width * height * 4).fill(200)
+    for (let i = 0; i < width * height; i++)
+      data[i * 4 + 3] = Math.round((255 * ((i % width) + Math.floor(i / width))) / (width + height))
+    const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
+    for (const effort of [4, 6]) {
+      const file = await image.webp({ lossless: true, effort }).toBuffer()
+      expect(file.length).toBeLessThan(160)
+      expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+      expect(
+        Buffer.from((await (await Image.open(file)).toRaw({ format: 'rgba8' })).data).equals(data),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps prediction when rare colors exceed a gray palette', async () => {
+    const width = 257
+    const height = 127
+    const data = Buffer.alloc(width * height * 4)
+    for (let i = 0; i < width * height; i++) {
+      const x = i % width
+      const level = ((x >> 3) * 7 + (Math.floor(i / width) >> 2) * 17) & 255
+      data.set([level, level, x === 0 ? 99 : level, 255], i * 4)
+    }
+    for (const effort of [4, 6]) {
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ lossless: true, effort })
+        .toBuffer()
+      expect(file.length).toBeLessThanOrEqual(230)
+      expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+    }
+  })
+
   it('losslessly encodes repeated pixels across the VP8L match length limit', async () => {
     for (const width of [4096, 4097, 4098, 8195]) {
       const source = writeRgbaPng(width, 2, (x, y) =>
