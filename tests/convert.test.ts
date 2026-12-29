@@ -2199,6 +2199,16 @@ it('refuses a picture with a very long side before it plans the work', async () 
 })
 
 describe('convert borrowed pixels', () => {
+  it('runs the saved program on the same borrowed pixels', async () => {
+    const data = new Uint8Array([32, 64, 96, 128, 0, 0, 0, 255, 0, 255])
+    const input = { width: 1, height: 2, stride: 6, alpha: 'premultiplied', data } as const
+    const result = await convert(input, { format: 'png' })
+    if (!result.program) throw Error('Missing program')
+    const saved = structuredClone(result.program)
+    const { picture } = await replay(input, saved).results()
+    expect(picture?.bytes).toEqual(result.bytes)
+  })
+
   it('uses rasterized SVG pixels for a plan, trials and several outputs', async () => {
     const logo = rasterizeSvg(
       '<svg width="16" height="8"><circle cx="8" cy="4" r="4" fill="red"/></svg>',

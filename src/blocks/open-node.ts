@@ -1,3 +1,4 @@
+import type { ConvertPixels } from '../convert/types.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { ImageInput } from '../node-source.ts'
 import type { DrawnPage, PictureInput } from '../picture.ts'
@@ -31,7 +32,7 @@ export const openImage: (
 
 /** Check a saved program and return its chain. Ask it for `results()`, or go on with more steps. */
 export const run: (
-  input: PictureInput<DrawnPage | ImageInput | URL>,
+  input: PictureInput<DrawnPage | ConvertPixels | ImageInput | URL>,
   program: Program,
   options?: RunOptions<ImageInput | URL>,
 ) => Opening = entry.run
