@@ -166,25 +166,27 @@ function reducer(
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }
 
+/** The output pixels of an area that hold a picture, counted without the border. */
+function inner(area: Area, [across, down]: readonly [Side, Side]): Area {
+  const x = Math.max(0, area.x - across.border)
+  const y = Math.max(0, area.y - down.border)
+  const right = Math.min(across.filled, area.x + area.width - across.border)
+  const bottom = Math.min(down.filled, area.y + area.height - down.border)
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) }
+}
+
 /** Every output pixel on its own, from the source pixels below it. */
 function smallSteps(
   context: Context,
   input: Step,
   shape: Omit<EngineImage, 'name' | 'compute' | 'needs' | 'inputs' | 'values' | 'keep'> & Result,
-  [across, down]: readonly [Side, Side],
+  frame: readonly [Side, Side],
 ): EngineImage {
+  const [across, down] = frame
   const { image } = input
   const { channels } = shape
-  const reduce = reducer(input, [across, down], false, context.precision)
+  const reduce = reducer(input, frame, false, context.precision)
   const { averager } = reduce
-  /** The output pixels of an area that hold a picture, counted without the border. */
-  const inner = (area: Area): Area => {
-    const x = Math.max(0, area.x - across.border)
-    const y = Math.max(0, area.y - down.border)
-    const right = Math.min(across.filled, area.x + area.width - across.border)
-    const bottom = Math.min(down.filled, area.y + area.height - down.border)
-    return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) }
-  }
   return ownImage(context, {
     ...shape,
     keep: true,
@@ -193,7 +195,7 @@ function smallSteps(
     // Samples in float64, their weights, and the sums of the averages.
     scratch: 8 * (3 + reduce.planes),
     needs(area) {
-      const { x, y, width, height } = inner(area)
+      const { x, y, width, height } = inner(area, frame)
       if (!width || !height) return { x: 0, y: 0, width: 1, height: 1 }
       const left = reduce.across[x] ?? 0
       const top = reduce.down[y] ?? 0
@@ -205,7 +207,7 @@ function smallSteps(
       if (!tile) throw invalidInput('resize needs an image')
       const data = blank(shape, area.width, area.height)
       const stride = area.width * channels
-      const cells = inner(area)
+      const cells = inner(area, frame)
       if (cells.width && cells.height) {
         const x = cells.x + across.border - area.x
         const y = cells.y + down.border - area.y
@@ -372,6 +374,14 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     const { width, height } = size
     return {
       ...result,
+      ...(image.type === 'uint16' &&
+        image.channels === 1 &&
+        (width > across.filled || height > down.filled) && {
+          grayContent(tile: Tile) {
+            const cells = inner(tile, frame)
+            return part(tile, { ...cells, x: cells.x + across.border, y: cells.y + down.border })
+          },
+        }),
       components,
       ranges,
       image: ownImage(context, {

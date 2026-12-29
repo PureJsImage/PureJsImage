@@ -251,6 +251,54 @@ describe('convert for measured values', () => {
     expect(same(picture?.bytes, made.bytes)).toBe(true)
   })
 
+  it.each(['#ffffff', 'transparent'])(
+    'measures gray16 without the %s border',
+    async (background) => {
+      // At 100 samples, the first and last values lie outside the display range.
+      const input = await sharp(
+        Uint16Array.from({ length: 100 }, (_, i) => 10000 + 300 * i),
+        {
+          raw: { width: 20, height: 5, channels: 1 },
+        },
+      )
+        .toColourspace('grey16')
+        .png()
+        .toBuffer()
+      const plain = { format: 'png', width: 20 } as const
+      const box = { ...plain, height: 9, fit: 'contain', background } as const
+      const options = { describe: true }
+      const { inside, padded, fixed } = await convertMany(
+        input,
+        {
+          inside: plain,
+          padded: box,
+          fixed: { ...box, range: [0, 65535] },
+        },
+        options,
+      )
+      expect(padded.recipe.range).toEqual([10300, 39400])
+      expect(padded.recipe.range).toEqual(inside.recipe.range)
+      const display = (out: ConvertResult) => out.changes.find((c) => c.code === 'VALUES_TO_COLORS')
+      expect(display(padded)).toEqual(display(inside))
+      expect(display(padded)?.message).toContain('2%')
+      expect(fixed.recipe.range).toEqual([0, 65535])
+      const content = await sharp(padded.bytes)
+        .extract({ left: 0, top: 2, width: 20, height: 5 })
+        .removeAlpha()
+        .raw()
+        .toBuffer()
+      expect(content).toEqual(await sharp(inside.bytes).raw().toBuffer())
+      expect((await convert(input, padded.recipe)).bytes).toEqual(padded.bytes)
+      const plan = await explainConvert(input, box, options)
+      expect(plan.changes.find((c) => c.code === 'VALUES_TO_COLORS')?.possible).toBe(true)
+      if (background === 'transparent') expect(padded.program).toBeUndefined()
+      else {
+        if (!padded.program) throw Error('Missing program')
+        expect((await run(input, padded.program).results()).picture?.bytes).toEqual(padded.bytes)
+      }
+    },
+  )
+
   it('colors gray16 values before adding the border of a padded picture', async () => {
     const input = await sharp(Uint16Array.of(1, 4096, 60000, 65535), {
       raw: { width: 4, height: 1, channels: 1 },

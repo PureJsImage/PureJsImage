@@ -45,7 +45,11 @@ const histogramBytes = 4 * bins * 8
  * Count in one pass without knowing the range. The width of a bin is a power of two. It doubles
  * when a value does not fit, and then two neighbouring bins become one.
  */
-export function countValues(readings: readonly Reading[], whole: boolean): Scan<Histogram> {
+export function countValues(
+  readings: readonly Reading[],
+  whole: boolean,
+  content?: Step['grayContent'],
+): Scan<Histogram> {
   let counts = new Float64Array(bins)
   let sums = new Float64Array(bins)
   let spareCounts = new Float64Array(bins)
@@ -124,6 +128,7 @@ export function countValues(readings: readonly Reading[], whole: boolean): Scan<
 
   return {
     add(tile: Tile) {
+      if (content) tile = content(tile)
       for (const reading of readings)
         count(readWindow(tile, tile, reading, 0, 0, buffer, origin.find(tile, reading)).samples)
     },
@@ -192,24 +197,30 @@ export function percentile({ origin, counts, sums, total }: Histogram, percent: 
 /** Percentiles 1 and 99, as black and white. */
 export function displayRange(histogram: Histogram): Range {
   const at = (percent: number) => percentile(histogram, percent)
-  const pairs: readonly Range[] = [
-    [at(1), at(99)],
-    [at(0), at(100)],
-  ]
-  return pairs.find(([black, white]) => white > black) ?? [at(0), at(0) + 1]
+  let low = at(1)
+  let high = at(99)
+  if (high > low) return [low, high]
+  low = at(0)
+  high = at(100)
+  return [low, high > low ? high : low + 1]
 }
 
 /** One pass over some components of an image. */
-export function histogramOf(context: Context, image: EngineImage, readings: readonly Reading[]) {
+export function histogramOf(
+  context: Context,
+  image: EngineImage,
+  readings: readonly Reading[],
+  content?: Step['grayContent'],
+) {
   const whole = /^u?int(?:8|16)$/u.test(image.type)
   return ownValue(context, {
-    key: `${image.key}:histogram ${readings.map(({ channel }) => channel).join()}`,
+    key: `${image.key}:histogram ${content ? 'gray' : readings.map(({ channel }) => channel).join()}`,
     needs: [],
     image,
     block: 256,
     bytes: histogramBytes,
     summary: true,
-    begin: () => countValues(readings, whole),
+    begin: () => countValues(readings, whole, content),
   })
 }
 
@@ -224,7 +235,7 @@ export const opaque = (type: EngineImage['type']): Range =>
  */
 export function rangeOf(
   context: Context,
-  { image, components, ranges, window }: Step,
+  { image, components, ranges, window, grayContent }: Step,
   wanted?: OutputOptions['range'],
 ) {
   const { kind, type } = image
@@ -240,9 +251,9 @@ export function rangeOf(
   // Numbered objects have colors of their own.
   if (kind === 'labels') return fixed([[0, 1]])
   if (ranges && (!wanted || kind === 'mask')) return fixed(ranges)
-  const shown = kind === 'color' ? 3 : 1
+  const shown = kind === 'color' && !grayContent ? 3 : 1
   const readings = components.slice(0, shown).map(({ missing }, channel) => ({ channel, missing }))
-  return derived(context, key, [histogramOf(context, image, readings)], ([made]) => {
+  return derived(context, key, [histogramOf(context, image, readings, grayContent)], ([made]) => {
     return Float64Array.from(each(displayRange(given(made, Histogram))).flat())
   })
 }

@@ -108,6 +108,8 @@ export interface Step {
      */
     readonly compact?: 'packed' | 'filtered'
   }
+  /** A gray photo becomes RGB for padding. Measure the gray samples inside the border. */
+  readonly grayContent?: (tile: Tile) => Tile
   readonly components: readonly Component[]
   readonly layout: Layout
   /** Known black and white of each component. Omitted for measured samples. */
@@ -447,6 +449,7 @@ export function withoutObjects(step: Step) {
     runs: _runs,
     measured: _measured,
     smaller: _smaller,
+    grayContent: _grayContent,
     window: _window,
     ...rest
   } = step

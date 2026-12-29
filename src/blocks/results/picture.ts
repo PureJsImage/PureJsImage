@@ -92,7 +92,7 @@ export async function drawingOf(
     !range &&
     ranges?.every(deepRange) === true &&
     components.every(({ missing }) => !missing.length)
-  const paint = painter(step, look)
+  const paint = painter(step, look, range === 'auto' ? step.grayContent : undefined)
   return {
     step,
     turned,
