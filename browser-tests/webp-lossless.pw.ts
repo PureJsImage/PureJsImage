@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 declare const webpApi: typeof import('../src/browser.ts') &
   typeof import('../src/codec-entries/webp.ts')
 
-test('lossless WebP preserves hidden RGB at default and maximum effort', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   const bundle = await build({
     stdin: {
       contents: `export * from './src/browser.ts'
@@ -20,6 +20,9 @@ test('lossless WebP preserves hidden RGB at default and maximum effort', async (
   const content = bundle.outputFiles[0]?.text
   if (!content) throw new Error('Missing WebP browser bundle')
   await page.addScriptTag({ content })
+})
+
+test('lossless WebP preserves hidden RGB at default and maximum effort', async ({ page }) => {
   const results = await page.evaluate(async () => {
     const images = webpApi.createImageLibrary([webpApi.webpCodec])
     const width = 257
@@ -42,4 +45,20 @@ test('lossless WebP preserves hidden RGB at default and maximum effort', async (
     return results
   })
   expect(results).toEqual([true, true])
+})
+
+test('the browser can decode a single flat lossy WebP block', async ({ page }) => {
+  const size = await page.evaluate(async () => {
+    const images = webpApi.createImageLibrary([webpApi.webpCodec])
+    const image = images.fromRaw(Uint8Array.of(123, 123, 123), {
+      width: 1,
+      height: 1,
+      format: 'rgb8',
+    })
+    const bitmap = await createImageBitmap(await image.webp({ quality: 80 }).toBlob())
+    const size = [bitmap.width, bitmap.height]
+    bitmap.close()
+    return size
+  })
+  expect(size).toEqual([1, 1])
 })
