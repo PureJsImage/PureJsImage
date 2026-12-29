@@ -57,6 +57,7 @@ describe('packed guides', () => {
       'docs/index.md': 13.5,
       'docs/inspect.md': 10,
       'docs/locate.md': 8,
+      'docs/main-picture.md': 3,
       'docs/pdf-pages.md': 6,
       'docs/tables.md': 6,
       'docs/uploads.md': 9,
@@ -280,7 +281,7 @@ describe('packed guides', () => {
   })
 
   it('describe HEIC as experimental and separate from the MIT license', () => {
-    for (const guide of ['README.md', 'docs/convert.md', 'docs/uploads.md'])
+    for (const guide of ['README.md', 'docs/convert.md', 'docs/uploads.md', 'docs/main-picture.md'])
       expect(text[guide]?.replaceAll(/\s+/gu, ' '), guide).toMatch(
         /HEIC is experimental.+MIT license.+patent rights/u,
       )

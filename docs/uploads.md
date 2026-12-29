@@ -3,27 +3,29 @@
 ## Quick Answer
 
 Use `convertMany` to make upright WebP files up to 320, 800 and 1600 pixels wide.
-The handler removes private tags, limits decoded storage and checks every file before saving.
-Small pictures keep their size.
+The handler strips private tags and checks each file before saving.
+By default it limits managed buffers to 80 MiB.
 
 This guide needs a version after 0.33.0. Install it with `npm install purejsimage`. Save
 [the sample](https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/agent-tasks/inputs/geyser.jpg) as `geyser.jpg`
 and the example as `upload.mjs`. Then run `node upload.mjs`.
-Pass the handler the bytes of one file from your form, or a path you control.
 
 ```js
 import { convertMany } from 'purejsimage/convert'
 import { writeFile } from 'node:fs/promises'
 
-export async function upload(file) {
+export async function upload(file, allowUnbounded = false) {
   const webp = width => ({ format: 'webp', width, metadata: 'none' })
-  return convertMany(file, {
-    thumb: webp(320), card: webp(800), page: webp(1600)
-  }, {
-    limits: { maxDecodedBytes: 128 * 1024 * 1024 },
-    describe: true,
-    verify: true
-  })
+  const sizes = { thumb: webp(320), card: webp(800), page: webp(1600) }
+  const checks = { describe: true, verify: true }
+  const options = { ...checks, maxManagedBytes: 80 * 1024 * 1024 }
+  try {
+    return await convertMany(file, sizes, options)
+  } catch (e) {
+    if (allowUnbounded !== true || e.code !== 'UNSUPPORTED_OPERATION' ||
+        e.details?.limit !== 'maxManagedBytes') throw e
+    return convertMany(file, sizes, checks)
+  }
 }
 
 const files = await upload('geyser.jpg')
@@ -33,14 +35,29 @@ for (const [name, file] of Object.entries(files)) {
 }
 ```
 
-Expect widths 320, 800 and 1600, each with `true`. Use a fresh directory for each request.
-The example refuses to overwrite a file.
-Limit request bytes before reading the body. See [Limits](#limits) for the difference
-between decoded storage and the memory for a whole job.
+Expect 320, 800 and 1600 with `true`. Use a fresh directory per request.
+Cap request bytes first. Pass bytes or a path you control.
+
+## Limits
+
+The limit covers supported still JPEG, PNG and WebP resizes, checks and
+`metadata: 'basic'`. If the library cannot bound a job, it throws
+`UNSUPPORTED_OPERATION`. The handler stops by default. In a separate process
+with its own memory limit, call `upload(file, true)` to allow a retry without
+the managed limit.
+If the job is too large, `LIMIT_EXCEEDED` stops both paths.
+
+Import `explainConvertMany` from the same entry. Before converting, read
+`(await explainConvertMany(file, sizes, options)).managedMemory.requiredBytes`.
+Rounded up, the bounds were 64 MiB for a 12 MP geyser JPEG and 59 MiB
+for the 24 MP sample. Allow extra space for the host and input.
+See [memory limits](image-memory.md).
 
 ## What people send
 
-| File | What the handler does |
+See [which picture is used](main-picture.md). Some inputs need the retry above.
+
+| File | What conversion does |
 | --- | --- |
 | Sideways phone photo | Turns it upright before sizing. |
 | HDR photo | Uses the ordinary picture and leaves out the gain map. PQ and HLG become SDR. |
@@ -51,12 +68,12 @@ between decoded storage and the memory for a whole job.
 | Animation | Keeps frames. Set `frame: 0` for the first frame only. |
 | TIFF with pages | Uses page zero. Pick another with `frame`. Separate datasets may need a choice. |
 | PSD | Uses the merged picture. Pick a layer by its `dataset` number when available. |
-| Damaged JPEG | Can fail. Only try `tolerantDecoding: 'partial'` if wrong or gray rows are acceptable. |
-| Wrong name or MIME type | Reads the header and reports the mismatch. Renaming a file does not convert it. |
+| Damaged JPEG | Can fail. Try `tolerantDecoding: 'partial'` only if gaps are OK. |
+| Wrong name or MIME type | Reads the header and reports the mismatch. |
 
 ## Metadata and color
 
-Put these fields in each recipe. Save the returned `recipe` to repeat the result.
+Use these fields for still JPEG, PNG, WebP and AVIF output.
 
 - Omit `metadata` to strip tags when encoding. With `accept`, a fitting original can
   come back unchanged, including its tags.
@@ -66,18 +83,18 @@ Put these fields in each recipe. Save the returned `recipe` to repeat the result
   creator, credit and copyright. A credit can identify someone. Missing or unsafe fields
   are left out. Animation and data outputs get no fields. Check `METADATA_DROPPED`.
 - Omit `color` for the usual sRGB conversion on encoding. Request `color: 'srgb'` explicitly
-  when using `accept` to require sRGB. The color option controls ICC profiles.
+  when using `accept` to require sRGB.
 - `color: 'keep'` keeps a checked RGB profile, including Display P3 on the ordinary picture
   of an HDR phone photo. For CMYK, PQ, HLG, animation or an unusable profile, check
   `recipe.color` for `'srgb'` and `COLOR_CONVERTED` for the reason. An sRGB source needs no change.
 
-Leave out `'basic'` and `'keep'` when requesting GIF.
+Leave out `'basic'` and `'keep'` for GIF. Keeping a profile needs the unbounded path.
 
 ## Describe the file
 
 Pass `describe: true` in the third argument. Read `source.format`, `mimeType` and `bytes`.
 Compare upright `width` and `height` with `stored` and `orientation`. Check `bitDepth`,
-`color.model`, `color.profile` and `color.hdr`. An alpha channel (`hasAlpha`) can be opaque.
+`color.model`, `color.profile` and `color.hdr`.
 
 `kind` distinguishes stills, animation, pages, sizes and layers. `frames` counts frames
 in time. `pictures` starts with the main picture and lists up to 64 pictures with roles,
@@ -91,7 +108,7 @@ Check `declared` for name and type matches and `unchecked` for gaps. A remote JP
 Read `changes` by `code`. For example, use `files.thumb.changes.find(c => c.code === 'RESIZED')`.
 Its `loss` is `'size'`, `from` and `to` give dimensions and `because` names the requested
 field when applicable. These fields are optional. In a plan, `possible: true` means the
-pixels or encoder trials decide. Read the finished result before telling the sender.
+pixels or encoder trials decide.
 
 | Code | Meaning |
 | --- | --- |
@@ -128,9 +145,8 @@ pixels or encoder trials decide. Read the finished result before telling the sen
 ## Verify the result
 
 `verify: true` reopens collected bytes, including unchanged files. A sink cannot be used.
-Read `checks` for each `name`, `ok`, `expected` and `actual`. Failure throws
-`VERIFICATION_FAILED` with `details.check`. Success cannot prove visual quality or
-that the original colors, content or frame delays survived.
+Read `checks` for each `name`, `ok`, `expected` and `actual`. On `VERIFICATION_FAILED`, read
+`details.check`, `details.expected` and `details.actual`. Success cannot prove visual quality.
 
 | Check | What is compared |
 | --- | --- |
@@ -143,13 +159,6 @@ that the original colors, content or frame delays survived.
 | `metadata` | Tags and extra data against policy |
 | `color` | Color signal or retained profile |
 | `decodes` | Rows of every frame or data samples |
-
-## Limits
-
-The example allows 128 MiB of decoded storage. Other buffers and the host need space too.
-For a bound on managed buffers across outputs, use `maxManagedBytes` with a supported
-resize and omit `describe` and `verify`. Stop if the bound is unknown.
-See [memory limits](image-memory.md).
 
 ## Errors
 
@@ -171,7 +180,7 @@ See [memory limits](image-memory.md).
 
 ## HEIC
 
-HEIC is experimental and read only. Add this import and pass
+HEIC is experimental and read only. Allow the retry, add this import and pass
 `codecs: [experimentalHeicCodec]` beside `verify`.
 With `color: 'keep'`, a supported HEIC photo keeps its Display P3 profile.
 

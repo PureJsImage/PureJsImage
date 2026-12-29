@@ -147,8 +147,32 @@ try {
   const [handler] = guidePrograms('uploads', uploads)
   if (!handler) throw new Error('Missing upload example')
   inputs.set('geyser.jpg', readFileSync(join(root, 'benchmark/agent-tasks/inputs/geyser.jpg')))
-  const uploadResult = run(handler.name, handler.code, true)
+  inputs.set('retry.gif', syntheticAnimatedGif())
+  const uploadResult = run(
+    handler.name,
+    `${handler.code}
+import assert from 'node:assert/strict'
+await assert.rejects(upload('retry.gif'), {
+  code: 'UNSUPPORTED_OPERATION'
+})
+const retry = await upload('retry.gif', true)
+for (const file of Object.values(retry)) {
+  assert.equal(file.source.kind, 'animation')
+  assert.ok(file.checks.some(check => check.name === 'decodes' && check.ok))
+}`,
+    true,
+  )
   inputs.delete('geyser.jpg')
+  inputs.delete('retry.gif')
+  const [picture] = guidePrograms(
+    'main-picture',
+    readFileSync(join(root, 'docs/main-picture.md'), 'utf8'),
+  )
+  if (!picture) throw new Error('Missing frame example')
+  inputs.set('logo.png', readFileSync(join(root, 'tests/fixtures/apng/valid/rgba_8bit.png')))
+  const still = run(picture.name, picture.code, true)
+  inputs.delete('logo.png')
+  if (still.stdout.trim() !== '4 4') throw new Error(`Unexpected frame size: ${still.stdout}`)
   if (uploadResult.stdout.trim() !== 'thumb 320 213 true\ncard 800 533 true\npage 1600 1067 true')
     throw new Error(`Unexpected upload results: ${uploadResult.stdout}`)
   // The GSF examples, including the unreleased readScientificValue() page, read this scan.

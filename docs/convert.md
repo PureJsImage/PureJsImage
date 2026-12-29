@@ -100,14 +100,14 @@ details.limit === 'maxBytes'` means even `smallest` exceeded the file limit.
 
 <a id="limit-memory-for-one-jpeg-or-png-resize"></a>
 
-## Limit memory for JPEG and PNG
+## Limit memory for JPEG, PNG and WebP
 
 Use `maxManagedBytes` with `purejsimage/convert` to limit buffers per job.
 See [supported resizes](image-memory.md#which-resizes-have-a-bound).
 
-### Read a baseline JPEG upload
+### Read a JPEG or WebP upload
 
-Set `inputBytes` for a [JPEG stream](image-memory.md#stream-input). Planning consumes it.
+Set `inputBytes` for a [stream](image-memory.md#stream-input). Planning consumes it.
 
 ## Send a picture to a service or a model
 
@@ -187,7 +187,7 @@ Upload options, streams and shared limits need a version after 0.33.0.
 | `limits` | Exceeding `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }` gives `LIMIT_EXCEEDED`. |
 | `maxManagedBytes` | [Bytes per call](image-memory.md). |
 | `memoryBudget` | Share one `new MemoryBudget(bytes)` across calls. |
-| `inputBytes` | Exact byte count of a baseline JPEG stream. Discard an aborted file. |
+| `inputBytes` | Exact length of a baseline JPEG or WebP stream. Discard an aborted file. |
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
 | `signal` | Your source and sink must obey this `AbortSignal`. |
 | `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. `accept` and size limits buffer output. |

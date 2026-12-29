@@ -15,7 +15,9 @@ import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
 import { compare } from '../src/blocks/compare/block.ts'
 import type {
   ConversionCheck,
+  ConvertManyPlan,
   ConvertStrategy,
+  ManagedMemory,
   SourceDescription,
   SourcePicture,
 } from '../src/convert/types.ts'
@@ -125,7 +127,25 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
   },
   'explain-convert-many': {
     parameters: ['recipes', 'maxManagedBytes', 'memoryBudget'],
-    fields: keys<ConvertStrategy>({ passes: true, repeat: true, reason: true }),
+    fields: [
+      ...keys<ConvertManyPlan>({ outputs: true, managedMemory: true, strategy: true }),
+      ...keys<ConvertStrategy>({ passes: true, repeat: true, reason: true }),
+      ...keys<ConvertStrategy['passes'][number]>({
+        outputs: true,
+        scaleDenominators: true,
+        retained: true,
+        purpose: true,
+      }),
+      ...keys<ManagedMemory>({
+        status: true,
+        destination: true,
+        maxBytes: true,
+        requiredBytes: true,
+        countedBytes: true,
+        buffers: true,
+        reason: true,
+      }),
+    ],
   },
   locate: {
     parameters: [

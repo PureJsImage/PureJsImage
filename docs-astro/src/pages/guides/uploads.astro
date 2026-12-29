@@ -2,7 +2,9 @@
 import { compiledContent, getHeadings } from '../../../../docs/uploads.md'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const content = (await compiledContent()).replace('href="image-memory.md"', 'href="/guides/image-memory/"')
+const content = (await compiledContent())
+  .replace('href="main-picture.md"', 'href="/guides/main-picture/"')
+  .replace('href="image-memory.md"', 'href="/guides/image-memory/"')
 const sections = getHeadings().filter((heading) => heading.depth === 2)
 ---
 <SiteLayout

@@ -74,34 +74,34 @@ Use a fresh private path in Node or Lambda. Read a Worker response stream as the
 
 ## Which resizes have a bound?
 
-Use a file, bytes or a source you control. A URL adds a cache. Crops and `accept` have no bound here.
-The new pairs, shared limits and stream input need a version after 0.33.0.
+Use a smaller size with `inside` or `fill`. Choose one output format per recipe.
+A URL, crop or `accept` has no bound here. New pairs and streams need a version after 0.33.0.
 
-- **JPEG to JPEG** covers smaller baseline and progressive photos, ICC profiles and EXIF rotation.
-- **PNG to PNG or JPEG** covers RGB, RGBA, palette and gray up to 8 bits per sample.
-  Use a smaller size with `inside` or `fill`. Use a still PNG without interlacing, an ICC profile
-  or rotation. JPEG fills transparency with white or your `background`. For PNG output, leave
-  out the background and file limit. The current check requires both `DecompressionStream` and
-  `CompressionStream`.
-- **JPEG output with a file limit** counts the best file and the current trial even with a sink.
-  Each trial reads the picture again. With `inside`, the bound covers smaller sizes too.
-  The first output width plus height must be at most 8192 pixels. For a large original,
-  set `width: 800` before asking for `maxBytes` or `maxBase64Bytes`.
-- **WebP output** from JPEG, PNG or WebP and **WebP to JPEG** need a supported
-  resize. Check the plan for your input and settings.
+| Input | Output | Conditions |
+| --- | --- | --- |
+| JPEG | JPEG, WebP | Baseline or progressive. Can turn the photo and handle ICC profiles. |
+| PNG | PNG, JPEG, WebP | Upright still, up to 8 bits per sample, no interlacing or ICC. JPEG fills transparency. For PNG output omit background and file limits. |
+| WebP | JPEG, PNG, WebP | Upright still VP8 or VP8L. Alpha, EXIF and XMP are allowed. No ICC or other extra chunks. |
+| Stream with `inputBytes` | As above for JPEG or WebP input | One baseline JPEG pass or a buffered WebP. |
 
-Read `managedMemory.buffers` for the breakdown. A memory limit never lowers quality or size.
-You can set `metadata: 'none'` and `color: 'srgb'`. For [uploads](uploads.md) that
-need `describe`, `verify`, basic tags or a retained profile, there is no managed bound.
+PNG can need both `DecompressionStream` and `CompressionStream`.
+For JPEG and WebP output, `maxBytes` counts the best file and current trial even
+with a sink. WebP to PNG can use a file limit too. For searches that shrink
+the picture, keep the first output width plus height at most 8192 pixels.
+
+For [uploads](uploads.md), `describe`, `verify` and `metadata: 'basic'` fit in the
+plan. Verification needs collected bytes. The plan counts the higher of the
+encoding and checking peaks. Use `color: 'srgb'`. Keeping a profile with
+`color: 'keep'` has no bound. See `managedMemory.buffers` for the breakdown.
 
 ### Stream input
 
-Pass a baseline JPEG as a `ReadableStream<Uint8Array>` with its exact `inputBytes`.
-The reader keeps the first 512 KiB and a moving 512 KiB window. It reserves 256 KiB
-for reads across the window and 4 MiB for one incoming chunk, including its backing buffer.
-Use a file or bytes for progressive JPEGs or repeated reads such as file size trials.
-Planning consumes a stream. A wrong length, missing end marker or late profile can
-stop a write. Discard partial output on abort.
+Pass a `ReadableStream<Uint8Array>` with its exact byte count as `inputBytes`.
+In Node use `Readable.toWeb(stream)`. Each chunk's backing buffer can be at most
+4 MiB. A baseline JPEG stream keeps a 512 KiB header and a moving 512 KiB window.
+Description may skip tables beyond the header. Use a file for progressive JPEG
+or repeated scans. WebP keeps the compressed file and can read it again.
+Planning consumes a stream. It stays locked. Discard partial writes on failure.
 
 ## Several sizes under one limit
 
@@ -124,6 +124,9 @@ Allow space for queued requests and results you keep after the call.
 `requiredBytes` fits. A damaged file, a failed write or a color profile hidden after the
 first scan of a progressive JPEG can still stop the job. Discard partial output on failure.
 
+On failure, `error.details` can show the `stage`, `limit`, `unit` and `allowed` amount.
+For a file size search, `smallest` gives the smallest trial.
+
 - For `over` (`LIMIT_EXCEEDED`), check `details.required` and the offered alternatives.
   Before header inspection the required size may be unknown.
 - For `unknown` (`UNSUPPORTED_OPERATION`), stop and report `reason`. A partial count
@@ -132,7 +135,8 @@ first scan of a progressive JPEG can still stop the job. Discard partial output 
   Your own source or sink errors can lack a count. Count completed writes yourself.
   The sink gets one `abort`. Keep the limit on retry.
 
-The Node CLI already writes to a sink with `--max-managed-bytes`. Use a new output name.
+The Node CLI writes to a sink with `--max-managed-bytes`, so it cannot also use
+`--verify`. Use a new output name.
 Remove `--explain` to write only if `plan.managedMemory.status` is `fits`.
 
 ```sh
