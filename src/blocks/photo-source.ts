@@ -1,4 +1,4 @@
-import type { DecodeDamage, ImageDecoder } from '../codec.ts'
+import { type DecodeDamage, type ImageDecoder, sourceFacts } from '../codec.ts'
 import type { Area } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -11,6 +11,7 @@ import {
 } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
 import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
+import { storedBits } from '../stored-bits.ts'
 import { photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
 import { RowReader } from './rows.ts'
 import { pixelPlace } from './shared/place.ts'
@@ -145,8 +146,11 @@ export async function photoSource(
   const alone = queue()
   const active = [rows]
   /** The photo pipeline makes a part of the upright photo smaller while it decodes. */
-  function smaller({ width, height, resize }: SmallerSize, area: Area): SmallerPhoto | undefined {
-    const format = smallerFormat(codec, decoder.pixelFormat, resize)
+  function smaller(
+    { width, height, resize, deep }: SmallerSize,
+    area: Area,
+  ): SmallerPhoto | undefined {
+    const format = smallerFormat(codec, decoder.pixelFormat, resize, deep)
     if (!format || gray?.reduced) return
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
@@ -256,6 +260,7 @@ export async function photoSource(
   ].filter((note) => note !== undefined)
   const noted: Step = {
     ...first,
+    ...(codec[sourceFacts]?.normalizeDepth && storedBits(metadata) > 8 && { normalizeDepth: true }),
     notes,
     onceRead: [() => (made.damage ?? found.damage)?.message],
   }

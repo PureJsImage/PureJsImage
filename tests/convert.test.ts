@@ -1376,6 +1376,26 @@ describe('convert outputs', () => {
       expect(await convertMany(file, recipes, options)).toEqual(expected)
   })
 
+  it('keeps 16-bit JPEG XL colors when replaying a padded PNG', async () => {
+    const input = 'benchmark/fixtures/jpegxl/conformance-alpha-nonpremultiplied.jxl'
+    const recipe = {
+      format: 'png',
+      width: 18,
+      height: 14,
+      fit: 'contain',
+      background: '#008844',
+    } as const
+    const result = await convert(input, recipe)
+    if (!result.program) throw Error('Missing program')
+    const { picture } = await replay(input, result.program).results()
+    expect(result.bytes[24]).toBe(16)
+    expect(picture?.bytes?.[24]).toBe(16)
+    const pixels = (bytes: Uint8Array) =>
+      sharp(bytes).toColourspace('rgb16').raw({ depth: 'ushort' }).toBuffer()
+    if (!picture?.bytes) throw Error('Missing picture')
+    expect(await pixels(picture.bytes)).toEqual(await pixels(result.bytes))
+  })
+
   it('keeps more than 8 bits in a PNG next to outputs that cannot hold them', async () => {
     const deep = 'benchmark/corpus/files/avif/coded-lossless-12bpc-yuv420-32x24.avif'
     const recipes = {

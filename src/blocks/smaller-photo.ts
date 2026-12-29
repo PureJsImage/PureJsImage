@@ -6,8 +6,9 @@ import type { photoGeometry } from '../inspect/geometry.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type CropOptions, type ResizeOptions, readPixels } from '../pipeline.ts'
-import { orderedPixelBlocks, type PixelBlock, type PixelFormat } from '../pixel.ts'
+import { orderedPixelBlocks, type PixelBlock } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
+import type { SmallerFormat } from './photo.ts'
 
 export interface PhotoInput {
   readonly codec: ImageCodec
@@ -28,7 +29,7 @@ export async function* smallerRows(
   { codec, source, limits, options, geometry, platform, found }: PhotoInput,
   area: CropOptions,
   resize: ResizeOptions,
-  format: PixelFormat,
+  format: SmallerFormat,
 ): AsyncGenerator<PixelBlock> {
   const { signal, frame, colorOutput, alphaOutput, displayWindow, tolerantDecoding } = options
   // The pipeline asks for a picture. The numbers of a gray file are wanted without its gamma.
@@ -52,7 +53,7 @@ export async function* smallerRows(
   const whole = !x && !y && width === geometry.width && height === geometry.height
   const upright = (whole ? opened : opened.crop(geometry.stored(area))).autoOrient()
   const image = codec[sourceFacts]?.normalizeDepth
-    ? upright.convertPixelFormat({ format: format === 'rgba8' ? 'rgba8' : 'rgb8' })
+    ? upright.convertPixelFormat({ format })
     : upright
   const ready = Promise.withResolvers<AsyncIterable<PixelBlock>>()
   const done = Promise.withResolvers<void>()

@@ -189,8 +189,13 @@ export async function prepare(
   { sources, main, platform, band, signal }: Job,
 ) {
   const trail: Step[] = []
-  const step = await connect(request, (made) => trail.push(made))
   const { want } = request
+  const deep =
+    want.kind === 'picture'
+      ? want.deep
+      : want.kind === 'file' &&
+        (want.format === 'png' || (want.accept?.length === 1 && want.accept[0] === 'png'))
+  const step = await connect(request, (made) => trail.push(made), deep ? 'deep' : undefined)
   if (want.kind !== 'file' || !holdsPlanes(want)) checkFlat(step)
   const held =
     want.kind === 'file' && want.sink

@@ -127,6 +127,8 @@ export interface Step {
   readonly measured?: EngineValue<Table>
   /** Earlier images at the size of this step. Set by a step that changes the size. */
   readonly earlier?: ReadonlyMap<string, Step>
+  /** A high-depth photo whose samples need normalization before a resize. */
+  readonly normalizeDepth?: true
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   /** Type of the samples in the file, whatever the steps made of them. */
@@ -183,6 +185,7 @@ export interface Advice {
 export interface SmallerSize {
   readonly width: number
   readonly height: number
+  readonly deep?: boolean
   readonly resize: ResizeOptions
 }
 
@@ -200,6 +203,8 @@ export interface Context {
   readonly precision?: { check: boolean; rounded: boolean; readonly inputs: readonly Step[] }
   /** Full size output pixels per preview pixel. */
   readonly viewScale?: number
+  /** The final resize can keep more precision for PNG. */
+  readonly resizeFor?: 'deep'
   /** Counts from 1. */
   readonly step: number
   readonly block: string
