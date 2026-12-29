@@ -1223,6 +1223,13 @@ describe('convert outputs', () => {
     }
   })
 
+  it('explains how to open a crop when the JPEG end marker is missing', async () => {
+    const cut = files.jpeg.subarray(0, -2)
+    const recipe = { format: 'png', region: { x: 8, y: 8, width: 12, height: 12 } } as const
+    await expect(convert(cut, recipe)).rejects.toThrow(/end marker.*"tolerantDecoding".*"partial"/u)
+    expect((await convert(cut, { ...recipe, tolerantDecoding: 'partial' })).width).toBe(12)
+  })
+
   it('keeps strict and partial decodes separate in either recipe order', async () => {
     const cut = files.jpeg.subarray(0, Math.floor(files.jpeg.length * 0.8))
     const strict = { format: 'jpeg', width: 60 } as const
@@ -1674,7 +1681,7 @@ describe('convert command', () => {
     for (const [input, code, reason] of [
       [join(folder, 'missing.jpg'), 'INVALID_INPUT', 'There is no file'],
       [folder, 'INVALID_INPUT', 'is a folder'],
-      [empty, 'UNSUPPORTED_FORMAT', 'The file is empty.'],
+      [empty, 'UNSUPPORTED_FORMAT', 'The file is empty. Choose an image or check the download.'],
       [text, 'UNSUPPORTED_FORMAT', 'This looks like text.'],
       [envi, 'UNSUPPORTED_OPERATION', 'no managed memory bound'],
     ] as const) {

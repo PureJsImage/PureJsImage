@@ -437,5 +437,7 @@ export const indexJpegEntropy = async (
     }
     position += data.byteLength
   }
-  throw truncatedInput('JPEG end marker is missing')
+  throw truncatedInput(
+    'JPEG end marker is missing. Download the complete file or set "tolerantDecoding" to "partial" to show the readable part.',
+  )
 }
