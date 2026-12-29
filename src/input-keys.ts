@@ -50,4 +50,4 @@ const names: Readonly<Record<keyof InspectionLimits, true>> = {
 }
 
 /** Every name that "limits" can hold. */
-export const limitNames: readonly string[] = Object.keys(names)
+export const limitNames: readonly string[] = /* @__PURE__ */ Object.keys(names)
