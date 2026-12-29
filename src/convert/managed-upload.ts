@@ -143,7 +143,7 @@ export async function uploadBuffers(
 export async function prepareChecks(plan: Plan, job: PhotoJob): Promise<Plan> {
   const { budget, prepareUpload, ...ordinary } = job
   const { format } = plan.recipe
-  if (job.verify && format === 'webp') {
+  if (job.verify && (format === 'webp' || plan.recipe.accept?.includes('webp'))) {
     const { verificationCodec } = await import('./managed-webp.ts')
     const { platform } = ordinary
     const { formats } = platform

@@ -681,7 +681,7 @@ describe('managed conversion', () => {
     for (const request of [
       { format: 'avif', width: 16 },
       { format: 'png', width: 12 },
-      { accept: ['jpeg'], width: 16 },
+      { accept: ['webp', 'avif'], width: 16 },
     ] as const) {
       const { managedMemory: plan } = await explainConvert(input, request, { maxManagedBytes })
       expect(plan?.status).toBe('unknown')
@@ -1575,4 +1575,20 @@ it('keeps the input RGB profile with each bounded still writer', async () => {
       await exactUpload(input, { format, width: 31, color: 'keep', metadata: 'basic' })
     }
   }
+})
+
+it('uses the ordinary format search and original file under one limit', async () => {
+  const jpg = await fixture()
+  await exactUpload(jpg, { accept: ['jpeg'] })
+  expect(
+    (await explainConvert(jpg, { accept: ['jpeg'] }, { maxManagedBytes: 1e8 })).unchanged,
+  ).toBe(true)
+  for (const input of [
+    jpg,
+    await uploadImage().png().toBuffer(),
+    await uploadImage().webp().toBuffer(),
+  ])
+    await exactUpload(input, { accept: ['webp', 'jpeg'], width: 43, maxBytes: 1400 })
+  const plan = await explainConvert(jpg, { accept: ['webp', 'avif'] }, { maxManagedBytes: 1 })
+  expect(plan.managedMemory?.reason).toContain('AVIF')
 })

@@ -28,6 +28,7 @@ import {
   encode,
   encoderChoice,
   encodingFor,
+  encodings,
   outputCodec,
   type Picture,
   pictureBytes,
@@ -36,6 +37,7 @@ import {
   writeWithinLimit,
 } from './encode.ts'
 import {
+  convertPhoto,
   convertPhotos,
   explainPrepared,
   explanationPlan,
@@ -64,6 +66,7 @@ import type {
 export const jpegHeaders = 5 * 262144 + headerBytes + 2 + 8 * 12 + 4 * 65536 + 4096 + 3
 
 export interface PhotoBuffers {
+  readonly choices?: readonly ImageCodec[]
   readonly writer?: ImageCodec
   readonly buffers: readonly WorkingMemoryBuffer[]
   readonly explained?: ImageExecutionPlanDescription
@@ -126,6 +129,102 @@ export async function preparePhotoMemory(
   return async () => reason
 }
 
+function unsupportedWriter(recipe: ConvertRecipe) {
+  const name = (recipe.accept ?? [recipe.format]).find(
+    (f) => f !== 'jpeg' && f !== 'png' && f !== 'webp',
+  )
+  if (name) return `The ${name.toUpperCase()} writer has no bound. Choose JPEG, PNG or WebP output.`
+}
+
+// The ordinary search owns the ordering, including a lossless WebP
+// attempt and the option of returning the original file. Only one writer
+// runs at a time. Its trial file and cached rows can outlive the pass.
+async function choiceBuffers(
+  plan: Plan,
+  job: PhotoJob,
+  budget: Budget,
+  enforce: boolean,
+): Promise<PhotoBuffers | string> {
+  const { recipe, file, size, limit } = plan
+  const reason = unsupportedWriter(recipe)
+  if (reason) return reason
+  const { passBytes } = await import('../pass-memory.ts')
+  const choices: ImageCodec[] = []
+  let reader: ImageCodec | undefined
+  let largest: WorkingMemoryBuffer[] = []
+  let trial = 0
+  const collect: Budget = {
+    ...budget,
+    destination: 'collect',
+    ...(budget[resources] && { [resources]: budget[resources] }),
+  }
+  for (const encoding of encodings(plan)) {
+    const { format } = encoding
+    const candidate = { ...plan, recipe: { ...recipe, ...encoding } }
+    const pass = await photoBuffers(candidate, job, collect, enforce)
+    if (typeof pass === 'string') return `${format.toUpperCase()} in accept. ${pass}`
+    if (!pass.codec) return 'The choice needs a bounded reader. Choose a single format.'
+    reader ??= pass.codec
+    if (format === file.codec.format) reader = pass.codec
+    const writer = pass.writer
+    if (writer) {
+      const previous = choices.find((c) => c.format === format)
+      if (!previous) choices.push(writer)
+      else {
+        const exact = encoding.lossless ? writer : previous
+        const lossy = encoding.lossless ? previous : writer
+        const both = {
+          ...writer,
+          async createEncoder(sink, request) {
+            const o = request.options
+            const codec =
+              o && typeof o === 'object' && 'lossless' in o && o.lossless ? exact : lossy
+            if (!codec.createEncoder) throw invalidInput('Missing WebP writer')
+            return codec.createEncoder(sink, request)
+          },
+        } satisfies ImageCodec
+        choices[choices.indexOf(previous)] = both
+        if (file.codec.format === format)
+          reader = { ...pass.codec, createEncoder: both.createEncoder }
+      }
+    }
+    const active: WorkingMemoryBuffer[] = []
+    for (const b of pass.buffers) {
+      if (b.kind === 'trials') trial = Math.max(trial, b.bytes)
+      else if (b.kind === 'collection')
+        trial = Math.max(trial, 101 + b.bytes * (format === 'webp' ? 2 : 1))
+      else active.push(b)
+    }
+    if (passBytes(active) > passBytes(largest)) largest = active
+  }
+  if (!reader) return 'Choose a still JPEG, PNG or WebP output.'
+  const outputs = ['output']
+  if (
+    !size.resize &&
+    !recipe.region &&
+    file.source.size <= limit &&
+    recipe.accept?.some((f) => f === file.codec.format)
+  ) {
+    // readExactly, an independent result and the possible sink copy.
+    trial = Math.max(trial, 101 + 2 * file.source.size)
+    largest.push({ kind: 'headers', bytes: 2 * file.source.size, outputs })
+  }
+  largest.push({ kind: 'trials', bytes: trial, outputs })
+  // Renderer may keep a measurement and the current quality candidate.
+  const mixed =
+    (recipe.accept?.length ?? 0) > 1 &&
+    ((!recipe.lossless && recipe.accept?.includes('png')) ||
+      (plan.hasAlpha && !recipe.background && recipe.accept?.includes('jpeg')))
+  const caches = Number(!!mixed) + Number(limit < Infinity && !recipe.lossless)
+  if (caches)
+    largest.push({
+      kind: 'queued-rows',
+      bytes: caches * Math.min(8 * 1024 * 1024, 8 * size.width * size.height),
+      outputs,
+    })
+  return { buffers: largest, codec: reader, choices }
+}
+
 /** Each format plans from the open file and recipe. Return a reason when a buffer is unknown. */
 async function photoBuffers(
   plan: Plan,
@@ -134,7 +233,9 @@ async function photoBuffers(
   enforce: boolean,
 ): Promise<PhotoBuffers | string> {
   const { file, recipe } = plan
-  if (recipe.accept) return 'Set one output format to avoid trial encodes.'
+  if (recipe.accept && !recipe.format) return choiceBuffers(plan, job, budget, enforce)
+  const reason = unsupportedWriter(recipe)
+  if (reason) return reason
   if (!file.planner || !['jpeg', 'png', 'webp'].includes(file.codec.format))
     return readerReason(file.codec.format)
   if (
@@ -179,7 +280,7 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
     await budget[resources]?.grow(jpegHeaders + decoderBytes)
   }
-  if (recipe.region || recipe.format === 'png')
+  if (recipe.accept || recipe.region || recipe.format === 'png')
     return (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
   const { explainImage, explainJpegTrials } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)
@@ -239,6 +340,7 @@ export async function managedPhoto(
   explained?: ImageExecutionPlanDescription
   jpeg?: Picture
   codec?: ImageCodec
+  choices?: readonly ImageCodec[]
   writer?: ImageCodec
 }> {
   const result = await photoBuffers(plan, job, budget, enforce)
@@ -401,6 +503,7 @@ export async function convertManagedPhoto(
     strategy,
     jpeg,
     codec,
+    choices,
     writer: bounded,
   } = await managedPhoto(plan, job, budget, true)
   if (
@@ -415,6 +518,14 @@ export async function convertManagedPhoto(
   if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(memory)
   const working = memory.requiredBytes - (budget[resources]?.streamBytes ?? 0)
   await budget[resources]?.grow(working, true)
+  if (choices && codec) {
+    const guarded = { ...plan, file: { ...file, codec } }
+    const selected = { ...job, codecs: [...choices, ...job.codecs] }
+    const prepared = prepareUpload
+      ? await (await import('./managed-upload.ts')).prepareChecks(guarded, selected)
+      : guarded
+    return convertPhoto(file, recipe, selected, prepared)
+  }
   const collect =
     recipe.format === 'webp' && !job.sink && plan.limit === Infinity
       ? (await import('./managed-webp.ts')).webpCollection()
@@ -598,18 +709,11 @@ export async function withResources<T, R>(
       stream ? { ...rest, ...(memoryBudget !== undefined && { memoryBudget }) } : options,
       sink ? 'sink' : 'collect',
     )
-    if (
-      budget &&
-      recipes.some(
-        (r) => r?.accept || (r?.format !== 'jpeg' && r?.format !== 'png' && r?.format !== 'webp'),
-      )
-    )
-      refuse(
-        unknownMemory(
-          budget,
-          'Format selection and other writers have no bound. Choose one JPEG, PNG or WebP output format.',
-        ),
-      )
+    if (budget)
+      for (const recipe of recipes) {
+        const reason = unsupportedWriter(recipe)
+        if (reason) refuse(unknownMemory(budget, reason))
+      }
     if (memoryBudget && !explain) ticket = enqueue(memoryBudget, signal)
     const adapter = stream && (await import('../stream-source.ts'))
     if (stream && inputBytes === undefined) throw invalidInput('Set "inputBytes" for a stream.')
@@ -768,7 +872,7 @@ export async function managedMany(
       // A group still quotes a bound without a limit. Only a real limit
       // changes how an individual output is planned.
       const item = await explanationPlan(file.previews?.get(recipe) ?? file, recipe, planning)
-      const output = await explainPrepared(item, planning)
+      const output = await explainPrepared(item, planning, explain)
       outputs[name] = output
       const memory =
         output.managedMemory ?? (await managedPhoto(item, planning, budget, false)).memory
@@ -790,7 +894,10 @@ export async function managedMany(
         if (b.kind === 'collection') collected += recipe.format === 'webp' ? b.bytes : b.bytes / 2
         if (b.kind === 'trials') collected += (b.bytes - 101) / 2
         if (
-          (file.codec.format !== 'jpeg' || recipe.region) &&
+          (file.codec.format !== 'jpeg' ||
+            recipe.region ||
+            recipe.accept ||
+            recipe.color === 'keep') &&
           (b.kind === 'filters' || b.kind === 'previous-filters')
         )
           cached += b.bytes
