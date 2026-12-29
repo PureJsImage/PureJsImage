@@ -2279,6 +2279,7 @@ class HeifGridPixelDecoder implements ImageDecoder {
     const lastTileColumn = Math.floor(
       (sourceRegion.x + sourceRegion.width - 1) / this.#grid.tileWidth,
     )
+    let reusable: Uint8Array | undefined
     for (let tileRow = firstTileRow; tileRow <= lastTileRow; tileRow += 1) {
       // Keep only the intersecting tiles of this row. Compute the output
       // spans once per tile, outside the pixel conversion loops.
@@ -2311,7 +2312,8 @@ class HeifGridPixelDecoder implements ImageDecoder {
       for (let sourceRow = sourceRowStart; sourceRow < sourceRowEnd; sourceRow += 32) {
         const blockHeight = Math.min(32, sourceRowEnd - sourceRow)
         const stride = sourceRegion.width * 4
-        const data = new Uint8Array(stride * blockHeight)
+        const bytes = stride * blockHeight
+        const data: Uint8Array = reusable?.length === bytes ? reusable : new Uint8Array(bytes)
         for (const { tile, alpha, x, offset, width } of spans) {
           for (let row = 0; row < blockHeight; row += 1) {
             const localY = sourceRow + row - tileRow * this.#grid.tileHeight
@@ -2350,7 +2352,11 @@ class HeifGridPixelDecoder implements ImageDecoder {
         } else if (this.#alphaPremultiplied) {
           unpremultiplyRgba(data)
         }
+        let released = false
         yield {
+          release() {
+            released = true
+          },
           x: 0,
           y: sourceRow - sourceRegion.y,
           width: sourceRegion.width,
@@ -2359,6 +2365,7 @@ class HeifGridPixelDecoder implements ImageDecoder {
           format: this.pixelFormat,
           data,
         }
+        reusable = released ? data : undefined
       }
     }
   }

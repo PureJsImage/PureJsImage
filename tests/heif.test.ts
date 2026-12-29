@@ -2189,6 +2189,21 @@ describe('HEIF HEVC bitstream inspection', () => {
     )
   })
 
+  it('reuses only released rows from a HEIF grid', async () => {
+    const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
+    const decoder = await heifCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+    if (!decoder) throw new Error('HEIF decoder is unavailable')
+    const rows = decoder.decode({ width: 32, height: 96 })
+    const buffers = []
+    for await (const block of rows) {
+      buffers.push(block.data)
+      if (block.y === 32) block.release?.()
+    }
+    expect(buffers).toHaveLength(3)
+    expect(buffers[0]).not.toBe(buffers[1])
+    expect(buffers[2]).toBe(buffers[1])
+  })
+
   it('extracts EXIF and Display P3 ICC metadata from the iPhone HEIC corpus', async () => {
     const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
     const source = new MemorySource(input)
