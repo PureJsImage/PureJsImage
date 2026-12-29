@@ -289,7 +289,12 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
     await budget[resources]?.grow(jpegHeaders + decoderBytes, false, jpegPages)
   }
-  if (recipe.accept || recipe.region || recipe.format === 'png')
+  if (
+    recipe.accept ||
+    recipe.region ||
+    recipe.format === 'png' ||
+    size.resize?.background === 'transparent'
+  )
     return (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
   const { explainImage, explainJpegTrials } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)

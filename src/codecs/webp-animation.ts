@@ -8,7 +8,7 @@ import type {
   ImageEncoder,
 } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
-import { fillAlpha } from '../execution-plan-contract.ts'
+import { clearPadding, fillAlpha } from '../execution-plan-contract.ts'
 import {
   type ImageLimitOptions,
   type ImageLimits,
@@ -156,6 +156,7 @@ export const webpAnimationSettings = (options: unknown, sourceLoop = 0): WebpAni
   for (const key of ['lossless', 'quality', 'effort', 'nearLossless', 'lowMemory'] as const) {
     if (options[key] !== undefined) frame[key] = options[key]
   }
+  if (clearPadding in options) Object.assign(frame, { [clearPadding]: true })
   return { frame, loop }
 }
 

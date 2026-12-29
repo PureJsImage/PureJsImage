@@ -113,17 +113,20 @@ export type SmallerFormat = `${'gray' | 'rgb' | 'rgba'}${8 | 16}`
 export function smallerFormat(
   codec: ImageCodec,
   stored: PixelFormat,
-  { fit }: ResizeOptions,
+  { fit, background }: ResizeOptions,
   deep = false,
 ): SmallerFormat | undefined {
   // JPEG XL samples do not have to fill whole bytes. Normalize to the target depth.
   if (codec[sourceFacts]?.normalizeDepth) {
-    if (stored.startsWith('rgba')) return deep ? 'rgba16' : 'rgba8'
-    if (stored.startsWith('rgb')) return deep ? 'rgb16' : 'rgb8'
-    return
+    if (!stored.startsWith('rgb')) return
+    return `${stored.startsWith('rgba') || background === 'transparent' ? 'rgba' : 'rgb'}${deep ? 16 : 8}`
   }
-  if (stored === 'gray8') return fit === 'contain' ? 'rgb8' : stored
-  if (stored === 'gray16') return fit === 'contain' ? 'rgb16' : stored
-  if (stored === 'rgb8' || stored === 'rgba8' || stored === 'rgb16' || stored === 'rgba16')
-    return stored
+  if (stored === 'gray8' || stored === 'rgb8' || stored === 'rgba8') {
+    if (background === 'transparent') return 'rgba8'
+    return stored === 'gray8' && fit === 'contain' ? 'rgb8' : stored
+  }
+  if (stored === 'gray16' || stored === 'rgb16' || stored === 'rgba16') {
+    if (background === 'transparent') return 'rgba16'
+    return stored === 'gray16' && fit === 'contain' ? 'rgb16' : stored
+  }
 }

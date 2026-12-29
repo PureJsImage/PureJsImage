@@ -1241,6 +1241,101 @@ describe('a background in every picture format', () => {
     expect(same((await convert(files.clear, made.recipe)).bytes, made.bytes)).toBe(true)
   })
 
+  const canvas = { width: 32, height: 32, fit: 'contain', background: 'transparent' } as const
+
+  it('keeps the clear border separate from a white fill in a group and in its plan', async () => {
+    const input = await edge()
+    const recipes = {
+      clear: { ...canvas, format: 'png' },
+      white: { ...canvas, format: 'png', background },
+    } as const
+    const options = { describe: true, verify: true }
+    const plan = await explainConvertMany(input, recipes, options)
+    const { clear, white } = await convertMany(input, recipes, options)
+    expect(plan.outputs.clear).toEqual(await explainConvert(input, recipes.clear, options))
+    expect(plan.outputs.clear?.changes.map((change) => change.code)).not.toContain(alpha)
+    expect(codes(clear)).not.toContain(alpha)
+    expect(codes(white)).toContain(alpha)
+    expect(clear.checks).toContainEqual(expect.objectContaining({ name: 'alpha', actual: true }))
+    const data = await pixels(clear.bytes)
+    expect(data[3]).toBe(0)
+    expect(data[(32 * 16 + 16) * 4 + 3]).toBe(128)
+    expect(data[(32 * 16 + 31) * 4 + 3]).toBe(255)
+    expect(clear.program).toBeUndefined()
+    expect(clear.recipe.background).toBe('transparent')
+    expect(same(clear.bytes, (await convert(input, clear.recipe)).bytes)).toBe(true)
+    expect(same(white.bytes, (await convert(input, recipes.white)).bytes)).toBe(true)
+  })
+
+  it.each(['webp', 'avif', 'tiff', 'gif'] as const)(
+    'keeps a red edge next to clear padding in %s',
+    async (format) => {
+      const input = await sharp({
+        create: { width: 32, height: 18, channels: 3, background: 'red' },
+      })
+        .png()
+        .toBuffer()
+      const result = await convert(input, { ...canvas, format }, { verify: true })
+      const data = await sharp(result.bytes).ensureAlpha().raw().toBuffer()
+      for (const y of [6, 7, 24, 25])
+        for (let x = 0; x < 32; x++) {
+          const start = (32 * y + x) * 4
+          const visible = y === 7 || y === 24
+          expect(data[start + 3]).toBe(visible ? 255 : 0)
+          if (visible) expect(data[start]).toBeGreaterThan(240)
+        }
+    },
+  )
+
+  it('keeps the color of a single pixel on an odd canvas', async () => {
+    const input = await sharp({
+      create: { width: 1, height: 1, channels: 3, background: 'red' },
+    })
+      .png()
+      .toBuffer()
+    for (const format of ['avif', 'webp'] as const) {
+      const result = await convert(input, { ...canvas, format, width: 33, height: 33 })
+      const data = await sharp(result.bytes).ensureAlpha().raw().toBuffer()
+      expect(data[4 * (16 * 33 + 16)]).toBeGreaterThan(245)
+    }
+  })
+
+  it('asks for a solid background before coloring measured values with a palette', async () => {
+    const input = await raw(3).toColourspace('grey16').png().toBuffer()
+    const recipe = { ...canvas, format: 'png', palette: 'viridis' } as const
+    await expect(convert(input, recipe)).rejects.toThrow('solid background')
+    await expect(explainConvert(input, recipe)).rejects.toThrow('solid background')
+  })
+
+  it('skips JPEG even when the original JPEG fits, and keeps an accepted PNG', async () => {
+    const input = await edge()
+    const recipe = { accept: ['jpeg', 'png'], background: 'transparent' } as const
+    const original = await convert(input, recipe)
+    expect(original.unchanged).toBe(true)
+    expect((await explainConvert(input, recipe)).unchanged).toBe(true)
+    const photo = await sharp(input).jpeg().toBuffer()
+    expect((await convert(photo, recipe)).mimeType).toBe('image/png')
+    expect(
+      same(
+        (await convert(input, { format: 'png', background: 'transparent' })).bytes,
+        (await convert(input, { format: 'png' })).bytes,
+      ),
+    ).toBe(true)
+    for (const output of [{ format: 'jpeg' }, { accept: ['jpeg'] }] as const)
+      await expect(
+        convert(new Uint8Array(), { ...output, background: 'transparent' }),
+      ).rejects.toThrow(/JPEG.*PNG/u)
+    expect(() => checkRecipe({ format: 'png', background: '#00000000' })).toThrow('transparent')
+  })
+
+  it('uses the raw SVG reader to write a padded TIFF', async () => {
+    const logo = rasterizeSvg(
+      '<svg width="4" height="2"><rect width="4" height="2" fill="red"/></svg>',
+    )
+    const result = await convert(logo, { ...canvas, format: 'tiff' }, { verify: true })
+    expect((await pixels(result.bytes))[3]).toBe(0)
+  })
+
   it('keeps a transparent copy next to a filled copy and replays contain with no fill', async () => {
     const input = await edge()
     const options = { format: 'png', width: 24, height: 24, fit: 'contain' } as const
@@ -2110,6 +2205,25 @@ describe('convert command', () => {
       code: 'UNSUPPORTED_OPERATION',
       details: { stage: 'plan', allowed: 1000, bytesWritten: 0 },
     })
+  })
+
+  it('accepts --background transparent for a logo', async () => {
+    const input = join(folder, 'clear-logo.png')
+    const output = join(folder, 'clear.webp')
+    await writeFile(input, files.clear)
+    await run(
+      input,
+      output,
+      '--width',
+      '31',
+      '--height',
+      '31',
+      '--fit',
+      'contain',
+      '--background',
+      'transparent',
+    )
+    expect((await sharp(output).ensureAlpha().raw().toBuffer())[3]).toBe(0)
   })
 
   it('uses --background for a PNG', async () => {

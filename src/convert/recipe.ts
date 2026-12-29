@@ -50,6 +50,8 @@ export interface ConvertRecipe extends OutputOptions {
   readonly maxPixels?: number
   /** Applies when both sides are set. `cover` crops from the center. Default `inside`. */
   readonly fit?: ConvertFit
+  /** `#rrggbb` fills transparency and gaps. Use `transparent` for clear contain padding instead of white. */
+  readonly background?: string
   /** `suggested` takes the suggested image when the file needs a choice, and reports it. */
   readonly choose?: 'ask' | 'suggested'
 }
@@ -236,8 +238,11 @@ const checks: Readonly<Record<Exclude<Field, 'color' | 'metadata'>, Rule>> = {
   },
   palette: palettes,
   background(value) {
-    if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/iu.test(value))
-      throw invalidInput(`"background" is ${show(value)}. Use a color such as "#ffffff".`)
+    if (value === 'transparent') return
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/iu.test(value)) return
+    if (typeof value === 'string' && /^#[0-9a-f]{6}00$/iu.test(value))
+      throw invalidInput('Use "background": "transparent".')
+    throw invalidInput(`"background" is ${show(value)}. Use a color such as "#ffffff".`)
   },
   format: formats,
   accept(value) {
@@ -327,6 +332,12 @@ function checked(
   }
   // Every field was checked above.
   const recipe = copy as ConvertRecipe
+  if (recipe.background === 'transparent') {
+    const accept = recipe.accept?.filter((name) => name !== 'jpeg')
+    if (recipe.format === 'jpeg' || accept?.length === 0)
+      throw invalidInput('JPEG has no transparency. Use PNG or WebP.')
+    if (accept) copy.accept = accept
+  }
   checkCombination(recipe)
   return recipe
 }
@@ -357,7 +368,7 @@ function checkCombination(recipe: ConvertRecipe) {
     throw invalidInput(`"${format}" has no "quality" setting. Use "jpeg", "webp" or "avif".`)
   if (isPictureFormat(format)) return
   for (const field of ['range', 'palette', 'background', 'maxBytes', 'maxBase64Bytes'] as const)
-    if (recipe[field] !== undefined)
+    if (recipe[field] !== undefined && !(format === 'tiff' && recipe[field] === 'transparent'))
       throw invalidInput(
         `"${format}" keeps the values of the file, so "${field}" has no effect. Use a picture format such as "png".`,
       )
@@ -377,6 +388,10 @@ export const isGray = ({
 }: PhotoMetadata) =>
   colorSpace !== 'indexed' &&
   (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
+
+// A clear border never fills the picture itself.
+export const fillColor = ({ background }: ConvertRecipe) =>
+  background === 'transparent' ? undefined : background
 
 export const headerBytes = 2048
 
@@ -431,7 +446,14 @@ export function targetSize({ width, height }: ConvertRecipe) {
 }
 
 /** How a recipe shows and writes the picture. */
-export const outputOf = (recipe: ConvertRecipe): OutputOptions => pick(recipe, outputFields)
+export function outputOf(recipe: ConvertRecipe): OutputOptions {
+  return pick(
+    recipe,
+    recipe.background === 'transparent'
+      ? outputFields.filter((key) => key !== 'background')
+      : outputFields,
+  )
+}
 
 /** The name of the output of a converted program. */
 export const outputName = 'picture'

@@ -13,6 +13,7 @@ import { type BoundedXmlElement, parseBoundedXml } from '../xmp-xml.ts'
 import type { Picture } from './encode.ts'
 import { containers, type Held, heldMetadata } from './metadata.ts'
 import type { Plan } from './photo.ts'
+import { fillColor } from './recipe.ts'
 import { change, metadataChanges } from './report.ts'
 import type { Upload } from './upload.ts'
 
@@ -534,12 +535,13 @@ async function sourceColor({
   if (profileBytes !== icc.length || tagCount !== allTags.size)
     cannotKeep('The ICC profile has extra bytes or duplicate tags.')
   const transform = parseRgbIccTransform(icc)
-  if (recipe.background && transform.method !== 'matrix')
+  const fill = fillColor(recipe)
+  if (fill && transform.method !== 'matrix')
     cannotKeep('The ICC profile has no matrix for the background color.')
   return {
     icc,
     generated,
-    background: recipe.background ? profileBackground(icc, recipe.background) : undefined,
+    background: fill ? profileBackground(icc, fill) : undefined,
   }
 }
 

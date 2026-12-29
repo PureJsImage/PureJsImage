@@ -2334,6 +2334,46 @@ const extendTransparentRows = (
   }
 }
 
+// Horizontal extension leaves fully clear rows black. At the top and bottom
+// of the picture, a shared chroma row can therefore include one neutral
+// sample per column. Undo that average and extend the edge into the border
+// so the decoder can interpolate chroma on both sides of the visible row.
+function extendPadding(
+  alpha: Uint8Array,
+  width: number,
+  y: Uint8Array,
+  u: Uint8Array,
+  v: Uint8Array,
+) {
+  const first = alpha.findIndex((a) => a !== 0)
+  if (first < 0) return
+  const top = Math.floor(first / width)
+  const bottom = Math.floor(alpha.findLastIndex((a) => a !== 0) / width)
+  const last = alpha.length / width - 1
+  const stride = Math.ceil(width / 2)
+  // For a single visible row, restore the shared sample before copying it either way.
+  const bottomFirst = top === bottom && top % 2 === 0
+  for (const direction of bottomFirst ? [1, -1] : [-1, 1]) {
+    const edge = direction < 0 ? top : bottom
+    if (direction < 0 ? edge === 0 : edge === last) continue
+    const start = (edge >> 1) * stride
+    const shared = edge >> 1 === (edge + direction) >> 1
+    for (const plane of [u, v]) {
+      if (shared)
+        for (let i = start; i < start + stride; i++)
+          plane[i] = clampByte(2 * (plane[i] ?? 128) - 128)
+      for (let i = 1; i <= 2; i++) {
+        const at = start + direction * i * stride
+        if (at >= 0) plane.copyWithin(at, start, start + stride)
+      }
+    }
+    for (let i = 1; i <= 4; i++) {
+      const at = (edge + direction * i) * width
+      if (at >= 0) y.copyWithin(at, edge * width, (edge + 1) * width)
+    }
+  }
+}
+
 // A transparent-color extension or a flat fill repeats the same RGB
 // across a scanline. Alpha can still vary independently at every pixel.
 const writeRgbaYuv = (
@@ -2405,6 +2445,7 @@ export function boundedLossyWebp(
   format: PixelFormat,
   effort = 4,
   tokenPages = 1 + Math.ceil((2 * width * height) / tokenPageBytes),
+  clearPadding = false,
 ) {
   if (
     !Number.isInteger(width) ||
@@ -2455,6 +2496,7 @@ export function boundedLossyWebp(
         false,
         effort === 6,
         tokenPages,
+        clearPadding,
       )
     },
   }
@@ -2467,6 +2509,7 @@ export class LossyWebpEncoder implements ImageEncoder {
   readonly #format: PixelFormat
   readonly #channels: number
   readonly #quality: number
+  readonly #clearPadding: boolean
   readonly #fullSearch: boolean
   readonly #metadata: Readonly<PreservedMetadata> | undefined
   readonly #y: Uint8Array
@@ -2498,7 +2541,9 @@ export class LossyWebpEncoder implements ImageEncoder {
     lowMemory = false,
     fullSearch = false,
     tokenPages = 0,
+    clearPadding = false,
   ) {
+    this.#clearPadding = clearPadding
     this.#tokenPages = tokenPages
     if (width > 0x3fff || height > 0x3fff)
       throw invalidInput('Lossy VP8 dimensions must fit in 14 bits')
@@ -2738,6 +2783,7 @@ export class LossyWebpEncoder implements ImageEncoder {
       this.#hasPendingRgb = false
     }
     const alpha = this.#alpha
+    if (alpha && this.#clearPadding) extendPadding(alpha, this.#width, this.#y, this.#u, this.#v)
     const frame =
       this.#frame ??
       createVp8Frame(

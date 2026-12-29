@@ -11,6 +11,7 @@ import {
 } from '../encode-trials.ts'
 import { ImageError, invalidInput, missingEncoder, unsupportedOperation } from '../errors.ts'
 import {
+  clearPadding,
   fillAlpha,
   imageExecutionPlanInput,
   observeVariant,
@@ -106,14 +107,24 @@ type EncoderChoice =
 export const encoderChoice = (
   { format, quality = 100, lossless }: Encoding & { format: Exclude<PictureFormat, 'gif'> },
   { hasAlpha, recipe }: Pick<EncodeSettings, 'hasAlpha' | 'recipe'>,
-): EncoderChoice =>
-  format === 'jpeg'
+): EncoderChoice => {
+  const clear = recipe.fit === 'contain' && recipe.background === 'transparent'
+  return format === 'jpeg'
     ? { format, options: { quality, ...(hasAlpha ? { background: backgroundOf(recipe) } : {}) } }
     : format === 'webp'
-      ? { format, options: lossless ? { lossless } : { quality } }
+      ? {
+          format,
+          options: lossless ? { lossless } : { quality, ...(clear && { [clearPadding]: true }) },
+        }
       : format === 'avif'
-        ? { format, options: lossless ? { lossless: 'rgb' } : { quality } }
+        ? {
+            format,
+            options: lossless
+              ? { lossless: 'rgb' }
+              : { quality, ...(clear && { chromaSubsampling: '444', [clearPadding]: true }) },
+          }
         : { format, options: {} }
+}
 
 export function encode(
   image: Picture,
@@ -185,18 +196,17 @@ export async function renderPicture(
 }
 
 export const backgroundOf = ({ background }: ConvertRecipe) =>
-  `#${background?.slice(1) ?? 'ffffff'}` as const
+  background === 'transparent' ? background : (`#${background?.slice(1) ?? 'ffffff'}` as const)
 
 export function writeOptions(
   recipe: ConvertRecipe,
   { format }: Encoding,
   signal: AbortOptions = {},
 ): PipelineExecutionOptions {
-  return recipe.background && format !== 'jpeg'
-    ? {
-        ...signal,
-        [fillAlpha]: { background: backgroundOf(recipe), transparent: false },
-      }
+  if (!recipe.background || format === 'jpeg') return signal
+  const background = backgroundOf(recipe)
+  return background !== 'transparent'
+    ? { ...signal, [fillAlpha]: { background, transparent: false } }
     : signal
 }
 

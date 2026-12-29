@@ -317,7 +317,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
   if (fit !== 'inside' && (width === undefined || height === undefined))
     throw invalidInput(`"fit": "${fit}" needs both "width" and "height".`)
   const { image, layout, components } = input
-  const color = checkedBackground(background)
+  const color = background === 'transparent' ? background : checkedBackground(background)
   const size = outputSize(
     image,
     {
@@ -388,6 +388,8 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
       }),
     }
   }
+
+  if (color === 'transparent') throw invalidInput('Use a solid background with measured values.')
 
   // Averages of whole numbers have a fraction. Colors are rounded, as in a photo.
   const type: SampleType =
