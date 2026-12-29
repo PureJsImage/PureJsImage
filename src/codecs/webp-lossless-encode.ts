@@ -922,7 +922,7 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
-type MatchSearch = 'local' | 'single' | 'full'
+type MatchSearch = 'runs' | 'local' | 'single' | 'full'
 
 const createMatchTable = (
   pixelCount: number,
@@ -932,7 +932,7 @@ const createMatchTable = (
 ): MatchTable => {
   // With at most three pixels, a copy of length two can only start
   // at distance one. The run check already covers it.
-  if (search === 'local' || pixelCount <= 3)
+  if (search === 'local' || search === 'runs' || pixelCount <= 3)
     return { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
   // Green-only triples need fewer buckets. Use the space for more
   // candidates when several mask values are packed in each byte.
@@ -1820,7 +1820,15 @@ const writeMainImage = (
   // Sparse edges need very few distances. Using just left and above
   // gives the distance alphabet a two-symbol tree and needs no hash.
   const matches = createMatchTable(pixels.length, deepSearch, rows, search)
-  const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts, local)
+  const collected = collectLz77(
+    pixels,
+    width,
+    cacheBits,
+    matches,
+    effort,
+    alphaCounts,
+    local || search === 'runs',
+  )
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
   let map =
@@ -2405,80 +2413,137 @@ export const encodeAlphaImageStream = (
         (filter === 0 && !repeatsAbove(alpha, width)))
     )
       return { header: 1, data: encodeSmallAlpha(alpha, width, height, kernel, capacity) }
-    const modes = filter === tiledMask ? maskModes(alpha, width, height) : undefined
-    const modeWidth = Math.ceil(width / predictorBlockSize)
     const pixels = new Uint32Array(alpha.length)
-    const counts = new Uint32Array(256)
-    if (filter === 0) {
-      for (let i = 0; i < alpha.length; i++) {
+    let data: Uint8Array
+    try {
+      data = encodeMask(alpha, pixels, width, height, filter, capacity)
+    } catch (error) {
+      if (!bounded || !(error instanceof StreamFull)) throw error
+      data = alpha
+    }
+    if ((filter === 0 || filter === 1) && alpha.length >= 16384 && data.length > 128) {
+      // Repeated shapes need distant copies. For soft edges try changing
+      // direction by tile. Small noisy alphabets often need no filter.
+      const seen = new Uint8Array(256)
+      let levels = 0
+      for (let i = 0; i < alpha.length && levels <= 64; i++) {
         const value = alpha[i] ?? 0
-        pixels[i] = value << 8
-        counts[value] = (counts[value] ?? 0) + 1
-      }
-    } else if (filter === 1) {
-      for (let start = 0; start < alpha.length; start += width) {
-        let left = alpha[start - width] ?? 0
-        for (let i = start; i < start + width; i++) {
-          const value = alpha[i] ?? 0
-          const symbol = (value - left) & 255
-          pixels[i] = symbol << 8
-          counts[symbol] = (counts[symbol] ?? 0) + 1
-          left = value
+        if (!seen[value]) {
+          seen[value] = 1
+          levels++
         }
       }
-    } else {
-      for (let y = 0; y < height; y++) {
-        let left = 0
-        let corner = 0
-        for (let x = 0; x < width; x++) {
-          const i = y * width + x
-          const top = alpha[i - width] ?? 0
-          const value = alpha[i] ?? 0
-          let predicted: number
-          if (x === 0) predicted = top
-          else if (y === 0) predicted = left
-          else if (modes) {
-            const index = (y >>> predictorSizeBits) * modeWidth + (x >>> predictorSizeBits)
-            const mode = (modes[index] ?? 0) >>> 8
-            predicted =
-              mode === 1
-                ? left
-                : mode === 2
-                  ? top
-                  : mode === 3
-                    ? (alpha[i - width + 1] ?? 0)
-                    : mode === 4
-                      ? corner
-                      : clampByte(left + top - corner)
-          } else if (filter === 2) predicted = top
-          else if (filter === 3) predicted = clampByte(left + top - corner)
-          else if (filter === topRightMask) predicted = alpha[i - width + 1] ?? 0
-          else predicted = Math.abs(top - corner) < Math.abs(left - corner) ? left : top
-          const symbol = (value - predicted) & 255
-          pixels[i] = symbol << 8
-          counts[symbol] = (counts[symbol] ?? 0) + 1
-          left = value
-          corner = top
+      if (filter === 0 ? levels > 64 : levels > 16) {
+        const trialFilter = filter && levels > 32 ? tiledMask : 0
+        // Reuse the residual plane. The extra output fits in the fixed
+        // allowance alongside the shallow match table, even on a large mask.
+        const limit = Math.min(256 * 1024, Math.min(data.length, alpha.length) - 1)
+        try {
+          const trial = encodeMask(
+            alpha,
+            pixels,
+            width,
+            height,
+            trialFilter,
+            limit,
+            filter === 0 ? 'full' : 'runs',
+          )
+          return { header: 1, data: trial }
+        } catch (error) {
+          if (!(error instanceof StreamFull)) throw error
         }
       }
     }
-    const writer = new BitWriter(capacity)
-    if (filter >= topRightMask) {
-      writer.writeBits(1, 1)
-      writer.writeBits(0, 2)
-      writer.writeBits(predictorSizeBits - 2, 3)
-      writePredictorImage(
-        writer,
-        modes ?? Uint32Array.of((filter === topRightMask ? 3 : 11) << 8),
-        modeWidth,
-      )
-    }
-    const data = writeMask(writer, pixels, width, height, counts, filter)
+    if (data === alpha) return { header: 0, data }
     return { header: filter >= topRightMask ? 1 : 1 + (filter << 2), data }
   } catch (error) {
     if (bounded && error instanceof StreamFull) return { header: 0, data: alpha }
     throw error
   }
+}
+
+const encodeMask = (
+  alpha: Uint8Array,
+  pixels: Uint32Array,
+  width: number,
+  height: number,
+  filter: number,
+  capacity: number,
+  trial?: 'full' | 'runs',
+): Uint8Array => {
+  const modes = filter === tiledMask ? maskModes(alpha, width, height) : undefined
+  const modeWidth = Math.ceil(width / predictorBlockSize)
+  const counts = new Uint32Array(256)
+  if (filter === 0) {
+    for (let i = 0; i < alpha.length; i++) {
+      const value = alpha[i] ?? 0
+      pixels[i] = value << 8
+      counts[value] = (counts[value] ?? 0) + 1
+    }
+  } else if (filter === 1) {
+    for (let start = 0; start < alpha.length; start += width) {
+      let left = alpha[start - width] ?? 0
+      for (let i = start; i < start + width; i++) {
+        const value = alpha[i] ?? 0
+        const symbol = (value - left) & 255
+        pixels[i] = symbol << 8
+        counts[symbol] = (counts[symbol] ?? 0) + 1
+        left = value
+      }
+    }
+  } else {
+    for (let y = 0; y < height; y++) {
+      let left = 0
+      let corner = 0
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x
+        const top = alpha[i - width] ?? 0
+        const value = alpha[i] ?? 0
+        let predicted: number
+        if (x === 0) predicted = top
+        else if (y === 0) predicted = left
+        else if (modes) {
+          const index = (y >>> predictorSizeBits) * modeWidth + (x >>> predictorSizeBits)
+          const mode = (modes[index] ?? 0) >>> 8
+          predicted =
+            mode === 1
+              ? left
+              : mode === 2
+                ? top
+                : mode === 3
+                  ? (alpha[i - width + 1] ?? 0)
+                  : mode === 4
+                    ? corner
+                    : clampByte(left + top - corner)
+        } else if (filter === 2) predicted = top
+        else if (filter === 3) predicted = clampByte(left + top - corner)
+        else if (filter === topRightMask) predicted = alpha[i - width + 1] ?? 0
+        else predicted = Math.abs(top - corner) < Math.abs(left - corner) ? left : top
+        const symbol = (value - predicted) & 255
+        pixels[i] = symbol << 8
+        counts[symbol] = (counts[symbol] ?? 0) + 1
+        left = value
+        corner = top
+      }
+    }
+  }
+  const writer = new BitWriter(capacity)
+  if (filter >= topRightMask) {
+    writer.writeBits(1, 1)
+    writer.writeBits(0, 2)
+    writer.writeBits(predictorSizeBits - 2, 3)
+    writePredictorImage(
+      writer,
+      modes ?? Uint32Array.of((filter === topRightMask ? 3 : 11) << 8),
+      modeWidth,
+    )
+  }
+  if (trial) {
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, false, 4, counts, trial === 'full' ? 2 : 0, trial)
+    return writer.finish()
+  }
+  return writeMask(writer, pixels, width, height, counts, filter)
 }
 
 const encodeSmallAlpha = (

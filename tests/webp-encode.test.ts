@@ -311,6 +311,36 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(center[3]).toBe(220)
   })
 
+  it.each(['repeated tiles', 'noisy fade'])('compares alpha searches for %s', async (shape) => {
+    const width = 256
+    const height = 192
+    const data = new Uint8Array(width * height * 4)
+    let seed = 1
+    for (let i = 0; i < width * height; i++) {
+      const x = i % 64
+      const y = Math.floor(i / width) % 64
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      data[i * 4 + 3] =
+        shape === 'noisy fade'
+          ? (seed >>> 16) % 17
+          : x < 18 && y < 18
+            ? x * 17 + y * 73 + x * y * 31
+            : 0
+    }
+    const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
+    const file = await image.webp({ quality: 80 }).toBuffer()
+    const chunk = webpChunk(file, 'ALPH')
+    expect(chunk.length).toBeLessThan(shape === 'noisy fade' ? 26000 : 500)
+    const alpha = data.filter((_, i) => i % 4 === 3)
+    const bounded = encodeAlphaImageStream(alpha, width, height, undefined, true)
+    expect(chunk[0]).toBe(bounded.header)
+    expect(Buffer.from(chunk.subarray(1)).equals(bounded.data)).toBe(true)
+    const decoded = await sharpRgba(file)
+    const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    for (let i = 3; i < data.length; i += 4)
+      if (decoded[i] !== data[i] || own.data[i] !== data[i]) throw Error('alpha mismatch')
+  })
+
   it('compresses lossy alpha losslessly with VP8L', async () => {
     const source = logoRgba(1200, 480)
     const encoded = await (await Image.open(source)).webp({ quality: 80 }).toBuffer()
