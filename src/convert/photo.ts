@@ -39,7 +39,7 @@ import {
 } from './encode.ts'
 import type { PhotoPlanner } from './managed.ts'
 import { type Held, heldMetadata, safeToKeep } from './metadata.ts'
-import { byteLimit, type ConvertRecipe, pick, toProgram } from './recipe.ts'
+import { byteLimit, type ConvertRecipe, fillColor, pick, toProgram } from './recipe.ts'
 import {
   alphaChanges,
   blankChanges,
@@ -165,7 +165,7 @@ export async function planPhoto(
     size: outputSize(area, recipe, backgroundOf(recipe)),
     // WebP has an alpha hint. A GIF frame can leave part of the canvas uncovered.
     hasAlpha:
-      page.hasAlpha || (!!recipe.background && (codec.format === 'webp' || codec.format === 'gif')),
+      page.hasAlpha || (!!fillColor(recipe) && (codec.format === 'webp' || codec.format === 'gif')),
     limit: byteLimit(recipe),
     ...(label ? { layer: label } : {}),
     missing: await metadata.notDrawn?.(),
@@ -270,7 +270,7 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
   const kept = format === 'png' && !animated ? (seen?.bits ?? 8) : 8
   if (bits > kept) changes.push(precisionLoss(bits, kept))
   if (seen?.damage) changes.push(change('SOURCE_SHORTENED', seen.damage))
-  if (seen) changes.push(...alphaChanges(seen, format, recipe.background))
+  if (seen) changes.push(...alphaChanges(seen, format, fillColor(recipe)))
   changes.push(...limitChanges({ ...encoding, wanted, limit, size, planned: plan.size }))
   if (seen) changes.push(...blankChanges(seen, format === 'jpeg'))
   return changes
@@ -281,7 +281,7 @@ function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): Conve
   const { recipe, frame, frames, animated, hasAlpha } = plan
   const { dataset } = recipe
   const { format } = encoding
-  const filled = (format === 'jpeg' && hasAlpha) || recipe.background
+  const background = recipe.background ?? (format === 'jpeg' && hasAlpha ? '#ffffff' : undefined)
   return {
     version: 1,
     ...pick(recipe, ['metadata', 'color']),
@@ -289,7 +289,7 @@ function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): Conve
     ...(frames > 1 && !animated ? { frame } : {}),
     ...pick(recipe, ['tolerantDecoding', 'region']),
     ...size.recipe,
-    ...(filled ? { background: backgroundOf(recipe) } : {}),
+    ...(background && { background }),
     ...encoding,
     ...pick(recipe, ['maxBytes', 'maxBase64Bytes']),
   }
@@ -318,7 +318,9 @@ export function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
     kind: 'color',
     unchanged: false,
     recipe,
-    ...(plan.animated || plan.upload?.policy ? {} : { program: toProgram(recipe, plan.file) }),
+    ...(plan.animated || plan.upload?.policy || recipe.background === 'transparent'
+      ? {}
+      : { program: toProgram(recipe, plan.file) }),
     exact: !size.resize && !written.seen?.damage,
     changes,
     report: [
@@ -411,7 +413,7 @@ export async function convertPhoto(
 ): Promise<ConvertFacts & { readonly bytes?: Uint8Array }> {
   const plan = prepared ?? (await planPhoto(file, recipe, job))
   const same = await fittingFile(plan)
-  if (same && !(recipe.background && plan.hasAlpha)) {
+  if (same && !(fillColor(recipe) && plan.hasAlpha)) {
     const result = unchangedFacts(plan, same)
     if (job.sink) {
       const copy = new TrialSink(Infinity)
@@ -564,7 +566,7 @@ async function explainPlan(
     (prepared ?? (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false)))
   // Headers alone cannot establish that every alpha sample is solid.
   const same =
-    !inspectOriginal || managed?.memory.status === 'unknown' || (recipe.background && plan.hasAlpha)
+    !inspectOriginal || managed?.memory.status === 'unknown' || (fillColor(recipe) && plan.hasAlpha)
       ? undefined
       : await fittingFile(plan)
   const [first] = encodings(plan)
@@ -574,7 +576,8 @@ async function explainPlan(
     region: plan.geometry.stored(area),
     scaleDenominator: 1,
   }
-  const outputPixelBytes = size.width * size.height * (plan.hasAlpha ? 4 : 3)
+  const outputPixelBytes =
+    size.width * size.height * (plan.hasAlpha || size.resize?.background === 'transparent' ? 4 : 3)
   const memory = { decoderBytes: null, outputPixelBytes, wholePicture: false }
   if (same) {
     const { size: _size, ...result } = unchangedFacts(plan, same)
@@ -617,7 +620,9 @@ async function explainPlan(
     kind: 'color' as const,
     unchanged: false,
     recipe: finished,
-    ...(animated || plan.upload?.policy ? {} : { program: toProgram(finished, plan.file) }),
+    ...(animated || plan.upload?.policy || recipe.background === 'transparent'
+      ? {}
+      : { program: toProgram(finished, plan.file) }),
     exact: !size.resize,
     changes,
     report: [

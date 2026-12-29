@@ -1733,6 +1733,16 @@ it('prices the padded canvas and the filled rows for each still writer', async (
   }
 })
 
+it('prices the new alpha channel on a clear canvas, including verification', async () => {
+  const recipe = { fit: 'contain', width: 37, height: 37, background: 'transparent' } as const
+  for (const kind of ['jpeg', 'png', 'webp'] as const) {
+    const input = await uploadImage().removeAlpha().toFormat(kind).toBuffer()
+    for (const format of ['webp', 'png'] as const) await exactUpload(input, { ...recipe, format })
+  }
+  const deep = await uploadImage().removeAlpha().toColourspace('rgb16').png().toBuffer()
+  await exactUpload(deep, { ...recipe, format: 'png' })
+})
+
 it('keeps the input RGB profile with each bounded still writer', async () => {
   for (const kind of ['jpeg', 'png', 'webp'] as const) {
     const input = await uploadImage().withIccProfile('p3').toFormat(kind).toBuffer()

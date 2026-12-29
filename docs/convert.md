@@ -30,7 +30,7 @@ Photos come out upright in sRGB. Encoding strips tags by default.
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | Frame or page, from 0. |
-| `background` | Fill transparency, padding and gaps. Padding defaults to white (`#ffffff`). |
+| `background` | `#rrggbb` fills gaps and transparency. Padding is white unless you set a color or `'transparent'`. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
@@ -245,7 +245,6 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
 `resize({ width, height })` crops to fill. Set `withoutEnlargement: true` to avoid enlarging.
-Center a smaller PNG on a clear canvas:
-`images.create({ width: 256, height: 256 }).composite(bytes, { gravity: 'center' }).webp().toUint8Array()`.
+For a logo, use `convert(bytes, { format: 'webp', width: 256, height: 256, fit: 'contain', background: 'transparent' })`.
 
 [Steps](index.md#convert) and [optional WebAssembly](https://purejsimage.com/api/#wasm-acceleration).

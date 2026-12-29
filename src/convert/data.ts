@@ -299,17 +299,14 @@ class Fit {
 
   /** `full` is the size of the region before a smaller copy of it was read. */
   constructor(recipe: ConvertRecipe, full?: Box) {
-    const { width, height, maxPixels, fit } = recipe
-    const background = fit === 'contain' ? recipe.background : undefined
+    const background = recipe.fit === 'contain' ? recipe.background : undefined
     const definition = blocks.get('resize')
     if (!definition) throw invalidInput('There is no block "resize"')
     // Outputs with the same values share this step, so they hold everything that it uses.
-    const values: Record<string, string | number> = {}
-    for (const [key, value] of Object.entries({ width, height, maxPixels, fit, background }))
-      if (value !== undefined) values[key] = value
+    const values = pick(recipe, ['width', 'height', 'maxPixels', 'fit'])
     this.step = {
       block: 'resize',
-      values,
+      values: background ? { ...values, background } : values,
       definition: {
         ...definition,
         load: async (load) => ({
@@ -323,7 +320,7 @@ class Fit {
             const exact = full && fit === 'inside'
             const values = {
               ...(exact ? { width: size.width, height: size.height, fit: 'fill' } : size.recipe),
-              ...(recipe.background && fit === 'contain' ? { background: recipe.background } : {}),
+              ...(background && { background }),
             }
             this.resize = values
             const { connect } = await load('resize')
@@ -351,8 +348,10 @@ function stateOf(chain: Chain): ChainState {
   return state
 }
 
-/** Outputs that share a step share its `Fit` too. `fits` holds those of one run. */
-async function jobOf(request: DataRequest, fits = new Map<string, Fit>()): Promise<Job> {
+async function jobOf(
+  request: DataRequest,
+  share?: (place: Place, fit: Fit, recipe: ConvertRecipe) => Fit,
+): Promise<Job> {
   const { from, recipe, sink, codecs, signal } = request
   const chain = 'chain' in from ? stateOf(from.chain) : undefined
   const steps = chain ? checkProgram(chain.steps, customBlocks(chain.blocks)) : []
@@ -362,10 +361,7 @@ async function jobOf(request: DataRequest, fits = new Map<string, Fit>()): Promi
       : { open: {}, changes: [], from: 'a chain' }
   const { level, full } = place
   const own = new Fit(recipe, level && (recipe.region ?? full))
-  const keepValues = recipe.fit === 'contain' && !!recipe.palette && recipe.palette !== 'grayscale'
-  const key = JSON.stringify([place.open, own.step.values, keepValues])
-  const fit = fits.get(key) ?? own
-  fits.set(key, fit)
+  const fit = share ? share(place, own, recipe) : own
   const { format, accept } = recipe
   const pictures = !format || isPictureFormat(format)
   const {
@@ -452,6 +448,7 @@ function saved(
   // The selected encoder may have no quality setting.
   if (chosen.lossless || chosen.format === 'png' || chosen.format === 'gif') delete chosen.quality
   const recipe: ConvertRecipe = chosen
+  if (recipe.background === 'transparent') return { recipe }
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs, open: selection } = toProgram(recipe)
@@ -606,8 +603,17 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
 /** Convert one input in several ways. The pixels that they share are read once. */
 export async function runAll(requests: readonly DataRequest[]): Promise<Output[]> {
   const jobs: Job[] = []
+  // Outputs that share a resize step share its Fit for this run.
   const fits = new Map<string, Fit>()
-  for (const request of requests) jobs.push(await jobOf(request, fits))
+  function share(place: Place, own: Fit, recipe: ConvertRecipe) {
+    const keepValues =
+      recipe.fit === 'contain' && !!recipe.palette && recipe.palette !== 'grayscale'
+    const key = JSON.stringify([place.open, own.step.values, keepValues])
+    const fit = fits.get(key) ?? own
+    fits.set(key, fit)
+    return fit
+  }
+  for (const request of requests) jobs.push(await jobOf(request, share))
   const { answers } = await runJobs(jobs)
   const outputs: Output[] = []
   for (const [i, job] of jobs.entries()) outputs.push(await finishData(job, answers[i]))
@@ -675,7 +681,9 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
         })
     }
   }
-  const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
+  const outputChannels =
+    recipe.background === 'transparent' ? (fit.resized?.image.channels ?? channels) : channels
+  const pixelBytes = pictures ? Math.min(4, outputChannels) : outputChannels * sampleBytes(type)
   const result: ConvertPlan = {
     ...(format
       ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : mimeTypeOf(format) }

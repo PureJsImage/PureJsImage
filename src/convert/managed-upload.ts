@@ -6,7 +6,7 @@ import type { ImageSource } from '../source.ts'
 import type { WorkingMemoryBuffer } from '../working-memory.ts'
 import { type Budget, reserveHeaders, resources } from './budget.ts'
 import { openPicture, type PhotoJob, type Plan } from './photo.ts'
-import { isPictureFormat } from './recipe.ts'
+import { fillColor, isPictureFormat } from './recipe.ts'
 
 const MiB = 1048576
 // At most eight creators and four other text fields, 256 code points
@@ -97,7 +97,7 @@ export async function uploadBuffers(
   )
   // The WebP snapshot stays pinned for later passes, even after its decoder closes.
   const headers = passBytes(held) + (file.codec.format === 'webp' ? file.source.size : 0)
-  if (profile && recipe.background && plan.hasAlpha && recipe.format !== 'jpeg')
+  if (profile && fillColor(recipe) && plan.hasAlpha && recipe.format !== 'jpeg')
     buffers.push({
       kind: 'decode-bands',
       bytes: 2 * file.metadata.width * 6 * 32,
@@ -117,7 +117,10 @@ export async function uploadBuffers(
         ? (await import('./managed-webp.ts')).webpReaderBytes(
             width,
             height,
-            !!recipe.lossless || file.codec.format === 'webp' || plan.hasAlpha,
+            !!recipe.lossless ||
+              file.codec.format === 'webp' ||
+              plan.hasAlpha ||
+              size.resize?.background === 'transparent',
             imageLimits(file.limits, file.codec),
           )
         : await (await import('./verify.ts')).verificationBytes(format, width, height)

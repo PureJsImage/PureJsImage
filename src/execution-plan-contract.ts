@@ -5,6 +5,8 @@ import type { PipelineOperation } from './pipeline.ts'
 import type { ImageRuntime } from './runtime.ts'
 import type { ImageSource } from './source.ts'
 
+// Extend color under clear padding before lossy encoding.
+export const clearPadding = Symbol('clearPadding')
 /** A conversion can request an opaque output and learn if a pixel needed the fill. */
 export const fillAlpha = Symbol('fillAlpha')
 

@@ -11,7 +11,7 @@ import type { OutputFormat, PictureFormat } from '../programs/types.ts'
 import { MemorySource } from '../source.ts'
 import { mimeTypes, type Written } from './encode.ts'
 import { exifPosition, heldMetadata } from './metadata.ts'
-import { type ConvertRecipe, isPictureFormat } from './recipe.ts'
+import { type ConvertRecipe, fillColor, isPictureFormat } from './recipe.ts'
 import type { ConversionCheck } from './types.ts'
 import type { Output, Upload } from './upload.ts'
 
@@ -550,7 +550,7 @@ export async function verifyOutput(
     decode(codec, source, limits, meta, frames, options),
   )
   checks.add('decodes', frames * result.height, rows)
-  const opaque = format === 'jpeg' || !!recipe.background
+  const opaque = format === 'jpeg' || !!fillColor(recipe)
   const alpha = opaque
     ? false
     : format === 'gif' && written?.seen?.partial

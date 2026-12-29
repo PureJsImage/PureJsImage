@@ -11,10 +11,16 @@ import { boundedHeaders, Inventory } from '../codecs/upload-metadata.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { imageLimits } from '../inspect/limits.ts'
-import type { Change, ChangeCode, ChangeValue } from '../programs/types.ts'
 import { storedBits } from '../pixel.ts'
+import type { Change, ChangeCode, ChangeValue } from '../programs/types.ts'
 import { backgroundOf, encodings, lowestQuality, smallestSide, type Written } from './encode.ts'
-import { byteLimit, type ConvertRecipe, defaultQuality, isPictureFormat } from './recipe.ts'
+import {
+  byteLimit,
+  type ConvertRecipe,
+  defaultQuality,
+  fillColor,
+  isPictureFormat,
+} from './recipe.ts'
 import { dimensions, formatName, listed, plural } from './report.ts'
 import { outputSize } from './size.ts'
 import type { ConvertPlan, SourceDescription } from './types.ts'
@@ -227,8 +233,9 @@ function losses(
       source?.mimeType ?? source?.format,
     )
   if (result.unchanged) return changes
-  const alphaTo = requested.background ?? (format === 'gif' ? 'binary' : '#ffffff')
-  const whyAlpha = requested.background ? 'background' : output
+  const fill = fillColor(requested)
+  const alphaTo = fill ?? (format === 'gif' ? 'binary' : '#ffffff')
+  const whyAlpha = fill ? 'background' : output
   const picture = !format || isPictureFormat(format)
   const variable = plan && !format
   const inside = (requested.fit ?? 'inside') === 'inside'
@@ -505,7 +512,7 @@ function losses(
       )
     if (
       (source?.hasAlpha || !source) &&
-      (requested.background ||
+      (fill ||
         format === 'jpeg' ||
         format === 'gif' ||
         (variable && accepts.some((f) => f === 'jpeg' || f === 'gif')))
@@ -515,7 +522,7 @@ function losses(
         'Transparent pixels may lose transparency.',
         'alpha',
         'transparent',
-        variable && !requested.background ? undefined : alphaTo,
+        variable && !fill ? undefined : alphaTo,
         whyAlpha,
         true,
       )

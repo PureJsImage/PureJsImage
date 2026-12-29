@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Uploads
 
+- Use `background: 'transparent'` with `fit: 'contain'` to pad a logo without filling its clear parts.
 - [Make upright web copies](docs/uploads.md) with `convert` or `convertMany`.
   Set `describe: true` to see [which picture was used](docs/main-picture.md),
   the color profile, metadata kinds, extra pictures, audio and motion clips.

@@ -174,11 +174,14 @@ export async function pngWorkingMemory(
       reason: 'The PNG bound excludes memory inside runtime decompression.',
     }
   }
-  const rgb = (recipe.background && hasAlpha) || (size.resize?.fit === 'contain' && channels === 1)
+  const clear = recipe.background === 'transparent'
+  const padded = size.resize?.fit === 'contain'
+  const rgba = clear && padded
+  const rgb = (!clear && recipe.background && hasAlpha) || (padded && channels === 1)
   const { primary, indexed } = pngWriter(
     w,
     h,
-    rgb ? 3 : channels,
+    rgba ? 4 : rgb ? 3 : channels,
     destination,
     add,
     header.bitDepth === 16,
@@ -191,7 +194,7 @@ export async function pngWorkingMemory(
     reader,
     w,
     h,
-    rgb ? `rgb${header.bitDepth === 16 ? 16 : 8}` : format,
+    rgba || rgb ? `${rgba ? 'rgba' : 'rgb'}${header.bitDepth === 16 ? 16 : 8}` : format,
     destination,
     primary,
     indexed,
@@ -319,11 +322,17 @@ export function pngResize(
 ) {
   let { width, height } = area
   const channels = samples * (deep ? 2 : 1)
+  const clear = recipe.fit === 'contain' && recipe.background === 'transparent'
   if (deep && recipe.format !== 'png')
-    add('queued-rows', 2 * w * samples * Math.min(h, scanlineBlockRows))
+    add('queued-rows', 2 * w * (clear ? 4 : samples) * Math.min(h, scanlineBlockRows))
   // A decoder without region support passes a band through cropPixelBlocks.
   if (recipe.region) add('queued-rows', (orientation >= 5 ? height : width) * channels * 32)
-  if (samples === 4 && recipe.background && recipe.format !== 'jpeg')
+  if (
+    samples === 4 &&
+    recipe.background &&
+    recipe.background !== 'transparent' &&
+    recipe.format !== 'jpeg'
+  )
     add('queued-rows', 2 * w * 3 * (deep ? 2 : 1) * Math.min(h, scanlineBlockRows))
   const canvas = recipe.fit === 'cover' || recipe.fit === 'contain'
   const turnWidth = canvas ? width : w
@@ -354,7 +363,7 @@ export function pngResize(
   const sh = deep ? height : height / boxShrinkFactor(height, scaledHeight, 'lanczos3')
   const box = sw !== width || sh !== height
   const block = Math.min(scanlineBlockRows, h)
-  const stride = w * (gray && recipe.fit === 'contain' ? 3 : channels)
+  const stride = w * (clear ? (deep ? 8 : 4) : gray && recipe.fit === 'contain' ? 3 : channels)
   // Box sums and two bands, followed by Lanczos3 indices, weights and a ring of float rows.
   let rows = box ? sw * channels * (8 + 2 * Math.min(sh, scanlineBlockRows)) : 0
   if (canvas || sw !== w || sh !== h) {

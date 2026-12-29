@@ -19,6 +19,7 @@ import { type Budget, refuse, reserveHeaders, resources } from './budget.ts'
 import { outputCodec, type Picture } from './encode.ts'
 import { jpegHeaders, type PhotoBuffers, type PhotoPlanner } from './managed.ts'
 import type { PhotoJob, Plan } from './photo.ts'
+import { fillColor } from './recipe.ts'
 
 const outputs = ['output']
 const reference = async () => (await import('../codecs/webp.ts')).webpCodec
@@ -189,7 +190,15 @@ async function webpWriter(
     recipe.lossless && (await import('../codecs/webp-lossless-encode.ts')).boundedLosslessWebp
   const lossy = !exact && (await import('../codecs/webp-lossy-encode.ts')).boundedLossyWebp
   function layout(x: number, y: number, f: PixelFormat) {
-    if (lossy) return lossy(x, y, f, 4, pages)
+    if (lossy)
+      return lossy(
+        x,
+        y,
+        f,
+        4,
+        pages,
+        recipe.fit === 'contain' && recipe.background === 'transparent',
+      )
     if (exact) return exact(x, y, f, 4)
     throw invalidInput('Missing WebP writer')
   }
@@ -355,7 +364,8 @@ async function raster(
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
   const gray = channels === 1 && size.resize?.fit !== 'contain'
-  const pngChannels = gray ? 1 : channels === 4 && !recipe.background ? 4 : 3
+  const rgba = size.resize?.background === 'transparent'
+  const pngChannels = gray ? 1 : rgba || (channels === 4 && !fillColor(recipe)) ? 4 : 3
   const pngFormat = `${gray ? 'gray' : pngChannels === 4 ? 'rgba' : 'rgb'}${deep ? 16 : 8}`
   const pngTrials = recipe.format === 'png' && limit < Infinity
   let pngFile = 0
@@ -447,7 +457,11 @@ async function raster(
     plan,
     job,
     budget,
-    channels === 4 ? 'rgba8' : channels === 3 || size.resize?.fit === 'contain' ? 'rgb8' : 'gray8',
+    rgba || channels === 4
+      ? 'rgba8'
+      : channels === 3 || size.resize?.fit === 'contain'
+        ? 'rgb8'
+        : 'gray8',
     add,
   )
   if (typeof writer === 'string') return writer
