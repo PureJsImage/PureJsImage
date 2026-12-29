@@ -518,7 +518,7 @@ for (const [id, name] of Object.entries({
         })
       ).bytes
     : source
-  const resize = (image: sharp.Sharp) =>
+  const resize = (image: ReturnType<typeof sharp>) =>
     image.resize(288, 180, {
       fit: id === 'logo' || id === 'fax' ? 'contain' : 'cover',
       background: '#edf0fa',
