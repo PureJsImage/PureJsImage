@@ -7,7 +7,7 @@ import {
   referenceJpegCodecs,
   subsampling,
 } from './decode-scale.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import type { ExecutionContext } from './executor.ts'
 import type { JpegEncodeOptions, PipelineOperation, ResizeOptions } from './pipeline.ts'
 import { boxShrinkFactor, resizePlan } from './resize.ts'
@@ -49,8 +49,19 @@ export const decoderBytes = 2 * MiB
 export const validateBudget = (context: ExecutionContext, limit: number) => {
   if (!Number.isSafeInteger(limit) || limit < 1) throw invalidInput('Invalid maxWorkingBytes')
   if (limit < decoderBytes)
-    throw limitExceeded(
+    throw new ImageError(
+      'LIMIT_EXCEEDED',
       `JPEG decoder needs at least ${decoderBytes} bytes before header inspection`,
+      {
+        details: {
+          stage: 'plan',
+          limit: 'maxWorkingBytes',
+          unit: 'bytes',
+          allowed: limit,
+          required: decoderBytes,
+          bytesWritten: 0,
+        },
+      },
     )
   const codec = context.codec
   const reference = referenceJpegCodecs.get(codec)

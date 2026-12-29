@@ -157,6 +157,23 @@ describe('JPEG working memory', () => {
     expect(await variants(image, requests, tight)).toEqual(await variants(image, requests))
   })
 
+  it('says how many bytes the header needs when the budget is below that', async () => {
+    const image = await images.open(await fixture())
+    const maxWorkingBytes = 1024 * 1024
+    const request = image.resize({ width: 80 }).jpeg()
+    await expect(encodeWithBudget(request, { maxWorkingBytes })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'plan',
+        limit: 'maxWorkingBytes',
+        unit: 'bytes',
+        allowed: maxWorkingBytes,
+        required: 2 * 1024 * 1024,
+        bytesWritten: 0,
+      },
+    })
+  })
+
   it('rejects an impossible later pass before opening an earlier sink', async () => {
     const image = await images.open(await fixture())
     const sink = new Uint8ArraySink()
