@@ -746,21 +746,23 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
+type MaskSearch = 'local' | 'single' | 'full'
+
 const createMatchTable = (
   pixelCount: number,
   deepSearch: boolean,
   rows = 0,
-  localOnly = false,
+  search: MaskSearch = 'full',
 ): MatchTable => {
   // With at most three pixels, a copy of length two can only start
   // at distance one. The run check already covers it.
-  if (localOnly || pixelCount <= 3)
+  if (search === 'local' || pixelCount <= 3)
     return { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
   // Green-only triples need fewer buckets. Use the space for more
   // candidates when several mask values are packed in each byte.
   if (rows) {
     const size = pixelCount < 16384 ? 2048 : 16384
-    const candidateCount = rows > 2 ? 16 : 8
+    const candidateCount = search === 'single' ? 1 : rows > 2 ? 16 : 8
     return {
       rows,
       candidateCount,
@@ -1546,7 +1548,7 @@ const writeMainImage = (
   effort: number,
   alphaCounts?: Uint32Array,
   rows = 0,
-  localOnly = false,
+  search: MaskSearch = 'full',
 ): void => {
   const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
@@ -1554,7 +1556,7 @@ const writeMainImage = (
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
   // gives the distance alphabet a two-symbol tree and needs no hash.
-  const matches = createMatchTable(pixels.length, deepSearch, rows, localOnly)
+  const matches = createMatchTable(pixels.length, deepSearch, rows, search)
   const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
@@ -1907,7 +1909,7 @@ const encodeFlatColor = (
       counts[value] = (counts[value] ?? 0) + 1
     }
     writer.writeBits(0, 1)
-    writeMainImage(writer, pixels, width, false, 4, counts, 0, true)
+    writeMainImage(writer, pixels, width, false, 4, counts, 0, 'local')
     return writer.finish()
   }
   const mode = filter === 4 ? 3 : filter === 3 ? 12 : 1
@@ -1938,7 +1940,10 @@ const encodeFlatColor = (
     width = palette.width
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, false, 4, undefined, palette && palette.size <= 16 ? 32 : 2)
+  // Gradient residuals repeat across adjacent rows. Keep the diagonal
+  // checks but only the most recent match in each bucket.
+  const rows = palette && palette.size <= 16 ? 32 : 2
+  writeMainImage(writer, pixels, width, false, 4, undefined, rows, mode === 12 ? 'single' : 'full')
   return writer.finish()
 }
 
@@ -2040,7 +2045,7 @@ const writeMask = (
     4,
     counts,
     rows,
-    !packedMask && (axial || filter === selectMask),
+    !packedMask && (axial || filter === selectMask) ? 'local' : 'full',
   )
   return writer.finish()
 }

@@ -488,11 +488,19 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
         const angle = Math.atan2(Math.abs(y - height * 0.55), Math.abs(x - width * 0.43))
         data[(y * width + x) * 4 + 3] = 120 + 113 * Math.sin(8 * angle)
       }
-    const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
-      .webp({ lossless: true, effort: 4 })
-      .toBuffer()
-    expect(file.length).toBeLessThan(7800)
-    expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+    const fills = vi.spyOn(Int32Array.prototype, 'fill')
+    try {
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ lossless: true, effort: 4 })
+        .toBuffer()
+      expect(file.length).toBeLessThan(7800)
+      expect(
+        fills.mock.contexts.some((table) => table instanceof Int32Array && table.length > 65536),
+      ).toBe(false)
+      expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+    } finally {
+      fills.mockRestore()
+    }
   })
 
   it('follows a soft shadow around corners without changing opacity', async () => {
