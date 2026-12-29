@@ -54,7 +54,8 @@ export function* itemPictures(meta: IsobmffMeta<Property>, primary = meta.primar
         width = p.width
         height = p.height
       }
-      if (p && 'auxiliaryType' in p && linked.has(id)) role = auxiliary(p.auxiliaryType)
+      if (p && 'auxiliaryType' in p && typeof p.auxiliaryType === 'string' && linked.has(id))
+        role = auxiliary(p.auxiliaryType)
     }
     if (id === primary) role = 'main'
     yield { id, role, width, height }
