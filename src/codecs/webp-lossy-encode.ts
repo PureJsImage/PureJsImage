@@ -1230,7 +1230,9 @@ const nominateSubMode = (
   const c = src[start + 2 * width] ?? 0
   const d = src[start + width * 3 + 2] ?? 0
   const offset = context * 10
-  const lambda = (yAc * yAc) / 32
+  // This shortlist samples four pixels. Let the full transform decide
+  // whether the directional mode pays for its extra bits.
+  const lambda = (yAc * yAc) / 64
   let winner = 0
   let best =
     squared(a - dc) +
@@ -1315,7 +1317,8 @@ const chooseSubMode = (
     if (scratch.prices) {
       const prices = scratch.prices
       let best = Infinity
-      const lambda = yAc * yAc * 0.12
+      // The full search uses measured prices for coefficients and modes.
+      const lambda = yAc * yAc * 0.08
       for (let m = 0; m < 10; m++) {
         for (let k = 0; k < 16; k++) {
           const x = k & 3,

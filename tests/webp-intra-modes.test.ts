@@ -167,7 +167,7 @@ it('round-trips the four 16×16 luma modes and ten submodes on odd frame edges',
     predictionModes(encoded, width, height)
   expect(updates).toBeGreaterThan(0)
   expect(filterLevel).toBeGreaterThan(0)
-  expect(baseQuantizer).toBe(32)
+  expect(baseQuantizer).toBe(30)
   expect(segmentQuantizers[1]).toBeLessThan(0)
   expect([...segments].sort()).toEqual([0, 1])
   expect([...luma].sort()).toEqual([0, 1, 2, 3, 4])

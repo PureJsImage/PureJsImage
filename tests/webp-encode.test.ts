@@ -149,12 +149,12 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       [
         photoPng(),
         '2167b71300015d2e79889aa81ec28f8892eeb793f6b6a74537759cb9a1b9a648',
-        '2c42f81c1fc3fea9bd3a91a0ed355f312838efdd0cf4180db4e1bd1307cfcb9d',
+        '710d0210c4639e3eb54b5cf288fc9a1548eea33f30009a23912cacc193bc18a3',
       ],
       [
         logoRgba(),
         '3b547b799f4b48f3651ceec04e20a3a905a54b0e3a6e7d1860b8cc08d408e454',
-        '4f8f46ed459e0b19eaec9eab4c6dc6676ec661cc5eb48f6dde014e8fbe854532',
+        'c5587b73195de3fcb12e291551c1798855a05dfb0196645e6dee65f0be394c43',
       ],
     ] as const) {
       const image = await Image.open(source)
