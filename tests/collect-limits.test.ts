@@ -772,6 +772,11 @@ it.each<[name: string, words: readonly CellWord[], drawing: string]>([
   ['typed at the left edge', [...cellWords, ['-', 125, 80, 14]], cellRules()],
   ['typed after the amount', [...atLeft, ['-', 320, 80, 14]], cellRules()],
   ['typed before a dollar sign', [...cellWords, dollar, ['-', 125, 80, 14]], cellRules()],
+  [
+    'typed after the amount inside dashed lines',
+    [...atLeft, ['-', 320, 80, 14]],
+    cellRules('0.6 w [3 2] 0 d'),
+  ],
 ])('finds a minus far from its number in a ruled cell: %s', async (name, words, drawing) => {
   for (const turn of [0, 270]) {
     const input = sheet(words, drawing, `/Rotate ${turn}`, '430 170')
@@ -833,4 +838,13 @@ it.each<[name: string, words: readonly CellWord[], drawing: string]>([
   )?.values
   expect(cells?.find((v) => v.text === '23.41')).toMatchObject({ number: 23.41 })
   expect(cells?.flatMap((v) => v.notes).join(' ')).not.toContain('sign')
+})
+
+it('does not take the dash behind another number for a sign', async () => {
+  const words: CellWord[] = [...cellWords, ['11.2', 125, 80, 14], ['-', 160, 80, 14]]
+  const input = sheet(words, cellRules('0.6 w [3 2] 0 d'), '', '430 170')
+  const [found] = (await cite(input, { find: '23.41' })).citations
+  expect(found?.value?.value).toBe(23.41)
+  const cells = (await readTables(input)).tables.flatMap((t) => t.rows.flatMap((r) => r.values))
+  expect(cells.find((v) => v.text === '23.41')?.number).toBe(23.41)
 })

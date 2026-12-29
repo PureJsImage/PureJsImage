@@ -179,6 +179,14 @@ function markOn(
     let border = 1 + (h >> 3)
     while (border <= room && !isBorder(edge + step * border)) border++
     const reach = border > room ? near : border - 1
+    // A typed dash counts like a drawn one when it is the last word before that border. In a range
+    // there is another number behind it.
+    const isSign = (dash: Word) => {
+      if (border > room || !/^[-−–]$/u.test(dash.text)) return false
+      const next = step < 0 ? leftOf(words, dash) : rightOf(words, dash)
+      const end = (x + edge + step * border) / scale
+      return !next || (step < 0 ? next.x + next.width <= end : next.x >= end)
+    }
     const threshold = 0.37 * strongest
     for (let j = 0; j < h; j++) {
       // Most of the gap is blank. Check the image bounds once for the row.
@@ -223,6 +231,7 @@ function markOn(
         words.some(
           (other) =>
             other !== from &&
+            !isSign(other) &&
             other.x < (step < 0 ? from.x : x1) &&
             other.x + other.width > (step < 0 ? x0 : from.x + from.width) &&
             other.y < level &&
