@@ -129,14 +129,15 @@ supported until its output is independently validated.
 
 ## Uploads
 
-- [x] Plan supported still resizes to JPEG and WebP with `maxManagedBytes`,
-  including basic tags, header inspection and verification of collected bytes.
+- [x] Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`,
+  including crops, borders, basic tags, inspection and checks on collected bytes.
+  The plan covers byte targets and `accept` when every candidate has a bound.
   See [memory limits](../image-memory.md#which-resizes-have-a-bound).
 - [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
   XMP for available camera, capture time and credit fields. It skips unsafe
   fields. Use `metadata: 'none'` to strip tags even with `accept`.
 - [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
-  to sRGB. Profile preservation has no managed memory bound.
+  to sRGB. Supported still resizes can keep the profile under a memory limit.
 
 ## Encode
 
@@ -152,6 +153,8 @@ supported until its output is independently validated.
   photographic default
 - [x] Quality control from 1-100 using scaled luminance and chrominance
   quantization tables
+- [x] The optional SIMD JPEG writer can round differently. Keep the JavaScript
+  writer for repeatable files.
 - [x] Standard luminance and chrominance Huffman tables for bounded-row baseline output
 - [x] Optional `optimize: true` uses frequency-weighted quantization and baseline Huffman
   tables sampled from up to 1 MiB of coefficients. Quality 95 and above defaults to 4:4:4

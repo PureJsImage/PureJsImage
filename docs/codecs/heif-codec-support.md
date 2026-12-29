@@ -207,6 +207,7 @@ not every auxiliary asset stored beside it.
   than first assembling a source-sized RGBA canvas
 - [x] Reconstruct independent raster-order slice segments within one coded HEVC picture
 - [x] Apply `irot`, `imir`, and `clap` in the defined order
+- [x] Use EXIF orientation for a still without container rotation or mirroring.
 - [x] Independently validate displayed real-world `imir` and `clap` pixels
 - [x] Return display dimensions after clean-aperture and orientation transforms
 - [x] Define and test precedence between native HEIF transforms and EXIF

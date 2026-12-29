@@ -32,6 +32,7 @@
         "tests/jpeg-reference-fixtures.test.ts",
         "tests/jpeg-hardening.test.ts",
         "tests/jpeg-reference-parity.test.ts",
+        "tests/jpeg-damage.test.ts",
         "tests/wasm-jpeg.test.ts",
         "tests/hdr-jpeg.test.ts",
         "tests/hdr-jpeg-output.test.ts",
