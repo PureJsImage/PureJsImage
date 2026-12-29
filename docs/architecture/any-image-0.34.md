@@ -81,7 +81,7 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [ ] A12 `metadata: 'basic'` writes the listed fields in JPEG, PNG, WebP and AVIF. Another reader confirms them.
 - [ ] A13 Each loss can be read by a program. Plan and result agree, and the plan marks what depends on pixels.
 - [ ] A14 `verify: true` opens the finished file again and checks it against the recipe.
-- [ ] A15 `convertMany` gives the same files in any order of recipes.
+- [x] A15 `convertMany` gives the same files in any order of recipes. Test in `tests/convert.test.ts`.
 - [ ] A16 The set of 145 uploads runs again on the final build, with an independent reader next to it.
 
 ### B. Memory
@@ -94,16 +94,16 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [ ] B06 `convertMany` with one limit for all outputs, and `explainConvertMany`.
 - [ ] B07 `MemoryBudget` for calls that run at the same time.
 - [ ] B08 `plan.strategy`.
-- [ ] B09 Streaming input for baseline JPEG.
+- [ ] B09 Streaming input for baseline JPEG. The window is in `src/stream-source.ts`, tested in `tests/stream-source.test.ts`. `convert` does not use it yet.
 - [ ] B10 Each bound works at the exact number and is refused one byte below, with the same output bytes as the ordinary call.
 
 ### C. Speed and size
 
-- [ ] C01 WebP decoding and thumbnails.
+- [ ] C01 WebP decoding and thumbnails. Lossless files without a color cache read faster. The quiet measurement is open.
 - [ ] C02 Lossy WebP size at equal visual quality.
-- [ ] C03 Lossless WebP size and speed.
-- [ ] C04 AVIF decoding speed and memory.
-- [ ] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired.
+- [ ] C03 Lossless WebP size and speed. The total of 15 test files fell by 8.7%, drawings by up to 44%. The quiet measurement is open.
+- [ ] C04 AVIF decoding speed and memory. 10-bit, 12-bit and film grain are faster with the same pixels. The quiet measurement is open.
+- [ ] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired. Turning, rotation, half size, JPEG XL and lossless WebP are done. The quiet measurement is open.
 - [ ] C06 Optional acceleration is only recommended where a whole job gets faster.
 
 ### D. The page
