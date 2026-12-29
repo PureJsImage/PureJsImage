@@ -1,0 +1,52 @@
+src/scientific/readers/gsf.ts
+  s_f9dc552cd6d243::t_37a468d817dc5c 4,63
+src/scientific/dataset-adapters.ts
+  s_f9dc552cd6d243::t_37a468d817dc5c 221,226-236,238-293,295-316,331,334,422
+src/executor.ts
+  s_f9dc552cd6d243::t_80acd29eb60edd 75,880
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 31-32,224,226,230,356,688,796,938,1112,1122,1159,1174
+src/metadata.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 1,57,85
+  s_f9dc552cd6d243::t_4ece48482734d3 59-71,73-76,78
+src/pipeline.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 7,10,595,605,615,625,636,638,662,668,679,695,697,699,720,772,776,825,828,833,836,838,850,875,885,889,912,917,938,943,965,967,973,999,1003,1022,1035,1058,1061,1075,1078,1086,1093,1132
+src/pixel.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 4,83,119,128,171,180,279,351,353,378,453
+src/source.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 3,114-115,131,249,257,467,478,510,542,565
+src/errors.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 103-110
+tests/writers-oracle/epsg.py
+  s_f9dc552cd6d243::t_1008f214089945 25-31,43,48-58
+src/writers/epsg-geographic.ts
+  s_f9dc552cd6d243::t_1008f214089945 2,4-16,19-29
+src/precision-plan.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 5,117,276,279,351,380,399,412,422
+  s_f9dc552cd6d243::t_80acd29eb60edd 122,134-151,154-155,157-187,190,193-194,196,199,204-212,214-215,222-223,225,227-231,239-252,254-260,330-332,334-345,355,358
+  s_f9dc552cd6d243::t_b8e750d0083f26 152-153,156,188-189,191-192,195,197-198,200-203,213,216-221,224,226,253,364
+tests/scientific-dataset-adapters.test.ts
+  s_f9dc552cd6d243::t_ad57c874b79d5f 10,14-19,87-121
+tests/writers.test.ts
+  s_f9dc552cd6d243::t_ad57c874b79d5f 27,93-106
+src/convert.ts
+  s_f9dc552cd6d243::t_4b0d16f1388bd2 52,60,68,74,108,140,148,151,154,157,160,163
+  s_f9dc552cd6d243::t_85308d459d4519 5
+tests/metadata.test.ts
+  s_f9dc552cd6d243::t_ad57c874b79d5f 7,19-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29edba4697288b455cdd3cf2ff9309982052a184",
+  "prompts": {},
+  "sessions": {
+    "s_f9dc552cd6d243": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-485c-7fb3-89b9-0ac021e0d65c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
