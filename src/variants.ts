@@ -11,7 +11,13 @@ import {
   plannedDecodeScale,
   sampling420,
 } from './decode-scale.ts'
-import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from './errors.ts'
+import {
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  missingEncoder,
+  unsupportedOperation,
+} from './errors.ts'
 import {
   imageExecutionPlanInput,
   observeVariant,
@@ -739,8 +745,19 @@ const run = async <Input, Output extends Uint8Array>(
     for (const pass of passes) {
       const memory = pass.workingMemory
       if (memory && !memory.fits)
-        throw limitExceeded(
+        throw new ImageError(
+          'LIMIT_EXCEEDED',
           `JPEG pass ${pass.items.map((item) => item.name).join(', ')} needs ${memory.requiredBytes} bytes, maxWorkingBytes=${memory.maxWorkingBytes}`,
+          {
+            details: {
+              stage: 'plan',
+              limit: 'maxWorkingBytes',
+              unit: 'bytes',
+              allowed: memory.maxWorkingBytes,
+              required: memory.requiredBytes,
+              bytesWritten: 0,
+            },
+          },
         )
     }
     if (layout && (layout.frame.storage !== 'bands' || layout.frame.iccBytes !== undefined)) {

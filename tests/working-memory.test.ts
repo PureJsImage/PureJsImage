@@ -172,6 +172,14 @@ describe('JPEG working memory', () => {
     expect(plan.map((pass) => pass.workingMemory?.fits)).toEqual([true, false])
     await expect(variants(image, requests, tight)).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'plan',
+        limit: 'maxWorkingBytes',
+        unit: 'bytes',
+        allowed: tight.maxWorkingBytes,
+        required: plan[1]?.workingMemory?.requiredBytes,
+        bytesWritten: 0,
+      },
     })
     expect(write).not.toHaveBeenCalled()
     expect(close).not.toHaveBeenCalled()
