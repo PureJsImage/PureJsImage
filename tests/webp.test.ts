@@ -120,6 +120,21 @@ const expectPixelClose = (
 }
 
 describe('WebP codec', () => {
+  it('matches libwebp across flat blocks and filtered edges', async () => {
+    const width = 113
+    const height = 79
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const x = Math.floor(i / 3) % width
+      return x < 64 ? 126 + (x >> 4) : (i * 71) & 255
+    })
+    const file = await sharp(data, { raw: { width, height, channels: 3 } })
+      .webp({ quality: 65 })
+      .toBuffer()
+    const expected = await sharp(file).ensureAlpha().raw().toBuffer()
+    const result = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(result.data).equals(expected)).toBe(true)
+  })
+
   it('bounds still VP8, VP8L and alpha input and keeps the decoder limits', async () => {
     for (const data of [lossy, lossless, lossyRawAlpha, lossyCompressedAlpha]) {
       const { decoder, bytes } = await boundedWebpInput(data, defaultImageLimits)

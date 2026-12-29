@@ -92,13 +92,10 @@ class BooleanEncoder {
 
   bit(value: number, probability = 128): void {
     const split = 1 + (((this.#range - 1) * probability) >> 8)
-    if (value !== 0) {
-      this.#bottom = (this.#bottom + split) >>> 0
-      this.#range -= split
-    } else this.#range = split
-    if (this.#range >= 128) return
-    const shift = Math.clz32(this.#range) - 24
-    this.#range <<= shift
+    const range = value ? this.#range - split : split
+    this.#bottom = (this.#bottom + (value ? split : 0)) >>> 0
+    const shift = Math.clz32(range) - 24
+    this.#range = range << shift
     if (shift < this.#bitCount) {
       this.#bottom = (this.#bottom << shift) >>> 0
       this.#bitCount -= shift
@@ -285,7 +282,7 @@ const categories = [
 ]
 
 const writeMagnitude = (
-  encoder: BooleanEncoder,
+  encoder: Pick<BooleanEncoder, 'bit'>,
   probabilities: Uint8Array,
   offset: number,
   magnitude: number,
@@ -495,7 +492,10 @@ const writeCoefficientBlock = (
   }
   let nextContext = context
   let checkEnd = true
-  const hasNonzero = end > coefficient
+  if (end <= coefficient) {
+    encoder.bit(0, probabilities[probabilityOffset(type, coefficient, context)])
+    return false
+  }
   while (coefficient < 16) {
     const offset = probabilityOffset(type, coefficient, nextContext)
     if (checkEnd) {
@@ -518,7 +518,7 @@ const writeCoefficientBlock = (
     nextContext = magnitude === 1 ? 1 : 2
     checkEnd = true
   }
-  return hasNonzero
+  return true
 }
 
 const clampByte = (value: number): number => Math.max(0, Math.min(255, value))
@@ -547,29 +547,28 @@ const forwardDct = (residual: Int16Array, temporary: Int32Array, output: Int32Ar
   }
 }
 
-// AC tokens cost a sign and a magnitude, and can extend the coded run.
-// At effort 6 round at two thirds of a step. Keep DC at half a step so the mean
-// brightness of the block remains the closest representable value.
 const quantize = (
   input: Int32Array,
   inverseDc: number,
   inverseAc: number,
-  acRoundingBias: number,
   output: Int32Array,
   outputOffset: number,
 ): number => {
-  let end = 0
-  for (let position = 0; position < 16; position++) {
-    const index = zigzag[position] ?? 0
+  let mask = 0
+  for (let index = 0; index < 16; index++) {
     const value = input[index] ?? 0
-    const inverse = position === 0 ? inverseDc : inverseAc
-    const level =
-      (value * inverse + ((value >> 31) | 1) * (position === 0 ? 0.5 : acRoundingBias)) | 0
+    const inverse = index === 0 ? inverseDc : inverseAc
+    const level = (value * inverse + ((value >> 31) | 1) * 0.5) | 0
     output[outputOffset + index] = level
-    if (level !== 0) end = position + 1
+    mask |= Number(level !== 0) * (scanMasks[index] ?? 0)
   }
-  return end
+  return 32 - Math.clz32(mask)
 }
+
+// Quantize in memory order. The highest set bit gives the last nonzero
+// position in zigzag order, and an empty block gives a length of zero.
+const scanMasks = new Uint16Array(16)
+for (let i = 0; i < 16; i++) scanMasks[zigzag[i] ?? 0] = 1 << i
 
 interface ReconstructionPlane {
   readonly data: Uint8Array
@@ -642,24 +641,6 @@ const prepareEdges = (
   if (row === 0) plane.data.fill(127, offset - plane.stride - 1, offset - plane.stride + size)
 }
 
-const predictDc4 = (plane: ReconstructionPlane, offset: number): number => {
-  const data = plane.data
-  const stride = plane.stride
-  const top = offset - stride
-  return (
-    ((data[top] ?? 0) +
-      (data[top + 1] ?? 0) +
-      (data[top + 2] ?? 0) +
-      (data[top + 3] ?? 0) +
-      (data[offset - 1] ?? 0) +
-      (data[offset - 1 + stride] ?? 0) +
-      (data[offset - 1 + stride * 2] ?? 0) +
-      (data[offset - 1 + stride * 3] ?? 0) +
-      4) >>
-    3
-  )
-}
-
 const reconstructCoefficients = (
   coefficients: Int32Array,
   coefficientOffset: number,
@@ -727,6 +708,8 @@ const chromaDcCosts = (step: number): Float64Array => {
   return costs
 }
 
+// Share four samples per block across all four predictors. Keep the order
+// of additions within each mode so that ties still resolve the same way.
 const scoreChromaModes = (
   scores: Float64Array,
   source: Uint8Array,
@@ -739,34 +722,35 @@ const scoreChromaModes = (
 ): void => {
   const top = out - plane.stride
   const corner = plane.data[top - 1] ?? 0
-  for (let mode = 0; mode < 4; mode++) {
-    let score = scores[mode] ?? 0
-    for (let by = 0; by < 8; by += 4)
-      for (let bx = 0; bx < 8; bx += 4) {
-        let sum = 0
-        let square = 0
-        for (let y = by; y < by + 4; y += 2) {
-          const left = plane.data[out + y * plane.stride - 1] ?? 0
-          for (let x = bx; x < bx + 4; x += 2) {
-            const above = plane.data[top + x] ?? 0
-            const pred =
-              mode === 0
-                ? dc
-                : mode === 1
-                  ? above
-                  : mode === 2
-                    ? left
-                    : clampByte(above + left - corner)
-            const delta = (source[start + y * width + x] ?? 0) - pred
-            sum += delta
-            square += delta * delta
-          }
-        }
-        score += square + (costs[sum + 1020] ?? 0)
-      }
-    scores[mode] = score
+  for (let y = 0; y < 8; y += 4) {
+    const l0 = plane.data[out + y * plane.stride - 1] ?? 0
+    const l1 = plane.data[out + (y + 2) * plane.stride - 1] ?? 0
+    for (let x = 0; x < 8; x += 4) {
+      const a = plane.data[top + x] ?? 0,
+        b = plane.data[top + x + 2] ?? 0
+      const p = start + y * width + x
+      const u = source[p] ?? 0,
+        v = source[p + 2] ?? 0,
+        w = source[p + width * 2] ?? 0,
+        z = source[p + width * 2 + 2] ?? 0
+      scores[0] = (scores[0] ?? 0) + chromaCost(u - dc, v - dc, w - dc, z - dc, costs)
+      scores[1] = (scores[1] ?? 0) + chromaCost(u - a, v - b, w - a, z - b, costs)
+      scores[2] = (scores[2] ?? 0) + chromaCost(u - l0, v - l0, w - l1, z - l1, costs)
+      scores[3] =
+        (scores[3] ?? 0) +
+        chromaCost(
+          u - clampByte(a + l0 - corner),
+          v - clampByte(b + l0 - corner),
+          w - clampByte(a + l1 - corner),
+          z - clampByte(b + l1 - corner),
+          costs,
+        )
+    }
   }
 }
+
+const chromaCost = (a: number, b: number, c: number, d: number, costs: Float64Array) =>
+  a * a + b * b + c * c + d * d + (costs[1020 + a + b + c + d] ?? 0)
 
 const predictSquareInto = (
   plane: ReconstructionPlane,
@@ -781,8 +765,11 @@ const predictSquareInto = (
   for (let y = 0; y < size; y++) {
     const row = offset + y * plane.stride
     const left = data[row - 1] ?? 0
-    if (mode === 0 || mode === 2) data.fill(mode === 0 ? dc : left, row, row + size)
-    else if (mode === 1) data.copyWithin(row, top, top + size)
+    if (mode === 0 || mode === 2) {
+      const value = mode === 0 ? dc : left
+      for (let j = row; j < row + size; j += 4)
+        data[j] = data[j + 1] = data[j + 2] = data[j + 3] = value
+    } else if (mode === 1) data.copyWithin(row, top, top + size)
     else
       for (let x = 0; x < size; x++) data[row + x] = clampByte(left + (data[top + x] ?? 0) - corner)
   }
@@ -815,11 +802,15 @@ const residual4 = (
   for (let y = 0; y < 4; y++) {
     const src = start + y * width
     const dst = output + y * plane.stride
-    for (let x = 0; x < 4; x++) {
-      const value = (source[src + x] ?? 0) - (plane.data[dst + x] ?? 0)
-      residual[y * 4 + x] = value
-      nonzero |= value
-    }
+    const a = (source[src] ?? 0) - (plane.data[dst] ?? 0)
+    const b = (source[src + 1] ?? 0) - (plane.data[dst + 1] ?? 0)
+    const c = (source[src + 2] ?? 0) - (plane.data[dst + 2] ?? 0)
+    const d = (source[src + 3] ?? 0) - (plane.data[dst + 3] ?? 0)
+    residual[4 * y] = a
+    residual[4 * y + 1] = b
+    residual[4 * y + 2] = c
+    residual[4 * y + 3] = d
+    nonzero |= a | b | c | d
   }
   return nonzero
 }
@@ -1041,27 +1032,121 @@ const scoreQuantized = (
   let last = 0
   let pending = 0
   let lastContext = 0
+  const { yDc, yAc, inverseYDc, inverseYAc } = scratch.quantizers
   for (let i = 0; i < 16; i++) {
     const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
-    const step = i === 0 ? scratch.quantizers.yDc : scratch.quantizers.yAc
-    const inverse = i === 0 ? scratch.quantizers.inverseYDc : scratch.quantizers.inverseYAc
-    const m = Math.floor(value * inverse + (i === 0 ? 0.5 : scratch.acRoundingBias))
+    const step = i ? yAc : yDc
+    // Below half a step the level is zero. Only charge for the run if
+    // another nonzero level follows it.
+    if (value * 2 < step) {
+      distortion += value * value
+      if (context !== 0 || i === 0) {
+        const key = i * 3 + context
+        pending = (continueCosts[key] ?? 0) + (tokenCosts[key * 32] ?? 0)
+      } else pending += tokenCosts[i * 96] ?? 0
+      context = 0
+      continue
+    }
+    const m = (value * (i ? inverseYAc : inverseYDc) + 0.5) | 0
     const error = value - m * step
     distortion += error * error
     const key = i * 3 + context
     if (i === last) pending += continueCosts[key] ?? 0
     pending += tokenCosts[key * 32 + Math.min(31, m)] ?? 0
-    context = m === 0 ? 0 : m === 1 ? 1 : 2
-    if (m) {
-      bits += pending
-      pending = 0
-      last = i + 1
-      lastContext = context
-    }
+    bits += pending
+    pending = 0
+    last = i + 1
+    context = lastContext = m === 1 ? 1 : 2
   }
   // A trailing zero run is represented by a single EOB.
   if (last < 16) bits += endCosts[last * 3 + lastContext] ?? 0
   return distortion + lambda * bits
+}
+
+// At effort 6 price all ten predictions with the current coefficient
+// probabilities. The frame updates them once, after the training prefix.
+class ModePrices {
+  readonly prediction = new Uint8Array(16)
+  readonly #end = new Float64Array(24)
+  readonly #more = new Float64Array(24)
+  readonly #levels = new Float64Array(24 * 64)
+  #model: Uint8Array | undefined
+  #left: Int8Array | undefined
+  #above: Int8Array | undefined
+  #context = 0
+  #bits = 0
+
+  bit(value: number, probability = 128) {
+    this.#bits += bitCost(value, Math.max(1, probability))
+  }
+
+  #level(p: Uint8Array, key: number, m: number) {
+    // Type 3 follows three sets of eight bands with three contexts each.
+    const offset = (72 + key) * 11
+    this.#bits = 0
+    this.bit(Number(m !== 0), p[offset + 1])
+    if (m) {
+      writeMagnitude(this, p, offset, m)
+      this.#bits++
+    }
+    return this.#bits
+  }
+
+  prepare(p: Uint8Array, left: Int8Array, above: Int8Array) {
+    this.#left = left
+    this.#above = above
+    if (this.#model === p) return
+    this.#model = p
+    for (let key = 0; key < 24; key++) {
+      const prob = Math.max(1, p[(72 + key) * 11] ?? 128)
+      this.#end[key] = bitCost(0, prob)
+      this.#more[key] = bitCost(1, prob)
+      for (let m = 0; m < 64; m++) this.#levels[key * 64 + m] = this.#level(p, key, m)
+    }
+  }
+
+  context(block: number, ends: Uint8Array) {
+    const x = block & 3,
+      y = block >> 2
+    const left = x ? Number(!!ends[block - 1]) : (this.#left?.[y] ?? 0)
+    const above = y ? Number(!!ends[block - 4]) : (this.#above?.[x] ?? 0)
+    this.#context = left + above
+  }
+
+  score(
+    dct: Int32Array,
+    q: ReturnType<typeof macroblockQuantizers>,
+    lambda: number,
+    modeCost: number,
+  ) {
+    let context = this.#context
+    let distortion = 0,
+      bits = modeCost,
+      pending = 0
+    let end = 0,
+      lastContext = context
+    for (let i = 0; i < 16; i++) {
+      const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
+      const m = Math.floor(value * (i === 0 ? q.inverseYDc : q.inverseYAc) + 0.5)
+      const error = value - m * (i === 0 ? q.yDc : q.yAc)
+      distortion += error * error
+      const key = (bands[i] ?? 0) * 3 + context
+      if (i === end) pending += this.#more[key] ?? 0
+      pending +=
+        m < 64
+          ? (this.#levels[key * 64 + m] ?? 0)
+          : this.#level(this.#model ?? defaultCoefficientProbabilities, key, m)
+      context = Math.min(m, 2)
+      if (m) {
+        bits += pending
+        pending = 0
+        end = i + 1
+        lastContext = context
+      }
+    }
+    if (end < 16) bits += this.#end[(bands[end] ?? 0) * 3 + lastContext] ?? 0
+    return distortion + lambda * bits
+  }
 }
 
 const flatSubModes = Uint8Array.from({ length: 100 }, (_, context) => {
@@ -1179,7 +1264,17 @@ const chooseSubMode = (
   const top = out - stride
   for (let i = 0; i < 4; i++) edges[3 - i] = data[out + i * stride - 1] ?? 0
   for (let i = 0; i < 9; i++) edges[4 + i] = data[top + i - 1] ?? 0
-  const dc = predictDc4(plane, out)
+  const dc =
+    ((edges[0] ?? 0) +
+      (edges[1] ?? 0) +
+      (edges[2] ?? 0) +
+      (edges[3] ?? 0) +
+      (edges[5] ?? 0) +
+      (edges[6] ?? 0) +
+      (edges[7] ?? 0) +
+      (edges[8] ?? 0) +
+      4) >>
+    3
   let flat = true
   for (let i = 0; i < 13; i++)
     if (edges[i] !== dc) {
@@ -1188,18 +1283,55 @@ const chooseSubMode = (
     }
   let mode = 0
   if (!flat) {
-    for (let i = 0; i < 13; i++) {
-      const a = edges[Math.max(0, i - 1)] ?? 0
+    for (let i = 1; i < 12; i++) {
+      const a = edges[i - 1] ?? 0
       const b = edges[i] ?? 0
-      const c = edges[Math.min(i + 1, 12)] ?? 0
+      const c = edges[i + 1] ?? 0
       averages[i] = (a + 2 * b + c + 2) >> 2
       averages[13 + i] = (b + c + 1) >> 1
     }
+    averages[0] = (3 * (edges[0] ?? 0) + (edges[1] ?? 0) + 2) >> 2
+    averages[12] = ((edges[11] ?? 0) + 3 * (edges[12] ?? 0) + 2) >> 2
+    averages[13] = ((edges[0] ?? 0) + (edges[1] ?? 0) + 1) >> 1
+    averages[25] = edges[12] ?? 0
     averages[26] = edges[0] ?? 0
-    mode =
-      scratch.graphic || scratch.fullSearch
-        ? nominateGraphicMode(src, start, width, dc, context, scratch)
-        : nominateSubMode(src, start, width, dc, context, scratch)
+    if (scratch.prices) {
+      const prices = scratch.prices
+      let best = Infinity
+      const lambda = yAc * yAc * 0.12
+      for (let m = 0; m < 10; m++) {
+        for (let k = 0; k < 16; k++) {
+          const x = k & 3,
+            y = k >> 2
+          const p =
+            m === 0
+              ? dc
+              : m === 1
+                ? clampByte((edges[3 - y] ?? 0) + (edges[5 + x] ?? 0) - (edges[4] ?? 0))
+                : (averages[directionalSamples[(m - 2) * 16 + k] ?? 0] ?? 0)
+          prices.prediction[k] = p
+          residual[k] = (src[start + y * width + x] ?? 0) - p
+        }
+        forwardDct(residual, dctTemporary, transformed)
+        const cost = prices.score(
+          transformed,
+          scratch.quantizers,
+          lambda,
+          subCosts[context * 10 + m] ?? 0,
+        )
+        if (cost < best) {
+          best = cost
+          mode = m
+          bestDct.set(transformed)
+          for (let k = 0; k < 16; k++)
+            data[out + (k >> 2) * stride + (k & 3)] = prices.prediction[k] ?? 0
+        }
+      }
+      return mode
+    }
+    mode = scratch.graphic
+      ? nominateGraphicMode(src, start, width, dc, context, scratch)
+      : nominateSubMode(src, start, width, dc, context, scratch)
   }
   // The DC alternative never reads the predicted plane. Only overwrite the
   // directional predictor if the coded DC residual actually wins.
@@ -1272,11 +1404,13 @@ const macroblockQuantizers = (q: number) => {
   }
 }
 
-const createMacroblockScratch = (quantizers: ReturnType<typeof macroblockQuantizers>) => ({
+const createMacroblockScratch = (
+  quantizers: ReturnType<typeof macroblockQuantizers>,
+  prices?: ModePrices,
+) => ({
   quantizers,
   graphic: false,
-  fullSearch: false,
-  acRoundingBias: 0.5,
+  prices,
   sourceBlock: new Uint8Array(16),
   coefficients: new Int32Array(25 * 16),
   residual: new Int16Array(16),
@@ -1354,7 +1488,6 @@ const encodeLuma16 = (
       transformed,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
-      scratch.acRoundingBias,
       coefficients,
       block * 16,
     )
@@ -1364,7 +1497,6 @@ const encodeLuma16 = (
     transformed,
     scratch.quantizers.inverseY2Dc,
     scratch.quantizers.inverseY2Ac,
-    scratch.acRoundingBias,
     coefficients,
     384,
   )
@@ -1425,6 +1557,7 @@ const encodeLuma4 = (
     const ai = column * 4 + (block & 3)
     const li = block >> 2
     const context = (aboveModes[ai] ?? 0) * 10 + (leftModes[li] ?? 0)
+    if (scratch.prices) scratch.prices.context(block, scratch.ends)
     const mode = chooseSubMode(yPlane, output, yPadded, sampleRow, paddedYWidth, context, scratch)
     scratch.subModes[block] = (context << 4) | mode
     aboveModes[ai] = mode
@@ -1435,7 +1568,6 @@ const encodeLuma4 = (
       bestDct,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
-      scratch.acRoundingBias,
       coefficients,
       coefficientOffset,
     )
@@ -1502,7 +1634,6 @@ const encodeChroma = (
       transformed,
       scratch.quantizers.inverseUvDc,
       scratch.quantizers.inverseYAc,
-      scratch.acRoundingBias,
       coefficients,
       coefficientOffset,
     )
@@ -1700,11 +1831,9 @@ const keyframeParameters = (
   columns: number,
   rows: number,
   streaming: boolean,
-  fullSearch: boolean,
   bounded: boolean,
 ) => {
-  // Use a slightly finer step to offset the wider AC dead zone at effort 6.
-  const q = Math.round(((100 - quality) * (fullSearch ? 115 : 127)) / 99)
+  const q = Math.round(((100 - quality) * 127) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
   const fineQ = Math.max(0, q - Math.max(1, Math.round(q / 3)))
   const segmented =
@@ -1744,8 +1873,7 @@ const keyframeParameters = (
   const segmentProbability = streaming
     ? 128
     : Math.max(16, Math.min(240, Math.round((256 * (samples - smoothCount + 1)) / (samples + 2))))
-  // A lighter filter keeps texture after marginal AC tokens are removed.
-  const filterLevel = changingPairs > threshold ? Math.round(q / (fullSearch ? 8 : 4)) : 0
+  const filterLevel = changingPairs > threshold ? Math.round(q / 4) : 0
 
   const header = bounded
     ? new BooleanEncoder(maxPredictionPartitionLength, 1)
@@ -1826,7 +1954,6 @@ const createVp8Frame = (
     columns,
     rows,
     streaming,
-    fullSearch,
     tokenPages > 0,
   )
   const entropy = new FrameEntropy(
@@ -1846,8 +1973,7 @@ const createVp8Frame = (
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
-  scratch.fullSearch = fullSearch
-  scratch.acRoundingBias = fullSearch ? 1 / 3 : 0.5
+  scratch.prices = fullSearch ? new ModePrices() : undefined
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
   const uPlane = createPlane(columns * 8, 8)
@@ -1952,6 +2078,7 @@ const createVp8Frame = (
           aboveModes.fill(mapped, column * 4, column * 4 + 4)
           leftModes.fill(mapped)
         } else {
+          if (scratch.prices) scratch.prices.prepare(entropy.probabilities, left, aboveContext)
           encodeLuma4(
             yPadded,
             yStart,
@@ -2046,8 +2173,7 @@ const createVp8Frame = (
   return { encodeBand, finish }
 }
 
-const clampChannel = (value: number): number => (value < 0 ? 0 : value > 255 ? 255 : value)
-
+// Limited-range Y is 16..235 and both chroma channels are 16..240.
 const writeRgb8Pair = (
   top: Uint8Array,
   topOffset: number,
@@ -2072,14 +2198,14 @@ const writeRgb8Pair = (
     const red1 = top[topSource + 3] ?? 0
     const green1 = top[topSource + 4] ?? 0
     const blue1 = top[topSource + 5] ?? 0
-    const y00 = clampChannel(((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16)
-    const y01 = clampChannel(((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16)
+    const y00 = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
+    const y01 = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
     yPlane[yRow + x] = y00
     yPlane[yRow + x + 1] = y01
-    const u00 = clampChannel(((-38 * red0 - 74 * green0 + 112 * blue0 + 128) >> 8) + 128)
-    const u01 = clampChannel(((-38 * red1 - 74 * green1 + 112 * blue1 + 128) >> 8) + 128)
-    const v00 = clampChannel(((112 * red0 - 94 * green0 - 18 * blue0 + 128) >> 8) + 128)
-    const v01 = clampChannel(((112 * red1 - 94 * green1 - 18 * blue1 + 128) >> 8) + 128)
+    const u00 = ((-38 * red0 - 74 * green0 + 112 * blue0 + 128) >> 8) + 128
+    const u01 = ((-38 * red1 - 74 * green1 + 112 * blue1 + 128) >> 8) + 128
+    const v00 = ((112 * red0 - 94 * green0 - 18 * blue0 + 128) >> 8) + 128
+    const v01 = ((112 * red1 - 94 * green1 - 18 * blue1 + 128) >> 8) + 128
     if (bottom) {
       const bottomSource = bottomOffset + x * 3
       const red2 = bottom[bottomSource] ?? 0
@@ -2088,20 +2214,18 @@ const writeRgb8Pair = (
       const red3 = bottom[bottomSource + 3] ?? 0
       const green3 = bottom[bottomSource + 4] ?? 0
       const blue3 = bottom[bottomSource + 5] ?? 0
-      yPlane[lowerRow + x] = clampChannel(((66 * red2 + 129 * green2 + 25 * blue2 + 128) >> 8) + 16)
-      yPlane[lowerRow + x + 1] = clampChannel(
-        ((66 * red3 + 129 * green3 + 25 * blue3 + 128) >> 8) + 16,
-      )
+      yPlane[lowerRow + x] = ((66 * red2 + 129 * green2 + 25 * blue2 + 128) >> 8) + 16
+      yPlane[lowerRow + x + 1] = ((66 * red3 + 129 * green3 + 25 * blue3 + 128) >> 8) + 16
       const u =
         u00 +
         u01 +
-        clampChannel(((-38 * red2 - 74 * green2 + 112 * blue2 + 128) >> 8) + 128) +
-        clampChannel(((-38 * red3 - 74 * green3 + 112 * blue3 + 128) >> 8) + 128)
+        (((-38 * red2 - 74 * green2 + 112 * blue2 + 128) >> 8) + 128) +
+        (((-38 * red3 - 74 * green3 + 112 * blue3 + 128) >> 8) + 128)
       const v =
         v00 +
         v01 +
-        clampChannel(((112 * red2 - 94 * green2 - 18 * blue2 + 128) >> 8) + 128) +
-        clampChannel(((112 * red3 - 94 * green3 - 18 * blue3 + 128) >> 8) + 128)
+        (((112 * red2 - 94 * green2 - 18 * blue2 + 128) >> 8) + 128) +
+        (((112 * red3 - 94 * green3 - 18 * blue3 + 128) >> 8) + 128)
       uPlane[chromaRow + (x >> 1)] = (u + 2) >> 2
       vPlane[chromaRow + (x >> 1)] = (v + 2) >> 2
     } else {
@@ -2114,23 +2238,19 @@ const writeRgb8Pair = (
     const red0 = top[topSource] ?? 0
     const green0 = top[topSource + 1] ?? 0
     const blue0 = top[topSource + 2] ?? 0
-    yPlane[yRow + evenWidth] = clampChannel(
-      ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16,
-    )
-    const u0 = clampChannel(((-38 * red0 - 74 * green0 + 112 * blue0 + 128) >> 8) + 128)
-    const v0 = clampChannel(((112 * red0 - 94 * green0 - 18 * blue0 + 128) >> 8) + 128)
+    yPlane[yRow + evenWidth] = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
+    const u0 = ((-38 * red0 - 74 * green0 + 112 * blue0 + 128) >> 8) + 128
+    const v0 = ((112 * red0 - 94 * green0 - 18 * blue0 + 128) >> 8) + 128
     if (bottom) {
       const bottomSource = bottomOffset + evenWidth * 3
       const red1 = bottom[bottomSource] ?? 0
       const green1 = bottom[bottomSource + 1] ?? 0
       const blue1 = bottom[bottomSource + 2] ?? 0
-      yPlane[lowerRow + evenWidth] = clampChannel(
-        ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16,
-      )
+      yPlane[lowerRow + evenWidth] = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
       uPlane[chromaRow + (evenWidth >> 1)] =
-        (u0 + clampChannel(((-38 * red1 - 74 * green1 + 112 * blue1 + 128) >> 8) + 128) + 1) >> 1
+        (u0 + (((-38 * red1 - 74 * green1 + 112 * blue1 + 128) >> 8) + 128) + 1) >> 1
       vPlane[chromaRow + (evenWidth >> 1)] =
-        (v0 + clampChannel(((112 * red1 - 94 * green1 - 18 * blue1 + 128) >> 8) + 128) + 1) >> 1
+        (v0 + (((112 * red1 - 94 * green1 - 18 * blue1 + 128) >> 8) + 128) + 1) >> 1
     } else {
       uPlane[chromaRow + (evenWidth >> 1)] = u0
       vPlane[chromaRow + (evenWidth >> 1)] = v0

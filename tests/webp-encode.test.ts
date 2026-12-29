@@ -116,6 +116,18 @@ const sample = (
 }
 
 describe('WebP encode baselines', { timeout: 30_000 }, () => {
+  it('keeps the ordinary lossy bytes across flat and noisy blocks on odd RGB rows', async () => {
+    const width = 97
+    const height = 65
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) =>
+      i % (width * 3) < 48 * 3 ? 128 : ((i * 19) ^ (i >> 5)) & 255,
+    )
+    const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+    expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
+      '09d277d446d145ea096a1a7d9fe378be4c2dc75c25645bbbd47f7b625cb14997',
+    )
+  })
+
   it('keeps the lossy photo and graphic bitstreams at two quantizer settings', async () => {
     for (const [source, low, high] of [
       [
@@ -143,9 +155,10 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(psnr(photoRgb(), await sharp(optimized).removeAlpha().raw().toBuffer())).toBeGreaterThan(
       27,
     )
-    // Quality 78 at effort 6 shares the base quantizer with ordinary quality 80.
-    await photo.webp({ quality: 78, effort: 6 }).toBuffer()
-    expect(await photo.webp({ quality: 80, effort: 5 }).toBuffer()).toEqual(ordinary)
+    // All efforts share the quantizer cache at the same quality.
+    for (let effort = 0; effort < 6; effort++)
+      expect(await photo.webp({ quality: 80, effort }).toBuffer()).toEqual(ordinary)
+    expect(await photo.webp({ quality: 80, effort: 6 }).toBuffer()).toEqual(optimized)
     expect(await photo.webp({ quality: 80 }).toBuffer()).toEqual(ordinary)
     const source = oddRgba()
     const input = await Image.open(source)
