@@ -1,0 +1,27 @@
+docs/architecture/runtime-memory-0.33.md
+  s_8ccd3553d86d61::t_ff29a31738ef2f 850,1002-1003
+src/analysis/measurements/build-id.generated.ts
+  s_8ccd3553d86d61::t_e99f8c7717bb2b 5
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_bfbdada5e5a2ed 190,1518-1519,1525,1594,1597,1600,1744,1748-1749,1755,1768-1769,1784,1788-1790,1795,1804,1807,1810,1823-1825,1830,1839,1843-1844,1850,1859,1862,1865,1874,1878,1900,1915
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_a3aef7a6ff3646 241-242,251
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_bf7edabfaa1cc3 190,1518-1519,1525,1594,1597,1600,1744,1748-1749,1755,1768-1769,1784,1788-1790,1795,1804,1807,1810,1823-1825,1830,1839,1843-1844,1850,1859,1862,1865,1874,1878,1900,1915
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f4015c6789e3212dd5c1fed367679ddf8ca3340",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
