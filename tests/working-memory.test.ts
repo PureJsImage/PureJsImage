@@ -3,16 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import { thumbnail, recipe as uploadRecipe } from '../examples/image-memory/thumbnail.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import { jpegHeaders } from '../src/convert/convert.ts'
 import * as portable from '../src/convert/index.ts'
 import { convert, explainConvert } from '../src/convert/node.ts'
 import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
+import { explainJpegTrials } from '../src/explain.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { imageLimits, inspectionLimits } from '../src/inspect/limits.ts'
+import { planPasses, requireMemory } from '../src/pass-memory.ts'
+import { pngWorkingMemory } from '../src/png-working-memory.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
+import { MemorySource, sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { encodeWithBudget, explainVariants, variants } from '../src/variants.ts'
 
-import { encoderStorage } from '../src/working-memory.ts'
+import { encoderStorage, jpegConversionMemory } from '../src/working-memory.ts'
 import { jpegWithExifOrientation } from './helpers/jpegxl-untagged-input.ts'
 
 import {
@@ -34,6 +39,29 @@ const fixture = (progressive = false) =>
     .jpeg({ progressive })
     .toBuffer()
 
+it('keeps the published 0.33.0 charges for each stage', async () => {
+  for (const format of ['jpeg', 'png'] as const) {
+    const input = await sharp({
+      create: { width: 145, height: 103, channels: 3, background: 'blue' },
+    })
+      .toFormat(format)
+      .toBuffer()
+    const { managedMemory } = await explainConvert(
+      input,
+      { width: 51, format },
+      { maxManagedBytes: 1 },
+    )
+    // The PNG header and decoder each reserve six pages capped by file length.
+    const pageBytes = 6 * input.length
+    const bytes =
+      format === 'jpeg'
+        ? [1579109, 2097152, 29230, 21236, 550379, 170816, 33632]
+        : [131072 + pageBytes, 393216 + pageBytes, 28712, 545556, 23262, 95472, 49338]
+    expect(managedMemory?.buffers.map((b) => b.bytes)).toEqual(bytes)
+    expect(managedMemory?.requiredBytes).toBe(bytes.reduce((a, b) => a + b))
+  }
+})
+
 describe('JPEG working memory', () => {
   it('counts the ICC profile under decoder for both images and variants', async () => {
     const input = await sharp(await fixture())
@@ -52,6 +80,10 @@ describe('JPEG working memory', () => {
       budget,
     )
     if (!workingMemory) throw Error('Missing image memory plan')
+    expect(jpegConversionMemory(workingMemory, jpegHeaders)).toEqual({
+      buffers: managedMemory?.buffers,
+      requiredBytes: managedMemory?.requiredBytes,
+    })
     for (const { buffers, requiredBytes } of [workingMemory, pass.workingMemory]) {
       expect(buffers.map((b) => b.kind)).not.toContain('icc')
       expect(buffers.find((b) => b.kind === 'decoder')?.bytes).toBe(decoder.bytes + icc.bytes)
@@ -762,4 +794,170 @@ describe('managed conversion', () => {
       }
     },
   )
+})
+
+it.each([
+  ['gray', 0],
+  ['palette', 3],
+  ['rgb', 2],
+  ['rgba', 6],
+] as const)('bounds %s PNG resized to JPEG with a filled background', async (kind, colorType) => {
+  const raw = sharp({ create: { width: 73, height: 45, channels: 4, background: '#b9465875' } })
+  if (kind === 'gray') raw.removeAlpha().toColourspace('b-w')
+  if (kind === 'rgb') raw.removeAlpha()
+  const input = await raw.png(kind === 'palette' ? { palette: true, colours: 4 } : {}).toBuffer()
+  expect(input[25]).toBe(colorType)
+  const source = new MemorySource(input)
+  const limits = inspectionLimits({})
+  const metadata = await pngCodec.metadata(source, imageLimits(limits, pngCodec))
+  const recipe = { format: 'jpeg', width: 37, quality: 91, background: '#123456' } as const
+  const plan = await pngWorkingMemory(
+    { source, codec: pngCodec, limits, metadata },
+    recipe,
+    'sink',
+    jpegCodec,
+  )
+  if (!plan.requiredBytes || !plan.codec) throw Error(plan.reason)
+  const { requiredBytes, codec } = plan
+  const sink = new Uint8ArraySink()
+  const write = vi.spyOn(sink, 'write')
+  const run = async (limit: number) => {
+    requireMemory(requiredBytes, limit)
+    const image = await createImageLibrary([codec, jpegCodec]).open(source, {
+      colorOutput: 'srgb',
+    })
+    await image
+      .autoOrient()
+      .resize({ width: 37, withoutEnlargement: true })
+      .jpeg({ quality: 91, background: recipe.background })
+      .toSink(sink)
+  }
+  await expect(run(requiredBytes - 1)).rejects.toMatchObject({
+    details: { required: requiredBytes, bytesWritten: 0 },
+  })
+  expect(write).not.toHaveBeenCalled()
+  await run(requiredBytes)
+  expect(sink.toUint8Array()).toEqual((await convert(input, recipe)).bytes)
+})
+
+it('checks the JPEG trial with the largest pass even when it is smaller than the first', async () => {
+  const input = await sharp({
+    create: { width: 320, height: 160, channels: 3, background: 'blue' },
+  })
+    .jpeg({ progressive: true })
+    .toBuffer()
+  const image = (await images.open(input)).autoOrient()
+  const { largest, trialBytes, requiredBytes, explained } = await explainJpegTrials(
+    image.resize({ width: 241 }).jpeg(),
+    1100,
+  )
+  expect(trialBytes).toBe(2301)
+  const converted = jpegConversionMemory(largest.pass, jpegHeaders, trialBytes)
+  expect(converted.requiredBytes).toBe(requiredBytes + jpegHeaders)
+  expect(converted.buffers.at(-1)).toEqual({ kind: 'trials', bytes: 2301, outputs: ['output'] })
+  expect(largest.pass.requiredBytes).toBeGreaterThan(
+    explained.workingMemory?.requiredBytes ?? Infinity,
+  )
+  const { width, height } = largest
+  const trial = image.resize({ width, height, fit: 'fill' }).jpeg()
+  const sink = new Uint8ArraySink()
+  const write = vi.spyOn(sink, 'write')
+  const run = async (limit: number) => {
+    requireMemory(requiredBytes, limit)
+    await encodeWithBudget(trial, { maxWorkingBytes: limit - trialBytes, sink })
+  }
+  await expect(run(requiredBytes - 1)).rejects.toMatchObject({ details: { bytesWritten: 0 } })
+  expect(write).not.toHaveBeenCalled()
+  await run(requiredBytes)
+  expect(Buffer.from(sink.toUint8Array())).toEqual(await trial.toBuffer())
+})
+
+it('covers height-first JPEG trials and caps the number of sizes checked', async () => {
+  const image = (await images.open(await fixture(true))).autoOrient()
+  const narrow = image.resize({ width: 1, height: 65, fit: 'fill' }).jpeg()
+  const plan = await explainJpegTrials(narrow, 1000000)
+  for (const height of [64, 57, 32]) {
+    const trial = await explainImage(image.resize({ width: 1, height, fit: 'fill' }).jpeg(), {
+      ...budget,
+      destination: 'sink',
+    })
+    expect(trial.workingMemory?.requiredBytes).toBeLessThanOrEqual(plan.largest.pass.requiredBytes)
+  }
+  expect(plan.trialBytes).toBe(101 + 2 * encoderStorage({ width: 1, height: 65, options: {} }).file)
+  await expect(
+    explainJpegTrials(image.resize({ width: 8192, height: 1, fit: 'fill' }).jpeg(), 1000),
+  ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('selects the fewest ordered passes, then the lowest peak including earlier files', () => {
+  const reader = {}
+  const decoder = { kind: 'decoder', bytes: 100 } as const
+  const output = (name: string, bytes: number) => ({
+    name,
+    reader,
+    batchBytes: 1,
+    destination: 'collect' as const,
+    retainedBytes: 5,
+    buffers: [
+      decoder,
+      { kind: 'encoder' as const, bytes },
+      { kind: 'collection' as const, bytes: 10 },
+    ],
+  })
+  const items = [output('a', 50), output('b', 30), output('c', 10)]
+  expect(planPasses(items, 220).passes).toHaveLength(1)
+  // [a,b] [c] fits at 200. [a] [b,c] only needs 165.
+  const split = planPasses(items, 200)
+  expect(split.passes.map((p) => p.outputs)).toEqual([['a'], ['b', 'c']])
+  expect(split.peak).toBe(165)
+  expect(split.passes[1]?.buffers[0]).toEqual({ kind: 'previous-outputs', bytes: 5, outputs: [] })
+  expect(planPasses(items, 160)).toMatchObject({
+    peak: 160,
+    fits: true,
+    passes: [{ outputs: ['a'] }, { outputs: ['b'] }, { outputs: ['c'] }],
+  })
+  expect(planPasses(items, 159)).toMatchObject({ peak: 160, fits: false })
+  expect(planPasses(items, 220, 1).passes).toHaveLength(3)
+})
+
+it('keeps incompatible readers apart and each writer private', () => {
+  const reader = {}
+  const buffers = [
+    { kind: 'decoder', bytes: 60 },
+    { kind: 'encoder', bytes: 10 },
+  ] as const
+  const output = {
+    name: 'a',
+    reader,
+    batchBytes: 1,
+    destination: 'sink',
+    retainedBytes: 0,
+    buffers,
+  } as const
+  const plan = planPasses(
+    [
+      output,
+      { ...output, name: 'b' },
+      { ...output, name: 'c', reader: {} },
+      { ...output, name: 'd' },
+    ],
+    100,
+  )
+  expect(plan.passes.map((p) => p.requiredBytes)).toEqual([80, 70, 70])
+  expect(
+    planPasses(
+      Array.from({ length: 9 }, (_, i) => ({ ...output, name: String(i) })),
+      200,
+    ).passes.map((p) => p.outputs.length),
+  ).toEqual([5, 4])
+  const cached = planPasses(
+    [
+      { ...output, retainedFilters: 11 },
+      { ...output, name: 'b', reader: {} },
+    ],
+    80,
+  )
+  expect(cached).toMatchObject({ peak: 81, fits: false })
+  expect(cached.passes[1]?.buffers[0]).toEqual({ kind: 'previous-filters', bytes: 11, outputs: [] })
+  expect(() => planPasses([{ ...output, buffers: [] }], 100)).toThrow()
 })

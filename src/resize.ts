@@ -233,15 +233,16 @@ const coefficients = (
   outputStart: number,
   outputSize: number,
   kernel: ResizeKernel,
+  cache = coefficientCache,
 ): AxisCoefficients => {
   const key = `${sourceSize}:${scaledSize}:${outputStart}:${outputSize}:${kernel}`
-  const cached = coefficientCache.get(key)
+  const cached = cache.get(key)
   if (cached) return cached
   const created = calculateAxis(sourceSize, scaledSize, outputStart, outputSize, kernel)
-  coefficientCache.set(key, created)
-  if (coefficientCache.size > maximumCachedAxes) {
-    const oldest = coefficientCache.keys().next().value
-    if (oldest !== undefined) coefficientCache.delete(oldest)
+  cache.set(key, created)
+  if (cache.size > maximumCachedAxes) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
   }
   return created
 }
@@ -849,6 +850,7 @@ const resizedNativeBlocks = async function* (
   outputFormat: PixelFormat,
   transfer: 'srgb' | 'linear' | undefined,
   sampleBitDepths?: readonly number[],
+  cache?: Map<string, AxisCoefficients>,
 ): AsyncGenerator<PixelBlock> {
   const horizontal = coefficients(
     sourceWidth,
@@ -856,6 +858,7 @@ const resizedNativeBlocks = async function* (
     plan.cropX,
     plan.contentWidth,
     plan.kernel,
+    cache,
   )
   const vertical = coefficients(
     sourceHeight,
@@ -863,6 +866,7 @@ const resizedNativeBlocks = async function* (
     plan.cropY,
     plan.contentHeight,
     plan.kernel,
+    cache,
   )
   const samples = resizeSamples(sourceFormat, sampleBitDepths)
   const sourceRows = resizeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
@@ -1980,6 +1984,7 @@ const resizedBlocks = async function* (
   outputFormat: PixelFormat,
   opaqueRgba8: boolean,
   accelerator?: ImageResizeAccelerator,
+  cache?: Map<string, AxisCoefficients>,
 ): AsyncGenerator<PixelBlock> {
   const horizontal = coefficients(
     sourceWidth,
@@ -1987,6 +1992,7 @@ const resizedBlocks = async function* (
     plan.cropX,
     plan.contentWidth,
     plan.kernel,
+    cache,
   )
   const vertical = coefficients(
     sourceHeight,
@@ -1994,6 +2000,7 @@ const resizedBlocks = async function* (
     plan.cropY,
     plan.contentHeight,
     plan.kernel,
+    cache,
   )
   const contiguousOpaque = opaqueRgba8 && hasContiguousSamples(horizontal)
   const sourceChannels = contiguousOpaque ? 3 : channels(sourceFormat)
@@ -2298,6 +2305,7 @@ export const createResizeTransform = (
   sampleBitDepths?: readonly number[],
   opaqueRgba8 = false,
   accelerator?: ImageResizeAccelerator,
+  cache?: Map<string, AxisCoefficients>,
 ): ResizeTransform => {
   const plan = resizePlan(width, height, options, colorSemantics, nativeResizeFormat(pixelFormat))
   const format = resultFormat(pixelFormat, plan.background)
@@ -2324,6 +2332,7 @@ export const createResizeTransform = (
           format,
           transfer,
           sampleBitDepths,
+          cache,
         ),
     }
   }
@@ -2359,6 +2368,7 @@ export const createResizeTransform = (
         format,
         opaqueRgba8 && pixelFormat === 'rgba8',
         accelerator,
+        cache,
       )
     },
   }

@@ -1,5 +1,11 @@
 import type { ImageDecoder } from './codec.ts'
-import { jpegWorkingFrame } from './decode-scale.ts'
+import {
+  type JpegWorkingFrame,
+  jpegWorkingFrame,
+  needsChromaDetail,
+  subsampling,
+} from './decode-scale.ts'
+import { trialReservation } from './encode-trials.ts'
 import { invalidInput, missingEncoder, unsupportedOperation } from './errors.ts'
 import {
   type DirectImageExecutionPlanTarget,
@@ -11,12 +17,15 @@ import {
 import {
   type DecodeScaleDenominator,
   type ExecutionContext,
+  planOutput,
   prepareDecode,
   type Region,
   readOrientation,
   readPreserved,
+  selectDecodeScaleDenominator,
 } from './executor.ts'
 import { validateImageDimensions } from './limits.ts'
+import type { ExifOrientation } from './orient.ts'
 import { frameSelection, isMetadataOperation, metadataSelection } from './pipeline.ts'
 import { decodeColorOptions } from './pipeline-color.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
@@ -28,6 +37,7 @@ import {
 } from './precision-plan.ts'
 import { withSourceSession } from './source.ts'
 import {
+  encoderStorage,
   measurePass,
   thumbnail,
   validateBudget,
@@ -77,6 +87,7 @@ export interface ImageExecutionPlanDescription {
 const explainImageInSession = async (
   input: ReturnType<ImageExecutionPlanTarget[typeof imageExecutionPlanInput]>,
   options: Readonly<ExplainImageOptions> = {},
+  inspected?: (frame: JpegWorkingFrame, orientation: ExifOrientation) => void,
 ): Promise<ImageExecutionPlanDescription> => {
   const context: ExecutionContext = input.context
   const operations = input.operations
@@ -165,6 +176,7 @@ const explainImageInSession = async (
           scaleDenominator,
         )
       : undefined
+  if (layout) inspected?.(layout.frame, sourceOrientation)
   return Object.freeze({
     version: 1,
     source: Object.freeze({
@@ -265,4 +277,97 @@ export async function explainImage(
   if (directImageExecutionPlan in image) return image[directImageExecutionPlan](options)
   const input = image[imageExecutionPlanInput]()
   return withSourceSession(input.context.source, () => explainImageInSession(input, options))
+}
+
+// JPEG quality trials use the ordinary resize for the first attempt. Smaller
+// attempts use exact fill sizes, including height-first rounding on thin images.
+export async function explainJpegTrials(
+  image: ImageExecutionPlanTarget,
+  limit: number,
+  signal?: AbortSignal,
+) {
+  if (!Number.isSafeInteger(limit) || limit < 1) throw invalidInput('Invalid JPEG file limit')
+  const input = image[imageExecutionPlanInput]()
+  const { options } = thumbnail(input.operations)
+  if (options.optimize || options.progressive)
+    throw unsupportedOperation('JPEG trials require the baseline writer')
+  let header: { frame: JpegWorkingFrame; orientation: ExifOrientation } | undefined
+  const explained = await withSourceSession(input.context.source, () =>
+    explainImageInSession(
+      input,
+      {
+        destination: 'sink',
+        maxWorkingBytes: Number.MAX_SAFE_INTEGER,
+        ...(signal && { signal }),
+      },
+      (frame, orientation) => {
+        header = { frame, orientation }
+      },
+    ),
+  )
+  if (!header || !explained.workingMemory) throw unsupportedOperation('Missing JPEG trial bound')
+  const { frame, orientation } = header
+  const { width: w, height: h } = explained.output
+  // Bound planning time independently of the input pixel limit.
+  if (w + h > 8192)
+    throw unsupportedOperation(
+      'For JPEG size trials choose a width and height totaling at most 8192 pixels.',
+    )
+  let largest = {
+    width: w,
+    height: h,
+    scaleDenominator: explained.scaleDenominator,
+    pass: explained.workingMemory,
+  }
+  const { file } = encoderStorage({ width: w, height: h, options })
+  const measure = (width: number, height: number) => {
+    const { decoderRegion, stages } = planOutput(
+      frame.width,
+      frame.height,
+      'jpeg',
+      [{ type: 'autoOrient' }, { type: 'resize', width, height, fit: 'fill' }],
+      orientation,
+    )
+    const matchChroma = needsChromaDetail(frame, (_w, _h, _crop, sampling) =>
+      selectDecodeScaleDenominator(decoderRegion, stages, true, sampling),
+    )
+    const scaleDenominator = selectDecodeScaleDenominator(
+      decoderRegion,
+      stages,
+      true,
+      subsampling(frame.components, matchChroma),
+    )
+    const pass = measurePass(
+      { ...frame, matchChroma },
+      orientation,
+      [
+        {
+          width,
+          height,
+          options,
+          scaleDenominator,
+          stages,
+          name: 'output',
+          key: 'output',
+          collect: false,
+        },
+      ],
+      Number.MAX_SAFE_INTEGER,
+      scaleDenominator,
+    )
+    if (pass.requiredBytes > largest.pass.requiredBytes)
+      largest = { width, height, scaleDenominator, pass }
+  }
+  // Each next dimension is rounded from the original aspect ratio. Include
+  // both supersets since decoder scale and filter storage are not monotone.
+  if (Math.max(w, h) > 32) {
+    for (let x = 1; x < w; x++) measure(x, Math.max(1, Math.round((x * h) / w)))
+    for (let y = 1; y < h; y++) measure(Math.max(1, Math.round((y * w) / h)), y)
+  }
+  // At fixed sampling the initial MCU count and quality bound every file.
+  const trialBytes = trialReservation(limit, file)
+  const requiredBytes = largest.pass.requiredBytes + trialBytes
+  if (!Number.isSafeInteger(requiredBytes))
+    throw unsupportedOperation('JPEG trial bound exceeds safe integer range')
+  return { explained, largest, trialBytes, requiredBytes }
 }
