@@ -123,6 +123,7 @@ export interface Report {
   svg: boolean
   recover?: boolean
   source: SourceDescription
+  inputFormat: string
   facts: string[]
   parts: Part[]
   outputs: Output[]
@@ -151,6 +152,7 @@ export interface Report {
   losses: string[]
   cameraTagsRemoved?: boolean
   keepsAnimation?: boolean
+  preview?: boolean
   tags?: string[]
   label: string
   message: string
@@ -328,7 +330,7 @@ async function jpegDetails(file: File, result: Report) {
   if (source.orientation && source.orientation !== 1) {
     result.comparison = await preview(without(bytes, 225, 'Exif'))
     result.message =
-      'The simple handler removes the orientation tag before turning the picture. The web copy turns it upright first.'
+      'The simple handler removes the orientation tag without applying it. The web copy applies it first.'
     result.label = 'Orientation tag removed'
     return
   }
@@ -426,6 +428,44 @@ async function detail(input: Blob) {
   return canvas.convertToBlob()
 }
 
+function describe(r: Report): Reply {
+  const count = r.source.pages ?? 1
+  const {
+    declared,
+    stored,
+    width,
+    height,
+    orientation,
+    bitDepth,
+    frames,
+    color,
+    metadata,
+    pictures,
+    unchecked,
+  } = r.source
+  r.facts = [
+    r.inputFormat,
+    declared?.mimeTypeMatches === false && `Declared ${declared.mimeType}`,
+    declared?.nameMatches === false && 'The file name does not match the format',
+    !r.svg && stored ? `${stored.width} × ${stored.height} stored` : `${width} × ${height}`,
+    color?.model?.toUpperCase(),
+    color?.profile,
+    color?.hdr && `HDR ${color.hdr}`,
+    ...metadata.map((tag) => (tag === 'position' ? 'Position' : tag.toUpperCase())),
+    pictures.length > 1 && `${pictures.length + (r.source.morePictures ?? 0)} pictures`,
+    ...(r.source.parts ?? []),
+    ...(unchecked?.map((label) => `Not checked · ${label}`) ?? []),
+    orientation && orientation > 1 && `Orientation ${orientation}`,
+    orientation && orientation > 1 && width && height && `${width} × ${height} upright`,
+    bitDepth && `${bitDepth} bit${bitDepth === 1 ? '' : 's'} per channel`,
+    r.source.hasAlpha && 'Alpha channel',
+    count > 1 && `${count} pages`,
+    frames > 1 && `${frames} frames`,
+    ...r.facts,
+  ].filter((value): value is string => typeof value === 'string' && value.length > 0)
+  return { report: r }
+}
+
 export async function processFile(
   { file, settings, first }: RequestData,
   stage: (message: string) => void,
@@ -467,6 +507,13 @@ export async function processFile(
   const result: Report = {
     svg,
     source,
+    inputFormat: svg
+      ? 'SVG'
+      : format === 'webp'
+        ? 'WebP'
+        : source.mimeType === 'image/heic'
+          ? 'HEIC'
+          : format.toUpperCase(),
     facts,
     outputs: [],
     parts: [],
@@ -480,9 +527,9 @@ export async function processFile(
   }
   if (width * height > 8000000 && format === 'jpeg') {
     result.mode = 'memory'
-    result.label = 'All pixels in memory'
+    result.label = 'One RGBA buffer'
     result.message =
-      'A canvas uses four bytes per pixel. Each square shows how much memory that step takes.'
+      'Compare one RGBA buffer at four bytes per pixel with the upper bound for the copies.'
   } else if (source.kind === 'layers') {
     result.message = 'A flat preview loses the separate layers. Keep the original for editing.'
   }
@@ -493,7 +540,7 @@ export async function processFile(
       memory.status === 'over'
         ? 'These copies exceed this limit.'
         : 'The library cannot confirm this limit. No copies were made.'
-    return { report: result }
+    return describe(result)
   }
   stage('Making and checking the copies')
   // Show the actual first frame while encoding the complete animation.
@@ -520,7 +567,7 @@ export async function processFile(
         rows && height
           ? `The reader could open ${rows} of ${height} rows. Missing rows may look gray.`
           : 'A partial picture may have missing detail or incorrect colors.'
-      return { report: result }
+      return describe(result)
     }
     throw error
   }
@@ -549,7 +596,14 @@ export async function processFile(
     source.metadata.includes('exif') &&
     finished.checks.some((c) => c.name === 'metadata' && c.actual === 'none')
   for (const c of changes) {
-    if (c.code === 'RESIZED') result.losses.push('Full resolution')
+    if (format === 'dng' && c.code === 'LEVEL_USED') {
+      result.preview = true
+      result.losses.push('Raw sensor data')
+    } else if (c.code === 'RESIZED') result.losses.push('Full resolution')
+    else if (c.code === 'COLOR_CONVERTED' && source.color?.model === 'cmyk')
+      result.losses.push('CMYK channels')
+    else if (c.code === 'LOSSY_ENCODING')
+      result.losses.push('Lossy compression can remove fine detail.')
     else if (c.code === 'PRECISION_REDUCED') result.losses.push('Extra precision')
     else if (c.code === 'ALPHA_FLATTENED') result.losses.push('Transparency')
     else if (c.code === 'LAYERS_MERGED') result.losses.push('Editable layers')
@@ -618,7 +672,8 @@ export async function processFile(
             blob: await preview(file.slice(start, start + size)),
           })
       }
-      result.message = changes.find((c) => c.code === 'LEVEL_USED')?.message ?? ''
+      result.message =
+        changes.find((c) => c.code === 'LEVEL_USED' || c.code === 'VALUES_TO_COLORS')?.message ?? ''
     }
     if (format === 'jpeg')
       await jpegDetails(file, result).catch(() => facts.push('Extra pictures not fully checked'))
@@ -660,8 +715,8 @@ export async function processFile(
       height >= 600 &&
       width * height <= 5000000 &&
       settings.format !== 'jpeg' &&
-      largest.width >= 206 &&
-      largest.height >= 103
+      (result.outputs[0]?.width ?? 0) >= 167 &&
+      (result.outputs[0]?.height ?? 0) >= 89
     ) {
       const sample = result.outputs[0]
       if (!sample) throw Error('No small copy')
@@ -675,9 +730,9 @@ export async function processFile(
         result.jpegBytes = other.bytes.length
         result.comparison = await detail(blob(other.bytes, other.mimeType))
         result.alternate = await detail(sample.blob)
-        result.label = 'JPEG at the same byte limit'
+        result.label = 'Detail of the small JPEG copy'
         result.message =
-          'The two small copies have the same byte limit. Compare the same 90 × 60 pixels at 8×.'
+          'The small web copy sets the JPEG byte limit. Compare the same 90 × 60 pixels in both.'
       }
     } else if (source.hasAlpha && settings.format !== 'jpeg') {
       const bitmap = await createImageBitmap(largest.blob)
@@ -726,15 +781,14 @@ export async function processFile(
   }
   if (result.mode === 'memory' && result.required === undefined)
     result.message =
-      'A canvas uses four bytes per pixel. The library cannot estimate a maximum for these copies.'
+      'One RGBA buffer uses four bytes per pixel. The library cannot bound these copies.'
   if (format === 'bmp') {
     result.mode = 'file'
     result.label = 'Keep the original'
     result.message = 'Compare the space taken by the original and the largest web copy.'
   }
   if (svg) {
-    result.message =
-      `We drew the SVG at ${width} × ${height} pixels before resizing it. ${result.message}`.trim()
+    result.message = `We drew the SVG at ${width} × ${height} pixels. ${result.message}`.trim()
     if (!result.comparison) {
       const drawn = await convert(
         input,
@@ -761,5 +815,5 @@ export async function processFile(
     const native = await browserView(file, largest.width, largest.height).catch(() => undefined)
     if (native) result.comparison = native
   }
-  return { report: result }
+  return describe(result)
 }
