@@ -56,7 +56,7 @@ async function fixture(job: Job) {
     const data = optional(job) ? await picture(id) : inputs[job]
     assert.equal(hash(data), sha256, 'Fixture changed')
     const part = `${file}.${process.pid}`
-    writeFileSync(part, data, { flag: 'wx' })
+    writeFileSync(part, data, { flag: 'wx', mode: 0o600 })
     renameSync(part, file)
   } else if (job === 'scan-page') scanSource()
   const data = readFileSync(file)

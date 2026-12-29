@@ -1,5 +1,5 @@
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
-import { closeSync, existsSync, mkdtempSync, openSync } from 'node:fs'
+import { closeSync, existsSync, mkdtempSync, openSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hash, type Job, proofs, stressChecks } from './check.mts'
@@ -245,13 +245,14 @@ export function invoke(row: Row, job: Job, assets: string) {
             ? ['--no-node-snapshot']
             : []
   const calls = row.settings?.calls ?? 1
-  // Chrome puts a Unix socket under TMPDIR. Keep the same directory with a short
+  // Chrome puts a Unix socket under TMPDIR. Give it a folder of its own with a short
   // name while the adapter and Chrome are alive, even if the caller used a long path.
   const chrome = mode === 'chromium-page' || mode === 'chromium-worker'
-  const fd =
+  const temporary =
     chrome && process.platform === 'linux' && existsSync('/proc/self/fd')
-      ? openSync(tmpdir(), 'r')
+      ? mkdtempSync(join(tmpdir(), 'chrome-'))
       : undefined
+  const fd = temporary === undefined ? undefined : openSync(temporary, 'r')
   try {
     const start = performance.now()
     const result = spawnSync(bin, [...args, adapter, mode, job, String(calls), row.pass], {
@@ -270,5 +271,7 @@ export function invoke(row: Row, job: Job, assets: string) {
     return outcome(row, job, result, performance.now() - start)
   } finally {
     if (fd !== undefined) closeSync(fd)
+    if (temporary !== undefined)
+      rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 }

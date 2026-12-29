@@ -40,10 +40,11 @@ async function run(input: Uint8Array, port: MessagePort) {
 
 addEventListener(
   'message',
-  (event: MessageEvent<unknown>) => {
-    const port = event.ports[0]
-    if (!(event.data instanceof Uint8Array) || !port) return
-    run(event.data, port)
+  ({ data, origin, ports: [port] }: MessageEvent<unknown>) => {
+    // Messages of the page that made this worker have no origin.
+    if (origin && origin !== globalThis.origin) return
+    if (!(data instanceof Uint8Array) || !port) return
+    run(data, port)
       .then(
         () => port.postMessage('closed'),
         (error: unknown) => port.postMessage(String(error)),

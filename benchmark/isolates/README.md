@@ -13,8 +13,8 @@ npm run bench:isolates -- --jobs cite --modes agent,binding
 ```
 
 Build again after editing the library. Keep the build unchanged through the run. Each command
-prints the result path. By default it writes to the system temporary directory. Set `TMPDIR`
-to keep the files together. Use a new file name for each run and export.
+prints the result path. By default it makes a new folder in the system temporary directory. Set
+`TMPDIR` to keep these folders together. Use a new file name for each `--out` and export.
 
 ## Choose the work
 

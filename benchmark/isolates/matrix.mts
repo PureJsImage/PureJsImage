@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { renameSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, renameSync, writeFileSync } from 'node:fs'
 import { arch, cpus, platform, release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -57,7 +57,6 @@ function options() {
 const targets: Target[] = []
 async function main() {
   const v = options()
-  const output = v.out ?? join(tmpdir(), `isolates-${Date.now()}-${process.pid}.json`)
   if (v.help) {
     console.log(
       `See benchmark/isolates/README.md. Choose --smoke, --full, --stress, --managed, --convenience or --jobs ${jobs.join(',')} --modes ${modes.join(',')} [--calls N --trials N --no-instrument --label NAME --package FILE.tgz | --checkout DIR --baseline FILE.tgz --out FILE]. Export with --report FILE --csv FILE --site FILE.`,
@@ -149,6 +148,8 @@ async function main() {
     },
     rows: [],
   }
+  // Nobody else can put a file at this path before us.
+  const output = v.out ?? join(mkdtempSync(join(tmpdir(), 'isolates-')), 'result.json')
   writeFileSync(output, JSON.stringify(result), { flag: 'wx' })
   const save = (row: Row) => {
     readResult({ schema, rows: [row] })
