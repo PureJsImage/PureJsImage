@@ -1094,25 +1094,22 @@ const filterNormalEdge = (
     const q1 = data[pixel + step] ?? 0
     const delta = q0 - p0
     if (delta === 0 && p1 === q1) continue
-    const dp = Math.abs(p1 - p0),
-      dq = Math.abs(q1 - q0)
-    const highVariance = dp > varianceThreshold || dq > varianceThreshold
+    const inner = Math.max(Math.abs(p1 - p0), Math.abs(q1 - q0))
+    if (inner > interiorLimit || Math.abs(delta) * 2 + (Math.abs(p1 - q1) >> 1) > simpleLimit)
+      continue
+    const highVariance = inner > varianceThreshold
     // At an internal edge without high variance, a change of one
     // rounds to zero for both inner taps and therefore the outer pair.
     if (!macroblockEdge && !highVariance && Math.abs(delta) <= 1) continue
-    if (
-      Math.abs(delta) * 2 + (Math.abs(p1 - q1) >> 1) > simpleLimit ||
-      dp > interiorLimit ||
-      dq > interiorLimit
-    )
-      continue
     const p2 = data[pixel - 3 * step] ?? 0
     const q2 = data[pixel + 2 * step] ?? 0
     if (
-      Math.abs(p2 - p1) > interiorLimit ||
-      Math.abs(q1 - q2) > interiorLimit ||
-      Math.abs((data[pixel - 4 * step] ?? 0) - p2) > interiorLimit ||
-      Math.abs(q2 - (data[pixel + 3 * step] ?? 0)) > interiorLimit
+      Math.max(
+        Math.abs(p2 - p1),
+        Math.abs(q1 - q2),
+        Math.abs((data[pixel - 4 * step] ?? 0) - p2),
+        Math.abs(q2 - (data[pixel + 3 * step] ?? 0)),
+      ) > interiorLimit
     )
       continue
     if (macroblockEdge && !highVariance) {
@@ -1129,14 +1126,13 @@ const filterNormalEdge = (
       continue
     }
     let adjustment = 3 * (q0 - p0)
-    const outerTaps = highVariance || macroblockEdge
-    if (outerTaps) adjustment += saturateInt8(p1 - q1)
+    if (highVariance) adjustment += saturateInt8(p1 - q1)
     adjustment = saturateInt8(adjustment)
     const first = Math.min(127, adjustment + 4) >> 3
     const second = Math.min(127, adjustment + 3) >> 3
     data[pixel - step] = clampByte(p0 + second)
     data[pixel] = clampByte(q0 - first)
-    if (!outerTaps) {
+    if (!highVariance) {
       const outer = (first + 1) >> 1
       data[pixel - 2 * step] = clampByte(p1 + outer)
       data[pixel + step] = clampByte(q1 - outer)

@@ -369,17 +369,16 @@ interface WebpPixelSource {
 const unpackArgbRow = (
   pixels: Uint32Array,
   start: number,
-  data: Uint8Array,
+  data: DataView,
   target: number,
   width: number,
 ): void => {
   const end = start + width
   for (let index = start; index < end; index += 1) {
     const color = pixels[index] ?? 0
-    data[target++] = color >>> 16
-    data[target++] = color >>> 8
-    data[target++] = color
-    data[target++] = color >>> 24
+    const rgba = (color & 0xff00ff00) | ((color & 255) << 16) | ((color >>> 16) & 255)
+    data.setUint32(target, rgba, true)
+    target += 4
   }
 }
 
@@ -406,6 +405,7 @@ class WebpPixelDecoder implements ImageDecoder {
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
     const region = decodeRegion(this.width, this.height, request)
     const alphaRows = this.#alpha?.rows()[Symbol.iterator]()
+    let unpacked: { data: Uint8Array; view: DataView } | undefined
     for (const block of this.#source.rows()) {
       const sourceStart = Math.max(block.y, region.y)
       const sourceEnd = Math.min(block.y + block.height, region.y + region.height)
@@ -420,6 +420,8 @@ class WebpPixelDecoder implements ImageDecoder {
       const stride = region.width * 4
       const pixels = block.pixels
       let data: Uint8Array
+      let release = block.release
+      let released = false
       if (pixels instanceof Uint8Array) {
         const firstRow = sourceStart - block.y
         if (region.width === this.width) {
@@ -432,10 +434,18 @@ class WebpPixelDecoder implements ImageDecoder {
           }
         }
       } else {
-        data = new Uint8Array(stride * blockHeight)
+        if (unpacked?.data.byteLength !== stride * blockHeight) {
+          const output = new Uint8Array(stride * blockHeight)
+          unpacked = { data: output, view: new DataView(output.buffer) }
+        }
+        data = unpacked.data
+        const view = unpacked.view
+        release = () => {
+          released = true
+        }
         for (let row = 0; row < blockHeight; row += 1) {
           const sourceIndex = (sourceStart + row - block.y) * this.width + region.x
-          unpackArgbRow(pixels, sourceIndex, data, row * stride, region.width)
+          unpackArgbRow(pixels, sourceIndex, view, row * stride, region.width)
         }
       }
       if (alphaRows) {
@@ -463,8 +473,11 @@ class WebpPixelDecoder implements ImageDecoder {
         stride,
         format: 'rgba8',
         data,
-        ...(block.release ? { release: block.release } : {}),
+        ...(release ? { release } : {}),
       }
+      // Only reuse a VP8L row released before the next request. A late
+      // release belongs to its original row and cannot free a newer one.
+      if (!released) unpacked = undefined
     }
   }
 }

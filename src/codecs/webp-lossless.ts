@@ -314,6 +314,64 @@ class BitReader {
     }
   }
 
+  // A 32-bit word at any bit offset holds three complete root lookups.
+  // Stop before a copy, a long code or the tail and let the checked reader resume.
+  readRgbRun(
+    group: PrefixGroup,
+    row: Uint32Array,
+    x: number,
+    end: number,
+    history: Uint32Array,
+    rowStart: number,
+    historyMask: number,
+    cache: Uint32Array | undefined,
+    hashShift: number,
+  ): number {
+    const { green, red, blue, alpha } = group
+    if (
+      alpha.singleSymbol === undefined ||
+      green.singleSymbol !== undefined ||
+      red.singleSymbol !== undefined ||
+      blue.singleSymbol !== undefined
+    )
+      return x
+    const gMask = (1 << green.lookupBits) - 1
+    const rMask = (1 << red.lookupBits) - 1
+    const bMask = (1 << blue.lookupBits) - 1
+    const a = alpha.singleSymbol << 24
+    let offset = this.#offset
+    let shift = this.#bitOffset
+    for (; x < end && offset + 4 <= this.#end; x++) {
+      const bits = this.#view.getUint32(offset, true) >>> shift
+      const g = green.lookup[bits & gMask] ?? 0
+      if (!(g & 15)) break
+      const symbol = g >>> 4
+      let pixel: number
+      let used = g & 15
+      if (symbol < 256) {
+        const r = red.lookup[(bits >>> used) & rMask] ?? 0
+        used += r & 15
+        const b = blue.lookup[(bits >>> used) & bMask] ?? 0
+        if (!(r & 15) || !(b & 15)) break
+        used += b & 15
+        pixel = a | ((r >>> 4) << 16) | (symbol << 8) | (b >>> 4)
+      } else {
+        const index = symbol - 280
+        if (!cache || index < 0 || index >= cache.length) break
+        pixel = cache[index] ?? 0
+      }
+      shift += used
+      offset += shift >>> 3
+      shift &= 7
+      history[(rowStart + x) & historyMask] = pixel
+      row[x] = pixel
+      if (cache) cache[Math.imul(0x1e35a7bd, pixel) >>> hashShift] = pixel
+    }
+    this.#offset = offset
+    this.#bitOffset = shift
+    return x
+  }
+
   readBits(length: number): number {
     if (length < 0 || length > 24) throw invalidInput('WebP bit length is invalid')
     const value = this.peekBits(length)
@@ -678,32 +736,9 @@ function* decodeImageRows(
       const groupIndex = metaCodes ? ((metaCodes[metaIndex] ?? 0) >>> 8) & 0xffff : 0
       const group = groups[groupIndex]
       if (!group) throw invalidInput('WebP meta prefix code is invalid')
-      // Three root lookups fit in 24 bits. Commit only complete literals,
-      // leaving long codes, copies and cache references at the original cursor.
-      const { green, red, blue, alpha } = group
-      if (
-        !cache &&
-        alpha.singleSymbol !== undefined &&
-        green.singleSymbol === undefined &&
-        red.singleSymbol === undefined &&
-        blue.singleSymbol === undefined
-      ) {
-        const bits = reader.peekBits(24)
-        const g = green.lookup[bits & ((1 << green.lookupBits) - 1)] ?? 0
-        if (g < 4096 && g & 15) {
-          const r = red.lookup[(bits >>> (g & 15)) & ((1 << red.lookupBits) - 1)] ?? 0
-          const used = (g & 15) + (r & 15)
-          const b = blue.lookup[(bits >>> used) & ((1 << blue.lookupBits) - 1)] ?? 0
-          if (r & 15 && b & 15) {
-            reader.dropBits(used + (b & 15))
-            const pixel =
-              (alpha.singleSymbol << 24) | ((r >>> 4) << 16) | ((g >>> 4) << 8) | (b >>> 4)
-            history[(rowStart + x) & historyMask] = pixel
-            row[x++] = pixel
-            continue
-          }
-        }
-      }
+      const end = metaCodes ? Math.min(width, ((x >>> prefixBits) + 1) << prefixBits) : width
+      x = reader.readRgbRun(group, row, x, end, history, rowStart, historyMask, cache, hashShift)
+      if (x === end) continue
       const symbol = readHuffmanSymbol(reader, group.green)
       const position = rowStart + x
       let color: number
@@ -779,57 +814,9 @@ const halfGradientPair = (left: number, top: number, diagonal: number): number =
   return clampPair(base + half + 0x00800080)
 }
 
+// Halve only the differing bits, with no carry between channels.
 const average = (first: number, second: number): number =>
-  pack(
-    (channel(first, 24) + channel(second, 24)) >>> 1,
-    (channel(first, 16) + channel(second, 16)) >>> 1,
-    (channel(first, 8) + channel(second, 8)) >>> 1,
-    (channel(first, 0) + channel(second, 0)) >>> 1,
-  )
-
-const select = (left: number, top: number, topLeft: number): number => {
-  let leftDistance = 0
-  let topDistance = 0
-  for (let shift = 24; shift >= 0; shift -= 8) {
-    const estimate = channel(left, shift) + channel(top, shift) - channel(topLeft, shift)
-    leftDistance += Math.abs(estimate - channel(left, shift))
-    topDistance += Math.abs(estimate - channel(top, shift))
-  }
-  return leftDistance < topDistance ? left : top
-}
-
-const predictor = (
-  mode: number,
-  left: number,
-  top: number,
-  topLeft: number,
-  topRight: number,
-): number => {
-  if (mode === 0) return 0xff000000
-  if (mode === 1) return left
-  if (mode === 2) return top
-  if (mode === 3) return topRight
-  if (mode === 4) return topLeft
-  if (mode === 5) return average(average(left, topRight), top)
-  if (mode === 6) return average(left, topLeft)
-  if (mode === 7) return average(left, top)
-  if (mode === 8) return average(topLeft, top)
-  if (mode === 9) return average(top, topRight)
-  if (mode === 10) return average(average(left, topLeft), average(top, topRight))
-  if (mode === 11) return select(left, top, topLeft)
-  if (mode === 12) {
-    return (
-      gradientPair(left, top, topLeft) | (gradientPair(left >>> 8, top >>> 8, topLeft >>> 8) << 8)
-    )
-  }
-  if (mode === 13) {
-    return (
-      halfGradientPair(left, top, topLeft) |
-      (halfGradientPair(left >>> 8, top >>> 8, topLeft >>> 8) << 8)
-    )
-  }
-  throw invalidInput('WebP predictor mode is invalid')
-}
+  (first & second) + (((first ^ second) & 0xfefefefe) >>> 1)
 
 const addPixels = (residual: number, predicted: number): number =>
   pack(
@@ -929,22 +916,47 @@ const inversePredictorRow = (
       }
     } else if (mode === 2) {
       for (; x < end; x += 1) row[x] = addPacked(row[x] ?? 0, previous[x] ?? 0)
+    } else if (mode === 0) {
+      for (; x < end; x++) row[x] = (row[x] ?? 0) + 0xff000000
+    } else if (mode === 4) {
+      for (; x < end; x++) row[x] = addPacked(row[x] ?? 0, previous[x - 1] ?? 0)
+    } else if (mode === 11) {
+      let left = row[x - 1] ?? 0
+      for (; x < end; x++) {
+        left = addPacked(row[x] ?? 0, selectPacked(left, previous[x] ?? 0, previous[x - 1] ?? 0))
+        row[x] = left
+      }
+    } else if (mode === 12 || mode === 13) {
+      let left = row[x - 1] ?? 0
+      let diagonal = previous[x - 1] ?? 0
+      for (; x < end; x++) {
+        const top = previous[x] ?? 0
+        const predicted =
+          mode === 12
+            ? gradientPair(left, top, diagonal) |
+              (gradientPair(left >>> 8, top >>> 8, diagonal >>> 8) << 8)
+            : halfGradientPair(left, top, diagonal) |
+              (halfGradientPair(left >>> 8, top >>> 8, diagonal >>> 8) << 8)
+        left = addPacked(row[x] ?? 0, predicted)
+        row[x] = left
+        diagonal = top
+      }
     } else {
-      for (; x < end; x += 1) {
-        const left = row[x - 1] ?? 0
+      if (mode > 13) throw invalidInput('WebP predictor mode is invalid')
+      let left = row[x - 1] ?? 0
+      for (; x < end; x++) {
         const top = previous[x] ?? 0
         const topLeft = previous[x - 1] ?? 0
-        const predicted =
-          mode === 11
-            ? selectPacked(left, top, topLeft)
-            : predictor(
-                mode,
-                left,
-                top,
-                topLeft,
-                x === last ? (row[0] ?? 0) : (previous[x + 1] ?? 0),
-              )
-        row[x] = addPacked(row[x] ?? 0, predicted)
+        const topRight = x === last ? (row[0] ?? 0) : (previous[x + 1] ?? 0)
+        let predicted = topRight
+        if (mode === 5) predicted = average(average(left, topRight), top)
+        else if (mode === 6) predicted = average(left, topLeft)
+        else if (mode === 7) predicted = average(left, top)
+        else if (mode === 8) predicted = average(topLeft, top)
+        else if (mode === 9) predicted = average(top, topRight)
+        else if (mode === 10) predicted = average(average(left, topLeft), average(top, topRight))
+        left = addPacked(row[x] ?? 0, predicted)
+        row[x] = left
       }
     }
   }
@@ -955,40 +967,31 @@ const inverseColorRow = (
   width: number,
   y: number,
   transform: Extract<Transform, { type: 'color' }>,
+  subtractGreen: boolean,
 ): void => {
   const rowOffset = (y >>> transform.sizeBits) * transform.width
-  let lastColor = -1
-  let lastElement = -1
-  let restored = 0
-  for (let x = 0; x < width; x += 1) {
+  const tileWidth = 1 << transform.sizeBits
+  for (let x = 0; x < width; ) {
     const element = transform.data[rowOffset + (x >>> transform.sizeBits)] ?? 0
-    const color = row[x] ?? 0
-    if (color !== lastColor || element !== lastElement) {
-      // VP8L treats the three multipliers and the input channels as signed bytes.
+    const end = Math.min(x + tileWidth, width)
+    // VP8L treats the three multipliers and the input channels as signed bytes.
+    const greenToRed = (element << 24) >> 24
+    const greenToBlue = (element << 16) >> 24
+    const redToBlue = (element << 8) >> 24
+    for (; x < end; x++) {
+      const color = row[x] ?? 0
       const green = (color << 16) >> 24
-      const greenToRed = (element << 24) >> 24
-      const greenToBlue = (element << 16) >> 24
-      const redToBlue = (element << 8) >> 24
       const red = ((color >>> 16) + ((greenToRed * green) >> 5)) & 255
       const blue = color + ((greenToBlue * green) >> 5) + ((redToBlue * ((red << 24) >> 24)) >> 5)
-      restored = (color & 0xff00ff00) | (red << 16) | (blue & 255)
-      lastColor = color
-      lastElement = element
+      const restored = (color & 0xff00ff00) | (red << 16) | (blue & 255)
+      row[x] = subtractGreen ? addGreen(restored) : restored
     }
-    row[x] = restored
   }
 }
 
 const inverseSubtractGreen = (pixels: Uint32Array): void => {
   for (let index = 0; index < pixels.length; index += 1) {
-    const color = pixels[index] ?? 0
-    const green = channel(color, 8)
-    pixels[index] = pack(
-      channel(color, 24),
-      channel(color, 16) + green,
-      green,
-      channel(color, 0) + green,
-    )
+    pixels[index] = addGreen(pixels[index] ?? 0)
   }
 }
 
@@ -1129,7 +1132,9 @@ function* decodeLosslessImageRows(
             transform.sizeBits,
           )
         ) {
-          inverseColorRow(row, currentWidth, y, transform)
+          const subtractGreen = !kernel && transforms[index - 1]?.type === 'subtract-green'
+          inverseColorRow(row, currentWidth, y, transform, subtractGreen)
+          if (subtractGreen) index -= 1
         }
       } else {
         const modeOffset = (y >>> transform.sizeBits) * transform.width
