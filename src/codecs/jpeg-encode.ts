@@ -1,5 +1,6 @@
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { asciiBytes } from '../host-globals.ts'
 import { defaultImageLimits } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
@@ -507,6 +508,15 @@ const writeJpegPreamble = (
     writer.word(metadata.exif.byteLength + 8)
     writer.bytes(Uint8Array.of(0x45, 0x78, 0x69, 0x66, 0, 0))
     writer.bytes(metadata.exif)
+  }
+  if (metadata?.xmp) {
+    const id = asciiBytes('http://ns.adobe.com/xap/1.0/\0')
+    const length = metadata.xmp.length + id.length + 2
+    if (length > 65535) throw limitExceeded('XMP exceeds one JPEG APP1 segment')
+    writer.word(0xffe1)
+    writer.word(length)
+    writer.bytes(id)
+    writer.bytes(metadata.xmp)
   }
   if (metadata?.icc) {
     if (grayscale) throw invalidInput('Preserved ICC profile does not match JPEG grayscale output')

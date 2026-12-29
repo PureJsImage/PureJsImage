@@ -2491,15 +2491,18 @@ export class LossyWebpEncoder implements ImageEncoder {
     }
     const icc = this.#metadata?.icc
     const exif = this.#metadata?.exif
+    const xmp = this.#metadata?.xmp
     if (icc && iccColorSpace(icc) !== 'rgb')
       throw invalidInput('Preserved ICC profile does not match WebP RGB output pixels')
-    const extended = alpha !== undefined || icc !== undefined || exif !== undefined
+    const extended =
+      alpha !== undefined || icc !== undefined || exif !== undefined || xmp !== undefined
     const vp8Length = vp8.frameTag.length + vp8.firstPartition.length + vp8.tokenPartition.length
     const vp8Padding = vp8Length & 1
     const alphaLength = alphaPayload ? 1 + alphaPayload.byteLength : 0
     const alphaPadding = alphaLength & 1
     const iccBytes = icc ? 8 + icc.byteLength + (icc.byteLength & 1) : 0
     const exifBytes = exif ? 8 + exif.byteLength + (exif.byteLength & 1) : 0
+    const xmpBytes = xmp ? 8 + xmp.byteLength + (xmp.byteLength & 1) : 0
     const bodyLength = extended
       ? 4 +
         18 +
@@ -2508,7 +2511,8 @@ export class LossyWebpEncoder implements ImageEncoder {
         8 +
         vp8Length +
         vp8Padding +
-        exifBytes
+        exifBytes +
+        xmpBytes
       : 4 + 8 + vp8Length + vp8Padding
     const output = new Uint8Array(8 + bodyLength)
     output.set([82, 73, 70, 70], 0)
@@ -2518,7 +2522,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     if (extended) {
       output.set([86, 80, 56, 88], offset)
       uint32(output, offset + 4, 10)
-      output[offset + 8] = (icc ? 0x20 : 0) | (alpha ? 0x10 : 0) | (exif ? 0x08 : 0)
+      output[offset + 8] = (icc ? 0x20 : 0) | (alpha ? 0x10 : 0) | (exif ? 0x08 : 0) | (xmp ? 4 : 0)
       uint24(output, offset + 12, this.#width - 1)
       uint24(output, offset + 15, this.#height - 1)
       offset += 18
@@ -2547,6 +2551,12 @@ export class LossyWebpEncoder implements ImageEncoder {
       output.set([69, 88, 73, 70], offset)
       uint32(output, offset + 4, exif.byteLength)
       output.set(exif, offset + 8)
+      offset += exifBytes
+    }
+    if (xmp) {
+      output.set([88, 77, 80, 32], offset)
+      uint32(output, offset + 4, xmp.byteLength)
+      output.set(xmp, offset + 8)
     }
     await this.#sink.write(output)
   }

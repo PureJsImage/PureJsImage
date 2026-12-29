@@ -1,0 +1,254 @@
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+import { convert, convertMany, explainConvert } from '../src/convert/node.ts'
+import { readXmp } from '../src/photo-metadata.ts'
+
+const source = () =>
+  sharp({ create: { width: 12, height: 8, channels: 4, background: '#93623180' } })
+const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description xmlns:c="http://purl.org/dc/elements/1.1/" xmlns:p="http://ns.adobe.com/photoshop/1.0/" xmlns:t="http://ns.adobe.com/tiff/1.0/" t:Make="wrong" p:Credit="Studio &amp; Co" p:City="private">
+<c:creator><rdf:Seq><rdf:li>Zoë&#10;Lee</rdf:li><rdf:li>小林</rdf:li></rdf:Seq></c:creator>
+<c:rights><rdf:Alt><rdf:li xml:lang="x-default">© Test</rdf:li><rdf:li xml:lang="fr">private</rdf:li></rdf:Alt></c:rights>
+</rdf:Description></rdf:RDF></x:xmpmeta>`
+const tagged = () =>
+  source()
+    .withExif({
+      IFD0: { Make: 'Camera', Model: 'One', Artist: 'wrong', ImageDescription: 'private' },
+      IFD2: {
+        DateTimeOriginal: '2024:02:29 11:00:01',
+        OffsetTimeOriginal: '-04:30',
+        SubSecTimeOriginal: '031',
+        BodySerialNumber: 'private',
+      },
+    })
+    .withXmp(xmp)
+    .jpeg()
+    .toBuffer()
+const formats = ['jpeg', 'png', 'webp', 'avif'] as const
+
+describe('metadata on upload', () => {
+  it.each(formats)('rebuilds only camera, time and attribution fields in %s', async (format) => {
+    const input = await tagged()
+    const result = await convert(input, { format, metadata: 'basic' })
+    const { exif, orientation } = await sharp(result.bytes).metadata()
+    expect(orientation ?? 1).toBe(1)
+    for (const value of ['Camera', 'One', '2024:02:29 11:00:01', '-04:30', '031'])
+      expect(exif?.includes(value), value).toBe(true)
+    const xml = await readXmp(result.bytes)
+    for (const value of ['Zoë Lee', '小林', '© Test', 'Studio &amp; Co'])
+      expect(xml).toContain(value)
+    for (const value of ['private', 'wrong']) {
+      expect(exif?.includes(value)).toBe(false)
+      expect(xml).not.toContain(value)
+    }
+    expect(result.report).not.toContain('Zoë')
+    const again = await convert(result.bytes, { format: 'webp', lossless: true, metadata: 'basic' })
+    expect(await readXmp(again.bytes)).toBe(xml)
+  })
+  it('removes records and trailing bytes from accepted files, also with a byte limit and a sink', async () => {
+    const input = Buffer.concat([await tagged(), Buffer.from('private')])
+    const chunks: Uint8Array[] = []
+    const made = await convert(
+      input,
+      { accept: ['jpeg'], metadata: 'none', maxBytes: 2048 },
+      {
+        sink: {
+          async write(chunk) {
+            chunks.push(chunk)
+          },
+          async close() {},
+          async abort() {},
+        },
+      },
+    )
+    const data = Buffer.concat(chunks)
+    expect(made.unchanged).toBe(false)
+    expect(data.length).toBe(made.size)
+    expect(data.includes('private')).toBe(false)
+    expect(data.readUInt16BE(data.length - 2)).toBe(0xffd9)
+    expect((await sharp(data).metadata()).exif).toBeUndefined()
+    expect(await readXmp(data)).toBeUndefined()
+  })
+  it('counts the fresh blocks in the limit and refuses GIF before writing', async () => {
+    const input = await tagged()
+    const plain = await convert(input, { format: 'png' })
+    await expect(
+      convert(input, { format: 'png', metadata: 'basic', maxBytes: plain.size }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    await expect(explainConvert(input, { format: 'gif', metadata: 'basic' })).rejects.toThrow(/GIF/)
+  })
+  it('uses the declared IIM encoding and skips the caption', async () => {
+    const input = await source().jpeg().toBuffer()
+    const field = (record: number, id: number, value: string) =>
+      Buffer.concat([
+        Buffer.from([28, record, id, 0, Buffer.byteLength(value)]),
+        Buffer.from(value),
+      ])
+    const data = Buffer.concat([
+      field(1, 90, '\x1b%G'),
+      field(2, 80, 'Zoë'),
+      field(2, 110, 'Desk'),
+      field(2, 116, 'Owner'),
+      field(2, 120, 'private'),
+      field(2, 55, '20240229'),
+      field(2, 60, '114501+0530'),
+    ])
+    const resource = Buffer.concat([
+      Buffer.from('Photoshop 3.0\0' + '8BIM'),
+      Buffer.from([4, 4, 0, 0, 0, 0, 0, data.length]),
+      data,
+      Buffer.alloc(data.length % 2),
+    ])
+    const bytes = Buffer.concat([
+      input.subarray(0, 2),
+      Buffer.from([255, 237, 0, resource.length + 2]),
+      resource,
+      input.subarray(2),
+    ])
+    const output = await convert(bytes, { format: 'png', metadata: 'basic' })
+    const info = await sharp(output.bytes).metadata()
+    expect(info.exif?.includes('Owner')).toBe(true)
+    expect(info.exif?.includes('+05:30')).toBe(true)
+    expect(info.xmp?.includes('Zoë')).toBe(true)
+    expect(info.xmp?.includes('Desk')).toBe(true)
+    expect(Buffer.from(output.bytes).includes('private')).toBe(false)
+  })
+  it('does not copy a duplicate or malformed XMP field', async () => {
+    const input = await source().withXmp(xmp.replace('p:City', 'p:Credit')).png().toBuffer()
+    await expect(convert(input, { metadata: 'basic', format: 'webp' })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+    expect(
+      await readXmp((await convert(input, { metadata: 'none', format: 'webp' })).bytes),
+    ).toBeUndefined()
+  })
+})
+
+describe('RGB profile on upload', () => {
+  it('uses the default accept decision for explicit sRGB', async () => {
+    const input = await source().jpeg().toBuffer()
+    const result = await convert(input, { accept: ['jpeg'], color: 'srgb' })
+    expect(result.unchanged).toBe(true)
+    expect(result.recipe.color).toBe('srgb')
+    expect(Buffer.compare(input, result.bytes)).toBe(0)
+  })
+  it('isolates policies in either order and replays the requested space', async () => {
+    const input = await source().withIccProfile('p3').withXmp(xmp).png().toBuffer()
+    const profile = (await sharp(input).metadata()).icc
+    expect(profile).toBeDefined()
+    const keep = { format: 'png', width: 7, color: 'keep', metadata: 'none' } as const
+    const other = { format: 'png', width: 7, color: 'srgb', metadata: 'basic' } as const
+    for (const group of [
+      { keep, other },
+      { other, keep },
+    ]) {
+      const pair = await convertMany(input, group)
+      expect((await sharp(pair.keep.bytes).metadata()).icc).toEqual(profile)
+      expect((await sharp(pair.other.bytes).metadata()).icc).toBeUndefined()
+      expect(await readXmp(pair.keep.bytes)).toBeUndefined()
+      expect(await readXmp(pair.other.bytes)).toContain('Zoë')
+      for (const item of [pair.keep, pair.other]) {
+        expect(Buffer.compare((await convert(input, item.recipe)).bytes, item.bytes)).toBe(0)
+      }
+    }
+  })
+  it('keeps RGB16 and the profile together', async () => {
+    const input = await source().toColourspace('rgb16').withIccProfile('p3').png().toBuffer()
+    const { bytes } = await convert(input, { format: 'png', color: 'keep' })
+    const info = await sharp(bytes).metadata()
+    expect(info.bitsPerSample).toBe(16)
+    expect(info.icc).toEqual((await sharp(input).metadata()).icc)
+    const samples = (b: Uint8Array) =>
+      sharp(b, { ignoreIcc: true }).toColourspace('rgb16').raw({ depth: 'ushort' }).toBuffer()
+    expect(await samples(bytes)).toEqual(await samples(input))
+  })
+  it('maps a background from sRGB before filling a P3 picture', async () => {
+    const input = await sharp({
+      create: { width: 4, height: 3, channels: 4, background: '#00000000' },
+    })
+      .withIccProfile('p3')
+      .png()
+      .toBuffer()
+    const result = await convert(input, { format: 'png', color: 'keep', background: '#ce5b24' })
+    const rgb = await sharp(result.bytes).raw().toBuffer()
+    for (const [i, v] of [206, 91, 36].entries())
+      expect(Math.abs((rgb[i] ?? 0) - v)).toBeLessThanOrEqual(2)
+    expect(result.changes.map((c) => c.code)).toContain('ALPHA_FLATTENED')
+  })
+  it('refuses an incompatible output or CMYK and leaves untagged RGB untagged', async () => {
+    const input = await source().withIccProfile('p3').jpeg().toBuffer()
+    await expect(convert(input, { format: 'gif', color: 'keep' })).rejects.toThrow(/srgb/)
+    const cmyk = await source().toColourspace('cmyk').jpeg().toBuffer()
+    await expect(convert(cmyk, { format: 'png', color: 'keep' })).rejects.toThrow(/CMYK.*srgb/)
+    const plain = await convert(await source().png().toBuffer(), { format: 'jpeg', color: 'keep' })
+    expect((await sharp(plain.bytes).metadata()).icc).toBeUndefined()
+  })
+})
+
+it('rebuilds an accepted file with a comment after the scan', async () => {
+  const jpeg = await source().jpeg().toBuffer()
+  const comment = Buffer.concat([Buffer.from([255, 254, 0, 9]), Buffer.from('private')])
+  const input = Buffer.concat([jpeg.subarray(0, -2), comment, jpeg.subarray(-2)])
+  await expect(convert(input, { accept: ['jpeg'], metadata: 'none' })).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+  })
+  const output = await convert(input, {
+    accept: ['jpeg'],
+    metadata: 'none',
+    tolerantDecoding: 'partial',
+  })
+  expect(output.unchanged).toBe(false)
+  expect(Buffer.from(output.bytes).includes('private')).toBe(false)
+})
+
+it('strips XMP from an accepted animation and retains both frames', async () => {
+  const frames = [await source().png().toBuffer(), await source().negate().png().toBuffer()]
+  const b = await sharp(frames, { join: { animated: true } })
+    .withXmp(xmp)
+    .webp({ lossless: true, delay: [100, 100] })
+    .toBuffer()
+  expect((await sharp(b).metadata()).xmp).toBeDefined()
+  const result = await convert(b, {
+    accept: ['webp'],
+    metadata: 'none',
+    color: 'keep',
+    maxBytes: 4096,
+  })
+  const info = await sharp(result.bytes, { animated: true }).metadata()
+  expect(info.pages).toBe(2)
+  expect(info.xmp).toBeUndefined()
+})
+
+it('limits creators and Unicode text and drops an impossible capture date', async () => {
+  const list = Array.from({ length: 10 }, (_, i) => `<rdf:li>Person ${i}</rdf:li>`).join('')
+  const packet = xmp
+    .replace(/<rdf:Seq>.*<\/rdf:Seq>/u, `<rdf:Seq>${list}</rdf:Seq>`)
+    .replace('Studio &amp; Co', '🌐'.repeat(300))
+    .replace('p:City', 'p:DateCreated="2025-02-29T06:03:02Z" p:City')
+  const b = await source().withXmp(packet).webp().toBuffer()
+  const { bytes } = await convert(b, { format: 'jpeg', metadata: 'basic' })
+  const xml = await readXmp(bytes)
+  expect(xml).toContain('Person 7')
+  expect(xml).not.toContain('Person 8')
+  expect(xml?.match(/🌐/gu)).toHaveLength(256)
+  expect((await sharp(bytes).metadata()).exif?.includes('2025')).not.toBe(true)
+})
+
+it('checks the ICC header even when the original JPEG would fit', async () => {
+  const b = await source().withIccProfile('p3').jpeg().toBuffer()
+  const index = b.indexOf('acsp')
+  expect(index).toBeGreaterThan(0)
+  b[index] = 0
+  await expect(convert(b, { accept: ['jpeg'], color: 'keep' })).rejects.toThrow(/srgb/)
+})
+
+it('charges metadata on cached quality trials and keeps the profile with it', async () => {
+  const input = await source().withIccProfile('p3').withXmp(xmp).png().toBuffer()
+  const recipe = { format: 'jpeg', quality: 95, metadata: 'basic', color: 'keep' } as const
+  const high = await convert(input, recipe)
+  const result = await convert(input, { ...recipe, maxBytes: high.size - 1 })
+  expect(result.size).toBeLessThan(high.size)
+  expect(await readXmp(result.bytes)).toContain('Zoë')
+  expect((await sharp(result.bytes).metadata()).icc).toEqual((await sharp(input).metadata()).icc)
+  expect(Buffer.compare((await convert(input, result.recipe)).bytes, result.bytes)).toBe(0)
+})

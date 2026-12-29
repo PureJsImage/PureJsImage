@@ -135,7 +135,7 @@ async function* webpParts(reader: SourceReader, size: number): AsyncGenerator<Pa
   }
 }
 
-const containers: Readonly<
+export const containers: Readonly<
   Record<string, ((reader: SourceReader, size: number) => AsyncGenerator<Part>) | undefined>
 > = { jpeg: jpegParts, png: pngParts, webp: webpParts }
 

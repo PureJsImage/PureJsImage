@@ -1798,6 +1798,7 @@ class LosslessWebpEncoder implements ImageEncoder {
   readonly #channels: number
   readonly #icc: Uint8Array | undefined
   readonly #exif: Uint8Array | undefined
+  readonly #xmp: Uint8Array | undefined
   readonly #effort: number
   readonly #nearLossless: number
   readonly #kernel: WebpKernel | undefined
@@ -1819,6 +1820,7 @@ class LosslessWebpEncoder implements ImageEncoder {
     this.#channels = channels(request.pixelFormat)
     this.#icc = request.metadata?.icc
     this.#exif = request.metadata?.exif
+    this.#xmp = request.metadata?.xmp
     this.#effort = effort
     this.#nearLossless = nearLossless
     this.#kernel = kernel
@@ -1887,14 +1889,16 @@ class LosslessWebpEncoder implements ImageEncoder {
 
     const iccBytes = this.#icc ? 8 + this.#icc.byteLength + (this.#icc.byteLength & 1) : 0
     const exifBytes = this.#exif ? 8 + this.#exif.byteLength + (this.#exif.byteLength & 1) : 0
-    const extended = this.#icc !== undefined || this.#exif !== undefined
+    const xmpBytes = this.#xmp ? 8 + this.#xmp.byteLength + (this.#xmp.byteLength & 1) : 0
+    const extended = this.#icc !== undefined || this.#exif !== undefined || this.#xmp !== undefined
     const bodyLength =
       4 +
       (extended ? 18 + iccBytes : 0) +
       8 +
       payload.byteLength +
       (payload.byteLength & 1) +
-      exifBytes
+      exifBytes +
+      xmpBytes
     const header = new Uint8Array(12 + (extended ? 18 : 0))
     header.set([0x52, 0x49, 0x46, 0x46], 0)
     uint32(header, 4, bodyLength)
@@ -1903,7 +1907,10 @@ class LosslessWebpEncoder implements ImageEncoder {
       header.set([0x56, 0x50, 0x38, 0x58], 12)
       uint32(header, 16, 10)
       header[20] =
-        (this.#icc ? 0x20 : 0) | (this.#format === 'rgba8' ? 0x10 : 0) | (this.#exif ? 0x08 : 0)
+        (this.#icc ? 0x20 : 0) |
+        (this.#format === 'rgba8' ? 0x10 : 0) |
+        (this.#exif ? 0x08 : 0) |
+        (this.#xmp ? 4 : 0)
       uint24(header, 24, this.#width - 1)
       uint24(header, 27, this.#height - 1)
     }
@@ -1911,6 +1918,7 @@ class LosslessWebpEncoder implements ImageEncoder {
     if (this.#icc) await writeChunk(this.#sink, Uint8Array.of(73, 67, 67, 80), this.#icc)
     await writeChunk(this.#sink, Uint8Array.of(86, 80, 56, 76), payload)
     if (this.#exif) await writeChunk(this.#sink, Uint8Array.of(69, 88, 73, 70), this.#exif)
+    if (this.#xmp) await writeChunk(this.#sink, Uint8Array.of(88, 77, 80, 32), this.#xmp)
   }
 
   async abort(): Promise<void> {
