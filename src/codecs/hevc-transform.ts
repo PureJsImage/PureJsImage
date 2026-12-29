@@ -104,15 +104,34 @@ const inverseDctLine = (
   output[start + 3 * stride] = dc + c - odd0
   for (let length = 8; length <= size; length *= 2) {
     const gap = size / length
-    for (let i = 0; i < length / 2; i++) {
-      let odd = 0
+    // Four adjacent outputs share the same strided input loads.
+    for (let i = 0; i < length / 2; i += 4) {
+      let a = 0
+      let b = 0
+      let c = 0
+      let d = 0
       for (let k = gap; k < count; k += gap * 2) {
-        odd += (matrix[i * size + k] ?? 0) * (input[start + k * stride] ?? 0)
+        const value = input[start + k * stride] ?? 0
+        const m = i * size + k
+        a += (matrix[m] ?? 0) * value
+        b += (matrix[m + size] ?? 0) * value
+        c += (matrix[m + 2 * size] ?? 0) * value
+        d += (matrix[m + 3 * size] ?? 0) * value
       }
       const index = start + i * stride
-      const even = output[index] ?? 0
-      output[index] = even + odd
-      output[start + (length - 1 - i) * stride] = even - odd
+      const mirror = start + (length - 1 - i) * stride
+      const e0 = output[index] ?? 0
+      const e1 = output[index + stride] ?? 0
+      const e2 = output[index + 2 * stride] ?? 0
+      const e3 = output[index + 3 * stride] ?? 0
+      output[index] = e0 + a
+      output[index + stride] = e1 + b
+      output[index + 2 * stride] = e2 + c
+      output[index + 3 * stride] = e3 + d
+      output[mirror] = e0 - a
+      output[mirror - stride] = e1 - b
+      output[mirror - 2 * stride] = e2 - c
+      output[mirror - 3 * stride] = e3 - d
     }
   }
   for (let i = start; i < start + size * stride; i += stride) {
