@@ -1,11 +1,12 @@
 import type { ImageCodec } from '../codec.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { decoderFor, isUrl } from '../host-globals.ts'
+import { type RecognizedInputFormat, requiresOptIn } from '../input-format.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { positiveInteger, validateInputSize } from '../limits.ts'
 import { isDrawnPage } from '../picture.ts'
 import type { ImageSink } from '../sink.ts'
-import { type ImageSource, sameSourceBuffers } from '../source.ts'
+import { type ImageSource, MemorySource, sameSourceBuffers } from '../source.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { isChain, type Job, type Place, photoJob, takesPicture } from './convert.ts'
 import type { PhotoFile, Plan } from './photo.ts'
@@ -102,16 +103,34 @@ export class Progress {
 
 export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & { [resources]?: Resources }
 
-export const readerReason =
-  'There is no managed memory bound for a reader or a chain. Pass JPEG or PNG bytes.'
+export function readerReason(format?: string) {
+  const name =
+    format === 'heif' ? 'HEIF/HEIC' : format === 'jpegxl' ? 'JPEG XL' : format?.toUpperCase()
+  return name
+    ? `The ${name} reader has no managed memory bound. Leave out the memory limit and use limits.maxPixels.`
+    : 'This reader or chain has no managed memory bound. Leave out the memory limit and use limits.maxPixels.'
+}
+export function dataReaderReason({ session, stored, photo }: Place) {
+  const opened = session?.opened
+  if (opened?.kind === 'image' && !stored) {
+    const { bitDepth, format } = opened.metadata
+    return `The ${bitDepth}-bit gray samples in this ${format.toUpperCase()} use a data reader without a memory bound. Leave out the memory limit and use limits.maxPixels.`
+  }
+  return readerReason(
+    session?.inspection.pdf ? 'PDF' : (session?.inspection.format ?? photo?.codec.format),
+  )
+}
+
 export const urlReason = 'The HTTP cache has no conversion bound. Pass the file bytes instead.'
 
-export function unknownMemory(budget: Budget, reason = readerReason): ManagedMemory {
+export function unknownMemory(budget: Budget, reason = readerReason()): ManagedMemory {
   return {
     ...budget,
     status: 'unknown',
     buffers: [],
-    reason,
+    reason: /\b(Use|Choose|Pass|Set|Provide|Try|Leave)\b/u.test(reason)
+      ? reason
+      : `${reason} Leave out the memory limit and use limits.maxPixels.`,
   }
 }
 
@@ -146,11 +165,7 @@ export function refuse(
 ): never {
   const details = { ...planDetails(memory.maxBytes), ...more }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  const advice =
-    memory.status === 'unknown' && !/\b(Use|Choose|Pass|Set|Provide|Try)\b/u.test(memory.reason)
-      ? ' Use a JPEG resize or remove the memory limit.'
-      : ''
-  throw new ImageError(code, memory.reason + advice, { details })
+  throw new ImageError(code, memory.reason, { details })
 }
 
 function isSource(file: unknown): file is ImageSource {
@@ -182,12 +197,16 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
   return {
     caller,
     input,
-    // The outer session owns the source through planning and encoding.
-    scope: (source: ImageSource): ImageSource => ({
-      size: source.size,
-      read: source.read.bind(source),
-      ...sameSourceBuffers(source),
-    }),
+    // Keep a private source through nested sessions. A byte array still
+    // permits a complete JPEG marker walk without copying the file.
+    scope(source: ImageSource): ImageSource {
+      if (
+        source instanceof MemorySource &&
+        (file instanceof Uint8Array || file instanceof ArrayBuffer)
+      )
+        return new MemorySource(file)
+      return { size: source.size, read: source.read.bind(source), ...sameSourceBuffers(source) }
+    },
     async prepare(
       codec: ImageCodec,
       source: ImageSource,
@@ -213,27 +232,24 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
     ...(budget && {
       refuse: () => refuse(unknownMemory(budget)),
       // Use only the header. Running the full reader search has no memory bound.
-      async checkText(header: Uint8Array, limits: PhotoFile['limits']) {
-        if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
-        const text = decoderFor().decode(header, { stream: true })
-        if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
-        const { signatureMatches } = await import('../scientific/reader-signatures.ts')
-        if (signatureMatches(header).length) return
-        const { strayFile } = await import('../inspect/stray.ts')
-        const { failure } = await import('../inspect/failure.ts')
-        const issue = failure(unsupportedFormat(''), {
-          limits,
-          candidates: [],
-          stray: strayFile(header),
-        })
-        throw unsupportedFormat(issue.message)
+      async checkHeader(
+        header: Uint8Array,
+        limits: PhotoFile['limits'],
+        recognized?: RecognizedInputFormat,
+        supplied?: ImageCodec,
+      ) {
+        const format = recognized?.registeredFormat
+        if (format && !requiresOptIn(format)) return
+        if (!recognized && !supplied) await checkText(header, limits)
+        refuse(unknownMemory(budget, readerReason(recognized?.name ?? supplied?.format)))
       },
       checkInput(input: unknown) {
         if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
         if (isDrawnPage(input)) refuse(unknownMemory(budget))
       },
       async convert(place: Place, recipe: ConvertRecipe, job: Job) {
-        if (!place.photo || !takesPicture(place.photo, recipe)) refuse(unknownMemory(budget))
+        if (!place.photo || !takesPicture(place.photo, recipe))
+          refuse(unknownMemory(budget, dataReaderReason(place)))
         return (await import('./managed.ts')).convertManagedPhoto(
           place.photo,
           recipe,
@@ -262,4 +278,20 @@ export function photoStrategy(plan: Plan, scale = 1, memory?: ManagedMemory): Co
     repeat,
     reason: memory?.reason ?? 'Use the requested format and size.',
   }
+}
+
+async function checkText(header: Uint8Array, limits: PhotoFile['limits']) {
+  if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
+  const text = decoderFor().decode(header, { stream: true })
+  if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
+  const { signatureMatches } = await import('../scientific/reader-signatures.ts')
+  if (signatureMatches(header).length) return
+  const { strayFile } = await import('../inspect/stray.ts')
+  const { failure } = await import('../inspect/failure.ts')
+  const issue = failure(unsupportedFormat(''), {
+    limits,
+    candidates: [],
+    stray: strayFile(header),
+  })
+  throw unsupportedFormat(issue.message)
 }

@@ -63,7 +63,7 @@ export async function webpInput(
   const { size } = source
   // Only the signature and the final short read enter the outer cache.
   // Full 256 KiB reads bypass it. Allow the final page during its copy.
-  const headers = 3 * Math.min(262144, size) + 65536
+  let headers = 3 * Math.min(262144, size) + 65536
   if (budget) reserveHeaders(budget, headers + size)
   await budget?.[resources]?.grow(headers + size)
   const data = await snapshot(source, limits)
@@ -71,19 +71,32 @@ export async function webpInput(
   if (size < 12 || view.getUint32(4, true) + 8 !== size)
     throw invalidInput('Pass one complete WebP file.')
   let tagged = false
+  let profile = 0
   for (let i = 12; i < size; ) {
     if (i + 8 > size) throw invalidInput('Truncated WebP chunk.')
     const type = String.fromCharCode(...data.subarray(i, i + 4))
-    if (type === 'EXIF' || type === 'XMP ') tagged = true
+    if (type === 'ICCP') {
+      tagged = true
+      profile = Math.max(profile, view.getUint32(i + 4, true))
+    } else if (type === 'EXIF' || type === 'XMP ') tagged = true
     else if (
       !['VP8 ', 'VP8L', 'VP8X', 'ALPH'].includes(type) ||
-      (type === 'VP8X' && (data[i + 8] ?? 0) & ~28)
+      (type === 'VP8X' && (data[i + 8] ?? 0) & ~60)
     )
-      return reject('Choose a still WebP without profiles or extra chunks.')
+      return reject(
+        'Animated WebP and extra chunks have no bound. Use a still WebP or omit the memory limit.',
+      )
     const length = view.getUint32(i + 4, true)
     i += 8 + length + (length & 1)
   }
-  const { width, height, image, alpha } = await parseWebp(data)
+  // The ICC bytes are views of the snapshot. The pinned transform
+  // and a second metadata pass each need a grid, curves and color cache.
+  if (profile) {
+    headers += 4 * Math.min(profile, size) + 524288
+    if (budget) reserveHeaders(budget, headers + size)
+    await budget?.[resources]?.grow(headers + size)
+  }
+  const { width, height, image, alpha, colorTransform } = await parseWebp(data)
   if (!image) throw invalidInput('WebP image bitstream is missing.')
   const planner: PhotoPlanner = async (plan, job, limit) => {
     const bytes =
@@ -99,7 +112,9 @@ export async function webpInput(
       async createDecoder(_, limits) {
         const input = await boundedWebpInput(tagged ? pixelFile(data) : data, limits)
         if (input.bytes > bytes) throw invalidInput('WebP reader changed after planning.')
-        return input.decoder
+        if (!colorTransform) return input.decoder
+        const { ColorManagedDecoder } = await import('../codecs/webp-icc.ts')
+        return new ColorManagedDecoder(input.decoder, colorTransform)
       },
     }
     return raster(
@@ -252,6 +267,48 @@ export async function jpegWebp(
   return { buffers, jpeg, explained, writer }
 }
 
+// A region uses the ordinary executor so it makes exactly the same
+// choices about block alignment, chroma sampling and crop pushdown.
+// Charge full-resolution MCU rows and coefficients even for aligned crops.
+export async function jpegRegion(plan: Plan, job: PhotoJob, budget: Budget) {
+  const { codec, source, limits, metadata } = plan.file
+  const create = codec.createDecoder
+  const reference = referenceJpegCodecs.get(codec)
+  if (
+    !create ||
+    reference?.createDecoder !== create ||
+    reference.createEncoder !== codec.createEncoder
+  )
+    return 'Use the built-in JPEG reader and writer for a region.'
+  const { jpegWorkingFrame } = await import('../decode-scale.ts')
+  const { WorkingFrame, jpegReader } = await import('../working-memory.ts')
+  const layout = new WorkingFrame()
+  const inspection = { ...plan.signal, [jpegWorkingFrame]: layout }
+  await create.call(codec, source, imageLimits(limits, codec), inspection)
+  layout.inspectOnly = false
+  const buffers: WorkingMemoryBuffer[] = [{ kind: 'headers', bytes: jpegHeaders, outputs }]
+  jpegReader(layout.frame, [{ name: 'output', scaleDenominator: 1 }], 1, (kind, bytes) =>
+    buffers.push({ kind, bytes, outputs }),
+  )
+  // The full-size coefficient charge covers both chroma layouts.
+  const guard: import('../decode-scale.ts').JpegFrameCheck = {
+    inspectOnly: false,
+    checkProfile: (bytes) => layout.checkProfile(bytes),
+    check: (frame) => layout.check({ ...frame, matchChroma: false }),
+  }
+  const reader: ImageCodec = {
+    ...codec,
+    async metadata() {
+      return metadata
+    },
+    async createDecoder(input, bounds, options) {
+      const checked = { ...options, [jpegWorkingFrame]: guard }
+      return create.call(codec, input, bounds, checked)
+    },
+  }
+  return raster(plan, job, budget, reader, buffers, 3)
+}
+
 export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
   const { pngWorkingMemory } = await import('../png-working-memory.ts')
   const { maxBytes, maxBase64Bytes, ...fixed } = plan.recipe
@@ -263,7 +320,9 @@ export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
     job,
     budget,
     checked.codec,
-    checked.buffers.filter((b) => b.kind !== 'filters' && b.kind !== 'queued-rows'),
+    checked.buffers.filter(
+      (b) => b.kind !== 'filters' && b.kind !== 'queued-rows' && b.kind !== 'orientation',
+    ),
     hasAlpha ? 4 : colorSpace === 'gray' ? 1 : 3,
   )
 }
@@ -276,21 +335,16 @@ async function raster(
   buffers: WorkingMemoryBuffer[],
   channels: number,
 ): Promise<PhotoBuffers | string> {
-  const { recipe, size, file, limit } = plan
-  const { width, height, orientation } = file.metadata
+  const { recipe, size, limit } = plan
+  const { width, height } = plan.area
   const { width: w, height: h } = size
-  if (
-    (orientation ?? 1) !== 1 ||
-    recipe.fit === 'cover' ||
-    recipe.fit === 'contain' ||
-    w > width ||
-    h > height
-  )
-    return 'Choose an upright image and inside or fill sizing.'
+  if (recipe.fit === 'contain' || w > width || h > height)
+    return 'Padding or enlargement has no bound. Choose inside, cover or fill sizing.'
   const { pngResize, pngWriter, guardPng } = await import('../png-working-memory.ts')
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)
     return 'For size trials choose a width and height totaling at most 8192 pixels.'
+  const deep = plan.file.codec.format === 'png' && plan.file.metadata.bitDepth === 16
   let axes = 0
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
@@ -305,11 +359,10 @@ async function raster(
         if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
         else resize.push({ kind, bytes, outputs })
       })
-    if (x !== width || y !== height)
-      pngResize(width, height, x, y, channels, (kind, bytes) => {
-        if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
-        resize.push({ kind, bytes, outputs })
-      })
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, deep, recipe, (kind, bytes) => {
+      if (kind === 'filters') axes = Math.max(axes, bytes - (deep || channels === 1 ? 0 : 524288))
+      resize.push({ kind, bytes, outputs })
+    })
     const cost = passBytes(resize)
     if (cost > peak) {
       peak = cost
@@ -386,7 +439,7 @@ async function raster(
 }
 
 // Retain the original RIFF for policy and description. Only the decoder
-// sees a file with the EXIF and XMP chunks removed.
+// sees a file with the ICC, EXIF and XMP chunks removed.
 function pixelFile(data: Uint8Array) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   let offset = 12
@@ -395,7 +448,7 @@ function pixelFile(data: Uint8Array) {
     const length = view.getUint32(i + 4, true)
     const end = i + 8 + length + (length & 1)
     const tag = view.getUint32(i)
-    if (tag === 0x45584946 || tag === 0x584d5020) copy ??= data.slice()
+    if (tag === 0x49434350 || tag === 0x45584946 || tag === 0x584d5020) copy ??= data.slice()
     else {
       if (copy) copy.set(data.subarray(i, end), offset)
       offset += end - i

@@ -8,31 +8,39 @@ import {
   photo,
   resizeAdvice,
 } from '../docs-astro/src/utils/image-memory-calculator.ts'
-import { convert, explainConvert } from '../src/convert/index.ts'
+import { convert } from '../src/convert/index.ts'
 
 describe('PNG resize advice', () => {
   const options = { maxManagedBytes: 8 * 1024 * 1024 }
   const picture = (width: number, height: number) =>
     sharp({ create: { width, height, channels: 3, background: 'red' } })
 
-  async function advice(input: Uint8Array, width: number) {
-    const { managedMemory, reads } = await explainConvert(input, { format: 'png', width }, options)
-    if (managedMemory?.status !== 'unknown') throw Error('Expected an unknown bound')
-    return resizeAdvice(managedMemory.reason, reads.region.width)
+  it('still explains plans from the earlier PNG reader', () => {
+    const size = 'Choose a smaller PNG with inside or fill sizing.'
+    expect(resizeAdvice(size, 100)).toContain('below 100 px')
+    expect(resizeAdvice(size, 1)).toContain('wider than the target')
+    expect(resizeAdvice('The PNG bound covers a resize without rotation', 60)).toContain(
+      'upright without the orientation tag',
+    )
+  })
+
+  async function original(input: Uint8Array, width: number) {
+    const recipe = { format: 'png', width } as const
+    expect(await convert(input, recipe, options)).toEqual(await convert(input, recipe))
   }
 
   it('keeps the only row when reducing the width', async () => {
     const row = await picture(100, 1).png().toBuffer()
-    expect(await advice(row, 100)).toContain('below 100 px')
+    await original(row, 100)
     await expect(convert(row, { format: 'png', width: 50 }, options)).resolves.toMatchObject({
       width: 50,
       height: 1,
     })
   })
 
-  it('asks for a wider source when there is only one column', async () => {
+  it('keeps a single column or reduces a wider source', async () => {
     const column = await picture(1, 100).png().toBuffer()
-    expect(await advice(column, 1)).toContain('wider than the target')
+    await original(column, 1)
     const wider = await picture(2, 100).png().toBuffer()
     await expect(convert(wider, { format: 'png', width: 1 }, options)).resolves.toMatchObject({
       width: 1,
@@ -46,7 +54,9 @@ describe('PNG resize advice', () => {
       .withIccProfile('srgb', { attach: false })
       .png()
       .toBuffer()
-    expect(await advice(rotated, 2)).toContain('upright without the orientation tag')
+    const result = await convert(rotated, { format: 'png', width: 2 }, options)
+    expect(result).toMatchObject({ width: 2, height: 3 })
+    expect(result.bytes).toEqual((await convert(rotated, { format: 'png', width: 2 })).bytes)
     const upright = await sharp(rotated).autoOrient().png().toBuffer()
     await expect(convert(upright, { format: 'png', width: 2 }, options)).resolves.toMatchObject({
       width: 2,

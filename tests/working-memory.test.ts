@@ -5,7 +5,7 @@ import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import * as portable from '../src/convert/index.ts'
 import { jpegHeaders } from '../src/convert/managed.ts'
-import { convert, explainConvert } from '../src/convert/node.ts'
+import { type ConvertRecipe, convert, explainConvert } from '../src/convert/node.ts'
 import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
 import { explainJpegTrials } from '../src/explain.ts'
@@ -679,7 +679,7 @@ describe('managed conversion', () => {
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
-      { format: 'jpeg' },
+      { format: 'jpeg', color: 'keep' },
       { format: 'png', width: 12 },
       { accept: ['jpeg'], width: 16 },
     ] as const) {
@@ -1350,4 +1350,182 @@ it('keeps the WebP writer pages until the final copy and reserves the whole file
   } finally {
     writes.mockRestore()
   }
+})
+
+const uploadImage = () =>
+  sharp({ create: { width: 73, height: 47, channels: 4, background: '#a0406077' } })
+
+async function exactUpload(input: Uint8Array, recipe: ConvertRecipe) {
+  const options = { describe: true, verify: true }
+  const plan = await explainConvert(input, recipe, { ...options, maxManagedBytes: 1 })
+  const maxManagedBytes = plan.managedMemory?.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory?.reason)
+  const memoryBudget = new portable.MemoryBudget(maxManagedBytes)
+  expect(await convert(input, recipe, { ...options, memoryBudget })).toEqual(
+    await convert(input, recipe, options),
+  )
+  expect(memoryBudget.usedBytes).toBe(0)
+  await expect(
+    convert(input, recipe, { ...options, maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+  return plan.managedMemory?.buffers
+}
+
+it('reserves the PNG profile before converting to sRGB', async () => {
+  await exactUpload(await uploadImage().withIccProfile('p3').png().toBuffer(), {
+    format: 'jpeg',
+    width: 23,
+    metadata: 'basic',
+  })
+})
+
+it('uses the pinned WebP color transform on the bounded decoder', async () => {
+  await exactUpload(await uploadImage().withIccProfile('p3').webp().toBuffer(), {
+    format: 'png',
+    width: 32,
+    metadata: 'basic',
+  })
+})
+
+it.each(['png', 'webp'] as const)(
+  'charges the oriented %s store and transposes the resize',
+  async (format) => {
+    const input = await uploadImage().withMetadata({ orientation: 6 }).toFormat(format).toBuffer()
+    const buffers = await exactUpload(input, { format: 'webp', width: 21, maxBytes: 5000 })
+    expect(buffers?.find((b) => b.kind === 'orientation')?.bytes).toBeGreaterThanOrEqual(
+      21 * 33 * 4,
+    )
+  },
+)
+
+async function threeWidths(input: Uint8Array, format: 'jpeg' | 'png', metadata: 'basic' | 'none') {
+  const output = { format, metadata, color: 'srgb' } as const
+  const recipes = {
+    small: { ...output, width: 320 },
+    medium: { ...output, width: 800 },
+    large: { ...output, width: 1600 },
+  }
+  const plan = await portable.explainConvertMany(input, recipes, { maxManagedBytes: 1 })
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(await portable.convertMany(input, recipes, { maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes),
+  )
+  await expect(
+    portable.convertMany(input, recipes, { maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+}
+it('keeps the original JPEG size for two outputs', async () => {
+  const input = await sharp({
+    create: { width: 500, height: 37, channels: 3, background: 'purple' },
+  })
+    .jpeg()
+    .toBuffer()
+  await exactUpload(input, { format: 'jpeg' })
+  await threeWidths(input, 'jpeg', 'none')
+})
+
+it.each(['png', 'jpeg'] as const)(
+  'bounds original PNG size for %s and shared basic tags',
+  async (format) => {
+    const input = await sharp({
+      create: { width: 500, height: 37, channels: 4, background: '#a0222277' },
+    })
+      .png()
+      .toBuffer()
+    await exactUpload(input, { format, width: 800 })
+    await threeWidths(input, format, 'basic')
+  },
+)
+
+it.each(['jpeg', 'png', 'webp'] as const)(
+  'bounds a turned %s region and a centered cover crop',
+  async (format) => {
+    const input = await uploadImage().withMetadata({ orientation: 6 }).toFormat(format).toBuffer()
+    const recipe = { format: 'webp', width: 19, height: 19, fit: 'cover' } as const
+    await exactUpload(input, recipe)
+    const region = { x: 1, y: 2, width: 41, height: 59 }
+    await exactUpload(input, { ...recipe, region, metadata: 'basic' })
+    await exactUpload(input, { format: 'jpeg', region, width: 33, maxBytes: 4096 })
+  },
+)
+it('charges all progressive coefficients for an unaligned crop', async () => {
+  const buffers = await exactUpload(await fixture(true), {
+    format: 'jpeg',
+    region: { x: 5, y: 7, width: 201, height: 129 },
+    width: 32,
+  })
+  expect(buffers?.some((b) => b.kind === 'coefficients')).toBe(true)
+})
+
+it.each(['jpeg', 'webp', 'png'] as const)(
+  'keeps the native 16-bit resize before %s encoding',
+  async (format) => {
+    const input = await uploadImage().toColourspace('rgb16').png().toBuffer()
+    expect(input[24]).toBe(16)
+    await exactUpload(input, { format, width: 27, height: 29, fit: 'cover' })
+  },
+)
+
+it('counts the packed even rows of an odd Adam7 PNG', async () => {
+  const input = await uploadImage().toColourspace('rgb16').png({ progressive: true }).toBuffer()
+  expect(input[28]).toBe(1)
+  const buffers = await exactUpload(input, { format: 'png', width: 27 })
+  const row = 73 * 8
+  expect(buffers?.find((b) => b.kind === 'decode-bands')?.bytes).toBe(
+    row * 24 + 4 * (row + 1) + 2 * row * 32,
+  )
+})
+
+it.each(['avif', 'heic'] as const)(
+  'names the %s reader and a usable pixel limit',
+  async (format) => {
+    const input = Buffer.concat([
+      Buffer.from(
+        '0000001866747970' +
+          Buffer.from(format).toString('hex') +
+          '00000000' +
+          Buffer.from(format).toString('hex'),
+        'hex',
+      ),
+      Buffer.alloc(64),
+    ])
+    const sink = new Uint8ArraySink()
+    await expect(
+      convert(input, { format: 'jpeg', width: 32 }, { maxManagedBytes: 1e8, sink }),
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringMatching(new RegExp(`${format}.*reader.*limits[.]maxPixels`, 'iu')),
+      details: { bytesWritten: 0 },
+    })
+  },
+)
+
+it('explains the input reader before suggesting a writer', async () => {
+  const input = await uploadImage().avif().toBuffer()
+  const { managedMemory } = await explainConvert(
+    input,
+    { format: 'jpeg' },
+    { maxManagedBytes: 1e8 },
+  )
+  expect(managedMemory?.reason).toMatch(/AVIF reader.*limits[.]maxPixels/u)
+})
+
+it('checks JPEG scan markers beyond the first page of a byte array', async () => {
+  const input = Buffer.concat([await fixture(), Buffer.alloc(262144)])
+  await exactUpload(input, { format: 'jpeg', width: 32, metadata: 'basic' })
+})
+
+it('names the data reader for 16-bit gray PNG in both plans', async () => {
+  const input = await uploadImage().removeAlpha().toColourspace('grey16').png().toBuffer()
+  const request = { format: 'png', width: 23 } as const
+  const options = { maxManagedBytes: 1e8 }
+  const reason = /16-bit gray.*PNG.*limits[.]maxPixels/u
+  const plan = await explainConvert(input, request, options)
+  expect(plan.managedMemory?.reason).toMatch(reason)
+  await expect(portable.explainConvertMany(input, { a: request }, options)).rejects.toThrow(reason)
+  await expect(portable.convertMany(input, { a: request }, options)).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    details: { bytesWritten: 0 },
+  })
 })

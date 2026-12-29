@@ -26,6 +26,7 @@ import { declaredInput } from './browser-host.ts'
 import {
   type Budget,
   checkBudget,
+  dataReaderReason,
   Progress,
   photoMemory,
   readerReason,
@@ -161,8 +162,7 @@ async function quickPhoto(
   )
   const recognized = recognizeInputFormat(header)
   const format = recognized?.registeredFormat
-  if (memory?.checkText && !recognized && !supplied) await memory.checkText(header, limits)
-  if (reject && (!format || requiresOptIn(format))) reject()
+  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
   if (!supplied) {
     if (requiresOptIn(format))
       throw unsupportedFormat(
@@ -541,11 +541,11 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       options,
       async (place) => {
         if (!place.photo || !all.every((r) => place.photo && takesPicture(place.photo, r)))
-          refuse(unknownMemory(budget))
+          refuse(unknownMemory(budget, dataReaderReason(place)))
         const { managedMany } = await import('./managed.ts')
         return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))
       },
-      explain ? photoMemory() : photoMemory(budget, file),
+      explain ? photoMemory(undefined, file) : photoMemory(budget, file),
     )
   }
   const entry = {
@@ -663,11 +663,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       if (isChain(file)) return data(chainRequest(file, recipe, job))
       const explain = async (place: Place) => {
         if (!place.photo || !takesPicture(place.photo, recipe)) {
-          const opened = place.session?.opened
-          const reason =
-            job.budget && opened?.kind === 'image' && !place.stored
-              ? `The ${opened.metadata.bitDepth}-bit gray samples use a data reader without a memory bound.`
-              : undefined
+          const reason = job.budget ? dataReaderReason(place) : undefined
           return data(await dataRequest(place, recipe, job), reason)
         }
         const { explainPhoto } = await import('./photo.ts')
@@ -675,11 +671,14 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
         return job.budget && (place.session || isUrl(file))
           ? {
               ...plan,
-              managedMemory: unknownMemory(job.budget, isUrl(file) ? urlReason : readerReason),
+              managedMemory: unknownMemory(
+                job.budget,
+                isUrl(file) ? urlReason : readerReason(place.photo.codec.format),
+              ),
             }
           : plan
       }
-      return open(file, [recipe], options, explain, job.budget && photoMemory())
+      return open(file, [recipe], options, explain, job.budget && photoMemory(undefined, file))
     },
   }
   return entry
