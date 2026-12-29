@@ -1,0 +1,27 @@
+src/convert/managed-upload.ts
+  s_8ccd3553d86d61::t_4cdb81378323ca 110
+src/convert/managed-webp.ts
+  s_8ccd3553d86d61::t_6dea0888529b05 24,42,60,97,140-141,177,181,465-473
+src/convert/policy.ts
+  s_8ccd3553d86d61::t_04619b7023c46e 621-623,652-658,699
+src/convert/verify.ts
+  s_8ccd3553d86d61::t_57955a438d3f82 283
+tests/upload-preserve.test.ts
+  s_8ccd3553d86d61::t_1d7b353ad527d8 186,193-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f78e98ed95a3f6db8ee8eed49c50808ed481a5c",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
