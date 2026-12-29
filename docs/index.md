@@ -84,17 +84,18 @@ From `purejsimage`. See [compare](compare.md), [copies](find-copies.md), [locate
 
 ## Convert
 
-From `purejsimage`. See [convert](convert.md).
+See [recipes](convert.md) and [uploads](uploads.md).
 
 - convert(file, recipe): Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored tolerantDecoding metadata color channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Options: limits signal codecs describe verify inputBytes maxManagedBytes memoryBudget sink.
-- convertMany(file, recipes): Several files, one decode.
-- explainConvert(file, recipe), explainConvertMany(file, recipes): The plan, without decoding.
+- convertMany(file, recipes): Named outputs.
+- explainConvert(file, recipe): Size, losses and memory.
+- [explainConvertMany, MemoryBudget](image-memory.md) from `purejsimage/convert`.
 
-For a single-file app, `createTools({ codecs, readers })` from `purejsimage/tools` gives
+`createTools({ codecs, readers })` from `purejsimage/tools` gives
 `openImage`, `run` and `convert` with your formats. `createInspect`, `createConvert`,
 `createLocate`, `createFindCopies` and `createOpenView` make one each.
 
-Other steps, chained after `createImageLibrary(codecs).open(file)`:
+Steps after `createImageLibrary(codecs).open(file)`:
 
 - autoOrient(): Apply the EXIF rotation.
 - resize(width height fit position kernel background withoutEnlargement): Change the size.

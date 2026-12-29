@@ -48,8 +48,9 @@ const inspectCalls = [
 
 const convertCalls = [
   `- convert(file, recipe): Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'tolerantDecoding', 'metadata', 'color', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Options: ${options<ConvertOptions>('limits', 'signal', 'codecs', 'describe', 'verify', 'inputBytes', 'maxManagedBytes', 'memoryBudget')} sink.`,
-  '- convertMany(file, recipes): Several files, one decode.',
-  '- explainConvert(file, recipe), explainConvertMany(file, recipes): The plan, without decoding.',
+  '- convertMany(file, recipes): Named outputs.',
+  '- explainConvert(file, recipe): Size, losses and memory.',
+  '- [explainConvertMany, MemoryBudget](image-memory.md) from `purejsimage/convert`.',
 ]
 
 const imageCalls = [
@@ -150,15 +151,15 @@ From \`purejsimage\`. See [compare](compare.md), [copies](find-copies.md), [loca
 
 ## Convert
 
-From \`purejsimage\`. See [convert](convert.md).
+See [recipes](convert.md) and [uploads](uploads.md).
 
 ${convertCalls.join('\n')}
 
-For a single-file app, \`createTools({ codecs, readers })\` from \`purejsimage/tools\` gives
+\`createTools({ codecs, readers })\` from \`purejsimage/tools\` gives
 \`openImage\`, \`run\` and \`convert\` with your formats. \`createInspect\`, \`createConvert\`,
 \`createLocate\`, \`createFindCopies\` and \`createOpenView\` make one each.
 
-Other steps, chained after \`createImageLibrary(codecs).open(file)\`:
+Steps after \`createImageLibrary(codecs).open(file)\`:
 
 ${imageCalls.join('\n')}
 
