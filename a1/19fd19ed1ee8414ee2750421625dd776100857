@@ -1,0 +1,21 @@
+src/codecs/av1-film-grain.ts
+  s_f9dc552cd6d243::t_9523ee133b1da0 1,124,325-326,328,442,457-458,461
+tests/avif.test.ts
+  s_f9dc552cd6d243::t_72bea67dd4ce30 92,2730-2760
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a119fd19ed1ee8414ee2750421625dd776100857",
+  "prompts": {},
+  "sessions": {
+    "s_f9dc552cd6d243": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-485c-7fb3-89b9-0ac021e0d65c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
