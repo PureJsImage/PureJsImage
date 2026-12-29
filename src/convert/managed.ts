@@ -37,8 +37,8 @@ import {
 } from './encode.ts'
 import {
   convertPhotos,
-  explainPhoto,
   explainPrepared,
+  explanationPlan,
   facts,
   held,
   openPicture,
@@ -742,21 +742,26 @@ export async function managedMany(
     passes.push({ outputs: names, scaleDenominators: scales, retained, purpose })
   }
   for (const group of readerGroups(file, recipes, job)) {
-    const first = group[0]
-    if (!first) continue
+    let shared: Plan | undefined
+    const requests: Record<string, ImageVariant> = Object.create(null)
     let collected = 0
     let cached = 0
     for (const [name, recipe] of group) {
       // A group still quotes a bound without a limit. Only a real limit
       // changes how an individual output is planned.
-      const ordinary = !planning.budget && (await planPhoto(file, recipe, planning))
-      const output = ordinary
-        ? await explainPrepared(ordinary, planning)
-        : await explainPhoto(file, recipe, planning)
+      const item = await explanationPlan(file.previews?.get(recipe) ?? file, recipe, planning)
+      const output = await explainPrepared(item, planning)
       outputs[name] = output
-      const memory = ordinary
-        ? (await managedPhoto(ordinary, planning, budget, false)).memory
-        : output.managedMemory
+      const memory =
+        output.managedMemory ?? (await managedPhoto(item, planning, budget, false)).memory
+      if (group.length > 1) {
+        shared ??= item
+        const { width, height, resize } = item.size
+        requests[name] = {
+          ...(resize ?? { width, height, fit: 'fill' }),
+          ...encoderChoice({ ...encodingFor('jpeg', recipe), format: 'jpeg' }, item),
+        }
+      }
       if (!memory?.requiredBytes) {
         unknown ??= memory?.reason ?? readerReason(file.codec.format)
         continue
@@ -785,24 +790,14 @@ export async function managedMany(
         }))
       }
     }
-    if (group.length > 1 && !unknown) {
+    if (shared && !unknown) {
       const { explainVariants } = await import('../variants.ts')
-      const requests: Record<string, ImageVariant> = Object.create(null)
-      const plan = await planPhoto(file, first[1], job)
-      for (const [name, recipe] of group) {
-        const item = await planPhoto(file, recipe, job)
-        const { width, height, resize } = item.size
-        requests[name] = {
-          ...(resize ?? { width, height, fit: 'fill' }),
-          ...encoderChoice({ ...encodingFor('jpeg', recipe), format: 'jpeg' }, item),
-        }
-      }
-      const image = await openPicture(plan, ['jpeg'], job)
+      const image = await openPicture(shared, ['jpeg'], job)
       const maxWorkingBytes = Math.max(
         decoderBytes,
         budget.maxBytes - files - filters - jpegHeaders,
       )
-      const batches = await explainVariants(image, requests, { ...plan.signal, maxWorkingBytes })
+      const batches = await explainVariants(image, requests, { ...shared.signal, maxWorkingBytes })
       let limit = 0
       for (const batch of batches) {
         if (!batch.workingMemory)
