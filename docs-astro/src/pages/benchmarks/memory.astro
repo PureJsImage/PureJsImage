@@ -118,7 +118,7 @@ const date = new Date(lambda.date).toLocaleDateString('en-GB', {
         <section data-task={job}>
           <h2 id={job}>{title}</h2>
           <p>{description}</p>
-          {shown.some(([key])=>key==='guestSampleBytes') && <p><strong>Guest memory</strong> is held by the code of the job. <strong>Host memory</strong> is held by the program that starts it. <strong>Not measured</strong> means that this run has no number.</p>}
+          {shown.some(([key])=>key==='guestSampleBytes') && <p><strong>Guest memory</strong> is held inside the isolate that runs the agent’s code. <strong>Host memory</strong> is held by the program that starts the isolate. <strong>Not measured</strong> means that this run has no number.</p>}
           {!sets.length && <p>? Untested in this run.</p>}
           {sets.length > 0 && <TableWrap><table aria-labelledby={job}>
             <caption>{config.trials===1?'One trial':`${config.trials} trials`} · medians in MiB and ms. {shown.some(([key])=>key==='warmMs') && 'Warm combines all later calls across trials.'}</caption>
