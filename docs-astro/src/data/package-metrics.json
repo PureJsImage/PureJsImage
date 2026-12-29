@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.33.0",
-    "unpackedPackageBytes": 26163867,
+    "unpackedPackageBytes": 26165306,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1515,8 +1515,8 @@
       "id": "core",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 42281,
-        "gzipBytes": 47076,
+        "brotliBytes": 42282,
+        "gzipBytes": 47077,
         "minifiedJsBytes": 113380
       },
       "minifiedJsBytes": 71483,
@@ -1741,11 +1741,11 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 985,
+      "gzipBytes": 983,
       "id": "convert",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 22462,
+        "brotliBytes": 22492,
         "gzipBytes": 25179,
         "minifiedJsBytes": 53874
       },
@@ -1840,14 +1840,14 @@
       "id": "command",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 55986,
-        "gzipBytes": 63211,
+        "brotliBytes": 55981,
+        "gzipBytes": 63210,
         "minifiedJsBytes": 145226
       },
       "minifiedJsBytes": 33920,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 11082
+      "brotliBytes": 11081
     },
     {
       "category": "purejsimage-entry",

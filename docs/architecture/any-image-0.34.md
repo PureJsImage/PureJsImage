@@ -73,12 +73,12 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [x] A04 Animation, pages, icon sizes, layers and still pictures have their own `kind`, with counts. Tests in `tests/convert.test.ts`.
 - [ ] A05 The rule for the main picture and frame is documented and tested for each format.
 - [x] A06 Orientation is right for all eight values in JPEG, PNG, WebP, AVIF, HEIC and TIFF, also when two sources disagree. The pixels of all 48 test files are equal to the turned original as PNG.
-- [ ] A07 `color: 'keep'` keeps Display P3 and other checked RGB profiles. Every color conversion can be reported.
+- [x] A07 `color: 'keep'` keeps Display P3 and other checked RGB profiles. Every color conversion can be reported. Tests in `tests/upload-preserve.test.ts`.
 - [ ] A08 Transparency is kept, or filled and reported, in every pair of formats.
 - [x] A09 A wrong extension or MIME type is reported and does not change the result. Tests in `tests/convert.test.ts`.
 - [x] A10 SVG, text, empty and shortened files get a message that says what to do. Tests in `tests/inspect-stray.test.ts`.
-- [ ] A11 `metadata: 'none'` holds for every output, also when `accept` could return the original.
-- [ ] A12 `metadata: 'basic'` writes the listed fields in JPEG, PNG, WebP and AVIF. Another reader confirms them.
+- [x] A11 `metadata: 'none'` holds for every output, also when `accept` could return the original. Tests in `tests/upload-preserve.test.ts`.
+- [x] A12 `metadata: 'basic'` writes the listed fields in JPEG, PNG, WebP and AVIF. Another reader confirms them. ImageMagick reads the camera and the time from the results of three iPhone photos. Tests in `tests/upload-preserve.test.ts`.
 - [x] A13 Each loss can be read by a program. Plan and result agree, and the plan marks what depends on pixels. All 417 conversions of the test uploads agree with their plan.
 - [x] A14 `verify: true` opens the finished file again and checks it against the recipe. Tests in `tests/convert-verify.test.ts`.
 - [x] A15 `convertMany` gives the same files in any order of recipes. Test in `tests/convert.test.ts`.

@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import type { ImageCodec, PreservedMetadata } from '../codec.ts'
 import { basicExif } from '../codecs/jpeg-credits.ts'
+import { pageTags, readsRgbProfile, tagPlace } from '../codecs/upload-tags.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks } from '../convert.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import { decoderFor, savedEncoder } from '../host-globals.ts'
@@ -250,62 +251,6 @@ async function pngPacket(bytes: Uint8Array, type: string) {
 const starts = (bytes: Uint8Array, text: string) =>
   bytes.length >= text.length && String.fromCharCode(...bytes.subarray(0, text.length)) === text
 
-/** Read only the selected TIFF page and its capture time. A TIFF can be much larger than EXIF. */
-async function tiffCamera({ file, frame, signal }: Plan, damaged: () => void) {
-  const { readTiffDocument } = await import('../codecs/tiff-read.ts')
-  const doc = await readTiffDocument(file.source, {
-    ...signal,
-    ...imageLimits(file.limits, file.codec),
-  })
-  const page = doc.topLevelDirectories[doc.frameStarts[frame] ?? -1]
-  if (!page) throw malformed()
-  const text = new Map<number, string>()
-  for (const tag of [271, 272, 315, 0x8298]) {
-    try {
-      const field = await page.getTag(tag, { ...signal, maxBytes: 4096 })
-      if (field?.kind === 'ascii') text.set(tag, field.value)
-      else if (field) damaged()
-    } catch {
-      damaged()
-    }
-  }
-  try {
-    const link = await page.getTag(0x8769, signal)
-    if (link) {
-      if (link.kind !== 'numbers' || link.values.length !== 1 || doc.bigTiff) throw malformed()
-      const base = link.values[0]
-      if (!base || base < 8) throw malformed()
-      const read = async (at: number, length: number) => {
-        const bytes = await doc.readBytes(at, length, { ...signal, maxBytes: 49152 })
-        return new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
-      }
-      const le = doc.littleEndian
-      const count = (await read(base, 2)).getUint16(0, le)
-      const table = await read(base + 2, count * 12)
-      const seen = new Set<number>()
-      for (let p = 0; p < table.byteLength; p += 12) {
-        const tag = table.getUint16(p, le)
-        if (![0x9003, 0x9011, 0x9291].includes(tag)) continue
-        const size = table.getUint32(p + 4, le)
-        if (seen.has(tag) || table.getUint16(p + 2, le) !== 2 || !size || size > 32) {
-          text.delete(tag)
-          seen.add(tag)
-          damaged()
-          continue
-        }
-        seen.add(tag)
-        const offset = size <= 4 ? base + 2 + p + 8 : table.getUint32(p + 8, le)
-        const data = await doc.readBytes(offset, size, { ...signal, maxBytes: 32 })
-        if (data[size - 1] !== 0 || data.some((b) => b > 127)) throw malformed()
-        text.set(tag, String.fromCharCode(...data.subarray(0, -1)))
-      }
-    }
-  } catch {
-    damaged()
-  }
-  return cameraFields(text)
-}
-
 async function sourceBlocks({ file: { codec, source }, signal }: Plan, damaged: () => void) {
   const { format } = codec
   const walk = containers[format]
@@ -420,8 +365,10 @@ async function basic(plan: Plan, damaged: () => void) {
   let camera: Fields = {},
     xmp: Fields = {},
     iptc: Fields = {}
-  if (codec.format === 'tiff') {
-    camera = await tiffCamera(plan, damaged)
+  const kept = tagPlace(codec.format, !!plan.file.metadata.animation)
+  if (kept === 'page') {
+    const bounds = imageLimits(limits, codec)
+    camera = cameraFields(await pageTags(source, bounds, plan.frame, plan.signal, damaged))
   } else if (containers[codec.format]) {
     const { directory, packet, iim } = await sourceBlocks(plan, damaged)
     if (directory)
@@ -451,11 +398,7 @@ async function basic(plan: Plan, damaged: () => void) {
     } catch {
       damaged()
     }
-    if (
-      codec.format === 'heif' ||
-      (codec.format === 'avif' && !plan.file.metadata.animation) ||
-      codec.format === 'jpegxl'
-    ) {
+    if (kept === 'items') {
       try {
         const { xmp: packet } = await codec.preservedMetadata(source, bounds, {
           ...options,
@@ -540,7 +483,7 @@ async function sourceColor({
     cannotKeep('The source uses an HDR transfer curve.')
   if (animated || (format === 'avif' && metadata.animation))
     cannotKeep('The animation cannot carry a single RGB profile.')
-  if (!['png', 'jpeg', 'webp', 'avif', 'heif', 'tiff'].includes(format) || !codec.preservedMetadata)
+  if (!readsRgbProfile(format) || !codec.preservedMetadata)
     cannotKeep('This reader cannot check the source RGB profile.')
   const bounds = imageLimits(limits, codec)
   let icc: Uint8Array | undefined
