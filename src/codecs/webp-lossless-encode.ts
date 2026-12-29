@@ -1588,11 +1588,16 @@ const encodePaletteImageBits = (
 
 // A few runs of adjacent pixels distinguish flat artwork from noisy photos.
 // Prediction breaks up repeated colors in drawings with antialiased edges.
-const directTransform = (pixels: Uint32Array): 'green' | 'raw' | undefined => {
+const directTransform = (
+  pixels: Uint32Array,
+  width: number,
+  compare: boolean,
+): 'green' | 'raw' | 'compare' | undefined => {
   if (pixels.length < 16384) return
   const colors = new Uint8Array(2048)
   let distinct = 0
   let equal = 0
+  let vertical = 0
   let gray = 0
   for (let run = 0; run < 256; run++) {
     const start = Math.floor(((run + 0.5) * (pixels.length - 16)) / 256)
@@ -1603,13 +1608,21 @@ const directTransform = (pixels: Uint32Array): 'green' | 'raw' | undefined => {
         colors[index] = 1
         distinct++
       }
-      if (distinct > 320) return
+      if (!compare && distinct > 320) return
+      if (pixel === pixels[i - width]) vertical++
       if (pixel === pixels[i - 1]) equal++
       if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
     }
   }
-  if (equal < 2048) return
-  return gray >= 3840 && equal < 3072 ? 'raw' : 'green'
+  const mostlyGray = gray >= 3840
+  // Short gray runs alone can be noise. Look for structure between rows.
+  if (distinct <= 320 && equal >= 2048 && (!mostlyGray || vertical >= 1024)) {
+    if (compare && vertical < 1024) return 'compare'
+    return mostlyGray && equal < 3072 ? 'raw' : 'green'
+  }
+  // At maximum effort compare prediction with subtract-green unless the
+  // sample has many colors and few repeated neighbors in either direction.
+  if (compare && (distinct <= 320 || equal + vertical >= 512)) return 'compare'
 }
 
 // Encodes packed ARGB pixels as a VP8L image stream without the 5-byte VP8L
@@ -1624,21 +1637,33 @@ const encodeImageStream = (
 ): Uint8Array => {
   applyNearLossless(pixels, nearLossless)
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
-  const paletteBits = palette ? encodePaletteImageBits(palette, effort >= 3, effort) : undefined
+  let alternative = palette ? encodePaletteImageBits(palette, effort >= 3, effort) : undefined
   if (palette) restorePaletteEncoding(pixels, palette)
 
   if (!palette && effort >= 4 && nearLossless === 100) {
-    const direct = directTransform(pixels)
+    const direct = directTransform(pixels, width, effort === 6)
     if (direct) {
       const writer = new BitWriter()
-      if (direct === 'green') {
+      if (direct !== 'raw') {
         writer.writeBits(1, 1)
         writer.writeBits(2, 2)
         applySubtractGreen(pixels, kernel)
       }
       writer.writeBits(0, 1)
       writeMainImage(writer, pixels, width, true, effort)
-      return writer.finish()
+      if (direct !== 'compare') return writer.finish()
+      alternative = writer.finish()
+      // Restore the original in place for the second pass.
+      for (let i = 0; i < pixels.length; i++) {
+        const pixel = pixels[i] ?? 0
+        const green = channel(pixel, 8)
+        pixels[i] = pack(
+          channel(pixel, 24),
+          channel(pixel, 16) + green,
+          green,
+          channel(pixel, 0) + green,
+        )
+      }
     }
   }
 
@@ -1669,8 +1694,8 @@ const encodeImageStream = (
     deepSearch,
     effort,
   )
-  return paletteBits && paletteBits.byteLength < predictiveBits.byteLength
-    ? paletteBits
+  return alternative && alternative.byteLength < predictiveBits.byteLength
+    ? alternative
     : predictiveBits
 }
 

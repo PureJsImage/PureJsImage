@@ -57,6 +57,36 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('predicts short gray runs without matching rows', async () => {
+    const data = new Uint8Array(128 * 128 * 4)
+    const noise = randomBytes(data.length / 4, 3401)
+    for (let i = 0; i < noise.length; i++) {
+      const value = noise[Math.floor(i / 3)] ?? 0
+      data.fill(value, 4 * i, 4 * i + 3)
+      data[4 * i + 3] = value < 16 && i % 2 ? 0 : 255
+    }
+    const file = await roundTrip(data, 128, 4)
+    // After the 5-byte VP8L header, transform type 0 means prediction.
+    expect((file[25] ?? 0) & 7).toBe(1)
+    await roundTrip(data, 128, 6)
+  })
+
+  it('tries subtract-green at effort 6 for repeated runs with many colors', async () => {
+    const data = new Uint8Array(128 * 128 * 4)
+    const noise = randomBytes(data.length, 28)
+    for (let i = 0; i < data.length; i += 16) {
+      for (let j = i; j < i + 16; j += 4) {
+        data.set(noise.subarray(i, i + 3), j)
+        data[j + 3] = 255
+      }
+    }
+    const normal = await roundTrip(data, 128, 4)
+    const small = await roundTrip(data, 128, 6)
+    expect((normal[25] ?? 0) & 7).toBe(1)
+    expect((small[25] ?? 0) & 7).toBe(5)
+    expect(small.byteLength).toBeLessThan(normal.byteLength)
+  })
+
   it('preserves repeated grayscale and colored tiles beyond the palette limit', async () => {
     for (const gray of [true, false]) {
       const data = new Uint8Array(256 * 128 * 4)
