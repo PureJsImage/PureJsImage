@@ -701,15 +701,16 @@ const matchLength = (pixels: Uint32Array, position: number, distance: number): n
   return length
 }
 
-const matchHash = (pixels: Uint32Array, position: number): number => {
+const matchHash = (pixels: Uint32Array, position: number, mask: number): number => {
   const first = pixels[position] ?? 0
   const second = pixels[position + 1] ?? 0
   const third = pixels[position + 2] ?? 0
   return (
-    (Math.imul(first ^ (first >>> 16), 0x1e35a7bd) ^
+    ((Math.imul(first ^ (first >>> 16), 0x1e35a7bd) ^
       Math.imul(second ^ (second >>> 15), 0x9e3779b1) ^
-      third) >>>
-    16
+      (mask === 65535 ? third : Math.imul(third, 0x846ca68b))) >>>
+      16) &
+    mask
   )
 }
 
@@ -736,14 +737,28 @@ const updateColorCache = (
 const matchCandidateCount = (pixelCount: number): number => (pixelCount < 16_384 ? 1 : 16)
 
 interface MatchTable {
+  readonly rows: number
   readonly candidateCount: number
   readonly heads: Uint8Array
   readonly slots: Int32Array
 }
 
-const createMatchTable = (pixelCount: number, deepSearch: boolean): MatchTable => {
+const createMatchTable = (pixelCount: number, deepSearch: boolean, rows = 0): MatchTable => {
+  // Green-only triples need fewer buckets. Use the space for more
+  // candidates when several mask values are packed in each byte.
+  if (rows) {
+    const size = pixelCount < 16384 ? 2048 : 16384
+    const candidateCount = rows > 2 ? 16 : 8
+    return {
+      rows,
+      candidateCount,
+      heads: new Uint8Array(size),
+      slots: new Int32Array(size * candidateCount),
+    }
+  }
   const candidateCount = deepSearch ? matchCandidateCount(pixelCount) : 1
   return {
+    rows,
     candidateCount,
     heads: new Uint8Array(1 << 16),
     slots: new Int32Array((1 << 16) * candidateCount),
@@ -861,7 +876,7 @@ const alphaBudget = (
     let cost = 11 + 31 - Math.clz32(codes.get(newDistance) ?? newDistance + 120)
     if (length >= 2) cost -= 5 + 31 - Math.clz32(codes.get(distance) ?? distance + 120)
     for (let i = length >= 2 ? length : 0; i < newLength && cost > 0; i++)
-      cost -= prices[(pixels[position + i] ?? 0) >>> 8] ?? 0
+      cost -= prices[channel(pixels[position + i] ?? 0, 8)] ?? 0
     return cost <= 0
   }
 }
@@ -875,16 +890,29 @@ const bestMatch = (
   const candidateCount = matches.candidateCount
   let distance = 1
   let length = matchLength(pixels, position, distance)
+  if (length === maximumMatchLength) return { length, distance }
   const previousRow = matchLength(pixels, position, width)
   if (previousRow > length) {
     distance = width
     length = previousRow
   }
-  const hash = matchHash(pixels, position)
+  // A fade can repeat a few rows back or one pixel to either side.
+  // The hash bucket alone fills up with the most recent flat run.
+  for (let k = 0; k < matches.rows && length < maximumMatchLength; k++) {
+    const d = k === 0 ? width - 1 : k === 1 ? width + 1 : k * width
+    if (d <= 0 || d > position || pixels[position + length] !== pixels[position + length - d])
+      continue
+    const n = matchLength(pixels, position, d)
+    if (n > length && n >= 3) {
+      length = n
+      distance = d
+    }
+  }
+  const hash = matchHash(pixels, position, matches.heads.length - 1)
   const bucket = hash * candidateCount
   const head = matches.heads[hash] ?? 0
   let index = head === 0 ? candidateCount - 1 : head - 1
-  for (let visited = 0; visited < candidateCount; visited += 1) {
+  for (let visited = 0; visited < candidateCount && length < maximumMatchLength; visited += 1) {
     const candidate = matches.slots[bucket + index] ?? -1
     const candidateDistance = position - candidate
     // The bucket is newest first. A longer match must agree at the
@@ -931,7 +959,7 @@ const updateMatches = (
   const candidateCount = matches.candidateCount
   const end = position + length
   for (let current = position; current < end; current += 1) {
-    const hash = matchHash(pixels, current)
+    const hash = matchHash(pixels, current, matches.heads.length - 1)
     const head = matches.heads[hash] ?? 0
     matches.slots[hash * candidateCount + head] = current
     matches.heads[hash] = head + 1 === candidateCount ? 0 : head + 1
@@ -1020,20 +1048,24 @@ const collectLz77 = (
     // Never defer inside a run. maximumTokenCount relies on the
     // distance-one match covering the remainder up to the length cap.
     const defer =
-      effort === 6 &&
+      (effort === 6 || matches.rows > 0) &&
       budget &&
       match.length >= 2 &&
       match.length <= 64 &&
       match.distance !== 1 &&
       pixels[position] !== pixels[position - 1] &&
       bestMatch(pixels, position + 1, width, matches, budget).length > match.length
-    if (match.length >= 2 && !defer) {
+    if (match.length >= (matches.rows && match.distance !== 1 ? 3 : 2) && !defer) {
       stream.values[stream.count] = match.distance
       stream.lengths[stream.count++] = match.length
       addHistogramToken(histograms, TOKEN_MATCH, 0, match.length, match.distance, distanceCodes)
-      // With a single hash slot a constant run overwrites the same triple
-      // until its last two pixels. Only the last three inserts survive.
-      if (match.distance === 1 && matches.candidateCount === 1 && match.length > 3) {
+      // Keep only the end of a run in mask buckets. A one-slot bucket
+      // already overwrites all but the last three triples.
+      if (
+        match.distance === 1 &&
+        (matches.candidateCount === 1 || matches.rows) &&
+        match.length > 3
+      ) {
         updateMatches(matches, pixels, position + match.length - 3, 3)
       } else updateMatches(matches, pixels, position, match.length)
       updateColorCache(cache, cacheBits, pixels, position, match.length)
@@ -1495,12 +1527,13 @@ const writeMainImage = (
   deepSearch: boolean,
   effort: number,
   alphaCounts?: Uint32Array,
+  rows = 0,
 ): void => {
   const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
-  const matches = createMatchTable(pixels.length, deepSearch)
+  const matches = createMatchTable(pixels.length, deepSearch, rows)
   const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
@@ -1720,82 +1753,168 @@ const encodeImageStream = (
     : predictiveBits
 }
 
-// Keep the cheaper left predictor for small masks.
-const alphaEffort = 0
+// Sample changes along both axes before writing the plane. The ALPH
+// filters use the first pixel above at the left edge and the pixel to
+// the left in the first row. Mode 3 of VP8L can also follow a diagonal.
+// Values 0 to 3 are the ALPH filter codes. Value 4 uses VP8L prediction instead.
+const maskFilter = (alpha: Uint8Array, width: number): 0 | 1 | 2 | 3 | 4 => {
+  let horizontal = 0
+  let vertical = 0
+  let smooth = 0
+  let diagonal = 0
+  let both = 0
+  let samples = 0
+  const step = Math.ceil(alpha.length / 4096)
+  for (let i = width + 1; i < alpha.length; i += step) {
+    if (i % width === 0) continue
+    samples++
+    const value = alpha[i] ?? 0
+    const dx = Math.abs(value - (alpha[i - 1] ?? 0))
+    const dy = Math.abs(value - (alpha[i - width] ?? 0))
+    horizontal += Number(dx !== 0)
+    vertical += Number(dy !== 0)
+    both += Number(dx !== 0 && dy !== 0)
+    smooth += Number(dx > 0 && dx < 32)
+    diagonal += Number(value !== alpha[i - width + 1])
+  }
+  if (!horizontal || !vertical) return 1
+  if (!diagonal && horizontal < samples) return 4
+  if (smooth * 8 < horizontal * 7)
+    return smooth * 3 > horizontal * 2 && horizontal * 32 < samples ? 1 : 0
+  if (both * 8 < Math.min(horizontal, vertical)) return horizontal * 16 < samples ? 1 : 2
+  if (horizontal * 5 < samples && both * 2 > horizontal) return 3
+  return 1
+}
 
-/**
- * Encodes an 8-bit alpha plane as the VP8L image stream of a compressed WebP
- * ALPH chunk (compression method 1). Decoders read alpha from green.
- */
+const writeMask = (
+  writer: BitWriter,
+  pixels: Uint32Array,
+  width: number,
+  height: number,
+  counts: Uint32Array,
+) => {
+  let colors = 0
+  for (const n of counts) if (n) colors++
+  if (colors >= 2 && colors <= 16) {
+    // Filtered fades often have just two or three values. The histogram
+    // already gives the palette, so pack in place in a single pass.
+    const labels = new Uint8Array(256)
+    const deltas = new Uint32Array(colors)
+    let previous = 0
+    let index = 0
+    for (let value = 0; value < 256; value++) {
+      if (!counts[value]) continue
+      labels[value] = index
+      deltas[index++] = (value - previous) << 8
+      previous = value
+    }
+    writer.writeBits(1, 1)
+    writer.writeBits(3, 2)
+    writer.writeBits(colors - 1, 8)
+    writeAuxiliaryImage(writer, deltas, colors)
+    const bits = colors <= 2 ? 1 : colors <= 4 ? 2 : 4
+    counts.fill(0)
+    let end = 0
+    for (let y = 0; y < height; y++) {
+      const limit = (y + 1) * width
+      let i = y * width
+      while (i < limit) {
+        let packed = 0
+        for (let shift = 0; shift < 8 && i < limit; shift += bits)
+          packed |= (labels[(pixels[i++] ?? 0) >>> 8] ?? 0) << shift
+        pixels[end++] = packed << 8
+        counts[packed] = (counts[packed] ?? 0) + 1
+      }
+    }
+    pixels = pixels.subarray(0, end)
+    width = Math.ceil((width * bits) / 8)
+  }
+  writer.writeBits(0, 1)
+  writeMainImage(writer, pixels, width, false, 4, counts, colors <= 16 ? 32 : 2)
+  return writer.finish()
+}
+
 export const encodeAlphaImageStream = (
   alpha: Uint8Array,
   width: number,
   height: number,
   kernel?: WebpKernel,
   bounded = false,
-): Uint8Array => {
+): { readonly header: number; readonly data: Uint8Array } => {
+  const capacity = bounded ? alpha.length : 0
   try {
-    return encodeAlpha(alpha, width, height, kernel, bounded ? alpha.length : 0)
+    if (alpha.length < 16384)
+      return { header: 1, data: encodeSmallAlpha(alpha, width, height, kernel, capacity) }
+    const filter = maskFilter(alpha, width)
+    const pixels = new Uint32Array(alpha.length)
+    const counts = new Uint32Array(256)
+    if (filter === 0) {
+      for (let i = 0; i < alpha.length; i++) {
+        const value = alpha[i] ?? 0
+        pixels[i] = value << 8
+        counts[value] = (counts[value] ?? 0) + 1
+      }
+    } else if (filter === 1) {
+      for (let start = 0; start < alpha.length; start += width) {
+        let left = alpha[start - width] ?? 0
+        for (let i = start; i < start + width; i++) {
+          const value = alpha[i] ?? 0
+          const symbol = (value - left) & 255
+          pixels[i] = symbol << 8
+          counts[symbol] = (counts[symbol] ?? 0) + 1
+          left = value
+        }
+      }
+    } else {
+      for (let y = 0; y < height; y++) {
+        let left = 0
+        let corner = 0
+        for (let x = 0; x < width; x++) {
+          const i = y * width + x
+          const top = alpha[i - width] ?? 0
+          const value = alpha[i] ?? 0
+          const predicted =
+            x === 0
+              ? top
+              : y === 0
+                ? left
+                : filter === 2
+                  ? top
+                  : filter === 3
+                    ? clampByte(left + top - corner)
+                    : (alpha[i - width + 1] ?? 0)
+          const symbol = (value - predicted) & 255
+          pixels[i] = symbol << 8
+          counts[symbol] = (counts[symbol] ?? 0) + 1
+          left = value
+          corner = top
+        }
+      }
+    }
+    const writer = new BitWriter(capacity)
+    if (filter === 4) {
+      writer.writeBits(1, 1)
+      writer.writeBits(0, 2)
+      writer.writeBits(predictorSizeBits - 2, 3)
+      writePredictorImage(writer, Uint32Array.of(3 << 8), 1)
+    }
+    const data = writeMask(writer, pixels, width, height, counts)
+    return { header: filter === 4 ? 1 : 1 + (filter << 2), data }
   } catch (error) {
-    // Once the trial reaches raw size it cannot win. The caller uses raw
-    // alpha on a tie. Do not treat other failures as a compression decision.
-    if (bounded && error instanceof StreamFull) return alpha
+    if (bounded && error instanceof StreamFull) return { header: 0, data: alpha }
     throw error
   }
 }
 
-const encodeAlpha = (
+const encodeSmallAlpha = (
   alpha: Uint8Array,
   width: number,
   height: number,
   kernel: WebpKernel | undefined,
   capacity: number,
-): Uint8Array => {
+) => {
   const pixels = new Uint32Array(width * height)
-  // A smooth alpha ramp benefits from the clamped gradient predictor.
-  // Hard edges and repeated masks compress well as untransformed green.
-  if (pixels.length >= 512 * 384) {
-    let smooth = 0
-    const step = Math.ceil(alpha.length / 4096)
-    for (let i = 1; i < alpha.length; i += step) {
-      const delta = Math.abs((alpha[i] ?? 0) - (alpha[i - 1] ?? 0))
-      if (delta > 0 && delta < 32) smooth++
-    }
-    const writer = new BitWriter(capacity)
-    const counts = new Uint32Array(256)
-    if (smooth * step * 16 > alpha.length) {
-      for (let y = 0; y < height; y++) {
-        let left = 0
-        let topLeft = 0
-        for (let x = 0; x < width; x++) {
-          const i = y * width + x
-          const top = alpha[i - width] ?? 0
-          const value = alpha[i] ?? 0
-          const predicted = Math.max(0, Math.min(255, left + top - topLeft))
-          const symbol = (value - predicted) & 255
-          pixels[i] = symbol << 8
-          counts[symbol] = (counts[symbol] ?? 0) + 1
-          left = value
-          topLeft = top
-        }
-      }
-
-      writer.writeBits(1, 1)
-      writer.writeBits(0, 2)
-      writer.writeBits(predictorSizeBits - 2, 3)
-      // A single-symbol tree describes the entire constant mode map.
-      writePredictorImage(writer, Uint32Array.of(12 << 8), 1)
-    } else {
-      for (let i = 0; i < pixels.length; i++) {
-        const symbol = alpha[i] ?? 0
-        pixels[i] = symbol << 8
-        counts[symbol] = (counts[symbol] ?? 0) + 1
-      }
-    }
-    writer.writeBits(0, 1)
-    writeMainImage(writer, pixels, width, false, 4, counts)
-    return writer.finish()
-  }
+  const alphaEffort = 0
   if (!kernel) {
     // Gray minus its left predictor has equal RGB residuals. Subtract-green
     // clears red and blue, and the constant opaque channel has zero residual.

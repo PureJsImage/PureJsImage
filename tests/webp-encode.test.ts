@@ -137,8 +137,8 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       ],
       [
         logoRgba(),
-        '2c4f1bae63cffc3d6a0fccf5d95df4228792505c75cac836786ce0e61059a51e',
-        '476cf18b05168caa95adf66de1dfa642ba3cba2465749e8fd7f79b6493ba674c',
+        'bc22ffb358acdb7ab2f92b81b0516f9c8e0f5830eb190090f82d09edd8a94604',
+        '6f599c8b86a94bdfbfabacdff590d207b86800f78ade14af38c162168a925595',
       ],
     ] as const) {
       const image = await Image.open(source)
@@ -308,12 +308,33 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       }
       const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
       const encoded = await image.webp({ quality: 80 }).toBuffer()
-      expect(webpChunk(encoded, 'ALPH')[0]).toBe(1)
+      expect(webpChunk(encoded, 'ALPH')[0]).toBe(smooth ? 5 : 1)
       const decoded = await (await Image.open(encoded)).toRaw({ format: 'rgba8' })
       const reference = await sharpRgba(encoded)
       for (let i = 3; i < data.length; i += 4) {
         if (reference[i] !== data[i] || decoded.data[i] !== data[i]) throw new Error('alpha')
       }
+    }
+  })
+
+  it('packs diagonal and radial fades without changing their alpha', async () => {
+    const width = 300
+    const height = 200
+    for (const radial of [false, true]) {
+      const data = new Uint8Array(width * height * 4).fill(200)
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const level = radial ? Math.min(1, Math.hypot(x - 150, y - 100) / 150) : (x + y) / 500
+          data[4 * (y * width + x) + 3] = Math.round(255 * level)
+        }
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ quality: 80 })
+        .toBuffer()
+      expect(webpChunk(file, 'ALPH').length).toBeLessThan(radial ? 4400 : 100)
+      const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+      const reference = await sharpRgba(file)
+      for (let i = 3; i < data.length; i += 4)
+        if (reference[i] !== data[i] || own.data[i] !== data[i]) throw Error('alpha mismatch')
     }
   })
 
@@ -542,7 +563,7 @@ describe('bounded WebP writers', () => {
         expect(file.byteLength).toBeLessThanOrEqual(plan.maxFileBytes)
         const decoded = await sharp(file).ensureAlpha().raw().toBuffer()
         if (lossless) expect(decoded.equals(data)).toBe(true)
-        else expect(file[38]).toBe(raw ? 0 : 1)
+        else expect(file[38]).toBe(raw ? 0 : 5)
       }
     }
   })

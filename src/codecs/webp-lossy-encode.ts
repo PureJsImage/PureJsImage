@@ -2396,7 +2396,9 @@ export function boundedLossyWebp(
   const partitions = maxPredictionPartitionLength + tokenPages * tokenPageBytes
   const alpha = format === 'rgba8'
   // Raw and trial alpha, ARGB residuals, six-byte tokens, shallow match
-  // table, predictor map and prefix tables. The trial stops at raw size.
+  // table, predictor map and prefix tables. The fixed 2 MiB includes up
+  // to 16384 heads, 16 Int32 slots per head and the 256 mask labels.
+  // The trial stops at raw size.
   const mask = alpha
     ? 12 * pixels + 4 * Math.ceil(width / 16) * Math.ceil(height / 16) + 2097152
     : 0
@@ -2713,9 +2715,7 @@ export class LossyWebpEncoder implements ImageEncoder {
       )
     frame.encodeBand(this.#height - this.#bandTop, this.#u, this.#v, alpha)
     const vp8 = frame.finish()
-    // ALPH header 1 selects VP8L compression with no filtering or level
-    // reduction, so alpha stays exact. Raw alpha (header 0) is kept when
-    // compression does not make it smaller.
+    // Keep raw alpha on a tie. Filtering and compression are reversible.
     let alphaHeader = 0
     let alphaPayload = alpha
     if (alpha) {
@@ -2727,9 +2727,9 @@ export class LossyWebpEncoder implements ImageEncoder {
         this.#kernel,
         this.#tokenPages > 0,
       )
-      if (stream.byteLength < alpha.byteLength) {
-        alphaHeader = 1
-        alphaPayload = stream
+      if (stream.data.byteLength < alpha.byteLength) {
+        alphaHeader = stream.header
+        alphaPayload = stream.data
       }
     }
     const icc = this.#metadata?.icc
