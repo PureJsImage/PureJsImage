@@ -53,6 +53,9 @@ export function convertMany<K extends string>(
   return entry.convertMany(input, recipes, options)
 }
 
+/** Plan the named passes and peak memory of one conversion. */
+export const explainConvertMany = entry.explainConvertMany
+
 /** Tell what `convert` would do, without decoding pixels. */
 export function explainConvert(
   input: ConvertInput<ImageInput>,

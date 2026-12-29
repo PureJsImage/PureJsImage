@@ -19,7 +19,7 @@ import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import { storedBits } from '../stored-bits.ts'
 import type { ImageVariant } from '../variants.ts'
-import type { Budget } from './budget.ts'
+import { type Budget, photoStrategy } from './budget.ts'
 import {
   backgroundOf,
   type Encoding,
@@ -431,6 +431,7 @@ export async function convertPhotos(
   file: PhotoFile,
   recipes: Readonly<Record<string, ConvertRecipe>>,
   job: PhotoJob,
+  maxWorkingBytes?: number,
 ): Promise<Record<string, ConvertFacts & { readonly bytes?: Uint8Array }>> {
   const results: Record<string, ConvertFacts & { readonly bytes?: Uint8Array }> = {}
   let prepared: Map<string, Plan> | undefined
@@ -479,6 +480,7 @@ export async function convertPhotos(
     }
     const files = await variants(image, requests, {
       ...first.plan.signal,
+      ...(maxWorkingBytes && { maxWorkingBytes }),
       [observeVariant](name, encoder, request) {
         const rows = new SeenRows(request, false)
         seen.set(name, rows)
@@ -516,7 +518,10 @@ export async function explainPhoto(
   job: PhotoJob,
 ): Promise<ConvertPlan> {
   const plan = await planPhoto(file, recipe, job)
-  const result = await explainPlan(plan, job)
+  const details = await explainPlan(plan, job)
+  const result = details.strategy
+    ? details
+    : { ...details, strategy: photoStrategy(plan, details.reads.scaleDenominator) }
   return plan.upload ? plan.upload.finish(result) : result
 }
 
@@ -587,7 +592,7 @@ async function explainPlan(plan: Plan, job: PhotoJob): Promise<ConvertPlan> {
       ...result,
       reads,
       memory: { ...memory, wholePicture: animated },
-      ...(managed ? { managedMemory: managed.memory } : {}),
+      ...(managed ? { managedMemory: managed.memory, strategy: managed.strategy } : {}),
     }
   const {
     decoderWorkingBytes,
@@ -596,7 +601,7 @@ async function explainPlan(plan: Plan, job: PhotoJob): Promise<ConvertPlan> {
   } = explained.memoryEstimate
   return {
     ...result,
-    ...(managed ? { managedMemory: managed.memory } : {}),
+    ...(managed ? { managedMemory: managed.memory, strategy: managed.strategy } : {}),
     reads: {
       ...reads,
       region: { ...explained.decoderRegion },

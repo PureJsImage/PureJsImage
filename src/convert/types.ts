@@ -18,9 +18,12 @@ export type ConvertInput<Source = ImageInput> =
 export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'page'> {
   readonly describe?: boolean
   readonly verify?: boolean
+  /** Share one limit across calls. Jobs wait in order and release their space on failure too. */
   readonly memoryBudget?: MemoryBudget
+  /** Exact length of a baseline JPEG stream. In Node use Readable.toWeb(stream).
+   * A late error can leave a partial file. Discard the destination on abort. */
   readonly inputBytes?: number
-  /** Refuse a single conversion unless its managed buffers fit this many bytes. */
+  /** Refuse a conversion unless its managed buffers fit this many bytes. */
   readonly maxManagedBytes?: number
   /** Codecs to use before the built-in ones, such as the experimental HEIC codec. */
   readonly codecs?: readonly ImageCodec[]
@@ -168,4 +171,11 @@ export interface ConvertPlan extends Omit<ConvertFacts, 'size' | 'mimeType'> {
     /** A step holds the whole picture, for example to turn it. */
     readonly wholePicture: boolean
   }
+}
+
+/** Per-output plans and the peak over all passes, including files already collected. */
+export interface ConvertManyPlan {
+  readonly outputs: Readonly<Record<string, ConvertPlan>>
+  readonly managedMemory: ManagedMemory
+  readonly strategy: ConvertStrategy
 }

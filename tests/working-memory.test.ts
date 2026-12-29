@@ -679,8 +679,6 @@ describe('managed conversion', () => {
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
-      { ...recipe, maxBytes: 5000 },
-      { ...recipe, maxBase64Bytes: 6000 },
       { format: 'jpeg' },
       { format: 'png', width: 12 },
       { accept: ['jpeg'], width: 16 },
@@ -960,4 +958,215 @@ it('keeps incompatible readers apart and each writer private', () => {
   expect(cached).toMatchObject({ peak: 81, fits: false })
   expect(cached.passes[1]?.buffers[0]).toEqual({ kind: 'previous-filters', bytes: 11, outputs: [] })
   expect(() => planPasses([{ ...output, buffers: [] }], 100)).toThrow()
+})
+
+it.each(['jpeg', 'png'] as const)('bounds shrinking %s trials through convert', async (format) => {
+  const raw = sharp(
+    Uint8Array.from({ length: 157 * 127 * 4 }, (_, i) => (i * 17) ^ (i >>> 6)),
+    { raw: { width: 157, height: 127, channels: 4 } },
+  )
+  const input = await raw.toFormat(format).toBuffer()
+  for (const cap of [{ maxBytes: 1200 }, { maxBase64Bytes: 1600 }]) {
+    const recipe = { format: 'jpeg', width: 128, fit: 'inside', ...cap } as const
+    const ordinary = await convert(input, recipe)
+    expect(ordinary.width).toBeLessThan(128)
+    const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+    const required = managedMemory?.requiredBytes
+    if (!required) throw Error(managedMemory?.reason)
+    expect(await convert(input, recipe, { maxManagedBytes: required })).toEqual(ordinary)
+    const sink = new Uint8ArraySink()
+    const write = vi.spyOn(sink, 'write')
+    await expect(
+      convert(input, recipe, { maxManagedBytes: required - 1, sink }),
+    ).rejects.toMatchObject({ details: { required, bytesWritten: 0 } })
+    expect(write).not.toHaveBeenCalled()
+  }
+})
+
+it('fills PNG alpha at the exact JPEG sink limit', async () => {
+  const input = await sharp({
+    create: { width: 57, height: 49, channels: 4, background: '#af181880' },
+  })
+    .png()
+    .toBuffer()
+  const request = { format: 'jpeg', width: 30, background: '#070918' } as const
+  const ordinary = await convert(input, request)
+  const { managedMemory } = await explainConvert(input, request, {
+    destination: 'sink',
+    maxManagedBytes: 1,
+  })
+  const required = managedMemory?.requiredBytes
+  if (!required) throw Error(managedMemory?.reason)
+  const sink = new Uint8ArraySink()
+  const write = vi.spyOn(sink, 'write')
+  await expect(
+    convert(input, request, { maxManagedBytes: required - 1, sink }),
+  ).rejects.toMatchObject({ details: { required, bytesWritten: 0 } })
+  expect(write).not.toHaveBeenCalled()
+  const exact = new Uint8ArraySink()
+  await convert(input, request, { maxManagedBytes: required, sink: exact })
+  expect(exact.toUint8Array()).toEqual(ordinary.bytes)
+})
+
+it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing sinks', async () => {
+  const { MemoryBudget } = portable
+  const bytes = await fixture()
+  const sizes = await Promise.all(
+    [17, 29, 45].map(async (width) => {
+      const recipe = { format: 'jpeg', width } as const
+      const { managedMemory } = await portable.explainConvert(bytes, recipe, {
+        maxManagedBytes: 1,
+        destination: 'sink',
+      })
+      if (!managedMemory?.requiredBytes) throw Error(managedMemory?.reason)
+      return { recipe, cost: managedMemory.requiredBytes }
+    }),
+  )
+  const memoryBudget = new MemoryBudget(2 * Math.max(...sizes.map((s) => s.cost)))
+  const started: number[] = []
+  const expected: number[] = []
+  let active = 0,
+    peak = 0,
+    seed = 393
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  const held = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  const controllers = Array.from({ length: 50 }, () => new AbortController())
+  const aborts = new Set<number>()
+  const jobs = controllers.map(async (controller, i) => {
+    const size = sizes[random() % sizes.length]
+    if (!size) throw Error()
+    if (i > 2 && random() % 4 === 1) aborts.add(i)
+    else expected.push(i)
+    let live = false
+    const release = () => {
+      if (live) active -= size.cost
+      live = false
+    }
+    const sink = {
+      async write() {
+        if (live) return
+        live = true
+        active += size.cost
+        peak = Math.max(peak, active)
+        started.push(i)
+        expect(memoryBudget.usedBytes).toBeGreaterThanOrEqual(active)
+        expect(memoryBudget.usedBytes).toBeLessThanOrEqual(memoryBudget.maxBytes)
+        if (!i) {
+          entered.resolve()
+          await held.promise
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2))
+        if (i % 11 === 7) throw Error('sink failure')
+      },
+      async close() {
+        release()
+      },
+      async abort() {
+        release()
+      },
+    }
+    return portable.convert(bytes, size.recipe, { signal: controller.signal, sink, memoryBudget })
+  })
+  const done = Promise.allSettled(jobs)
+  await entered.promise
+  for (const i of aborts) controllers[i]?.abort()
+  await expect(
+    portable.convert(bytes, { format: 'webp', width: 16 }, { memoryBudget }),
+  ).rejects.toThrow('no bound')
+  held.resolve()
+  const results = await done
+  for (const [i, result] of results.entries())
+    expect(result.status).toBe(aborts.has(i) || i % 11 === 7 ? 'rejected' : 'fulfilled')
+  expect(started).toEqual(expected)
+  expect(active).toBe(0)
+  expect(peak).toBeLessThanOrEqual(memoryBudget.maxBytes)
+  expect(peak).toBeGreaterThan(memoryBudget.maxBytes / 2)
+  expect(memoryBudget.usedBytes).toBe(0)
+})
+
+it('chooses the fewest JPEG passes that fit and charges earlier files', async () => {
+  const input = await fixture(true)
+  const recipes = {
+    large: { format: 'jpeg', width: 149 },
+    medium: { format: 'jpeg', width: 87 },
+    small: { format: 'jpeg', width: 37 },
+  } as const
+  const expected = await portable.convertMany(input, recipes)
+  const whole = await portable.explainConvertMany(input, recipes)
+  expect(whole.strategy.passes.map((p) => p.outputs)).toEqual([Object.keys(recipes)])
+  const minimum = await portable.explainConvertMany(input, recipes, { maxManagedBytes: 1 })
+  const required = minimum.managedMemory.requiredBytes
+  if (!required) throw Error(minimum.managedMemory.reason)
+  const memoryBudget = new portable.MemoryBudget(required)
+  const plan = await portable.explainConvertMany(input, recipes, { memoryBudget })
+  expect(plan.strategy.passes.length).toBeGreaterThan(1)
+  expect(plan.strategy.passes.flatMap((p) => p.outputs)).toEqual(Object.keys(recipes))
+  expect(plan.strategy.passes[1]?.retained.some((b) => b.kind === 'previous-outputs')).toBe(true)
+  expect(await portable.convertMany(input, recipes, { memoryBudget })).toEqual(expected)
+  expect(memoryBudget.usedBytes).toBe(0)
+  await expect(
+    portable.convertMany(input, recipes, { maxManagedBytes: required - 1 }),
+  ).rejects.toMatchObject({ details: { required, bytesWritten: 0 } })
+})
+
+it('separates different damage policies and counts repeated searches in the plan', async () => {
+  const input = await fixture()
+  const recipes = {
+    a: { format: 'jpeg', width: 101 },
+    b: { format: 'jpeg', width: 77, tolerantDecoding: false },
+    c: { format: 'jpeg', width: 89, maxBytes: 1200 },
+  } as const
+  const plan = await portable.explainConvertMany(input, recipes)
+  expect(plan.strategy.repeat).toBe('quality-and-size')
+  expect(plan.outputs.c?.strategy?.repeat).toBe('quality-and-size')
+  expect(plan.strategy.passes.map((p) => p.outputs)).toEqual([['a'], ['b'], ['c']])
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(await portable.convertMany(input, recipes, { maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes),
+  )
+})
+
+it('reserves PNG filters and collected files across passes', async () => {
+  const input = await sharp(await fixture())
+    .ensureAlpha(0.5)
+    .png()
+    .toBuffer()
+  const recipes = {
+    png: { format: 'png', width: 107 },
+    jpeg: { format: 'jpeg', width: 79, background: '#ffff00' },
+  } as const
+  const plan = await portable.explainConvertMany(input, recipes)
+  expect(plan.strategy.passes[1]?.retained.map((b) => b.kind)).toEqual([
+    'previous-outputs',
+    'previous-filters',
+  ])
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(await portable.convertMany(input, recipes, { maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes),
+  )
+  await expect(
+    portable.convertMany(input, recipes, { maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ details: { required: maxManagedBytes, bytesWritten: 0 } })
+})
+
+it('checks a screenshot file limit even without a starting width', async () => {
+  const png = await sharp(await fixture())
+    .ensureAlpha(0.5)
+    .png()
+    .toBuffer()
+  const recipe = { format: 'jpeg', maxBytes: 200000, background: '#ffffff' } as const
+  const expected = await convert(png, recipe)
+  const { managedMemory } = await explainConvert(png, recipe, { maxManagedBytes: 1 })
+  const maxManagedBytes = managedMemory?.requiredBytes
+  if (!maxManagedBytes) throw Error(managedMemory?.reason)
+  expect(await convert(png, recipe, { maxManagedBytes })).toEqual(expected)
+  await expect(
+    convert(png, recipe, { maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ details: { required: maxManagedBytes, bytesWritten: 0 } })
 })

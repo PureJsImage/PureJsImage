@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { expect, it, vi } from 'vitest'
-import { convert } from '../src/convert/node.ts'
+import { convert, explainConvert, MemoryBudget } from '../src/convert/node.ts'
 import { requireMemory } from '../src/pass-memory.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { streamBytes, streamSource } from '../src/stream-source.ts'
@@ -44,23 +44,12 @@ async function run(
   signal?: AbortSignal,
 ) {
   const options = signal ? { signal } : {}
-  const source = streamSource(stream, bytes, options)
-  try {
-    await convert(source, recipe, {
-      ...options,
-      maxManagedBytes: 16000000,
-      sink: {
-        write: target.write.bind(target.sink),
-        abort: target.abort.bind(target.sink),
-        async close() {
-          await source.finish()
-          await target.sink.close()
-        },
-      },
-    })
-  } finally {
-    source.cancel()
-  }
+  return convert(stream, recipe, {
+    ...options,
+    inputBytes: bytes,
+    maxManagedBytes: 16000000,
+    sink: target.sink,
+  })
 }
 
 it('accepts one byte at a time and waits for the last pull before closing', async () => {
@@ -219,20 +208,29 @@ it('aborts when the producer was cancelled before opening', async () => {
   expect(stream.locked).toBe(false)
 })
 
-it('checks a long trailer before committing streamed output', async () => {
-  const input = await fixture()
-  const bytes = new Uint8Array(2 * MiB)
-  bytes.set(input)
-  const { stream } = upload(bytes, 65536)
-  const target = output()
-  await expect(run(stream, bytes.length + 1, target)).rejects.toMatchObject({
-    code: 'TRUNCATED_INPUT',
-  })
-  expect(target.write).toHaveBeenCalled()
-  expect(target.close).not.toHaveBeenCalled()
-  expect(target.abort).toHaveBeenCalledOnce()
-  expect(stream.locked).toBe(false)
-})
+it.each([true, false])(
+  'checks a long trailer before committing streamed output, managed=%s',
+  async (managed) => {
+    const input = await fixture()
+    const expected = await convert(input, recipe)
+    const bytes = new Uint8Array(2 * MiB)
+    bytes.set(input)
+    const { stream } = upload(bytes, 65536)
+    const target = output()
+    await expect(
+      managed
+        ? run(stream, bytes.length + 1, target)
+        : convert(stream, recipe, { inputBytes: bytes.length + 1, sink: target.sink }),
+    ).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+      details: { bytesWritten: expected.size },
+    })
+    expect(target.write).toHaveBeenCalled()
+    expect(target.close).not.toHaveBeenCalled()
+    expect(target.abort).toHaveBeenCalledOnce()
+    expect(stream.locked).toBe(false)
+  },
+)
 
 it('releases the input even when the sink fails first', async () => {
   const bytes = new Uint8Array(2 * MiB)
@@ -245,4 +243,27 @@ it('releases the input even when the sink fails first', async () => {
   expect(target.abort).toHaveBeenCalledOnce()
   expect(cancel).toHaveBeenCalledOnce()
   expect(stream.locked).toBe(false)
+})
+
+it('charges the stream window once and also reads without a limit', async () => {
+  const bytes = await fixture()
+  const inputBytes = bytes.length
+  const ordinary = await convert(bytes, recipe)
+  expect(await convert(upload(bytes).stream, recipe, { inputBytes })).toEqual(ordinary)
+  const options = { maxManagedBytes: 1 }
+  const base = await explainConvert(bytes, recipe, options)
+  const stream = upload(bytes).stream
+  const plan = await explainConvert(stream, recipe, { ...options, inputBytes })
+  expect(stream.locked).toBe(false)
+  const required = plan.managedMemory?.requiredBytes
+  if (!required) throw Error(plan.managedMemory?.reason)
+  expect(required).toBe((base.managedMemory?.requiredBytes ?? 0) + streamBytes(inputBytes))
+  const memoryBudget = new MemoryBudget(required)
+  expect(await convert(upload(bytes).stream, recipe, { inputBytes, memoryBudget })).toEqual(
+    ordinary,
+  )
+  expect(memoryBudget.usedBytes).toBe(0)
+  await expect(
+    convert(upload(bytes).stream, recipe, { inputBytes, maxManagedBytes: required - 1 }),
+  ).rejects.toMatchObject({ details: { bytesWritten: 0 } })
 })
