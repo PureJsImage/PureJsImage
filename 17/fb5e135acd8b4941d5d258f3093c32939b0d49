@@ -1,0 +1,23 @@
+src/convert/photo.ts
+  s_8ccd3553d86d61::t_de50a9af0ac2c7 486,502-509
+src/convert/policy.ts
+  s_8ccd3553d86d61::t_d1529bb50cfe4e 549-550,688
+tests/upload-preserve.test.ts
+  s_8ccd3553d86d61::t_1049044e9f7815 3-4,6,120-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17fb5e135acd8b4941d5d258f3093c32939b0d49",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
