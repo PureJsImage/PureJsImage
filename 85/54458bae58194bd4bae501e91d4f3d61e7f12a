@@ -1,0 +1,22 @@
+tests/avif-high-bit.test.ts
+  s_f9dc552cd6d243::t_6ab9e4eb44e06a 23,187-227
+  s_f9dc552cd6d243::t_1a121d27724854 228
+src/codecs/av1-intra.ts
+  s_f9dc552cd6d243::t_34343b14b55abd 5737-5801,6119-6145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8554458bae58194bd4bae501e91d4f3d61e7f12a",
+  "prompts": {},
+  "sessions": {
+    "s_f9dc552cd6d243": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-485c-7fb3-89b9-0ac021e0d65c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
