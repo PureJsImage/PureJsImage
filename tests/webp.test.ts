@@ -120,6 +120,29 @@ const expectPixelClose = (
 }
 
 describe('WebP codec', () => {
+  it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
+    const width = 37
+    const height = 19
+    let seed = 4347
+    const pixels = Buffer.alloc(width * height * 3)
+    for (let i = 0; i < pixels.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      pixels[i] = seed >>> 24
+    }
+    const file = await sharp(pixels, { raw: { width, height, channels: 3 } })
+      .webp({ lossless: true })
+      .toBuffer()
+    const result = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(result.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
+
+    const offset = webpChunkOffset(file, 'VP8L')
+    const length = file.readUInt32LE(offset + 4) - 1
+    const payload = file.subarray(offset + 8, offset + 8 + length)
+    const cut = Buffer.concat([file.subarray(0, offset), riffChunk('VP8L', payload)])
+    cut.writeUInt32LE(cut.length - 8, 4)
+    await expect((await Image.open(cut)).toRaw()).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
   // Both 3x2 fixtures use a constant spatial map selecting group 1. Each of
   // groups 0 and 1 has a two-symbol green tree, with four singleton trees.
   it.each([
