@@ -1,0 +1,25 @@
+browser-tests/webp-lossless.pw.ts
+  s_6712ca9038fc84::t_0396e5178c17a0 50-69
+tests/webp-lossless-match.test.ts
+  s_6712ca9038fc84::t_0185988df92b43 4-5,61-87
+src/codecs/webp-lossless-encode.ts
+  s_6712ca9038fc84::t_ffa25086890115 1743,1795-1796,1810,2051-2055,2062-2063,2090-2091
+  s_6712ca9038fc84::t_08515700c14b44 650-686,1732-1742,1744-1792,1826-1828,2056-2061,2064-2080
+  s_6712ca9038fc84::t_bed6a3c9f889e9 648-649,1793-1794,1819,1829,2081
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6e23d08ed2a745c9fd46e6e6e556a5fac80c020",
+  "prompts": {},
+  "sessions": {
+    "s_6712ca9038fc84": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fe-506d-76e3-9f84-061fb98559bf",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
