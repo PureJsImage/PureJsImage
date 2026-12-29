@@ -1,6 +1,9 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
+import type { ImageCodec } from '../src/codec.ts'
+import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { convert, convertMany, explainConvert } from '../src/convert/node.ts'
+import type { ConvertRecipe } from '../src/convert/recipe.ts'
 import { readXmp } from '../src/photo-metadata.ts'
 import { npyFile } from './helpers/engine-job.ts'
 
@@ -113,6 +116,38 @@ describe('metadata on upload', () => {
     expect(info.xmp?.includes('Zoë')).toBe(true)
     expect(info.xmp?.includes('Desk')).toBe(true)
     expect(Buffer.from(output.bytes).includes('private')).toBe(false)
+  })
+  it.each<[string, Pick<ConvertRecipe, 'metadata' | 'color'>[], number]>([
+    ['none and defaults', [{ metadata: 'none' }, {}, { color: 'srgb', metadata: 'none' }], 1],
+    ['basic in one format', [{ metadata: 'basic' }, { metadata: 'basic' }], 1],
+    ['basic and none', [{ metadata: 'basic' }, {}, { metadata: 'basic' }, {}], 2],
+  ])('decodes once for outputs that can share: %s', async (_name, policies, decodes) => {
+    const input = await tagged()
+    let opened = 0
+    const counted: ImageCodec = {
+      ...jpegCodec,
+      async createDecoder(...args) {
+        opened++
+        if (!jpegCodec.createDecoder) throw new Error('No decoder')
+        return jpegCodec.createDecoder(...args)
+      },
+    }
+    const recipes = policies.map((policy, i) => [
+      `size${i}`,
+      { format: 'webp' as const, width: 12 - i, ...policy },
+    ])
+    const files = await convertMany(input, Object.fromEntries(recipes), { codecs: [counted] })
+    expect(opened).toBe(decodes)
+    for (const [i, policy] of policies.entries()) {
+      const file = files[`size${i}`]
+      if (!file) throw new Error('Missing output')
+      expect((await readXmp(file.bytes))?.includes('Zoë') ?? false).toBe(
+        policy.metadata === 'basic',
+      )
+      const single = await convert(input, file.recipe)
+      expect(Buffer.compare(single.bytes, file.bytes)).toBe(0)
+      expect(file.changes).toEqual(single.changes)
+    }
   })
   it('does not copy a duplicate or malformed XMP field', async () => {
     const input = await source()

@@ -546,6 +546,8 @@ async function sourceColor({
 export interface PhotoPolicy {
   readonly colorOutput?: 'preserve' | 'srgb'
   readonly allowOriginal: boolean
+  /** What several outputs can share: the decoded sRGB pixels, or also a writer with the same tags. */
+  readonly shares?: 'pixels' | 'tags'
   apply(image: Picture, format: PictureFormat): Promise<Picture>
   changes(held: Held): readonly Change[]
 }
@@ -683,6 +685,7 @@ export async function preparePolicy(input: Upload): Promise<PhotoPolicy | undefi
     plan.size.resize.background = color.background
   return {
     ...(color && { colorOutput: 'preserve' as const }),
+    ...(!color && { shares: fresh ? ('tags' as const) : ('pixels' as const) }),
     // A header walk cannot rule out comments between scans or data after the last frame.
     allowOriginal: recipe.metadata === undefined && !reason && !color?.generated,
     async apply(image, format) {

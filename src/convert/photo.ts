@@ -483,7 +483,7 @@ export async function convertPhotos(
     if (plan.upload) {
       prepared ??= new Map()
       prepared.set(name, plan)
-      if (plan.upload.policy && !maxWorkingBytes) continue
+      if (plan.upload.policy && !plan.upload.policy.shares && !maxWorkingBytes) continue
     }
     const { format } = recipe
     if (
@@ -499,8 +499,14 @@ export async function convertPhotos(
     )
       shared.push({ name, plan, encoding: encodingFor(format, recipe), format })
   }
-  for (const deep of [true, false]) {
-    const group = shared.filter(({ plan, format }) => keepsDepth(plan, format) === deep)
+  // Outputs with the same saved tags share the writer of one format.
+  const groups = new Map<string, typeof shared>()
+  for (const item of shared) {
+    const tags = item.plan.upload?.policy?.shares === 'tags' ? item.format : ''
+    const key = `${keepsDepth(item.plan, item.format)} ${tags}`
+    groups.set(key, [...(groups.get(key) ?? []), item])
+  }
+  for (const group of groups.values()) {
     const [first] = group
     if (!first || group.length === 1) continue
     const { variants } = await import('../variants.ts')
