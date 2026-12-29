@@ -116,6 +116,22 @@ const sample = (
 }
 
 describe('WebP encode baselines', { timeout: 30_000 }, () => {
+  it('keeps a noisy gradient smooth without coding isolated weak AC levels', async () => {
+    const width = 160
+    const height = 128
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const ramp = Math.floor((i % width) * 0.7 + Math.floor(i / width) * 0.4)
+      return 30 + ramp + (((i * 17) ^ (i >> 3)) % 11)
+    })
+    const image = Image.fromRaw(pixels, { width, height, format: 'gray8' })
+    for (const effort of [4, 6]) {
+      const file = await image.webp({ quality: 80, effort }).toBuffer()
+      // Nearest rounding needed 828 and 870 bytes at 37.93 and 37.96 dB.
+      expect(file.length).toBeLessThan(650)
+      expect(psnr(pixels, await sharp(file).greyscale().raw().toBuffer())).toBeGreaterThan(37.9)
+    }
+  })
+
   it('keeps the ordinary lossy bytes across flat and noisy blocks on odd RGB rows', async () => {
     const width = 97
     const height = 65
@@ -124,7 +140,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     )
     const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
     expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
-      '09d277d446d145ea096a1a7d9fe378be4c2dc75c25645bbbd47f7b625cb14997',
+      'e0766fda1c2179ddb2a2bc0d8f678f6f305ab46e7a5f3666d1466ee0d4fd9bb0',
     )
   })
 
@@ -132,13 +148,13 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     for (const [source, low, high] of [
       [
         photoPng(),
-        'a4fe5d8103bf108758b689eab5c5b4c7875a9b79527f3bef1911cb075ed7e877',
-        '05e1e5fcb112878c2c357c0781f56b99a228e1133302b30538344bfef113e66f',
+        'c40da8e3236a564a8c9869b0d3e36c7a971e2ce15546bcb29ed4f2701045ca17',
+        '1364a5146b8112975e99ea635edcdf6b158d287fb7d376e410198de97f7af8d0',
       ],
       [
         logoRgba(),
-        '438f50f5fd7c16aaa7ea820ee6e31b631410a933be4beb0060291726667a748c',
-        'be28cf649bc8353aa2e9d91f7c339940cc97f8d77bd406f8c90c46db0b879bf9',
+        'b9b350b4c339d98e196a9353218e68842ccefd7cea0b0f14f5bb9acbbba0de99',
+        '1ac090483f39c2c4b6ad8fd2f8cfb14abc1abb7308fb92ad012407e59c563366',
       ],
     ] as const) {
       const image = await Image.open(source)
@@ -656,6 +672,20 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
 })
 
 describe('lossy WebP band storage', () => {
+  it('fills opaque bands after a translucent first band', async () => {
+    const width = 17
+    const height = 49
+    const data = new Uint8Array(width * height * 4).fill(255)
+    for (let i = 3; i < width * 16 * 4; i += 4) data[i] = 87
+    const encoded = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+      .webp({ quality: 80 })
+      .toBuffer()
+    const rgba = await sharpRgba(encoded)
+    expect(rgba.filter((_, i) => i % 4 === 3)).toEqual(
+      Buffer.from(data.filter((_, i) => i % 4 === 3)),
+    )
+  })
+
   it.each(['rgb8', 'rgba8', 'gray8'] as const)(
     'handles odd block splits and independent %s streams',
     async (format) => {

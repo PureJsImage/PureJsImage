@@ -60,7 +60,8 @@ const predictionModes = (bytes: Uint8Array, width: number, height: number) => {
   expect(uint(4)).toBe(0) // sharpness and filter delta flag
   expect(uint(2)).toBe(0) // one token partition
   const baseQuantizer = uint(7)
-  for (let i = 0; i < 5; i++) if (bit()) uint(5)
+  const deltas = Array.from({ length: 5 }, () => signed(4))
+  expect(deltas).toEqual([0, 0, 0, -2, 0])
   bit()
   let updates = 0
   for (const p of coefficientUpdateProbabilities)
@@ -157,6 +158,46 @@ const chart = (width: number, height: number, color: boolean): Buffer => {
     }
   return PNG.sync.write(png)
 }
+
+it('averages chroma in linear light on both RGB and RGBA rows', async () => {
+  const width = 17
+  const height = 17
+  const rgb = new Uint8Array(width * height * 3)
+  const rgba = new Uint8Array(width * height * 4)
+  for (let i = 0; i < width * height; i++) {
+    rgb[i * 3] = rgba[i * 4] = (i & 1) * 255
+    rgba[i * 4 + 3] = 255
+  }
+  const image = Image.fromRaw(rgb, { width, height, format: 'rgb8' })
+  const opaque = Image.fromRaw(rgba, { width, height, format: 'rgba8' })
+  const file = await image.webp({ quality: 100 }).toBuffer()
+  expect(await opaque.webp({ quality: 100 }).toBuffer()).toEqual(file)
+  // Equal parts black and red give sRGB red 188 before chroma conversion.
+  // With the bright pixel's luma, its decoded red is about 208 (formerly 166).
+  const decoded = await sharp(file).raw().toBuffer()
+  expect(Math.abs((decoded[3] ?? 0) - 208)).toBeLessThan(5)
+})
+
+it('filters a soft ramp and leaves sharp stripes alone', async () => {
+  const width = 256
+  const height = 192
+  for (const ramp of [true, false]) {
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = i % width
+      const y = Math.floor(i / width)
+      return ramp ? 32 + Math.floor((x + y) / 3) : 50 + ((x >> 4) & 1) * 150
+    })
+    const image = Image.fromRaw(pixels, { width, height, format: 'gray8' })
+    const file = await image.webp({ quality: 75 }).toBuffer()
+    expect(predictionModes(file, width, height).filterLevel).toBe(ramp ? 8 : 0)
+    const decoded = await sharp(file).removeAlpha().raw().toBuffer()
+    // The unfiltered ramp had a squared error of 39,900 on red.
+    if (ramp) {
+      const error = pixels.reduce((sum, v, i) => sum + (v - (decoded[i * 3] ?? 0)) ** 2, 0)
+      expect(error).toBeLessThan(32_000)
+    }
+  }
+})
 
 it('round-trips the four 16×16 luma modes and ten submodes on odd frame edges', async () => {
   const width = 257
