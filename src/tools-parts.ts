@@ -71,6 +71,7 @@ import * as pngEncode from './codecs/png-encode.ts'
 import * as pngMetadata from './codecs/png-metadata.ts'
 import * as deflate from './compression/deflate.ts'
 import * as choice from './convert/choice.ts'
+import * as convertPixels from './convert/pixels.ts'
 import * as data from './convert/single-data.ts'
 import * as photo from './convert/single-photo.ts'
 import * as storedPicture from './convert/stored-picture.ts'
@@ -105,6 +106,7 @@ import * as tiff from './writers/tiff.ts'
 export const parts: readonly object[] = [
   drawnPage,
   storedPicture,
+  convertPixels,
   colorNotes,
   colorPlanes,
   compareSheet,

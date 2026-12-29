@@ -33,6 +33,7 @@ import * as codecsPngMetadata from '../codecs/png-metadata.ts'
 import * as compressionDeflate from '../compression/deflate.ts'
 import * as convertChoice from '../convert/choice.ts'
 import * as convertChoiceError from '../convert/choice-error.ts'
+import * as convertPixels from '../convert/pixels.ts'
 import * as convertData from '../convert/single-data.ts'
 import * as convertPhoto from '../convert/single-photo.ts'
 import * as convertSize from '../convert/size.ts'
@@ -62,6 +63,7 @@ import * as writersTiff from '../writers/tiff.ts'
 export const convertParts: readonly object[] = [
   drawnPage,
   storedPicture,
+  convertPixels,
   blocksChoice,
   blocksColorNotes,
   blocksColorPlanes,

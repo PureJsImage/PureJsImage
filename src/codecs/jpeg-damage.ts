@@ -21,19 +21,30 @@ export function jpegDamage(mode: DecoderOptions['tolerantDecoding']) {
   let total = 0
   let coarse = false
   let plain = false
+  let profile: ImageError | undefined
   const report: JpegDamageHandler = (rows, height, error, what) => {
     if (rows && rows < height) rows -= mixed
     if (error) {
       const damaged =
         error instanceof ImageError &&
         (error.code === 'INVALID_INPUT' || error.code === 'TRUNCATED_INPUT')
-      if (!damaged || !rows || mode === undefined) throw error
+      if (!damaged || rows <= 0 || mode === undefined) throw error
       if (mode !== 'partial') {
         const hint =
           what === 'profile'
             ? `${show} open the picture without its color profile.`
             : `${readable(rows, height, what === 'less-detail')} ${show} show them.`
-        throw new ImageError(error.code, `${error.message}. ${hint}`, { cause: error })
+        const issue = new ImageError(error.code, `${error.message}. ${hint}`, {
+          cause: error,
+          details: {
+            suggested: { tolerantDecoding: 'partial' },
+            ...(what !== 'profile' && { rows, height }),
+          },
+        })
+        if (what !== 'profile') throw issue
+        // A baseline scan has not started yet. Let the decoder check that it can read a row.
+        profile = issue
+        return
       }
     }
     first ??= rows
@@ -44,6 +55,9 @@ export function jpegDamage(mode: DecoderOptions['tolerantDecoding']) {
   }
   return {
     report,
+    get profile() {
+      return profile
+    },
     set mixed(rows: number) {
       mixed = rows
     },

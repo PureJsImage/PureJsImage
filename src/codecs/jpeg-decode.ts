@@ -307,6 +307,13 @@ export const createJpegDecoder = async (
       ...(options.fullSizeTransform && { fullSizeTransform: options.fullSizeTransform }),
       ...(thumbnail && !budget && { thumbnail }),
     }
+    if (damage.profile) {
+      const probe = new JpegDecoder(input, [], 'partial', jpegDamage('partial'))
+      for await (const band of probe.decode({ scaleDenominator: 8, height: 1, width: 1 })) {
+        if (band.height) throw damage.profile
+      }
+      throw damage.profile.cause
+    }
     return new JpegDecoder(input, accelerations, tolerantDecoding ?? false, damage)
   }
   for (const acceleration of accelerations) {
@@ -336,6 +343,8 @@ export const createJpegDecoder = async (
     damage.report,
     matchChroma,
   )
+  // Progressive scans have already supplied their coefficients.
+  if (damage.profile) throw damage.profile
   const header = budget?.header
   if (header) return header
   if (!progressive) throw invalidInput('JPEG coding process is unsupported')

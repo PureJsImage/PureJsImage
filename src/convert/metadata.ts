@@ -170,7 +170,7 @@ async function readParts(
 }
 
 // These have no place for EXIF, ICC or XMP.
-const plain = ['netpbm', 'qoi', 'hdr']
+const plain = ['netpbm', 'qoi', 'hdr', 'raw']
 
 /** What the file says it holds, from its header blocks. */
 export async function heldMetadata(

@@ -27,7 +27,7 @@ it('never quotes the file', async () => {
 
 it('points SVG uploads to the rasterizer', async () => {
   const file = new File(['<svg width="8" height="8"/>'], 'drawing.png')
-  const message = /SVG.*rasterizeSvg.*purejsimage\/svg/u
+  const message = /SVG.*rasterizeSvg.*purejsimage\/svg.*convert\(rasterizeSvg\(text\),/u
   expect(await inspect(file)).toMatchObject({ status: 'recognized', code: 'SIGNATURE_ONLY' })
   await expect(explainConvert(file, { format: 'png' })).rejects.toThrow(message)
   await expect(convert(file, { format: 'png' })).rejects.toThrow(message)

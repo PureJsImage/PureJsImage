@@ -18,6 +18,23 @@ export type ImageErrorCode =
   | 'WORDS_FAILED'
 
 export interface ImageErrorDetails {
+  /** What the header of a rejected input identifies. A container does not identify its contents. */
+  readonly input?:
+    | 'empty'
+    | 'text'
+    | 'html'
+    | 'svg'
+    | 'archive'
+    | 'compound'
+    | 'audio'
+    | 'video'
+    | 'media'
+    | 'unknown'
+  /** A recipe change that lets the reader show a damaged picture. */
+  readonly suggested?: { readonly tolerantDecoding: 'partial' }
+  /** Readable rows and total height of a damaged picture. */
+  readonly rows?: number
+  readonly height?: number
   readonly check?: import('./convert/types.ts').ConversionCheck['name']
   readonly expected?: unknown
   readonly actual?: unknown

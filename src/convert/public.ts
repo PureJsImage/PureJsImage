@@ -9,6 +9,7 @@ export type {
   ConvertFacts,
   ConvertInput,
   ConvertOptions,
+  ConvertPixels,
   ConvertPlan,
   ConvertResult,
   ConvertStrategy,

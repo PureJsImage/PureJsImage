@@ -57,6 +57,7 @@ import type {
   ConvertInput,
   ConvertManyPlan,
   ConvertOptions,
+  ConvertPixels,
   ConvertPlan,
   ConvertResult,
   ExplainConvertOptions,
@@ -94,6 +95,11 @@ export interface Place {
   /** Colors, a palette, or gray with 8 bits or fewer: shown without a range. */
   readonly stored: boolean
 }
+
+type OpenInput<Source> = DrawnPage | ConvertPixels | Source | URL | ReadableStream<Uint8Array>
+
+const isPixels = (input: unknown): input is ConvertPixels =>
+  typeof input === 'object' && input !== null && 'data' in input && !('read' in input)
 
 const isStream = (input: unknown): input is ReadableStream<Uint8Array> =>
   typeof ReadableStream === 'function' && input instanceof ReadableStream
@@ -296,7 +302,7 @@ export function createSingleConvert<Source>(
     })
 
   async function openInput<T>(
-    input: DrawnPage | Source | URL | ReadableStream<Uint8Array>,
+    input: OpenInput<Source>,
     recipes: readonly ConvertRecipe[],
     supplied: ExplainConvertOptions & Partial<SinkOptions>,
     use: (place: Place) => Promise<T>,
@@ -308,6 +314,10 @@ export function createSingleConvert<Source>(
     const abort = pick(options, ['signal'])
     const { formats } = await host.platform()
     memory?.checkInput?.(input)
+    if (isPixels(input)) {
+      const { pixelPhoto } = await import('./pixels.ts')
+      return use({ photo: await pixelPhoto(input, inspectionLimits(options.limits)), stored: true })
+    }
     if (isDrawnPage(input)) {
       const { withInput } = await loadInspection()
       return withInput(
@@ -464,10 +474,10 @@ export function createSingleConvert<Source>(
         // Still pictures can go straight to the executor without calling Image.toSink.
         if (options.signal && options.sink && 'write' in options.sink)
           options.sink[sinkSignal]?.(options.signal)
-        const { file, options: merged } = splitPicture<
-          DrawnPage | Source | URL | Chain | ReadableStream<Uint8Array>,
-          ConvertRecipe
-        >(input, raw)
+        const { file, options: merged } = splitPicture<OpenInput<Source> | Chain, ConvertRecipe>(
+          input,
+          raw,
+        )
         const recipe = validate(merged)
         if (!full && options.maxManagedBytes !== undefined) toolsBudget(options.maxManagedBytes)
         const recipes = [recipe]
@@ -506,10 +516,8 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
     for (const [name, recipe] of Object.entries<ConvertRecipe>(raw)) {
       try {
         recipes[name] = checkRecipe(
-          splitPicture<
-            DrawnPage | Source | ImageSource | URL | Chain | ReadableStream<Uint8Array>,
-            ConvertRecipe
-          >(input, recipe).options,
+          splitPicture<OpenInput<Source | ImageSource> | Chain, ConvertRecipe>(input, recipe)
+            .options,
         )
       } catch (error) {
         throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
@@ -517,10 +525,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
     }
     const file = isChain(input)
       ? input
-      : splitPicture<
-          DrawnPage | Source | ImageSource | URL | ReadableStream<Uint8Array>,
-          ConvertRecipe
-        >(input, {}).file
+      : splitPicture<OpenInput<Source | ImageSource>, ConvertRecipe>(input, {}).file
     return { file, recipes }
   }
 
@@ -680,7 +685,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
         )
       }
       const { file, options: merged } = splitPicture<
-        DrawnPage | Source | ImageSource | URL | Chain | ReadableStream<Uint8Array>,
+        OpenInput<Source | ImageSource> | Chain,
         ConvertRecipe
       >(input, raw)
       const recipe = checkRecipe(merged)

@@ -420,3 +420,22 @@ test('keeps the camera preview beside a padded output', async ({ page, baseURL }
   )
   expect(same).toBe(true)
 })
+
+test('converts canvas ImageData with straight alpha', async ({ baseURL, page }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const result = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/convert') = await import(path)
+    const context = document.createElement('canvas').getContext('2d')
+    if (!context) throw Error('No canvas')
+    context.fillStyle = 'rgba(255,0,0,0.5)'
+    context.fillRect(0, 0, 1, 1)
+    const pixels = context.getImageData(0, 0, 2, 1)
+    const original = Array.from(pixels.data)
+    const output = await api.convert(pixels, { format: 'png' }, { verify: true })
+    return { original, after: Array.from(pixels.data), bytes: Array.from(output.bytes) }
+  }, '/convert/index.js')
+  expect(result.after).toEqual(result.original)
+  expect(Array.from(await sharp(Buffer.from(result.bytes)).raw().toBuffer())).toEqual(
+    result.original,
+  )
+})

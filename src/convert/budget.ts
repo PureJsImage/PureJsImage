@@ -160,7 +160,7 @@ export function toolsBudget(bytes: number): never {
 
 export function refuse(
   memory: ManagedMemory,
-  more?: Pick<ImageErrorDetails, 'required' | 'alternatives' | 'missing'>,
+  more?: Pick<ImageErrorDetails, 'required' | 'alternatives' | 'missing' | 'input'>,
 ): never {
   const details = { ...planDetails(memory.maxBytes), ...more }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
@@ -239,8 +239,16 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       ) {
         const format = recognized?.registeredFormat
         if (format && !requiresOptIn(format)) return
-        if (!recognized && !supplied) await checkText(header, limits)
-        refuse(unknownMemory(budget, readerReason(recognized?.name ?? supplied?.format)))
+        const input =
+          recognized?.name === 'SVG'
+            ? 'svg'
+            : !recognized && !supplied
+              ? await checkText(header, limits)
+              : undefined
+        refuse(
+          unknownMemory(budget, readerReason(recognized?.name ?? supplied?.format)),
+          input && { input },
+        )
       },
       checkInput(input: unknown) {
         if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
@@ -280,17 +288,20 @@ export function photoStrategy(plan: Plan, scale = 1, memory?: ManagedMemory): Co
 }
 
 async function checkText(header: Uint8Array, limits: PhotoFile['limits']) {
-  if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
+  const { strayFile } = await import('../inspect/stray.ts')
+  const stray = strayFile(header)
+  if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13))
+    return stray.input
   const text = decoderFor().decode(header, { stream: true })
-  if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
+  if (/\uFFFD/u.test(text)) return stray.input
+  if (/^\s*ENVI[\r\n]/u.test(text)) return
   const { signatureMatches } = await import('../scientific/reader-signatures.ts')
   if (signatureMatches(header).length) return
-  const { strayFile } = await import('../inspect/stray.ts')
   const { failure } = await import('../inspect/failure.ts')
   const issue = failure(unsupportedFormat(''), {
     limits,
     candidates: [],
-    stray: strayFile(header),
+    stray,
   })
-  throw unsupportedFormat(issue.message)
+  throw new ImageError('UNSUPPORTED_FORMAT', issue.message, { details: { input: stray.input } })
 }
