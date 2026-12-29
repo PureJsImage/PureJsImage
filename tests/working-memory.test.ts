@@ -679,7 +679,7 @@ describe('managed conversion', () => {
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
-      { format: 'jpeg' },
+      { format: 'jpeg', color: 'keep' },
       { format: 'png', width: 12 },
       { accept: ['jpeg'], width: 16 },
     ] as const) {
@@ -1397,3 +1397,30 @@ it.each(['png', 'webp'] as const)(
     )
   },
 )
+
+async function threeWidths(input: Uint8Array, format: 'jpeg' | 'png', metadata: 'basic' | 'none') {
+  const output = { format, metadata, color: 'srgb' } as const
+  const recipes = {
+    small: { ...output, width: 320 },
+    medium: { ...output, width: 800 },
+    large: { ...output, width: 1600 },
+  }
+  const plan = await portable.explainConvertMany(input, recipes, { maxManagedBytes: 1 })
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(await portable.convertMany(input, recipes, { maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes),
+  )
+  await expect(
+    portable.convertMany(input, recipes, { maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+}
+it('keeps the original JPEG size for two outputs', async () => {
+  const input = await sharp({
+    create: { width: 500, height: 37, channels: 3, background: 'purple' },
+  })
+    .jpeg()
+    .toBuffer()
+  await exactUpload(input, { format: 'jpeg' })
+  await threeWidths(input, 'jpeg', 'none')
+})

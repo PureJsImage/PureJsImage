@@ -160,8 +160,6 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const { recipe, size, limit, signal } = plan
   const trials = limit < Infinity
   const inside = trials && (recipe.fit ?? 'inside') === 'inside'
-  if (!size.resize && !inside && recipe.format !== 'webp')
-    return 'Choose a smaller size to use the JPEG resize bound.'
   if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
   const { decoderBytes, jpegConversionMemory } = await import('../working-memory.ts')
   if (enforce) {
