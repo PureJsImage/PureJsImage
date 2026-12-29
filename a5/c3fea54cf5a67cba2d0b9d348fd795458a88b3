@@ -1,0 +1,23 @@
+src/codecs/av1-encode-predict.ts
+  s_f9dc552cd6d243::t_d3fd1c9b00e74a 101-122,125-127,170-180
+tests/avif-lossy-encode.test.ts
+  s_f9dc552cd6d243::t_0d3fdde66b5caf 740-751
+src/codecs/av1-encode-transform.ts
+  s_f9dc552cd6d243::t_d3fd1c9b00e74a 17-21,63,75-78,86,88-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5c3fea54cf5a67cba2d0b9d348fd795458a88b3",
+  "prompts": {},
+  "sessions": {
+    "s_f9dc552cd6d243": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-485c-7fb3-89b9-0ac021e0d65c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
