@@ -46,7 +46,6 @@ import {
   type RgbIccTransform,
 } from './icc.ts'
 import type { IsobmffBox, IsobmffMeta, IsobmffReader } from './isobmff.ts'
-import { nclxChanges } from './nclx-changes.ts'
 import {
   checkedAdd,
   createIsobmffReader,
@@ -55,6 +54,7 @@ import {
   parseFullBox,
   parseIsobmffMeta,
 } from './isobmff.ts'
+import { nclxChanges } from './nclx-changes.ts'
 
 const HEVC_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
 const GENERIC_HEIF_BRANDS = new Set(['mif1', 'mif3', 'miaf', 'msf1'])
@@ -2027,6 +2027,38 @@ const unpremultiplyRgba = (pixels: Uint8Array): void => {
   }
 }
 
+// Each pair shares its chroma. Keep the order of the floating point
+// operations, including both green terms, so rounding stays identical.
+const write420Row = (
+  picture: DecodedHevcPicture,
+  coefficients: HeifRgbaCoefficients,
+  x: number,
+  y: number,
+  end: number,
+  data: Uint8Array,
+  target: number,
+): void => {
+  let sample = y * picture.width + x
+  let chroma = (y >>> 1) * Math.ceil(picture.width / 2) + (x >>> 1)
+  while (x < end) {
+    const cb = ((picture.u[chroma] ?? 0) - coefficients.chromaCenter) / coefficients.chromaRange
+    const cr = ((picture.v[chroma] ?? 0) - coefficients.chromaCenter) / coefficients.chromaRange
+    chroma++
+    const red = coefficients.redChroma * cr
+    const redGreen = coefficients.redGreenChroma * cr
+    const blueGreen = coefficients.blueGreenChroma * cb
+    const blue = coefficients.blueChroma * cb
+    const stop = Math.min(end, (x | 1) + 1)
+    for (; x < stop; x++) {
+      const luma = ((picture.y[sample++] ?? 0) - coefficients.lumaOffset) / coefficients.lumaRange
+      data[target++] = clampByte((luma + red) * 255)
+      data[target++] = clampByte((luma - redGreen - blueGreen) * 255)
+      data[target++] = clampByte((luma + blue) * 255)
+      data[target++] = 255
+    }
+  }
+}
+
 class HeifRowWriter {
   readonly #color: HeifColorConversion
   readonly #coefficients: HeifRgbaCoefficients
@@ -2078,6 +2110,8 @@ class HeifRowWriter {
           target,
         )
       }
+    } else if (picture.chromaFormat === 1) {
+      write420Row(picture, this.#coefficients, x, y, end, data, target)
     } else {
       for (; x < end; x += 1, target += 4) {
         writeHevcRgbaPixel(picture, this.#color, this.#coefficients, x, y, data, target)

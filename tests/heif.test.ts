@@ -2173,6 +2173,22 @@ describe('HEIF HEVC bitstream inspection', () => {
     ).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
   })
 
+  it('keeps the chroma phase of odd crop edges across four iPhone tiles', async () => {
+    const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
+    const decoder = await heifCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+    if (!decoder) throw new Error('HEIF decoder is unavailable')
+    const hash = createHash('sha256')
+    const heights = []
+    for await (const block of decoder.decode({ x: 489, y: 501, width: 42, height: 22 })) {
+      heights.push(block.height)
+      hash.update(block.data)
+    }
+    expect(heights).toEqual([11, 11])
+    expect(hash.digest('hex')).toBe(
+      '12c69112f7a57018041326455d77fa99abae72a563c29b07b673e2c224360bfe',
+    )
+  })
+
   it('extracts EXIF and Display P3 ICC metadata from the iPhone HEIC corpus', async () => {
     const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
     const source = new MemorySource(input)
