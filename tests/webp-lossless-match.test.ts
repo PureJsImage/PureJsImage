@@ -109,6 +109,19 @@ describe('VP8L match selection', () => {
     expect(file.length).toBeLessThan(16000)
   })
 
+  it('keeps the ordinary search for opaque noise', async () => {
+    const width = 513
+    const data = new Uint8Array(width * 257 * 4)
+    let seed = 994254619
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      data.set([seed >>> 8, seed >>> 16, seed >>> 24, 255], i)
+    }
+    // The photo search spent 396,010 bytes on this incompressible input.
+    const file = await roundTrip(data, width, 4)
+    expect(file.length).toBeLessThanOrEqual(395984)
+  })
+
   // Byte counts from encoding each page both ways at effort 4.
   it.each([
     { width: 512, height: 384, photo: 24, prediction: 28204, direct: 32704 },

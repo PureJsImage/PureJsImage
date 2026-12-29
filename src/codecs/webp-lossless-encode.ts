@@ -556,6 +556,7 @@ const hasPhotoDetail = (pixels: Uint32Array): boolean => {
   const chroma = new Uint8Array(1024)
   let sequences = 0
   let colors = 0
+  let smooth = 0
   for (let strip = 0; strip < 128; strip++) {
     const start = Math.floor((strip * (pixels.length - 66)) / 128)
     for (let i = start; i < start + 64; i++) {
@@ -564,14 +565,17 @@ const hasPhotoDetail = (pixels: Uint32Array): boolean => {
         triples[hash] = 1
         sequences++
       }
-      const key = colorCacheIndex(subtractGreen(pixels[i] ?? 0) & 0xff00ff, 10)
+      const color = pixels[i] ?? 0
+      if (Math.abs(channel(color, 8) - channel(pixels[i + 1] ?? 0, 8)) <= 2) smooth++
+      const key = colorCacheIndex(subtractGreen(color) & 0xff00ff, 10)
       if (!chroma[key]) {
         chroma[key] = 1
         colors++
       }
     }
   }
-  return sequences >= 3072 && colors >= 256
+  // Uniform noise fills both tables but seldom has a predictable neighbor.
+  return sequences >= 3072 && colors >= 256 && smooth >= 320
 }
 
 const neighborStats = (pixels: Uint32Array, width: number) => {
