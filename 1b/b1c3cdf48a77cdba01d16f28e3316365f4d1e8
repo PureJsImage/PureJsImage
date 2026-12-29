@@ -1,0 +1,46 @@
+docs/codecs/gif-codec-support.md
+  s_9f74f7604127cc::t_83ec282a158b9a 94-99
+tests/generated/capability-expectations.json
+  s_9f74f7604127cc::t_83ec282a158b9a 11-14,64-67,114-119,169,219-221,294-296,423-425
+docs/codecs/png-codec-support.md
+  s_9f74f7604127cc::t_83ec282a158b9a 135-146,197
+docs/codecs/jpeg-codec-support.md
+  s_9f74f7604127cc::t_83ec282a158b9a 99-100,130-140,185
+docs/codecs/webp-codec-support.md
+  s_9f74f7604127cc::t_83ec282a158b9a 107-118,146,174-176,182,196
+capabilities/manifest.json
+  s_9f74f7604127cc::t_a8fa4295dbcc87 2430,2439-2442,2576-2577,2607-2617,2662,2726,2735-2738,2905-2916,2967,3028,3036-3041,3166-3177,3234-3235,3241,3255,3685,3767-3769,3873-3878,5024-5032,5567-5573
+  s_9f74f7604127cc::t_e45d6593e2fadb 3205,3233
+  s_9f74f7604127cc::t_69e75741789207 4637-4639,5521-5523
+  s_9f74f7604127cc::t_f4f133410dd470 3027,3527,3681-3684
+docs/codecs/heif-codec-support.md
+  s_9f74f7604127cc::t_83ec282a158b9a 31-37
+tests/upload-preserve.test.ts
+  s_9f74f7604127cc::t_f4f133410dd470 34-50
+docs-astro/src/data/llms-full.txt
+  s_9f74f7604127cc::t_83ec282a158b9a 553,564,575-576
+docs-astro/src/pages/codecs.astro
+  s_9f74f7604127cc::t_83ec282a158b9a 126-128,152
+docs/codecs/tiff-codec-support.md
+  s_9f74f7604127cc::t_4a07dd4c77d15e 123-127
+docs-astro/public/capabilities.json
+  s_9f74f7604127cc::t_83ec282a158b9a 19,22-25,252-255,258,304-315,398,497,500-503,831-846,977,1068-1069,1071-1076,1334-1349,1398-1401,1472,1480,1520,2036,2419-2422,2607-2609,2839-2842,4017-4019,4827-4838,5559-5561,5589-5596
+docs/codecs/avif-codec-support.md
+  s_9f74f7604127cc::t_83ec282a158b9a 336-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1bb1c3cdf48a77cdba01d16f28e3316365f4d1e8",
+  "prompts": {},
+  "sessions": {
+    "s_9f74f7604127cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c245-afc5-7ad2-a07c-ae358ebfa350",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
