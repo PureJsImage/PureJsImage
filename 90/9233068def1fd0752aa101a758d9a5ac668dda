@@ -1,0 +1,21 @@
+src/cite/number-marks.ts
+  s_8ccd3553d86d61::t_8734066ff0d089 178-179
+tests/collect-limits.test.ts
+  s_8ccd3553d86d61::t_90d92640262441 800-804
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "909233068def1fd0752aa101a758d9a5ac668dda",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
