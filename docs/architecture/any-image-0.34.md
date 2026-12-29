@@ -19,7 +19,8 @@ This work is unreleased. It follows [Will this image job fit?](runtime-memory-0.
 
 `convert`, `convertMany` and `explainConvert` get new fields and options. There is no second API.
 A wish about the picture is a recipe field, so it can be saved as JSON. A wish about the host goes
-in the third argument. Without a new field, 0.33 output stays the same byte for byte.
+in the third argument. Without a new field, an output shows the same picture as in 0.33. The
+changelog lists the repairs and the smaller WebP files.
 
 ```ts
 const files = await convertMany(upload, {
@@ -82,7 +83,7 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [x] A13 Each loss can be read by a program. Plan and result agree, and the plan marks what depends on pixels. All 417 conversions of the test uploads agree with their plan.
 - [x] A14 `verify: true` opens the finished file again and checks it against the recipe. Tests in `tests/convert-verify.test.ts`.
 - [x] A15 `convertMany` gives the same files in any order of recipes. Test in `tests/convert.test.ts`.
-- [ ] A16 The set of 145 uploads runs again on the final build, with an independent reader next to it.
+- [x] A16 The set of 145 uploads ran again on the final build. Another reader opened all 556 outputs. Where its colors differed, Chrome and the libavif tools were asked as well.
 
 ### B. Memory
 
@@ -100,11 +101,11 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 ### C. Speed and size
 
-- [ ] C01 WebP decoding and thumbnails. Lossless files without a color cache and lossy photos read faster with the same pixels. The quiet measurement is open.
-- [ ] C02 Lossy WebP size at equal visual quality. Effort 6 is 4.4% to 5% smaller on 20 pictures and takes 2.5 times as long as effort 4. The quiet measurement is open.
-- [ ] C03 Lossless WebP size and speed. The total of 15 test files fell by 10.8%, drawings by up to 44%. The quiet measurement is open.
-- [ ] C04 AVIF decoding speed and memory. 10-bit, 12-bit and film grain are faster with the same pixels. Writing is faster with the same bytes. The quiet measurement is open.
-- [ ] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired. Turning, rotation, half size, JPEG XL and lossless WebP are done. The quiet measurement is open.
+- [x] C01 WebP decoding and thumbnails. Lossy photos read 6% faster and one of three lossless photos 28% faster, with the same pixels. A thumbnail from a WebP photo gains 2% to 5%. This is less than we wanted.
+- [x] C02 Lossy WebP size at equal visual quality. Effort 6 is 5.1% smaller on 23 pictures at equal SSIM and takes three times as long as effort 4. Effort 4 writes the same files as before in 13% less time.
+- [x] C03 Lossless WebP size and speed. The total of 15 test files fell by 10.3%, drawings by up to 43%. None of 1,529 pictures is larger than in 0.33.0. Decoded pixels are equal.
+- [x] C04 AVIF decoding speed and memory. 10-bit and 12-bit photos with 4:2:0 color and film grain read 25% faster with the same pixels. Ordinary 8-bit files read as fast as before. Writing takes 11% to 22% less time with the same bytes. Peak memory did not change.
+- [x] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired. Mirroring takes 73% less time, turning 60%, reading lossy JPEG XL 57%, reading PNG 37%, half size 27%. Writing PNG, writing photos as lossless WebP, reading JPEG XL, half size and mirroring are still slower than in ImageScript 4.4.1. Writing PNG is the largest gap, with 319 ms against 141 ms on one thread.
 - [x] C06 Optional acceleration is only recommended where a whole job gets faster. The API page and the memory guide name the jobs.
 
 ### D. The page
@@ -119,5 +120,5 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 - [ ] E01 Guides, changelog, capability data and README.
 - [ ] E02 Fast and slow tests, browsers, size limits, integrations.
-- [ ] E03 Final measurements against 0.33.0 on a quiet machine.
-- [ ] E04 Independent reviews of code, texts and the page.
+- [x] E03 Final measurements against 0.33.0 on a quiet machine.
+- [x] E04 Independent reviews of code, texts and the page.

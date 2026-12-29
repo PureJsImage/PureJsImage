@@ -55,7 +55,7 @@ See [picture selection](main-picture.md). Set `describe: true` to report losses 
 | File | What conversion does |
 | --- | --- |
 | Sideways phone photo | Turns it upright before sizing. |
-| HDR photo | Uses the ordinary picture and leaves out the gain map. PQ and HLG become SDR. |
+| HDR photo | Gives the SDR picture without the gain map. An HDR main picture uses its map to become SDR. |
 | Motion photo | Leaves out the film. A confirmed clip gives `MOTION_DROPPED`. |
 | HEIC | Needs the [experimental reader](#heic). |
 | CMYK | Converts to RGB. Check the colors if the original has no profile. |

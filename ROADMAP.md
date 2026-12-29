@@ -15,11 +15,15 @@ See the [manifest](capabilities/manifest.json) for the exact formats and limits.
 
 ## Current plan
 
-For 0.33, [check whether a photo resize fits](docs/image-memory.md) and retry with a sink
-when it can write the same file. Compare the buffer limit with peak memory on the host.
-The [checklist](docs/architecture/runtime-memory-0.33.md#progress) tracks the work and local measurements.
+For 0.34, [turn almost any uploaded picture](docs/uploads.md) into an upright web file, read what
+was lost, and keep several sizes under one memory limit.
+The [checklist](docs/architecture/any-image-0.34.md#progress) tracks the work and local measurements.
 
-## Previous plan
+## Previous plans
+
+For 0.33, [check whether a photo resize fits](docs/image-memory.md) and retry with a sink
+when it can write the same file.
+The [checklist](docs/architecture/runtime-memory-0.33.md#progress) has its measurements.
 
 [Answers that can be checked](docs/architecture/evidence.md) is the plan after 0.31.
 The main job is to answer a question across a folder and let someone check each answer.

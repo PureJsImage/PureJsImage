@@ -48,21 +48,26 @@ All notable changes to PureJsImage are documented in this file.
 ### WebP
 
 - Lossy effort 6 tries all ten predictors for 4×4 luma blocks on nonflat edges.
-  It takes longer and can change file bytes and decoded pixels.
+  On 23 photos and screenshots it needed 5% fewer bytes than the default for the same
+  structural similarity (SSIM). It takes about three times as long. A file can be larger
+  than in 0.33.0 at the same `quality`, because it keeps more detail.
 - Lossless encoding uses less temporary storage and can shrink drawings and screenshots.
   The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
   with identical decoded pixels. The encoder compresses a sample in two ways to choose
-  the smaller one, also for pages with text and photos. Effort 6 compares more transforms.
+  the smaller one, also for pages with text and photos. This drawing takes a fifth of the time.
+  Effort 6 compares more transforms and takes longer, even when the file stays the same.
 - Lossless files and the alpha data in lossy files can differ byte for byte from
   0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
 - Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
   In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
   from 53,712 to 2,002 bytes. A few small masks can grow by some bytes.
-- Faster lossy encoding and decoding, and faster reading of lossless files without a color cache.
+- Lossy encoding takes about 13% less time and lossy decoding about 6% less.
+  Some large lossless photos open faster. Other lossless files take as long as before.
 
 ### AVIF and HEIC
 
-- Faster AVIF encoding, high bit depth decoding and film grain rendering.
+- AVIF encoding takes 11% to 22% less time. Decoding 10-bit and 12-bit photos with 4:2:0
+  color or film grain takes about 25% less. Other AVIF files take as long as before.
 - Faster experimental HEIC decoding with fewer temporary buffers for phone photos.
   Conversion can retain Display P3 from the main picture of a photo with a gain map.
   Import `purejsimage/codecs/experimental/heic` explicitly. The MIT license grants
@@ -71,12 +76,15 @@ All notable changes to PureJsImage are documented in this file.
 
 ### JPEG XL
 
-- Faster decoding with less temporary storage for filtering and color conversion.
+- Decoding a lossy photo to pixels takes about half the time, with less temporary storage
+  for filtering and color conversion. Lossless files take as long as before.
 
 ### Small operations
 
-- Faster orientation, rotation, half-size and bilinear resizing, and conversion of RGB
-  and gray rows to RGBA. Compatible outputs can share a decode with explicit tag settings.
+- Mirroring, turning, halving and bilinear resizing of decoded pixels are faster, and so is
+  reading JPEG and PNG into RGBA. A whole conversion gains little, because reading and
+  writing the file take most of the time.
+- Compatible outputs can share a decode with explicit tag settings.
 - Surface measurements can read rows in groups, reducing file reads.
 - Custom tools can leave out more readers. [Split browser bundles](docs/convert.md#in-a-browser)
   to defer WebP and other codecs until needed.
