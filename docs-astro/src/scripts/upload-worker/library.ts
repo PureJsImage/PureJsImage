@@ -76,7 +76,7 @@ function blob(bytes: Uint8Array, type: string) {
 
 // Remove only a complete JPEG header segment. Stop before compressed pixels.
 function without(bytes: Uint8Array, marker: number, prefix: string) {
-  const parts: Blob[] = []
+  const parts: Uint8Array<ArrayBuffer>[] = []
   let start = 0
   for (let i = 2; i + 4 < bytes.length && bytes[i] === 255; ) {
     const id = bytes[i + 1]
@@ -87,12 +87,12 @@ function without(bytes: Uint8Array, marker: number, prefix: string) {
       id === marker &&
       new TextDecoder().decode(bytes.subarray(i + 4, i + 4 + prefix.length)) === prefix
     ) {
-      parts.push(blob(bytes.subarray(start, i), 'image/jpeg'))
+      parts.push(Uint8Array.from(bytes.subarray(start, i)))
       start = i + size + 2
     }
     i += size + 2
   }
-  return new Blob([...parts, blob(bytes.subarray(start), 'image/jpeg')], { type: 'image/jpeg' })
+  return new Blob([...parts, Uint8Array.from(bytes.subarray(start))], { type: 'image/jpeg' })
 }
 async function preview(input: Blob, frame?: number) {
   const result = await convert(
@@ -205,7 +205,8 @@ async function jpegDetails(file: File, result: Report) {
   const gps = held?.exif && locationTags(held.exif)
   if (held?.exif) result.facts.push(gps ? 'EXIF with position tags' : 'EXIF')
   if (held?.icc) result.facts.push('ICC color profile')
-  if (meta.colorSpace) result.facts.push(meta.colorSpace.toUpperCase())
+  if (meta.colorSpace)
+    result.facts.push(meta.colorSpace === 'ycbcr' ? 'YCbCr' : meta.colorSpace.toUpperCase())
   const bytes = new Uint8Array(await file.arrayBuffer())
   result.parts = jpegParts(bytes)
   const last = result.outputs.at(-1)
@@ -222,7 +223,11 @@ async function jpegDetails(file: File, result: Report) {
     const stripped = without(bytes, 238, 'Adobe')
     if (stripped.size !== file.size) {
       result.label = 'Adobe marker removed'
-      result.comparison = await browserView(stripped, last.width, last.height)
+      result.comparison = await browserView(
+        new File([await stripped.arrayBuffer()], 'proof.jpg', { type: 'image/jpeg' }),
+        last.width,
+        last.height,
+      )
       result.divider = true
       result.message =
         'Without the Adobe marker the browser has to guess how to read the four ink channels.'
@@ -230,11 +235,7 @@ async function jpegDetails(file: File, result: Report) {
     }
   }
   if (meta.orientation && meta.orientation !== 1) {
-    result.comparison = await browserView(
-      without(bytes, 225, 'Exif'),
-      meta.orientation >= 5 ? last.height : last.width,
-      meta.orientation >= 5 ? last.width : last.height,
-    )
+    result.comparison = await preview(without(bytes, 225, 'Exif'))
     result.message =
       'The simple handler removes the orientation tag before turning the picture. The web copy turns it upright first.'
     result.label = 'Orientation tag removed'
@@ -310,11 +311,8 @@ async function jpegDetails(file: File, result: Report) {
     return
   }
   if (held?.icc) {
-    result.comparison = await browserView(
-      without(bytes, 226, 'ICC_PROFILE'),
-      last.width,
-      last.height,
-    )
+    // Compare the same JPEG decoder with and without the original profile.
+    result.comparison = await preview(without(bytes, 226, 'ICC_PROFILE'))
     result.divider = true
     result.label = 'Color profile ignored'
     result.message =
@@ -391,11 +389,10 @@ export async function processFile(
   // A JPEG copy of a large JPEG has a known memory bound today.
   const large = width && height && width * height > 8000000 && format === 'JPEG'
   if (first && large) settings = { ...settings, format: 'jpeg' }
-  const rotated = orientation && orientation >= 5
-  const tall = !!(width && height && (rotated ? width > 2 * height : height > 2 * width))
+  const swap = orientation && orientation >= 5
+  const tall = !!(width && height && (swap ? width > 2 * height : height > 2 * width))
   settings = { ...settings, tall }
   const { recipes } = job(pages > 1 ? { ...settings, frame: settings.frame ?? 1 } : settings)
-  const swap = orientation && orientation >= 5
   const result: Report = {
     source: {
       format,
@@ -501,6 +498,8 @@ export async function processFile(
   const largest = result.outputs.at(-1)
   // Only the adapter interprets conversion changes. The page renders facts.
   const changes = files.large?.changes ?? []
+  if (largest && width && height && largest.width * largest.height < width * height)
+    result.losses.push('Full resolution')
   for (const change of changes) {
     if (change.code === 'METADATA_DROPPED') {
       if (change.message.includes('EXIF')) {
@@ -618,14 +617,9 @@ export async function processFile(
       largest.width >= 206 &&
       largest.height >= 103
     ) {
-      const reference = await convert(
-        file,
-        { format: 'png', width: largest.width },
-        { limits: jobLimits },
-      )
       const other = await convert(
-        reference.bytes,
-        { format: 'jpeg', maxBytes: largest.blob.size },
+        file,
+        { format: 'jpeg', width: largest.width, maxBytes: largest.blob.size },
         { limits: jobLimits },
       )
       if (other.width === largest.width && other.height === largest.height) {

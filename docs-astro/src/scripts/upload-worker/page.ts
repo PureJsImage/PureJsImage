@@ -274,7 +274,13 @@ export function startUpload() {
       }
       if (dropped) add(el('after'), 'div', 'No camera tags').className = 'badge'
     }
-    if (r.precise) {
+    if (r.precise && last) {
+      const recipe = add(el('exact'), 'li', 'Editing copy · ')
+      add(
+        recipe,
+        'code',
+        `await convert(input, { format: 'png', width: ${last.width}, height: ${last.height} })`,
+      )
       const save = document.createElement('a')
       save.href = url(r.precise)
       save.download = 'editing.png'
