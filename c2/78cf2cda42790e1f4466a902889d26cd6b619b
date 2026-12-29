@@ -1,0 +1,30 @@
+src/codecs/webp-lossy-encode.ts
+  s_e0afdd05acf6bf::t_764060a9965455 2,76-83,90,145-158,163-176,1601,1611-1615,1617-1618,1704,1750-1752,1815,1830,1836-1837,1843,1846,2038-2042,2044,2241-2249,2251-2295,2297,2299-2301,2324,2339,2341,2589,2600-2604,2606,2617,2633-2634,2656,2660-2676
+  s_e0afdd05acf6bf::t_7bc07df8985dd7 1616,2043,2250,2296,2298,2605
+tests/webp-encode.test.ts
+  s_e0afdd05acf6bf::t_7f8e06c4b6f282 6-7,452-535
+  s_e0afdd05acf6bf::t_f74dfcb55327d3 536
+src/codecs/webp-lossless-encode.ts
+  s_e0afdd05acf6bf::t_e2ef8f94f29b57 2,25-32,34-40,66,71,1583,1585,1594,1596,1654,1658-1660,1666,1716,1735-1751,1764,1822,1869,1880,1882,1944,1948,1955-1967,2047-2054,2056-2073,2075-2076,2078-2087,2089,2091-2092
+  s_e0afdd05acf6bf::t_edc34b495b9b90 1752,2055,2074,2077,2088,2090
+tests/webp.test.ts
+  s_e0afdd05acf6bf::t_7f8e06c4b6f282 7,123-146
+src/codecs/webp-input.ts
+  s_e0afdd05acf6bf::t_1c76c660af84ed 9-14,523-564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c278cf2cda42790e1f4466a902889d26cd6b619b",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
