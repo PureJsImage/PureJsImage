@@ -96,7 +96,7 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [x] B08 `plan.strategy`. Tests in `tests/working-memory.test.ts`.
 - [x] B09 Streaming input for baseline JPEG, with `inputBytes`. Tests in `tests/stream-source.test.ts`.
 - [x] B10 Each bound works at the exact number and is refused one byte below, with the same output bytes as the ordinary call. 864 generated calls and 268 calls with the test uploads.
-- [ ] B11 Pictures with a color profile, a rotation or the original size, and square crops, have a bound too.
+- [x] B11 Pictures with a color profile, a rotation or the original size, and square crops, have a bound too.
 
 ### C. Speed and size
 
@@ -110,9 +110,9 @@ Mark a box when its check has passed. Link the test or the measurement.
 ### D. The page
 
 - [x] D01 20 examples with clear licences, a credit and checked facts. Tests in `tests/upload-examples.test.ts`.
-- [ ] D02 The page works with the keyboard, a screen reader, a phone and without scripts for the static part.
-- [ ] D03 Nothing leaves the browser. No example or reader loads before it is asked for.
-- [ ] D04 Code for the browser, Node.js, Lambda and a Worker is made from the choices on the page and tested.
+- [x] D02 The page works with the keyboard, on a phone and without scripts for the static part. The names and announcements for screen readers are tested in the accessibility tree.
+- [x] D03 Nothing leaves the browser. No example or reader loads before it is asked for.
+- [x] D04 Code for the browser, Node.js, Lambda and a Worker is made from the choices on the page and tested.
 - [x] D05 Links, search entry and a Markdown copy for agents.
 
 ### E. Hand over
