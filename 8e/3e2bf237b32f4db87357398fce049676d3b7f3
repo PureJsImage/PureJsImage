@@ -1,0 +1,44 @@
+browser-tests/upload.pw.ts
+  s_6ee9a03dfc575d::t_5b5fce80bf6865 167,170,187,190-191,193,211,213,230-258
+  s_6ee9a03dfc575d::t_e8b44c1758749f 220-221
+  s_6ee9a03dfc575d::t_caef2cab0e90ce 149-151
+  s_6ee9a03dfc575d::t_1af4a6a875cab1 1-148,152-166,186,210,218,229
+  s_6ee9a03dfc575d::t_62babaec26447b 168-169,171-185,188-189,192,194-209,212,214-217,219,222-228
+docs-astro/src/pages/image-upload-test.astro
+  s_6ee9a03dfc575d::t_ba54d273a72d56 2,4,7-10,13-23,25-29,32-39,47-51,54-57,59-100
+  s_6ee9a03dfc575d::t_e8b44c1758749f 40-46,52-53,58
+  s_6ee9a03dfc575d::t_b3cd49384e84d1 1,5-6,11-12
+  s_6ee9a03dfc575d::t_58dce15e354e02 3,24,30-31
+docs-astro/src/scripts/upload-worker/page.ts
+  s_6ee9a03dfc575d::t_d5b25daabbbdaf 202
+  s_6ee9a03dfc575d::t_bfb4d0e83d547a 4,345
+  s_6ee9a03dfc575d::t_e8b44c1758749f 64-68,84,89,209-213,216,264
+  s_6ee9a03dfc575d::t_caef2cab0e90ce 1,16-47,49-61,69-80,82-83,85-88,90-94,96-170,172-201,203-208,214-215,217-263,265-282,284-287,289-341
+  s_6ee9a03dfc575d::t_56cb6d75663328 2-3,5-15,48,62-63,81,95,171,283,288,342-344
+docs-astro/src/styles/upload.css
+  s_6ee9a03dfc575d::t_e8b44c1758749f 206,407-408,437-438
+  s_6ee9a03dfc575d::t_56cb6d75663328 1-4,6-85,87-89,91-94,96-203,205,207-270,272-304,306-366,424
+  s_6ee9a03dfc575d::t_515c78ed68e091 5,86,90,95,204,271,305,367-374,377-406,409-423
+  s_6ee9a03dfc575d::t_caef2cab0e90ce 425-436,439
+  s_6ee9a03dfc575d::t_ef5f3de6a283a5 375-376
+docs-astro/src/data/upload/examples.ts
+  s_6ee9a03dfc575d::t_ba54d273a72d56 23,86,106,123,139,156,174,192,209,226,244,261,280,299,317,335,353,370,386,405,423
+tests/upload-examples.test.ts
+  s_6ee9a03dfc575d::t_ba54d273a72d56 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8e3e2bf237b32f4db87357398fce049676d3b7f3",
+  "prompts": {},
+  "sessions": {
+    "s_6ee9a03dfc575d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-6825-7f22-aa58-b0d6db2d85bd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
