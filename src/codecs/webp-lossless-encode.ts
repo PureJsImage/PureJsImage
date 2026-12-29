@@ -827,6 +827,29 @@ export const createMatchBudget = (
   }
 }
 
+// Only green varies in ALPH. Price short copies directly from its histogram.
+const alphaBudget = (
+  pixels: Uint32Array,
+  counts: Uint32Array,
+  codes: ReadonlyMap<number, number>,
+) => {
+  const prices = new Float32Array(counts.buffer)
+  for (let i = 0; i < 256; i++) prices[i] = Math.max(1, Math.log2(pixels.length / (counts[i] || 1)))
+  return (
+    position: number,
+    length: number,
+    distance: number,
+    newLength: number,
+    newDistance: number,
+  ) => {
+    if (newLength >= 32) return true
+    let cost = 11 + 31 - Math.clz32(codes.get(newDistance) ?? newDistance + 120)
+    if (length >= 2) cost -= 5 + 31 - Math.clz32(codes.get(distance) ?? distance + 120)
+    for (let i = length >= 2 ? length : 0; i < newLength && cost > 0; i++)
+      cost -= prices[(pixels[position + i] ?? 0) >>> 8] ?? 0
+    return cost <= 0
+  }
+}
 const bestMatch = (
   pixels: Uint32Array,
   position: number,
@@ -956,6 +979,7 @@ const collectLz77 = (
   cacheBits: number,
   matches: MatchTable,
   effort = 0,
+  alphaCounts?: Uint32Array,
 ): { readonly histograms: PrefixHistograms; readonly stream: Lz77Stream } => {
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
   const histograms = createPrefixHistograms(cacheSize)
@@ -970,8 +994,9 @@ const collectLz77 = (
   const distanceCodes = createDistanceCodeMap(width)
   // Skip auxiliary streams, low efforts and small (possibly packed) images
   // below the color cache threshold.
-  const budget =
-    effort >= 4 && pixels.length >= 4096
+  const budget = alphaCounts
+    ? alphaBudget(pixels, alphaCounts, distanceCodes)
+    : effort >= 4 && pixels.length >= 4096
       ? createMatchBudget(pixels, cacheBits, distanceCodes)
       : undefined
   let position = 0
@@ -991,7 +1016,11 @@ const collectLz77 = (
       stream.values[stream.count] = match.distance
       stream.lengths[stream.count++] = match.length
       addHistogramToken(histograms, TOKEN_MATCH, 0, match.length, match.distance, distanceCodes)
-      updateMatches(matches, pixels, position, match.length)
+      // With a single hash slot a constant run overwrites the same triple
+      // until its last two pixels. Only the last three inserts survive.
+      if (match.distance === 1 && matches.candidateCount === 1 && match.length > 3) {
+        updateMatches(matches, pixels, position + match.length - 3, 3)
+      } else updateMatches(matches, pixels, position, match.length)
       updateColorCache(cache, cacheBits, pixels, position, match.length)
       position += match.length
       continue
@@ -1450,13 +1479,14 @@ const writeMainImage = (
   width: number,
   deepSearch: boolean,
   effort: number,
+  alphaCounts?: Uint32Array,
 ): void => {
-  const spatialBits = effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
+  const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   const matches = createMatchTable(pixels.length, deepSearch)
-  const collected = collectLz77(pixels, width, cacheBits, matches, effort)
+  const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
   const map =
@@ -1644,15 +1674,12 @@ const encodeImageStream = (
     : predictiveBits
 }
 
-// Effort 0 (left prediction, no palette search) measured within 6% of effort 4 on
-// alpha planes at about a third of the time, and smaller on small images.
+// Keep the cheaper left predictor for small masks.
 const alphaEffort = 0
 
 /**
  * Encodes an 8-bit alpha plane as the VP8L image stream of a compressed WebP
- * ALPH chunk (compression method 1). Decoders read alpha from green. Packing
- * each value as gray keeps red and blue at zero after the subtract-green
- * transform, so they cost almost nothing to code.
+ * ALPH chunk (compression method 1). Decoders read alpha from green.
  */
 export const encodeAlphaImageStream = (
   alpha: Uint8Array,
@@ -1661,6 +1688,50 @@ export const encodeAlphaImageStream = (
   kernel?: WebpKernel,
 ): Uint8Array => {
   const pixels = new Uint32Array(width * height)
+  // A smooth alpha ramp benefits from the clamped gradient predictor.
+  // Hard edges and repeated masks compress well as untransformed green.
+  if (pixels.length >= 512 * 384) {
+    let smooth = 0
+    const step = Math.ceil(alpha.length / 4096)
+    for (let i = 1; i < alpha.length; i += step) {
+      const delta = Math.abs((alpha[i] ?? 0) - (alpha[i - 1] ?? 0))
+      if (delta > 0 && delta < 32) smooth++
+    }
+    const writer = new BitWriter()
+    const counts = new Uint32Array(256)
+    if (smooth * step * 16 > alpha.length) {
+      for (let y = 0; y < height; y++) {
+        let left = 0
+        let topLeft = 0
+        for (let x = 0; x < width; x++) {
+          const i = y * width + x
+          const top = alpha[i - width] ?? 0
+          const value = alpha[i] ?? 0
+          const predicted = Math.max(0, Math.min(255, left + top - topLeft))
+          const symbol = (value - predicted) & 255
+          pixels[i] = symbol << 8
+          counts[symbol] = (counts[symbol] ?? 0) + 1
+          left = value
+          topLeft = top
+        }
+      }
+
+      writer.writeBits(1, 1)
+      writer.writeBits(0, 2)
+      writer.writeBits(predictorSizeBits - 2, 3)
+      // A single-symbol tree describes the entire constant mode map.
+      writePredictorImage(writer, Uint32Array.of(12 << 8), 1)
+    } else {
+      for (let i = 0; i < pixels.length; i++) {
+        const symbol = alpha[i] ?? 0
+        pixels[i] = symbol << 8
+        counts[symbol] = (counts[symbol] ?? 0) + 1
+      }
+    }
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, false, 4, counts)
+    return writer.finish()
+  }
   if (!kernel) {
     // Gray minus its left predictor has equal RGB residuals. Subtract-green
     // clears red and blue, and the constant opaque channel has zero residual.
