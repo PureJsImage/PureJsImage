@@ -314,6 +314,51 @@ class BitReader {
     }
   }
 
+  // A 32-bit word at any bit offset holds three complete root lookups.
+  // Stop before a copy, a long code or the tail and let the checked reader resume.
+  readRgbRun(
+    group: PrefixGroup,
+    row: Uint32Array,
+    x: number,
+    end: number,
+    history: Uint32Array,
+    rowStart: number,
+    historyMask: number,
+  ): number {
+    const { green, red, blue, alpha } = group
+    if (
+      alpha.singleSymbol === undefined ||
+      green.singleSymbol !== undefined ||
+      red.singleSymbol !== undefined ||
+      blue.singleSymbol !== undefined
+    )
+      return x
+    const gMask = (1 << green.lookupBits) - 1
+    const rMask = (1 << red.lookupBits) - 1
+    const bMask = (1 << blue.lookupBits) - 1
+    const a = alpha.singleSymbol << 24
+    let offset = this.#offset
+    let shift = this.#bitOffset
+    for (; x < end && offset + 4 <= this.#end; x++) {
+      const bits = this.#view.getUint32(offset, true) >>> shift
+      const g = green.lookup[bits & gMask] ?? 0
+      if (g >= 4096 || !(g & 15)) break
+      const r = red.lookup[(bits >>> (g & 15)) & rMask] ?? 0
+      const used = (g & 15) + (r & 15)
+      const b = blue.lookup[(bits >>> used) & bMask] ?? 0
+      if (!(r & 15) || !(b & 15)) break
+      shift += used + (b & 15)
+      offset += shift >>> 3
+      shift &= 7
+      const pixel = a | ((r >>> 4) << 16) | ((g >>> 4) << 8) | (b >>> 4)
+      history[(rowStart + x) & historyMask] = pixel
+      row[x] = pixel
+    }
+    this.#offset = offset
+    this.#bitOffset = shift
+    return x
+  }
+
   readBits(length: number): number {
     if (length < 0 || length > 24) throw invalidInput('WebP bit length is invalid')
     const value = this.peekBits(length)
@@ -678,31 +723,10 @@ function* decodeImageRows(
       const groupIndex = metaCodes ? ((metaCodes[metaIndex] ?? 0) >>> 8) & 0xffff : 0
       const group = groups[groupIndex]
       if (!group) throw invalidInput('WebP meta prefix code is invalid')
-      // Three root lookups fit in 24 bits. Commit only complete literals,
-      // leaving long codes, copies and cache references at the original cursor.
-      const { green, red, blue, alpha } = group
-      if (
-        !cache &&
-        alpha.singleSymbol !== undefined &&
-        green.singleSymbol === undefined &&
-        red.singleSymbol === undefined &&
-        blue.singleSymbol === undefined
-      ) {
-        const bits = reader.peekBits(24)
-        const g = green.lookup[bits & ((1 << green.lookupBits) - 1)] ?? 0
-        if (g < 4096 && g & 15) {
-          const r = red.lookup[(bits >>> (g & 15)) & ((1 << red.lookupBits) - 1)] ?? 0
-          const used = (g & 15) + (r & 15)
-          const b = blue.lookup[(bits >>> used) & ((1 << blue.lookupBits) - 1)] ?? 0
-          if (r & 15 && b & 15) {
-            reader.dropBits(used + (b & 15))
-            const pixel =
-              (alpha.singleSymbol << 24) | ((r >>> 4) << 16) | ((g >>> 4) << 8) | (b >>> 4)
-            history[(rowStart + x) & historyMask] = pixel
-            row[x++] = pixel
-            continue
-          }
-        }
+      if (!cache) {
+        const end = metaCodes ? Math.min(width, ((x >>> prefixBits) + 1) << prefixBits) : width
+        x = reader.readRgbRun(group, row, x, end, history, rowStart, historyMask)
+        if (x === end) continue
       }
       const symbol = readHuffmanSymbol(reader, group.green)
       const position = rowStart + x

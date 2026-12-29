@@ -159,6 +159,22 @@ describe('WebP codec', () => {
     })
   })
 
+  it('stops short RGB runs at each change of prefix group and at the row end', async () => {
+    // 17 by 5 pixels. Alternating 4 by 4 tiles use different red codes.
+    const file = Buffer.from(
+      'UklGRlAAAABXRUJQVlA4TEMAAAAvEAABEIQDBBSgAP0vgKoH+L/A/gFT2lyAA/x/QP+AKW0uAKozVjgXjI5axRyiOmOFc8HoqFXMIaozVjgXjI5axRwCAA==',
+      'base64',
+    )
+    const expected = await sharp(file).ensureAlpha().raw().toBuffer()
+    const { decoder } = await boundedWebpInput(file, defaultImageLimits)
+    let rows = 0
+    for await (const block of decoder.decode()) {
+      expect(Buffer.from(block.data)).toEqual(expected.subarray(rows * 68, (rows + 1) * 68))
+      rows++
+    }
+    expect(rows).toBe(5)
+  })
+
   it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
     const width = 37
     const height = 19
