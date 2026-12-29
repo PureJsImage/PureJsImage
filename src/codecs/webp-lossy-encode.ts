@@ -1,5 +1,5 @@
 import type { ImageEncoder, PreservedMetadata } from '../codec.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { iccColorSpace } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
@@ -73,14 +73,21 @@ const aboveIndexes = Uint8Array.of(
 )
 
 class BooleanEncoder {
-  #bytes = new Uint8Array(4096)
+  #bytes: Uint8Array
+  readonly #pageLimit: number
+  readonly pages: Uint8Array[] = []
+
+  constructor(pageSize = 4096, pageLimit = 0) {
+    this.#bytes = new Uint8Array(pageSize)
+    this.#pageLimit = pageLimit
+  }
   #length = 0
   #range = 255
   #bottom = 0
   #bitCount = 24
 
   get byteLength(): number {
-    return this.#length
+    return this.pages.length * this.#bytes.length + this.#length
   }
 
   bit(value: number, probability = 128): void {
@@ -135,15 +142,38 @@ class BooleanEncoder {
       this.#bytes[index] = 0
       index -= 1
     }
-    if (index < 0) throw invalidInput('VP8 boolean encoder carry underflow')
-    this.#bytes[index] = (this.#bytes[index] ?? 0) + 1
+    if (index >= 0) {
+      this.#bytes[index] = (this.#bytes[index] ?? 0) + 1
+      return
+    }
+    // A carry can cross a run of 0xff bytes into an earlier page.
+    for (let i = this.pages.length - 1; i >= 0; i--) {
+      const page = this.pages[i]
+      if (!page) continue
+      for (let j = page.length - 1; j >= 0; j--) {
+        page[j] = (page[j] ?? 0) + 1
+        if (page[j]) return
+      }
+    }
+    throw invalidInput('VP8 boolean encoder carry underflow')
   }
 
   #append(value: number): void {
     if (this.#length === this.#bytes.length) {
-      const grown = new Uint8Array(this.#bytes.length * 2)
-      grown.set(this.#bytes)
-      this.#bytes = grown
+      if (this.#pageLimit) {
+        if (this.pages.length + 1 >= this.#pageLimit) {
+          throw new ImageError('LIMIT_EXCEEDED', 'WebP partition exceeds its reserved capacity', {
+            details: { stage: 'encode', limit: 'maxManagedBytes', unit: 'bytes', bytesWritten: 0 },
+          })
+        }
+        this.pages.push(this.#bytes)
+        this.#bytes = new Uint8Array(this.#bytes.length)
+        this.#length = 0
+      } else {
+        const grown = new Uint8Array(this.#bytes.length * 2)
+        grown.set(this.#bytes)
+        this.#bytes = grown
+      }
     }
     this.#bytes[this.#length] = value
     this.#length += 1
@@ -1568,7 +1598,7 @@ const writeModes = (
 }
 
 class FrameEntropy {
-  readonly tokens = new BooleanEncoder()
+  readonly tokens: BooleanEncoder
   readonly header: BooleanEncoder
   readonly segment: number
   readonly total: number
@@ -1578,7 +1608,14 @@ class FrameEntropy {
   training = true
   skipped = 0
 
-  constructor(header: BooleanEncoder, segment: number, total: number, streaming: boolean) {
+  constructor(
+    header: BooleanEncoder,
+    segment: number,
+    total: number,
+    streaming: boolean,
+    tokenPages: number,
+  ) {
+    this.tokens = tokenPages ? new BooleanEncoder(tokenPageBytes, tokenPages) : new BooleanEncoder()
     this.header = header
     this.segment = segment
     this.total = total
@@ -1664,6 +1701,7 @@ const keyframeParameters = (
   rows: number,
   streaming: boolean,
   fullSearch: boolean,
+  bounded: boolean,
 ) => {
   // Use a slightly finer step to offset the wider AC dead zone at effort 6.
   const q = Math.round(((100 - quality) * (fullSearch ? 115 : 127)) / 99)
@@ -1709,7 +1747,9 @@ const keyframeParameters = (
   // A lighter filter keeps texture after marginal AC tokens are removed.
   const filterLevel = changingPairs > threshold ? Math.round(q / (fullSearch ? 8 : 4)) : 0
 
-  const header = new BooleanEncoder()
+  const header = bounded
+    ? new BooleanEncoder(maxPredictionPartitionLength, 1)
+    : new BooleanEncoder()
   header.uint(0, 2)
   header.bit(Number(segmented))
   if (segmented) {
@@ -1772,6 +1812,7 @@ const createVp8Frame = (
   quality: number,
   sampleHeight: number,
   fullSearch: boolean,
+  tokenPages = 0,
 ) => {
   const streaming = sampleHeight < height
   const columns = Math.ceil(width / 16)
@@ -1786,21 +1827,23 @@ const createVp8Frame = (
     rows,
     streaming,
     fullSearch,
+    tokenPages > 0,
   )
   const entropy = new FrameEntropy(
     header,
     segmented ? segmentProbability : 0,
     rows * columns,
-    streaming,
+    streaming || tokenPages > 0,
+    tokenPages,
   )
   const aboveModes = new Uint8Array(columns * 4)
   const leftModes = new Uint8Array(4)
   const segmentQ = segmented ? fineQ : q
   const workspace =
-    !streaming && quantizerScratch?.q === q && quantizerScratch.fineQ === segmentQ
+    !streaming && !tokenPages && quantizerScratch?.q === q && quantizerScratch.fineQ === segmentQ
       ? quantizerScratch
       : createQuantizerScratch(q, segmentQ)
-  if (!streaming) quantizerScratch = workspace
+  if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
   scratch.fullSearch = fullSearch
@@ -1992,7 +2035,13 @@ const createVp8Frame = (
     frameTag[7] = width >>> 8
     frameTag[8] = height & 255
     frameTag[9] = height >>> 8
-    return { frameTag, firstPartition, tokenPartition }
+    return {
+      frameTag,
+      firstPartition,
+      tokenPartition,
+      pages: entropy.tokens.pages,
+      tokenLength: entropy.tokens.byteLength,
+    }
   }
   return { encodeBand, finish }
 }
@@ -2189,6 +2238,67 @@ const uint32 = (data: Uint8Array, offset: number, value: number): void =>
 const bandRows = 128
 const bufferedRows = bandRows + 16
 
+const tokenPageBytes = 65536
+
+// For the managed path only. The ordinary whole-image Y plane determines
+// segmentation and filtering. No metadata, accelerator or lowMemory mode.
+export function boundedLossyWebp(
+  width: number,
+  height: number,
+  format: PixelFormat,
+  effort = 4,
+  tokenPages = 1 + Math.ceil((2 * width * height) / tokenPageBytes),
+) {
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    width > 16383 ||
+    height > 16383 ||
+    !channels(format) ||
+    !Number.isInteger(effort) ||
+    effort < 0 ||
+    effort > 6 ||
+    !Number.isInteger(tokenPages) ||
+    tokenPages < 1 ||
+    tokenPages > 32768
+  )
+    throw invalidInput('Invalid managed WebP encoder parameters')
+  const pixels = width * height
+  const yuv = pixels + 2 * Math.ceil(width / 2) * Math.ceil(height / 2)
+  // Prefix growth, cost tables and transform scratch fit in 1 MiB. The
+  // planes, padding, chroma accumulators and transparent rows scale with width.
+  const scratch = 1048576 + 256 * width
+  const partitions = maxPredictionPartitionLength + tokenPages * tokenPageBytes
+  const alpha = format === 'rgba8'
+  // Raw and trial alpha, ARGB residuals, six-byte tokens, shallow match
+  // table, predictor map and prefix tables. The trial stops at raw size.
+  const mask = alpha
+    ? 12 * pixels + 4 * Math.ceil(width / 16) * Math.ceil(height / 16) + 2097152
+    : 0
+  return {
+    bytes: yuv + scratch + partitions + mask,
+    maxFileBytes: partitions + (alpha ? pixels : 0) + 64,
+    create(sink: ImageSink, quality = 80): ImageEncoder {
+      if (!Number.isInteger(quality) || quality < 1 || quality > 100)
+        throw invalidInput('Invalid WebP quality')
+      return new LossyWebpEncoder(
+        sink,
+        width,
+        height,
+        format,
+        quality,
+        undefined,
+        undefined,
+        false,
+        effort === 6,
+        tokenPages,
+      )
+    },
+  }
+}
+
 export class LossyWebpEncoder implements ImageEncoder {
   readonly #sink: ImageSink
   readonly #width: number
@@ -2211,6 +2321,7 @@ export class LossyWebpEncoder implements ImageEncoder {
   #frame: ReturnType<typeof createVp8Frame> | undefined
   #bandTop = 0
   readonly #streaming: boolean
+  readonly #tokenPages: number
   #hasPendingRgb = false
   #expectedY = 0
   #finished = false
@@ -2225,7 +2336,9 @@ export class LossyWebpEncoder implements ImageEncoder {
     kernel?: WebpKernel,
     lowMemory = false,
     fullSearch = false,
+    tokenPages = 0,
   ) {
+    this.#tokenPages = tokenPages
     if (width > 0x3fff || height > 0x3fff)
       throw invalidInput('Lossy VP8 dimensions must fit in 14 bits')
     this.#sink = sink
@@ -2473,6 +2586,7 @@ export class LossyWebpEncoder implements ImageEncoder {
         this.#quality,
         this.#height,
         this.#fullSearch,
+        this.#tokenPages,
       )
     frame.encodeBand(this.#height - this.#bandTop, this.#u, this.#v, alpha)
     const vp8 = frame.finish()
@@ -2483,7 +2597,13 @@ export class LossyWebpEncoder implements ImageEncoder {
     let alphaPayload = alpha
     if (alpha) {
       const { encodeAlphaImageStream } = await import('./webp-lossless-encode.ts')
-      const stream = encodeAlphaImageStream(alpha, this.#width, this.#height, this.#kernel)
+      const stream = encodeAlphaImageStream(
+        alpha,
+        this.#width,
+        this.#height,
+        this.#kernel,
+        this.#tokenPages > 0,
+      )
       if (stream.byteLength < alpha.byteLength) {
         alphaHeader = 1
         alphaPayload = stream
@@ -2496,7 +2616,7 @@ export class LossyWebpEncoder implements ImageEncoder {
       throw invalidInput('Preserved ICC profile does not match WebP RGB output pixels')
     const extended =
       alpha !== undefined || icc !== undefined || exif !== undefined || xmp !== undefined
-    const vp8Length = vp8.frameTag.length + vp8.firstPartition.length + vp8.tokenPartition.length
+    const vp8Length = vp8.frameTag.length + vp8.firstPartition.length + vp8.tokenLength
     const vp8Padding = vp8Length & 1
     const alphaLength = alphaPayload ? 1 + alphaPayload.byteLength : 0
     const alphaPadding = alphaLength & 1
@@ -2514,7 +2634,8 @@ export class LossyWebpEncoder implements ImageEncoder {
         exifBytes +
         xmpBytes
       : 4 + 8 + vp8Length + vp8Padding
-    const output = new Uint8Array(8 + bodyLength)
+    // Both arithmetic coders have settled all carries before the first write.
+    const output = new Uint8Array(this.#tokenPages ? (alphaPayload ? 39 : 12) : 8 + bodyLength)
     output.set([82, 73, 70, 70], 0)
     uint32(output, 4, bodyLength)
     output.set([87, 69, 66, 80], 8)
@@ -2536,9 +2657,26 @@ export class LossyWebpEncoder implements ImageEncoder {
         output.set([65, 76, 80, 72], offset)
         uint32(output, offset + 4, alphaLength)
         output[offset + 8] = alphaHeader
-        output.set(alphaPayload, offset + 9)
+        if (!this.#tokenPages) output.set(alphaPayload, offset + 9)
         offset += 8 + alphaLength + alphaPadding
       }
+    }
+    if (this.#tokenPages) {
+      const chunk = new Uint8Array(8)
+      chunk.set([86, 80, 56, 32])
+      uint32(chunk, 4, vp8Length)
+      await this.#sink.write(output)
+      if (alphaPayload) {
+        await this.#sink.write(alphaPayload)
+        if (alphaPadding) await this.#sink.write(Uint8Array.of(0))
+      }
+      await this.#sink.write(chunk)
+      await this.#sink.write(vp8.frameTag)
+      await this.#sink.write(vp8.firstPartition)
+      for (const page of vp8.pages) await this.#sink.write(page)
+      await this.#sink.write(vp8.tokenPartition)
+      if (vp8Padding) await this.#sink.write(Uint8Array.of(0))
+      return
     }
     output.set([86, 80, 56, 32], offset)
     uint32(output, offset + 4, vp8Length)

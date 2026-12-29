@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-
 import { webpCodec } from '../src/codecs/webp.ts'
+import { boundedWebpInput } from '../src/codecs/webp-input.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
@@ -120,6 +120,30 @@ const expectPixelClose = (
 }
 
 describe('WebP codec', () => {
+  it('bounds still VP8, VP8L and alpha input and keeps the decoder limits', async () => {
+    for (const data of [lossy, lossless, lossyRawAlpha, lossyCompressedAlpha]) {
+      const { decoder, bytes } = await boundedWebpInput(data, defaultImageLimits)
+      expect(bytes).toBeGreaterThan(data.byteLength)
+      const rows: Uint8Array[] = []
+      for await (const block of decoder.decode()) rows.push(Uint8Array.from(block.data))
+      expect(Buffer.concat(rows).equals(await sharp(data).ensureAlpha().raw().toBuffer())).toBe(
+        true,
+      )
+    }
+    await expect(
+      boundedWebpInput(lossy, { ...defaultImageLimits, maxWidth: 1 }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const plan = await boundedWebpInput(lossless, { ...defaultImageLimits, maxWebpHuffmanBytes: 1 })
+    await expect(plan.decoder.decode()[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    const extended = Uint8Array.from(lossyRawAlpha)
+    extended[20] = 0x12
+    await expect(boundedWebpInput(extended, defaultImageLimits)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  })
+
   it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
     const width = 37
     const height = 19

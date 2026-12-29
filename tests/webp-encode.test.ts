@@ -3,6 +3,8 @@ import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { createWebpEncoder } from '../src/codecs/webp.ts'
+import { boundedLosslessWebp } from '../src/codecs/webp-lossless-encode.ts'
+import { boundedLossyWebp } from '../src/codecs/webp-lossy-encode.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { skewedWebpRgba } from './helpers/webp-skewed-rgba.ts'
 
@@ -445,5 +447,90 @@ describe('lossy WebP band storage', () => {
     expect(rgba.filter((_, i) => i % 4 === 3)).toEqual(
       PNG.sync.read(Buffer.from(png)).data.filter((_, i) => i % 4 === 3),
     )
+  })
+})
+
+describe('bounded WebP writers', () => {
+  it('writes the ordinary partition bytes across pages and refuses a short cap before writing', async () => {
+    const width = 289
+    const height = 193
+    let seed = 344
+    const data = Uint8Array.from({ length: width * height * 3 }, () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed >>> 24
+    })
+    const plan = boundedLossyWebp(width, height, 'rgb8', 4)
+    const chunks: Uint8Array[] = []
+    const sink = {
+      async write(chunk: Uint8Array) {
+        chunks.push(chunk)
+      },
+      async close() {},
+      async abort() {},
+    }
+    const ordinary = new Uint8ArraySink()
+    const reference = await createWebpEncoder(ordinary, {
+      width,
+      height,
+      pixelFormat: 'rgb8',
+      options: { quality: 100 },
+    })
+    const writer = plan.create(sink, 100)
+    const short = boundedLossyWebp(width, height, 'rgb8', 4, 1).create(sink, 100)
+    for (const encoder of [reference, writer, short]) {
+      for (let y = 0; y < height; y += 13) {
+        await encoder.write({
+          x: 0,
+          y,
+          width,
+          height: Math.min(13, height - y),
+          format: 'rgb8',
+          stride: 3 * width,
+          data: data.subarray(3 * width * y),
+        })
+      }
+    }
+    await expect(short.finish()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { stage: 'encode', bytesWritten: 0 },
+    })
+    expect(chunks).toHaveLength(0)
+    await reference.finish()
+    await writer.finish()
+    const file = Buffer.concat(chunks)
+    expect(chunks.some((c) => c.byteLength === 65536)).toBe(true)
+    expect(file.byteLength).toBeLessThanOrEqual(plan.maxFileBytes)
+    expect(file.equals(ordinary.toUint8Array())).toBe(true)
+  })
+
+  it('keeps raw and compressed alpha and both lossless candidates byte exact', async () => {
+    const width = 131
+    const height = 145
+    let seed = 34
+    for (const raw of [true, false]) {
+      const data = Uint8Array.from({ length: width * height * 4 }, (_, i) => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        if (i % 4 === 3) return raw ? seed >>> 24 : i < 128 * width * 4 ? 255 : 0
+        return Math.floor(i / 16) + (i % 4)
+      })
+      for (const lossless of [false, true]) {
+        const plan = lossless
+          ? boundedLosslessWebp(width, height, 'rgba8', 6)
+          : boundedLossyWebp(width, height, 'rgba8', 6)
+        const sink = new Uint8ArraySink()
+        const writer = plan.create(sink)
+        await writer.write({ x: 0, y: 0, width, height, format: 'rgba8', stride: 4 * width, data })
+        await writer.finish()
+        const file = Buffer.from(sink.toUint8Array())
+        const ordinary = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+          .webp({ lossless, effort: 6 })
+          .toBuffer()
+        expect(file.equals(ordinary)).toBe(true)
+        expect(file.byteLength).toBeLessThanOrEqual(plan.maxFileBytes)
+        const decoded = await sharp(file).ensureAlpha().raw().toBuffer()
+        if (lossless) expect(decoded.equals(data)).toBe(true)
+        else expect(file[38]).toBe(raw ? 0 : 1)
+      }
+    }
   })
 })
