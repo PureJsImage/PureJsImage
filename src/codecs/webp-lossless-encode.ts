@@ -158,12 +158,23 @@ const buildHuffmanLengths = (frequencies: Uint32Array, maximumBits = 15): Uint8A
     return lengths
   }
 
-  while (active.length > 1) {
-    active.sort(
-      (left, right) => left.weight - right.weight || left.minimumSymbol - right.minimumSymbol,
-    )
-    const left = active.shift()
-    const right = active.shift()
+  // Sort the leaves once. Each merged pair is at least as heavy as
+  // the previous pair. Equal sums require four equally heavy children,
+  // so their minimum symbols also stay in order.
+  const order = (a: HuffmanNode, b: HuffmanNode) =>
+    a.weight - b.weight || a.minimumSymbol - b.minimumSymbol
+  active.sort(order)
+  const leaves = active.length
+  let leaf = 0
+  let parent = leaves
+  const take = () => {
+    const a = leaf < leaves ? active[leaf] : undefined
+    const b = active[parent]
+    return a && (!b || order(a, b) < 0) ? active[leaf++] : active[parent++]
+  }
+  for (let i = 1; i < leaves; i++) {
+    const left = take()
+    const right = take()
     if (!left || !right) throw invalidInput('WebP Huffman tree is incomplete')
     active.push({
       weight: left.weight + right.weight,
@@ -175,7 +186,7 @@ const buildHuffmanLengths = (frequencies: Uint32Array, maximumBits = 15): Uint8A
 
   const lengths = new Uint8Array(frequencies.length)
   const stack: Array<{ readonly depth: number; readonly node: HuffmanNode }> = []
-  const root = active[0]
+  const root = active[active.length - 1]
   if (!root) throw invalidInput('WebP Huffman root is missing')
   stack.push({ node: root, depth: 0 })
   let maximumLength = 0
@@ -813,8 +824,8 @@ export const createMatchBudget = (
     literals++
   }
   // Convert in place. Cache hits share green's alphabet. The other three
-  // channels are coded only on misses. At 10 cache bits the arrays below
-  // (8 KiB of prices, 4 KiB of cache, 2 KiB of ring) consume 14 KiB total.
+  // channels are coded only on misses. At 11 cache bits the arrays below
+  // (12 KiB of prices, 8 KiB of cache, 2 KiB of ring) consume 22 KiB total.
   const prices = new Float32Array(counts.buffer)
   for (let i = 0; i < counts.length; i++) {
     const count = counts[i] ?? 0
@@ -1502,26 +1513,35 @@ const chooseColorCacheBits = (pixels: Uint32Array): number => {
   if (pixels.length < 4096) return 0
   const cache8 = new Uint32Array(256)
   const cache9 = new Uint32Array(512)
-  const cache10 = new Uint32Array(1024)
+  const wideBits = pixels.length >= 65536 ? 11 : 10
+  const wideCache = new Uint32Array(1 << wideBits)
   let hits8 = 0
   let hits9 = 0
-  let hits10 = 0
+  let wideHits = 0
   for (let position = 0; position < pixels.length; position += 1) {
     const color = pixels[position] ?? 0
     const index8 = colorCacheIndex(color, 8)
     const index9 = colorCacheIndex(color, 9)
-    const index10 = colorCacheIndex(color, 10)
+    const wideIndex = colorCacheIndex(color, wideBits)
     if ((cache8[index8] ?? 0) === color) hits8 += 1
     if ((cache9[index9] ?? 0) === color) hits9 += 1
-    if ((cache10[index10] ?? 0) === color) hits10 += 1
+    if ((wideCache[wideIndex] ?? 0) === color) wideHits += 1
     cache8[index8] = color
     cache9[index9] = color
-    cache10[index10] = color
+    wideCache[wideIndex] = color
   }
   let bestBits = 0
   let bestScore = 0
-  const scores = [hits8 * 16 - 1024, hits9 * 15 - 2048, hits10 * 14 - 4096]
-  const bits = [8, 9, 10]
+  // On large artwork, long runs inflate every hit count. A large
+  // cache earns its longer table by recovering collisions between colors.
+  if (wideBits === 11 && hits8 * 2 > pixels.length && wideHits - hits8 > 1024 + pixels.length / 512)
+    return 11
+  const scores = [
+    hits8 * 16 - 1024,
+    hits9 * 15 - 2048,
+    wideHits * (24 - wideBits) - (4 << wideBits),
+  ]
+  const bits = [8, 9, wideBits]
   for (let index = 0; index < 3; index += 1) {
     const score = scores[index] ?? 0
     if (score > bestScore) {
@@ -1686,14 +1706,21 @@ const directTransform = (
         colors[index] = 1
         distinct++
       }
-      if (!compare && distinct > 320) return
+      if (!compare && distinct > 512) return
       if (pixel >>> 24 !== 255) opaque = false
       if (pixel === pixels[i - width]) vertical++
       if (pixel === pixels[i - 1]) equal++
       if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
     }
   }
+  // A gradient across rows can have long horizontal runs. Preserve
+  // prediction when most of those runs change color in the next row.
+  if (equal >= 3072 && vertical * 2 < equal) return compare ? 'compare' : undefined
   const mostlyGray = gray >= 3840
+  // Antialiasing adds many shades to text. Broad flat areas in both
+  // directions still favor copying the original colors on opaque screens.
+  if (!compare && opaque && !mostlyGray && distinct <= 512 && equal >= 2816 && vertical >= 2560)
+    return 'green'
   // A few off-gray colors can push an otherwise regular gray pattern
   // past the palette limit. Prediction still captures its repeated rows.
   if (opaque && mostlyGray && gray < 4096 && vertical >= 2048) return

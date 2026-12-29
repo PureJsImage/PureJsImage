@@ -372,6 +372,51 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('keeps repeated screen colors in the wide cache with a bounded writer', async () => {
+    const width = 320
+    const height = 240
+    const data = new Uint8Array(width * height * 3)
+    let seed = 1
+    for (let y = 0; y < height; y += 4) {
+      for (let x = 0; x < width; x += 4) {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+        const color = seed >>> 23
+        for (let j = y; j < y + 4; j++)
+          for (let i = x; i < x + 4; i++)
+            data.set([color, color >>> 1, color * 37], (j * width + i) * 3)
+      }
+    }
+    const sink = new Uint8ArraySink()
+    const plan = boundedLosslessWebp(width, height, 'rgb8')
+    const writer = plan.create(sink)
+    await writer.write({ x: 0, y: 0, width, height, format: 'rgb8', stride: width * 3, data })
+    await writer.finish()
+    const file = sink.toUint8Array()
+    expect(file.length).toBeLessThan(10500)
+    expect(file.length).toBeLessThanOrEqual(plan.maxFileBytes)
+    const ordinary = await Image.fromRaw(data, { width, height, format: 'rgb8' })
+      .webp({ lossless: true })
+      .toBuffer()
+    expect(Buffer.from(file).equals(ordinary)).toBe(true)
+    expect((await sharp(file).removeAlpha().raw().toBuffer()).equals(data)).toBe(true)
+  })
+
+  it('predicts changing rows in a translucent icon with long horizontal runs', async () => {
+    const source = writeRgbaPng(128, 128, (x, y) => [
+      y + (x < 3 ? 30 : x < 64 ? 60 : 0),
+      y + 30,
+      220 - y,
+      160,
+    ])
+    const input = await Image.open(source)
+    const expected = PNG.sync.read(Buffer.from(source)).data
+    for (const effort of [4, 6]) {
+      const file = await input.webp({ lossless: true, effort }).toBuffer()
+      expect(file.length).toBeLessThan(128)
+      expect(Buffer.from(await sharpRgba(file)).equals(expected)).toBe(true)
+    }
+  })
+
   it('keeps prediction when rare colors exceed a gray palette', async () => {
     const width = 257
     const height = 127
@@ -401,6 +446,24 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
         .toBuffer()
       expect(sha256(await sharpRgba(encoded))).toBe(sha256(expected))
     }
+  })
+
+  it('prices the complete token stream of a small icon without changing its pixels', async () => {
+    const width = 64
+    const data = new Uint8Array(width * width * 4)
+    for (let y = 0; y < width; y++)
+      for (let x = 0; x < width; x++) data.set([x * 8, y * 8, x * y, 128], (y * width + x) * 4)
+    const image = Image.fromRaw(data, { width, height: width, format: 'rgba8' })
+    const file = await image.webp({ quality: 80 }).toBuffer()
+    // The unmodified opaque color plane has the same quantizers and modes.
+    const rgb = data.filter((_, index) => index % 4 !== 3)
+    const opaque = await Image.fromRaw(rgb, { width, height: width, format: 'rgb8' })
+      .webp({ quality: 80 })
+      .toBuffer()
+    expect(webpChunk(file, 'VP8 ').length).toBeLessThan(webpChunk(opaque, 'VP8 ').length)
+    const expected = await sharpRgba(opaque)
+    for (let i = 3; i < expected.length; i += 4) expected[i] = 128
+    expect(Buffer.from(await sharpRgba(file)).equals(expected)).toBe(true)
   })
 
   it('uses short code tables for a two-color 16 pixel icon', async () => {

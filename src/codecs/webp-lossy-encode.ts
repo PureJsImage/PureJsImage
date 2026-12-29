@@ -218,15 +218,22 @@ class ModePrefix {
 // Only synchronous encodes may share the cached training workspace.
 let trainingScratch: { tokens: TokenPrefix; modes: ModePrefix } | undefined
 
-const selectProbabilities = (counts: Uint32Array, header: BooleanEncoder): Uint8Array => {
+const selectProbabilities = (
+  counts: Uint32Array,
+  header: BooleanEncoder,
+  prior: number,
+): Uint8Array => {
   const probabilities = defaultCoefficientProbabilities.slice()
   for (let i = 0; i < probabilities.length; i++) {
     const zero = counts[i * 2] ?? 0
     const one = counts[i * 2 + 1] ?? 0
     const old = probabilities[i] ?? 128
-    // Shrink rare observations toward the default. A replacement must
-    // repay the eight-bit literal and the RFC 6386 update flag cost.
-    const next = Math.max(1, Math.min(255, Math.round((256 * zero + 16 * old) / (zero + one + 16))))
+    // An unused node keeps the default and pays only its update flag.
+    // A replacement must also pay for the eight-bit literal.
+    const next =
+      zero + one === 0
+        ? old
+        : Math.max(1, Math.min(255, Math.round((256 * zero + prior * old) / (zero + one + prior))))
     const updateProb = coefficientUpdateProbabilities[i] ?? 255
     const saved =
       zero * ((logProbability[next] ?? 0) - (logProbability[old] ?? 0)) +
@@ -1734,6 +1741,7 @@ class FrameEntropy {
   readonly header: BooleanEncoder
   readonly segment: number
   readonly total: number
+  readonly icon: boolean
   readonly prefix: TokenPrefix
   readonly modes: ModePrefix
   probabilities: Uint8Array = defaultCoefficientProbabilities
@@ -1746,7 +1754,9 @@ class FrameEntropy {
     total: number,
     streaming: boolean,
     tokenPages: number,
+    icon: boolean,
   ) {
+    this.icon = icon
     this.tokens = tokenPages ? new BooleanEncoder(tokenPageBytes, tokenPages) : new BooleanEncoder()
     this.header = header
     this.segment = segment
@@ -1811,7 +1821,13 @@ class FrameEntropy {
     }
     this.modes.append(record, scratch.subModes)
     if (last || prefix.length >= maxTrainingTokens || this.modes.length >= maxTrainingModes) {
-      this.probabilities = selectProbabilities(prefix.counts(), this.header)
+      // A complete icon has no unseen tokens. Use the measured frequencies
+      // directly. For a training prefix keep the bias toward the defaults.
+      this.probabilities = selectProbabilities(
+        prefix.counts(),
+        this.header,
+        last && this.icon ? 0 : 16,
+      )
       const skip = last
         ? selectSkipProbability(prefix, this.probabilities, this.skipped, this.total)
         : 0
@@ -1956,6 +1972,7 @@ const createVp8Frame = (
   sampleHeight: number,
   fullSearch: boolean,
   tokenPages = 0,
+  hasAlpha = false,
 ) => {
   const streaming = sampleHeight < height
   const columns = Math.ceil(width / 16)
@@ -1979,6 +1996,7 @@ const createVp8Frame = (
     rows * columns,
     streaming || tokenPages > 0,
     tokenPages,
+    hasAlpha && width <= 128 && height <= 128,
   )
   const aboveModes = new Uint8Array(columns * 4)
   const leftModes = new Uint8Array(4)
@@ -2730,6 +2748,7 @@ export class LossyWebpEncoder implements ImageEncoder {
         this.#height,
         this.#fullSearch,
         this.#tokenPages,
+        alpha !== undefined,
       )
     frame.encodeBand(this.#height - this.#bandTop, this.#u, this.#v, alpha)
     const vp8 = frame.finish()
