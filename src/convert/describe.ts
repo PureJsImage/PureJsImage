@@ -13,9 +13,10 @@ import { photoGeometry } from '../inspect/geometry.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import type { Change, ChangeCode, ChangeValue } from '../programs/types.ts'
 import { storedBits } from '../stored-bits.ts'
-import type { Written } from './encode.ts'
-import { type ConvertRecipe, defaultQuality, isPictureFormat } from './recipe.ts'
+import { backgroundOf, encodings, lowestQuality, smallestSide, type Written } from './encode.ts'
+import { byteLimit, type ConvertRecipe, defaultQuality, isPictureFormat } from './recipe.ts'
 import { dimensions, formatName, listed, plural } from './report.ts'
+import { outputSize } from './size.ts'
 import type { ConvertPlan, SourceDescription } from './types.ts'
 import type { Description, Output, Upload, UploadOptions } from './upload.ts'
 
@@ -186,11 +187,12 @@ function losses(
   const requested = 'plan' in input ? input.plan.recipe : input.request.recipe
   const { format, quality, lossless, range } = result.recipe
   const output = requested.format ? 'format' : 'accept'
-  const limit = requested.maxBytes
-    ? 'maxBytes'
-    : requested.maxBase64Bytes
-      ? 'maxBase64Bytes'
-      : undefined
+  const limit =
+    requested.maxBytes === byteLimit(requested)
+      ? 'maxBytes'
+      : requested.maxBase64Bytes
+        ? 'maxBase64Bytes'
+        : undefined
   const changes: Change[] = []
   function add(
     code: ChangeCode,
@@ -229,6 +231,21 @@ function losses(
   const whyAlpha = requested.background ? 'background' : output
   const picture = !format || isPictureFormat(format)
   const variable = plan && !format
+  const inside = (requested.fit ?? 'inside') === 'inside'
+  const canShrink = !!(
+    plan &&
+    limit &&
+    inside &&
+    Math.max(result.width, result.height) > smallestSide
+  )
+  const canLower = !!(
+    plan &&
+    picture &&
+    limit &&
+    encodings({ recipe: requested }).some(
+      (encoding) => (encoding.quality ?? 0) > (inside ? lowestQuality : 1),
+    )
+  )
   for (const c of result.changes) {
     const { code, message } = c
     switch (code) {
@@ -442,10 +459,13 @@ function losses(
           whyColor,
         )
     }
-    if (source.width !== result.width || source.height !== result.height || requested.region) {
-      const why = requested.region
+    const { region, maxPixels, ...bounds } = requested
+    const crop = region && (region.width !== source.width || region.height !== source.height)
+    if (source.width !== result.width || source.height !== result.height || crop) {
+      const before = maxPixels && outputSize(source, bounds, backgroundOf(requested))
+      const why = crop
         ? 'region'
-        : requested.maxPixels
+        : maxPixels && before && before.width * before.height > maxPixels
           ? 'maxPixels'
           : requested.width
             ? 'width'
@@ -454,12 +474,14 @@ function losses(
               : limit
       add(
         'RESIZED',
-        `Changed the size from ${dimensions(source)} to ${dimensions(result)} pixels.`,
+        crop
+          ? `Cropped to ${dimensions(region)} pixels at (${region.x}, ${region.y}). The output is ${dimensions(result)} pixels.`
+          : `Changed the size from ${dimensions(source)} to ${dimensions(result)} pixels.`,
         'size',
         { width: source.width, height: source.height },
         { width: result.width, height: result.height },
         why,
-        !!(plan && limit),
+        canShrink,
       )
     }
   }
@@ -521,17 +543,21 @@ function losses(
         requested.palette ? 'palette' : requested.range ? 'range' : undefined,
         !Array.isArray(requested.range),
       )
-    if (limit) {
+    if (canLower || canShrink) {
       add(
         'QUALITY_CHOSEN',
-        'The byte limit may change quality or size.',
+        canLower && canShrink
+          ? 'The byte limit may change quality or size.'
+          : canLower
+            ? 'The byte limit may lower the quality.'
+            : 'The byte limit may reduce the output size.',
         'size',
         quality,
         undefined,
         limit,
         true,
       )
-      if (!changes.some((c) => c.code === 'RESIZED'))
+      if (canShrink && !changes.some((c) => c.code === 'RESIZED'))
         add(
           'RESIZED',
           'The byte limit may reduce the output size.',
@@ -573,7 +599,7 @@ function losses(
       'pixels',
       { format, lossless: false, ...(quality !== undefined && { quality }) },
       requested.quality !== undefined ? 'quality' : output,
-      !!(plan && limit),
+      canLower,
     )
   return changes
 }

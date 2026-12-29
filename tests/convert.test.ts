@@ -275,6 +275,55 @@ describe('describe an upload', () => {
     expect(same(small.bytes, (await convert(files.clear, recipe)).bytes)).toBe(true)
   })
 
+  it('reports a resize only for a real crop or a change of size', async () => {
+    const region = { x: 0, y: 0, width, height }
+    const full = { ...png, region }
+    expect(codes(await explainConvert(files.jpeg, full, detail))).not.toContain('RESIZED')
+    expect(codes(await convert(files.jpeg, full, detail))).not.toContain('RESIZED')
+    const cropped = {
+      ...full,
+      region: { ...region, width: 60 },
+      width,
+      height,
+      fit: 'contain',
+    } as const
+    const result = await convert(files.jpeg, cropped, detail)
+    expect(result.changes).toContainEqual(
+      expect.objectContaining({
+        code: 'RESIZED',
+        because: 'region',
+        message: expect.stringContaining('60 x 80'),
+      }),
+    )
+    const plan = await explainConvert(files.jpeg, { ...full, width: 20, maxPixels: 100000 }, detail)
+    expect(plan.changes).toContainEqual(
+      expect.objectContaining({ code: 'RESIZED', because: 'width' }),
+    )
+  })
+
+  it('only plans the size and quality trials the encoder can run', async () => {
+    const fixed = { ...png, width, height, fit: 'fill', maxBytes: 100000 } as const
+    const lossless = await explainConvert(files.jpeg, fixed, detail)
+    expect(codes(lossless)).not.toContain('RESIZED')
+    expect(codes(lossless)).not.toContain('QUALITY_CHOSEN')
+    const jpeg = await explainConvert(
+      files.jpeg,
+      { ...fixed, format: 'jpeg', maxBase64Bytes: 8000 },
+      detail,
+    )
+    expect(codes(jpeg)).not.toContain('RESIZED')
+    expect(jpeg.changes).toContainEqual(
+      expect.objectContaining({
+        code: 'QUALITY_CHOSEN',
+        because: 'maxBase64Bytes',
+        possible: true,
+      }),
+    )
+    const tiny = await explainConvert(files.jpeg, { ...png, width: 20, maxBytes: 100000 }, detail)
+    expect(codes(tiny)).not.toContain('QUALITY_CHOSEN')
+    expect(tiny.changes.find((c) => c.code === 'RESIZED')?.possible).toBeUndefined()
+  })
+
   it('checks motion offsets and skips marker bytes inside comments', async () => {
     const film = Buffer.from([0, 0, 0, 16, ...Buffer.from('ftypisom'), 0, 0, 0, 0])
     const comment = marker(254, Uint8Array.of(255, 217, 255, 216))
