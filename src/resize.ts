@@ -1041,6 +1041,7 @@ const accumulateBoxRow = (
   format: PixelFormat,
   factorX: number,
   sums: Float64Array,
+  opaque: boolean,
 ): void => {
   let i = 0
   if (format === 'gray8') {
@@ -1071,6 +1072,25 @@ const accumulateBoxRow = (
     return
   }
   const pixels = pixelView(source)
+  // Each 16-bit lane can hold 256 samples without carrying into the next.
+  if (opaque) {
+    for (let j = 0; j < sums.length; j += 4) {
+      let rb = 0
+      let green = 0
+      const end = i + factorX * 4
+      while (i < end) {
+        const pixel = pixels.getUint32(i, true)
+        rb += pixel & 0xff00ff
+        green += (pixel >>> 8) & 255
+        i += 4
+      }
+      sums[j] = (sums[j] ?? 0) + (rb & 65535)
+      sums[j + 1] = (sums[j + 1] ?? 0) + green
+      sums[j + 2] = (sums[j + 2] ?? 0) + (rb >>> 16)
+      sums[j + 3] = (sums[j + 3] ?? 0) + factorX * 255
+    }
+    return
+  }
   for (let outputOffset = 0; outputOffset < sums.length; outputOffset += 4) {
     const last = i + factorX * 4
     let redAlpha = 0
@@ -1096,12 +1116,12 @@ const accumulateBoxRow = (
 // Keep byte() for weighted colors. Adding 0.5 can round a value just below 0.5 up to 1.
 const writeBoxRow = (
   sums: Float64Array | Uint32Array,
-  format: PixelFormat,
+  weighted: boolean,
   area: number,
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  if (format !== 'rgba8') {
+  if (!weighted) {
     for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
     return
   }
@@ -1123,6 +1143,7 @@ const boxShrinkBlocks = async function* (
   format: PixelFormat,
   factorX: number,
   factorY: number,
+  opaque: boolean,
   accelerator?: ImageResizeAccelerator,
 ): AsyncGenerator<PixelBlock> {
   // boxShrinkFactor selects only exact divisors, so all groups are full.
@@ -1187,7 +1208,7 @@ const boxShrinkBlocks = async function* (
                 if (factorX === 2) accumulateBoxRowRgb8x2(source, sums)
                 else accumulateBoxRowRgb8x4(source, sums)
               } else {
-                accumulateBoxRow(source, format, factorX, sums)
+                accumulateBoxRow(source, format, factorX, sums, opaque)
               }
             }
             sourceY += 1
@@ -1203,7 +1224,13 @@ const boxShrinkBlocks = async function* (
               }
             }
             if (!box) {
-              writeBoxRow(sums, format, factorX * rowsInGroup, block, blockHeight * outputStride)
+              writeBoxRow(
+                sums,
+                format === 'rgba8' && !opaque,
+                factorX * rowsInGroup,
+                block,
+                blockHeight * outputStride,
+              )
             }
             rowsInGroup = 0
           }
@@ -2314,6 +2341,7 @@ export const createResizeTransform = (
     }
   }
   channels(pixelFormat)
+  const opaque = opaqueRgba8 && pixelFormat === 'rgba8'
   const factorX = boxShrinkFactor(width, plan.scaledWidth, plan.kernel)
   const factorY = boxShrinkFactor(height, plan.scaledHeight, plan.kernel)
   const resizedWidth = width / factorX
@@ -2334,7 +2362,16 @@ export const createResizeTransform = (
       const shrunk =
         factorX === 1 && factorY === 1
           ? blocks
-          : boxShrinkBlocks(blocks, width, height, pixelFormat, factorX, factorY, accelerator)
+          : boxShrinkBlocks(
+              blocks,
+              width,
+              height,
+              pixelFormat,
+              factorX,
+              factorY,
+              !accelerator && opaque && factorX <= 256,
+              accelerator,
+            )
       if (shrinkCompletesPlan) return shrunk
       return resizedBlocks(
         shrunk,
@@ -2343,7 +2380,7 @@ export const createResizeTransform = (
         pixelFormat,
         plan,
         format,
-        opaqueRgba8 && pixelFormat === 'rgba8',
+        opaque,
         accelerator,
         cache,
       )
