@@ -86,7 +86,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'sideways',
     risk: 'Removing the rotation tag leaves the photo sideways.',
-    remedy: 'Turn the pixels first.',
+    remedy: 'Use convertMany to turn the pixels before removing tags.',
     special: 'Saved on its side',
     title: 'Sideways photo',
     url: '/demo-data/upload/sideways.jpg',
@@ -105,7 +105,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'adobe',
     risk: 'Ignoring the profile dulls the map.',
-    remedy: 'Convert Adobe RGB to sRGB.',
+    remedy: "Use color: 'srgb' to convert Adobe RGB.",
     special: 'A color profile for print',
     title: 'Adobe RGB map',
     url: '/demo-data/upload/adobe.jpg',
@@ -124,7 +124,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'hdr',
     risk: 'A flat copy loses the brightness map.',
-    remedy: 'Keep the original for HDR screens.',
+    remedy: 'Check source.color.hdr and keep the original for HDR screens.',
     special: 'A second picture restores highlights',
     title: 'HDR photo',
     url: '/demo-data/upload/pixel.jpg',
@@ -146,7 +146,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'logo',
     risk: 'Clear corners turn black.',
-    remedy: 'Choose a format with transparency.',
+    remedy: "Use format: 'webp' without a background.",
     special: 'Clear corners around the icon',
     title: 'Transparent logo',
     url: '/assets/brand/purejsimage-brand-mark-512.png',
@@ -167,7 +167,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'motion',
     risk: 'Reading the JPEG misses the film.',
-    remedy: 'Keep the film with the original.',
+    remedy: 'Check source.parts for motion and keep the original.',
     special: 'Three seconds of film after the still',
     title: 'Motion photo',
     url: '/demo-data/upload/motion.jpg',
@@ -186,7 +186,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'print',
     risk: 'Losing the Adobe marker changes how readers interpret the inks.',
-    remedy: 'Read the marker before converting to RGB.',
+    remedy: "Use color: 'srgb' and check the print colors.",
     special: 'Four ink channels',
     title: 'CMYK print file',
     url: '/demo-data/upload/print.jpg',
@@ -205,7 +205,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'position',
     risk: 'Renaming the photo keeps the position.',
-    remedy: 'Remove camera tags before sharing.',
+    remedy: "Use metadata: 'none' to remove GPS tags.",
     special: 'Invented coordinates at 0°, 0°',
     title: 'Photo with GPS',
     url: '/demo-data/upload/position.jpg',
@@ -224,7 +224,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'heic',
     risk: 'Some browsers cannot open the picture.',
-    remedy: 'Choose the experimental reader or ask for JPEG.',
+    remedy: 'Choose the experimental HEIC reader or ask for JPEG.',
     special: 'A rotated photo and a small copy',
     title: 'HEIC with thumbnail',
     url: '/demo-data/upload/galaxy.heic',
@@ -244,7 +244,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'screen',
     risk: 'JPEG can blur small letters.',
-    remedy: 'Compare text at the same byte limit.',
+    remedy: "Try format: 'webp' and compare the small text.",
     special: 'Small text and sharp edges',
     title: 'API screenshot',
     url: '/demo-data/app/screenshot.png',
@@ -265,7 +265,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'sunrise',
     risk: 'Eight bits round close shades together.',
-    remedy: 'Keep a 16-bit PNG for editing.',
+    remedy: "Use format: 'png' to keep 16 bits for editing.",
     special: 'Fine steps in the sky',
     title: '16-bit sunrise',
     url: '/demo-data/upload/sunrise.png',
@@ -285,7 +285,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'fax',
     risk: 'A single copy misses page two.',
-    remedy: 'Choose each page you need.',
+    remedy: 'Use frame: 1 for page two.',
     special: 'Return times on page two',
     title: 'Two-page fax',
     url: '/demo-data/upload/ferry.tiff',
@@ -305,7 +305,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'p3',
     risk: 'Colors change when the profile is ignored.',
-    remedy: 'Read Display P3 before converting to sRGB.',
+    remedy: "Use color: 'srgb' to convert Display P3.",
     special: 'Colors beyond sRGB',
     title: 'Display P3 nebula',
     url: '/demo-data/upload/p3.jpg',
@@ -325,7 +325,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'apng',
     risk: 'The cover misses the moving ferry.',
-    remedy: 'Read the animation frames.',
+    remedy: "Use format: 'webp' and omit frame to keep the animation.",
     special: 'The cover leaves out the ferry',
     title: 'Animated ferry',
     url: '/demo-data/upload/crossing.png',
@@ -345,7 +345,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'large',
     risk: 'One full pixel buffer takes 96 MB.',
-    remedy: 'Check memory before resizing.',
+    remedy: 'Check explainConvertMany and set maxManagedBytes.',
     special: '96 MB for one pixel buffer',
     title: '24 MP photo',
     url: geyser,
@@ -364,7 +364,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'psd',
     risk: 'A flat copy loses the layers.',
-    remedy: 'Keep the poster file for editing.',
+    remedy: 'Choose dataset: 1 for the first layer. Keep the PSD for editing.',
     special: 'The title has its own layer',
     title: 'Layered poster',
     url: '/demo-data/upload/poster.psd',
@@ -382,7 +382,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'renamed',
     risk: 'The name says JPEG while the bytes say WebP.',
-    remedy: 'Check the first bytes.',
+    remedy: 'Use describe: true and check source.declared.',
     special: 'The name disagrees with the bytes',
     title: 'WebP named JPG',
     url: '/demo-data/upload/island.webp',
@@ -402,7 +402,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'raw',
     risk: 'A preview can hide the sensor data.',
-    remedy: 'Keep the DNG with the preview.',
+    remedy: 'Check LEVEL_USED and keep the DNG for editing.',
     special: 'A sensor pattern and a JPEG',
     title: 'RAW with preview',
     url: '/demo-data/upload/bay.dng',
@@ -423,7 +423,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'depth',
     risk: 'A flat copy loses the distance map.',
-    remedy: 'Keep the original to adjust blur.',
+    remedy: 'Check source.pictures for depth and keep the original.',
     special: 'A map of near and far objects',
     title: 'Depth picture',
     url: '/demo-data/upload/depth.jpg',
@@ -443,7 +443,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'bmp',
     risk: 'An old screenshot can take extra space.',
-    remedy: 'Compare the file sizes.',
+    remedy: "Try format: 'webp' and compare the bytes.",
     special: 'Compressed rows of pixels',
     title: 'Old Windows screenshot',
     url: '/demo-data/upload/billing.bmp',
@@ -462,7 +462,7 @@ export const uploadExamples: readonly UploadExample[] = [
   {
     id: 'cut',
     risk: 'Reading an incomplete scan can leave a gray block.',
-    remedy: 'Ask for the complete file.',
+    remedy: 'Leave tolerantDecoding off. Ask for the complete file.',
     special: 'The last rows are missing',
     title: 'Interrupted JPEG',
     url: '/demo-data/upload/cut.jpg',
@@ -479,4 +479,4 @@ export const uploadExamples: readonly UploadExample[] = [
   },
 ]
 export const quickAnswer =
-  'Check the bytes, rotation and color before saving a web copy. Drop a picture here to compare the result and see what gets left out. Your file stays in this browser.'
+  'Get upright web copies with camera tags removed. See what changed, what was left out and how much memory the copies need. Your picture stays in this browser.'

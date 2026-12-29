@@ -263,9 +263,11 @@
 }
 #bars > div {
   display: grid;
-  grid-template-columns: minmax(94px, 180px) 1fr auto;
+  grid-template-columns: minmax(94px, 180px) 1fr 6rem;
   align-items: center;
   gap: 8px;
+  margin: 0;
+  grid-column: 1 / -1;
   font-size: 14px;
 }
 :where(#bars) .track {
@@ -673,14 +675,14 @@
   text-decoration: none;
   font-weight: 600;
 }
-#bars > div {
-  margin: 8px 0;
+#bars > div strong {
+  text-align: right;
 }
 #bars > div:first-child .fill {
   background: var(--mint);
 }
-#bars p {
-  white-space: pre-wrap;
+#snippet .tok-comment {
+  color: #9baea1;
 }
 #more table {
   table-layout: fixed;
@@ -814,4 +816,61 @@
   max-width: 100%;
   height: auto;
   border-radius: 12px;
+}
+
+.upload .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#shareNote:empty {
+  display: none;
+}
+#memory {
+  margin-top: 24px;
+}
+#bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#bars section {
+  background: var(--surface-soft);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+#bars section span {
+  color: var(--text-soft);
+}
+@media (max-width: 700px) {
+  #bars {
+    grid-template-columns: 1fr;
+  }
+  #bars > div {
+    grid-template-columns: 1fr auto;
+  }
+  #bars .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #bars section {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding: 10px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .upload *,
+  .upload *::after,
+  .upload *::before {
+    animation: none;
+    transition: none;
+  }
 }
