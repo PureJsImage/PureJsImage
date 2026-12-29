@@ -134,19 +134,28 @@ function extraParts(
   format: PictureFormat,
   bytes: Uint8Array,
   basic: boolean,
+  expectedXmp: Uint8Array | undefined,
   options: AbortOptions,
 ) {
+  let found = false
+  function packet(data: Uint8Array, prefix: string) {
+    if (found || !expectedXmp || String.fromCharCode(...data.subarray(0, prefix.length)) !== prefix)
+      return false
+    found = sameBytes(expectedXmp, data.subarray(prefix.length))
+    return found
+  }
   if (format === 'jpeg') {
     for (const { marker, end, payloadOffset } of walkJpegMarkers(bytes, {
       ...options,
       maximumMarkerCount: 65536,
     })) {
-      if (marker === 0xd9) return end !== bytes.length
+      if (marker === 0xd9) return end !== bytes.length || found !== !!expectedXmp
       if (marker === 0xfe) return true
       if (marker < 0xe0 || marker > 0xef) continue
       const part = bytes.subarray(payloadOffset, end)
       if (marker === 0xe0 && part.length === 14 && !part[12] && !part[13]) continue
       if (marker === 0xe1 && basic && part[0] === 69 && part[1] === 120) continue
+      if (marker === 0xe1 && packet(part, 'http://ns.adobe.com/xap/1.0/\0')) continue
       if (marker === 0xe2 && String.fromCharCode(...part.subarray(0, 12)) === 'ICC_PROFILE\0')
         continue
       return true
@@ -159,12 +168,14 @@ function extraParts(
     let at = 12
     while (at + 8 <= bytes.length) {
       const type = String.fromCharCode(...bytes.subarray(at, at + 4))
-      if (!['VP8 ', 'VP8X', 'VP8L', 'ALPH', 'ANIM', 'ANMF', 'ICCP', 'EXIF'].includes(type))
-        return true
       const size = view.getUint32(at + 4, true)
+      if (type === 'XMP ') {
+        if (!packet(bytes.subarray(at + 8, at + 8 + size), '')) return true
+      } else if (!['VP8 ', 'VP8X', 'VP8L', 'ALPH', 'ANIM', 'ANMF', 'ICCP', 'EXIF'].includes(type))
+        return true
       at += 8 + size + (size & 1)
     }
-    return at !== bytes.length
+    return at !== bytes.length || found !== !!expectedXmp
   }
   if (format === 'png' || format === 'avif') {
     // A second file can follow the first one. Only the media data may repeat.
@@ -174,8 +185,14 @@ function extraParts(
       const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8))
       const size = view.getUint32(at)
       if (format === 'png') {
-        if (type === 'IEND') return size !== 0 || at + 12 !== bytes.length
-        if (['tEXt', 'zTXt', 'iTXt', 'tIME'].includes(type)) return true
+        if (type === 'IEND')
+          return size !== 0 || at + 12 !== bytes.length || found !== !!expectedXmp
+        if (
+          type === 'iTXt' &&
+          !packet(bytes.subarray(at + 8, at + 8 + size), 'XML:com.adobe.xmp\0\0\0\0\0')
+        )
+          return true
+        if (['tEXt', 'zTXt', 'tIME'].includes(type)) return true
         at += 12 + size
       } else {
         if (size < 8 || !['ftyp', 'meta', 'mdat', 'moov'].includes(type)) return true
@@ -263,7 +280,8 @@ async function policies(
 ) {
   const recipe = 'plan' in input ? input.plan.recipe : input.request.recipe
   const metadata = recipe.metadata ?? (result.unchanged ? 'original' : 'none')
-  const color = recipe.color ?? (result.unchanged ? 'original' : 'srgb')
+  const color =
+    result.unchanged && recipe.color !== 'keep' ? 'original' : (result.recipe.color ?? 'srgb')
   if (result.unchanged && 'plan' in input) {
     const original = input.plan.file.source
     if (original.size !== bytes.length) failed('bytes', original.size, bytes.length)
@@ -284,8 +302,24 @@ async function policies(
       : await heldMetadata(codec, source, limits, 0, options.signal)
   if (metadata !== 'original') {
     const basic = metadata === 'basic'
-    if (held.xmp) failed('metadata', metadata, 'XMP')
-    if (held.position) failed('metadata', metadata, 'position')
+    const expected =
+      basic && 'plan' in input
+        ? await (await import('./policy.ts')).basicTags(input.plan, () =>
+            throwIfAborted(options.signal),
+          )
+        : undefined
+    if (!!held.xmp !== !!expected?.xmp) failed('metadata', metadata, 'XMP')
+    if (format === 'avif' && expected?.xmp) {
+      const saved = await codec.preservedMetadata?.(source, limits, {
+        ...options,
+        exif: false,
+        icc: false,
+        xmp: true,
+      })
+      if (!sameBytes(expected.xmp, saved?.xmp)) failed('metadata', metadata, 'unexpected XMP')
+    }
+    if (held.position && !expected?.xmp) failed('metadata', metadata, 'position')
+    if (!!held.exif !== !!expected?.exif) failed('metadata', metadata, 'EXIF')
     if (format !== 'gif' && held.exif === undefined) failed('metadata', metadata, 'unknown')
     if (held.exif) {
       if (!basic) failed('metadata', metadata, 'EXIF')
@@ -294,15 +328,16 @@ async function policies(
         exif: true,
         icc: false,
       })
-      if (!saved?.exif || !basicDirectory(saved.exif))
+      if (!saved?.exif || !basicDirectory(saved.exif) || !sameBytes(expected?.exif, saved.exif))
         failed('metadata', metadata, 'unexpected EXIF tags')
     }
-    if (extraParts(format, bytes, basic, options)) failed('metadata', metadata, 'extra data')
+    if (extraParts(format, bytes, basic, expected?.xmp, options))
+      failed('metadata', metadata, 'extra data')
   }
   checks.add(
     'metadata',
     metadata,
-    metadata === 'original' ? 'original' : held.exif ? 'basic' : 'none',
+    metadata === 'original' ? 'original' : held.exif || held.xmp ? 'basic' : 'none',
     metadata === 'original' || metadata === 'basic' || !held.exif,
   )
   await read('color', color, options.signal, async () => {
@@ -311,17 +346,18 @@ async function policies(
       const file = 'plan' in input ? input.plan.file : undefined
       const original =
         file &&
-        (await file.codec.preservedMetadata?.(
-          file.source,
-          imageLimits(file.limits, file.codec),
-          selection,
-        ))
+        (await file.codec.preservedMetadata?.(file.source, imageLimits(file.limits, file.codec), {
+          ...selection,
+          ...('plan' in input && { frame: input.plan.frame }),
+        }))
+      const signal = file?.metadata.colorProfile
+      const profile =
+        original?.icc ??
+        (signal?.kind === 'nclx' && signal.primaries === 12 && signal.transferCharacteristics === 13
+          ? await (await import('./policy.ts')).displayP3Profile()
+          : undefined)
       const output = await codec.preservedMetadata?.(source, limits, selection)
-      checks.add(
-        'color',
-        'keep',
-        sameBytes(original?.icc, output?.icc) ? 'keep' : 'different profile',
-      )
+      checks.add('color', 'keep', sameBytes(profile, output?.icc) ? 'keep' : 'different profile')
     } else if (color === 'srgb') {
       const profile = meta.colorProfile
       const other =
