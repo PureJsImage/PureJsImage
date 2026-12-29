@@ -1,0 +1,22 @@
+tests/webp-encode.test.ts
+  s_e0afdd05acf6bf::t_2ee03beef83492 176-190
+  h_9f4a25732fa0c1 191-192
+src/codecs/webp-lossy-encode.ts
+  s_e0afdd05acf6bf::t_c385409f07adf8 1836,1852,1866-1871,1919-1924,1964-1975,1993
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a9a90c63174a65999cdace0a59c69734ca8f94f1",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}
