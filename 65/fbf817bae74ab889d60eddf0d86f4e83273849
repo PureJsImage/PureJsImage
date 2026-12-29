@@ -1,0 +1,19 @@
+src/codecs/hevc-cabac.ts
+  s_93c9e64fb07159::t_9de2825d09b44a 3-16,155,158,162-164,166-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65fbf817bae74ab889d60eddf0d86f4e83273849",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
