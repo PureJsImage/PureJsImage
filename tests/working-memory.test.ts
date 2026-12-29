@@ -679,8 +679,6 @@ describe('managed conversion', () => {
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
-      { ...recipe, maxBytes: 5000 },
-      { ...recipe, maxBase64Bytes: 6000 },
       { format: 'jpeg' },
       { format: 'png', width: 12 },
       { accept: ['jpeg'], width: 16 },
@@ -960,4 +958,52 @@ it('keeps incompatible readers apart and each writer private', () => {
   expect(cached).toMatchObject({ peak: 81, fits: false })
   expect(cached.passes[1]?.buffers[0]).toEqual({ kind: 'previous-filters', bytes: 11, outputs: [] })
   expect(() => planPasses([{ ...output, buffers: [] }], 100)).toThrow()
+})
+
+it.each(['jpeg', 'png'] as const)('bounds shrinking %s trials through convert', async (format) => {
+  const raw = sharp(
+    Uint8Array.from({ length: 157 * 127 * 4 }, (_, i) => (i * 17) ^ (i >>> 6)),
+    { raw: { width: 157, height: 127, channels: 4 } },
+  )
+  const input = await raw.toFormat(format).toBuffer()
+  for (const cap of [{ maxBytes: 1200 }, { maxBase64Bytes: 1600 }]) {
+    const recipe = { format: 'jpeg', width: 128, fit: 'inside', ...cap } as const
+    const ordinary = await convert(input, recipe)
+    expect(ordinary.width).toBeLessThan(128)
+    const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+    const required = managedMemory?.requiredBytes
+    if (!required) throw Error(managedMemory?.reason)
+    expect(await convert(input, recipe, { maxManagedBytes: required })).toEqual(ordinary)
+    const sink = new Uint8ArraySink()
+    const write = vi.spyOn(sink, 'write')
+    await expect(
+      convert(input, recipe, { maxManagedBytes: required - 1, sink }),
+    ).rejects.toMatchObject({ details: { required, bytesWritten: 0 } })
+    expect(write).not.toHaveBeenCalled()
+  }
+})
+
+it('fills PNG alpha at the exact JPEG sink limit', async () => {
+  const input = await sharp({
+    create: { width: 57, height: 49, channels: 4, background: '#af181880' },
+  })
+    .png()
+    .toBuffer()
+  const request = { format: 'jpeg', width: 30, background: '#070918' } as const
+  const ordinary = await convert(input, request)
+  const { managedMemory } = await explainConvert(input, request, {
+    destination: 'sink',
+    maxManagedBytes: 1,
+  })
+  const required = managedMemory?.requiredBytes
+  if (!required) throw Error(managedMemory?.reason)
+  const sink = new Uint8ArraySink()
+  const write = vi.spyOn(sink, 'write')
+  await expect(
+    convert(input, request, { maxManagedBytes: required - 1, sink }),
+  ).rejects.toMatchObject({ details: { required, bytesWritten: 0 } })
+  expect(write).not.toHaveBeenCalled()
+  const exact = new Uint8ArraySink()
+  await convert(input, request, { maxManagedBytes: required, sink: exact })
+  expect(exact.toUint8Array()).toEqual(ordinary.bytes)
 })

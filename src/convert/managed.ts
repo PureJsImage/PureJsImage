@@ -13,6 +13,7 @@ import {
   type Encoding,
   encode,
   encodingFor,
+  outputCodec,
   type Picture,
   pictureBytes,
   Renderer,
@@ -67,8 +68,14 @@ export async function preparePhotoMemory(
       )
       if (reason) refuse(unknownMemory(budget, reason), missing ? { missing } : undefined)
     }
-    return async ({ file, recipe }, _job, { destination }) => {
-      const result = await pngWorkingMemory(file, recipe, destination)
+    return async (plan, job, { destination }) => {
+      const { file, recipe, limit } = plan
+      const writer =
+        recipe.format === 'jpeg' ? await outputCodec('jpeg', job.codecs, job.platform) : undefined
+      if (writer && limit < Infinity) return pngTrials(plan, writer)
+      const result = writer
+        ? await pngWorkingMemory(file, recipe, destination, writer)
+        : await pngWorkingMemory(file, recipe, destination)
       return result.buffers ? result : (result.reason ?? 'No PNG bound is available.')
     }
   }
@@ -88,14 +95,16 @@ async function photoBuffers(
   budget: Budget,
   enforce: boolean,
 ): Promise<PhotoBuffers | string> {
-  const { file, recipe, limit } = plan
-  const trials = limit < Infinity
-  if (trials && (recipe.fit ?? 'inside') === 'inside')
-    return 'With fit "inside", maxBytes or maxBase64Bytes can try smaller sizes with different resize buffers.'
+  const { file, recipe } = plan
+  if (plan.upload)
+    return 'Extra upload work has no memory bound. Use the default color and metadata without describe or verify.'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
   if (recipe.region) return 'There is no managed memory bound for a crop.'
   if (!file.planner) return 'There is no managed memory bound for this reader.'
-  if (recipe.format !== file.codec.format)
+  if (
+    recipe.format !== file.codec.format &&
+    !(file.codec.format === 'png' && recipe.format === 'jpeg')
+  )
     return 'Choose the same input and output format for a managed resize.'
   return file.planner(plan, job, budget, enforce)
 }
@@ -103,15 +112,28 @@ async function photoBuffers(
 const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const { recipe, size, limit, signal } = plan
   const trials = limit < Infinity
-  if (!size.resize) return 'Choose a smaller size to use the JPEG resize bound.'
+  const inside = trials && (recipe.fit ?? 'inside') === 'inside'
+  if (!size.resize && !inside) return 'Choose a smaller size to use the JPEG resize bound.'
   if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
   const { decoderBytes } = await import('../working-memory.ts')
   if (enforce) reserveHeaders(budget, jpegHeaders + decoderBytes)
-  const { explainImage } = await import('../explain.ts')
+  const { explainImage, explainJpegTrials } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)
-  const jpeg = encode(image.resize(size.resize), encodingFor('jpeg', recipe), plan)
+  const jpeg = encode(
+    image.resize(size.resize ?? { width: size.width, height: size.height, fit: 'fill' }),
+    encodingFor('jpeg', recipe),
+    plan,
+  )
   let explained: ImageExecutionPlanDescription
   try {
+    if (inside) {
+      const { jpegConversionMemory } = await import('../working-memory.ts')
+      const trial = await explainJpegTrials(jpeg, limit, signal.signal)
+      return {
+        explained: trial.explained,
+        ...jpegConversionMemory(trial.largest.pass, jpegHeaders, trial.trialBytes),
+      }
+    }
     // Planning must return the requirement even when the requested limit is tiny.
     explained = await explainImage(jpeg, {
       ...signal,
@@ -234,7 +256,10 @@ async function writeManagedJpeg(
 async function managedTrials(plan: Plan, job: PhotoJob, maxBytes: number) {
   class TrialRenderer extends Renderer {
     override async write(encoding: Encoding, sink: ImageSink) {
-      const jpeg = encode(this.image, encoding, plan)
+      if (plan.file.codec.format === 'png') return super.write(encoding, sink, false)
+      const { width, height, resize } = this.size
+      const image = resize ? this.image : this.image.resize({ width, height, fit: 'fill' })
+      const jpeg = encode(image, encoding, plan)
       const written = await writeManagedJpeg(plan, { ...job, sink }, jpeg, maxBytes)
       this.seen = written.seen
     }
@@ -258,14 +283,17 @@ function refusePhoto(memory: ManagedMemory): never {
     refuse(
       {
         ...memory,
-        reason: `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes.`,
+        reason: `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes. Try a smaller width or raise the limit.`,
       },
       { required: sink },
     )
-  refuse(memory, {
-    required: requiredBytes,
-    alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }],
-  })
+  refuse(
+    { ...memory, reason: `${memory.reason} Write to a sink.` },
+    {
+      required: requiredBytes,
+      alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }],
+    },
+  )
 }
 
 export async function convertManagedPhoto(
@@ -280,11 +308,75 @@ export async function convertManagedPhoto(
   const metadata = await held(plan)
   const trials = memory.buffers.find((buffer) => buffer.kind === 'trials')
   const written = trials
-    ? await managedTrials(plan, job, memory.maxBytes - trials.bytes)
+    ? await managedTrials(
+        codec ? { ...plan, file: { ...plan.file, codec } } : plan,
+        job,
+        memory.maxBytes - trials.bytes,
+      )
     : jpeg
       ? await writeManagedJpeg(plan, job, jpeg, memory.maxBytes)
       : await writePhoto(codec ? { ...plan, file: { ...plan.file, codec } } : plan, job)
   const result = facts(plan, written, metadata)
   const output = written.bytes ? { ...result, bytes: written.bytes } : result
   return plan.upload ? plan.upload.finish(output, written) : output
+}
+
+// PNG trials reuse the checked reader. The ordinary renderer can discard
+// rows after each encode. Its process cache holds at most 16 earlier axes.
+async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers | string> {
+  const { file, recipe, size, limit } = plan
+  const { width: w, height: h } = size
+  const inside = (recipe.fit ?? 'inside') === 'inside'
+  if (inside && w + h > 8192)
+    return 'For size trials choose a width and height totaling at most 8192 pixels.'
+  const { pngWorkingMemory, pngResize } = await import('../png-working-memory.ts')
+  const { encoderStorage } = await import('../working-memory.ts')
+  const { trialReservation } = await import('../encode-trials.ts')
+  const { passBytes } = await import('../pass-memory.ts')
+  const { maxBytes, maxBase64Bytes, ...fixed } = recipe
+  // Obtain the pinned reader from the resize path. An original-size
+  // first attempt has no transform. Only the input charges carry over.
+  const checked = await pngWorkingMemory(
+    file,
+    size.resize ? fixed : { format: 'jpeg', width: 1, height: 1, fit: 'fill' },
+    'sink',
+    writer,
+  )
+  if (!checked.buffers) return checked.reason ?? 'Choose a smaller PNG resize.'
+  const input = checked.buffers.filter(
+    (b) => b.kind === 'headers' || b.kind === 'decoder' || b.kind === 'decode-bands',
+  )
+  const { width, height, hasAlpha } = file.metadata
+  const channels = hasAlpha ? 4 : (await file.source.read(25, 1))[0] === 0 ? 1 : 3
+  const options = { quality: recipe.quality ?? 80 }
+  const outputs = ['output']
+  let peak = 0
+  let axes = 0
+  let largest: WorkingMemoryBuffer[] = []
+  function measure(x: number, y: number) {
+    const buffers: WorkingMemoryBuffer[] = []
+    if (x !== width || y !== height)
+      pngResize(width, height, x, y, channels, (kind, bytes) => {
+        if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 512 * 1024))
+        buffers.push({ kind, bytes, outputs })
+      })
+    const { scratch } = encoderStorage({ width: x, height: y, options })
+    buffers.push({ kind: 'encoder', bytes: scratch, outputs })
+    const cost = passBytes(buffers)
+    if (cost > peak) {
+      peak = cost
+      largest = buffers
+    }
+  }
+  measure(w, h)
+  const shrink = inside && Math.max(w, h) > 32
+  if (shrink) {
+    for (let x = 1; x < w; x++) measure(x, Math.max(1, Math.round((x * h) / w)))
+    for (let y = 1; y < h; y++) measure(Math.max(1, Math.round((y * w) / h)), y)
+  }
+  const { file: maximum } = encoderStorage({ width: w, height: h, options })
+  const buffers = [...input, ...largest]
+  if (shrink && axes) buffers.push({ kind: 'previous-filters', bytes: 16 * axes, outputs: [] })
+  buffers.push({ kind: 'trials', bytes: trialReservation(limit, maximum), outputs })
+  return { buffers, codec: checked.codec, reason: checked.reason }
 }
