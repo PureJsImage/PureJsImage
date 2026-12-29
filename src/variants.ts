@@ -38,6 +38,7 @@ import type { Image } from './image-core.ts'
 import { validateImageDimensions } from './limits.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import { createOrientationTransform, type ExifOrientation } from './orient.ts'
+import { planPasses } from './pass-memory.ts'
 import {
   type AvifEncodeOptions,
   createAvifEncodeOperation,
@@ -67,6 +68,7 @@ import { bindImageSourceSignal, withSourceSession } from './source.ts'
 import {
   measurePass,
   thumbnail,
+  type VariantBuffer,
   validateBudget,
   WorkingFrame,
   type WorkingMemoryPlan,
@@ -351,52 +353,76 @@ const batches = (items: Planned[], multi: boolean, limit: number) => {
 }
 
 const budgetPasses = (
-  groups: Batch[],
+  items: Planned[],
   layout: WorkingFrame,
   orientation: number,
   limit: number,
-) => {
+  multi: boolean,
+  maxBatchBytes: number,
+): Batch[] => {
+  // The decoder is opened once. Even a split pass uses its original
+  // coefficient scale and chroma grid.
   let coefficientScale = 8
-  for (const group of groups)
-    for (const item of group.items)
-      coefficientScale = Math.min(coefficientScale, item.scaleDenominator)
-  let previousOutputs = 0
-  let previousFilters = 0
-  const passes: Batch[] = []
-  for (const group of groups) {
-    let pass: Batch = { reason: group.reason, items: [], bytes: 0 }
-    // The contiguous result survives its pass. Charge prior axis tables as
-    // well because the resize cache may keep them after the row rings die.
-    const finish = () => {
-      passes.push(pass)
-      for (const buffer of pass.workingMemory?.buffers ?? []) {
-        if (buffer.kind === 'collection') previousOutputs += buffer.bytes / 2
-        if (buffer.kind === 'filters') previousFilters += buffer.bytes
-      }
+  for (const item of items) coefficientScale = Math.min(coefficientScale, item.scaleDenominator)
+  const { buffers } = measurePass(
+    layout.frame,
+    orientation,
+    items.map((item) => ({ ...item, collect: !item.sink, ...thumbnail(item.operations) })),
+    limit,
+    coefficientScale,
+  )
+  const charges = new Map<string, VariantBuffer[]>()
+  for (const buffer of buffers)
+    for (const name of buffer.outputs) {
+      const list = charges.get(name)
+      if (list) list.push(buffer)
+      else charges.set(name, [buffer])
     }
-    const measure = (items: Planned[]) =>
-      measurePass(
-        layout.frame,
-        orientation,
-        items.map((item) => ({ ...item, collect: !item.sink, ...thumbnail(item.operations) })),
-        limit,
-        coefficientScale,
-        previousOutputs,
-        previousFilters,
-      )
-    for (const item of group.items) {
-      let memory = measure([...pass.items, item])
-      if (!memory.fits && pass.items.length) {
-        finish()
-        pass = { reason: 'working-memory', items: [], bytes: 0 }
-        memory = measure([item])
-      }
-      pass.items.push(item)
-      pass.workingMemory = memory
+  const readers = new Map<number, object>()
+  const contracts = items.map((item) => {
+    const grid = multi ? 0 : item.scaleDenominator
+    const reader = readers.get(grid) ?? {}
+    readers.set(grid, reader)
+    const buffers = charges.get(item.name) ?? []
+    const collection = buffers.find((b) => b.kind === 'collection')
+    return {
+      name: item.name,
+      reader,
+      destination: item.sink ? ('sink' as const) : ('collect' as const),
+      batchBytes: item.bytes,
+      retainedBytes: collection ? collection.bytes / 2 : 0,
+      buffers,
     }
-    finish()
-  }
-  return passes
+  })
+  let previousCount = 0
+  let previousBytes = 0
+  return planPasses(contracts, limit, maxBatchBytes).passes.map(
+    ({ start, end, buffers, requiredBytes }) => {
+      const group = items.slice(start, end)
+      const bytes = group.reduce((n, item) => n + item.bytes, 0)
+      const previous = contracts[start - 1]
+      const reason = !previous
+        ? 'initial'
+        : previous.reader !== contracts[start]?.reader
+          ? 'decode-scale'
+          : group.length + previousCount > 8 || bytes + previousBytes > maxBatchBytes
+            ? 'batch-limit'
+            : 'working-memory'
+      previousCount = group.length
+      previousBytes = bytes
+      return {
+        items: group,
+        bytes,
+        reason,
+        workingMemory: Object.freeze({
+          maxWorkingBytes: limit,
+          requiredBytes,
+          fits: requiredBytes <= limit,
+          buffers,
+        }),
+      }
+    },
+  )
 }
 
 const describe = (batch: Batch): VariantPass => {
@@ -717,13 +743,15 @@ const run = async <Input, Output extends Uint8Array>(
       color?.provenance === 'container-signaled' &&
       (icc || canvasColorSpace(color) !== 'srgb')
     const limit = Math.min(maxBatchBytes, limits.maxDecodedBytes)
-    const groups = batches(
-      entries
-        .filter((entry) => !separateColor || entry.format === 'png')
-        .map((entry) => planVariant(context, decoder, orientation, entry, !!icc, !!layout)),
-      !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive),
-      limit,
-    )
+    const native = entries
+      .filter((entry) => !separateColor || entry.format === 'png')
+      .map((entry) => planVariant(context, decoder, orientation, entry, !!icc, !!layout))
+    const multi =
+      !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive)
+    const groups =
+      layout && maxWorkingBytes !== undefined
+        ? budgetPasses(native, layout, orientation, maxWorkingBytes, multi, limit)
+        : batches(native, multi, limit)
     const nativePasses = groups.length
     const web = separateColor ? await open(webFormat) : undefined
     if (web) {
@@ -737,10 +765,7 @@ const run = async <Input, Output extends Uint8Array>(
       if (converted[0]) converted[0].reason = 'color'
       groups.push(...converted)
     }
-    const passes =
-      layout && maxWorkingBytes !== undefined
-        ? budgetPasses(groups, layout, orientation, maxWorkingBytes)
-        : groups
+    const passes = groups
     const plan = explain ? passes.map(describe) : []
     const results: Record<string, Output | undefined> = Object.create(null)
     throwIfAborted(signal)

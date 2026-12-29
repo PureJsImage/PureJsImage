@@ -10,7 +10,7 @@ import { explainImage } from '../src/evidence.ts'
 import { explainJpegTrials } from '../src/explain.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { imageLimits, inspectionLimits } from '../src/inspect/limits.ts'
-import { requireMemory } from '../src/pass-memory.ts'
+import { planPasses, requireMemory } from '../src/pass-memory.ts'
 import { pngWorkingMemory } from '../src/png-working-memory.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource, sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
@@ -876,4 +876,68 @@ it('covers height-first JPEG trials and caps the number of sizes checked', async
   await expect(
     explainJpegTrials(image.resize({ width: 8192, height: 1, fit: 'fill' }).jpeg(), 1000),
   ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('selects the fewest ordered passes, then the lowest peak including earlier files', () => {
+  const reader = {}
+  const decoder = { kind: 'decoder', bytes: 100 } as const
+  const output = (name: string, bytes: number) => ({
+    name,
+    reader,
+    batchBytes: 1,
+    destination: 'collect' as const,
+    retainedBytes: 5,
+    buffers: [
+      decoder,
+      { kind: 'encoder' as const, bytes },
+      { kind: 'collection' as const, bytes: 10 },
+    ],
+  })
+  const items = [output('a', 50), output('b', 30), output('c', 10)]
+  expect(planPasses(items, 220).passes).toHaveLength(1)
+  // [a,b] [c] fits at 200. [a] [b,c] only needs 165.
+  const split = planPasses(items, 200)
+  expect(split.passes.map((p) => p.outputs)).toEqual([['a'], ['b', 'c']])
+  expect(split.peak).toBe(165)
+  expect(split.passes[1]?.buffers[0]).toEqual({ kind: 'previous-outputs', bytes: 5, outputs: [] })
+  expect(planPasses(items, 160)).toMatchObject({
+    peak: 160,
+    fits: true,
+    passes: [{ outputs: ['a'] }, { outputs: ['b'] }, { outputs: ['c'] }],
+  })
+  expect(planPasses(items, 159)).toMatchObject({ peak: 160, fits: false })
+  expect(planPasses(items, 220, 1).passes).toHaveLength(3)
+})
+
+it('keeps incompatible readers apart and each writer private', () => {
+  const reader = {}
+  const buffers = [
+    { kind: 'decoder', bytes: 60 },
+    { kind: 'encoder', bytes: 10 },
+  ] as const
+  const output = {
+    name: 'a',
+    reader,
+    batchBytes: 1,
+    destination: 'sink',
+    retainedBytes: 0,
+    buffers,
+  } as const
+  const plan = planPasses(
+    [
+      output,
+      { ...output, name: 'b' },
+      { ...output, name: 'c', reader: {} },
+      { ...output, name: 'd' },
+    ],
+    100,
+  )
+  expect(plan.passes.map((p) => p.requiredBytes)).toEqual([80, 70, 70])
+  expect(
+    planPasses(
+      Array.from({ length: 9 }, (_, i) => ({ ...output, name: String(i) })),
+      200,
+    ).passes.map((p) => p.outputs.length),
+  ).toEqual([5, 4])
+  expect(() => planPasses([{ ...output, buffers: [] }], 100)).toThrow()
 })

@@ -309,8 +309,6 @@ export const measurePass = (
   items: readonly MemoryOutput[],
   maxWorkingBytes: number,
   coefficientScale: number,
-  previousOutputs = 0,
-  previousFilters = 0,
 ) => {
   const buffers: VariantBuffer[] = []
   const names = items.map((item) => item.name)
@@ -322,8 +320,6 @@ export const measurePass = (
       throw limitExceeded('Working memory bound exceeds safe integer range')
     buffers.push(Object.freeze({ kind, bytes, outputs: Object.freeze(outputs) }))
   }
-  add('previous-outputs', previousOutputs, [])
-  add('previous-filters', previousFilters, [])
   jpegReader(frame, items, coefficientScale, add)
   jpegResize(frame, orientation, items, add)
   for (const item of items) jpegWriter(item, add)
