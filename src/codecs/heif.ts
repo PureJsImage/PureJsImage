@@ -46,7 +46,6 @@ import {
   type RgbIccTransform,
 } from './icc.ts'
 import type { IsobmffBox, IsobmffMeta, IsobmffReader } from './isobmff.ts'
-import { nclxChanges } from './nclx-changes.ts'
 import {
   checkedAdd,
   createIsobmffReader,
@@ -55,6 +54,8 @@ import {
   parseFullBox,
   parseIsobmffMeta,
 } from './isobmff.ts'
+import { itemPictures } from './item-metadata.ts'
+import { nclxChanges } from './nclx-changes.ts'
 
 const HEVC_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
 const GENERIC_HEIF_BRANDS = new Set(['mif1', 'mif3', 'miaf', 'msf1'])
@@ -1551,8 +1552,15 @@ const inspectHeifMetadata = async (
       : uncompressed?.config.sampling === 1
         ? '422'
         : '444')
+  // An alpha plane is part of the picture that opens. No coded item is read here.
+  let auxiliaryImages = 0
+  if (parsed.meta && !parsed.track) {
+    for (const { role } of itemPictures(parsed.meta, parsed.primaryItemId))
+      if (role !== 'main' && role !== 'alpha') auxiliaryImages++
+  }
   return {
     format: 'heif',
+    ...(auxiliaryImages && { auxiliaryImages }),
     mimeType: parsed.track ? 'image/heif-sequence' : 'image/heif',
     width: dimensions.width,
     height: dimensions.height,

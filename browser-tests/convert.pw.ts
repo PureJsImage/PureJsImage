@@ -8,7 +8,8 @@ import { openImage } from '../src/blocks/node.ts'
 import { readNpy, readTiff } from '../tests/support/programs/read-values.ts'
 
 async function serve(page: Page, address: string): Promise<() => number> {
-  const { outputFiles } = await build({
+  const { outputFiles, metafile } = await build({
+    metafile: true,
     entryPoints: ['src/convert/index.ts'],
     platform: 'browser',
     format: 'esm',
@@ -18,6 +19,9 @@ async function serve(page: Page, address: string): Promise<() => number> {
     outdir: 'convert',
     write: false,
   })
+  expect(
+    Object.keys(metafile.inputs).filter((path) => /\/(heif|heic|hevc)[./-]/u.test(path)),
+  ).toEqual([])
   const scripts = new Map(outputFiles.map((file) => [basename(file.path), file.text]))
   let loaded = 0
   await page.route('**/convert/*.js', (route) => {
@@ -322,4 +326,33 @@ test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
   expect([...new Uint16Array(output.buffer, output.byteOffset, output.length / 2)]).toEqual([
     500, 25500, 350,
   ])
+})
+
+test('describes a mislabeled File without exposing its name', async ({ page, baseURL }) => {
+  await serve(page, new URL('/describe.html', baseURL).href)
+  const bytes = await sharp({ create: { width: 6, height: 4, channels: 3, background: 'red' } })
+    .withMetadata({ orientation: 6 })
+    .jpeg()
+    .toBuffer()
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/convert') = await import(path)
+      const file = new File([Uint8Array.from(data)], 'private.png', { type: 'image/png' })
+      const converted = await api.convert(file, { format: 'png' }, { describe: true })
+      return {
+        source: converted.source,
+        codes: converted.changes.map((c) => c.code),
+        report: converted.report,
+      }
+    },
+    { path: '/convert/index.js', data: Array.from(bytes) },
+  )
+  expect(result.source).toMatchObject({
+    format: 'jpeg',
+    width: 4,
+    height: 6,
+    declared: { nameMatches: false, mimeTypeMatches: false },
+  })
+  expect(result.codes).toContain('TYPE_MISMATCH')
+  expect(JSON.stringify(result)).not.toContain('private')
 })

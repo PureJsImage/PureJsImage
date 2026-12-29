@@ -331,6 +331,21 @@ describe('convert for measured values', () => {
       expect(same(made?.[name].bytes, (await convert(map, recipes[name])).bytes)).toBe(true)
   })
 
+  it('describes the display range of measured values and the encoding of a chain', async () => {
+    const values = npyFile(3, Float32Array.of(1, 2, 3, 4, 5, 6))
+    const recipe = { format: 'jpeg' } as const
+    const plan = await explainConvert(values, recipe, { describe: true })
+    expect(plan.changes).toContainEqual(
+      expect.objectContaining({ code: 'VALUES_TO_COLORS', possible: true }),
+    )
+    const chain = (await openImage(values, npyPlane)).threshold({ above: 2 })
+    const r = await convert(chain, recipe, { describe: true })
+    expect(r.source).toBeUndefined()
+    expect(r.changes).toContainEqual(
+      expect.objectContaining({ code: 'LOSSY_ENCODING', loss: 'pixels' }),
+    )
+  })
+
   it('finishes a chain of blocks, and writes to a sink', async () => {
     const values = Uint8Array.from({ length: 64 * 64 }, (_, i) => (i % 64 < 16 ? 240 : 10))
     const chain = (await openImage(npyFile(64, values), npyPlane)).threshold({ above: 100 })

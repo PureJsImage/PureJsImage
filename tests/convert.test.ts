@@ -180,6 +180,345 @@ describe('convert recipe', () => {
   })
 })
 
+describe('describe an upload', () => {
+  const detail = { describe: true }
+  const png = { format: 'png' } as const
+  function marker(code: number, bytes: Uint8Array) {
+    const length = bytes.length + 2
+    return Buffer.concat([Buffer.from([255, code, length >>> 8, length & 255]), bytes])
+  }
+  const xmp = (fields: string) =>
+    marker(225, Buffer.from(`http://ns.adobe.com/xap/1.0/\0<d ${fields}/>`))
+  const insert = (...markers: Uint8Array[]) =>
+    Buffer.concat([files.jpeg.subarray(0, 2), ...markers, files.jpeg.subarray(2)])
+
+  it('compares declarations even on passthrough and never returns the file name', async () => {
+    for (const ext of ['JPG', 'jpe', 'JFIF', 'pjpeg']) {
+      const file = new File([Uint8Array.from(files.jpeg)], `secret.${ext}`, { type: 'image/pjpeg' })
+      const r = await convert(file, { accept: ['jpeg'] }, detail)
+      expect(r.unchanged).toBe(true)
+      expect(r.source?.declared).toEqual({
+        nameMatches: true,
+        mimeTypeMatches: true,
+        mimeType: 'image/pjpeg',
+      })
+      expect(r.changes).toEqual([])
+    }
+    const r = await convert(
+      new Blob([Uint8Array.from(files.jpeg)], { type: 'image/png; private=secret' }),
+      { accept: ['jpeg'] },
+      { ...detail, name: 'secret.png' },
+    )
+    expect(same(r.bytes, files.jpeg)).toBe(true)
+    expect(r.source?.declared).toEqual({
+      nameMatches: false,
+      mimeTypeMatches: false,
+      mimeType: 'image/png',
+    })
+    expect(codes(r)).toEqual(['TYPE_MISMATCH'])
+    expect(JSON.stringify([r.source, r.report, r.changes])).not.toContain('secret')
+  })
+
+  it('keeps stored and upright sizes and distinguishes a coordinate pair from a pointer', async () => {
+    const r = await explainConvert(files.turned, png, detail)
+    expect(r.source).toMatchObject({
+      width: height,
+      height: width,
+      orientation: 6,
+      stored: { width, height },
+      format: 'jpeg',
+      bitDepth: 8,
+    })
+    expect((await explainConvert(files.gps, png, detail)).source?.metadata).not.toContain(
+      'position',
+    )
+    const tagged = await raw(3)
+      .withExif({ IFD3: { ...gps.IFD3, GPSLongitudeRef: 'E', GPSLongitude: '111/1 0/1 0/1' } })
+      .jpeg()
+      .toBuffer()
+    expect((await explainConvert(tagged, png, detail)).source?.metadata).toContain('position')
+  })
+
+  it('reports a change of gamut separately from leaving out the profile', async () => {
+    const bytes = await raw(3).withIccProfile('p3').png().toBuffer()
+    const r = await convert(bytes, png, detail)
+    expect(r.source?.color?.profile).toBe('sP3C')
+    expect(codes(r)).toEqual(expect.arrayContaining(['COLOR_CONVERTED', 'METADATA_DROPPED']))
+  })
+
+  it('predicts alpha loss and uses the actual settings of each output', async () => {
+    const recipe = { format: 'jpeg', width: 40, quality: 69 } as const
+    const p = await explainConvert(files.clear, recipe, detail)
+    expect(p.changes).toContainEqual(
+      expect.objectContaining({ code: 'ALPHA_FLATTENED', possible: true }),
+    )
+    const { small, large } = await convertMany(files.clear, { small: recipe, large: png }, detail)
+    expect(small.source).toEqual(p.source)
+    expect(small.changes).toContainEqual(
+      expect.objectContaining({
+        code: 'RESIZED',
+        from: { width, height },
+        to: { width: 40, height: 27 },
+        because: 'width',
+      }),
+    )
+    expect(small.changes).toContainEqual(
+      expect.objectContaining({
+        code: 'LOSSY_ENCODING',
+        to: { format: 'jpeg', quality: 69, lossless: false },
+      }),
+    )
+    expect(codes(small)).toContain('ALPHA_FLATTENED')
+    expect(large.changes).toEqual([])
+    expect(same(small.bytes, (await convert(files.clear, recipe)).bytes)).toBe(true)
+  })
+
+  it('checks motion offsets and skips marker bytes inside comments', async () => {
+    const film = Buffer.from([0, 0, 0, 16, ...Buffer.from('ftypisom'), 0, 0, 0, 0])
+    const comment = marker(254, Uint8Array.of(255, 217, 255, 216))
+    const tagged = async (fields: string) =>
+      explainConvert(Buffer.concat([insert(comment, xmp(fields)), film]), png, detail)
+    const camera = 'xmlns:c="http://ns.google.com/photos/1.0/camera/" c:MicroVideo="1"'
+    const a = await tagged(`${camera} c:MicroVideoOffset="16"`)
+    expect(a.source?.parts).toEqual(['motion'])
+    expect(a.source?.metadata).toContain('comment')
+    expect(codes(a)).toContain('MOTION_DROPPED')
+    const modern = await tagged(
+      'xmlns:i="http://ns.google.com/photos/1.0/container/item/" i:Semantic="MotionPhoto" i:Mime="video/mp4" i:Length="16"',
+    )
+    expect(modern.source?.parts).toEqual(['motion'])
+    const b = await tagged(`${camera} c:MicroVideoOffset="99999999"`)
+    expect(b.source?.parts).toEqual(['trailing-data'])
+    expect(b.source?.unchecked).toBeDefined()
+    expect(codes(b)).not.toContain('MOTION_DROPPED')
+    const large = Buffer.concat([
+      insert(
+        xmp(`${camera} c:MicroVideoOffset="16"`),
+        ...Array.from({ length: 5 }, () => marker(254, Buffer.alloc(60_000))),
+      ),
+      film,
+    ])
+    const remote = {
+      size: large.length,
+      async read(at: number, length: number) {
+        return large.subarray(at, at + length)
+      },
+    }
+    expect((await explainConvert(remote, png, detail)).source?.parts).toEqual(['motion'])
+  })
+
+  it('lists GDepth without its encoded samples', async () => {
+    const data = Buffer.from(files.jpeg).toString('base64')
+    const fields = `xmlns:g="http://ns.google.com/photos/1.0/depthmap/" g:Mime="image/jpeg" g:Data="${data}"`
+    const bytes = insert(xmp(fields))
+    const r = await explainConvert(bytes, png, detail)
+    expect(r.source?.pictures[1]).toEqual({ role: 'depth', width, height })
+    expect(JSON.stringify(r)).not.toContain(data)
+    const id = 'A'.repeat(32)
+    const packet = Buffer.from(`<d ${fields}/>`)
+    const link = xmp(`xmlns:n="http://ns.adobe.com/xmp/note/" n:HasExtendedXMP="${id}"`)
+    function part(start: number, end: number) {
+      const header = Buffer.alloc(8)
+      header.writeUInt32BE(packet.length)
+      header.writeUInt32BE(start, 4)
+      return marker(
+        225,
+        Buffer.concat([
+          Buffer.from(`http://ns.adobe.com/xmp/extension/\0${id}`),
+          header,
+          packet.subarray(start, end),
+        ]),
+      )
+    }
+    const first = part(0, 24)
+    const split = insert(link, first, part(24, packet.length))
+    expect((await explainConvert(split, png, detail)).source?.pictures[1]).toEqual({
+      role: 'depth',
+      width,
+      height,
+    })
+    expect((await explainConvert(insert(link, first), png, detail)).source?.unchecked).toContain(
+      'Extended XMP',
+    )
+  })
+
+  it('requires evidence for each MPF role and ignores a damaged range', async () => {
+    const apple = xmp(
+      'xmlns:a="http://ns.apple.com/pixeldatainfo/1.0/" a:AuxiliaryImageType="urn:com:apple:photo:2020:aux:hdrgainmap"',
+    )
+    for (const [second, role] of [
+      [files.jpeg, 'other'],
+      [insert(apple), 'gain-map'],
+    ] as const) {
+      const table = Buffer.alloc(74)
+      table.write('MPF\0MM')
+      table.writeUInt16BE(42, 6)
+      table.writeUInt32BE(8, 8)
+      table.writeUInt16BE(2, 12)
+      table.set([176, 1, 0, 4, 0, 0, 0, 1, 0, 0, 0, 2, 176, 2, 0, 7, 0, 0, 0, 32, 0, 0, 0, 38], 14)
+      const size = files.jpeg.length + table.length + 4
+      table.writeUInt32BE(size, 46)
+      table.writeUInt32BE(second.length, 62)
+      table.writeUInt32BE(size - 10, 66)
+      const data = Buffer.concat([insert(marker(226, table)), second])
+      const r = await explainConvert(data, png, detail)
+      expect(r.source?.pictures).toEqual([
+        { role: 'main', width, height, range: [0, size] },
+        { role, width, height, range: [size, data.length] },
+      ])
+      data.writeUInt32BE(0xffffffff, 72)
+      const bad = await convert(data, png, detail)
+      expect(bad.source?.unchecked).toBeDefined()
+      expect(bad.source?.pictures).toHaveLength(1)
+      expect(same(bad.bytes, (await convert(data, png)).bytes)).toBe(true)
+    }
+  })
+
+  it('leaves large remote JPEG scans unchecked', async () => {
+    let total = 0
+    const remote = {
+      size: 50_000_000,
+      async read(offset: number, length: number) {
+        total += length
+        const bytes = new Uint8Array(length)
+        bytes.set(files.jpeg.subarray(offset, offset + length))
+        return bytes
+      },
+    }
+    const plan = await explainConvert(remote, png, detail)
+    expect(plan.source?.unchecked?.join()).toContain('256 KiB')
+    expect(total).toBeLessThan(1_000_000)
+  })
+
+  it('lists the poster separately from the animation', async () => {
+    const r = await convert('tests/fixtures/apng/valid/default_separate.png', png, detail)
+    expect(r.source).toMatchObject({
+      kind: 'animation',
+      frames: 2,
+      pictures: [{ role: 'main' }, { role: 'preview', width: 4, height: 4 }],
+    })
+    expect(codes(r)).toContain('PICTURES_DROPPED')
+  })
+
+  it('checks comments and ICC data in GIF blocks', async () => {
+    const gif = await raw(3).resize(2, 2).gif().toBuffer()
+    const { icc } = await sharp(await raw(3).withIccProfile('p3').png().toBuffer()).metadata()
+    if (!icc) throw Error('Missing ICC profile')
+    const blocks: Uint8Array[] = [Buffer.from('!\xff\x0bICCRGBG1012', 'latin1')]
+    for (let at = 0; at < icc.length; at += 255) {
+      const piece = icc.subarray(at, at + 255)
+      blocks.push(Buffer.from([piece.length]), piece)
+    }
+    const input = Buffer.concat([
+      gif.subarray(0, -1),
+      ...blocks,
+      Buffer.from([0, 33, 254, 1, 65, 0, 59]),
+    ])
+    const r = await explainConvert(input, png, detail)
+    expect(r.source?.metadata).toEqual(['icc', 'comment'])
+    expect(r.source?.color?.profile).toBe('sP3C')
+  })
+
+  it('marks format choices that depend on pixels', async () => {
+    const recipe = { accept: ['jpeg', 'webp'] } as const
+    const p = await explainConvert(files.clear, recipe, detail)
+    expect(p.changes).toContainEqual(
+      expect.objectContaining({ code: 'LOSSY_ENCODING', possible: true, because: 'accept' }),
+    )
+    const r = await convert(files.clear, recipe, detail)
+    expect(r.source).toEqual(p.source)
+    expect(r.changes.every((c) => !c.possible && codes(p).includes(c.code))).toBe(true)
+  })
+
+  it('checks animated AVIF metadata and rounded frame delays', async () => {
+    const file = 'benchmark/corpus/files/avif/colors-animated-8bpc-alpha-exif-xmp.avif'
+    const plan = await explainConvert(file, { format: 'webp' }, detail)
+    expect(plan.source?.metadata).toEqual(expect.arrayContaining(['exif', 'xmp']))
+    expect(plan.source?.pictures[1]?.role).toBe('alpha')
+    expect(codes(plan)).toContain('TIMING_ROUNDED')
+    expect(codes(await explainConvert(file, png, detail))).not.toContain('TIMING_ROUNDED')
+  })
+
+  it('omits the tiles of the color and alpha grids', async () => {
+    const file = 'benchmark/corpus/files/avif/libavif-alpha-grid-gainmap-roles.avif'
+    const p = await explainConvert(file, png, detail)
+    expect(p.source?.pictures).toMatchObject([
+      { role: 'main', width: 512, height: 600 },
+      { role: 'alpha' },
+      { role: 'gain-map', width: 64, height: 80 },
+    ])
+    expect(codes(p)).toContain('HDR_TO_SDR')
+  })
+
+  it('lists layer numbers and omits their names', async () => {
+    const file = 'tests/fixtures/psd/layer-name-emoji.psd'
+    const r = await explainConvert(file, { ...png, dataset: 2 }, detail)
+    expect(r.source?.pictures).toContainEqual({ role: 'layer', dataset: 2, width: 4, height: 4 })
+    expect(JSON.stringify(r)).not.toContain('👽')
+    const merged = await explainConvert('tests/fixtures/psd/transparentbg-gimp.psd', png, detail)
+    expect(codes(merged)).toContain('LAYERS_MERGED')
+  })
+
+  it('lists a JPEG XL preview', async () => {
+    const p = await explainConvert(
+      'tests/fixtures/jpegxl/m6-preview/embedded-preview.jxl',
+      png,
+      detail,
+    )
+    expect(p.source?.pictures[1]).toEqual({ role: 'preview', width: 333, height: 77 })
+  })
+
+  it('counts TIFF pages separately from frames in time', async () => {
+    const bytes = await sharp([files.jpeg, files.jpeg], { join: { animated: true } })
+      .tiff()
+      .toBuffer()
+    const p = await explainConvert(bytes, { ...png, frame: 1 }, detail)
+    expect(p.source).toMatchObject({
+      kind: 'pages',
+      frames: 1,
+      pages: 2,
+      pictures: [
+        { role: 'main', frame: 0 },
+        { role: 'other', frame: 1 },
+      ],
+    })
+    expect(p.changes).toContainEqual(
+      expect.objectContaining({
+        code: 'FRAMES_DROPPED',
+        loss: 'pictures',
+        from: 2,
+        to: { frame: 1 },
+      }),
+    )
+  })
+
+  it('counts the icon sizes that did not fit in the list', async () => {
+    const image = await raw(3).resize(1, 1).png().toBuffer()
+    const table = Buffer.alloc(6 + 65 * 16)
+    table.set([0, 0, 1, 0, 65, 0])
+    for (let i = 0; i < 65; i++) {
+      const at = 6 + 16 * i
+      table.set([1, 1, 0, 0, 1, 0, 24, 0], at)
+      table.writeUInt32LE(image.length, at + 8)
+      table.writeUInt32LE(table.length + i * image.length, at + 12)
+    }
+    const p = await explainConvert(
+      Buffer.concat([table, ...Array.from({ length: 65 }, () => image)]),
+      png,
+      detail,
+    )
+    expect(p.source).toMatchObject({ kind: 'sizes', frames: 1, morePictures: 1 })
+    expect(p.source?.pictures).toHaveLength(64)
+    expect(p.source?.pictures[0]?.role).toBe('main')
+    expect(p.changes).toContainEqual(
+      expect.objectContaining({
+        code: 'PICTURES_DROPPED',
+        from: expect.objectContaining({ count: 64 }),
+      }),
+    )
+  })
+})
+
 describe('convert photos', () => {
   it('equals the hand-written pipeline and gives the same bytes from its returned recipe', async () => {
     const cases: [

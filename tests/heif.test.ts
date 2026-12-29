@@ -16,6 +16,7 @@ import {
 } from '../src/codecs/hevc.ts'
 import { decodeHevcIntraPicture } from '../src/codecs/hevc-picture.ts'
 
+import { explainConvert } from '../src/convert/node.ts'
 import { explainImage } from '../src/evidence.ts'
 import { defaultImageLimits, MemorySource } from '../src/index.ts'
 import { readXmp } from '../src/photo-metadata.ts'
@@ -2074,6 +2075,30 @@ describe('HEIF HEVC bitstream inspection', () => {
     expect(createHash('sha256').update(Uint8Array.from(hlg)).digest('hex')).toBe(
       'af62714938678bd43d91518dafb9ac12ff99e2b08a07557022690093a282479e',
     )
+  })
+
+  it('reports linked pictures lost from HEIC, excluding the alpha plane', async () => {
+    const bytes = decodedHeifFixture(false, false, undefined, undefined, false, [
+      'urn:mpeg:hevc:2015:auxid:1',
+      'urn:mpeg:hevc:2015:auxid:2',
+      'urn:com:apple:photo:2020:aux:hdrgainmap',
+    ])
+    const plan = await explainConvert(bytes, { format: 'png' }, { codecs: [heifCodec] })
+    expect(plan.changes.find((c) => c.code === 'PICTURES_DROPPED')?.message).toContain(
+      '2 more pictures',
+    )
+    const detailed = await explainConvert(
+      bytes,
+      { format: 'png' },
+      { codecs: [heifCodec], describe: true, name: 'private.heif' },
+    )
+    expect(detailed.source?.declared).toEqual({ nameMatches: true })
+    expect(detailed.source?.pictures.map((p) => p.role)).toEqual([
+      'main',
+      'alpha',
+      'depth',
+      'gain-map',
+    ])
   })
 
   it('reconstructs linked auxiliary alpha from the HEVC luma plane', async () => {
