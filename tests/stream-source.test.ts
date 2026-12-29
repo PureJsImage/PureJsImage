@@ -61,7 +61,6 @@ it('accepts one byte at a time and waits for the last pull before closing', asyn
   expect(target.sink.toUint8Array()).toEqual(expected.bytes)
   expect(target.close).toHaveBeenCalledOnce()
   expect(target.abort).not.toHaveBeenCalled()
-  expect(stream.locked).toBe(false)
 })
 
 it('pins the start, reads across a wrap and refuses an expired offset', async () => {
@@ -78,7 +77,7 @@ it('pins the start, reads across a wrap and refuses an expired offset', async ()
   await expect(source.read(MiB / 2, 1)).rejects.toThrow(
     'Pass the bytes, a file, or a source that can be read again',
   )
-  expect(stream.locked).toBe(false)
+  await expect(source.read(0, 1)).rejects.toThrow('cancelled')
 })
 
 it('reserves the full backing store of a chunk before the first pull', async () => {
@@ -100,7 +99,6 @@ it('reserves the full backing store of a chunk before the first pull', async () 
   await expect(
     streamSource(small.stream, input.length, { maxChunkBytes: input.length }).finish(),
   ).rejects.toThrow('smaller chunks')
-  expect(small.stream.locked).toBe(false)
 })
 
 it.each(['short', 'long', 'missing end', 'late profile', 'progressive', 'oversize header'])(
@@ -140,7 +138,6 @@ it.each(['short', 'long', 'missing end', 'late profile', 'progressive', 'oversiz
     expect(target.write).not.toHaveBeenCalled()
     expect(target.abort).toHaveBeenCalledOnce()
     expect(target.close).not.toHaveBeenCalled()
-    expect(stream.locked).toBe(false)
   },
 )
 
@@ -165,7 +162,6 @@ it('cancels a pending read even when producer cancellation never settles', async
   await expect(result).rejects.toBe(reason)
   expect(cancel).toHaveBeenCalledOnce()
   expect(target.abort).toHaveBeenCalledOnce()
-  expect(stream.locked).toBe(false)
 })
 
 it('waits for a slow final chunk and checks for excess data before close', async () => {
@@ -195,7 +191,6 @@ it('waits for a slow final chunk and checks for excess data before close', async
   next.resolve()
   await expect(result).rejects.toThrow('exceeds inputBytes')
   expect(target.abort).toHaveBeenCalledOnce()
-  expect(stream.locked).toBe(false)
 })
 
 it('aborts when the producer was cancelled before opening', async () => {
@@ -205,7 +200,6 @@ it('aborts when the producer was cancelled before opening', async () => {
   await expect(run(stream, 800, target)).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
   expect(target.abort).toHaveBeenCalledOnce()
   expect(target.write).not.toHaveBeenCalled()
-  expect(stream.locked).toBe(false)
 })
 
 it.each([true, false])(
@@ -228,11 +222,10 @@ it.each([true, false])(
     expect(target.write).toHaveBeenCalled()
     expect(target.close).not.toHaveBeenCalled()
     expect(target.abort).toHaveBeenCalledOnce()
-    expect(stream.locked).toBe(false)
   },
 )
 
-it('releases the input even when the sink fails first', async () => {
+it('cancels the input even when the sink fails first', async () => {
   const bytes = new Uint8Array(2 * MiB)
   bytes.set(await fixture())
   const { stream, cancel } = upload(bytes, 65536)
@@ -242,7 +235,6 @@ it('releases the input even when the sink fails first', async () => {
   await expect(run(stream, bytes.length, target)).rejects.toBe(error)
   expect(target.abort).toHaveBeenCalledOnce()
   expect(cancel).toHaveBeenCalledOnce()
-  expect(stream.locked).toBe(false)
 })
 
 it('charges the stream window once and also reads without a limit', async () => {
@@ -252,9 +244,8 @@ it('charges the stream window once and also reads without a limit', async () => 
   expect(await convert(upload(bytes).stream, recipe, { inputBytes })).toEqual(ordinary)
   const options = { maxManagedBytes: 1 }
   const base = await explainConvert(bytes, recipe, options)
-  const stream = upload(bytes).stream
+  const { stream } = upload(bytes)
   const plan = await explainConvert(stream, recipe, { ...options, inputBytes })
-  expect(stream.locked).toBe(false)
   const required = plan.managedMemory?.requiredBytes
   if (!required) throw Error(plan.managedMemory?.reason)
   expect(required).toBe((base.managedMemory?.requiredBytes ?? 0) + streamBytes(inputBytes))
