@@ -241,6 +241,15 @@ describe('describe an upload', () => {
     expect((await explainConvert(tagged, png, detail)).source?.metadata).toContain('position')
   })
 
+  it('keeps the sRGB chunk when replaying a resized photo as PNG', async () => {
+    const bytes = await raw(3).withIccProfile('p3').png().toBuffer()
+    const out = await convert(bytes, { format: 'png', width: 37 })
+    if (!out.program) throw Error('Missing program')
+    const { picture } = await replay(bytes, out.program).results()
+    expect(Buffer.from(out.bytes).includes('sRGB')).toBe(true)
+    expect(picture?.bytes).toEqual(out.bytes)
+  })
+
   it('reports a change of gamut separately from leaving out the profile', async () => {
     const bytes = await raw(3).withIccProfile('p3').png().toBuffer()
     const r = await convert(bytes, png, detail)
@@ -1374,6 +1383,26 @@ describe('convert outputs', () => {
       { padded, small, fixed },
     ])
       expect(await convertMany(file, recipes, options)).toEqual(expected)
+  })
+
+  it('keeps 16-bit JPEG XL colors when replaying a padded PNG', async () => {
+    const input = 'benchmark/fixtures/jpegxl/conformance-alpha-nonpremultiplied.jxl'
+    const recipe = {
+      format: 'png',
+      width: 18,
+      height: 14,
+      fit: 'contain',
+      background: '#008844',
+    } as const
+    const result = await convert(input, recipe)
+    if (!result.program) throw Error('Missing program')
+    const { picture } = await replay(input, result.program).results()
+    expect(result.bytes[24]).toBe(16)
+    expect(picture?.bytes?.[24]).toBe(16)
+    const pixels = (bytes: Uint8Array) =>
+      sharp(bytes).toColourspace('rgb16').raw({ depth: 'ushort' }).toBuffer()
+    if (!picture?.bytes) throw Error('Missing picture')
+    expect(await pixels(picture.bytes)).toEqual(await pixels(result.bytes))
   })
 
   it('keeps more than 8 bits in a PNG next to outputs that cannot hold them', async () => {

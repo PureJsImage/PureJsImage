@@ -114,6 +114,7 @@ export function connector(
     path: string,
     inside?: Inside,
     seen?: (step: Step) => void,
+    output?: Context['resizeFor'],
   ): Promise<Step> {
     const made = all.get(inputs) ?? new Map<string, Promise<Step>>()
     all.set(inputs, made)
@@ -198,7 +199,13 @@ export function connector(
 
     for (const [index, item] of steps.entries()) {
       const { block, values, name } = item
+      let resizeFor: Context['resizeFor']
+      if (block === 'resize' && index === steps.length - 1) {
+        if (output === 'deep' && current.smaller && current.normalizeDepth) resizeFor = output
+        if (output === 'palette' && values.fit === 'contain') resizeFor = output
+      }
       key += JSON.stringify([block, values, name])
+      if (resizeFor) key += resizeFor
       if (index < skip && !inside) {
         seen?.(current)
         if (name) images.set(name, current)
@@ -206,6 +213,7 @@ export function connector(
       }
       const context: Context = {
         step: index + 1,
+        ...(resizeFor && { resizeFor }),
         ...(viewScale ? { viewScale } : {}),
         block,
         images: new Map(images),
@@ -223,13 +231,14 @@ export function connector(
     return current
   }
   /** `seen` gets the opened image and then what each step gives. */
-  return (request: Request, seen?: (step: Step) => void) =>
+  return (request: Request, seen?: (step: Step) => void, output?: Context['resizeFor']) =>
     follow(
       request,
       () => firstOf(main, request),
       request.open ? JSON.stringify(request.open) : '',
       undefined,
       seen,
+      output,
     )
 }
 

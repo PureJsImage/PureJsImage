@@ -107,24 +107,23 @@ export function photoRanges(
 }
 
 /** Pixels that the photo pipeline resizes in the same way as a file that it writes. */
-const plain = /^(?:gray|rgb|rgba)(?:8|16)$/u
+export type SmallerFormat = `${'gray' | 'rgb' | 'rgba'}${8 | 16}`
 
 /** The pixels that the pipeline gives for a stored format, or nothing when it is no plain photo. */
 export function smallerFormat(
   codec: ImageCodec,
   stored: PixelFormat,
   { fit }: ResizeOptions,
-): PixelFormat | undefined {
-  // JPEG XL samples do not have to fill whole bytes, so its colors become bytes first.
-  const format = !codec[sourceFacts]?.normalizeDepth
-    ? stored
-    : stored.startsWith('rgba')
-      ? 'rgba8'
-      : stored.startsWith('rgb')
-        ? 'rgb8'
-        : undefined
-  if (!format || !plain.test(format)) return
-  // The border of `contain` has a color.
-  if (fit !== 'contain') return format
-  return format === 'gray8' ? 'rgb8' : format === 'gray16' ? 'rgb16' : format
+  deep = false,
+): SmallerFormat | undefined {
+  // JPEG XL samples do not have to fill whole bytes. Normalize to the target depth.
+  if (codec[sourceFacts]?.normalizeDepth) {
+    if (stored.startsWith('rgba')) return deep ? 'rgba16' : 'rgba8'
+    if (stored.startsWith('rgb')) return deep ? 'rgb16' : 'rgb8'
+    return
+  }
+  if (stored === 'gray8') return fit === 'contain' ? 'rgb8' : stored
+  if (stored === 'gray16') return fit === 'contain' ? 'rgb16' : stored
+  if (stored === 'rgb8' || stored === 'rgba8' || stored === 'rgb16' || stored === 'rgba16')
+    return stored
 }

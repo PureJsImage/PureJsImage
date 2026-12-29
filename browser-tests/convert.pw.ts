@@ -293,7 +293,7 @@ test('keeps unchanged pixels opaque between filled frames', async ({ baseURL, pa
   }
 })
 
-test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
+async function loadLibrary(page: Page) {
   const { outputFiles } = await build({
     entryPoints: ['src/browser.ts'],
     platform: 'browser',
@@ -303,6 +303,50 @@ test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
     write: false,
   })
   await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+}
+
+test('replays deep and color-managed photos and padded values', async ({ page }) => {
+  await loadLibrary(page)
+  const jxl = readFileSync('benchmark/fixtures/jpegxl/conformance-alpha-nonpremultiplied.jxl')
+  const photo = await sharp({ create: { width: 8, height: 4, channels: 3, background: '#399922' } })
+    .withIccProfile('p3')
+    .png()
+    .toBuffer()
+  const gray = await sharp(photo).toColourspace('grey16').png().toBuffer()
+  const results = await page.evaluate(
+    async ([jxl, photo, gray]) => {
+      const png = { format: 'png', width: 6 } as const
+      const box = { ...png, height: 5, fit: 'contain', background: '#abc123' } as const
+      const done = []
+      for (const [data, recipe] of [
+        [jxl, box],
+        [photo, png],
+        [gray, { ...box, palette: 'viridis' }],
+      ] as const) {
+        const input = Uint8Array.from(data)
+        const out = await library.convert(input, recipe)
+        if (!out.program) throw Error('Missing program')
+        const { picture } = await library.run(input, out.program).results()
+        if (!picture?.bytes) throw Error('Missing picture')
+        const bytes = picture.bytes
+        done.push({
+          depth: bytes[24],
+          same: bytes.length === out.bytes.length && bytes.every((v, i) => v === out.bytes[i]),
+        })
+      }
+      return done
+    },
+    [Array.from(jxl), Array.from(photo), Array.from(gray)] as const,
+  )
+  expect(results).toEqual([
+    { depth: 16, same: true },
+    { depth: 8, same: true },
+    { depth: 8, same: true },
+  ])
+})
+
+test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
+  await loadLibrary(page)
   const input = await sharp(Uint16Array.of(1000, 51000, 700, 32768), {
     raw: { width: 1, height: 1, channels: 4 },
   })

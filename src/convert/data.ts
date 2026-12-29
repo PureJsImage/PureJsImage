@@ -362,7 +362,8 @@ async function jobOf(request: DataRequest, fits = new Map<string, Fit>()): Promi
       : { open: {}, changes: [], from: 'a chain' }
   const { level, full } = place
   const own = new Fit(recipe, level && (recipe.region ?? full))
-  const key = JSON.stringify([place.open, own.step.values])
+  const keepValues = recipe.fit === 'contain' && !!recipe.palette && recipe.palette !== 'grayscale'
+  const key = JSON.stringify([place.open, own.step.values, keepValues])
   const fit = fits.get(key) ?? own
   fits.set(key, fit)
   const { format, accept } = recipe
