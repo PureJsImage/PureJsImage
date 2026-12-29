@@ -57,6 +57,20 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('preserves repeated grayscale and colored tiles beyond the palette limit', async () => {
+    for (const gray of [true, false]) {
+      const data = new Uint8Array(256 * 128 * 4)
+      for (let i = 0; i < data.length / 4; i++) {
+        const v = Math.floor(i / 3) & 255
+        data[i * 4] = gray ? v : 128
+        data[i * 4 + 1] = v
+        data[i * 4 + 2] = v
+        data[i * 4 + 3] = i < 256 ? 0 : 255
+      }
+      await roundTrip(data, 256, 4)
+    }
+  })
+
   it('keeps copy and cache positions across tiles with different symbol costs', async () => {
     const data = randomBytes(128 * 96 * 4, 351)
     for (let y = 0; y < 96; y++) {

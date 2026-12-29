@@ -1556,6 +1556,32 @@ const encodePaletteImageBits = (
   return writer.finish()
 }
 
+// A few runs of adjacent pixels distinguish flat artwork from noisy photos.
+// Prediction breaks up repeated colors in drawings with antialiased edges.
+const directTransform = (pixels: Uint32Array): 'green' | 'raw' | undefined => {
+  if (pixels.length < 16384) return
+  const colors = new Uint8Array(2048)
+  let distinct = 0
+  let equal = 0
+  let gray = 0
+  for (let run = 0; run < 256; run++) {
+    const start = Math.floor(((run + 0.5) * (pixels.length - 16)) / 256)
+    for (let i = start; i < start + 16; i++) {
+      const pixel = pixels[i] ?? 0
+      const index = colorCacheIndex(pixel, 11)
+      if (!colors[index]) {
+        colors[index] = 1
+        distinct++
+      }
+      if (distinct > 320) return
+      if (pixel === pixels[i - 1]) equal++
+      if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
+    }
+  }
+  if (equal < 2048) return
+  return gray >= 3840 && equal < 3072 ? 'raw' : 'green'
+}
+
 // Encodes packed ARGB pixels as a VP8L image stream without the 5-byte VP8L
 // header. The transforms run in place, so `pixels` is consumed.
 const encodeImageStream = (
@@ -1570,6 +1596,21 @@ const encodeImageStream = (
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
   const paletteBits = palette ? encodePaletteImageBits(palette, effort >= 3, effort) : undefined
   if (palette) restorePaletteEncoding(pixels, palette)
+
+  if (!palette && effort >= 4 && nearLossless === 100) {
+    const direct = directTransform(pixels)
+    if (direct) {
+      const writer = new BitWriter()
+      if (direct === 'green') {
+        writer.writeBits(1, 1)
+        writer.writeBits(2, 2)
+        applySubtractGreen(pixels, kernel)
+      }
+      writer.writeBits(0, 1)
+      writeMainImage(writer, pixels, width, true, effort)
+      return writer.finish()
+    }
+  }
 
   const simpleEncoding =
     effort < 2 || (nearLossless === 100 && prefersSimpleEncoding(pixels, width))
