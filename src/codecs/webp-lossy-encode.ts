@@ -2370,6 +2370,7 @@ const writeRgb8Pair = (
   yPlane: Uint8Array,
   uPlane: Uint8Array,
   vPlane: Uint8Array,
+  step = 3,
 ): void => {
   const chromaWidth = (width + 1) >> 1
   const yRow = y * width
@@ -2377,13 +2378,13 @@ const writeRgb8Pair = (
   const chromaRow = (y >> 1) * chromaWidth
   const evenWidth = width & ~1
   for (let x = 0; x < evenWidth; x += 2) {
-    const topSource = topOffset + x * 3
+    const topSource = topOffset + x * step
     const red0 = top[topSource] ?? 0
     const green0 = top[topSource + 1] ?? 0
     const blue0 = top[topSource + 2] ?? 0
-    const red1 = top[topSource + 3] ?? 0
-    const green1 = top[topSource + 4] ?? 0
-    const blue1 = top[topSource + 5] ?? 0
+    const red1 = top[topSource + step] ?? 0
+    const green1 = top[topSource + step + 1] ?? 0
+    const blue1 = top[topSource + step + 2] ?? 0
     const y00 = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
     const y01 = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
     yPlane[yRow + x] = y00
@@ -2392,13 +2393,13 @@ const writeRgb8Pair = (
     let g = (linear[green0] ?? 0) + (linear[green1] ?? 0)
     let b = (linear[blue0] ?? 0) + (linear[blue1] ?? 0)
     if (bottom) {
-      const bottomSource = bottomOffset + x * 3
+      const bottomSource = bottomOffset + x * step
       const red2 = bottom[bottomSource] ?? 0
       const green2 = bottom[bottomSource + 1] ?? 0
       const blue2 = bottom[bottomSource + 2] ?? 0
-      const red3 = bottom[bottomSource + 3] ?? 0
-      const green3 = bottom[bottomSource + 4] ?? 0
-      const blue3 = bottom[bottomSource + 5] ?? 0
+      const red3 = bottom[bottomSource + step] ?? 0
+      const green3 = bottom[bottomSource + step + 1] ?? 0
+      const blue3 = bottom[bottomSource + step + 2] ?? 0
       yPlane[lowerRow + x] = ((66 * red2 + 129 * green2 + 25 * blue2 + 128) >> 8) + 16
       yPlane[lowerRow + x + 1] = ((66 * red3 + 129 * green3 + 25 * blue3 + 128) >> 8) + 16
       r += (linear[red2] ?? 0) + (linear[red3] ?? 0)
@@ -2412,14 +2413,14 @@ const writeRgb8Pair = (
     writeChroma(uPlane, vPlane, chromaRow + (x >> 1), r, g, b)
   }
   if (evenWidth < width) {
-    const topSource = topOffset + evenWidth * 3
+    const topSource = topOffset + evenWidth * step
     const red0 = top[topSource] ?? 0
     const green0 = top[topSource + 1] ?? 0
     const blue0 = top[topSource + 2] ?? 0
     yPlane[yRow + evenWidth] = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
-    const red1 = bottom?.[bottomOffset + evenWidth * 3] ?? red0
-    const green1 = bottom?.[bottomOffset + evenWidth * 3 + 1] ?? green0
-    const blue1 = bottom?.[bottomOffset + evenWidth * 3 + 2] ?? blue0
+    const red1 = bottom?.[bottomOffset + evenWidth * step] ?? red0
+    const green1 = bottom?.[bottomOffset + evenWidth * step + 1] ?? green0
+    const blue1 = bottom?.[bottomOffset + evenWidth * step + 2] ?? blue0
     if (bottom)
       yPlane[lowerRow + evenWidth] = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
     writeChroma(
@@ -2793,14 +2794,40 @@ export class LossyWebpEncoder implements ImageEncoder {
       const start = row * block.stride
       const data = block.data.subarray(start, start + (height - 1) * block.stride + rowBytes)
       if (this.#channels === 4) {
+        let opaque = true
         let hasTransparent = false
         for (let y = 0; y < height && !hasTransparent; y++)
           for (let x = 3; x < rowBytes; x += 4)
-            if (data[y * block.stride + x] === 0) {
+            if (data[y * block.stride + x] !== 255) {
+              opaque = false
+              if (data[y * block.stride + x] !== 0) continue
               hasTransparent = true
               break
             }
-        if (hasTransparent) {
+        // Complete opaque bands need no alpha copy or chroma accumulators.
+        if (opaque && height === 16 && !this.#kernel) {
+          const y = this.#expectedY - this.#bandTop
+          for (let i = 0; i < height; i += 2)
+            writeRgb8Pair(
+              data,
+              i * block.stride,
+              data,
+              (i + 1) * block.stride,
+              this.#width,
+              y + i,
+              this.#y,
+              this.#u,
+              this.#v,
+              4,
+            )
+          this.#alpha?.fill(
+            255,
+            this.#expectedY * this.#width,
+            (this.#expectedY + height) * this.#width,
+          )
+          this.#expectedY += height
+          if (this.#streaming && y + height === bufferedRows) this.#flushBand()
+        } else if (hasTransparent) {
           this.#rgbaScratch ??= new Uint8Array(rowBytes * Math.min(16, this.#height))
           extendTransparentRows(data, this.#rgbaScratch, rowBytes, block.stride, height)
           this.#writeYuv(this.#rgbaScratch, rowBytes, height, chromaWidth)

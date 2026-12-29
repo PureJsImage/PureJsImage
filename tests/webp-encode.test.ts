@@ -672,6 +672,20 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
 })
 
 describe('lossy WebP band storage', () => {
+  it('fills opaque bands after a translucent first band', async () => {
+    const width = 17
+    const height = 49
+    const data = new Uint8Array(width * height * 4).fill(255)
+    for (let i = 3; i < width * 16 * 4; i += 4) data[i] = 87
+    const encoded = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+      .webp({ quality: 80 })
+      .toBuffer()
+    const rgba = await sharpRgba(encoded)
+    expect(rgba.filter((_, i) => i % 4 === 3)).toEqual(
+      Buffer.from(data.filter((_, i) => i % 4 === 3)),
+    )
+  })
+
   it.each(['rgb8', 'rgba8', 'gray8'] as const)(
     'handles odd block splits and independent %s streams',
     async (format) => {
