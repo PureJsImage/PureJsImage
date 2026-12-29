@@ -1855,6 +1855,77 @@ class FrameEntropy {
   }
 }
 
+// Compare the change in squared error from the normal filter (RFC 6386,
+// section 15). Each edge is scored independently on the unfiltered pixels.
+// Include the left macroblock edge. The top edge needs rows already released.
+// At levels below 15 the high variance threshold is zero.
+function filterError(
+  src: Uint8Array,
+  start: number,
+  width: number,
+  plane: ReconstructionPlane,
+  out: number,
+  level: number,
+): number {
+  const { data, stride } = plane
+  let error = 0
+  for (let axis = 0; axis < 2; axis++) {
+    const step = axis ? stride : 1
+    const advance = axis ? 1 : stride
+    const delta = axis ? width : 1
+    for (let edge = axis ? 4 : 0; edge < 16; edge += 4)
+      for (let k = 0; k < 16; k++) {
+        const i = out + edge * step + k * advance
+        const p = data[i - step] ?? 0
+        const q = data[i] ?? 0
+        const d = q - p
+        const a = data[i - 2 * step] ?? 0
+        const b = data[i + step] ?? 0
+        if (
+          (!d && a === b) ||
+          Math.abs(d) * 2 + (Math.abs(a - b) >> 1) > level * 3 + (edge ? 0 : 4)
+        )
+          continue
+        const l = data[i - 3 * step] ?? 0
+        const r = data[i + 2 * step] ?? 0
+        if (
+          Math.max(
+            Math.abs(a - p),
+            Math.abs(b - q),
+            Math.abs(l - a),
+            Math.abs(r - b),
+            Math.abs((data[i - 4 * step] ?? 0) - l),
+            Math.abs((data[i + 3 * step] ?? 0) - r),
+          ) > level
+        )
+          continue
+        const adjustment = 3 * d + (a !== p || b !== q ? a - b : 0)
+
+        const j = start + edge * delta + k * (axis ? 1 : width)
+
+        const flat = a === p && b === q
+        const left = flat && !edge ? (54 * d + 63) >> 7 : (adjustment + 3) >> 3
+        const right = flat && !edge ? left : (adjustment + 4) >> 3
+        if (flat) {
+          const outer = edge ? (right + 1) >> 1 : (36 * d + 63) >> 7
+          error +=
+            outer * (outer + 2 * (a - (src[j - 2 * delta] ?? 0))) +
+            outer * (outer + 2 * ((src[j + delta] ?? 0) - b))
+          if (!edge) {
+            const third = (18 * d + 63) >> 7
+            error +=
+              third * (third + 2 * (l - (src[j - 3 * delta] ?? 0))) +
+              third * (third + 2 * ((src[j + 2 * delta] ?? 0) - r))
+          }
+        }
+        error +=
+          left * (left + 2 * (p - (src[j - delta] ?? 0))) +
+          right * (right + 2 * ((src[j] ?? 0) - q))
+      }
+  }
+  return error
+}
+
 const keyframeParameters = (
   width: number,
   height: number,
@@ -1914,7 +1985,7 @@ const keyframeParameters = (
   const segmentProbability = streaming
     ? 128
     : Math.max(16, Math.min(240, Math.round((256 * (samples - smoothCount + 1)) / (samples + 2))))
-  const filterLevel = changingPairs > threshold ? Math.round(q / 4) : 0
+  const filterLevel = segmented ? 0 : changingPairs > threshold ? Math.round(q / 4) : 0
 
   const header = bounded
     ? new BooleanEncoder(maxPredictionPartitionLength, 1)
@@ -2006,6 +2077,15 @@ const createVp8Frame = (
       tokenPages > 0,
       fullSearch,
     )
+  // Sample up to 48 complete blocks spread across the frame. Both the
+  // streaming and bounded writers have the same reconstructed edges here.
+  const sampleStep = Math.max(1, ((Math.floor(width / 16) - 1) * Math.floor(height / 16)) / 48)
+  const fullLevel = Math.min(14, Math.round(q / 4))
+  const halfLevel = Math.round(fullLevel / 2)
+  let nextSample = sampleStep / 2
+  let sample = 0
+  let halfError = 0
+  let fullError = 0
   const entropy = new FrameEntropy(
     header,
     segmented ? segmentProbability : 0,
@@ -2193,6 +2273,19 @@ const createVp8Frame = (
           320,
           scratch,
         )
+        if (
+          segmented &&
+          column > 0 &&
+          (column + 1) * 16 <= width &&
+          (row + 1) * 16 <= height &&
+          ++sample >= nextSample
+        ) {
+          nextSample += sampleStep
+          if (yMode === blockPrediction || scratch.ends.some(Boolean)) {
+            halfError += filterError(yPadded, yStart, paddedYWidth, yPlane, yOffset, halfLevel)
+            fullError += filterError(yPadded, yStart, paddedYWidth, yPlane, yOffset, fullLevel)
+          }
+        }
         entropy.write(yMode, uvMode, smooth, scratch, left, aboveContext, remaining === 1)
         above[column] = aboveContext
       }
@@ -2202,6 +2295,14 @@ const createVp8Frame = (
     // Chrome and incremental libwebp need eight bytes of prediction data
     // even when a single flat macroblock fits in seven.
     const firstPartition = header.finish(8)
+    // In the two-segment header the six reserved level bits end at bit 39.
+    // All bits through this field have probability 128. After the initial
+    // zero the range remains 128, so these bits are literal even if mode
+    // replay started before we reached the last sample.
+    if (segmented && Math.min(halfError, fullError) < 0) {
+      const level = halfError < fullError ? halfLevel : fullLevel
+      firstPartition[4] = (firstPartition[4] ?? 0) | level
+    }
     if (firstPartition.length > maxPredictionPartitionLength)
       throw invalidInput('VP8 prediction partition exceeds the frame tag')
     const tokenPartition = entropy.tokens.finish()

@@ -158,6 +158,27 @@ const chart = (width: number, height: number, color: boolean): Buffer => {
   return PNG.sync.write(png)
 }
 
+it('filters a soft ramp and leaves sharp stripes alone', async () => {
+  const width = 256
+  const height = 192
+  for (const ramp of [true, false]) {
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = i % width
+      const y = Math.floor(i / width)
+      return ramp ? 32 + Math.floor((x + y) / 3) : 50 + ((x >> 4) & 1) * 150
+    })
+    const image = Image.fromRaw(pixels, { width, height, format: 'gray8' })
+    const file = await image.webp({ quality: 75 }).toBuffer()
+    expect(predictionModes(file, width, height).filterLevel).toBe(ramp ? 8 : 0)
+    const decoded = await sharp(file).removeAlpha().raw().toBuffer()
+    // The unfiltered ramp had a squared error of 39,900 on red.
+    if (ramp) {
+      const error = pixels.reduce((sum, v, i) => sum + (v - (decoded[i * 3] ?? 0)) ** 2, 0)
+      expect(error).toBeLessThan(32_000)
+    }
+  }
+})
+
 it('round-trips the four 16×16 luma modes and ten submodes on odd frame edges', async () => {
   const width = 257
   const height = 193
