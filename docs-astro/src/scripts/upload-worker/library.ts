@@ -7,6 +7,7 @@ import {
   explainConvertMany,
   type SourceDescription,
 } from '../../../../src/convert/index.ts'
+import { ImageError } from '../../../../src/errors.ts'
 import { recognizeInputFormat, requiresOptIn } from '../../../../src/input-format.ts'
 import { defaultImageLimits } from '../../../../src/limits.ts'
 import { BlobSource, MemorySource } from '../../../../src/source.ts'
@@ -94,14 +95,49 @@ async function written(file: ConvertResult) {
   return values
 }
 
+export function failureMessage(error: unknown) {
+  const input = error instanceof ImageError ? error.details?.input : undefined
+  switch (input) {
+    case 'empty':
+      return 'This file is empty. Download it again or choose another picture.'
+    case 'html':
+      return 'This is a web page. Save the image itself and try again.'
+    case 'archive':
+      return 'This looks like an archive, such as a ZIP or a Word document. Open it and save the picture separately.'
+    case 'compound':
+      return 'This may be an older Word document. Open the document and save the picture separately.'
+    case 'video':
+      return 'This is a video. Save one frame as a picture and try again.'
+    case 'audio':
+      return 'This is an audio file. Choose a picture, such as the album cover.'
+    case 'media':
+      return 'This looks like audio or video. Choose a cover image or a still frame.'
+    case 'text':
+      return error instanceof Error ? error.message : 'Choose a picture instead of text.'
+    default:
+      return `Could not make these copies. ${error instanceof Error ? error.message : 'Choose another picture.'}`
+  }
+}
+
 export interface Report {
+  svg: boolean
+  recover?: boolean
   source: SourceDescription
   facts: string[]
   parts: Part[]
   outputs: Output[]
   comparison?: Blob
   still?: Blob
-  mode: 'browser' | 'handler' | 'extra' | 'file' | 'memory' | 'signature' | 'detail' | 'gps'
+  mode:
+    | 'drawing'
+    | 'browser'
+    | 'handler'
+    | 'extra'
+    | 'file'
+    | 'memory'
+    | 'signature'
+    | 'detail'
+    | 'gps'
   divider?: boolean
   transparent?: boolean
   signature?: number[]
@@ -396,16 +432,24 @@ export async function processFile(
   showFrame: (message: Reply) => void,
 ): Promise<Reply> {
   const header = new Uint8Array(await file.slice(0, 65536).arrayBuffer())
-  const heic = requiresOptIn(recognizeInputFormat(header)?.registeredFormat)
+  const identified = recognizeInputFormat(header)
+  const heic = requiresOptIn(identified?.registeredFormat)
+  const svg = identified?.name === 'SVG'
   if (heic && !settings.heic) return { consent: true }
   const codec = heic
     ? (await import('../../../../src/codec-entries/experimental/heic.ts')).experimentalHeicCodec
     : undefined
   const { options } = job(settings)
   const args = codec ? { ...options, codecs: [codec] } : options
+  if (svg && file.size > 1048576) return { error: 'Choose an SVG file up to 1 MiB.' }
+  const input = svg
+    ? (await import('../../../../src/svg/index.ts')).rasterizeSvg(await file.text(), {
+        limits: options.limits,
+      })
+    : file
   stage('Checking memory')
   let { recipes } = job(settings)
-  let plan = await explainConvertMany(file, recipes, args)
+  let plan = await explainConvertMany(input, recipes, args)
   const source = plan.outputs.large?.source
   if (!source) throw Error('Could not read this picture.')
   const { width, height, bitDepth: bits, frames, pages = 1 } = source
@@ -417,10 +461,11 @@ export async function processFile(
   if (first && (pages > 1 || (width * height > 8000000 && format === 'jpeg'))) {
     settings = pages > 1 ? { ...settings, frame: 1 } : { ...settings, format: 'jpeg' }
     recipes = job(settings).recipes
-    plan = await explainConvertMany(file, recipes, args)
+    plan = await explainConvertMany(input, recipes, args)
   }
   const facts: string[] = []
   const result: Report = {
+    svg,
     source,
     facts,
     outputs: [],
@@ -460,24 +505,21 @@ export async function processFile(
   }
   let files: Record<string, ConvertResult>
   try {
-    files = await convertMany(file, recipes, args)
+    files = await convertMany(input, recipes, args)
   } catch (error) {
     if (
-      error instanceof Error &&
-      'code' in error &&
-      error.code === 'TRUNCATED_INPUT' &&
-      format === 'jpeg'
+      format === 'jpeg' &&
+      error instanceof ImageError &&
+      error.details?.suggested?.tolerantDecoding === 'partial' &&
+      !settings.partial
     ) {
-      result.refused = 'The JPEG ends early. Choose a complete file.'
-      result.label = 'Half a file accepted'
+      const { rows, height } = error.details
+      result.recover = true
+      result.refused = 'The JPEG is damaged. Ask for a complete file.'
       result.message =
-        'A simple upload handler can show a gray area where pixels are missing. Strict decoding stops before saving a broken copy.'
-      const partial = await convert(
-        file,
-        { format: 'png', width: 480, height: 600, tolerantDecoding: 'partial' },
-        args,
-      ).catch(() => undefined)
-      if (partial) result.comparison = blob(partial.bytes, 'image/png')
+        rows && height
+          ? `The reader could open ${rows} of ${height} rows. Missing rows may look gray.`
+          : 'A partial picture may have missing detail or incorrect colors.'
       return { report: result }
     }
     throw error
@@ -644,7 +686,14 @@ export async function processFile(
       if (ctx) {
         ctx.drawImage(bitmap, 0, 0)
         const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
-        if (pixels.some((v, i) => i % 4 === 3 && v < 255)) {
+        let clear = false
+        let soft = 0
+        for (let i = 3; i < pixels.length; i += 4) {
+          const alpha = pixels[i]
+          if (alpha === 0) clear = true
+          else if (alpha !== 255) soft++
+        }
+        if (clear || soft) {
           ctx.globalCompositeOperation = 'destination-over'
           ctx.fillStyle = 'black'
           ctx.fillRect(0, 0, bitmap.width, bitmap.height)
@@ -652,8 +701,9 @@ export async function processFile(
           result.transparent = true
           result.divider = true
           result.label = 'Black background'
-          result.message =
-            'A simple upload handler fills clear pixels with black. The web copy keeps them transparent.'
+          result.message = soft
+            ? `A black background hides the transparency. The largest web copy has ${soft.toLocaleString('en-US')} partly transparent pixels.`
+            : 'A simple upload handler fills clear pixels with black. The web copy keeps them transparent.'
         }
       }
       bitmap.close()
@@ -682,7 +732,26 @@ export async function processFile(
     result.label = 'Keep the original'
     result.message = 'Compare the space taken by the original and the largest web copy.'
   }
-  if (!result.comparison && result.mode === 'handler') {
+  if (svg) {
+    result.message =
+      `We drew the SVG at ${width} × ${height} pixels before resizing it. ${result.message}`.trim()
+    if (!result.comparison) {
+      const drawn = await convert(
+        input,
+        { format: 'png', width: largest.width },
+        { limits: options.limits },
+      )
+      result.comparison = blob(drawn.bytes, 'image/png')
+      result.mode = 'drawing'
+      result.label = 'Before encoding'
+    }
+  }
+  const damage = changes.find((c) => c.code === 'SOURCE_SHORTENED')
+  if (damage) {
+    result.message = damage.message
+    result.losses.push('Detail in the damaged area')
+  }
+  if (!svg && !result.comparison && result.mode === 'handler') {
     result.mode = 'browser'
     result.label = ''
     const native = await browserView(file, largest.width, largest.height).catch(() => undefined)

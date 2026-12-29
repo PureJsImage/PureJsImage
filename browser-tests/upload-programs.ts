@@ -3,12 +3,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { exampleCode } from '../docs-astro/src/scripts/upload-worker/program.ts'
 import {
   defaults,
-  exampleCode,
   type Host,
   hosts,
   type Settings,
@@ -42,6 +42,22 @@ function install(cwd: string) {
     readFileSync(join(stagedPackage, 'package.json'), 'utf8'),
   )
 }
+
+// Each worker packs the checkout once. Runs write their copies into separate folders.
+export const programTest = test.extend<Record<never, never>, { consumer: string }>({
+  consumer: [
+    async ({ browserName }, use) => {
+      const dir = mkdtempSync(join(tmpdir(), `upload-${browserName}-`))
+      try {
+        install(dir)
+        await use(dir)
+      } finally {
+        rmSync(dir, { force: true, recursive: true })
+      }
+    },
+    { scope: 'worker' },
+  ],
+})
 
 // The event and storage are local. Each file saved by Lambda must match the CLI.
 const event = `
@@ -80,7 +96,11 @@ async function run(
     expect(text).toBe(exampleCode(choice, host))
     if (!text) throw Error('Missing program')
     expect(text).not.toContain('\n\n\n')
-    expect(text.slice(0, 750)).toContain('return convertMany(input, recipes, options)')
+    expect(text.slice(0, 750)).toContain(
+      choice.svg
+        ? 'return convertMany(pixels, recipes, options)'
+        : 'return convertMany(input, recipes, options)',
+    )
     writeFileSync(join(cwd, `${host}.mjs`), text)
   }
   writeFileSync(join(cwd, 'event.mjs'), `import {handler} from './Lambda.mjs'\n${event}`)
@@ -102,7 +122,7 @@ async function run(
     metafile: true,
   })
   expect(Object.keys(bundle.metafile.inputs)).toContain(
-    'node_modules/purejsimage/dist/convert/index.js',
+    '../node_modules/purejsimage/dist/convert/index.js',
   )
   writeFileSync(join(cwd, 'request.mjs'), request)
   const status = execFileSync(process.execPath, ['request.mjs', input], { cwd, encoding: 'utf8' })
@@ -142,7 +162,7 @@ async function run(
     const bytes = readFileSync(join(cwd, `${key}.${choice.format}`))
     expect(await sharp(bytes).metadata()).toMatchObject({
       format: choice.format === 'avif' ? 'heif' : choice.format,
-      width: [320, 600, 600][i],
+      width: i === 0 ? 320 : choice.partial ? 720 : 600,
     })
     expect(readFileSync(join(cwd, `stored-${key}`)).equals(bytes)).toBe(true)
     expect(readFileSync(join(cwd, `worker-${key}`)).equals(bytes)).toBe(true)
@@ -150,20 +170,35 @@ async function run(
   }
 }
 
-export async function checkPrograms(page: Page, heic: boolean, format: Settings['format']) {
-  const dir = mkdtempSync(join(tmpdir(), 'upload-'))
+export async function checkPrograms(
+  page: Page,
+  consumer: string,
+  kind: 'jpeg' | 'heic' | 'svg' | 'cut',
+  format: Settings['format'],
+) {
+  const dir = mkdtempSync(join(consumer, 'case-'))
   const browser = await page.context().newPage()
   try {
-    install(dir)
-    const input = resolve(
-      'docs-astro/public/demo-data/upload',
-      heic ? 'galaxy.heic' : 'sideways.jpg',
-    )
+    const heic = kind === 'heic'
+    const svg = kind === 'svg'
+    const partial = kind === 'cut'
+    const input = svg
+      ? join(dir, 'drawing.svg')
+      : resolve(
+          'docs-astro/public/demo-data/upload',
+          heic ? 'galaxy.heic' : partial ? 'cut.jpg' : 'sideways.jpg',
+        )
+    if (svg)
+      writeFileSync(
+        input,
+        '<svg width="600" height="400"><circle cx="300" cy="200" r="180" fill="red"/></svg>',
+      )
     await browser.route('/upload-example', (r) =>
       r.fulfill({ contentType: 'text/html', body: '<input type="file"><output></output>' }),
     )
     await page.goto('/image-upload-test/')
     await page.locator('#pick').setInputFiles(input)
+    if (partial) await page.locator('#recover').click()
     if (heic) await page.locator('#allow').click()
     await expect(page.locator('#outputs a')).toHaveCount(2)
     await page.locator('[name=format]').selectOption(format)
@@ -187,7 +222,7 @@ export async function checkPrograms(page: Page, heic: boolean, format: Settings[
           dir,
           browser,
           input,
-          { ...defaults, format, metadata, limit, heic },
+          { ...defaults, format, metadata, limit, heic, svg, partial },
           refused,
           sources,
         )

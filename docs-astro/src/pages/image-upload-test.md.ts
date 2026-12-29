@@ -1,6 +1,7 @@
 import { markdownResponse } from '../data/docs/markdown.ts'
 import { quickAnswer, uploadExamples } from '../data/upload/examples.ts'
-import { defaults, exampleCode } from '../scripts/upload-worker/settings.ts'
+import { exampleCode } from '../scripts/upload-worker/program.ts'
+import { defaults } from '../scripts/upload-worker/settings.ts'
 
 export const GET = () =>
   markdownResponse(
@@ -18,6 +19,7 @@ export const GET = () =>
       ].join('\n'),
       '[Test an upload in your browser](https://purejsimage.com/image-upload-test/). Pictures stay on the device. Choose a local picture or one of 20 examples.',
       '[Upload guide](https://purejsimage.com/guides/uploads.md) for multiple sizes, privacy and verification.',
+      "For a static SVG up to 1 MiB, pass rasterizeSvg(text) from purejsimage/svg to convertMany. Check the size of the drawing. If a JPEG error suggests tolerantDecoding: 'partial', the preview may have gray or incorrect pixels. Ask for a complete file.",
       'Read the format from the bytes. Turn the pixels before removing EXIF. A flat copy can lose depth, motion or an HDR gain map. Keep the original for editing.',
       'This example needs a version after 0.33.0. Use npm install purejsimage. Save the following code as resize.mjs and run node resize.mjs photo.jpg. Check the size and changes for each output.',
       `\`\`\`js\n${exampleCode(defaults, 'Node.js')}\n\`\`\``,

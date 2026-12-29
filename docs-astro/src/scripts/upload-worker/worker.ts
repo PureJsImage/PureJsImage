@@ -1,4 +1,11 @@
-import { position, processFile, type Reply, type RequestData, warm } from './library.ts'
+import {
+  failureMessage,
+  position,
+  processFile,
+  type Reply,
+  type RequestData,
+  warm,
+} from './library.ts'
 
 const send = (message: Reply) => self.postMessage(message)
 export async function receive(data: RequestData | { reveal: File } | { warm: string }) {
@@ -13,6 +20,6 @@ export async function receive(data: RequestData | { reveal: File } | { warm: str
     }
     send(await processFile(data, (stage) => send({ stage }), send))
   } catch (error) {
-    send({ error: error instanceof Error ? error.message : 'This file could not be opened.' })
+    send({ error: failureMessage(error) })
   }
 }

@@ -1,7 +1,6 @@
-import { highlightTypeScript } from '../../utils/highlight-typescript.ts'
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import type { Reply, Report, RequestData } from './library.ts'
-import { defaults, exampleCode, type Host, hosts, maxFile, type Settings } from './settings.ts'
+import { defaults, type Host, hosts, maxFile, type Settings } from './settings.ts'
 
 function el(id: string) {
   const node = document.getElementById(id)
@@ -65,8 +64,11 @@ export function startUpload() {
       el('shareNote').textContent = link.href
     }
   }
+  let recovering = false
   let refusal = ''
-  function code() {
+  let render: typeof import('./program.ts').highlighted | undefined
+  const initial = el('snippet').innerHTML
+  async function code() {
     const note = el('targetNote')
     const tooLarge = host === 'Lambda' && source && source.size > 3000000
     note.hidden = !tooLarge && !refusal
@@ -74,7 +76,20 @@ export function startUpload() {
       ? 'This file exceeds the sample Lambda event limit. Try a smaller file.'
       : refusal
 
-    el('snippet').innerHTML = highlightTypeScript(exampleCode(choice, host))
+    if (!render && host === 'Browser' && !source) el('snippet').innerHTML = initial
+    else {
+      if (!render) {
+        el('copy').hidden = true
+        try {
+          render = (await import('./program.ts')).highlighted
+        } catch {
+          el('snippet').textContent = 'Could not load the code. Reload the page to try again.'
+          return
+        }
+        el('copy').hidden = false
+      }
+      el('snippet').innerHTML = render(choice, host)
+    }
     el('copy').textContent = 'Copy code'
     for (const button of el('hosts').querySelectorAll('button'))
       button.setAttribute('aria-pressed', String(button.textContent === host))
@@ -103,6 +118,7 @@ export function startUpload() {
   function stop() {
     clearTimeout(timer)
     refusal = ''
+    recovering = false
     el('shareNote').textContent = ''
     el('resultStatus').textContent = ''
     reduced.onchange = null
@@ -127,6 +143,7 @@ export function startUpload() {
       el(id).replaceChildren()
     el('more').hidden = false
     el('inside').hidden = false
+    el('recover').hidden = true
     el('checked').hidden = true
     el('written').hidden = true
     el('written').textContent = ''
@@ -212,6 +229,7 @@ export function startUpload() {
     refusal = r.refused
       ? `This program will stop for this file. ${r.refused} ${choice.limit ? r.reason : ''}`
       : ''
+    choice.svg = r.svg
     choice.format = r.format
     const select = controls?.querySelector('select')
     if (select) select.value = choice.format
@@ -235,8 +253,9 @@ export function startUpload() {
       pictures,
       unchecked,
     } = r.source
-    const format =
-      r.source.format === 'webp'
+    const format = r.svg
+      ? 'SVG'
+      : r.source.format === 'webp'
         ? 'WebP'
         : r.source.mimeType === 'image/heic'
           ? 'HEIC'
@@ -256,13 +275,22 @@ export function startUpload() {
     el('heading').textContent = label
     el('answer').textContent =
       `${format}, ${size(file.size)}${before} → ${last ? `${name}, ${size(last.blob.size)}${after}${dropped ? ', no camera tags' : ''}` : 'No copy'}`
-    el('finding').textContent = r.refused && !r.comparison ? r.refused : r.message
+    el('finding').textContent = r.recover
+      ? `${r.refused} ${r.message}`
+      : r.refused && !r.comparison
+        ? r.refused
+        : r.message
+    el('recover').hidden = !r.recover
+    el('pair').hidden = !last
+
     el('step').textContent =
-      r.mode === 'extra'
-        ? 'Also inside this file'
-        : r.mode === 'browser'
-          ? 'What <img> shows'
-          : 'A simple upload handler'
+      r.mode === 'drawing'
+        ? 'SVG drawing'
+        : r.mode === 'extra'
+          ? 'Also inside this file'
+          : r.mode === 'browser'
+            ? 'What <img> shows'
+            : 'A simple upload handler'
     el('method').textContent = r.label
     el('afterTitle').textContent = last
       ? r.precise
@@ -371,7 +399,7 @@ export function startUpload() {
       ? `Saved fields · ${r.written.join(' · ')}`
       : 'No basic fields were saved.'
     el('widthNote').textContent =
-      width < 1600 ? `The picture is ${width} pixels wide, so there is no larger copy.` : ''
+      last && width < 1600 ? `The picture is ${width} pixels wide, so there is no larger copy.` : ''
     if (r.precise && last) {
       const recipe = add(el('exact'), 'li', 'Editing copy · ')
       add(
@@ -413,10 +441,9 @@ export function startUpload() {
     add(el('exact'), 'li', `Original · ${bytes(file.size)}`)
     el('facts').textContent = [
       format,
-      declared?.mimeType ? `Declared ${declared.mimeType}` : 'No declared type',
+      declared?.mimeTypeMatches === false && `Declared ${declared.mimeType}`,
       declared?.nameMatches === false && 'The file name does not match the format',
-      declared?.mimeTypeMatches === false && 'The declared type does not match',
-      stored ? `${stored.width} × ${stored.height} stored` : `${width} × ${height}`,
+      !r.svg && stored ? `${stored.width} × ${stored.height} stored` : `${width} × ${height}`,
       color?.model?.toUpperCase(),
       color?.profile,
       color?.hdr && `HDR ${color.hdr}`,
@@ -498,7 +525,7 @@ export function startUpload() {
     el('boundNote').hidden = bound === undefined
     el('plan').textContent =
       bound === undefined
-        ? `No memory bound. ${r.reason}`
+        ? r.reason
         : `Upper bound for all copies · ${bytes(bound)}${choice.limit ? ` · ${choice.limit}\u00a0MiB limit` : ''}`
     if (bound !== undefined) {
       const bar = (label: string, n: number) => {
@@ -520,7 +547,7 @@ export function startUpload() {
         add(row, 'span', available >= 0 ? `${size(available)} left` : `${size(-available)} over`)
       }
     }
-    if (first || announcedPreview || r.refused)
+    if (first || announcedPreview || r.refused || recovering)
       el('resultStatus').textContent =
         r.refused ?? `${el('answer').textContent}. ${r.outputs.length} downloads ready.`
     reserveSpace(false)
@@ -555,6 +582,7 @@ export function startUpload() {
       }
       progress.hidden = true
       if ('poster' in data) {
+        el('pair').hidden = false
         el('heading').textContent = selected?.querySelector('strong')?.textContent ?? file.name
         el('answer').textContent = `PNG, ${size(file.size)}, ${data.frames} frames`
         el('step').textContent = 'A simple upload handler'
@@ -585,7 +613,7 @@ export function startUpload() {
       }
       worker.terminate()
       active = undefined
-      if ('error' in data) failure(`Could not make these copies. ${data.error}`)
+      if ('error' in data) failure(data.error)
       else paint(data.report, file, first)
     }
     worker.postMessage({ file, settings: choice, first } satisfies RequestData)
@@ -594,6 +622,14 @@ export function startUpload() {
     choice.heic = true
     code()
     run(true)
+  }
+  el('recover').onclick = () => {
+    stop()
+    recovering = true
+    choice.partial = true
+    use.hidden = true
+    run(false)
+    el('heading').focus()
   }
   controls.oninput = () => {
     if (!source) return
@@ -607,6 +643,8 @@ export function startUpload() {
       limit: Number(form.get('limit')),
       metadata: form.get('metadata') === 'basic' ? 'basic' : 'none',
       heic: choice.heic,
+      svg: !!choice.svg,
+      partial: !!choice.partial,
       ...(pages.length ? { frame: Number(pages.value) } : {}),
     }
     el('quality').textContent = String(choice.quality)
@@ -622,7 +660,7 @@ export function startUpload() {
     reset()
     const file = files?.[0]
     if (!file || files?.length !== 1) return failure('Choose one picture from your device.')
-    if (!file.size || file.size > maxFile) return failure('Choose a nonempty file up to 32 MiB.')
+    if (file.size > maxFile) return failure('Choose a picture up to 32 MiB.')
     source = file
     use.hidden = true
     run(true)

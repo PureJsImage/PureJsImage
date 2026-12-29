@@ -208,6 +208,13 @@ test('gallery, results, settings, table and code have 4.5 to 1 text contrast', a
       document.documentElement.dataset.theme = t
     }, theme)
     expect.soft(await contrast(page), `${theme} gallery`).toEqual([])
+    await page.locator('#pick').setInputFiles({
+      name: 'error.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from('<html>404</html>'),
+    })
+    await expect(page.locator('#failure')).toContainText('web page')
+    expect.soft(await contrast(page), `${theme} error`).toEqual([])
     await page.locator('[data-id=position]').click()
     await expect(page.locator('#outputs a')).toHaveCount(2)
     await page.locator('#checked summary').click()

@@ -1,7 +1,8 @@
 ---
 import { quickAnswer, uploadExamples } from '../data/upload/examples.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
-import { defaults, exampleCode, hosts } from '../scripts/upload-worker/settings.ts'
+import { exampleCode } from '../scripts/upload-worker/program.ts'
+import { defaults, hosts } from '../scripts/upload-worker/settings.ts'
 import { highlightTypeScript } from '../utils/highlight-typescript.ts'
 import '../styles/upload.css'
 
@@ -21,7 +22,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
     <div id="drop" hidden>
       <strong>Drop a picture here</strong><span>or</span>
       <label class="action">Choose a file<input id="pick" type="file"/></label>
-      <span>Up to 32 MiB · Stays in your browser</span>
+      <span>Up to 32 MiB · Static SVG up to 1 MiB</span>
     </div>
     <section id="quick"><h2>Quick Answer</h2> <p>{quickAnswer}</p></section></div>
     <noscript><p>Enable JavaScript to test your picture. You can still browse the examples and use the code below.</p></noscript>
@@ -37,6 +38,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
     <section id="report" hidden>
       <div class="line"><h2 tabindex="-1" id="heading" aria-describedby="finding"></h2><button id="back">All examples</button></div>
       <p id="answer"></p><p id="finding"></p>
+      <button hidden class="action" id="recover">Show the part that can be read</button>
       <div id="pair" class="pair">
         <figure><figcaption><span id="step"></span> <span id="method"></span></figcaption><div class="view" id="before"></div></figure>
         <figure><figcaption id="afterTitle">Your web copy</figcaption><div class="view" id="after"></div></figure>
@@ -67,7 +69,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
       <p id="written" hidden></p>
       <details id="checked" hidden><summary></summary><ul id="checks"></ul></details>
       <section id="memory" aria-labelledby="fit"><h3 id="fit">Will it fit?</h3><p id="plan"></p><div id="bars"></div>
-      <p id="boundNote">The bound covers library buffers, collected files and checks. Leave room for the input, runtime and app.</p></section>
+      <p id="boundNote">This covers library buffers, copies and checks. Leave room for the input, previews, runtime and app.</p></section>
     </section>
     <section id="gallery">
       <h2>Try an example</h2>
@@ -95,7 +97,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
     <section class="box" id="use">
       <div class="line"><h2>Use these settings</h2><button hidden id="share">Copy page link</button></div>
       <p id="shareNote" role="status"></p>
-      <p>This example needs a version after 0.33.0. Run <code>npm install purejsimage</code>. Choose where to run the JavaScript. The browser example uses a file picker. Lambda takes a small file as Base64 text. The Worker takes a POST request.</p>
+      <p>This example needs a version after 0.33.0. Run <code>npm install purejsimage</code>.</p>
       <p>These recipes convert colors to sRGB for the web. None removes camera tags. Basic can keep a name or credit. Check the saved fields before sharing.</p>
       <div class="line"><div id="hosts" role="group" aria-label="Runtime">{hosts.map(host=><button aria-pressed={host==='Browser'}>{host}</button>)}</div><button id="copy" aria-live="polite">Copy code</button></div>
       <p hidden id="targetNote"></p>
@@ -111,9 +113,6 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
           <td>{e.risk}</td><td>{e.remedy}</td>
         </tr>)}</tbody>
       </table>
-      <p>A camera can store a photo on its side. If you erase the orientation tag first, the photo stays sideways. Turn it upright before removing the tag. An HDR photo adds a second picture that tells a screen where to restore highlights. Saving only the first picture loses that map.</p>
-      <h3>How do I check the result?</h3>
-      <p>Open Checked under Your files. The library reads each copy again and checks its format, dimensions, tags and pixels. It cannot judge how the picture looks. Keep the original if you need to edit it later.</p>
       <p><a href="/guides/uploads/">Upload guide</a> · <a href="/guides/react-image-upload/">React upload guide</a> · <a href="/guides/image-memory/">Memory limits</a> · <a href="/convert/">Image converter</a> · <a href="/image-upload-test.md">Markdown</a></p>
     </section>
   </main>
