@@ -1,0 +1,19 @@
+src/codecs/heif.ts
+  s_93c9e64fb07159::t_4e055a52be6f94 2030-2033,2058-2060
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e64a522c29d2f93eec22ab4415124467300b581",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
