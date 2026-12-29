@@ -1008,6 +1008,62 @@ it('fills PNG alpha at the exact JPEG sink limit', async () => {
   expect(exact.toUint8Array()).toEqual(ordinary.bytes)
 })
 
+it('refuses impossible jobs while the entire shared limit is in use', async () => {
+  const input = await fixture()
+  const recipe = { format: 'jpeg', width: 29 } as const
+  const { managedMemory } = await explainConvert(input, recipe, {
+    destination: 'sink',
+    maxManagedBytes: 1,
+  })
+  const cap = managedMemory?.requiredBytes
+  if (!cap) throw Error(managedMemory?.reason)
+  const memoryBudget = new portable.MemoryBudget(cap)
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const sink = { write: vi.fn(async () => {}), async close() {}, abort: vi.fn(async () => {}) }
+  const held = convert(input, recipe, {
+    memoryBudget,
+    sink: {
+      ...sink,
+      async write() {
+        entered.resolve()
+        await release.promise
+      },
+    },
+  })
+  await entered.promise
+  const next = new Uint8ArraySink()
+  const waiting = convert(input, recipe, { memoryBudget, sink: next })
+  try {
+    const options = { memoryBudget, sink }
+    await expect(convert(input, { ...recipe, width: 211 }, options)).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { allowed: cap, bytesWritten: 0 },
+    })
+    await expect(
+      convert(input, recipe, { ...options, maxManagedBytes: cap - 1 }),
+    ).rejects.toMatchObject({ details: { allowed: cap - 1, required: cap } })
+    await expect(
+      portable.convertMany(input, { a: recipe }, { memoryBudget }),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    const gray = await uploadImage().toColourspace('grey16').png().toBuffer()
+    await expect(convert(gray, recipe, options)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+    expect(memoryBudget.usedBytes).toBe(cap)
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledTimes(3)
+  } finally {
+    release.resolve()
+    await held
+    await waiting
+  }
+  expect(next.toUint8Array()).toEqual((await convert(input, recipe)).bytes)
+  expect(memoryBudget.usedBytes).toBe(0)
+})
+
 it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing sinks', async () => {
   const { MemoryBudget } = portable
   const bytes = await fixture()

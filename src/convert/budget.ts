@@ -31,6 +31,7 @@ export const reservations = new WeakMap<MemoryBudget, number>()
 export const resources = Symbol()
 export interface Resources {
   readonly streamBytes: number
+  source(format: string, size: number): void
   grow(bytes: number, ready?: boolean): Promise<void>
 }
 

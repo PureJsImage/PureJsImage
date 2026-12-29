@@ -89,6 +89,7 @@ export async function preparePhotoMemory(
   limits: PhotoFile['limits'],
   budget?: Budget,
 ): Promise<PhotoPlanner> {
+  budget?.[resources]?.source(codec.format, source.size)
   if (codec.format === 'webp')
     return (await import('./managed-webp.ts')).webpInput(codec, source, limits, budget)
   if (codec.format === 'png') {
@@ -622,40 +623,90 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
 // plan fits, the next waiter can inspect a header alongside the running job.
 interface Queue {
   tail: Promise<void>
+  inspections: Promise<void>
   released: PromiseWithResolvers<void>
+  held: number
+  unused: number
+  probe: number
 }
 const queues = new WeakMap<MemoryBudget, Queue>()
 
-function enqueue(pool: MemoryBudget, signal?: AbortSignal) {
+function enqueue(pool: MemoryBudget, stream: boolean, signal?: AbortSignal) {
   const queue = queues.get(pool) ?? {
     tail: Promise.resolve(),
+    inspections: Promise.resolve(),
     released: Promise.withResolvers<void>(),
+    held: 0,
+    unused: 0,
+    probe: 0,
   }
   queues.set(pool, queue)
   const before = queue.tail
   const ready = Promise.withResolvers<void>()
   queue.tail = before.then(() => ready.promise)
+  const previous = queue.inspections
+  const checked = Promise.withResolvers<void>()
+  if (!stream) queue.inspections = previous.then(() => checked.promise)
   let held = 0
+  let unused = 0
+  function update() {
+    // A job can finish while another call is borrowing its unused pages.
+    const used = queue.held + Math.max(0, queue.probe - queue.unused)
+    if (used < pool.usedBytes) {
+      queue.released.resolve()
+      queue.released = Promise.withResolvers<void>()
+    }
+    reservations.set(pool, used)
+  }
   return {
-    async grow(bytes: number, complete: boolean) {
+    // Only one early inspection can retain buffers. Drop its entire plan
+    // before waiting in FIFO order, even when it includes a WebP snapshot.
+    async inspect(run: (reserve: (bytes: number) => void) => Promise<unknown>) {
+      await waitForPromise(previous, signal)
+      if (!queue.held) return
+      const stop = Symbol()
+      try {
+        await run((bytes) => {
+          if (bytes <= 0 || bytes > pool.maxBytes - queue.held + queue.unused) throw stop
+          queue.probe = Math.max(queue.probe, bytes)
+          update()
+        })
+      } catch (error) {
+        if (error !== stop) throw error
+      } finally {
+        queue.probe = 0
+        update()
+        checked.resolve()
+      }
+    },
+    async grow(bytes: number, complete: boolean, spare: number) {
       await waitForPromise(before, signal)
       if (bytes > held) {
         const delta = bytes - held
-        while (delta > pool.maxBytes - pool.usedBytes)
+        while (delta > pool.maxBytes - pool.usedBytes) {
+          checked.resolve()
           await waitForPromise(queue.released.promise, signal)
+        }
         throwIfAborted(signal)
-        reservations.set(pool, pool.usedBytes + delta)
+        queue.held += delta
         held = bytes
+        update()
       }
-      if (complete) ready.resolve()
+      if (complete) {
+        unused = spare
+        queue.unused += unused
+        update()
+        checked.resolve()
+        ready.resolve()
+      }
     },
     release() {
+      checked.resolve()
       ready.resolve()
-      if (!held) return
-      reservations.set(pool, pool.usedBytes - held)
-      held = 0
-      queue.released.resolve()
-      queue.released = Promise.withResolvers<void>()
+      queue.held -= held
+      queue.unused -= unused
+      held = unused = 0
+      update()
     },
   }
 }
@@ -706,17 +757,55 @@ export async function withResources<T, R>(
         const reason = unsupportedWriter(recipe)
         if (reason) refuse(unknownMemory(budget, reason))
       }
-    if (memoryBudget && !explain) ticket = enqueue(memoryBudget, signal)
+    if (memoryBudget && !explain) ticket = enqueue(memoryBudget, !!stream, signal)
     const adapter = stream && (await import('../stream-source.ts'))
     if (stream && inputBytes === undefined) throw invalidInput('Set "inputBytes" for a stream.')
     const streamBytes = adapter ? adapter.streamBytes(inputBytes ?? 0) : 0
+    const bytesInput = input instanceof Uint8Array || input instanceof ArrayBuffer
+    // A byte array supplies views for both read caches. On disk even a
+    // replacement page cannot be longer than the file. Lend only the
+    // outer cache reservation, never rows or storage the sink can retain.
+    let pages = 0
+    let jpeg = false
+    function cache(format: string, size: number) {
+      jpeg = format === 'jpeg'
+      const page = Math.min(size, 262144)
+      if (jpeg) pages = 5 * (262144 - (bytesInput ? 0 : page))
+      else pages = bytesInput ? (format === 'png' ? 5 : 2) * page : 0
+    }
     const lease = {
       streamBytes,
+      source: cache,
       async grow(bytes: number, ready = false) {
         if (!budget || explain) return
         reserveHeaders(budget, bytes + streamBytes)
-        await ticket?.grow(bytes + streamBytes, ready)
+        await ticket?.grow(bytes + streamBytes, ready, pages)
       },
+    }
+    if (ticket && budget && !stream) {
+      reserveHeaders(budget, 262144)
+      await ticket.inspect(async (reserve) => {
+        // The real planner checks refusals before its final grow. Stop
+        // there without opening the caller's sink or retaining a reader.
+        if (!bytesInput) reserve(262144)
+        const probe = {
+          streamBytes: 0,
+          source: cache,
+          async grow(bytes: number, ready = false) {
+            reserveHeaders(budget, bytes)
+            const caches = jpeg && bytes > jpegHeaders ? 2 : 1
+            reserve(ready ? 0 : bytes - caches * pages)
+          },
+        }
+        const settings = {
+          ...rest,
+          ...(signal && { signal }),
+          maxManagedBytes: budget.maxBytes,
+          ...(sink && { sink: { async write() {}, async close() {}, async abort() {} } }),
+          [resources]: probe,
+        }
+        return use(input, settings)
+      })
     }
     await lease.grow(262144)
     throwIfAborted(signal)
