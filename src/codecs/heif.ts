@@ -2027,6 +2027,10 @@ const unpremultiplyRgba = (pixels: Uint8Array): void => {
   }
 }
 
+// This row has bounded SDR values. Handle values below half a unit
+// before adding 0.5 so a value just below the tie cannot round up.
+const sdrByte = (value: number) => (value < 0.5 ? 0 : Math.min(255, (value + 0.5) | 0))
+
 // Each pair shares its chroma. Keep the order of the floating point
 // operations, including both green terms, so rounding stays identical.
 const write420Row = (
@@ -2051,9 +2055,9 @@ const write420Row = (
     const stop = Math.min(end, (x | 1) + 1)
     for (; x < stop; x++) {
       const luma = ((picture.y[sample++] ?? 0) - coefficients.lumaOffset) / coefficients.lumaRange
-      data[target++] = clampByte((luma + red) * 255)
-      data[target++] = clampByte((luma - redGreen - blueGreen) * 255)
-      data[target++] = clampByte((luma + blue) * 255)
+      data[target++] = sdrByte((luma + red) * 255)
+      data[target++] = sdrByte((luma - redGreen - blueGreen) * 255)
+      data[target++] = sdrByte((luma + blue) * 255)
       data[target++] = 255
     }
   }
