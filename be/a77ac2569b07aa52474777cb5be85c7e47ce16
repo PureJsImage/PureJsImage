@@ -1,0 +1,21 @@
+src/convert/budget.ts
+  s_9d32b31cb4bec7::t_3bff47b6bcfd5c 154
+tests/working-memory.test.ts
+  s_9d32b31cb4bec7::t_c7d39f2049671e 1031-1036
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bea77ac2569b07aa52474777cb5be85c7e47ce16",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
