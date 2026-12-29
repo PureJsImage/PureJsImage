@@ -484,6 +484,28 @@ const still = await sharp(ferry(15), { raw: { width: 640, height: 400, channels:
 save('motion.jpg', Buffer.concat([still, clip]))
 console.log('film', clip.length)
 
+// Cast the shadow from the rounded outline of the project mark.
+const mark = await sharp(`${site}/assets/brand/purejsimage-brand-mark-512.png`)
+  .resize(388)
+  .png()
+  .toBuffer()
+const shadow = await sharp({
+  create: { width: 512, height: 512, channels: 4, background: '#00000000' },
+})
+  .composite([{ input: mark, left: 62, top: 80 }])
+  .png()
+  .toBuffer()
+const alpha = await sharp(shadow).blur(16).extractChannel('alpha').raw().toBuffer()
+const ink = Buffer.alloc(512 * 512 * 4)
+for (const [i, a] of alpha.entries()) ink.writeUInt32BE(0x23175000 + Math.round(a * 0.56), i * 4)
+save(
+  'logo.png',
+  await sharp(ink, { raw: { width: 512, height: 512, channels: 4 } })
+    .composite([{ input: mark, left: 62, top: 44 }])
+    .png({ compressionLevel: 9 })
+    .toBuffer(),
+)
+
 // The grid never needs an original file or the experimental HEIC reader.
 for (const [id, name] of Object.entries({
   hdr: 'pixel.jpg',
@@ -495,7 +517,7 @@ for (const [id, name] of Object.entries({
   adobe: 'adobe.jpg',
   p3: 'p3.jpg',
   print: 'print.jpg',
-  logo: '../../assets/brand/purejsimage-brand-mark-512.png',
+  logo: 'logo.png',
   screen: '../app/screenshot.png',
   apng: 'crossing.png',
   fax: 'ferry.tiff',

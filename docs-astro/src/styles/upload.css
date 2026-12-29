@@ -288,7 +288,10 @@
   background: none;
 }
 .upload #failure {
-  color: var(--danger);
+  padding: 12px;
+  border-inline-start: 4px solid var(--danger);
+  background: var(--surface);
+  color: var(--text);
 }
 .upload #failure:empty {
   display: none;

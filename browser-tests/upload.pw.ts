@@ -1,19 +1,37 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
-import { defaults, exampleCode } from '../docs-astro/src/scripts/upload-worker/settings.ts'
-import { checkPrograms } from './upload-programs.ts'
+import { exampleCode } from '../docs-astro/src/scripts/upload-worker/program.ts'
+import { defaults } from '../docs-astro/src/scripts/upload-worker/settings.ts'
+import { checkPrograms, programTest } from './upload-programs.ts'
 
 const route = '/image-upload-test/'
 const input = resolve('docs-astro/public/demo-data/upload/sideways.jpg')
+async function largestDownload(page: Page) {
+  const saved = await page
+    .locator('#outputs a')
+    .last()
+    .evaluate(async (a) => {
+      const bytes = await (await fetch(a.getAttribute('href') ?? '')).arrayBuffer()
+      return Array.from(new Uint8Array(bytes))
+    })
+  return sharp(Buffer.from(saved))
+}
+
 for (const heic of [false, true])
   for (const format of ['webp', 'jpeg', 'avif'] as const)
-    test(`packed programs with ${heic ? 'HEIC' : 'JPEG'} input and ${format} output`, async ({
-      page,
-    }) => {
-      await checkPrograms(page, heic, format)
-    })
+    programTest(
+      `packed programs with ${heic ? 'HEIC' : 'JPEG'} input and ${format} output`,
+      async ({ page, consumer }) => {
+        await checkPrograms(page, consumer, heic ? 'heic' : 'jpeg', format)
+      },
+    )
+
+for (const source of ['svg', 'cut'] as const)
+  programTest(`packed programs for ${source}`, async ({ page, consumer }) => {
+    await checkPrograms(page, consumer, source, 'webp')
+  })
 
 test('only previews load at first and HEIC needs a new choice on every file', async ({
   page,
@@ -98,6 +116,32 @@ for (const first of [0, 5, 10, 15])
       await expect(page.locator('#outputs a')).toHaveCount(
         id === 'cut' ? 0 : id === 'large' || id === 'screen' ? 3 : 2,
       )
+      if (id === 'cut') {
+        await expect(page.locator('#finding')).toContainText('255 of 480')
+        await expect(page.locator('#snippet')).not.toContainText('tolerantDecoding')
+        await page.getByRole('button', { name: 'Show the part that can be read' }).press('Enter')
+        await expect(page.locator('#outputs a')).toHaveCount(2)
+        await expect(page.locator('#snippet')).toContainText("tolerantDecoding: 'partial'")
+        await expect(page.locator('#finding')).toContainText('damaged')
+        await expect(page.locator('#lost')).toContainText('Detail in the damaged area')
+        await expect(page.locator('#after img')).toHaveJSProperty('naturalWidth', 720)
+        if (await page.locator('#before .missing').count())
+          await expect(page.locator('#before .missing')).toHaveText(
+            'This browser cannot show a JPEG file.',
+          )
+        else await expect(page.locator('#before img')).toHaveCount(1)
+        const recovered = await largestDownload(page)
+        expect(await recovered.metadata()).toMatchObject({
+          format: 'webp',
+          width: 720,
+          height: 480,
+        })
+        const lower = await recovered
+          .extract({ left: 0, top: 400, width: 720, height: 80 })
+          .raw()
+          .toBuffer()
+        expect(lower.every((value) => Math.abs(value - 128) < 4)).toBe(true)
+      }
       await expect(page.locator('#before > *').first()).toBeVisible()
       await expect(page.locator('#after > *').first()).toBeVisible()
       await expect(page.locator('#answer')).toContainText('→')
@@ -133,8 +177,10 @@ for (const first of [0, 5, 10, 15])
         await expect(page.locator('#answer')).toHaveText(
           'JPEG, 35 kB, on its side → WebP, 23 kB, upright, no camera tags',
         )
+      if (id === 'logo')
+        await expect(page.locator('#finding')).toContainText('47,532 partly transparent pixels')
       if (id === 'motion') await expect(page.locator('#before video')).toHaveCount(1)
-      if (['apng', 'adobe', 'sideways', 'p3', 'logo', 'cut', 'depth', 'hdr'].includes(id ?? ''))
+      if (['apng', 'adobe', 'sideways', 'p3', 'logo', 'depth', 'hdr'].includes(id ?? ''))
         await expect(page.locator('#before img')).toHaveCount(1)
       await page.locator('#back').click()
     }
@@ -194,9 +240,10 @@ test('format, quality and the joint memory limit follow the latest settings', as
   await expect(page.locator('#outputs a').last()).toHaveAttribute('download', 'large.avif')
   await page.locator('#back').click()
   await page.locator('[data-id=sunrise]').click()
-  await expect(page.locator('#plan')).toContainText(
-    '16-bit PNG samples need larger rows and color tables.',
-  )
+  await expect(page.locator('#plan')).toContainText('Upper bound for all copies')
+  await page.locator('#back').click()
+  await page.locator('[data-id=fax]').click()
+  await expect(page.locator('#plan')).toContainText('The TIFF reader has no managed memory bound.')
   await expect(page.locator('#bars')).toBeEmpty()
   await expect(page.locator('#boundNote')).toBeHidden()
 })
@@ -226,7 +273,7 @@ test('a dropped file named position.jpg shows only what its pixels and tags supp
   await page
     .locator('#pick')
     .setInputFiles({ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('bad') })
-  await expect(page.locator('#failure')).toContainText('Could not make')
+  await expect(page.locator('#failure')).toContainText('text')
   await expect(page.locator('#outputs a')).toHaveCount(0)
 })
 
@@ -257,14 +304,7 @@ test('Basic lists the saved fields and the checks for both sizes', async ({ page
   await page.locator('#checked summary').press('Enter')
   await expect(page.locator('#checks')).toContainText('small · metadata · basic')
   await expect(page.locator('#checks')).toContainText('large · decodes · 300')
-  const saved = await page
-    .locator('#outputs a')
-    .last()
-    .evaluate(async (a) => {
-      const bytes = await (await fetch(a.getAttribute('href') ?? '')).arrayBuffer()
-      return Array.from(new Uint8Array(bytes))
-    })
-  const meta = await sharp(Buffer.from(saved)).metadata()
+  const meta = await (await largestDownload(page)).metadata()
   expect(meta.exif?.includes('Demo camera')).toBe(true)
   await page.locator('[name=metadata]').selectOption('none')
   await expect(page.locator('#checked summary')).toContainText('no camera tags')
@@ -294,19 +334,55 @@ test('local 12 MP photo and wrong name stay private at 200% zoom', async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(780)
   expect(sent).toEqual([])
 })
-test('empty, text and oversized files show errors and clear downloads', async ({ page }) => {
+test('the bytes explain why a file cannot open as a picture', async ({ page }) => {
   await page.goto(route)
-  for (const buffer of [
-    Buffer.alloc(0),
-    Buffer.from('An ordinary text file.'),
-    Buffer.alloc(32 * 1024 ** 2 + 1),
-  ]) {
-    await page.locator('#pick').setInputFiles({ name: 'file.txt', mimeType: 'text/plain', buffer })
-    await expect(page.locator('#failure')).toContainText(
-      buffer.length > 0 && buffer.length < 100 ? 'Could not make' : 'up to 32 MiB',
-    )
+  for (const [buffer, reason] of [
+    [Buffer.alloc(0), 'empty'],
+    [Buffer.from('An ordinary text file.'), 'text'],
+    [Buffer.from('<html><title>404</title></html>'), 'web page'],
+    [Buffer.from('PK\x03\x04'), 'archive'],
+    [Buffer.from('RIFF0000AVI '), 'video'],
+    [Buffer.from('ID3'), 'audio file'],
+    [Buffer.from('0000ftypisom'), 'audio or video'],
+    [Buffer.from('d0cf11e0a1b11ae1', 'hex'), 'Word document'],
+    [Buffer.alloc(32 * 1024 ** 2 + 1), 'up to 32 MiB'],
+  ] as const) {
+    await page
+      .locator('#pick')
+      .setInputFiles({ name: 'picture.jpg', mimeType: 'image/jpeg', buffer })
+    await expect(page.locator('#failure')).toContainText(reason)
+    await expect(page.locator('#recover')).toBeHidden()
     await expect(page.locator('#outputs a')).toHaveCount(0)
   }
+})
+
+test('only SVG content loads the drawing code and the web copy reports its size', async ({
+  page,
+  browserName,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  const svg = () => requests.some((url) => /\/svg-[\w-]+\.js/.test(url))
+  await page.goto(`${route}?example=logo`)
+  await expect(page.locator('#outputs a')).toHaveCount(2)
+  expect(svg()).toBe(false)
+  await page.locator('#pick').setInputFiles({
+    name: 'drawing.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from('<svg viewBox="0 0 48 30"><rect width="48" height="30" fill="red"/></svg>'),
+  })
+  await expect(page.locator('#answer')).toContainText('SVG,')
+  await expect(page.locator('#finding')).toContainText('48 × 30 pixels')
+  await expect(page.locator('#outputs a')).toHaveCount(1)
+  await expect(page.locator('#snippet')).toContainText("import('purejsimage/svg')")
+  if (browserName === 'chromium') expect(svg()).toBe(true)
+  await page.locator('[name=limit]').selectOption('128')
+  await expect(page.locator('#outputs a')).toHaveCount(0)
+  await expect(page.locator('#plan')).toContainText('pixel reader')
+  await expect(page.locator('#targetNote')).toContainText('No copies')
+  await page.locator('#pick').setInputFiles(input)
+  await expect(page.locator('#facts')).toContainText('Orientation 6')
+  await expect(page.locator('#snippet')).not.toContainText('rasterizeSvg')
 })
 
 test('keyboard focus warms the reader without fetching the example', async ({
