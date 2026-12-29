@@ -292,8 +292,11 @@ export function surfaceDataset(
       planeReads: { kind: 'ordered-axis-pairs', pairs: [[xAxisId, yAxisId]] },
     },
   })
+  const counts = storageCounter()
   return {
     descriptor,
+    // The row layout lets a job read whole bands. Without it, a job reads far more often.
+    storage: { counts, plane: async () => source.storage?.({ z: 0, c: 0, t: 0 }) },
     async *readPlane(request) {
       const normalized = xyRequest(descriptor, request)
       const legacyRequest: RasterPlaneRequest = {
@@ -301,6 +304,7 @@ export function surfaceDataset(
         c: 0,
         t: 0,
         resolutionLevel: 0,
+        counter: counts,
         x: normalized.x,
         y: normalized.y,
         width: normalized.width,

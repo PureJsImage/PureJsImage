@@ -21,7 +21,8 @@ const names: Readonly<Record<string, string>> = {
 }
 /** Readers of scientific files give a name that is written out already. */
 export const formatName = (format: string) =>
-  names[format] ?? (/[A-Z ]/u.test(format) ? format : format.toUpperCase())
+  names[format] ??
+  (/[A-Z ]/u.test(format) ? format : format.toUpperCase().replace('JPEGXL', 'JPEG XL'))
 
 /** "a, b and c" */
 export const listed = (items: readonly string[]) =>

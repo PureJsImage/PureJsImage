@@ -11,6 +11,7 @@ import type { EntrySink } from '../writers/entries.ts'
 import { isChain, type Job, type Place, photoJob, takesPicture } from './convert.ts'
 import type { PhotoFile, Plan } from './photo.ts'
 import type { ConvertRecipe } from './recipe.ts'
+import { formatName } from './report.ts'
 import type { ConvertOptions, ConvertStrategy, ManagedMemory } from './types.ts'
 
 /** A limit shared by concurrent calls. Reservations include header inspection. */
@@ -104,10 +105,8 @@ export class Progress {
 export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & { [resources]?: Resources }
 
 export function readerReason(format?: string) {
-  const name =
-    format === 'heif' ? 'HEIF/HEIC' : format === 'jpegxl' ? 'JPEG XL' : format?.toUpperCase()
-  return name
-    ? `The ${name} reader has no managed memory bound. Leave out the memory limit and use limits.maxPixels.`
+  return format
+    ? `The ${formatName(format)} reader has no managed memory bound. Leave out the memory limit and use limits.maxPixels.`
     : 'This reader or chain has no managed memory bound. Leave out the memory limit and use limits.maxPixels.'
 }
 export function dataReaderReason({ session, stored, photo }: Place) {
