@@ -218,6 +218,7 @@ it.each(uploadExamples)('$id matches its bytes, pictures and metadata', async (e
     case 'motion': {
       const start = b.length - 41196
       expect(b.readUInt16BE(start - 2)).toBe(0xffd9)
+      expect(await readXmp(b.subarray(0, start))).toContain('GCamera:MicroVideo="1"')
       expect(await readXmp(b.subarray(0, start))).toContain('GCamera:MicroVideoOffset="41196"')
       expect(b.toString('ascii', start + 4, start + 8)).toBe('ftyp')
       expect(b.readUInt32BE(b.indexOf('trun', start) + 8)).toBe(30)
