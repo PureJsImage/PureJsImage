@@ -1,0 +1,25 @@
+benchmark/generated/ome-zarr-compatibility.json
+  s_8ccd3553d86d61::t_9288469984f8f3 5-6,12,24,75-90,94-109,113-128,164-179,183-198,202-217,221-236,245,258,310-327,331-348,352-369,405-420,424-439,443-458,467,485,540-557,561-578,582-599,603-620,624-641,650,660,667,721-740,744-763,767-786,795,806,856-873,877-894,898-915,989-1008,1012-1031,1035-1054,1058-1077,1081-1100,1104-1123,1163-1182,1222-1241,1250,1261,1315-1332,1336-1353,1357-1374
+benchmark/ome-zarr/official-corpus.json
+  s_8ccd3553d86d61::t_607e3655983abe 3,8,21,35,54,64,72,96
+docs/generated/ome-zarr-compatibility.md
+  s_8ccd3553d86d61::t_50f48c5737aed8 3-4,6
+docs/scientific-ome-zarr.md
+  s_8ccd3553d86d61::t_c05099fdc68d8d 280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cbe47b89786de082f766db7867105fec53c12a0e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
