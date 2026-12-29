@@ -499,6 +499,9 @@ export function rightOf(words: readonly Word[], own: Word) {
   return nearest
 }
 
+/** A unit or a percent sign can stand between a number and the sign after it. */
+export const isAfterNumber = (text: string) => isUnit(text) || /^[%‰°]$/u.test(text)
+
 /** A cell can stop just short of a separate sign, even when a search includes it. */
 export function signApart(
   words: readonly Word[],
@@ -516,7 +519,7 @@ export function signApart(
     return words[at]?.line === end?.line ? words[at] : undefined
   }
   let after = beside(end, last + 1)
-  if (after && after.x < right && isUnit(after.text)) {
+  if (after && after.x < right && isAfterNumber(after.text)) {
     end = after
     last++
     after = beside(end, last + 1)

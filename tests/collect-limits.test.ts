@@ -760,6 +760,10 @@ const cellWords = [
 ] as const
 type CellWord = readonly [string, number, number, number]
 const dollar = ['$', 262, 80, 14] as const
+const besideLabel = (label: number) =>
+  cellWords.map(
+    ([text, x, y, size]): CellWord => [text, x > 200 ? 136 : text === 'Alpha' ? label : x, y, size],
+  )
 const atLeft = cellWords.map(([text, x, y, size]): CellWord => [text, x > 200 ? 150 : x, y, size])
 
 it.each<[name: string, words: readonly CellWord[], drawing: string]>([
@@ -776,6 +780,31 @@ it.each<[name: string, words: readonly CellWord[], drawing: string]>([
     'typed after the amount inside dashed lines',
     [...atLeft, ['-', 320, 80, 14]],
     cellRules('0.6 w [3 2] 0 d'),
+  ],
+  [
+    'drawn beside a label that touches the border',
+    besideLabel(83),
+    `${cellRules()} 124 84 m 131 84 l S`,
+  ],
+  [
+    'drawn between a pale border and the number',
+    besideLabel(80.7),
+    `${cellRules('0.6 w 0.75 G')} 120 84 m 127 84 l S`,
+  ],
+  [
+    'drawn beside a pale box behind the digits',
+    cellWords,
+    `0.9 0.95 1 rg 270 77 38 16 re f 0 g ${cellRules()} 256 84 m 263 84 l S`,
+  ],
+  [
+    'drawn after a separate percent sign',
+    [...atLeft, ['%', 190, 80, 14]],
+    `${cellRules()} 212 84 m 219 84 l S`,
+  ],
+  [
+    'typed far after a separate percent sign',
+    [...atLeft, ['%', 190, 80, 14], ['-', 315, 80, 14]],
+    cellRules(),
   ],
 ])('finds a minus far from its number in a ruled cell: %s', async (name, words, drawing) => {
   for (const turn of [0, 270]) {
@@ -847,4 +876,36 @@ it('does not take the dash behind another number for a sign', async () => {
   expect(found?.value?.value).toBe(23.41)
   const cells = (await readTables(input)).tables.flatMap((t) => t.rows.flatMap((r) => r.values))
   expect(cells.find((v) => v.text === '23.41')?.number).toBe(23.41)
+})
+
+it('checks for a minus after a number with a space in it', async () => {
+  const words = atLeft.map(
+    ([text, x, y, size]): CellWord => [text === '23.41' ? '1 234.5' : text, x, y, size],
+  )
+  const input = sheet(words, `${cellRules()} 199 84 m 206 84 l S`, '', '430 170')
+  const [found] = (await cite(input, { row: 'Alpha', heading: 'Power' })).citations
+  expect(found?.value).toBeUndefined()
+  expect(found?.notes.join(' ')).toContain('sign')
+})
+
+it('checks for a drawn minus beside small type on a large page', async () => {
+  const words: CellWord[] = [
+    ['Device', 47, 435, 7],
+    ['Power', 152, 435, 7],
+    ['Alpha', 47, 421, 7],
+    ['23.41', 152, 421, 7],
+    ['Beta', 47, 407, 7],
+    ['15.17', 152, 407, 7],
+  ]
+  const lines = [
+    '0.5 w',
+    ...[40, 89, 187].map((x) => `${x} 402.8 m ${x} 444.8 l S`),
+    ...[402.8, 416.8, 430.8, 444.8].map((y) => `40 ${y} m 187 ${y} l S`),
+    '143.6 423.1 m 147.1 423.1 l S',
+  ].join(' ')
+  const cells = (await readTables(sheet(words, lines, '', '1191 842'))).tables.flatMap((table) =>
+    table.rows.flatMap((row) => row.values),
+  )
+  expect(cells.find((cell) => cell.text === '23.41')?.number).toBeUndefined()
+  expect(cells.find((cell) => cell.text === '15.17')?.number).toBe(15.17)
 })

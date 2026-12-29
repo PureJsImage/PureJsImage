@@ -2,7 +2,7 @@ import type { Area } from '../engine/types.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
-import { emptyColumn, isUnit, leftOf, type Match, rightOf, signApart } from './match.ts'
+import { emptyColumn, isAfterNumber, leftOf, type Match, rightOf, signApart } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
@@ -35,9 +35,9 @@ function markOn(
   const w = Math.round(word.width * scale)
   const h = Math.round(word.height * scale)
   if (
-    h < 9 ||
+    h < 6 ||
     h > 256 ||
-    w < 5 ||
+    w < 4 ||
     w > 1024 ||
     x < 0 ||
     x + w > size.width ||
@@ -126,8 +126,8 @@ function markOn(
       return 'can be above a fraction bar'
     break
   }
-  // A border can be pale or dashed. The stem of a letter is none. Most columns are blank, so a
-  // few samples of each are enough. Uneven steps do not stay in the gaps of a dotted line.
+  // A border can be pale or dashed. Most columns are blank, so a few samples of each are enough.
+  // Uneven steps do not stay in the gaps of a dotted line.
   const above = Math.max(-y, -Math.round(0.3 * h))
   const below = Math.min(size.height - y, Math.round(1.3 * h))
   const apart = Math.max(1, h >> 3)
@@ -143,13 +143,24 @@ function markOn(
       if (contrast(start + (samples[k] ?? 0) + i * right) <= pale && ++blank > most) return false
     const at = (x + i + 0.5) / scale
     const middle = word.y + word.height / 2
-    return !words.some(
+    const over = words.find(
       (other) =>
         other.x < at &&
         other.x + other.width > at &&
         other.y < middle &&
         other.y + other.height > middle,
     )
+    if (!over) return true
+    // The stem of a letter ends with its word. A border goes on above and below it.
+    let outside = 0
+    let inked = 0
+    for (const sample of samples) {
+      const level = (y + sample / down + 0.5) / scale
+      if (level > over.y && level < over.y + over.height) continue
+      outside++
+      if (contrast(start + sample + i * right) > pale) inked++
+    }
+    return outside > 2 && inked >= 0.5 * outside
   }
   // Stop at the first ink. A line through a cell, a border and a row of
   // leaders all continue beyond the short stroke of a minus.
@@ -166,7 +177,7 @@ function markOn(
     while (i > to && !isBorder(i)) i--
     if (i <= to) edges.push([-1, Math.round(before.x * scale) - x, before])
   }
-  if (after && isUnit(after.text)) {
+  if (after && isAfterNumber(after.text)) {
     const to = Math.round(after.x * scale) - x
     let i = w
     while (i < to && !isBorder(i)) i++
@@ -178,6 +189,12 @@ function markOn(
     // The next border shows how far the cell goes. The edge of a digit is none.
     let border = 1 + (h >> 3)
     while (border <= room && !isBorder(edge + step * border)) border++
+    if (border <= near) {
+      // Beyond the edge of a box behind the digits all columns differ from it. That is no line.
+      let k = 1
+      while (k <= h >> 1 && isBorder(edge + step * (border + k))) k++
+      if (k > h >> 1) border = room + 1
+    }
     const reach = border > room ? near : border - 1
     // A typed dash counts like a drawn one when it is the last word before that border. In a range
     // there is another number behind it.
@@ -221,7 +238,7 @@ function markOn(
         if (k <= bottom) continue
       }
       let k = 0
-      while (k <= length && !ink(i + step * k, j)) k++
+      while (k <= length && !ink(i + step * k, j) && !isBorder(i + step * k)) k++
       // Another dash continues a leader. A vertical border ends the cell.
       if (k <= length && !isBorder(i + step * k)) continue
       const x0 = (x + left) / scale
@@ -268,9 +285,12 @@ const marks = new WeakMap<Word, string>()
 
 /** The drawing check sees the whole row. A ruled cell can exclude a stored sign. */
 export function markOf(words: readonly Word[], match: Match) {
-  const [first, second] = match.words.map((index) => words[index])
-  const word = /^\p{Sc}+$/u.test(first?.text ?? '') ? second : first
-  const mark = match.mark ?? (word && marks.get(word))
+  const own = match.words.flatMap((index) => words[index] ?? [])
+  const first = /^\p{Sc}+$/u.test(own[0]?.text ?? '') ? own[1] : own[0]
+  // A number can have a space in it, and the sign can stand after its last part. When the match
+  // begins with a sign, it has its sign already.
+  const last = /\d/u.test(first?.text ?? '') && own.findLast((word) => /\d/u.test(word.text))
+  const mark = match.mark ?? (first && marks.get(first)) ?? (last ? marks.get(last) : undefined)
   return match.ruled && mark === separateSign ? undefined : mark
 }
 
