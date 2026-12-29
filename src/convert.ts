@@ -2,7 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import { canvasBackground, formatColorSemantics } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { invalidInput, unsupportedOperation } from './errors.ts'
+import { invalidInput, rejectInput, rejectOperation } from './errors.ts'
 import {
   type PixelBlock,
   type PixelFormat,
@@ -49,7 +49,7 @@ export const isConvertiblePixelFormat = (format: PixelFormat): format is Convert
 
 const validateBackground = (value: string): void => {
   if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
-    throw invalidInput('Pixel conversion background must be #RRGGBB')
+    rejectInput('Pixel conversion background must be #RRGGBB')
   }
 }
 
@@ -57,7 +57,7 @@ export const validateConvertPixelFormatOptions = (
   options: Readonly<ConvertPixelFormatOptions>,
 ): void => {
   if (!isConvertiblePixelFormat(options.format)) {
-    throw invalidInput(`Pixel conversion output format ${options.format} is unsupported`)
+    rejectInput(`Pixel conversion output format ${options.format} is unsupported`)
   }
   if (
     options.range !== undefined &&
@@ -65,13 +65,13 @@ export const validateConvertPixelFormatOptions = (
       !Number.isFinite(options.range.maximum) ||
       options.range.minimum >= options.range.maximum)
   ) {
-    throw invalidInput('Pixel conversion range must contain increasing finite endpoints')
+    rejectInput('Pixel conversion range must contain increasing finite endpoints')
   }
   if (
     options.alpha !== undefined &&
     (!Number.isFinite(options.alpha) || options.alpha < 0 || options.alpha > 1)
   ) {
-    throw invalidInput('Pixel conversion alpha must be from 0 through 1')
+    rejectInput('Pixel conversion alpha must be from 0 through 1')
   }
   if (options.alphaRemoval?.mode === 'background')
     validateBackground(options.alphaRemoval.background)
@@ -105,9 +105,7 @@ export const convertedPixelColorSemantics = (
   outputFormat: PixelFormat,
 ): PixelColorSemantics | undefined => {
   if (semantics?.alpha === 'premultiplied') {
-    throw unsupportedOperation(
-      'Pixel format conversion does not support explicitly premultiplied alpha input',
-    )
+    rejectOperation('Pixel format conversion does not support explicitly premultiplied alpha input')
   }
   return formatColorSemantics(semantics, outputFormat)
 }
@@ -139,7 +137,7 @@ export const convertPixelBlocks = async function* (
 ): AsyncGenerator<PixelBlock> {
   validateConvertPixelFormatOptions(options)
   if (!isConvertiblePixelFormat(inputFormat)) {
-    throw unsupportedOperation(`Pixel conversion does not support ${inputFormat} input`)
+    rejectOperation(`Pixel conversion does not support ${inputFormat} input`)
   }
   const destination = typeof byteAlpha === 'object' ? byteAlpha : undefined
   const input = pixelStorage(inputFormat)
@@ -147,22 +145,22 @@ export const convertPixelBlocks = async function* (
   const inputFloat = input.sampleType === 'floating-point'
   const outputFloat = output.sampleType === 'floating-point'
   if (outputFloat) {
-    throw unsupportedOperation('Pixel conversion does not currently produce float output')
+    rejectOperation('Pixel conversion does not currently produce float output')
   }
   if (inputFloat && options.range === undefined) {
-    throw invalidInput('Float pixel conversion requires an explicit finite range')
+    rejectInput('Float pixel conversion requires an explicit finite range')
   }
   if (!inputFloat && options.range !== undefined) {
-    throw invalidInput('Pixel conversion range is only supported for float input')
+    rejectInput('Pixel conversion range is only supported for float input')
   }
   if (input.channels > 1 && output.channels === 1) {
-    throw unsupportedOperation('RGB to grayscale conversion requires an explicit color conversion')
+    rejectOperation('RGB to grayscale conversion requires an explicit color conversion')
   }
   if (input.channels < output.channels && output.channels === 4 && options.alpha === undefined) {
-    throw invalidInput('Adding an alpha channel requires an explicit normalized alpha value')
+    rejectInput('Adding an alpha channel requires an explicit normalized alpha value')
   }
   if (input.channels === 4 && output.channels < 4 && options.alphaRemoval === undefined) {
-    throw invalidInput('Removing alpha requires an explicit background or discard policy')
+    rejectInput('Removing alpha requires an explicit background or discard policy')
   }
   const inputMaximum = inputFloat ? 1 : sampleMaximum(inputFormat)
   const inputMaxima = new Float64Array(input.channels)

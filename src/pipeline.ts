@@ -4,11 +4,10 @@ import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
-import { invalidInput, unsupportedOperation } from './errors.ts'
-import { positiveInteger } from './limits.ts'
+import { rejectInput, rejectOperation } from './errors.ts'
 import { selectJpegCredits } from './jpeg-credits-hook.ts'
 import type { ImageLimits } from './limits.ts'
-import { validateImageDimensions, validateInputSize } from './limits.ts'
+import { positiveInteger, validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
 import { netpbmMime } from './netpbm-mime.ts'
 import type { PixelBlock, PixelFormat, PixelRowFilter } from './pixel.ts'
@@ -593,7 +592,7 @@ export { parseBackground } from './canvas-color.ts'
 export function validBackground(background: unknown): asserts background is Background | undefined {
   if (background === undefined || background === 'transparent') return
   if (typeof background !== 'string' || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(background)) {
-    throw invalidInput('Background must be transparent, #RRGGBB, or #RRGGBBAA')
+    rejectInput('Background must be transparent, #RRGGBB, or #RRGGBBAA')
   }
 }
 
@@ -603,7 +602,7 @@ export const validateCrop = (
   operation: Extract<PipelineOperation, { type: 'crop' }>,
 ): void => {
   if (operation.x + operation.width > width || operation.y + operation.height > height) {
-    throw invalidInput(
+    rejectInput(
       `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${width}x${height}`,
     )
   }
@@ -613,7 +612,7 @@ export const createCropOperation = (options: CropOptions): PipelineOperation => 
   const { x, y, width, height } = options
   for (const [name, value] of Object.entries({ x, y, width, height })) {
     if (!Number.isSafeInteger(value) || (name === 'x' || name === 'y' ? value < 0 : value < 1)) {
-      throw invalidInput(`Crop ${name} is invalid. Use x, y, width, height`)
+      rejectInput(`Crop ${name} is invalid. Use x, y, width, height`)
     }
   }
   return Object.freeze({ type: 'crop', x, y, width, height })
@@ -623,7 +622,7 @@ export const createRotateOperation = (
   degrees: number,
   options: RotateOptions = {},
 ): PipelineOperation => {
-  if (!Number.isFinite(degrees)) throw invalidInput('Rotate degrees must be finite')
+  if (!Number.isFinite(degrees)) rejectInput('Rotate degrees must be finite')
   validBackground(options.background)
   return Object.freeze({
     type: 'rotate',
@@ -634,9 +633,9 @@ export const createRotateOperation = (
 
 export const normalizedRotation = (degrees: number): number => ((degrees % 360) + 360) % 360
 export const createWindowOperation = (options: WindowOptions): PipelineOperation => {
-  if (!Number.isFinite(options.center)) throw invalidInput('Window center must be finite')
+  if (!Number.isFinite(options.center)) rejectInput('Window center must be finite')
   if (!Number.isFinite(options.width) || options.width <= 0) {
-    throw invalidInput('Window width must be finite and above zero')
+    rejectInput('Window width must be finite and above zero')
   }
   return Object.freeze({ type: 'window', options: Object.freeze({ ...options }) })
 }
@@ -660,13 +659,13 @@ export const createConvertPixelFormatOperation = (
 
 const validateTransformOptions = (value: unknown): void => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw invalidInput('Expected transform options')
+    rejectInput('Expected transform options')
   }
 }
 
 const finiteInRange = (name: string, value: number, min: number, max: number): number => {
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw invalidInput(`${name} must be in [${min}, ${max}]`)
+    rejectInput(`${name} must be in [${min}, ${max}]`)
   }
   return value
 }
@@ -677,7 +676,7 @@ export const createCompositeOperation = (
   limits?: ImageLimits,
 ): Extract<PipelineOperation, { overlay: Uint8Array }> => {
   if (!(overlay instanceof Uint8Array) || overlay.length === 0) {
-    throw invalidInput('Expected overlay bytes or a layer')
+    rejectInput('Expected overlay bytes or a layer')
   }
   if (limits) validateInputSize(overlay.byteLength, limits)
   return Object.freeze({
@@ -693,12 +692,11 @@ export const compositePlacement = (
 ) => {
   validateTransformOptions(options)
   const { left, top, gravity = defaultGravity, opacity = 1, blend } = options
-  if (blend !== undefined && typeof blend !== 'function')
-    throw invalidInput('Invalid composite blend')
+  if (blend !== undefined && typeof blend !== 'function') rejectInput('Invalid composite blend')
   if ([left, top].some((offset) => offset !== undefined && !Number.isSafeInteger(offset))) {
-    throw invalidInput('Invalid composite offset')
+    rejectInput('Invalid composite offset')
   }
-  if (!compositeGravities.includes(gravity)) throw invalidInput('Invalid composite gravity')
+  if (!compositeGravities.includes(gravity)) rejectInput('Invalid composite gravity')
   return Object.freeze({
     gravity,
     ...(blend && { blend }),
@@ -719,7 +717,7 @@ export const createBlurOperation = (options: BlurOptions = {}): PipelineOperatio
 export const createModulateOperation = (options: ModulateOptions = {}): PipelineOperation => {
   validateTransformOptions(options)
   const { brightness = 1, saturation = 1, hue = 0, lightness = 0 } = options
-  if (!Number.isFinite(hue)) throw invalidInput('hue must be finite')
+  if (!Number.isFinite(hue)) rejectInput('hue must be finite')
   return Object.freeze({
     type: 'modulate',
     options: Object.freeze({
@@ -771,11 +769,11 @@ export const createLutOperation = (options: LutOptions): PipelineOperation => {
     rgba8: 4,
   }
   if (!(options.table instanceof Uint8Array)) {
-    throw invalidInput('LUT table must be a Uint8Array')
+    rejectInput('LUT table must be a Uint8Array')
   }
   const expectedBytes = 256 * channels[options.format]
   if (!Number.isSafeInteger(expectedBytes) || options.table.byteLength !== expectedBytes) {
-    throw invalidInput(`LUT ${String(options.format)} table must contain ${expectedBytes} bytes`)
+    rejectInput(`LUT ${String(options.format)} table must contain ${expectedBytes} bytes`)
   }
   return Object.freeze({
     type: 'lut',
@@ -824,20 +822,20 @@ export const createResizeOperation = (
   optionalChoice('Resize fit', options.fit, ['cover', 'contain', 'fill', 'inside', 'outside'])
   optionalChoice('Resize colorSpace', colorSpace, ['encoded', 'linear-light'])
   if (width === undefined && height === undefined) {
-    throw invalidInput('Resize requires a width or height')
+    rejectInput('Resize requires a width or height')
   }
   if ((options.fit || position || background) && (!width || !height)) {
-    throw invalidInput('Resize fit, position, and background require both width and height')
+    rejectInput('Resize fit, position, and background require both width and height')
   }
   const { fit = 'cover' } = options
   validBackground(background)
   if (background !== undefined && fit !== 'contain')
-    throw invalidInput('Resize background requires contain')
+    rejectInput('Resize background requires contain')
   if (position !== undefined) {
     if (!width || !height || (fit !== 'cover' && fit !== 'contain'))
-      throw invalidInput('Position requires cover or contain')
+      rejectInput('Position requires cover or contain')
     if (typeof position === 'string') {
-      if (!compositeGravities.includes(position)) throw invalidInput('Invalid resize gravity')
+      if (!compositeGravities.includes(position)) rejectInput('Invalid resize gravity')
     } else {
       if (
         fit !== 'cover' ||
@@ -849,7 +847,7 @@ export const createResizeOperation = (
         position.x > 1 ||
         position.y > 1
       )
-        throw invalidInput('Cover focal coordinates must be between 0 and 1')
+        rejectInput('Cover focal coordinates must be between 0 and 1')
       return Object.freeze({
         ...options,
         type: 'resize' as const,
@@ -874,7 +872,7 @@ const optionalChoice = (
   choices: readonly (string | number | boolean)[],
 ) => {
   if (value !== undefined && !choices.includes(value))
-    throw invalidInput(`${name} must be one of ${choices.join(', ')}`)
+    rejectInput(`${name} must be one of ${choices.join(', ')}`)
 }
 
 const optionalInteger = (
@@ -884,12 +882,11 @@ const optionalInteger = (
   max: number,
 ): void => {
   if (value !== undefined && (!Number.isInteger(value) || value < min || value > max))
-    throw invalidInput(`${name} must be an integer from ${min} to ${max}`)
+    rejectInput(`${name} must be an integer from ${min} to ${max}`)
 }
 
 export const optionalBoolean = (name: string, value: boolean | undefined): void => {
-  if (value !== undefined && typeof value !== 'boolean')
-    throw invalidInput(`${name} must be a boolean`)
+  if (value !== undefined && typeof value !== 'boolean') rejectInput(`${name} must be a boolean`)
 }
 
 export const validateAvifLossless = ({
@@ -912,12 +909,12 @@ export const validateAvifLossless = ({
     (rgb && background !== undefined) ||
     ((rgb || (lossless && (bitDepth ?? 8) > 8)) && (quality ?? alpha ?? effort) !== undefined)
   )
-    throw invalidInput('Pixel-lossless AVIF excludes RGB backgrounds, quality, effort and alpha')
+    rejectInput('Pixel-lossless AVIF excludes RGB backgrounds, quality, effort and alpha')
 }
 
 export const validateAvifTileSize = (size: unknown): number => {
   if (typeof size !== 'number' || !(size >= 64 && size <= 2048 && size % 64 === 0))
-    throw invalidInput('AVIF tileSize must be a multiple of 64 from 64 to 2048')
+    rejectInput('AVIF tileSize must be a multiple of 64 from 64 to 2048')
   return size
 }
 
@@ -938,12 +935,12 @@ export const validateJpegCoefficientOptions = (options: JpegEncodeOptions): void
   const { preserveCoefficients, trimEdges } = options
   optionalBoolean('preserveCoefficients', preserveCoefficients)
   if (trimEdges !== undefined && (typeof trimEdges !== 'boolean' || !preserveCoefficients))
-    throw invalidInput('trimEdges requires preserveCoefficients and a boolean')
+    rejectInput('trimEdges requires preserveCoefficients and a boolean')
   if (
     preserveCoefficients &&
     Object.keys(options).some((key) => key !== 'trimEdges' && key !== 'preserveCoefficients')
   )
-    throw invalidInput('preserveCoefficients excludes re-encode settings')
+    rejectInput('preserveCoefficients excludes re-encode settings')
 }
 
 export const createJpegEncodeOperation = (
@@ -965,15 +962,15 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
   optionalInteger('JPEG XL maxOutputBytes', maxOutputBytes, 1, 134_217_728)
   optionalChoice('JPEG XL mode', mode, ['lossless', 'lossy'])
   if (progressive !== undefined && (typeof progressive !== 'boolean' || mode !== 'lossy'))
-    throw invalidInput('JPEG XL progressive requires a boolean and mode: lossy')
+    rejectInput('JPEG XL progressive requires a boolean and mode: lossy')
   if (distance !== undefined && mode !== 'lossy')
-    throw invalidInput('JPEG XL distance requires mode: lossy')
+    rejectInput('JPEG XL distance requires mode: lossy')
   if (distance !== undefined) finiteInRange('JPEG XL lossy distance', distance, 0.25, 25)
   optionalChoice('JPEG XL effort', effort, [1, 3, 5, 7, 9])
   optionalBoolean('JPEG XL container', options.container)
   optionalBoolean('JPEG XL gainMap', options.gainMap)
   if (options.gainMap && options.container === false)
-    throw invalidInput('JPEG XL gain maps require container output')
+    rejectInput('JPEG XL gain maps require container output')
   optionalChoice('JPEG XL codestreamLevel', codestreamLevel, ['auto', 5, 10])
   optionalInteger('JPEG XL sampleBitDepth', options.sampleBitDepth, 8, 32)
   optionalInteger('JPEG XL alphaBitDepth', options.alphaBitDepth, 8, 32)
@@ -999,12 +996,11 @@ export const createWebpEncodeOperation = (options: WebpEncodeOptions): PipelineO
   optionalInteger('WebP quality', options.quality, 1, 100)
   optionalBoolean('WebP lossless', options.lossless)
   optionalBoolean('WebP lowMemory', options.lowMemory)
-  if (options.lowMemory && options.lossless)
-    throw invalidInput('WebP lowMemory requires lossy output')
+  if (options.lowMemory && options.lossless) rejectInput('WebP lowMemory requires lossy output')
   optionalInteger('WebP effort', options.effort, 0, 6)
   optionalInteger('WebP nearLossless', options.nearLossless, 0, 100)
   if (options.nearLossless !== undefined && options.lossless !== true) {
-    throw invalidInput('WebP nearLossless requires lossless: true')
+    rejectInput('WebP nearLossless requires lossless: true')
   }
   optionalInteger('WebP loop', options.loop, 0, 65_535)
   return encodeOperation('webp', options)
@@ -1023,7 +1019,7 @@ export const createIcoEncodeOperation = (options: IcoEncodeOptions): PipelineOpe
       sizes.length > 16 ||
       sizes.some((size) => !Number.isInteger(size) || size < 1 || size > 256))
   ) {
-    throw invalidInput('ICO sizes must list 1 to 16 integers from 1 to 256')
+    rejectInput('ICO sizes must list 1 to 16 integers from 1 to 256')
   }
   return encodeOperation('ico', sizes === undefined ? {} : { sizes: Object.freeze([...sizes]) })
 }
@@ -1036,7 +1032,7 @@ export const createGifEncodeOperation = (options: GifEncodeOptions): PipelineOpe
 
 const optionalPositive = (name: string, value: number | undefined): void => {
   if (value !== undefined && (!Number.isFinite(value) || value <= 0))
-    throw invalidInput(`${name} must be finite and greater than zero`)
+    rejectInput(`${name} must be finite and greater than zero`)
 }
 
 export const createHdrEncodeOperation = (options: HdrEncodeOptions): PipelineOperation => {
@@ -1059,10 +1055,10 @@ export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): Pipel
   optionalChoice('PFM endian', endian, ['little', 'big'])
   optionalPositive('PFM scale', scale)
   if (format === 'pam' && options.ascii === true) {
-    throw invalidInput('PAM does not have an ASCII encoding')
+    rejectInput('PAM does not have an ASCII encoding')
   }
   if (format === 'pfm' && (options.ascii !== undefined || bitDepth !== undefined)) {
-    throw invalidInput('PFM does not use ascii or bitDepth options')
+    rejectInput('PFM does not use ascii or bitDepth options')
   }
   return encodeOperation('netpbm', options)
 }
@@ -1076,10 +1072,10 @@ export const createTgaEncodeOperation = (options: TgaEncodeOptions): PipelineOpe
 export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineOperation => {
   const { layout, format, rowsPerStrip, tileWidth, tileHeight } = options
   if (options.compression !== undefined && options.compression !== 'deflate') {
-    throw invalidInput('TIFF compression must be deflate')
+    rejectInput('TIFF compression must be deflate')
   }
   if (options.predictor !== undefined && options.predictor !== 'horizontal') {
-    throw invalidInput('TIFF predictor must be horizontal')
+    rejectInput('TIFF predictor must be horizontal')
   }
   optionalChoice('TIFF layout', layout, ['strips', 'tiles'])
   optionalChoice('TIFF format', format, ['classic', 'bigtiff', 'auto'])
@@ -1087,14 +1083,14 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   positiveDimension('TIFF tileWidth', tileWidth)
   positiveDimension('TIFF tileHeight', tileHeight)
   if (layout === 'tiles' && rowsPerStrip !== undefined) {
-    throw invalidInput('TIFF rowsPerStrip requires layout: strips')
+    rejectInput('TIFF rowsPerStrip requires layout: strips')
   }
   if (
     layout === 'tiles' &&
     ((tileWidth !== undefined && tileWidth % 16 !== 0) ||
       (tileHeight !== undefined && tileHeight % 16 !== 0))
   ) {
-    throw invalidInput('TIFF tile dimensions must be multiples of 16')
+    rejectInput('TIFF tile dimensions must be multiples of 16')
   }
   optionalInteger('TIFF compressionLevel', options.compressionLevel, 0, 9)
   return encodeOperation('tiff', options)
@@ -1133,7 +1129,7 @@ export const planJpegCoefficients = (
   limits: ImageLimits,
 ) => {
   if (codec.format !== 'jpeg' || !codec.jpegCoefficients)
-    throw unsupportedOperation('preserveCoefficients requires a coefficient-capable JPEG source')
+    rejectOperation('preserveCoefficients requires a coefficient-capable JPEG source')
   return codec.jpegCoefficients(source, operations, limits)
 }
 

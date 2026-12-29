@@ -1,7 +1,7 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { invalidInput } from './errors.ts'
+import { rejectInput } from './errors.ts'
 import { halfFloat } from './float16.ts'
 
 const formats = [
@@ -80,7 +80,7 @@ export function checkOrderedRows(
     block.format !== format ||
     shortPixelRows(block, rowBytes)
   )
-    throw invalidInput(`${label} requires ordered, full-width pixel blocks`)
+    rejectInput(`${label} requires ordered, full-width pixel blocks`)
 }
 
 /** A view can end at its last pixel, without the padding between rows. */
@@ -116,7 +116,7 @@ export async function* orderedPixelBlocks(
         !Number.isSafeInteger(block.stride) ||
         !hasCompleteRows(block, format, rowBytes)
       ) {
-        throw invalidInput('Expected complete, ordered pixel rows')
+        rejectInput('Expected complete, ordered pixel rows')
       }
     } catch (error) {
       block.release?.()
@@ -125,7 +125,7 @@ export async function* orderedPixelBlocks(
     y += block.height
     yield block
   }
-  if (y !== height) throw invalidInput('Incomplete pixel rows')
+  if (y !== height) rejectInput('Incomplete pixel rows')
 }
 
 export interface PixelStorageDescriptor {
@@ -168,7 +168,7 @@ const descriptors = new Map<PixelFormat, PixelStorageDescriptor>()
 export function pixelStorage(format: PixelFormat): PixelStorageDescriptor {
   const cached = descriptors.get(format)
   if (cached) return cached
-  if (!formats.includes(format)) throw invalidInput('Unknown pixel format')
+  if (!formats.includes(format)) rejectInput('Unknown pixel format')
   const descriptor = describeStorage(format)
   descriptors.set(format, descriptor)
   return descriptor
@@ -177,7 +177,7 @@ export function pixelStorage(format: PixelFormat): PixelStorageDescriptor {
 export const pixelBytesPerPixel = (format: PixelFormat): number => {
   const descriptor = pixelStorage(format)
   if (descriptor.layout !== 'interleaved') {
-    throw invalidInput(`${format} does not have a fixed interleaved bytes-per-pixel value`)
+    rejectInput(`${format} does not have a fixed interleaved bytes-per-pixel value`)
   }
   return descriptor.channels * descriptor.bytesPerSample
 }
@@ -276,7 +276,7 @@ const normalizeCieBlocks = async function* (
     const rowBytes = block.width * bytesPerPixel
     if (!hasCompleteRows(block, format, rowBytes) || block.displayRanges !== undefined) {
       block.release?.()
-      throw invalidInput(`${xyz ? 'XYZ' : 'CIE Y'} normalization received an invalid pixel block`)
+      rejectInput(`${xyz ? 'XYZ' : 'CIE Y'} normalization received an invalid pixel block`)
     }
     const outputStride = xyz ? block.width * 3 : block.width
     const output = new Uint8Array(outputStride * block.height)
@@ -348,9 +348,9 @@ export const normalizePixelBlocks = async function* (
   }
   const numeric = pixelStorage(format)
   if (numeric.layout === 'planar' || format === 'rgb8' || format === 'rgba8')
-    throw invalidInput(`Normalization does not support ${format} pixels`)
+    rejectInput(`Normalization does not support ${format} pixels`)
   if (invalidDisplayRanges(options.displayRanges, numeric.channels)) {
-    throw invalidInput('Numeric normalization display ranges are invalid')
+    rejectInput('Numeric normalization display ranges are invalid')
   }
   const sourceRowBytes = (width: number): number =>
     width * numeric.channels * numeric.bytesPerSample
@@ -375,7 +375,7 @@ export const normalizePixelBlocks = async function* (
       invalidDisplayRanges(block.displayRanges, numeric.channels)
     ) {
       block.release?.()
-      throw invalidInput('Numeric normalization received an invalid pixel block')
+      rejectInput('Numeric normalization received an invalid pixel block')
     }
     const outputStride = block.width * numeric.channels
     const output = new Uint8Array(outputStride * block.height)
@@ -450,7 +450,7 @@ export async function* filterPixelRows(
   })
   const rowAt = (y: number) => {
     const row = ring[Math.min(height - 1, Math.max(0, y)) % ring.length]
-    if (!row) throw invalidInput('Missing source row')
+    if (!row) rejectInput('Missing source row')
     return row
   }
   const capacity = Math.min(height, 16, Math.max(1, Math.floor(65536 / outputStride)))

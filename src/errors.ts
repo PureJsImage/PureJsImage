@@ -100,3 +100,11 @@ export function missingGlobal(missing: string, cause?: ReferenceError): never {
     details: { missing },
   })
 }
+
+export function rejectInput(message: string): never {
+  throw invalidInput(message)
+}
+
+export function rejectOperation(message: string): never {
+  throw unsupportedOperation(message)
+}

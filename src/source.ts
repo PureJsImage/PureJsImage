@@ -1,6 +1,6 @@
 import type { AbortOptions } from './abort.ts'
 import { combineAbortSignals, throwIfAborted } from './abort.ts'
-import { ImageError, invalidInput, truncatedInput } from './errors.ts'
+import { ImageError, rejectInput, truncatedInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { positiveInteger, validateInputSize } from './limits.ts'
 import type { SourceIdentity } from './source-identity-contract.ts'
@@ -111,10 +111,8 @@ interface BufferedRegion {
 }
 
 export const readLength = (size: number, offset: number, length: number): number => {
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw invalidInput('Read offset must be non-negative')
-  if (!Number.isSafeInteger(length) || length < 0)
-    throw invalidInput('Read length must be non-negative')
+  if (!Number.isSafeInteger(offset) || offset < 0) rejectInput('Read offset must be non-negative')
+  if (!Number.isSafeInteger(length) || length < 0) rejectInput('Read length must be non-negative')
   return offset >= size ? 0 : Math.min(length, size - offset)
 }
 
@@ -130,7 +128,7 @@ export class MemorySource implements ImageSource {
     this.#data = data instanceof Uint8Array ? data : new Uint8Array(data)
     this.size = this.#data.byteLength
     if (options.identity !== undefined && options.identity.size !== this.size) {
-      throw invalidInput('Invalid source identity size')
+      rejectInput('Invalid source identity size')
     }
     this.#identity =
       options.identity === undefined
@@ -248,7 +246,7 @@ class ValidatedSource implements ImageSource {
 
     throwIfAborted(options.signal)
     if (!(data instanceof Uint8Array)) {
-      throw invalidInput(`ImageSource read at offset ${offset} did not return a Uint8Array`)
+      rejectInput(`ImageSource read at offset ${offset} did not return a Uint8Array`)
     }
     if (data.byteLength < expected) {
       throw truncatedInput(
@@ -256,7 +254,7 @@ class ValidatedSource implements ImageSource {
       )
     }
     if (data.byteLength > expected) {
-      throw invalidInput(
+      rejectInput(
         `ImageSource returned ${data.byteLength} bytes for a ${expected}-byte read at offset ${offset}`,
       )
     }
@@ -466,7 +464,7 @@ export const createImageSource = async (
   )
     source = new ValidatedSource(input)
   else
-    throw invalidInput(
+    rejectInput(
       'Pass a File, Blob, Uint8Array or ArrayBuffer. Open a URL with HttpRangeSource.open(url), and a path in Node.js with openAsBlob(path).',
     )
 
@@ -477,7 +475,7 @@ export const createImageSource = async (
     options.buffering !== 'automatic' &&
     options.buffering !== 'none'
   )
-    throw invalidInput('Image source buffering policy is invalid')
+    rejectInput('Image source buffering policy is invalid')
   return options.buffering === 'none' ||
     source instanceof MemorySource ||
     source instanceof BufferedSource
@@ -509,7 +507,7 @@ export class SourceReader {
 
   constructor(source: ImageSource, offset = 0, blockSize = 65_536) {
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > source.size) {
-      throw invalidInput(`Invalid reader offset: ${offset}`)
+      rejectInput(`Invalid reader offset: ${offset}`)
     }
     this.#source = source
     this.#blockSize = blockSize
@@ -541,8 +539,7 @@ export class SourceReader {
   }
 
   async read(length: number): Promise<Uint8Array> {
-    if (!Number.isSafeInteger(length) || length < 0)
-      throw invalidInput('Read length must be non-negative')
+    if (!Number.isSafeInteger(length) || length < 0) rejectInput('Read length must be non-negative')
     if (length === 0) return new Uint8Array()
 
     const bufferOffset = this.position - this.#bufferStart
@@ -565,8 +562,7 @@ export class SourceReader {
   }
 
   skip(length: number): void {
-    if (!Number.isSafeInteger(length) || length < 0)
-      throw invalidInput('Skip length must be non-negative')
+    if (!Number.isSafeInteger(length) || length < 0) rejectInput('Skip length must be non-negative')
     const next = this.position + length
     if (next > this.#source.size)
       throw truncatedInput(`Skip exceeds input size at offset ${this.position}`)
