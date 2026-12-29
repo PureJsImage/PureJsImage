@@ -1,11 +1,12 @@
 import type { ImageCodec } from '../codec.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { decoderFor, isUrl } from '../host-globals.ts'
+import { type RecognizedInputFormat, requiresOptIn } from '../input-format.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { positiveInteger, validateInputSize } from '../limits.ts'
 import { isDrawnPage } from '../picture.ts'
 import type { ImageSink } from '../sink.ts'
-import { type ImageSource, sameSourceBuffers } from '../source.ts'
+import { type ImageSource, MemorySource, sameSourceBuffers } from '../source.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { isChain, type Job, type Place, photoJob, takesPicture } from './convert.ts'
 import type { PhotoFile, Plan } from './photo.ts'
@@ -185,12 +186,16 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
   return {
     caller,
     input,
-    // The outer session owns the source through planning and encoding.
-    scope: (source: ImageSource): ImageSource => ({
-      size: source.size,
-      read: source.read.bind(source),
-      ...sameSourceBuffers(source),
-    }),
+    // Keep a private source through nested sessions. A byte array still
+    // permits a complete JPEG marker walk without copying the file.
+    scope(source: ImageSource): ImageSource {
+      if (
+        source instanceof MemorySource &&
+        (file instanceof Uint8Array || file instanceof ArrayBuffer)
+      )
+        return new MemorySource(file)
+      return { size: source.size, read: source.read.bind(source), ...sameSourceBuffers(source) }
+    },
     async prepare(
       codec: ImageCodec,
       source: ImageSource,
@@ -214,22 +219,18 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       return planner
     },
     ...(budget && {
-      refuse: (format?: string) => refuse(unknownMemory(budget, readerReason(format))),
+      refuse: () => refuse(unknownMemory(budget)),
       // Use only the header. Running the full reader search has no memory bound.
-      async checkText(header: Uint8Array, limits: PhotoFile['limits']) {
-        if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
-        const text = decoderFor().decode(header, { stream: true })
-        if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
-        const { signatureMatches } = await import('../scientific/reader-signatures.ts')
-        if (signatureMatches(header).length) return
-        const { strayFile } = await import('../inspect/stray.ts')
-        const { failure } = await import('../inspect/failure.ts')
-        const issue = failure(unsupportedFormat(''), {
-          limits,
-          candidates: [],
-          stray: strayFile(header),
-        })
-        throw unsupportedFormat(issue.message)
+      async checkHeader(
+        header: Uint8Array,
+        limits: PhotoFile['limits'],
+        recognized?: RecognizedInputFormat,
+        supplied?: ImageCodec,
+      ) {
+        const format = recognized?.registeredFormat
+        if (format && !requiresOptIn(format)) return
+        if (!recognized && !supplied) await checkText(header, limits)
+        refuse(unknownMemory(budget, readerReason(recognized?.name ?? supplied?.format)))
       },
       checkInput(input: unknown) {
         if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
@@ -265,4 +266,20 @@ export function photoStrategy(plan: Plan, scale = 1, memory?: ManagedMemory): Co
     repeat,
     reason: memory?.reason ?? 'Use the requested format and size.',
   }
+}
+
+async function checkText(header: Uint8Array, limits: PhotoFile['limits']) {
+  if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
+  const text = decoderFor().decode(header, { stream: true })
+  if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
+  const { signatureMatches } = await import('../scientific/reader-signatures.ts')
+  if (signatureMatches(header).length) return
+  const { strayFile } = await import('../inspect/stray.ts')
+  const { failure } = await import('../inspect/failure.ts')
+  const issue = failure(unsupportedFormat(''), {
+    limits,
+    candidates: [],
+    stray: strayFile(header),
+  })
+  throw unsupportedFormat(issue.message)
 }

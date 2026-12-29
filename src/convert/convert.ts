@@ -161,8 +161,7 @@ async function quickPhoto(
   )
   const recognized = recognizeInputFormat(header)
   const format = recognized?.registeredFormat
-  if (memory?.checkText && !recognized && !supplied) await memory.checkText(header, limits)
-  if (reject && (!format || requiresOptIn(format))) reject(recognized?.name)
+  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
   if (!supplied) {
     if (requiresOptIn(format))
       throw unsupportedFormat(
@@ -545,7 +544,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
         const { managedMany } = await import('./managed.ts')
         return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))
       },
-      explain ? photoMemory() : photoMemory(budget, file),
+      explain ? photoMemory(undefined, file) : photoMemory(budget, file),
     )
   }
   const entry = {
@@ -682,7 +681,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
             }
           : plan
       }
-      return open(file, [recipe], options, explain, job.budget && photoMemory())
+      return open(file, [recipe], options, explain, job.budget && photoMemory(undefined, file))
     },
   }
   return entry

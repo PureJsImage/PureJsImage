@@ -1510,3 +1510,8 @@ it('explains the input reader before suggesting a writer', async () => {
   )
   expect(managedMemory?.reason).toMatch(/AVIF reader.*limits[.]maxPixels/u)
 })
+
+it('checks JPEG scan markers beyond the first page of a byte array', async () => {
+  const input = Buffer.concat([await fixture(), Buffer.alloc(262144)])
+  await exactUpload(input, { format: 'jpeg', width: 32, metadata: 'basic' })
+})
