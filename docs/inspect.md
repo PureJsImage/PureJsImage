@@ -68,11 +68,10 @@ If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `sta
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 | `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
-For rejected uploads, `details.input` can identify text, empty files or media.
-See [upload errors](uploads.md#errors).
+Check `details?.input` on the report or folder entry for [rejected uploads](uploads.md#errors).
 
-`open` checks only the header. `can` lists commands in a shell
-and options, programs or requests in code. A `reason` explains why a step is unavailable.
+`open` checks only the header. For losses, run [convert with describe](convert.md#see-what-was-lost).
+`can` lists commands and options. `reason` explains unavailable steps.
 
 The report leaves out the names of channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.

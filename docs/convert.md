@@ -16,7 +16,7 @@ npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
 `width` sets the largest width. A small original stays small. `maxBytes` can shrink it further.
-Read the final `width` and `height` from the result. For an exact canvas, set both with `fit: 'contain'`.
+For an exact canvas, set both with `fit: 'contain'`.
 Photos come out upright in sRGB. Encoding strips tags by default.
 
 ## Recipe
@@ -24,13 +24,13 @@ Photos come out upright in sRGB. Encoding strips tags by default.
 | Field | Meaning |
 | --- | --- |
 | `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. CLI default is the extension. |
-| `accept` | Several formats keep only the first frame. For animated chat use `format: 'webp'` with `maxBytes`. |
+| `accept` | Several formats keep only frame 0. For animation use `format: 'webp'` with `maxBytes`. |
 | `width`, `height` | Largest size, same shape. |
 | `fit` | With both sides set, `inside` (default) fits the box, `cover` crops, `contain` pads and `fill` stretches. |
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | Frame or page, from 0. |
-| `background` | Fill transparency, `contain` borders and missing samples. White is `#ffffff`. |
+| `background` | Fill transparency, padding and gaps. Padding defaults to white (`#ffffff`). |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
@@ -93,7 +93,7 @@ console.log(small.size <= 8_000, small.recipe.quality) // true 63
 Quality drops to 50 before shrinking. With `cover`, `contain` or `fill` it can drop to 1.
 
 On `LIMIT_EXCEEDED`, check `error.details.limit`. For `maxBytes`, `smallest` gives
-the smallest trial. A fixed canvas can force low quality.
+the smallest trial.
 
 <a id="limit-memory-for-one-jpeg-resize"></a>
 <a id="which-limit-applies"></a>
@@ -201,12 +201,11 @@ Users and distributors, including commercial services, must check their licensin
 Save as `chat.js`. Add `<input type="file">` and `<img>` to the page.
 
 ```js
-import { convert } from 'purejsimage'
-
 const input = document.querySelector('input')
 const img = document.querySelector('img')
 input.onchange = async () => {
   if (!input.files.length) return
+  const { convert } = await import('purejsimage/convert')
   const { bytes, mimeType } = await convert(input.files[0],
     { format: 'webp', width: 1600, maxBytes: 500_000 })
   URL.revokeObjectURL(img.src)
@@ -219,7 +218,7 @@ npx esbuild chat.js --bundle --minify --splitting --format=esm --outdir=dist
 ```
 
 Serve all of `dist`. Load `<script type="module" src="dist/chat.js"></script>`.
-Vite, webpack and Next.js split by default, so codecs load on demand. Without a build step, import
+Vite, webpack and Next.js split by default. Without a build step, import
 from `https://cdn.jsdelivr.net/npm/purejsimage`. Pin the version in production.
 
 ## SVG to PNG
@@ -234,7 +233,7 @@ console.log((await convert(svg, { format: 'png' })).width) // 8
 
 ## Other steps: createImageLibrary
 
-Filter, draw or keep metadata. Only the codecs you pass are available.
+Filter, draw or keep metadata. Only the codecs you pass work.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -247,6 +246,8 @@ await photo.resize({ width: 480 }).grayscale().sharpen().keepExif().jpeg().toFil
 console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
-`resize({ width, height })` crops to fill. Use `withoutEnlargement: true` to avoid enlarging.
+`resize({ width, height })` crops to fill. Set `withoutEnlargement: true` to avoid enlarging.
+Center a smaller PNG on a clear canvas:
+`images.create({ width: 256, height: 256 }).composite(bytes, { gravity: 'center' }).webp().toUint8Array()`.
 
 [Steps](index.md#convert) and [optional WebAssembly](https://purejsimage.com/api/#wasm-acceleration).
