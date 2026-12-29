@@ -256,13 +256,13 @@ We bundled the five [example jobs](../examples/cloudflare-dynamic-worker/jobs) f
 with esbuild in Node.js. None had a remaining dynamic import, `eval` or `new Function`.
 The counts are in bytes. Run `node sizes.ts` in the example folder for the installed version.
 
-| Job | Example export | npm 0.31.0 | Gzip | npm 0.32.0 | Gzip |
+| Job | Example export | npm 0.32.0 | Gzip | npm 0.33.0 | Gzip |
 | --- | --- | ---: | ---: | ---: | ---: |
-| thumbnail | JPEG to width 800 | 245,237 | 90,370 | 244,876 | 91,337 |
-| page | Page 1 to PNG | 991,895 | 384,927 | 1,063,800 | 417,714 |
-| cite | Value and citation | 4,878,982 | 1,715,964 | 5,544,578 | 1,972,575 |
-| plane | Sum one TIFF plane | 397,355 | 137,079 | 396,607 | 139,689 |
-| command | All commands | 5,140,568 | 1,819,481 | 5,732,440 | 2,042,868 |
+| thumbnail | JPEG to width 800 | 244,876 | 91,337 | 251,028 | 94,422 |
+| page | Page 1 to PNG | 1,063,800 | 417,714 | 1,070,255 | 421,676 |
+| cite | Value and citation | 5,544,578 | 1,972,575 | 5,560,392 | 1,982,030 |
+| plane | Sum one TIFF plane | 396,607 | 139,689 | 401,174 | 142,191 |
+| command | All commands | 5,732,440 | 2,042,868 | 5,765,584 | 2,060,551 |
 
 ## Local measurements
 
