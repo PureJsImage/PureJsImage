@@ -462,12 +462,14 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
   const options = { quality: recipe.quality ?? defaultQuality.jpeg ?? 80 }
   const outputs = ['output']
   let peak = 0
+  const deep = plan.file.codec.format === 'png' && plan.file.metadata.bitDepth === 16
   let axes = 0
   let largest: WorkingMemoryBuffer[] = []
   function measure(x: number, y: number) {
     const buffers: WorkingMemoryBuffer[] = []
-    pngResize(plan.area, plan.geometry.orientation, x, y, channels, recipe, (kind, bytes) => {
-      if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 512 * 1024))
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, deep, recipe, (kind, bytes) => {
+      if (kind === 'filters')
+        axes = Math.max(axes, bytes - (deep || channels === 1 ? 0 : 512 * 1024))
       buffers.push({ kind, bytes, outputs })
     })
     const { scratch } = encoderStorage({ width: x, height: y, options })

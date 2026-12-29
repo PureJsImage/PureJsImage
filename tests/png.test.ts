@@ -1802,7 +1802,6 @@ describe('PNG resize memory', () => {
     const cases = [
       [interlaced, 'Interlaced'],
       [animated, 'Animated'],
-      [specializedPng(2, 1, 16, 2, new Uint8Array(13)), '16-bit'],
       [specializedPng(2, 1, 16, 0, new Uint8Array(5)), '16-bit'],
     ] as const
     for (const [bytes, reason] of cases) {

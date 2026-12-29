@@ -1457,3 +1457,12 @@ it('charges all progressive coefficients for an unaligned crop', async () => {
   })
   expect(buffers?.some((b) => b.kind === 'coefficients')).toBe(true)
 })
+
+it.each(['jpeg', 'webp', 'png'] as const)(
+  'keeps the native 16-bit resize before %s encoding',
+  async (format) => {
+    const input = await uploadImage().toColourspace('rgb16').png().toBuffer()
+    expect(input[24]).toBe(16)
+    await exactUpload(input, { format, width: 27, height: 29, fit: 'cover' })
+  },
+)

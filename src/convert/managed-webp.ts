@@ -343,6 +343,7 @@ async function raster(
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)
     return 'For size trials choose a width and height totaling at most 8192 pixels.'
+  const deep = plan.file.codec.format === 'png' && plan.file.metadata.bitDepth === 16
   let axes = 0
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
@@ -357,8 +358,8 @@ async function raster(
         if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
         else resize.push({ kind, bytes, outputs })
       })
-    pngResize(plan.area, plan.geometry.orientation, x, y, channels, recipe, (kind, bytes) => {
-      if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, deep, recipe, (kind, bytes) => {
+      if (kind === 'filters') axes = Math.max(axes, bytes - (deep || channels === 1 ? 0 : 524288))
       resize.push({ kind, bytes, outputs })
     })
     const cost = passBytes(resize)

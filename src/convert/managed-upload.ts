@@ -79,7 +79,13 @@ export async function uploadBuffers(
     if (reader === undefined) return 'Choose JPEG, PNG or WebP for verification.'
     // After closing the decoder the verifier rebuilds the expected tags
     // from the original file. It still holds the encoded result.
-    const decode = reader + (basic && format === 'webp' ? saved : 0)
+    // verificationBytes prices four 8-bit samples. A deep PNG also
+    // needs the low bytes of the two scanlines and both output bands.
+    const low =
+      format === 'png' && file.metadata.bitDepth === 16
+        ? 8 * width * (1 + Math.min(32, height)) + 12 * 65536 * 4 + 262144
+        : 0
+    const decode = reader + low + (basic && format === 'webp' ? saved : 0)
     peak = Math.max(peak, headers + saved + Math.max(decode, walks.tags + tags))
   }
   if (peak + tags > encoding)
