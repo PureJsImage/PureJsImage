@@ -547,6 +547,51 @@ const d50ToD65 = Float64Array.of(
   1.3299098,
 )
 
+function rgbToSrgb(profile: Uint8Array, allTags: ReadonlyMap<string, IccTag>) {
+  const red = xyzTag(profile, requiredTag(allTags, 'rXYZ'))
+  const green = xyzTag(profile, requiredTag(allTags, 'gXYZ'))
+  const blue = xyzTag(profile, requiredTag(allTags, 'bXYZ'))
+  const colorants = Float64Array.of(
+    red[0],
+    green[0],
+    blue[0],
+    red[1],
+    green[1],
+    blue[1],
+    red[2],
+    green[2],
+    blue[2],
+  )
+  return multiply3x3(xyzToSrgb, multiply3x3(d50ToD65, colorants))
+}
+
+/** Invert the matrix and the three tone curves for one sRGB canvas color. */
+export function profileBackground(profile: Uint8Array, hex: string): `#${string}` {
+  const { allTags } = validatedProfile(profile)
+  const linear = (start: number) =>
+    nclxToLinear(13, Number.parseInt(hex.slice(start, start + 2), 16) / 255)
+  const rgb = multiplyMatrixVector(inverse3x3(rgbToSrgb(profile, allTags)), [
+    linear(1),
+    linear(3),
+    linear(5),
+  ])
+  const bytes = ['rTRC', 'gTRC', 'bTRC'].map((name, i) => {
+    const tag = requiredTag(allTags, name)
+    const wanted = rgb[i] ?? 0
+    let low = 0,
+      high = 1
+    for (let step = 0; step < 16; step++) {
+      const middle = (low + high) / 2
+      if (curveValue(profile, tag, middle) < wanted) low = middle
+      else high = middle
+    }
+    return Math.round((255 * (low + high)) / 2)
+      .toString(16)
+      .padStart(2, '0')
+  })
+  return `#${bytes.join('')}`
+}
+
 const rgbTransform = (
   profile: Uint8Array,
   allTags: ReadonlyMap<string, IccTag>,
@@ -563,21 +608,7 @@ const rgbTransform = (
   if (!matrixAndCurves) {
     return rgbLutTransform(profile, requiredTag(allTags, 'A2B0'), pcs, inputEntries)
   }
-  const red = xyzTag(profile, requiredTag(allTags, 'rXYZ'))
-  const green = xyzTag(profile, requiredTag(allTags, 'gXYZ'))
-  const blue = xyzTag(profile, requiredTag(allTags, 'bXYZ'))
-  const colorants = Float64Array.of(
-    red[0],
-    green[0],
-    blue[0],
-    red[1],
-    green[1],
-    blue[1],
-    red[2],
-    green[2],
-    blue[2],
-  )
-  const matrix = multiply3x3(xyzToSrgb, multiply3x3(d50ToD65, colorants))
+  const matrix = rgbToSrgb(profile, allTags)
   const redCurve = curveLut(profile, requiredTag(allTags, 'rTRC'), inputEntries)
   const greenCurve = curveLut(profile, requiredTag(allTags, 'gTRC'), inputEntries)
   const blueCurve = curveLut(profile, requiredTag(allTags, 'bTRC'), inputEntries)
