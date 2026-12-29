@@ -277,7 +277,7 @@ storage or downloads a complete image. Root identity evidence is not presented a
 every chunk in the store.
 Results are classified as `PASS`, `UNSUPPORTED_CODEC`, `UNSUPPORTED_DTYPE`,
 `UNSUPPORTED_METADATA`, `INVALID`, or `NETWORK_FAILURE`. A different reviewed manifest path may be
-passed as the first argument. The checked-in roots cover IDR, BIA, Sanger, SSBD, and OME 2024
+passed as the first argument. The checked-in roots cover IDR, BIA, Sanger, and OME 2024
 Challenge stores. The corpus explicitly asserts OME-NGFF 0.4/Zarr v2, OME-NGFF 0.5/Zarr v3,
 regular chunks, `sharding_indexed`, multidimensional Z and T, multiple OMERO channels, labels, an
 HCS well/field, and bioformats2raw series. The IDR0044 time-series sample has 532 T positions. A
