@@ -339,8 +339,8 @@ async function raster(
   const { recipe, size, limit } = plan
   const { width, height } = plan.area
   const { width: w, height: h } = size
-  if (recipe.fit === 'contain' || w > width || h > height)
-    return 'Padding or enlargement has no bound. Choose inside, cover or fill sizing.'
+  if (recipe.fit !== 'contain' && (w > width || h > height))
+    return 'Enlargement has no bound. Choose inside sizing.'
   const { pngResize, pngWriter, guardPng } = await import('../png-working-memory.ts')
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)
@@ -349,6 +349,7 @@ async function raster(
   let axes = 0
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
+  const pngFormat = channels === 3 || recipe.background ? 'rgb8' : 'rgba8'
   const pngTrials = recipe.format === 'png' && limit < Infinity
   let pngFile = 0
   function measure(x: number, y: number) {
@@ -406,7 +407,7 @@ async function raster(
           const { width: x, height: y } = request
           if (x > w || y > h) throw invalidInput('PNG trial exceeds the planned size.')
           const { primary, indexed } = pngWriter(x, y, 4, 'sink', () => {})
-          const guarded = guardPng(pngCodec, x, y, 'rgba8', 'sink', primary, indexed)
+          const guarded = guardPng(pngCodec, x, y, pngFormat, 'sink', primary, indexed)
           if (!guarded.createEncoder) throw invalidInput('Missing PNG writer')
           return guarded.createEncoder(sink, request)
         },
@@ -417,7 +418,7 @@ async function raster(
     return {
       buffers,
       codec,
-      writer: guardPng(pngCodec, w, h, 'rgba8', budget.destination, primary, indexed),
+      writer: guardPng(pngCodec, w, h, pngFormat, budget.destination, primary, indexed),
     }
   }
   if (recipe.format !== 'webp') return 'Choose JPEG, PNG or WebP output.'
@@ -425,7 +426,7 @@ async function raster(
     plan,
     job,
     budget,
-    channels === 4 ? 'rgba8' : channels === 3 ? 'rgb8' : 'gray8',
+    channels === 4 ? 'rgba8' : channels === 3 || size.resize?.fit === 'contain' ? 'rgb8' : 'gray8',
     add,
   )
   if (typeof writer === 'string') return writer

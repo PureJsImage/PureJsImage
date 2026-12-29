@@ -1555,3 +1555,12 @@ it('plans named data outputs without promising a memory bound', async () => {
   const result = await portable.convertMany(input, { a })
   expect(plan.outputs.a?.width).toBe(result.a.width)
 })
+
+it('prices the padded canvas and the filled rows for each still writer', async () => {
+  const recipe = { fit: 'contain', width: 55, height: 55, background: '#125678' } as const
+  for (const kind of ['jpeg', 'png', 'webp'] as const) {
+    const input = await uploadImage().toFormat(kind).toBuffer()
+    for (const format of ['jpeg', 'png', 'webp'] as const)
+      await exactUpload(input, { ...recipe, format })
+  }
+})

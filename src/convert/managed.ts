@@ -143,7 +143,8 @@ async function photoBuffers(
     recipe.format !== 'webp' &&
     file.codec.format !== 'webp' &&
     recipe.format !== file.codec.format &&
-    !(file.codec.format === 'png' && recipe.format === 'jpeg')
+    !(file.codec.format === 'png' && recipe.format === 'jpeg') &&
+    !(recipe.fit === 'contain' && recipe.format === 'png' && plan.limit === Infinity)
   )
     return `${file.codec.format.toUpperCase()} to ${recipe.format?.toUpperCase()} has no bound. Choose ${file.codec.format.toUpperCase()} or WebP output.`
   const base = await file.planner(
@@ -169,7 +170,8 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
     await budget[resources]?.grow(jpegHeaders + decoderBytes)
   }
-  if (recipe.region) return (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
+  if (recipe.region || recipe.format === 'png')
+    return (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
   const { explainImage, explainJpegTrials } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)
   const jpeg = encode(
