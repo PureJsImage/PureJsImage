@@ -140,7 +140,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     )
     const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
     expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
-      'e0766fda1c2179ddb2a2bc0d8f678f6f305ab46e7a5f3666d1466ee0d4fd9bb0',
+      '356c1e63228ca418008ce32ee62c1bc6731d9b79b667aeec4970aa2f1b1a0b48',
     )
   })
 

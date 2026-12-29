@@ -672,6 +672,44 @@ const finalizeChroma = (
   sums.fill(0)
 }
 
+// A bright background pulls the linear average toward white. Restore
+// chroma in proportion to the luma range. Give near-white pixels room
+// above nominal white so the stronger chroma does not tint the paper.
+const balanceHighlights = (
+  y: Uint8Array,
+  u: Uint8Array,
+  v: Uint8Array,
+  width: number,
+  height: number,
+): void => {
+  const stride = (width + 1) >> 1
+  for (let row = 0; row + 1 < height; row += 2) {
+    let j = (row >> 1) * stride
+    const start = row * width
+    for (let x = 0; x + 1 < width; x += 2, j++) {
+      const i = start + x
+      const a = y[i] ?? 0
+      const b = y[i + 1] ?? 0
+      const c = y[i + width] ?? 0
+      const d = y[i + width + 1] ?? 0
+      const high = Math.max(a, b, c, d)
+      if (high < 225) continue
+      const range = high - Math.min(a, b, c, d)
+      if (range < 40) continue
+      const gain = 1 + (2 * range) / 219
+      const blue = Math.round(((u[j] ?? 128) - 128) * gain)
+      const red = Math.round(((v[j] ?? 128) - 128) * gain)
+      u[j] = clampByte(128 + blue)
+      v[j] = clampByte(128 + red)
+      const lift = Math.round((Math.abs(blue) + Math.abs(red)) * 0.35)
+      if (a >= 230) y[i] = Math.min(255, a + lift)
+      if (b >= 230) y[i + 1] = Math.min(255, b + lift)
+      if (c >= 230) y[i + width] = Math.min(255, c + lift)
+      if (d >= 230) y[i + width + 1] = Math.min(255, d + lift)
+    }
+  }
+}
+
 const prepareEdges = (
   plane: ReconstructionPlane,
   offset: number,
@@ -2158,6 +2196,7 @@ const createVp8Frame = (
     vSource: Uint8Array,
     alpha: Uint8Array | undefined,
   ) => {
+    balanceHighlights(ySource, uSource, vSource, width, bandHeight)
     const chromaHeight = Math.ceil(bandHeight / 2)
     for (let y = 0; y < bandHeight; y += 16, row++) {
       const yPadded = padBand(ySource, width, bandHeight, y, paddedYWidth, 16, yScratch)
