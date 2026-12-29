@@ -2700,7 +2700,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     const capacity = this.#streaming ? bufferedRows : height
     this.#y = new Uint8Array(width * capacity)
     const chromaPixels = Math.ceil(width / 2) * Math.ceil(capacity / 2)
-    const directRgb = this.#channels === 3 && kernel === undefined
+    const directRgb = this.#channels === 3
     this.#u = new Uint8Array(chromaPixels)
     this.#v = new Uint8Array(chromaPixels)
     const band = Math.ceil(width / 2) * Math.min(8, Math.ceil(height / 2))
@@ -2742,7 +2742,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     )
       throw invalidInput('WebP encoder requires ordered, full-width pixel blocks')
     const chromaWidth = Math.ceil(this.#width / 2)
-    if (this.#channels === 3 && this.#kernel === undefined) {
+    if (this.#channels === 3) {
       const u = this.#u
       const v = this.#v
       const pending = this.#pendingRgb
@@ -2805,7 +2805,7 @@ export class LossyWebpEncoder implements ImageEncoder {
               break
             }
         // Complete opaque bands need no alpha copy or chroma accumulators.
-        if (opaque && height === 16 && !this.#kernel) {
+        if (opaque && height === 16) {
           const y = this.#expectedY - this.#bandTop
           for (let i = 0; i < height; i += 2)
             writeRgb8Pair(
@@ -2845,47 +2845,15 @@ export class LossyWebpEncoder implements ImageEncoder {
     const yBand = this.#y.subarray((top - this.#bandTop) * this.#width)
     const alphaBand = this.#alphaBand
     let transparent = false
-    const accelerated = this.#kernel?.vp8RgbToYuv420(
-      data,
-      stride,
-      this.#width,
-      height,
-      this.#channels as 1 | 3 | 4,
-      first,
-    )
-    if (accelerated) {
-      const pixelOffset = first * this.#width
-      yBand.set(accelerated.y, pixelOffset)
-      if (alphaBand && accelerated.alpha) {
-        alphaBand.set(accelerated.alpha, pixelOffset)
-        for (let i = 0; i < accelerated.alpha.length; i++) {
-          if (accelerated.alpha[i] !== 255) {
-            transparent = true
-            break
-          }
-        }
-      }
-    }
-    if (!accelerated && alphaBand) {
+    // The optional kernel averages in sRGB. Share the linear conversion
+    // across encoders and keep the kernel for alpha compression.
+    if (alphaBand) {
       transparent = writeRgbaYuv(data, stride, this.#width, height, first, yBand, sums, alphaBand)
     } else {
-      for (let row = 0; row < height; row += 1) {
-        for (let x = 0; x < this.#width; x += 1) {
-          const source = row * stride + x * this.#channels
-          const red = data[source] ?? 0
-          const green = this.#channels === 1 ? red : (data[source + 1] ?? 0)
-          const blue = this.#channels === 1 ? red : (data[source + 2] ?? 0)
-          const y = first + row
-          // The optional kernel supplies luma. Its chroma sums are in sRGB.
-          if (!accelerated)
-            yBand[y * this.#width + x] = clampByte(
-              ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16,
-            )
-          const i = 3 * ((y >> 1) * chromaWidth + (x >> 1))
-          sums[i] = (sums[i] ?? 0) + (linear[red] ?? 0)
-          sums[i + 1] = (sums[i + 1] ?? 0) + (linear[green] ?? 0)
-          sums[i + 2] = (sums[i + 2] ?? 0) + (linear[blue] ?? 0)
-        }
+      for (let row = 0; row < height; row++) {
+        const offset = (first + row) * this.#width
+        for (let x = 0; x < this.#width; x++)
+          yBand[offset + x] = ((220 * (data[row * stride + x] ?? 0) + 128) >> 8) + 16
       }
     }
     if (transparent && !this.#alpha) {

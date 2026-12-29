@@ -158,10 +158,16 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
     'keeps $kind lossy YUV conversion identical across low-memory bands',
     async ({ kind, url }) => {
       const input = createRgbaFixture(57, 291)
-      const accelerated = codecWithArtifact(kind, url)
+      let conversions = 0
+      const accelerated = codecWithArtifact(kind, url, {
+        kernelOperation(operation) {
+          if (operation === 'vp8-rgb-to-yuv420') conversions++
+        },
+      })
       expect(await encode(accelerated, input, false, undefined, 80, true)).toEqual(
         await encode(webpCodec, input, false, undefined, 80, true),
       )
+      expect(conversions).toBe(0)
     },
   )
   it.each(artifacts)(
