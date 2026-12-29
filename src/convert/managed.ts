@@ -96,7 +96,11 @@ export async function preparePhotoMemory(
   if (codec.format === 'png') {
     const { pngWorkingMemory } = await import('../png-working-memory.ts')
     if (budget) {
-      await budget[resources]?.grow(6 * Math.min(source.size, 262144 + 12) + 65536)
+      const lease = budget[resources]
+      const scan = 6 * Math.min(source.size, 262144 + 12) + 65536
+      // Until the chunk walk finishes the only copies for byte input
+      // are IHDR (33 bytes) and the four-byte chunk names, one at a time.
+      await lease?.grow(scan, false, lease.probeBytes ? 65536 - 64 : 0)
       let headers = 0
       const { reason, missing } = await pngWorkingMemory({ codec, source }, (bytes) => {
         headers = bytes
@@ -104,7 +108,6 @@ export async function preparePhotoMemory(
       })
       if (reason) refuse(budget, reason, missing ? { missing } : undefined)
       // The extra CRC read is a view during inspection of a byte array.
-      const lease = budget[resources]
       await lease?.grow(headers, false, lease.probeBytes ? 65536 : 0)
     }
     return async (plan, job, budget) => {
@@ -779,10 +782,15 @@ export async function withResources<T, R>(
     const bytesInput = input instanceof Uint8Array || input instanceof ArrayBuffer
     // The outer source supplies views for bytes and direct reads for
     // local paths. Other sources can have a four-page read-ahead cache.
-    const direct = bytesInput || typeof input === 'string'
+    const direct =
+      bytesInput ||
+      typeof input === 'string' ||
+      (typeof Blob === 'function' && input instanceof Blob)
     let pages = 0
+    let crc = 0
     function cache(type: string, size: number) {
       const page = Math.min(size, 262144)
+      crc = type === 'png' && bytesInput ? 65536 : 0
       if (type === 'jpeg') pages = jpegPages - (direct ? 0 : 5 * page)
       else if (type === 'png' && bytesInput) pages = 6 * Math.min(size, 262144 + 12)
       else pages = bytesInput ? 3 * page : 0
@@ -793,7 +801,7 @@ export async function withResources<T, R>(
       async grow(bytes: number, ready = false) {
         if (!budget || explain) return
         reserveHeaders(budget, bytes + streamBytes)
-        await ticket?.grow(bytes + streamBytes, ready, pages)
+        await ticket?.grow(bytes + streamBytes, ready, pages + crc)
       },
     }
     if (ticket && budget && !stream) {

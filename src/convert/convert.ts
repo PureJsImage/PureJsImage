@@ -311,7 +311,9 @@ export function createSingleConvert<Source>(
     if (isStream(input)) throw invalidInput('Set "inputBytes" for a stream.')
     const options = pick(supplied, sourceOptions)
     const { signal, reader } = options
-    const abort = pick(options, ['signal'])
+    const abort = memory?.directBlob
+      ? { ...pick(options, ['signal']), buffering: 'none' as const }
+      : pick(options, ['signal'])
     const { formats } = await host.platform()
     memory?.checkInput?.(input)
     if (isDrawnPage(input)) {

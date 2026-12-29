@@ -1113,6 +1113,36 @@ it('refuses impossible jobs while the entire shared limit is in use', async () =
   expect(memoryBudget.usedBytes).toBe(0)
 })
 
+it('can reject a gray PNG beside a tiny upload or a Blob', async () => {
+  const gray = await uploadImage().toColourspace('grey16').png().toBuffer()
+  const tiny = sharp({ create: { width: 1, height: 1, channels: 3, background: 'red' } })
+  const blob = new Blob([Uint8Array.from(await fixture()), new Uint8Array(262144)])
+  const recipe = { format: 'jpeg', width: 29 } as const
+  for (const file of [blob, await tiny.clone().png().toBuffer(), await tiny.webp().toBuffer()]) {
+    const { managedMemory } = await explainConvert(file, recipe, {
+      destination: 'sink',
+      maxManagedBytes: 1,
+    })
+    if (!managedMemory?.requiredBytes) throw Error(managedMemory?.reason)
+    const memoryBudget = new portable.MemoryBudget(managedMemory.requiredBytes)
+    const ordinary = await convert(file, recipe)
+    const sink = new Uint8ArraySink()
+    const close = sink.close.bind(sink)
+    sink.close = async () => {
+      await expect(
+        convert(gray, recipe, { memoryBudget, signal: AbortSignal.timeout(2000) }),
+      ).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        details: { input: 'bytes', bytesWritten: 0 },
+      })
+      await close()
+    }
+    await convert(file, recipe, { memoryBudget, sink })
+    expect(sink.toUint8Array()).toEqual(ordinary.bytes)
+    expect(memoryBudget.usedBytes).toBe(0)
+  }
+})
+
 it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing sinks', async () => {
   const { MemoryBudget } = portable
   const bytes = await fixture()

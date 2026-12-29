@@ -249,6 +249,8 @@ export function photoMemory(
   return {
     caller,
     input,
+    // A Blob already gives stable slices. The decoder still owns its cache.
+    directBlob: !!budget?.[resources] && typeof Blob === 'function' && file instanceof Blob,
     // Explanations can quote a bound above the limit, but they cannot
     // open an opt-in reader without the caller's explicit choice.
     optIn(message: string) {
