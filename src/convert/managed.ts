@@ -769,7 +769,7 @@ export async function withResources<T, R>(
     if (stream && inputBytes === undefined) throw invalidInput('Set "inputBytes" for a stream.')
     const streamBytes = adapter ? adapter.streamBytes(inputBytes ?? 0) : 0
     const bytesInput = input instanceof Uint8Array || input instanceof ArrayBuffer
-    // A byte array supplies views for both read caches. On disk even a
+    // A byte array supplies views for the outer cache. On disk even a
     // replacement page cannot be longer than the file. Lend only the
     // outer cache reservation, never rows or storage the sink can retain.
     let pages = 0
@@ -795,12 +795,18 @@ export async function withResources<T, R>(
         // The real planner checks refusals before its final grow. Stop
         // there without opening the caller's sink or retaining a reader.
         if (!bytesInput) reserve(262144)
+        const view = input instanceof ArrayBuffer ? new Uint8Array(input) : input
+        const probeBytes =
+          view instanceof Uint8Array && view.buffer instanceof ArrayBuffer
+            ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
+            : undefined
         const probe = {
           streamBytes: 0,
+          ...(probeBytes && { probeBytes }),
           source: cache,
           async grow(bytes: number, ready = false) {
             reserveHeaders(budget, bytes)
-            const caches = jpeg && bytes > jpegHeaders ? 2 : 1
+            const caches = jpeg && bytes > jpegHeaders && (!bytesInput || probeBytes) ? 2 : 1
             reserve(ready ? 0 : bytes - caches * pages)
           },
         }

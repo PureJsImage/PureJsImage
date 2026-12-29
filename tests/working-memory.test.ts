@@ -1081,9 +1081,21 @@ it('refuses impossible jobs while the entire shared limit is in use', async () =
     await expect(convert(gray, recipe, options)).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
     })
+    // A view with an offset and a trailing unknown chunk. A full copy
+    // would exceed the unused pages of the running conversion.
+    const webp = await uploadImage().webp().toBuffer()
+    const extra = Buffer.alloc(2 << 20)
+    extra.write('JUNK')
+    extra.writeUInt32LE(extra.length - 8, 4)
+    const file = Buffer.concat([Buffer.alloc(17), webp, extra]).subarray(17)
+    file.writeUInt32LE(file.length - 8, 4)
+    await expect(convert(file, recipe, options)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringContaining('extra chunks'),
+    })
     expect(memoryBudget.usedBytes).toBe(cap)
     expect(sink.write).not.toHaveBeenCalled()
-    expect(sink.abort).toHaveBeenCalledTimes(3)
+    expect(sink.abort).toHaveBeenCalledTimes(4)
   } finally {
     release.resolve()
     await held
