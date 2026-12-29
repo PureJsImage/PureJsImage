@@ -65,6 +65,7 @@ import {
   outputLine,
   turnedChange,
 } from './report.ts'
+import { precisionLoss } from './rows.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 import type { PreparedUpload, UploadOptions } from './upload.ts'
@@ -630,6 +631,11 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
   const region = recipe.region ?? { x: 0, y: 0, width: full.width, height: full.height }
   const pictures = !format || isPictureFormat(format)
   const { channels, type } = input.image
+  const bits = 8 * sampleBytes(input.stored ?? type)
+  const deep =
+    format === 'png' && input.image.kind === 'color' && type === 'uint16' && !recipe.range
+  if (pictures && !deep && input.image.kind !== 'labels' && bits > 8)
+    changes.push(precisionLoss(bits, 8))
   const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
   const result: ConvertPlan = {
     ...(format

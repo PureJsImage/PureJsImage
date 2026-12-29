@@ -254,6 +254,24 @@ describe('convert photos', () => {
     }
   })
 
+  it('plans known precision loss on both photo and data routes', async () => {
+    const color = await raw(3).toColourspace('rgb16').png().toBuffer()
+    const gray = await raw(3).toColourspace('grey16').png().toBuffer()
+    for (const [file, format] of [
+      [color, 'jpeg'],
+      [gray, 'png'],
+    ] as const) {
+      const plan = await explainConvert(file, { format })
+      const made = await convert(file, { format })
+      const loss = made.changes.find(({ code }) => code === 'PRECISION_REDUCED')
+      expect(loss).toBeDefined()
+      expect(plan.changes).toContainEqual(loss)
+      expect(plan.report).toContain(loss?.message)
+    }
+    for (const recipe of [{ format: 'png' }, { accept: ['png'] }] as const)
+      expect(codes(await explainConvert(color, recipe))).not.toContain('PRECISION_REDUCED')
+  })
+
   it('says what the output no longer carries', async () => {
     const turned = await convert(files.turned, { format: 'webp' })
     expect(codes(turned)).toEqual(['TURNED', 'METADATA_DROPPED'])

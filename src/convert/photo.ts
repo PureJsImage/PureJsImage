@@ -13,6 +13,7 @@ import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import { pictureAt } from '../inspect/pictures.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import type { CropOptions } from '../pipeline.ts'
+import { pixelStorage } from '../pixel.ts'
 import type { Change, PictureFormat, Program } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
@@ -54,7 +55,7 @@ import {
   outputLine,
   turnedChange,
 } from './report.ts'
-import { SeenRows, watched } from './rows.ts'
+import { precisionLoss, SeenRows, watched } from './rows.ts'
 import { type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 import type { PreparedUpload, UploadOptions } from './upload.ts'
@@ -264,8 +265,7 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
   const changes: Change[] = []
   const bits = storedBits(file.metadata)
   const kept = format === 'png' && !animated ? (seen?.bits ?? 8) : 8
-  if (bits > kept)
-    changes.push(change('PRECISION_REDUCED', `${bits} bits for each sample became ${kept}.`))
+  if (bits > kept) changes.push(precisionLoss(bits, kept))
   if (seen?.damage) changes.push(change('SOURCE_SHORTENED', seen.damage))
   if (seen) changes.push(...alphaChanges(seen, format, recipe.background))
   changes.push(...limitChanges({ ...encoding, wanted, limit, size, planned: plan.size }))
@@ -540,6 +540,28 @@ async function explainPlan(plan: Plan, job: PhotoJob): Promise<ConvertPlan> {
   }
   const fixed = recipe.format !== undefined || recipe.accept?.length === 1
   const changes = plannedChanges(plan, await held(plan))
+  const managed =
+    job.budget && (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false))
+  let explained = managed?.explained
+  if (!managed && !animated) {
+    const { explainImage } = await import('../explain.ts')
+    const image = await openPicture(plan, [first.format], job)
+    explained = await explainImage(
+      encode(size.resize ? image.resize(size.resize) : image, first, plan),
+      plan.signal,
+    )
+  }
+  // A choice that includes PNG may still keep the original depth.
+  const bits = storedBits(file.metadata)
+  const mayKeepDepth =
+    !animated && (fixed ? first.format === 'png' : recipe.accept?.includes('png'))
+  if (bits > 8 && (!mayKeepDepth || (fixed && explained))) {
+    const kept =
+      first.format === 'png' && explained
+        ? pixelStorage(explained.precision.outputFormat).bytesPerSample * 8
+        : 8
+    if (bits > kept) changes.push(precisionLoss(bits, kept))
+  }
   const finished = fixed
     ? finishedRecipe(plan, first, size)
     : { version: 1 as const, ...recipe, ...size.recipe }
@@ -560,23 +582,13 @@ async function explainPlan(plan: Plan, job: PhotoJob): Promise<ConvertPlan> {
       ...programNote(plan),
     ].join('\n'),
   }
-  const managed =
-    job.budget && (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false))
-  if (managed && !managed.explained)
+  if (!explained)
     return {
       ...result,
       reads,
       memory: { ...memory, wholePicture: animated },
-      managedMemory: managed.memory,
+      ...(managed ? { managedMemory: managed.memory } : {}),
     }
-  if (animated) return { ...result, reads, memory: { ...memory, wholePicture: true } }
-  const { explainImage } = await import('../explain.ts')
-  const image = managed?.jpeg ?? (await openPicture(plan, [first.format], job))
-  const explained =
-    managed?.explained ??
-    (await explainImage(encode(size.resize ? image.resize(size.resize) : image, first, plan), {
-      ...plan.signal,
-    }))
   const {
     decoderWorkingBytes,
     outputPixelBytes: pixels,
