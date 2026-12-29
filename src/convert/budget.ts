@@ -31,7 +31,10 @@ export const reservations = new WeakMap<MemoryBudget, number>()
 export const resources = Symbol()
 export interface Resources {
   readonly streamBytes: number
-  grow(bytes: number, ready?: boolean): Promise<void>
+  readonly inspecting?: boolean
+  readonly probeBytes?: Uint8Array<ArrayBuffer>
+  source(format: string, size: number): void
+  grow(bytes: number, ready?: boolean, skippedDuringInspection?: number): Promise<void>
 }
 
 export function checkBudget(
@@ -102,7 +105,9 @@ export class Progress {
   }
 }
 
-export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & { [resources]?: Resources }
+export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & {
+  [resources]?: Resources
+}
 
 export function readerReason(format?: string) {
   return format
@@ -136,16 +141,26 @@ export function unknownMemory(budget: Budget, reason = readerReason()): ManagedM
 export function reserveHeaders(budget: Budget, bytes: number) {
   bytes += budget[resources]?.streamBytes ?? 0
   if (budget.maxBytes < bytes)
-    refuse({
-      ...budget,
-      status: 'over',
-      buffers: [],
-      reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
-    })
+    refuse(
+      budget,
+      {
+        ...budget,
+        status: 'over',
+        buffers: [],
+        reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
+      },
+      { alternatives: [{ change: 'explainConvert', sameOutput: false }] },
+    )
 }
 
-function planDetails(allowed: number): ImageErrorDetails {
-  return { stage: 'plan', limit: 'maxManagedBytes', unit: 'bytes', allowed, bytesWritten: 0 }
+export function planDetails(budget: Budget): ImageErrorDetails {
+  return {
+    stage: 'plan',
+    limit: 'maxManagedBytes',
+    unit: 'bytes',
+    allowed: budget.maxBytes,
+    bytesWritten: 0,
+  }
 }
 
 export function toolsBudget(bytes: number): never {
@@ -153,18 +168,34 @@ export function toolsBudget(bytes: number): never {
     'UNSUPPORTED_OPERATION',
     'Use purejsimage/convert to limit managed memory.',
     {
-      details: planDetails(positiveInteger('maxManagedBytes', bytes)),
+      details: {
+        ...planDetails({
+          maxBytes: positiveInteger('maxManagedBytes', bytes),
+          destination: 'collect',
+        }),
+        alternatives: [{ change: 'purejsimage/convert', sameOutput: true }],
+      },
     },
   )
 }
 
 export function refuse(
-  memory: ManagedMemory,
+  budget: Budget,
+  failure?: ManagedMemory | string,
   more?: Pick<ImageErrorDetails, 'required' | 'alternatives' | 'missing' | 'input'>,
 ): never {
-  const details = { ...planDetails(memory.maxBytes), ...more }
-  const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw new ImageError(code, memory.reason, { details })
+  const memory = typeof failure === 'object' ? failure : unknownMemory(budget, failure)
+  const over = memory.status === 'over'
+  const details = {
+    ...planDetails(budget),
+    ...(!over && {
+      alternatives: [{ change: more?.missing ?? 'limits.maxPixels', sameOutput: false }],
+    }),
+    ...more,
+  }
+  throw new ImageError(over ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION', memory.reason, {
+    details,
+  })
 }
 
 function isSource(file: unknown): file is ImageSource {
@@ -179,9 +210,14 @@ function isSource(file: unknown): file is ImageSource {
 }
 
 // Only the full entry can explain a budget or enforce it before the first write.
-export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress) {
+export function photoMemory(
+  budget?: Budget,
+  file?: unknown,
+  progress?: Progress,
+  requested = budget,
+) {
   if (budget) {
-    if (isChain(file)) refuse(unknownMemory(budget))
+    if (isChain(file)) refuse(budget)
     // A buffered source can read a full slot for the initial signature.
     reserveHeaders(budget, 262144)
   }
@@ -196,6 +232,19 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
   return {
     caller,
     input,
+    // A Blob already gives stable slices. The decoder still owns its cache.
+    directBlob: !!budget?.[resources] && typeof Blob === 'function' && file instanceof Blob,
+    // Explanations can quote a bound above the limit, but they cannot
+    // open an opt-in reader without the caller's explicit choice.
+    optIn(message: string) {
+      if (requested)
+        refuse(requested, `${message} ${readerReason('HEIF/HEIC')}`, {
+          alternatives: [
+            { change: 'codecs', sameOutput: false },
+            { change: 'limits.maxPixels', sameOutput: false },
+          ],
+        })
+    },
     // Keep a private source through nested sessions. A byte array still
     // permits a complete JPEG marker walk without copying the file.
     scope(source: ImageSource): ImageSource {
@@ -213,7 +262,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       limits: PhotoFile['limits'],
     ): Promise<NonNullable<PhotoFile['planner']>> {
       if (budget) {
-        if (codec.format !== format) refuse(unknownMemory(budget))
+        if (codec.format !== format) refuse(budget)
         // A budgeted reader can walk chunk headers before opening the picture.
         validateInputSize(source.size, imageLimits(limits, codec))
       }
@@ -229,7 +278,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       return planner
     },
     ...(budget && {
-      refuse: () => refuse(unknownMemory(budget)),
+      refuse: () => refuse(budget),
       // Use only the header. Running the full reader search has no memory bound.
       async checkHeader(
         header: Uint8Array,
@@ -239,24 +288,21 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       ) {
         const format = recognized?.registeredFormat
         if (format && !requiresOptIn(format)) return
-        const input =
-          recognized?.name === 'SVG'
-            ? 'svg'
-            : !recognized && !supplied
-              ? await checkText(header, limits)
-              : undefined
-        refuse(
-          unknownMemory(budget, readerReason(recognized?.name ?? supplied?.format)),
-          input && { input },
-        )
+        if (recognized?.name === 'SVG') {
+          const { svgAdvice } = await import('../inspect/stray.ts')
+          refuse(budget, `${svgAdvice} ${readerReason('SVG')}`, { input: 'svg' })
+        }
+        const input = !recognized && !supplied ? await checkText(header, limits) : undefined
+        refuse(budget, readerReason(recognized?.name ?? supplied?.format), input && { input })
       },
       checkInput(input: unknown) {
-        if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
-        if (isDrawnPage(input)) refuse(unknownMemory(budget))
+        if (isUrl(input))
+          refuse(budget, urlReason, { alternatives: [{ change: 'bytes', sameOutput: true }] })
+        if (isDrawnPage(input)) refuse(budget)
       },
       async convert(place: Place, recipe: ConvertRecipe, job: Job) {
         if (!place.photo || !takesPicture(place.photo, recipe))
-          refuse(unknownMemory(budget, dataReaderReason(place)))
+          refuse(budget, dataReaderReason(place))
         return (await import('./managed.ts')).convertManagedPhoto(
           place.photo,
           recipe,

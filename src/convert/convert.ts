@@ -29,6 +29,7 @@ import {
   dataReaderReason,
   Progress,
   photoMemory,
+  planDetails,
   readerReason,
   refuse,
   toolsBudget,
@@ -168,14 +169,14 @@ async function quickPhoto(
   )
   const recognized = recognizeInputFormat(header)
   const format = recognized?.registeredFormat
-  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
-  if (!supplied) {
-    if (requiresOptIn(format))
-      throw unsupportedFormat(
-        'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
-      )
-    if (!format) return
+  if (!supplied && requiresOptIn(format)) {
+    const message =
+      'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".'
+    memory?.optIn(message)
+    throw unsupportedFormat(message)
   }
+  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
+  if (!supplied && !format) return
   const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return
   const planner = memory && (await memory.prepare(codec, source, format, limits))
@@ -267,9 +268,14 @@ function fullOptions(
     throw invalidInput('Set "describe" to true or false.')
   if (verify !== undefined && typeof verify !== 'boolean')
     throw invalidInput('Set "verify" to true or false.')
-  if (verify && (sink || destination === 'sink'))
-    throw invalidInput('To verify the file, collect its bytes without a sink.')
   const budget = checkBudget(options, destination ?? (sink ? 'sink' : 'collect'))
+  if (verify && (sink || destination === 'sink')) {
+    const message = 'To verify the file, collect its bytes without a sink.'
+    if (!budget) throw invalidInput(message)
+    throw new ImageError('INVALID_INPUT', message, {
+      details: { ...planDetails(budget), alternatives: [{ change: 'collect', sameOutput: true }] },
+    })
+  }
 
   const upload = describe || verify || recipes.some((r) => r.metadata || r.color)
   return {
@@ -311,7 +317,9 @@ export function createSingleConvert<Source>(
     if (isStream(input)) throw invalidInput('Set "inputBytes" for a stream.')
     const options = pick(supplied, sourceOptions)
     const { signal, reader } = options
-    const abort = pick(options, ['signal'])
+    const abort = memory?.directBlob
+      ? { ...pick(options, ['signal']), buffering: 'none' as const }
+      : pick(options, ['signal'])
     const { formats } = await host.platform()
     memory?.checkInput?.(input)
     if (isPixels(input)) {
@@ -541,7 +549,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
   ) {
     if (isChain(file)) {
       if (data && !job.budget) return data()
-      refuse(unknownMemory(budget))
+      refuse(budget)
     }
     const all = Object.values(recipes)
     return open(
@@ -551,12 +559,12 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       async (place) => {
         if (!place.photo || !all.every((r) => place.photo && takesPicture(place.photo, r))) {
           if (data && !job.budget) return data(place)
-          refuse(unknownMemory(budget, dataReaderReason(place)))
+          refuse(budget, dataReaderReason(place))
         }
         const { managedMany } = await import('./managed.ts')
         return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))
       },
-      explain ? photoMemory(undefined, file) : photoMemory(budget, file),
+      explain ? photoMemory(undefined, file, undefined, job.budget) : photoMemory(budget, file),
     )
   }
   const entry = {
@@ -716,7 +724,13 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
             }
           : plan
       }
-      return open(file, [recipe], options, explain, job.budget && photoMemory(undefined, file))
+      return open(
+        file,
+        [recipe],
+        options,
+        explain,
+        job.budget && photoMemory(undefined, file, undefined, job.budget),
+      )
     },
   }
   return entry

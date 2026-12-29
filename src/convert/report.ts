@@ -18,6 +18,7 @@ const names: Readonly<Record<string, string>> = {
   'ome-zarr': 'OME-Zarr',
   hdr: 'Radiance HDR',
   netpbm: 'Netpbm',
+  raw: 'pixel',
 }
 /** Readers of scientific files give a name that is written out already. */
 export const formatName = (format: string) =>

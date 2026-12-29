@@ -15,7 +15,7 @@ import {
   type WorkingMemoryBuffer,
   type WorkingMemoryPlan,
 } from '../working-memory.ts'
-import { type Budget, refuse, reserveHeaders, resources, unknownMemory } from './budget.ts'
+import { type Budget, refuse, reserveHeaders, resources } from './budget.ts'
 import { outputCodec, type Picture } from './encode.ts'
 import { jpegHeaders, type PhotoBuffers, type PhotoPlanner } from './managed.ts'
 import type { PhotoJob, Plan } from './photo.ts'
@@ -54,7 +54,7 @@ export async function webpInput(
   budget?: Budget,
 ): Promise<PhotoPlanner> {
   const reject = (reason: string): PhotoPlanner => {
-    if (budget) refuse(unknownMemory(budget, reason))
+    if (budget) refuse(budget, reason)
     return async () => reason
   }
   if (codec !== (await reference())) return reject('Choose the built-in WebP reader.')
@@ -63,9 +63,13 @@ export async function webpInput(
   // Full 256 KiB reads bypass it. Allow the final page during its copy.
   let headers = 3 * Math.min(262144, size) + 65536
   if (budget) reserveHeaders(budget, headers + size)
-  await budget?.[resources]?.grow(headers + size)
-  const data = await snapshot(source, limits)
-  const view = new DataView(data.buffer)
+  // Only a read-only queue inspection can borrow the caller's bytes.
+  // Execution always makes its own snapshot after admission.
+  const borrowed = budget?.[resources]?.probeBytes
+  const copy = borrowed ? 0 : size
+  await budget?.[resources]?.grow(headers + copy)
+  const data = borrowed ?? (await snapshot(source, limits))
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   if (size < 12 || view.getUint32(4, true) + 8 !== size)
     throw invalidInput('Pass one complete WebP file.')
   let tagged = false
@@ -92,7 +96,7 @@ export async function webpInput(
   if (profile) {
     headers += 4 * Math.min(profile, size) + 524288
     if (budget) reserveHeaders(budget, headers + size)
-    await budget?.[resources]?.grow(headers + size)
+    await budget?.[resources]?.grow(headers + copy)
   }
   const { boundedWebpInput, parseWebp } = await import('../codecs/webp-input.ts')
   const { width, height, image, alpha, colorTransform } = await parseWebp(data)

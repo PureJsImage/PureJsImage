@@ -1,3 +1,7 @@
+/** SVG has no pixels until the caller draws it. */
+export const svgAdvice =
+  'This is SVG. Import rasterizeSvg from purejsimage/svg and call await convert(rasterizeSvg(text), { format: "webp", width: 320 }).'
+
 /**
  * Names a file that is no image, although its name often says so: a download that failed, or a
  * checkout without its large files. The text never quotes the file.

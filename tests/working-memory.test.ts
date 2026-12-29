@@ -1008,6 +1008,140 @@ it('fills PNG alpha at the exact JPEG sink limit', async () => {
   expect(exact.toUint8Array()).toEqual(ordinary.bytes)
 })
 
+it('distinguishes unsupported output, verification and insufficient header space', async () => {
+  const input = await fixture()
+  const maxManagedBytes = 16 << 20
+  await expect(
+    portable.convertMany(input, { poster: { format: 'avif' } }, { maxManagedBytes }),
+  ).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    details: { alternatives: [{ change: 'format', sameOutput: false }] },
+  })
+  const sink = new Uint8ArraySink()
+  await expect(
+    convert(new MemorySource(input), { format: 'jpeg' }, { sink, maxManagedBytes, verify: true }),
+  ).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    details: { alternatives: [{ change: 'collect', sameOutput: true }] },
+  })
+  await expect(
+    convert(new Blob([Uint8Array.from(input)]), { format: 'jpeg' }, { maxManagedBytes: 1 }),
+  ).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+    details: {
+      allowed: 1,
+      alternatives: [{ change: 'explainConvert', sameOutput: false }],
+      bytesWritten: 0,
+    },
+  })
+})
+
+it('refuses impossible jobs while the entire shared limit is in use', async () => {
+  const input = await fixture()
+  const recipe = { format: 'jpeg', width: 29 } as const
+  const { managedMemory } = await explainConvert(input, recipe, {
+    destination: 'sink',
+    maxManagedBytes: 1,
+  })
+  const cap = managedMemory?.requiredBytes
+  if (!cap) throw Error(managedMemory?.reason)
+  const memoryBudget = new portable.MemoryBudget(cap)
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const sink = { write: vi.fn(async () => {}), async close() {}, abort: vi.fn(async () => {}) }
+  const held = convert(input, recipe, {
+    memoryBudget,
+    sink: {
+      ...sink,
+      async write() {
+        entered.resolve()
+        await release.promise
+      },
+    },
+  })
+  await entered.promise
+  const next = new Uint8ArraySink()
+  const waiting = convert(input, recipe, { memoryBudget, sink: next })
+  try {
+    const options = { memoryBudget, sink }
+    await expect(convert(input, { ...recipe, width: 211 }, options)).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { allowed: cap, bytesWritten: 0 },
+    })
+    await expect(
+      convert(input, recipe, { ...options, maxManagedBytes: cap - 1 }),
+    ).rejects.toMatchObject({ details: { allowed: cap - 1, required: cap } })
+    await expect(
+      portable.convertMany(input, { a: recipe }, { memoryBudget }),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    // A repeatable source fits the early inspection without filling the
+    // inner read-ahead cache. The ordinary pass still uses the cache.
+    await expect(
+      convert(new MemorySource(input), { ...recipe, width: 211 }, options),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { allowed: cap },
+    })
+    const gray = await uploadImage().toColourspace('grey16').png().toBuffer()
+    await expect(convert(gray, recipe, options)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+    // A view with an offset and a trailing unknown chunk. A full copy
+    // would exceed the unused pages of the running conversion.
+    const webp = await uploadImage().webp().toBuffer()
+    const extra = Buffer.alloc(2 << 20)
+    extra.write('JUNK')
+    extra.writeUInt32LE(extra.length - 8, 4)
+    const file = Buffer.concat([Buffer.alloc(17), webp, extra]).subarray(17)
+    file.writeUInt32LE(file.length - 8, 4)
+    await expect(convert(file, recipe, options)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringContaining('extra chunks'),
+    })
+    expect(memoryBudget.usedBytes).toBe(cap)
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledTimes(5)
+  } finally {
+    release.resolve()
+    await held
+    await waiting
+  }
+  expect(next.toUint8Array()).toEqual((await convert(input, recipe)).bytes)
+  expect(memoryBudget.usedBytes).toBe(0)
+})
+
+it('can reject a gray PNG beside a tiny upload or a Blob', async () => {
+  const gray = await uploadImage().toColourspace('grey16').png().toBuffer()
+  const tiny = sharp({ create: { width: 1, height: 1, channels: 3, background: 'red' } })
+  const blob = new Blob([Uint8Array.from(await fixture()), new Uint8Array(262144)])
+  const recipe = { format: 'jpeg', width: 29 } as const
+  for (const file of [blob, await tiny.clone().png().toBuffer(), await tiny.webp().toBuffer()]) {
+    const { managedMemory } = await explainConvert(file, recipe, {
+      destination: 'sink',
+      maxManagedBytes: 1,
+    })
+    if (!managedMemory?.requiredBytes) throw Error(managedMemory?.reason)
+    const memoryBudget = new portable.MemoryBudget(managedMemory.requiredBytes)
+    const ordinary = await convert(file, recipe)
+    const sink = new Uint8ArraySink()
+    const close = sink.close.bind(sink)
+    sink.close = async () => {
+      await expect(
+        convert(gray, recipe, { memoryBudget, signal: AbortSignal.timeout(2000) }),
+      ).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        details: { bytesWritten: 0 },
+      })
+      await close()
+    }
+    await convert(file, recipe, { memoryBudget, sink })
+    expect(sink.toUint8Array()).toEqual(ordinary.bytes)
+    expect(memoryBudget.usedBytes).toBe(0)
+  }
+})
+
 it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing sinks', async () => {
   const { MemoryBudget } = portable
   const bytes = await fixture()
@@ -1477,6 +1611,38 @@ it('counts the packed even rows of an odd Adam7 PNG', async () => {
   expect(buffers?.find((b) => b.kind === 'decode-bands')?.bytes).toBe(
     row * 24 + 4 * (row + 1) + 2 * row * 32,
   )
+})
+
+it('asks for the HEIC import before explaining the unbounded reader', async () => {
+  const file = Buffer.from(
+    '000000206674797068656963000000006d6966316d696166686569636d736631',
+    'hex',
+  )
+  const recipe = { format: 'jpeg' } as const
+  const recipes = { preview: recipe }
+  const memoryBudget = new portable.MemoryBudget(16 << 20)
+  const options = { memoryBudget }
+  const refusal = {
+    code: 'UNSUPPORTED_OPERATION',
+    message: expect.stringMatching(
+      /Import experimentalHeicCodec.*HEIC reader has no managed memory bound.*limits.maxPixels/u,
+    ),
+    details: { limit: 'maxManagedBytes', bytesWritten: 0 },
+  }
+  for (const run of [
+    () => convert(file, recipe, options),
+    () => explainConvert(file, recipe, options),
+    () => portable.convertMany(file, recipes, options),
+    () => portable.explainConvertMany(file, recipes, options),
+  ]) {
+    await expect(run()).rejects.toMatchObject(refusal)
+    expect(memoryBudget.usedBytes).toBe(0)
+  }
+  const { experimentalHeicCodec } = await import('../src/codec-entries/experimental/heic.ts')
+  const optedIn = convert(file, recipe, { memoryBudget, codecs: [experimentalHeicCodec] })
+  await expect(optedIn).rejects.toThrow('reader has no managed memory bound')
+  await expect(optedIn).rejects.not.toThrow('Import')
+  expect(memoryBudget.usedBytes).toBe(0)
 })
 
 it.each(['avif', 'heic'] as const)(

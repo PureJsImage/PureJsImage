@@ -458,6 +458,9 @@ it('identifies rejected uploads from the header across inspection, conversion an
       details: { input, bytesWritten: 0 },
     })
   }
+  await expect(
+    convert(Buffer.from('<svg width="1" height="1"/>'), recipe, { maxManagedBytes: 1 << 24 }),
+  ).rejects.toThrow(/Import rasterizeSvg.*The SVG reader has no managed memory bound/)
   const { entries } = await scanDirectory(root)
   expect(entries).toHaveLength(samples.length)
   for (const entry of entries) expect(entry.details?.input).toBe(entry.primary.slice(0, -4))

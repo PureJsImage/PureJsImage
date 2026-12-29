@@ -10,6 +10,8 @@ const defaultChunkBytes = 4 * 1024 * 1024
 interface StreamOptions extends AbortOptions {
   /** Maximum backing store of one incoming chunk, including bytes outside its view. */
   readonly maxChunkBytes?: number
+  /** Supply the conversion limit and recovery advice for a repeated read. */
+  readonly replay?: (message: string) => never
   /** Called before locking the stream or allocating the windows. */
   readonly reserve?: (bytes: number) => void
 }
@@ -21,9 +23,6 @@ export interface StreamSource extends ImageSource {
   /** Call this in finally, including when the consumer stops reading. */
   cancel(reason?: unknown): void
 }
-
-const replay = (why: string) =>
-  unsupportedOperation(`${why} Pass the bytes, a file, or a source that can be read again.`)
 
 export function streamBytes(inputBytes: number, maxChunkBytes = defaultChunkBytes) {
   positiveInteger('inputBytes', inputBytes)
@@ -37,14 +36,14 @@ export function streamBytes(inputBytes: number, maxChunkBytes = defaultChunkByte
 
 // Establish the replay boundary before the decoder can open a sink. The
 // codec still checks the tables, component IDs, scan parameters and entropy.
-function scanStart(bytes: Uint8Array) {
-  if (bytes[0] !== 255 || bytes[1] !== 216) throw replay('A stream requires a baseline JPEG.')
+function scanStart(bytes: Uint8Array, replay: (why: string) => never) {
+  if (bytes[0] !== 255 || bytes[1] !== 216) replay('A stream requires a baseline JPEG.')
   let components = 0
   for (let p = 2; p < bytes.length; ) {
     if (bytes[p] !== 255) throw invalidInput('Expected a JPEG marker before the first scan')
     while (bytes[p] === 255) p++
     const marker = bytes[p++]
-    if (marker === 0xc2) throw replay('Progressive JPEG needs a repeatable input.')
+    if (marker === 0xc2) replay('Progressive JPEG needs a repeatable input.')
     if (marker === 0xd9) throw truncatedInput('JPEG ended before the first scan')
     if (p + 2 > bytes.length) return
     const length = (bytes[p] ?? 0) * 256 + (bytes[p + 1] ?? 0)
@@ -53,7 +52,7 @@ function scanStart(bytes: Uint8Array) {
     if (marker === 0xc0 && length >= 8) components = bytes[p + 7] ?? 0
     if (marker === 0xda) {
       if (!components || length < 3 || bytes[p + 2] !== components)
-        throw replay('A stream requires a single baseline JPEG scan.')
+        replay('A stream requires a single baseline JPEG scan.')
       return p + length
     }
     p += length
@@ -68,6 +67,11 @@ export function streamSource(
   options: StreamOptions = {},
 ): StreamSource {
   const { signal, maxChunkBytes = defaultChunkBytes } = options
+  function replay(why: string): never {
+    const message = `${why} Pass the bytes, a file, or a source that can be read again.`
+    if (options.replay) options.replay(message)
+    throw unsupportedOperation(message)
+  }
   if (stream.locked) throw invalidInput('The input stream is locked. Pass an unused stream.')
   let requiredBytes: number
   try {
@@ -122,7 +126,7 @@ export function streamSource(
       if (value.length > inputBytes - position)
         throw invalidInput('Stream exceeds inputBytes. Pass its exact length.')
       if (value.buffer.byteLength > maxChunkBytes || value.buffer.maxByteLength > maxChunkBytes)
-        throw replay(`Stream chunk storage exceeds ${maxChunkBytes} bytes. Use smaller chunks.`)
+        replay(`Stream chunk storage exceeds ${maxChunkBytes} bytes. Use smaller chunks.`)
       if (!value.length) continue
       chunk = value
       used = 0
@@ -146,9 +150,8 @@ export function streamSource(
         (byte < 0xd0 || byte > 0xd7)
       ) {
         if (byte === 0xd9) ended = true
-        else if (byte === 0xe2)
-          throw replay('A late JPEG color profile cannot be applied to a stream.')
-        else throw replay('A stream requires one JPEG scan ending in EOI.')
+        else if (byte === 0xe2) replay('A late JPEG color profile cannot be applied to a stream.')
+        else replay('A stream requires one JPEG scan ending in EOI.')
       }
       afterFF = byte === 255
     }
@@ -194,10 +197,10 @@ export function streamSource(
           entropy = position
           break
         }
-        entropy = scanStart(store.subarray(0, position))
+        entropy = scanStart(store.subarray(0, position), replay)
         if (entropy !== undefined) break
         if (goal === inputBytes) throw truncatedInput('JPEG header ended before the first scan.')
-        if (goal === pinned) throw replay('JPEG headers exceed the pinned 512 KiB.')
+        if (goal === pinned) replay('JPEG headers exceed the pinned 512 KiB.')
       }
       inspect(entropy, position)
     }
@@ -207,7 +210,7 @@ export function streamSource(
       end > windowBytes &&
       Math.max(offset, windowBytes) < Math.max(position, end) - windowBytes
     )
-      throw replay('The requested bytes are outside the JPEG stream window.')
+      replay('The requested bytes are outside the JPEG stream window.')
     await fill(end)
     if (position === inputBytes && !released) {
       await pull()
@@ -218,7 +221,7 @@ export function streamSource(
     if (finish) return store.subarray(0, 0)
     const at = index(offset)
     if (at + count <= store.length) return store.subarray(at, at + count)
-    if (count > pageBytes) throw replay('A read across the JPEG stream window exceeds 256 KiB.')
+    if (count > pageBytes) replay('A read across the JPEG stream window exceeds 256 KiB.')
     crossing ??= new Uint8Array(pageBytes)
     const first = store.length - at
     crossing.set(store.subarray(at))
@@ -227,7 +230,7 @@ export function streamSource(
   }
 
   async function access(offset: number, length: number, finish: boolean, request?: AbortSignal) {
-    if (busy) throw replay('A JPEG stream cannot serve concurrent reads.')
+    if (busy) replay('A JPEG stream cannot serve concurrent reads.')
     busy = true
     const active = combineAbortSignals(signal, request)
     const abort = () => cancel(active?.reason)

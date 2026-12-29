@@ -237,6 +237,38 @@ it('cancels the input even when the sink fails first', async () => {
   expect(cancel).toHaveBeenCalledOnce()
 })
 
+it.each([false, true])(
+  'offers repeatable bytes under a limit, progressive=%s',
+  async (progressive) => {
+    const input = await fixture(progressive)
+    const request = progressive ? recipe : { ...recipe, maxBytes: 1200 }
+    const memoryBudget = new MemoryBudget(16 * MiB)
+    const target = output()
+    const options = { inputBytes: input.length, memoryBudget }
+    const failure = {
+      code: 'UNSUPPORTED_OPERATION',
+      details: {
+        stage: 'plan',
+        limit: 'maxManagedBytes',
+        allowed: memoryBudget.maxBytes,
+        bytesWritten: 0,
+        alternatives: [{ change: 'bytes', sameOutput: true }],
+      },
+    }
+    await expect(
+      convert(upload(input).stream, request, { ...options, sink: target.sink }),
+    ).rejects.toMatchObject(failure)
+    await expect(explainConvert(upload(input).stream, request, options)).rejects.toMatchObject(
+      failure,
+    )
+    expect(target.abort).toHaveBeenCalledOnce()
+    expect(target.write).not.toHaveBeenCalled()
+    expect(memoryBudget.usedBytes).toBe(0)
+    expect(await convert(input, request, { memoryBudget })).toEqual(await convert(input, request))
+    expect(memoryBudget.usedBytes).toBe(0)
+  },
+)
+
 it('charges the stream window once and also reads without a limit', async () => {
   const bytes = await fixture()
   const inputBytes = bytes.length
