@@ -118,7 +118,7 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 ### E. Hand over
 
-- [ ] E01 Guides, changelog, capability data and README.
-- [ ] E02 Fast and slow tests, browsers, size limits, integrations.
+- [x] E01 Guides, changelog, capability data and README.
+- [x] E02 Fast and slow tests, browsers, size limits, integrations. 13,658 fast, 570 slow and 2,736 browser tests passed.
 - [x] E03 Final measurements against 0.33.0 on a quiet machine.
 - [x] E04 Independent reviews of code, texts and the page.
