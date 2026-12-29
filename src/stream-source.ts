@@ -18,7 +18,7 @@ export interface StreamSource extends ImageSource {
   readonly requiredBytes: number
   /** Check the length through EOF before closing the output. */
   finish(): Promise<void>
-  /** Release the reader in finally, including when the consumer stops reading. */
+  /** Call this in finally, including when the consumer stops reading. */
   cancel(reason?: unknown): void
 }
 
@@ -99,9 +99,9 @@ export function streamSource(
     released = true
     signal?.removeEventListener('abort', stop)
     chunk = undefined
-    // A producer can delay or reject cancellation. Release the lock even then.
+    // A producer can delay or reject cancellation. Keep the lock, because releasing it can freeze
+    // a worker in Safari and nobody can read the rest of the stream.
     void reader.cancel(reason).catch(() => {})
-    reader.releaseLock()
   }
 
   // A large chunk stays in its original store until its last byte is copied.

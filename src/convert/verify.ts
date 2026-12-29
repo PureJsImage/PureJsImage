@@ -6,7 +6,7 @@ import { recognizeInputFormat } from '../input-format.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import type { ImageLimits } from '../limits.ts'
 import { orderedPixelBlocks, type PixelBlock, type PixelFormat, pixelStorage } from '../pixel.ts'
-import { sampleTypes } from '../programs/planes.ts'
+import { needsMissingTag, sampleReader, sampleTypes } from '../programs/planes.ts'
 import type { OutputFormat, PictureFormat } from '../programs/types.ts'
 import { MemorySource } from '../source.ts'
 import { mimeTypes, type Written } from './encode.ts'
@@ -355,7 +355,7 @@ async function samples(
     { ...options, name },
     async (session) => {
       const reader = session.inspection.reader?.id.split('/').at(-1)
-      const expected = format === 'cog' ? 'tiff' : format
+      const expected = sampleReader(format)
       checks.add(
         'format',
         { format: expected, mimeType: sampleTypes[format] },
@@ -363,7 +363,7 @@ async function samples(
         reader === expected && result.mimeType === sampleTypes[format],
       )
       const { opened } = session
-      if (expected === 'tiff' || expected === 'ome-tiff') {
+      if (needsMissingTag(format)) {
         const orientation =
           opened.kind === 'image'
             ? opened.metadata.orientation
