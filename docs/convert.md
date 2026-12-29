@@ -16,7 +16,7 @@ npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
 Photos come out upright in sRGB without enlargement. Encoding drops EXIF, XMP and color profiles.
-Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks](blocks.md).
+See [formats](index.md#image-formats), [data](inspect.md) or [blocks](blocks.md).
 
 ## Recipe
 
@@ -27,17 +27,17 @@ Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks]
 | `width`, `height` | Largest size, same shape. |
 | `fit` | With both sides set, `inside` (default) fits the box, `cover` crops, `contain` pads and `fill` stretches. |
 | `maxPixels` | Pixel limit. |
-| `region` | `{ x, y, width, height }` in pixels of the upright picture. |
+| `region` | `{ x, y, width, height }` in upright pixels. |
 | `frame` | Frame or page, from 0. |
 | `background` | Fill transparency, `contain` borders and missing samples. White is `#ffffff`. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
-| `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
+| `quality` | 1 to 100. JPEG and WebP default to 80, AVIF to 72. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | Most file bytes or Base64 characters. |
-| `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
+| `tolerantDecoding` | `'partial'` tries a damaged JPEG. CLI `--tolerant-decoding partial`. |
 
-GIF, WebP and PNG keep animation when saved as GIF, WebP, PNG or AVIF.
+GIF, WebP and PNG keep animation in those formats and AVIF.
 
 ## Measured values
 
@@ -57,8 +57,7 @@ console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
 - `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and smaller
   copies. `npy` keeps only samples.
-- Numbers with a scale and an offset become the values they mean. `stored: true` keeps them, and
-  `tiff` and `cog` carry the rule.
+- Numbers use their scale and offset unless you set `stored: true`. `tiff` and `cog` also keep their scale and offset.
 - Missing samples are black or `background`. Averages skip them.
 - Maps get north on top, except in `npy`. `region` counts from the first row of the file.
 
@@ -131,7 +130,7 @@ Photos use the first listed JPEG, WebP or AVIF. Multiple formats keep only the f
 | `METADATA_NOT_CHECKED` | Not checked. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
-| `PRECISION_REDUCED` | The output has fewer bits per sample. |
+| `PRECISION_REDUCED` | Fewer bits per sample. |
 | `LEVEL_USED` | Made from a smaller copy. |
 | `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
 | `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
@@ -140,7 +139,7 @@ Photos use the first listed JPEG, WebP or AVIF. Multiple formats keep only the f
 | `MISSING_SAMPLES` | Missing samples became colors. |
 | `QUALITY_CHOSEN` | A size limit lowered quality or size. |
 | `POSITION_DROPPED` | It has a map position. |
-| `SOURCE_SHORTENED` | A JPEG or lossless DICOM lost data. `exact` is `false`, and rows can be gray or wrong. Get a complete copy. |
+| `SOURCE_SHORTENED` | Damaged JPEG or lossless DICOM. `exact` is false. Rows can be wrong. Get a complete copy. |
 | `BLANK_OUTPUT` | All pixels are equal or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.
@@ -167,7 +166,7 @@ console.log(small.height, square.height) // 271 200
 ## When a file holds several images
 
 In PDFs, `dataset` picks a figure from 0 and `page` a scan from 1. `inspect` lists them.
-The command's `--page` draws any page. In code, [draw it first](pdf-pages.md).
+`--page` draws a page. In code, [draw it first](pdf-pages.md).
 PNG and WebP keep transparency. JPEG fills with white.
 PNG on white needs 0.30.0.
 
@@ -198,6 +197,7 @@ The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimag
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
 | `signal` | Your source and sink must obey this `AbortSignal`. |
 | `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. `accept` and size limits buffer output. |
+| `verify` | `true` or `--verify` checks collected files and decodes every frame. It does not compare colors with the source. See `checks` or `VERIFICATION_FAILED` and `details.check`. |
 | `codecs` | Extra codecs, such as HEIC. |
 
 If `close` fails, the sink still gets `abort`. `variants` leaves unopened sinks alone.
@@ -223,11 +223,11 @@ Pass a `File`, `Blob`, `Uint8Array` or `URL`:
 </script>
 ```
 
-Pin the version in production. With a bundler, import from `purejsimage`.
+Pin the version in production.
 
 ## Other steps: createImageLibrary
 
-Filter, draw or keep metadata. Only the codecs you pass are available.
+Filter, draw or keep metadata.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
