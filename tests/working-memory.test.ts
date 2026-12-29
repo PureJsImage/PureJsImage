@@ -1564,6 +1564,38 @@ it('counts the packed even rows of an odd Adam7 PNG', async () => {
   )
 })
 
+it('asks for the HEIC import before explaining the unbounded reader', async () => {
+  const file = Buffer.from(
+    '000000206674797068656963000000006d6966316d696166686569636d736631',
+    'hex',
+  )
+  const recipe = { format: 'jpeg' } as const
+  const recipes = { preview: recipe }
+  const memoryBudget = new portable.MemoryBudget(16 << 20)
+  const options = { memoryBudget }
+  const refusal = {
+    code: 'UNSUPPORTED_OPERATION',
+    message: expect.stringMatching(
+      /Import experimentalHeicCodec.*HEIC reader has no managed memory bound.*limits.maxPixels/u,
+    ),
+    details: { limit: 'maxManagedBytes', input: 'bytes', bytesWritten: 0 },
+  }
+  for (const run of [
+    () => convert(file, recipe, options),
+    () => explainConvert(file, recipe, options),
+    () => portable.convertMany(file, recipes, options),
+    () => portable.explainConvertMany(file, recipes, options),
+  ]) {
+    await expect(run()).rejects.toMatchObject(refusal)
+    expect(memoryBudget.usedBytes).toBe(0)
+  }
+  const { experimentalHeicCodec } = await import('../src/codec-entries/experimental/heic.ts')
+  const optedIn = convert(file, recipe, { memoryBudget, codecs: [experimentalHeicCodec] })
+  await expect(optedIn).rejects.toThrow('reader has no managed memory bound')
+  await expect(optedIn).rejects.not.toThrow('Import')
+  expect(memoryBudget.usedBytes).toBe(0)
+})
+
 it.each(['avif', 'heic'] as const)(
   'names the %s reader and a usable pixel limit',
   async (format) => {

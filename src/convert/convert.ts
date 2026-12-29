@@ -163,14 +163,14 @@ async function quickPhoto(
   )
   const recognized = recognizeInputFormat(header)
   const format = recognized?.registeredFormat
-  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
-  if (!supplied) {
-    if (requiresOptIn(format))
-      throw unsupportedFormat(
-        'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
-      )
-    if (!format) return
+  if (!supplied && requiresOptIn(format)) {
+    const message =
+      'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".'
+    memory?.optIn(message)
+    throw unsupportedFormat(message)
   }
+  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
+  if (!supplied && !format) return
   const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return
   const planner = memory && (await memory.prepare(codec, source, format, limits))
@@ -558,7 +558,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
         const { managedMany } = await import('./managed.ts')
         return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))
       },
-      explain ? photoMemory(undefined, file) : photoMemory(budget, file),
+      explain ? photoMemory(undefined, file, undefined, job.budget) : photoMemory(budget, file),
     )
   }
   const entry = {
@@ -718,7 +718,13 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
             }
           : plan
       }
-      return open(file, [recipe], options, explain, job.budget && photoMemory(undefined, file))
+      return open(
+        file,
+        [recipe],
+        options,
+        explain,
+        job.budget && photoMemory(undefined, file, undefined, job.budget),
+      )
     },
   }
   return entry

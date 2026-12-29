@@ -225,7 +225,12 @@ function isSource(file: unknown): file is ImageSource {
 }
 
 // Only the full entry can explain a budget or enforce it before the first write.
-export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress) {
+export function photoMemory(
+  budget?: Budget,
+  file?: unknown,
+  progress?: Progress,
+  requested = budget,
+) {
   if (budget) {
     if (isChain(file)) refuse(budget)
     // A buffered source can read a full slot for the initial signature.
@@ -242,6 +247,17 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
   return {
     caller,
     input,
+    // Explanations can quote a bound above the limit, but they cannot
+    // open an opt-in reader without the caller's explicit choice.
+    optIn(message: string) {
+      if (requested)
+        refuse(requested, `${message} ${readerReason('HEIF/HEIC')}`, {
+          alternatives: [
+            { change: 'codecs', sameOutput: false },
+            { change: 'limits.maxPixels', sameOutput: false },
+          ],
+        })
+    },
     // Keep a private source through nested sessions. A byte array still
     // permits a complete JPEG marker walk without copying the file.
     scope(source: ImageSource): ImageSource {
