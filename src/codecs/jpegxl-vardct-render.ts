@@ -1345,8 +1345,12 @@ const applyDefaultGaborish = (
   stride: number,
   width: number,
   height: number,
-  scratch = new Float32Array(stride * height),
+  scratch = new Float32Array(stride * Math.min(2, height)),
 ): void => {
+  // The next row still needs the original samples from this row.
+  // Delay the write by one row and reuse the two output rows across channels.
+  const even = scratch.subarray(0, width)
+  const odd = scratch.subarray(stride, stride + width)
   for (let channel = 0; channel < planes.length; channel++) {
     const plane = planes[channel]
     if (!plane) throw invalidJpegXlInput('gaborish plane is missing')
@@ -1356,76 +1360,36 @@ const applyDefaultGaborish = (
     const centerWeight = normalization
     const adjacentWeight = adjacent * normalization
     const diagonalWeight = diagonal * normalization
-    for (let y = 1; y < height - 1; y += 1) {
+    for (let y = 0; y < height; y++) {
       const row = y * stride
-      const top = row - stride
-      const bottom = row + stride
-      for (let x = 1; x < width - 1; x += 1) {
-        const index = row + x
-        scratch[index] =
-          (plane[index] ?? 0) * centerWeight +
-          ((plane[index - 1] ?? 0) +
-            (plane[index + 1] ?? 0) +
-            (plane[top + x] ?? 0) +
-            (plane[bottom + x] ?? 0)) *
-            adjacentWeight +
-          ((plane[top + x - 1] ?? 0) +
-            (plane[top + x + 1] ?? 0) +
-            (plane[bottom + x - 1] ?? 0) +
-            (plane[bottom + x + 1] ?? 0)) *
-            diagonalWeight
+      const top = y === 0 ? row : row - stride
+      const bottom = y === height - 1 ? row : row + stride
+      const output = y % 2 === 0 ? even : odd
+      let left = plane[row] ?? 0
+      let center = left
+      let topLeft = plane[top] ?? 0
+      let above = topLeft
+      let bottomLeft = plane[bottom] ?? 0
+      let below = bottomLeft
+      for (let x = 0; x < width; x++) {
+        const next = Math.min(x + 1, width - 1)
+        const right = plane[row + next] ?? 0
+        const topRight = plane[top + next] ?? 0
+        const bottomRight = plane[bottom + next] ?? 0
+        output[x] =
+          center * centerWeight +
+          (left + right + above + below) * adjacentWeight +
+          (topLeft + topRight + bottomLeft + bottomRight) * diagonalWeight
+        left = center
+        center = right
+        topLeft = above
+        above = topRight
+        bottomLeft = below
+        below = bottomRight
       }
+      if (y > 0) plane.set(y % 2 === 0 ? odd : even, row - stride)
+      if (y === height - 1) plane.set(output, row)
     }
-    for (let y = 0; y < height; y += 1) {
-      if (y !== 0 && y !== height - 1 && width > 2) {
-        const row = y * stride
-        const top = row - stride
-        const bottom = row + stride
-        scratch[row] =
-          (plane[row] ?? 0) * centerWeight +
-          ((plane[row] ?? 0) + (plane[row + 1] ?? 0) + (plane[top] ?? 0) + (plane[bottom] ?? 0)) *
-            adjacentWeight +
-          ((plane[top] ?? 0) +
-            (plane[top + 1] ?? 0) +
-            (plane[bottom] ?? 0) +
-            (plane[bottom + 1] ?? 0)) *
-            diagonalWeight
-        const right = row + width - 1
-        scratch[right] =
-          (plane[right] ?? 0) * centerWeight +
-          ((plane[right - 1] ?? 0) +
-            (plane[right] ?? 0) +
-            (plane[top + width - 1] ?? 0) +
-            (plane[bottom + width - 1] ?? 0)) *
-            adjacentWeight +
-          ((plane[top + width - 2] ?? 0) +
-            (plane[top + width - 1] ?? 0) +
-            (plane[bottom + width - 2] ?? 0) +
-            (plane[bottom + width - 1] ?? 0)) *
-            diagonalWeight
-        continue
-      }
-      const topY = y === 0 ? 0 : y - 1
-      const bottomY = y === height - 1 ? height - 1 : y + 1
-      for (let x = 0; x < width; x += 1) {
-        const leftX = x === 0 ? 0 : x - 1
-        const rightX = x === width - 1 ? width - 1 : x + 1
-        const index = y * stride + x
-        scratch[index] =
-          (plane[index] ?? 0) * centerWeight +
-          ((plane[y * stride + leftX] ?? 0) +
-            (plane[y * stride + rightX] ?? 0) +
-            (plane[topY * stride + x] ?? 0) +
-            (plane[bottomY * stride + x] ?? 0)) *
-            adjacentWeight +
-          ((plane[topY * stride + leftX] ?? 0) +
-            (plane[topY * stride + rightX] ?? 0) +
-            (plane[bottomY * stride + leftX] ?? 0) +
-            (plane[bottomY * stride + rightX] ?? 0)) *
-            diagonalWeight
-      }
-    }
-    plane.set(scratch.subarray(0, stride * height))
   }
 }
 
@@ -4660,6 +4624,7 @@ const decodeJpegXlDct8Steps = function* (
     }
   }
   if (frame.gaborish) {
+    // Preserve the existing maxDecodedBytes threshold even with row scratch.
     const scratch = memory.retain('jpegxl-vardct-gaborish-scratch', paddedWidth * codedHeight * 4)
     applyDefaultGaborish(frame, planes, paddedWidth, codedWidth, codedHeight)
     scratch.release()
