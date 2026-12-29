@@ -116,6 +116,22 @@ const sample = (
 }
 
 describe('WebP encode baselines', { timeout: 30_000 }, () => {
+  it('keeps a noisy gradient smooth without coding isolated weak AC levels', async () => {
+    const width = 160
+    const height = 128
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const ramp = Math.floor((i % width) * 0.7 + Math.floor(i / width) * 0.4)
+      return 30 + ramp + (((i * 17) ^ (i >> 3)) % 11)
+    })
+    const image = Image.fromRaw(pixels, { width, height, format: 'gray8' })
+    for (const effort of [4, 6]) {
+      const file = await image.webp({ quality: 80, effort }).toBuffer()
+      // Nearest rounding needed 828 and 870 bytes at 37.93 and 37.96 dB.
+      expect(file.length).toBeLessThan(650)
+      expect(psnr(pixels, await sharp(file).greyscale().raw().toBuffer())).toBeGreaterThan(37.9)
+    }
+  })
+
   it('keeps the ordinary lossy bytes across flat and noisy blocks on odd RGB rows', async () => {
     const width = 97
     const height = 65
@@ -124,7 +140,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     )
     const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
     expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
-      '09d277d446d145ea096a1a7d9fe378be4c2dc75c25645bbbd47f7b625cb14997',
+      '7f5e49f1692662f7686967296d3f29b91fc61b0be0e4955531bca11f813db2fe',
     )
   })
 
@@ -132,13 +148,13 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     for (const [source, low, high] of [
       [
         photoPng(),
-        'a4fe5d8103bf108758b689eab5c5b4c7875a9b79527f3bef1911cb075ed7e877',
-        '05e1e5fcb112878c2c357c0781f56b99a228e1133302b30538344bfef113e66f',
+        '2167b71300015d2e79889aa81ec28f8892eeb793f6b6a74537759cb9a1b9a648',
+        '2c42f81c1fc3fea9bd3a91a0ed355f312838efdd0cf4180db4e1bd1307cfcb9d',
       ],
       [
         logoRgba(),
-        '438f50f5fd7c16aaa7ea820ee6e31b631410a933be4beb0060291726667a748c',
-        'be28cf649bc8353aa2e9d91f7c339940cc97f8d77bd406f8c90c46db0b879bf9',
+        '3b547b799f4b48f3651ceec04e20a3a905a54b0e3a6e7d1860b8cc08d408e454',
+        '4f8f46ed459e0b19eaec9eab4c6dc6676ec661cc5eb48f6dde014e8fbe854532',
       ],
     ] as const) {
       const image = await Image.open(source)

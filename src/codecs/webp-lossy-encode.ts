@@ -555,18 +555,27 @@ const forwardDct = (residual: Int16Array, temporary: Int32Array, output: Int32Ar
   }
 }
 
+// A lone AC level costs a continuation, any intervening zeros and a sign.
+// Require a little more energy to start coding it. Use the same threshold
+// when comparing predictors. DC, chroma and the Walsh block round normally.
+const lumaCutoff = (ac: number) => Math.ceil(ac * 0.65)
+
 const quantize = (
   input: Int32Array,
   inverseDc: number,
   inverseAc: number,
   output: Int32Array,
   outputOffset: number,
+  cutoff = 0,
 ): number => {
-  let mask = 0
-  for (let index = 0; index < 16; index++) {
+  const dc = input[0] ?? 0
+  const first = (dc * inverseDc + ((dc >> 31) | 1) * 0.5) | 0
+  output[outputOffset] = first
+  let mask = Number(first !== 0)
+  for (let index = 1; index < 16; index++) {
     const value = input[index] ?? 0
-    const inverse = index === 0 ? inverseDc : inverseAc
-    const level = (value * inverse + ((value >> 31) | 1) * 0.5) | 0
+    const level =
+      ((value * inverseAc + ((value >> 31) | 1) * 0.5) | 0) * Number(Math.abs(value) >= cutoff)
     output[outputOffset + index] = level
     mask |= Number(level !== 0) * (scanMasks[index] ?? 0)
   }
@@ -1044,9 +1053,8 @@ const scoreQuantized = (
   for (let i = 0; i < 16; i++) {
     const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
     const step = i ? yAc : yDc
-    // Below half a step the level is zero. Only charge for the run if
-    // another nonzero level follows it.
-    if (value * 2 < step) {
+    // Charge for a zero run only if another nonzero level follows it.
+    if (i ? value < scratch.quantizers.cutoff : value * 2 < step) {
       distortion += value * value
       if (context !== 0 || i === 0) {
         const key = i * 3 + context
@@ -1135,7 +1143,10 @@ class ModePrices {
       lastContext = context
     for (let i = 0; i < 16; i++) {
       const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
-      const m = Math.floor(value * (i === 0 ? q.inverseYDc : q.inverseYAc) + 0.5)
+      const m =
+        i && value < q.cutoff
+          ? 0
+          : Math.floor(value * (i === 0 ? q.inverseYDc : q.inverseYAc) + 0.5)
       const error = value - m * (i === 0 ? q.yDc : q.yAc)
       distortion += error * error
       const key = (bands[i] ?? 0) * 3 + context
@@ -1399,6 +1410,7 @@ const macroblockQuantizers = (q: number) => {
   return {
     yDc,
     yAc,
+    cutoff: lumaCutoff(yAc),
     uvDc,
     uvAc: yAc,
     y2Dc: yDc * 2,
@@ -1498,6 +1510,7 @@ const encodeLuma16 = (
       scratch.quantizers.inverseYAc,
       coefficients,
       block * 16,
+      scratch.quantizers.cutoff,
     )
   }
   walsh4x4(dcBlock, dctTemporary, transformed, false)
@@ -1578,6 +1591,7 @@ const encodeLuma4 = (
       scratch.quantizers.inverseYAc,
       coefficients,
       coefficientOffset,
+      scratch.quantizers.cutoff,
     )
     // On a strong edge, one marginal trailing AC coefficient can cost a
     // run of zero tokens and a sign bit. Preserve low-contrast detail.
@@ -1851,7 +1865,8 @@ const keyframeParameters = (
   bounded: boolean,
   fullSearch: boolean,
 ) => {
-  const q = Math.round(((100 - quality) * 127) / 99)
+  // Offset the wider zero interval with a finer base step.
+  const q = Math.round(((100 - quality) * 118) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
   const fineQ = Math.max(0, q - Math.max(1, Math.round(q / 3)))
   const segmented =
