@@ -433,6 +433,17 @@ number, sign or unit without a warning.
 | `find` | 574 | 0 | 8,656 | 8,473 |
 | `readTables` | 440 | 0 | 9,113 | 8,920 |
 
+A later review found that a minus far from its number was still missed in a ruled cell. The search now goes
+to the borders of the cell. It ran on 1,282 numbers in 120 more random tables with eight styles of lines.
+
+| Call | Silent errors before | After | Same with column lines before | After | Right before | After |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Row and column named | 139 | 54 | 76 | 2 | 862 | 837 |
+| `find` | 146 | 54 | 83 | 2 | 716 | 691 |
+| `readTables` | 53 | 33 | 20 | 0 | 919 | 892 |
+
+The rest are in tables without lines between the columns, and two numbers behind dashed lines.
+
 See [known limits](#known-limits) for the values that now come with a warning.
 
 - A [separate sign](../../tests/collect-limits.test.ts) can leave text and a warning
@@ -1033,7 +1044,8 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
 - Repeated TIFF planes can exceed a 128 MiB container, also with 0.32.0.
 - With a tight `maxBytes`, a thumbnail can need a lower quality than with 0.32.0, because it
   keeps more color detail. The progressive Worker example went from quality 55 to 53.
-- The PDF reader can miss a minus more than six text heights before its number.
+- In a PDF table without lines between its columns, the reader can miss a minus far from its number:
+  a typed one more than six text heights before or two after, a drawn one more than two away.
 - The PDF reader withholds some correct values when a separate sign stands beside them. In
   [1,008 random tables](#reading-tables) a question that names a row and a column gave 528 fewer
   sure answers than 0.32.0. Most of these numbers stood beside a separate plus.
