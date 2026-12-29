@@ -81,7 +81,7 @@ original size. The extended coverage needs a version after 0.33.0.
 
 Use upright `region` coordinates. `inside`, `fill`, `cover` and `contain` all work.
 A turn can need the whole image. Try `{ format: 'webp', width: 320, height: 320,
-fit: 'cover' }` for an avatar. Use `contain` and `background` for a fixed border.
+fit: 'cover' }` for an avatar. Use `contain` for a fixed canvas. A matching shape may leave no border.
 
 - `accept` can return the original or try several formats. Allow room for the
   largest trial and result. Every possible writer needs a bound.
@@ -132,9 +132,10 @@ Without a limit, plans also describe data outputs even when the bound is unknown
 ## Share a limit across requests
 
 Import `MemoryBudget` from `purejsimage/convert`. Create `new MemoryBudget(bytes)`
-once and pass it as `memoryBudget`. The smaller limit applies. Jobs wait in order.
-A job fails as soon as the library knows it cannot fit. Streams and large headers
-may need to wait for inspection space. Cancelling a waiter releases its place.
+once and pass it as `memoryBudget`. With `maxManagedBytes`, the smaller cap applies.
+Jobs queue in order but can fail early at inspection. Streams and large headers
+may wait. Cancel a waiter with `signal`. For a response deadline, run the timer
+outside the busy thread. Cap concurrent uploads and input bytes separately.
 
 Never await another job on the same budget inside a sink. It can wait forever
 for the outer job to release memory. Start it afterwards or use a separate budget.
@@ -150,8 +151,7 @@ for the outer job to release memory. Start it afterwards or use a separate budge
   If only header costs are known, try `explainConvert`. HEIC may need both
   `codecs` and a separate limit on pixels. Check the new plan.
   A missing host feature is named in `details.missing`.
-- Discard partial writes. `details.bytesWritten` is zero for a refusal.
-  A sink error can lack a count.
+- Discard partial writes. A planning refusal writes zero bytes. A sink error can lack `details.bytesWritten`.
 
 The Node CLI uses a sink with `--max-managed-bytes`. Omit `--verify`.
 Remove `--explain` to write to a new file.
@@ -190,7 +190,7 @@ await photo.resize({ width: 800 }).jpeg({ quality: 80 }).toFile('fast.jpg')
 
 ## Which limit applies?
 
-The defaults below apply to conversion unless another API is named. A MiB is 1,048,576 bytes.
+A MiB is 1,048,576 bytes.
 The ordinary photo path reads its own headers. The read counters apply to inspection sessions.
 
 | Option | Default | Who checks it and when |

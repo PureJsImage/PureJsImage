@@ -3,8 +3,7 @@
 ## Quick Answer
 
 Use `convertMany` to make upright WebP files up to 320, 800 and 1600 pixels wide.
-The handler strips private tags and checks each file before saving.
-By default it limits managed buffers to 80 MiB.
+This example strips private tags, checks each output and caps managed buffers at 80 MiB.
 
 This guide needs a version after 0.33.0. Install it with `npm install purejsimage`. Save
 [the sample](https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/agent-tasks/inputs/geyser.jpg) as `geyser.jpg`
@@ -35,23 +34,23 @@ for (const [name, file] of Object.entries(files)) {
 }
 ```
 
-Expect 320, 800 and 1600 with `true`. Use a fresh directory per request.
-Cap request bytes first. Pass bytes or a path you control.
+Expect 320, 800 and 1600 with `true`. Cap uploads first. Pass bytes or a trusted path.
+Write to a fresh directory. Publish it only after all writes succeed.
 
 ## Limits
 
-Still JPEG, PNG and WebP have [managed limits](image-memory.md).
-For other inputs, refuse the file or call `upload(file, true)` in a separately
-limited process. Only an unknown bound allows a retry. `LIMIT_EXCEEDED` stops it.
+See [managed limits](image-memory.md).
+For an unknown bound, refuse or retry with `upload(file, true)` in a separately
+limited process. `LIMIT_EXCEEDED` stops both paths.
 
-Import `explainConvertMany` from the same entry and check
+Import `explainConvertMany` from `purejsimage/convert`. Check
 `(await explainConvertMany(file, sizes, options)).managedMemory.requiredBytes`.
 The 24 MP sample needs 59 MiB for these three files.
 Allow extra space for input and runtime.
 
 ## What people send
 
-See [picture selection](main-picture.md).
+See [picture selection](main-picture.md). Set `describe: true` to report losses and mismatches.
 
 | File | What conversion does |
 | --- | --- |
@@ -61,11 +60,11 @@ See [picture selection](main-picture.md).
 | HEIC | Needs the [experimental reader](#heic). |
 | CMYK | Converts to RGB. Check the colors if the original has no profile. |
 | Transparent PNG | Keeps transparency. Set `background: '#ffffff'` to fill it with white. |
-| Animation | Keeps frames. Set `frame: 0` for the first frame only. |
+| Animation | WebP, GIF, PNG and AVIF can keep frames. JPEG defaults to frame 0. |
 | TIFF with pages | Uses page zero. Pick another with `frame`. Separate datasets may need a choice. |
 | PSD | Uses the merged picture. Pick a layer by its `dataset` number when available. |
 | Damaged JPEG | Can fail. Try `tolerantDecoding: 'partial'` only if gaps are OK. |
-| Wrong name or MIME type | Reads the header and reports the mismatch. |
+| Wrong name or MIME type | Check `TYPE_MISMATCH`. Bare bytes have no name or MIME type. |
 
 ## Metadata and color
 
@@ -94,6 +93,7 @@ Keep borrowed pixels unchanged until done. Neither input has a managed bound.
 
 With `describe: true`, read `source.format`, `mimeType`, `bytes`, `bitDepth`,
 `color` (model, profile, HDR) and upright `width` and `height` versus `stored`.
+Color fields can be absent. Treat `{}` as unknown.
 Check `declared` for mismatches and `unchecked` for gaps.
 
 `kind` distinguishes stills, animation, pages, sizes and layers. `frames` counts
@@ -103,7 +103,7 @@ counts the rest. `parts` lists motion, audio or trailing data.
 
 ### Changes
 
-Find a change with `files.thumb.changes.find(c => c.code === 'RESIZED')`.
+Try `files.thumb.changes.find(c => c.code === 'RESIZED')`.
 Its `loss` is `'size'`. Optional `from` and `to` give dimensions and `because`
 names the setting. A plan marks uncertain changes with `possible: true`.
 
@@ -161,15 +161,15 @@ ICC bytes and required fields before and after. IPTC credit can move to XMP.
 
 ## Errors
 
-Review damaged JPEGs before using `{ ...recipe, ...error.details.suggested }`.
-`tolerantDecoding: 'partial'` can leave gray rows or discard a profile.
+Ask before retrying a JPEG with `{ ...recipe, ...error.details.suggested }`.
+Show the `SOURCE_SHORTENED` message. Rows may be gray or colors wrong.
 
 | Code | Meaning | Tell the sender |
 | --- | --- | --- |
-| `INVALID_INPUT` | Check `details.input` for `svg` or `details.suggested` for damaged ICC | Check the file or export PNG. |
-| `TRUNCATED_INPUT` | A cut JPEG can give `details.rows` of `details.height` and `details.suggested` with `tolerantDecoding: 'partial'` | Upload the full file. |
+| `INVALID_INPUT` | `details.input` can be `svg`. Bad ICC can give `details.suggested`. | Check the file or export PNG. |
+| `TRUNCATED_INPUT` | A JPEG can give `details.rows` of `details.height` and suggest `tolerantDecoding: 'partial'` | Upload the full file. |
 | `LIMIT_EXCEEDED` | Limit reached | Send a smaller copy. |
-| `UNSUPPORTED_FORMAT` | `details.input` can name text, HTML, empty files, archives, audio or video | Export PNG or JPEG. |
+| `UNSUPPORTED_FORMAT` | `details.input` can give `text`, `html`, `empty` or `archive` (ZIP or DOCX), audio or video | Export PNG or JPEG. |
 | `UNSUPPORTED_OPERATION` | Read `details.alternatives` for managed limits | Try another output. |
 | `CHOOSE_DATASET` | Several images | Pick an image. |
 | `CHOOSE_PLANE` | Stack | Pick a slice. |
