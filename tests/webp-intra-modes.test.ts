@@ -60,7 +60,8 @@ const predictionModes = (bytes: Uint8Array, width: number, height: number) => {
   expect(uint(4)).toBe(0) // sharpness and filter delta flag
   expect(uint(2)).toBe(0) // one token partition
   const baseQuantizer = uint(7)
-  for (let i = 0; i < 5; i++) if (bit()) uint(5)
+  const deltas = Array.from({ length: 5 }, () => signed(4))
+  expect(deltas).toEqual([0, 0, 0, -2, 0])
   bit()
   let updates = 0
   for (const p of coefficientUpdateProbabilities)

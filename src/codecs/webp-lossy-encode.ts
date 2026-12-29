@@ -1406,7 +1406,7 @@ const quantizerInverse = (step: number): number => Math.ceil(2 ** 32 / step) / 2
 const macroblockQuantizers = (q: number) => {
   const yDc = vp8DcQuantizers[q] ?? 4
   const yAc = vp8AcQuantizers[q] ?? 4
-  const uvDc = Math.min(132, yDc)
+  const uvDc = Math.min(132, vp8DcQuantizers[Math.max(0, q - 2)] ?? 4)
   const y2Ac = Math.max(8, Math.floor((yAc * 155) / 100))
   return {
     yDc,
@@ -2012,7 +2012,11 @@ const keyframeParameters = (
   header.bit(0)
   header.uint(0, 2)
   header.uint(q, 7)
-  for (let index = 0; index < 5; index += 1) header.bit(0)
+  header.uint(0, 3) // Y and Y2 keep their segment steps
+  header.bit(1) // UV DC delta
+  header.uint(2, 4)
+  header.bit(1) // negative
+  header.bit(0) // UV AC keeps the segment step
   header.bit(0)
   return {
     q,
