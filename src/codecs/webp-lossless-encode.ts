@@ -746,7 +746,16 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
-const createMatchTable = (pixelCount: number, deepSearch: boolean, rows = 0): MatchTable => {
+const createMatchTable = (
+  pixelCount: number,
+  deepSearch: boolean,
+  rows = 0,
+  localOnly = false,
+): MatchTable => {
+  // With at most three pixels, a copy of length two can only start
+  // at distance one. The run check already covers it.
+  if (localOnly || pixelCount <= 3)
+    return { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
   // Green-only triples need fewer buckets. Use the space for more
   // candidates when several mask values are packed in each byte.
   if (rows) {
@@ -1545,9 +1554,7 @@ const writeMainImage = (
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
   // gives the distance alphabet a two-symbol tree and needs no hash.
-  const matches = localOnly
-    ? { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
-    : createMatchTable(pixels.length, deepSearch, rows)
+  const matches = createMatchTable(pixels.length, deepSearch, rows, localOnly)
   const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)

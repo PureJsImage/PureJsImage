@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createWebpEncoder } from '../src/codecs/webp.ts'
-import { boundedLosslessWebp } from '../src/codecs/webp-lossless-encode.ts'
+import { boundedLosslessWebp, encodeAlphaImageStream } from '../src/codecs/webp-lossless-encode.ts'
 import { boundedLossyWebp } from '../src/codecs/webp-lossy-encode.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { skewedWebpRgba } from './helpers/webp-skewed-rgba.ts'
@@ -443,6 +443,20 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     const decoded = await sharpRgba(file)
     for (let i = 3; i < data.length; i += 4)
       if (decoded[i] !== data[i]) throw Error('alpha mismatch')
+  })
+
+  it('skips the large match table for a tiny alpha palette', () => {
+    const alpha = Uint8Array.from({ length: 256 }, (_, i) => (i % 16 > i >> 4 ? 255 : 0))
+    const fills = vi.spyOn(Int32Array.prototype, 'fill')
+    try {
+      const stream = encodeAlphaImageStream(alpha, 16, 16)
+      expect(stream.data.length).toBeLessThanOrEqual(20)
+      expect(
+        fills.mock.contexts.some((table) => table instanceof Int32Array && table.length >= 65536),
+      ).toBe(false)
+    } finally {
+      fills.mockRestore()
+    }
   })
 
   it('packs repeated alpha steps that wrap past 255', async () => {
