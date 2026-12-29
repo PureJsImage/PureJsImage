@@ -40,7 +40,9 @@ it('keeps the twenty examples small, credited and in page order', () => {
   expect(new Set(uploadExamples.map((e) => e.sha256)).size).toBe(20)
   const added = uploadExamples.filter((e) => e.url.startsWith(folder))
   expect(added.map((e) => e.url.slice(folder.length)).sort()).toEqual(
-    readdirSync(`docs-astro/public${folder}`).sort(),
+    readdirSync(`docs-astro/public${folder}`)
+      .filter((name) => name !== 'thumbs')
+      .sort(),
   )
   expect(Math.max(...added.map((e) => e.bytes))).toBeLessThan(150_000)
   expect(
@@ -209,9 +211,9 @@ it.each(uploadExamples)('$id matches its bytes, pictures and metadata', async (e
       break
     }
     case 'motion': {
-      const start = b.length - 6894
+      const start = b.length - 41196
       expect(b.readUInt16BE(start - 2)).toBe(0xffd9)
-      expect(await readXmp(b.subarray(0, start))).toContain('GCamera:MicroVideoOffset="6894"')
+      expect(await readXmp(b.subarray(0, start))).toContain('GCamera:MicroVideoOffset="41196"')
       expect(b.toString('ascii', start + 4, start + 8)).toBe('ftyp')
       expect(b.readUInt32BE(b.indexOf('trun', start) + 8)).toBe(30)
       pictures.push('movie')
@@ -314,4 +316,14 @@ it.each(uploadExamples)('$id matches its bytes, pictures and metadata', async (e
       break
   }
   expect(facts.pictures).toEqual(pictures)
+})
+
+it('keeps all twenty still previews under 150 KB together', async () => {
+  let total = 0
+  for (const { id } of uploadExamples) {
+    const data = readFileSync(`docs-astro/public${folder}thumbs/${id}.webp`)
+    total += data.length
+    expect(await sharp(data).metadata()).toMatchObject({ format: 'webp', width: 288, height: 180 })
+  }
+  expect(total).toBeLessThan(150000)
 })

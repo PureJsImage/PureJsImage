@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { crc32 } from '../src/codecs/crc32.ts'
+import { convert } from '../src/convert/node.ts'
 import { openGainMapImage } from '../src/hdr/index.ts'
 import { directory } from '../src/photo-tags.ts'
 import { box } from '../tests/fixtures/heif-sequence.ts'
@@ -431,49 +432,94 @@ for (let y = 0; y < 400; y++) {
 }
 save('sunrise.png', png(16, chunk('IDAT', scanlines(dawn, 3840))))
 
-// Turn the CC0 animation into a short film. Use a frame from the actual
-// movie as the still. The legacy byte offset counts back from EOF.
-const clip = execFileSync('ffmpeg', [
-  '-loglevel',
-  'error',
-  '-i',
-  'benchmark/agent-tasks/inputs/box.gif',
-  '-vf',
-  'trim=start_frame=30:end_frame=60,setpts=PTS-STARTPTS,negate,scale=400:400:flags=neighbor,pad=600:400:100:0:black,format=rgb24,lutrgb=r=24+val*0.9:g=30+val*0.74:b=69,format=yuv420p',
-  '-c:v',
-  'libx264',
-  '-threads',
-  '1',
-  '-crf',
-  '29',
-  '-movflags',
-  'empty_moov+frag_keyframe',
-  '-f',
-  'mp4',
-  'pipe:1',
-])
-const still = execFileSync(
+// Keep the ferry in the middle of the cover. The offset counts back from EOF.
+const ferry = (frame: number) => {
+  const data = Buffer.from(city)
+  for (let y = 308; y < 341; y++) {
+    const cabin = y < 325
+    const start = (640 * y + 8 + 18 * frame + (cabin ? 25 : 0)) * 3
+    data.fill(Buffer.from(cabin ? 'fff6d0' : 'ff6482', 'hex'), start, start + (cabin ? 34 : 84) * 3)
+  }
+  return data
+}
+const clip = execFileSync(
   'ffmpeg',
   [
     '-loglevel',
     'error',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    '-s',
+    '640x400',
+    '-r',
+    '10',
     '-i',
     'pipe:0',
-    '-vf',
-    'select=eq(n\\,16)',
-    '-frames:v',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:v',
+    'libx264',
+    '-threads',
     '1',
+    '-crf',
+    '24',
+    '-movflags',
+    'empty_moov+frag_keyframe',
     '-f',
-    'image2pipe',
-    '-vcodec',
-    'png',
+    'mp4',
     'pipe:1',
   ],
-  { input: clip },
+  { input: Buffer.concat(Array.from({ length: 30 }, (_, i) => ferry(i))) },
 )
 const video = packet(
-  'xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MicroVideoOffset="' +
-    clip.length +
-    '"',
+  `xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MicroVideoOffset="${clip.length}"`,
 )
-save('motion.jpg', Buffer.concat([await sharp(still).withXmp(video).jpeg().toBuffer(), clip]))
+const still = await sharp(ferry(15), { raw: { width: 640, height: 400, channels: 3 } })
+  .withXmp(video)
+  .jpeg()
+  .toBuffer()
+save('motion.jpg', Buffer.concat([still, clip]))
+console.log('film', clip.length)
+
+// The grid never needs an original file or the experimental HEIC reader.
+for (const [id, name] of Object.entries({
+  hdr: 'pixel.jpg',
+  sideways: 'sideways.jpg',
+  position: 'position.jpg',
+  large: '../old-faithful-preview.jpg',
+  depth: 'depth.jpg',
+  motion: 'motion.jpg',
+  adobe: 'adobe.jpg',
+  p3: 'p3.jpg',
+  print: 'print.jpg',
+  logo: '../../assets/brand/purejsimage-brand-mark-512.png',
+  screen: '../app/screenshot.png',
+  apng: 'crossing.png',
+  fax: 'ferry.tiff',
+  sunrise: 'sunrise.png',
+  bmp: 'billing.bmp',
+  psd: 'poster.psd',
+  raw: 'bay.dng',
+  renamed: 'island.webp',
+  cut: 'cut.jpg',
+  heic: '../../assets/readme/hubble-galaxy.jpg',
+})) {
+  const source = readFileSync(output + name)
+  const pixels = ['apng', 'fax', 'psd', 'raw', 'bmp'].includes(id)
+    ? (await convert(source, { format: 'png', width: 300, ...(id === 'apng' ? { frame: 4 } : {}) }))
+        .bytes
+    : source
+  save(
+    `thumbs/${id}.webp`,
+    await sharp(pixels, { failOn: 'none' })
+      .autoOrient()
+      .resize(288, 180, {
+        fit: id === 'logo' || id === 'fax' ? 'contain' : 'cover',
+        background: '#edf0fa',
+      })
+      .webp({ quality: 63 })
+      .toBuffer(),
+  )
+}
