@@ -50,13 +50,14 @@ All notable changes to PureJsImage are documented in this file.
 - Lossy effort 6 tries all ten predictors for 4×4 luma blocks on nonflat edges.
   It takes longer and can change file bytes and decoded pixels.
 - Lossless encoding uses less temporary storage and can shrink drawings and screenshots.
-  The ImageScript benchmark file `graphic.png` went from 506,946 to 282,102 bytes
-  with identical decoded pixels. Effort 6 compares more transforms.
+  The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
+  with identical decoded pixels. The encoder compresses a sample in two ways to choose
+  the smaller one, also for pages with text and photos. Effort 6 compares more transforms.
 - Lossless files and the alpha data in lossy files can differ byte for byte from
   0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
 - Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
   In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
-  from 53,712 to 2,002 bytes. A few small masks can grow.
+  from 53,712 to 2,002 bytes. A few small masks can grow by some bytes.
 - Faster lossy encoding and decoding, and faster reading of lossless files without a color cache.
 
 ### AVIF and HEIC

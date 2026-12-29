@@ -125,7 +125,7 @@ export function createEntry<Source>(
     return {
       resolve: async (options) =>
         isPixels(input) || isDrawnPage(input)
-          ? { input: (await import('../inspect/drawn-page.ts')).pageInput(input), options }
+          ? { input: (await import('./drawn-input.ts')).drawnInput(input), options }
           : resolve(input, options),
     }
   }
