@@ -96,6 +96,8 @@ test('the examples and instructions work without scripts', async ({ browser }) =
   await expect(page.locator('#quick')).toContainText('Your picture stays in this browser')
   await expect(page.locator('#snippet')).toHaveText(exampleCode(defaults, 'Browser'))
   await expect(page.locator('#drop')).toBeHidden()
+  await expect(page.locator('#hosts')).toBeHidden()
+  await expect(page.locator('#copy')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await page.close()
 })
@@ -150,11 +152,20 @@ for (const first of [0, 5, 10, 15])
       }
       if (['motion', 'depth', 'hdr'].includes(id ?? ''))
         await expect(page.locator('#step')).toHaveText('Also inside this file')
+      if (id === 'raw') {
+        await expect(page.locator('#kept')).toHaveText('Embedded JPEG preview')
+        await expect(page.locator('#lost')).toContainText('Raw sensor data')
+      }
       if (id === 'sunrise')
         await expect(page.getByRole('link', { name: 'Download 16-bit PNG' })).toBeVisible()
       if (id === 'renamed') await expect(page.locator('#before mark')).toHaveCount(16)
-      if (id === 'screen')
+      if (id === 'screen') {
         await expect(page.locator('#before img')).toHaveJSProperty('naturalWidth', 720)
+        await expect(page.locator('#after img')).toHaveAccessibleName(
+          'Detail of the small WebP copy',
+        )
+        await expect(page.locator('#finding')).toContainText('90 × 60 pixels in both')
+      }
       if (id === 'large') {
         await expect(page.locator('#before .square')).toContainText('96 MB')
         await expect(page.locator('#boundNote')).toBeVisible()
@@ -181,6 +192,22 @@ for (const first of [0, 5, 10, 15])
       await page.locator('#back').click()
     }
   })
+
+test('a tiny mirrored photo reports its orientation and the downloaded byte count', async ({
+  page,
+}) => {
+  const buffer = await sharp({ create: { width: 8, height: 6, channels: 3, background: 'black' } })
+    .withMetadata({ orientation: 2 })
+    .jpeg()
+    .toBuffer()
+  await page.goto(route)
+  await page.locator('#pick').setInputFiles({ name: 'mirror.jpg', mimeType: 'image/jpeg', buffer })
+  await expect(page.locator('#answer')).toContainText('mirrored')
+  const bytes = await page
+    .locator('#outputs a')
+    .evaluate(async (link) => (await (await fetch(link.getAttribute('href') ?? '')).blob()).size)
+  await expect(page.locator('#answer')).toContainText(`WebP, ${bytes} B`)
+})
 
 test('small and large screens keep the controls, comparisons and code in view', async ({
   page,

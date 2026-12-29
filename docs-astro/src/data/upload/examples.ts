@@ -104,7 +104,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'adobe',
-    risk: 'Ignoring the profile dulls the map.',
+    risk: 'Ignoring the profile changes colors.',
     remedy: "Use color: 'srgb' to convert Adobe RGB.",
     special: 'A color profile for print',
     title: 'Adobe RGB map',
@@ -145,7 +145,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'logo',
-    risk: 'Clear corners turn black.',
+    risk: 'A black fill hides transparency.',
     remedy: "Use format: 'webp' without a background.",
     special: 'A soft shadow on a clear background',
     title: 'Transparent logo',
@@ -284,7 +284,7 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'fax',
-    risk: 'A single copy misses page two.',
+    risk: 'Page one omits return times.',
     remedy: 'Use frame: 1 for page two.',
     special: 'Return times on page two',
     title: 'Two-page fax',
@@ -344,9 +344,9 @@ export const uploadExamples: readonly UploadExample[] = [
   },
   {
     id: 'large',
-    risk: 'One full pixel buffer takes 96 MB.',
+    risk: 'One RGBA buffer takes 96 MB.',
     remedy: 'Check explainConvertMany and set maxManagedBytes.',
-    special: '96 MB for one pixel buffer',
+    special: '96 MB for one RGBA buffer',
     title: '24 MP photo',
     url: geyser,
     name: 'geyser.jpg',
@@ -479,4 +479,4 @@ export const uploadExamples: readonly UploadExample[] = [
   },
 ]
 export const quickAnswer =
-  'Get upright web copies with camera tags removed. See what changed, what was left out and how much memory the copies need. Your picture stays in this browser.'
+  'Get upright web copies with camera tags removed. See what changed, what was left out and a memory estimate when available. Your picture stays in this browser.'

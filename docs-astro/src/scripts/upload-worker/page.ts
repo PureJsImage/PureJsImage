@@ -14,6 +14,7 @@ function add(parent: HTMLElement, tag: string, text = '') {
   return node
 }
 function size(n: number) {
+  if (n < 1000) return `${n} B`
   return n >= 1000000
     ? `${Number((n / 1000000).toFixed(2))} MB`
     : `${Number((n / 1000).toFixed(n < 10000 ? 1 : 0))} kB`
@@ -52,7 +53,7 @@ export function startUpload() {
     choice: Settings = { ...defaults }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const share = el('share')
-  share.hidden = false
+  share.hidden = el('runtimes').hidden = false
   share.onclick = async () => {
     const link = new URL('/image-upload-test/', location.origin)
     if (selected?.dataset.id && gallery.hidden && source)
@@ -180,6 +181,12 @@ export function startUpload() {
     reset(text)
     el('failure').scrollIntoView({ block: 'center' })
   }
+  function missing() {
+    const note = document.createElement('p')
+    note.className = 'missing'
+    note.textContent = 'No preview for this file.'
+    return note
+  }
   function show(target: string | HTMLElement, blob: Blob, alt: string) {
     const media = blob.type === 'video/mp4' ? document.createElement('video') : new Image()
     if (media instanceof HTMLVideoElement) {
@@ -187,7 +194,10 @@ export function startUpload() {
       media.muted = true
       media.playsInline = true
       media.setAttribute('aria-label', alt)
-    } else media.alt = alt
+    } else {
+      media.alt = alt
+      if (target === 'before') media.onerror = () => media.replaceWith(missing())
+    }
     media.src = url(blob)
     const container = typeof target === 'string' ? el(target) : target
     container.append(media)
@@ -240,33 +250,17 @@ export function startUpload() {
     const label = selected?.querySelector('strong')?.textContent ?? file.name
     const count = r.source.pages ?? 1
     const pageLabel = count > 1 ? ` · Page ${(choice.frame ?? 1) + 1}` : ''
-    const {
-      declared,
-      stored,
-      width,
-      height,
-      orientation,
-      bitDepth,
-      frames,
-      color,
-      metadata,
-      pictures,
-      unchecked,
-    } = r.source
-    const format = r.svg
-      ? 'SVG'
-      : r.source.format === 'webp'
-        ? 'WebP'
-        : r.source.mimeType === 'image/heic'
-          ? 'HEIC'
-          : r.source.format.toUpperCase()
+    const { width, height, orientation } = r.source
+    const format = r.inputFormat
     const name = { webp: 'WebP', jpeg: 'JPEG', avif: 'AVIF' }[choice.format]
     const last = r.outputs.at(-1)
     const turned = orientation && orientation > 1
     const before = turned
       ? orientation >= 5
         ? ', on its side'
-        : ', rotated'
+        : orientation === 3
+          ? ', upside down'
+          : ', mirrored'
       : r.mode === 'gps'
         ? ', with GPS'
         : ''
@@ -283,13 +277,16 @@ export function startUpload() {
     el('recover').hidden = !r.recover
     el('pair').hidden = !last
 
+    const original = r.mode === 'browser' && (selected || r.comparison instanceof File)
     el('step').textContent =
       r.mode === 'drawing'
         ? 'SVG drawing'
         : r.mode === 'extra'
           ? 'Also inside this file'
           : r.mode === 'browser'
-            ? 'What <img> shows'
+            ? original
+              ? 'What <img> shows'
+              : 'Browser snapshot'
             : 'A simple upload handler'
     el('method').textContent = r.label
     el('afterTitle').textContent = last
@@ -331,10 +328,13 @@ export function startUpload() {
           r.alternate ?? r.still ?? last.blob,
           r.precise
             ? '16-bit PNG for editing'
-            : `${label}, ${name} web copy, ${last.width} by ${last.height} pixels`,
+            : r.mode === 'detail'
+              ? `Detail of the small ${name} copy`
+              : `${label}, ${name} web copy, ${last.width} by ${last.height} pixels`,
         )
       else add(el('after'), 'p', r.comparison ? r.refused : 'No copy was saved.')
-      if (r.comparison) show('before', r.comparison, r.label || 'Browser preview')
+      if (original) show('before', file, 'Original file')
+      else if (r.comparison) show('before', r.comparison, r.label || 'Browser preview')
       else if (r.signature) {
         const hex = add(el('before'), 'div')
         hex.className = 'signature'
@@ -355,10 +355,8 @@ export function startUpload() {
             )
           }
       } else if (r.mode === 'memory') square('before', full, full)
-      else if (r.mode === 'browser') {
-        const frame = add(el('before'), 'p', `This browser cannot show a ${format} file.`)
-        frame.className = 'missing'
-      } else add(el('before'), 'p', 'No comparison available.')
+      else if (r.mode === 'browser') el('before').append(missing())
+      else add(el('before'), 'p', 'No comparison available.')
     }
     const detail = r.outputs[0]
     if (r.mode === 'detail' && r.jpegBytes && detail) {
@@ -399,7 +397,9 @@ export function startUpload() {
       ? `Saved fields · ${r.written.join(' · ')}`
       : 'No basic fields were saved.'
     el('widthNote').textContent =
-      last && width < 1600 ? `The picture is ${width} pixels wide, so there is no larger copy.` : ''
+      last && width < 1600
+        ? `The picture is ${width} pixel${width === 1 ? '' : 's'} wide, so there is no larger copy.`
+        : ''
     if (r.precise && last) {
       const recipe = add(el('exact'), 'li', 'Editing copy · ')
       add(
@@ -425,13 +425,15 @@ export function startUpload() {
       add(
         el('kept'),
         'li',
-        count > 1
-          ? `Page ${(choice.frame ?? 1) + 1}`
-          : r.keepsAnimation
-            ? 'Animation'
-            : turned
-              ? 'Upright picture'
-              : 'Main picture',
+        r.preview
+          ? 'Embedded JPEG preview'
+          : count > 1
+            ? `Page ${(choice.frame ?? 1) + 1}`
+            : r.keepsAnimation
+              ? 'Animation'
+              : turned
+                ? 'Upright picture'
+                : 'Main picture',
       )
       if (r.transparent) add(el('kept'), 'li', 'Transparency')
       if (!lost.size) lost.add('No additional loss reported')
@@ -439,28 +441,7 @@ export function startUpload() {
       for (const change of changes) add(el('exact'), 'li', change)
     }
     add(el('exact'), 'li', `Original · ${bytes(file.size)}`)
-    el('facts').textContent = [
-      format,
-      declared?.mimeTypeMatches === false && `Declared ${declared.mimeType}`,
-      declared?.nameMatches === false && 'The file name does not match the format',
-      !r.svg && stored ? `${stored.width} × ${stored.height} stored` : `${width} × ${height}`,
-      color?.model?.toUpperCase(),
-      color?.profile,
-      color?.hdr && `HDR ${color.hdr}`,
-      ...metadata.map((tag) => (tag === 'position' ? 'Position' : tag.toUpperCase())),
-      pictures.length > 1 && `${pictures.length + (r.source.morePictures ?? 0)} pictures`,
-      ...(r.source.parts ?? []),
-      ...(unchecked?.map((label) => `Not checked · ${label}`) ?? []),
-      orientation && orientation > 1 && `Orientation ${orientation}`,
-      orientation && orientation > 1 && width && height && `${width} × ${height} upright`,
-      bitDepth && `${bitDepth} bit${bitDepth === 1 ? '' : 's'} per channel`,
-      r.source.hasAlpha && 'Alpha channel',
-      count > 1 && `${count} pages`,
-      frames > 1 && `${frames} frames`,
-      ...r.facts,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    el('facts').textContent = r.facts.join(' · ')
     const parts = r.parts
     el('strip').hidden = !parts.length
     for (const [i, part] of parts.entries()) {
@@ -538,7 +519,7 @@ export function startUpload() {
         fill.style.width = `${(100 * n) / Math.max(full, bound)}%`
         add(row, 'strong', size(n))
       }
-      if (full) bar('All pixels in memory', full)
+      if (full) bar('One RGBA buffer', full)
       bar('All copies, at most', bound)
       for (const mb of [128, 256, 512]) {
         const row = add(el('bars'), 'section')

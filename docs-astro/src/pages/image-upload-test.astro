@@ -25,7 +25,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
       <span>Up to 32 MiB · Static SVG up to 1 MiB</span>
     </div>
     <section id="quick"><h2>Quick Answer</h2> <p>{quickAnswer}</p></section></div>
-    <noscript><p>Enable JavaScript to test your picture. You can still browse the examples and use the code below.</p></noscript>
+    <noscript><p>Enable JavaScript to test pictures. You can still read the table and browser code.</p></noscript>
     <p id="resultStatus" class="visually-hidden" role="status" aria-atomic="true"></p>
     <div id="progress" hidden><strong id="status"></strong><button id="cancel">Cancel</button></div>
     <section id="gate" hidden class="box">
@@ -50,7 +50,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
         <div id="strip"></div>
         <div id="legend"></div>
         <p id="facts"></p>
-        <div id="summary"><section><h3>Kept</h3><ul id="kept"></ul></section><section><h3>Left out</h3><ul id="lost"></ul></section></div>
+        <div id="summary"><section><h3>Kept in the largest copy</h3><ul id="kept"></ul></section><section><h3>Left out</h3><ul id="lost"></ul></section></div>
         <details><summary>Exact sizes and changes</summary><ul id="exact"></ul></details>
         <details id="credit"><summary>Source and licence</summary><p></p></details>
       </section>
@@ -69,7 +69,7 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
       <p id="written" hidden></p>
       <details id="checked" hidden><summary></summary><ul id="checks"></ul></details>
       <section id="memory" aria-labelledby="fit"><h3 id="fit">Will it fit?</h3><p id="plan"></p><div id="bars"></div>
-      <p id="boundNote">This covers library buffers, copies and checks. Leave room for the input, previews, runtime and app.</p></section>
+      <p id="boundNote">The bound covers library buffers, copies and checks. Sample budgets exclude input, previews, runtime and app.</p></section>
     </section>
     <section id="gallery">
       <h2>Try an example</h2>
@@ -97,9 +97,9 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
     <section class="box" id="use">
       <div class="line"><h2>Use these settings</h2><button hidden id="share">Copy page link</button></div>
       <p id="shareNote" role="status"></p>
-      <p>This example needs a version after 0.33.0. Run <code>npm install purejsimage</code>.</p>
-      <p>These recipes convert colors to sRGB for the web. None removes camera tags. Basic can keep a name or credit. Check the saved fields before sharing.</p>
-      <div class="line"><div id="hosts" role="group" aria-label="Runtime">{hosts.map(host=><button aria-pressed={host==='Browser'}>{host}</button>)}</div><button id="copy" aria-live="polite">Copy code</button></div>
+      <p>Requires a version after 0.33.0. Run <code>npm install purejsimage</code>.</p>
+      <p>Colors use sRGB. Choose None to remove camera tags. Basic can keep names and credits. Check before sharing.</p>
+      <div hidden id="runtimes" class="line"><div id="hosts" role="group" aria-label="Runtime">{hosts.map(host=><button aria-pressed={host==='Browser'}>{host}</button>)}</div><button id="copy" aria-live="polite">Copy code</button></div>
       <p hidden id="targetNote"></p>
       <pre tabindex="0" aria-label="Upload code"><code id="snippet" set:html={highlightTypeScript(exampleCode(defaults,'Browser'))}></code></pre>
     </section>
