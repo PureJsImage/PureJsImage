@@ -18,8 +18,10 @@ All notable changes to PureJsImage are documented in this file.
 ### Changed
 
 - Check rows marked `look` for a separate sign beside a PDF number. When the reading is uncertain, `value` and `within` are missing. In 0.32.0 the number could lose its minus sign without a warning.
+  In a table with ruled columns, the sign can be anywhere in the cell.
 - Limit errors have shorter texts and the same codes. Read `code` and `details` in your program, not the text.
   A class of yours that extends `ImageError` with its own `details` must fit the new type.
+- When no file fits, the error of `convert` names `maxBytes` or `maxBase64Bytes`. `details` has the smallest size that was tried in `smallest`.
 - Inspection errors name `maxWorkingBytes` when that budget sets the pixel limit.
 - With `maxWorkingBytes`, `variants` and `explainVariants` accept JPEGs with a color profile and need fewer bytes.
   `explainVariants` can refuse a damaged JPEG that it planned before.

@@ -34,7 +34,7 @@ Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks]
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
-| `maxBytes`, `maxBase64Bytes` | File bytes or Base64 characters. |
+| `maxBytes`, `maxBase64Bytes` | Most file bytes or Base64 characters. |
 | `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
 
 GIF, WebP and PNG keep animation when saved as GIF, WebP, PNG or AVIF.
