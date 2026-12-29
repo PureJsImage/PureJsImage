@@ -119,7 +119,7 @@ class BooleanEncoder {
     for (let bit = bits - 1; bit >= 0; bit -= 1) this.bit((value >>> bit) & 1)
   }
 
-  finish(): Uint8Array {
+  finish(minimumBytes = 0): Uint8Array {
     let count = this.#bitCount
     let value = this.#bottom
     if ((value & (2 ** (32 - count))) !== 0) this.#carry()
@@ -130,6 +130,7 @@ class BooleanEncoder {
       this.#append(value >>> 24)
       value = (value << 8) >>> 0
     }
+    while (this.#length < minimumBytes) this.#append(0)
     return this.#bytes.subarray(0, this.#length)
   }
 
@@ -2148,7 +2149,9 @@ const createVp8Frame = (
     }
   }
   const finish = () => {
-    const firstPartition = header.finish()
+    // Chrome and incremental libwebp need eight bytes of prediction data
+    // even when a single flat macroblock fits in seven.
+    const firstPartition = header.finish(8)
     if (firstPartition.length > maxPredictionPartitionLength)
       throw invalidInput('VP8 prediction partition exceeds the frame tag')
     const tokenPartition = entropy.tokens.finish()
