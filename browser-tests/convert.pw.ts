@@ -48,7 +48,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
       const api: typeof import('purejsimage/convert') = await import(path)
       const file = new File([Uint8Array.from(data)], 'photo.jpg', { type: 'image/jpeg' })
       const one = await api.convert(file, { format: 'webp', width: 50, maxBytes: 2000 })
-      const again = await api.convert(file, one.recipe)
+      const again = await api.convert(file, one.recipe, { verify: true })
       const { small, square } = await api.convertMany(file, {
         small: { format: 'png', width: 20 },
         square: { format: 'jpeg', width: 40, height: 40, fit: 'cover' },
@@ -93,6 +93,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
         refusal,
         encoded: btoa(String.fromCharCode(...small.bytes)).length,
         changes: one.changes.map(({ code }) => code),
+        checkedRows: again.checks?.find((check) => check.name === 'decodes')?.actual,
         same: one.bytes.join() === again.bytes.join(),
         many: [small.width, small.height, square.width, square.height],
         plan: [plan.width, plan.height],
@@ -108,6 +109,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
     colors: ['red', 'blue'],
     within: true,
     same: true,
+    checkedRows: 80,
     many: [20, 32, 40, 40],
     plan: [50, 80],
     fromBlob: [50, 80],
