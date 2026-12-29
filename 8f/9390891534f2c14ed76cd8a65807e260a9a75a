@@ -1,0 +1,52 @@
+src/explain.ts
+  s_9d32b31cb4bec7::t_496b54c7bc6626 310,360
+  s_9d32b31cb4bec7::t_5b1022988ab20b 288
+src/convert/managed.ts
+  s_9d32b31cb4bec7::t_5b1022988ab20b 70,78,87,102-104,141-142,154-155,171-172,262,269,312,318-326,391,398,401-404,406-408,568
+  s_9d32b31cb4bec7::t_13b933893edf38 84,88,382-390,397,405,613
+  s_9d32b31cb4bec7::t_acb1b804dc1f64 122,593-612,614-619,628
+  s_9d32b31cb4bec7::t_52aa7ab1cbdd57 64-65,73,101,220,259-260,302,315,376,396,409,749
+src/stream-source.ts
+  s_9d32b31cb4bec7::t_5b1022988ab20b 181-194
+  s_9d32b31cb4bec7::t_52aa7ab1cbdd57 87,166,180,195-196
+  s_9d32b31cb4bec7::t_c49a2be8069960 63
+tests/working-memory.test.ts
+  s_9d32b31cb4bec7::t_d6d99f8b3fbdc2 1173,1203-1204,1220,1224,1245-1247
+  s_9d32b31cb4bec7::t_acb1b804dc1f64 1174-1202,1205-1219,1221-1223,1225-1244
+  s_9d32b31cb4bec7::t_52aa7ab1cbdd57 1078
+src/variants.ts
+  s_9d32b31cb4bec7::t_496b54c7bc6626 2,93-95,97-98,381,388,399,595
+  s_9d32b31cb4bec7::t_5b1022988ab20b 367,382,612,761-769
+src/convert/convert.ts
+  s_9d32b31cb4bec7::t_5b1022988ab20b 190
+  s_9d32b31cb4bec7::t_52aa7ab1cbdd57 183,186-187
+src/convert/managed-webp.ts
+  s_9d32b31cb4bec7::t_acb1b804dc1f64 20,44-50,64
+  s_9d32b31cb4bec7::t_3318519d97abcf 1,3-6,11-12,24,27-28,40-41,60,77,80,111,113-120,125-126,134,136,140-141,145-146,168-169,202-204,223,233,239-240,255-256,289,295,301-302,330,347-348
+  s_9d32b31cb4bec7::t_5b1022988ab20b 2,8,13-19,21-23,25-26,29-39,51-53,55-59,61-63,65,67-76,78-79,81-110,112,121-124,127-133,135,137-139,142-144,147-167,170-201,205-222,224-232,234-238,241-254,257-288,290-294,296-300,303-329,332-346
+  s_9d32b31cb4bec7::t_13b933893edf38 9-10,42-43,54,66
+  s_9d32b31cb4bec7::t_c49a2be8069960 7,331
+src/convert/types.ts
+  s_9d32b31cb4bec7::t_c49a2be8069960 23
+src/png-working-memory.ts
+  s_9d32b31cb4bec7::t_496b54c7bc6626 91,112,115,167-176
+  s_9d32b31cb4bec7::t_5b1022988ab20b 31-34,81,138,166,177-185,244
+src/convert/budget.ts
+  s_9d32b31cb4bec7::t_13b933893edf38 202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f9390891534f2c14ed76cd8a65807e260a9a75a",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
