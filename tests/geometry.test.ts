@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { browserRuntime } from '../src/browser-runtime.ts'
@@ -383,4 +384,16 @@ it('keeps tiled lens pixels identical with file and memory backing', async () =>
   const memory = await render(false)
   expect(output.data.every((value, i) => value === memory.data[i])).toBe(true)
   expect(output.data.some((value, i) => value !== input[i])).toBe(true)
+})
+
+it('keeps the rotation weights at the boundary of opaque and translucent rows', async () => {
+  const pixels = pattern(89 * 71 * 4)
+  for (let i = 3; i < 16000; i += 4) pixels[i] = 255
+  const out = await images
+    .fromRaw(pixels, { width: 89, height: 71, format: 'rgba8' })
+    .rotate(30, { background: 'transparent' })
+    .toRaw()
+  expect(createHash('sha256').update(out.data).digest('hex')).toBe(
+    'f4dff54efb8d7c054bb48fd0b5ef447b81a7adf3253db54f46566dfb76cfe742',
+  )
 })

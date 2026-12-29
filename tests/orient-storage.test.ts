@@ -110,12 +110,12 @@ describe('auto-orient temporary storage', () => {
 })
 
 describe('tiled EXIF orientation', () => {
-  it.each(['rgb8', 'rgb16'] as const)(
+  it.each(['rgb8', 'rgb16', 'rgba8'] as const)(
     'preserves %s partial tiles, padded strides and outstanding blocks',
     async (format) => {
       const width = 97
       const height = 71
-      const bytesPerPixel = format === 'rgb8' ? 3 : 6
+      const bytesPerPixel = format === 'rgb8' ? 3 : format === 'rgba8' ? 4 : 6
       const stride = width * bytesPerPixel + 4
       const source = Uint8Array.from(
         { length: stride * height },
@@ -212,4 +212,15 @@ it('keeps warp recovery within its memory cap if file writes fail after a band',
       expect(await readdir(root)).toEqual([])
     }
   })
+})
+
+it('flips RGBA rows with unaligned offsets and odd padding', async () => {
+  const data = Uint8Array.from({ length: 18 }, (_, i) => i).subarray(1)
+  const transform = createOrientationTransform(2, 2, 'rgba8', 2, createNodeRuntime())
+  async function* rows(): AsyncGenerator<PixelBlock> {
+    yield { ...block(0, 2), stride: 9, data }
+  }
+  for await (const result of transform.apply(rows())) {
+    expect([...result.data]).toEqual([5, 6, 7, 8, 1, 2, 3, 4, 14, 15, 16, 17, 10, 11, 12, 13])
+  }
 })

@@ -20,6 +20,7 @@ import {
 import { av1ObuType } from '../src/codecs/av1.ts'
 import { parseAv1Frame, parseAv1FrameObus } from '../src/codecs/av1-frame.ts'
 import {
+  av1ToRgbaRegion,
   decodeRestrictedAv1Intra,
   estimateRestrictedAv1WorkingBytes,
 } from '../src/codecs/av1-intra.ts'
@@ -182,4 +183,46 @@ describe('AVIF high-bit and large tiled decode', () => {
       }
     }
   }, 20_000)
+})
+it('packs high-depth 420 extremes at odd edges and strided crop offsets', async () => {
+  const file = await readFile(
+    'benchmark/corpus/files/avif/filter-free-lossy-10bpc-yuv420-32x24.avif',
+  )
+  const { codedImages } = await inspectAvifBitstreams(new MemorySource(file))
+  const sequence = codedImages[0]?.sequence
+  if (!sequence) throw Error('No sequence')
+  const hash = createHash('sha256')
+  for (const bitDepth of [10, 12] as const)
+    for (const fullRange of [true, false]) {
+      const max = (1 << bitDepth) - 1
+      const header = { ...sequence, bitDepth, fullRange, matrixCoefficients: 6 }
+      const plane = (n: number, k: number) =>
+        Uint16Array.from({ length: n }, (_, i) => [0, max, 1, max - 1, max >> 1][(i + k) % 5] ?? 0)
+      const frame = {
+        width: 7,
+        height: 5,
+        chromaWidth: 4,
+        chromaHeight: 3,
+        yStride: 7,
+        chromaStride: 4,
+        y: plane(35, 1),
+        u: plane(12, 0),
+        v: plane(12, 3),
+      }
+      for (const x of [0, 1, 2, 6])
+        for (const y of [0, 1, 4]) {
+          const region = { x, y, width: 7 - x, height: 5 - y }
+          const data = new Uint8Array(161).fill(91)
+          av1ToRgbaRegion(header, frame, region, header, 1, undefined, {
+            data,
+            offset: 1,
+            stride: 32,
+          })
+          hash.update(data)
+        }
+    }
+  // Digest of the unaligned RGBA bytes from 0.33.0, including row padding.
+  expect(hash.digest('hex')).toBe(
+    '215b036e5cea29eb7524bf77389c584d972fb38e1822f6156a3aac9d8b94dd94',
+  )
 })

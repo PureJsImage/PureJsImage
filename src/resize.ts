@@ -1975,6 +1975,21 @@ const writeOpaqueContent = (
   }
 }
 
+// Each source pair has equal weights. Keep the horizontal Float32 rounding
+// before the two rows are combined, including for partially covered pixels.
+const halfRgbaRow = (source: Uint8Array, row: Float32Array): void => {
+  for (let i = 0, j = 0; i < source.length; i += 8, j += 4) {
+    const a = source[i + 3] ?? 0
+    const b = source[i + 7] ?? 0
+    const left = (a / 255) * 0.5
+    const right = (b / 255) * 0.5
+    row[j] = (source[i] ?? 0) * left + (source[i + 4] ?? 0) * right
+    row[j + 1] = (source[i + 1] ?? 0) * left + (source[i + 5] ?? 0) * right
+    row[j + 2] = (source[i + 2] ?? 0) * left + (source[i + 6] ?? 0) * right
+    row[j + 3] = (a + b) * 0.5
+  }
+}
+
 const resizedBlocks = async function* (
   input: AsyncIterable<PixelBlock>,
   sourceWidth: number,
@@ -2069,6 +2084,11 @@ const resizedBlocks = async function* (
   const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)
   let block = new Uint8Array(outputStride * blockCapacity)
   const accumulated = new Float32Array(plan.contentWidth * sourceChannels)
+  const half =
+    plan.kernel === 'bilinear' &&
+    sourceWidth === plan.contentWidth * 2 &&
+    plan.contentWidth === plan.scaledWidth &&
+    sourceHeight === plan.scaledHeight * 2
   const filteredRow = (tap: number): FilteredRow => {
     const y = vertical.indices[tap]
     if (y === undefined) throw missingRow()
@@ -2159,15 +2179,17 @@ const resizedBlocks = async function* (
             if (session) {
               // The accelerator filtered this row.
             } else if (sourceFormat === 'rgba8' && !contiguousOpaque) {
-              filterRgbaRow(
-                next.value,
-                loadedRows,
-                plan.contentWidth,
-                horizontal,
-                resizedRow,
-                reuse,
-                filterPairs,
-              )
+              if (half) halfRgbaRow(next.value, resizedRow.data)
+              else
+                filterRgbaRow(
+                  next.value,
+                  loadedRows,
+                  plan.contentWidth,
+                  horizontal,
+                  resizedRow,
+                  reuse,
+                  filterPairs,
+                )
             } else {
               filterRow(
                 next.value,

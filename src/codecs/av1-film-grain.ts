@@ -1,6 +1,6 @@
+import type { Av1SequenceHeader } from './av1.ts'
 import type { Av1FilmGrainParams, Av1FilmGrainPoint } from './av1-frame.ts'
 import type { Av1DecodedFrame } from './av1-intra.ts'
-import type { Av1SequenceHeader } from './av1.ts'
 
 // Normative AOMedia AV1/AFGS1 Gaussian sequence.
 const GAUSSIAN_SEQUENCE = Int16Array.from([
@@ -121,7 +121,7 @@ const GAUSSIAN_SEQUENCE = Int16Array.from([
 ])
 
 const roundShift = (value: number, shift: number): number =>
-  shift === 0 ? value : (value + 2 ** (shift - 1)) >> shift
+  shift === 0 ? value : (value + (1 << (shift - 1))) >> shift
 const clip = (minimum: number, maximum: number, value: number): number =>
   Math.max(minimum, Math.min(maximum, value))
 
@@ -322,8 +322,10 @@ export const applyAv1FilmGrain = (
   const minimum = params.clipToRestrictedRange ? restrictedMinimum : 0
   const scalingShift = params.grainScaling
 
+  // Every stripe overwrites its samples. Only overlap reads the preceding stripe.
+  let spare: typeof previous
   const createStripe = (stripe: number): readonly [Int16Array, Int16Array, Int16Array] => {
-    const current: [Int16Array, Int16Array, Int16Array] = [
+    const current: readonly [Int16Array, Int16Array, Int16Array] = spare ?? [
       new Int16Array(stripeStrides[0] * stripeHeights[0]),
       new Int16Array(stripeStrides[1] * stripeHeights[1]),
       new Int16Array(stripeStrides[2] * stripeHeights[2]),
@@ -437,7 +439,7 @@ export const applyAv1FilmGrain = (
     const lumaEndY = Math.min(frame.height, lumaStartY + 32)
     const lumaNoise = current[0]
     const previousLuma = previous?.[0]
-    for (let y = lumaStartY; y < lumaEndY; y += 1) {
+    for (let y = lumaStartY; params.yPoints.length > 0 && y < lumaEndY; y += 1) {
       const localY = y - lumaStartY
       for (let x = 0; x < frame.width; x += 1) {
         let grain = lumaNoise[localY * stripeStrides[0] + x] ?? 0
@@ -452,10 +454,11 @@ export const applyAv1FilmGrain = (
           lookupScale(lookups[0], original, sequence.bitDepth) * grain,
           scalingShift,
         )
-        if (params.yPoints.length > 0)
-          frame.y[index] = clip(minimum, maximumLuma, original + adjustment)
+
+        frame.y[index] = clip(minimum, maximumLuma, original + adjustment)
       }
     }
+    spare = params.overlap ? previous : current
     previous = current
   }
 }

@@ -249,3 +249,13 @@ it('checks the byte width of each raw stage even before converting to a smaller 
     code: 'LIMIT_EXCEEDED',
   })
 })
+
+it('expands full RGB rows into raw RGBA across the 64 KiB boundary', async () => {
+  const width = 257,
+    height = 67
+  const bytes = Uint8Array.from({ length: width * height * 3 }, (_, i) => i * 13)
+  const png = await images.fromRaw(bytes, { width, height, format: 'rgb8' }).png().toUint8Array()
+  const pixels = await (await images.open(png)).toRaw({ format: 'rgba8' })
+  expect(pixels.stride).toBe(width * 4)
+  expect(pixels.data.every((v, i) => v === (i % 4 === 3 ? 255 : bytes[i - (i >> 2)]))).toBe(true)
+})
