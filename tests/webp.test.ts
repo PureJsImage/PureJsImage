@@ -315,6 +315,13 @@ describe('WebP codec', () => {
     await expect(raw.toRaw()).resolves.toMatchObject({ width: 3, height: 2 })
   })
 
+  it('reports opaque rows only for VP8 without an alpha chunk', async () => {
+    for (const input of [lossy, lossyRawAlpha, lossyCompressedAlpha, lossless]) {
+      const decoder = await webpCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+      expect(decoder?.opaqueRgba8).toBe(input === lossy)
+    }
+  })
+
   it('releases lossy macroblock rows and lossless scanlines as decoding advances', async () => {
     const lossyDecoder = await webpCodec.createDecoder?.(
       new MemorySource(lossy),

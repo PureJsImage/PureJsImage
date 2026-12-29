@@ -395,7 +395,10 @@ class WebpPixelDecoder implements ImageDecoder {
   readonly #source: WebpPixelSource
   readonly #alpha: AlphaRows | undefined
 
-  constructor(source: WebpPixelSource, alpha?: AlphaRows) {
+  readonly opaqueRgba8: boolean
+
+  constructor(source: WebpPixelSource, opaque: boolean, alpha?: AlphaRows) {
+    this.opaqueRgba8 = opaque
     this.width = source.width
     this.height = source.height
     this.#source = source
@@ -530,7 +533,7 @@ export const createWebpBitstreamDecoder = async (
     image.type === 'VP8 ' && alphaChunk
       ? await decodeAlpha(data, alphaChunk, decoded.width, decoded.height, maxHuffmanBytes, kernel)
       : undefined
-  return new WebpPixelDecoder(decoded, alpha)
+  return new WebpPixelDecoder(decoded, image.type === 'VP8 ' && !alpha, alpha)
 }
 
 // The caller pins one stable RIFF snapshot for the pass. Charge the
