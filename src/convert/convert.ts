@@ -252,7 +252,6 @@ function fullOptions(
   input: unknown,
   options: ConvertOptions & Partial<SinkOptions>,
   destination: Budget['destination'] | undefined,
-  names: readonly string[],
   recipes: readonly ConvertRecipe[],
 ) {
   const { sink, describe, verify } = options
@@ -262,11 +261,7 @@ function fullOptions(
     throw invalidInput('Set "verify" to true or false.')
   if (verify && (sink || destination === 'sink'))
     throw invalidInput('To verify the file, collect its bytes without a sink.')
-  const budget = checkBudget(
-    options,
-    destination ?? (sink ? 'sink' : 'collect'),
-    names === optionNames,
-  )
+  const budget = checkBudget(options, destination ?? (sink ? 'sink' : 'collect'))
 
   const upload = describe || verify || recipes.some((r) => r.metadata || r.color)
   return {
@@ -405,7 +400,7 @@ export function createSingleConvert<Source>(
       throw invalidInput('Set "dataset" in the recipe, the second argument.')
     checkKeys(options, names, 'option')
     const { signal, codecs = [] } = options
-    const settings = full?.setup(input, options, destination, names, recipes)
+    const settings = full?.setup(input, options, destination, recipes)
     throwIfAborted(signal)
     return {
       platform: await host.platform(),
@@ -490,7 +485,7 @@ export function createSingleConvert<Source>(
   }
 }
 
-export function createConvert<Source>(host: ConvertHost<Source>) {
+export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
   const explainOptions = [...optionNames, 'destination']
   // Keep the byte count, the pass planner and variants out of the smaller tools entry.
   const { convert, start, open, dataRequest, chainRequest } = createSingleConvert(host, {
@@ -501,8 +496,19 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       options.sink && options.maxManagedBytes !== undefined ? new Progress() : undefined,
     options: convertOptions,
   })
-  return {
-    convert,
+  const entry = {
+    convert(
+      input: ConvertInput<Source>,
+      recipe: ConvertRecipe,
+      options: ConvertOptions & Partial<SinkOptions> = {},
+    ) {
+      if (!options.memoryBudget && !isStream(input)) return convert(input, recipe, options)
+      return import('./managed.ts').then(({ withResources }) =>
+        withResources(input, [recipe], options, false, (file, settings) =>
+          convert(file, recipe, settings),
+        ),
+      )
+    },
     async convertMany<K extends string>(
       input: ConvertInput<Source>,
       raw: Readonly<Record<K, ConvertRecipe>>,
@@ -569,12 +575,18 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
     },
 
     async explainConvert(
-      input: ConvertInput<Source>,
+      input: ConvertInput<Source | ImageSource>,
       raw: ConvertRecipe,
       options: ExplainConvertOptions = {},
     ): Promise<ConvertPlan> {
+      if (isStream(input)) {
+        const { withResources } = await import('./managed.ts')
+        return withResources(input, [raw], options, true, (file, settings) =>
+          entry.explainConvert(file, raw, settings),
+        )
+      }
       const { file, options: merged } = splitPicture<
-        DrawnPage | Source | URL | Chain | ReadableStream<Uint8Array>,
+        DrawnPage | Source | ImageSource | URL | Chain | ReadableStream<Uint8Array>,
         ConvertRecipe
       >(input, raw)
       const recipe = checkRecipe(merged)
@@ -609,4 +621,5 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       return open(file, [recipe], options, explain, job.budget && photoMemory())
     },
   }
+  return entry
 }

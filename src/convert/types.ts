@@ -19,8 +19,10 @@ export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'pag
   readonly describe?: boolean
   readonly verify?: boolean
   readonly memoryBudget?: MemoryBudget
+  /** Exact length of a baseline JPEG stream. In Node use Readable.toWeb(stream).
+   * A late error can leave a partial file. Discard the destination on abort. */
   readonly inputBytes?: number
-  /** Refuse a single conversion unless its managed buffers fit this many bytes. */
+  /** Refuse a conversion unless its managed buffers fit this many bytes. */
   readonly maxManagedBytes?: number
   /** Codecs to use before the built-in ones, such as the experimental HEIC codec. */
   readonly codecs?: readonly ImageCodec[]

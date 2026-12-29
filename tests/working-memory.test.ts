@@ -1007,3 +1007,83 @@ it('fills PNG alpha at the exact JPEG sink limit', async () => {
   await convert(input, request, { maxManagedBytes: required, sink: exact })
   expect(exact.toUint8Array()).toEqual(ordinary.bytes)
 })
+
+it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing sinks', async () => {
+  const { MemoryBudget } = portable
+  const bytes = await fixture()
+  const sizes = await Promise.all(
+    [17, 29, 45].map(async (width) => {
+      const recipe = { format: 'jpeg', width } as const
+      const { managedMemory } = await portable.explainConvert(bytes, recipe, {
+        maxManagedBytes: 1,
+        destination: 'sink',
+      })
+      if (!managedMemory?.requiredBytes) throw Error(managedMemory?.reason)
+      return { recipe, cost: managedMemory.requiredBytes }
+    }),
+  )
+  const memoryBudget = new MemoryBudget(2 * Math.max(...sizes.map((s) => s.cost)))
+  const started: number[] = []
+  const expected: number[] = []
+  let active = 0,
+    peak = 0,
+    seed = 393
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  const held = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  const controllers = Array.from({ length: 50 }, () => new AbortController())
+  const aborts = new Set<number>()
+  const jobs = controllers.map(async (controller, i) => {
+    const size = sizes[random() % sizes.length]
+    if (!size) throw Error()
+    if (i > 2 && random() % 4 === 1) aborts.add(i)
+    else expected.push(i)
+    let live = false
+    const release = () => {
+      if (live) active -= size.cost
+      live = false
+    }
+    const sink = {
+      async write() {
+        if (live) return
+        live = true
+        active += size.cost
+        peak = Math.max(peak, active)
+        started.push(i)
+        expect(memoryBudget.usedBytes).toBeGreaterThanOrEqual(active)
+        expect(memoryBudget.usedBytes).toBeLessThanOrEqual(memoryBudget.maxBytes)
+        if (!i) {
+          entered.resolve()
+          await held.promise
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2))
+        if (i % 11 === 7) throw Error('sink failure')
+      },
+      async close() {
+        release()
+      },
+      async abort() {
+        release()
+      },
+    }
+    return portable.convert(bytes, size.recipe, { signal: controller.signal, sink, memoryBudget })
+  })
+  const done = Promise.allSettled(jobs)
+  await entered.promise
+  for (const i of aborts) controllers[i]?.abort()
+  await expect(
+    portable.convert(bytes, { format: 'webp', width: 16 }, { memoryBudget }),
+  ).rejects.toThrow('no bound')
+  held.resolve()
+  const results = await done
+  for (const [i, result] of results.entries())
+    expect(result.status).toBe(aborts.has(i) || i % 11 === 7 ? 'rejected' : 'fulfilled')
+  expect(started).toEqual(expected)
+  expect(active).toBe(0)
+  expect(peak).toBeLessThanOrEqual(memoryBudget.maxBytes)
+  expect(peak).toBeGreaterThan(memoryBudget.maxBytes / 2)
+  expect(memoryBudget.usedBytes).toBe(0)
+})

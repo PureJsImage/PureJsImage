@@ -1,11 +1,5 @@
 import type { ImageCodec } from '../codec.ts'
-import {
-  ImageError,
-  type ImageErrorDetails,
-  invalidInput,
-  unsupportedFormat,
-  unsupportedOperation,
-} from '../errors.ts'
+import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { decoderFor, isUrl } from '../host-globals.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { positiveInteger, validateInputSize } from '../limits.ts'
@@ -18,32 +12,43 @@ import type { PhotoFile } from './photo.ts'
 import type { ConvertRecipe } from './recipe.ts'
 import type { ConvertOptions, ManagedMemory } from './types.ts'
 
+/** A limit shared by concurrent calls. Reservations include header inspection. */
 export class MemoryBudget {
   readonly maxBytes: number
-
   constructor(bytes: number) {
     this.maxBytes = positiveInteger('memoryBudget', bytes)
+    Object.freeze(this)
+  }
+
+  get usedBytes() {
+    return reservations.get(this) ?? 0
   }
 }
 
+export const reservations = new WeakMap<MemoryBudget, number>()
+export const resources = Symbol()
+export interface Resources {
+  readonly streamBytes: number
+  grow(bytes: number, ready?: boolean): Promise<void>
+}
+
 export function checkBudget(
-  { memoryBudget, maxManagedBytes, inputBytes }: ConvertOptions,
+  options: ConvertOptions & { [resources]?: Resources },
   destination: Budget['destination'],
-  many: boolean,
 ): Budget | undefined {
-  if (inputBytes !== undefined) {
-    positiveInteger('inputBytes', inputBytes)
-    throw unsupportedOperation('Not ready yet.')
-  }
-  if (memoryBudget !== undefined) {
-    if (!(memoryBudget instanceof MemoryBudget))
-      throw invalidInput('Pass a MemoryBudget in "memoryBudget".')
-    throw unsupportedOperation('Not ready yet.')
-  }
-  if (maxManagedBytes === undefined) return
-  const maxBytes = positiveInteger('maxManagedBytes', maxManagedBytes)
-  if (many) throw unsupportedOperation('Not ready yet.')
-  return { maxBytes, destination }
+  const { memoryBudget, maxManagedBytes, inputBytes } = options
+  if (inputBytes !== undefined) throw invalidInput('Use "inputBytes" only with a stream.')
+  if (memoryBudget !== undefined && !(memoryBudget instanceof MemoryBudget))
+    throw invalidInput('Pass a MemoryBudget in "memoryBudget".')
+  if (maxManagedBytes === undefined && !memoryBudget) return
+  const maxBytes = Math.min(
+    memoryBudget?.maxBytes ?? Infinity,
+    maxManagedBytes === undefined ? Infinity : positiveInteger('maxManagedBytes', maxManagedBytes),
+  )
+  const budget: Budget = { maxBytes, destination }
+  // Keep the reservation private when the plan is copied into a public result.
+  if (options[resources]) Object.defineProperty(budget, resources, { value: options[resources] })
+  return budget
 }
 
 /** Count only output sent to the caller. A trial encode can have its own sink. */
@@ -95,9 +100,10 @@ export class Progress {
   }
 }
 
-export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'>
+export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & { [resources]?: Resources }
 
-export const readerReason = 'There is no managed memory bound for a reader or a chain.'
+export const readerReason =
+  'There is no managed memory bound for a reader or a chain. Pass JPEG or PNG bytes.'
 export const urlReason = 'The HTTP cache has no conversion bound. Pass the file bytes instead.'
 
 export function unknownMemory(budget: Budget, reason = readerReason): ManagedMemory {
@@ -110,6 +116,7 @@ export function unknownMemory(budget: Budget, reason = readerReason): ManagedMem
 }
 
 export function reserveHeaders(budget: Budget, bytes: number) {
+  bytes += budget[resources]?.streamBytes ?? 0
   if (budget.maxBytes < bytes)
     refuse({
       ...budget,
@@ -139,7 +146,11 @@ export function refuse(
 ): never {
   const details = { ...planDetails(memory.maxBytes), ...more }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw new ImageError(code, memory.reason, { details })
+  const advice =
+    memory.status === 'unknown' && !/\b(Use|Choose|Pass|Set|Provide|Try)\b/u.test(memory.reason)
+      ? ' Use a JPEG resize or remove the memory limit.'
+      : ''
+  throw new ImageError(code, memory.reason + advice, { details })
 }
 
 function isSource(file: unknown): file is ImageSource {

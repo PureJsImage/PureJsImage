@@ -1,14 +1,25 @@
-import { throwIfAborted } from '../abort.ts'
+import { throwIfAborted, waitForPromise } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
-import { ImageError } from '../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import { observeVariant } from '../execution-plan-contract.ts'
 import type { ImageExecutionPlanDescription } from '../explain.ts'
-import type { ImageSink } from '../sink.ts'
+import type { SinkOptions } from '../programs/types.ts'
+import { type ImageSink, sinkSignal } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
+import type { StreamSource } from '../stream-source.ts'
 import type { VariantOptions } from '../variants.ts'
 import type { WorkingMemoryBuffer } from '../working-memory.ts'
-import { type Budget, refuse, reserveHeaders, unknownMemory } from './budget.ts'
+import {
+  type Budget,
+  checkBudget,
+  type MemoryBudget,
+  refuse,
+  reservations,
+  reserveHeaders,
+  resources,
+  unknownMemory,
+} from './budget.ts'
 import {
   type Encoding,
   encode,
@@ -32,7 +43,7 @@ import {
 } from './photo.ts'
 import { type ConvertRecipe, headerBytes } from './recipe.ts'
 import { SeenRows, watched } from './rows.ts'
-import type { ManagedMemory } from './types.ts'
+import type { ConvertOptions, ManagedMemory } from './types.ts'
 
 // The outer read cache can survive the codec's own cache. Charge its four slots and
 // a replacement, the signature, FLIR probes, two overlapping marker windows, XMP,
@@ -63,9 +74,13 @@ export async function preparePhotoMemory(
   if (codec.format === 'png') {
     const { pngWorkingMemory } = await import('../png-working-memory.ts')
     if (budget) {
-      const { reason, missing } = await pngWorkingMemory({ codec, source }, (bytes) =>
-        reserveHeaders(budget, bytes),
-      )
+      await budget[resources]?.grow(6 * Math.min(source.size, 262144 + 12) + 65536)
+      let headers = 0
+      const { reason, missing } = await pngWorkingMemory({ codec, source }, (bytes) => {
+        headers = bytes
+        reserveHeaders(budget, bytes)
+      })
+      await budget[resources]?.grow(headers)
       if (reason) refuse(unknownMemory(budget, reason), missing ? { missing } : undefined)
     }
     return async (plan, job, { destination }) => {
@@ -80,7 +95,10 @@ export async function preparePhotoMemory(
     }
   }
   if (codec.format === 'jpeg' && referenceJpegCodecs.get(codec)?.metadata === codec.metadata) {
-    if (budget) reserveHeaders(budget, jpegHeaders)
+    if (budget) {
+      reserveHeaders(budget, jpegHeaders)
+      await budget[resources]?.grow(jpegHeaders)
+    }
     return jpegBuffers
   }
   const reason = 'Choose the built-in JPEG or PNG codec for a managed resize.'
@@ -116,7 +134,10 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   if (!size.resize && !inside) return 'Choose a smaller size to use the JPEG resize bound.'
   if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
   const { decoderBytes } = await import('../working-memory.ts')
-  if (enforce) reserveHeaders(budget, jpegHeaders + decoderBytes)
+  if (enforce) {
+    reserveHeaders(budget, jpegHeaders + decoderBytes)
+    await budget[resources]?.grow(jpegHeaders + decoderBytes)
+  }
   const { explainImage, explainJpegTrials } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)
   const jpeg = encode(
@@ -179,7 +200,11 @@ export async function managedPhoto(
   const result = await photoBuffers(plan, job, budget, enforce)
   throwIfAborted(job.signal)
   if (typeof result === 'string') return { memory: unknownMemory(budget, result) }
-  const { buffers, reason, ...execution } = result
+  const { reason, buffers: pass, ...execution } = result
+  const extra = budget[resources]?.streamBytes ?? 0
+  const buffers: readonly WorkingMemoryBuffer[] = extra
+    ? [{ kind: 'headers', bytes: extra, outputs: ['output'] }, ...pass]
+    : pass
   const requiredBytes = buffers.reduce((sum, buffer) => sum + buffer.bytes, 0)
   if (!Number.isSafeInteger(requiredBytes))
     return { memory: unknownMemory(budget, 'The bound exceeds the safe integer range.') }
@@ -304,17 +329,19 @@ export async function convertManagedPhoto(
 ) {
   const plan = await planPhoto(file, recipe, job)
   const { memory, jpeg, codec } = await managedPhoto(plan, job, budget, true)
-  if (memory.status !== 'fits') refusePhoto(memory)
+  if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(memory)
+  const working = memory.requiredBytes - (budget[resources]?.streamBytes ?? 0)
+  await budget[resources]?.grow(working, true)
   const metadata = await held(plan)
   const trials = memory.buffers.find((buffer) => buffer.kind === 'trials')
   const written = trials
     ? await managedTrials(
         codec ? { ...plan, file: { ...plan.file, codec } } : plan,
         job,
-        memory.maxBytes - trials.bytes,
+        working - trials.bytes,
       )
     : jpeg
-      ? await writeManagedJpeg(plan, job, jpeg, memory.maxBytes)
+      ? await writeManagedJpeg(plan, job, jpeg, working)
       : await writePhoto(codec ? { ...plan, file: { ...plan.file, codec } } : plan, job)
   const result = facts(plan, written, metadata)
   const output = written.bytes ? { ...result, bytes: written.bytes } : result
@@ -379,4 +406,153 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
   if (shrink && axes) buffers.push({ kind: 'previous-filters', bytes: 16 * axes, outputs: [] })
   buffers.push({ kind: 'trials', bytes: trialReservation(limit, maximum), outputs })
   return { buffers, codec: checked.codec, reason: checked.reason }
+}
+
+// Only the first waiter may grow a partial reservation. Once its complete
+// plan fits, the next waiter can inspect a header alongside the running job.
+interface Queue {
+  tail: Promise<void>
+  released: PromiseWithResolvers<void>
+}
+const queues = new WeakMap<MemoryBudget, Queue>()
+
+function enqueue(pool: MemoryBudget, signal?: AbortSignal) {
+  const queue = queues.get(pool) ?? {
+    tail: Promise.resolve(),
+    released: Promise.withResolvers<void>(),
+  }
+  queues.set(pool, queue)
+  const before = queue.tail
+  const ready = Promise.withResolvers<void>()
+  queue.tail = before.then(() => ready.promise)
+  let held = 0
+  return {
+    async grow(bytes: number, complete: boolean) {
+      await waitForPromise(before, signal)
+      if (bytes > held) {
+        const delta = bytes - held
+        while (delta > pool.maxBytes - pool.usedBytes)
+          await waitForPromise(queue.released.promise, signal)
+        throwIfAborted(signal)
+        reservations.set(pool, pool.usedBytes + delta)
+        held = bytes
+      }
+      if (complete) ready.resolve()
+    },
+    release() {
+      ready.resolve()
+      if (!held) return
+      reservations.set(pool, pool.usedBytes - held)
+      held = 0
+      queue.released.resolve()
+      queue.released = Promise.withResolvers<void>()
+    },
+  }
+}
+
+function finishSink(sink: ImageSink, source: StreamSource): ImageSink {
+  return {
+    write: (chunk) => sink.write(chunk),
+    abort: (reason) => sink.abort(reason),
+    async close() {
+      await source.finish()
+      await sink.close()
+    },
+    ...(sink.patch && { patch: sink.patch.bind(sink) }),
+    ...(sink[sinkSignal] && { [sinkSignal]: sink[sinkSignal].bind(sink) }),
+  }
+}
+
+/** Own the reservation and stream until the ordinary sink and source cleanup has finished. */
+export async function withResources<T, R>(
+  input: T,
+  recipes: readonly ConvertRecipe[],
+  options: ConvertOptions & Partial<SinkOptions>,
+  explain: boolean,
+  use: (input: T | ImageSource, options: ConvertOptions & Partial<SinkOptions>) => Promise<R>,
+): Promise<R> {
+  const { memoryBudget, inputBytes, sink, signal, ...rest } = options
+  const stream =
+    typeof ReadableStream === 'function' && input instanceof ReadableStream ? input : undefined
+  let ticket: ReturnType<typeof enqueue> | undefined
+  let source: StreamSource | undefined
+  let started = false
+  try {
+    throwIfAborted(signal)
+    const budget = checkBudget(
+      stream ? { ...rest, ...(memoryBudget !== undefined && { memoryBudget }) } : options,
+      sink ? 'sink' : 'collect',
+    )
+    if (
+      budget &&
+      (options.describe ||
+        options.verify ||
+        recipes.some(
+          (r) =>
+            r?.metadata ||
+            r?.color ||
+            r?.accept ||
+            r?.region ||
+            (r?.format !== 'jpeg' && r?.format !== 'png'),
+        ))
+    )
+      refuse(
+        unknownMemory(
+          budget,
+          'This job has no bound. Choose a JPEG or PNG resize with the default color and metadata.',
+        ),
+      )
+    if (memoryBudget && !explain) ticket = enqueue(memoryBudget, signal)
+    const adapter = stream && (await import('../stream-source.ts'))
+    if (stream && inputBytes === undefined) throw invalidInput('Set "inputBytes" for a stream.')
+    if (
+      stream &&
+      (recipes.length !== 1 ||
+        recipes[0]?.accept ||
+        recipes[0]?.maxBytes !== undefined ||
+        recipes[0]?.maxBase64Bytes !== undefined ||
+        options.reader ||
+        options.describe ||
+        options.verify ||
+        recipes[0]?.color ||
+        recipes[0]?.metadata)
+    )
+      throw unsupportedOperation(
+        'A stream supports one pass. Pass the bytes, a file, or a source that can be read again.',
+      )
+    const streamBytes = adapter ? adapter.streamBytes(inputBytes ?? 0) : 0
+    const lease = {
+      streamBytes,
+      async grow(bytes: number, ready = false) {
+        if (!budget || explain) return
+        reserveHeaders(budget, bytes + streamBytes)
+        await ticket?.grow(bytes + streamBytes, ready)
+      },
+    }
+    await lease.grow(262144)
+    throwIfAborted(signal)
+    if (stream && adapter && inputBytes !== undefined)
+      source = adapter.streamSource(stream, inputBytes, signal ? { signal } : {})
+    const settings = {
+      ...rest,
+      ...(signal && { signal }),
+      ...(budget && { maxManagedBytes: budget.maxBytes }),
+      ...(sink && { sink: source && 'write' in sink ? finishSink(sink, source) : sink }),
+      [resources]: lease,
+    }
+    started = true
+    const result = await use(source ?? input, settings)
+    if (!explain && !sink) await source?.finish()
+    return result
+  } catch (error) {
+    if (!source && stream && !stream.locked) void stream.cancel(error).catch(() => {})
+    if (!started && sink)
+      await Promise.resolve()
+        .then(() => sink.abort(error))
+        .catch(() => {})
+    throw error
+  } finally {
+    source?.cancel()
+    ticket?.release()
+  }
 }
