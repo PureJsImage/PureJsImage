@@ -57,6 +57,36 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  // Byte counts from encoding each page both ways at effort 4.
+  it.each([
+    { width: 512, height: 384, photo: 24, prediction: 28204, direct: 32704 },
+    { width: 512, height: 384, photo: 8, prediction: 21394, direct: 17216 },
+    { width: 384, height: 288, photo: 16, prediction: 19430, direct: 19818 },
+  ])(
+    'prices a $width pixel page with a $photo pixel photo strip',
+    async ({ width, height, photo, prediction, direct }) => {
+      // Repeated letter strokes on white next to a noisy color gradient.
+      const data = new Uint8Array(width * height * 4)
+      let seed = 19
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+          const shade = (x + y + (seed >>> 28)) & 255
+          const stroke = y % 15 < 8 && (x % 9 < 2 || y % 15 === 3) && x % 64 < 54
+          const color = stroke ? (x * 131 + y * 17) % 300 : 0
+          const offset = 4 * (y * width + x)
+          if (x < photo) data.set([shade, (shade + 2 * y) & 255, shade >> 1, 255], offset)
+          else if (stroke) data.set([color, color >> 1, color * 37, 255], offset)
+          else data.fill(255, offset, offset + 4)
+        }
+
+      const normal = await roundTrip(data, width, 4)
+      expect(normal.length).toBeLessThanOrEqual(Math.min(prediction, direct) * 1.005)
+      const small = await roundTrip(data, width, 6)
+      expect(small.length).toBeLessThanOrEqual(normal.length)
+    },
+  )
+
   it('predicts short gray runs without matching rows', async () => {
     const data = new Uint8Array(128 * 128 * 4)
     const noise = randomBytes(data.length / 4, 3401)
