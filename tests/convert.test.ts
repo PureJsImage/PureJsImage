@@ -10,6 +10,7 @@ import { answered, refused } from '../src/cli/answer.ts'
 import type { CommandHost } from '../src/cli/host.ts'
 import { nodeHost } from '../src/cli/node-host.ts'
 import { allCodecs } from '../src/codec-entries/all.ts'
+import { experimentalHeicCodec } from '../src/codec-entries/experimental/heic.ts'
 import { chooseImage } from '../src/convert/choice.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { convertWith } from '../src/convert/command.ts'
@@ -32,6 +33,7 @@ import { localInput } from '../src/inspect/node-input.ts'
 import { nodeSink } from '../src/node-streams.ts'
 import type { ImageSink } from '../src/sink.ts'
 import { webSink } from '../src/streams.ts'
+import { heifSequence } from './fixtures/heif-sequence.ts'
 import { tiff } from './support/programs/files.ts'
 import { readTiff } from './support/programs/read-values.ts'
 
@@ -342,6 +344,162 @@ describe('describe an upload', () => {
     )
   })
 
+  function mpf(second: Uint8Array) {
+    const table = Buffer.alloc(74)
+    table.write('MPF\0MM')
+    table.writeUInt16BE(42, 6)
+    table.writeUInt32BE(8, 8)
+    table.writeUInt16BE(2, 12)
+    table.set([176, 1, 0, 4, 0, 0, 0, 1, 0, 0, 0, 2, 176, 2, 0, 7, 0, 0, 0, 32, 0, 0, 0, 38], 14)
+    const size = files.jpeg.length + table.length + 4
+    table.writeUInt32BE(size, 46)
+    table.writeUInt32BE(second.length, 62)
+    table.writeUInt32BE(size - 10, 66)
+    const data = Buffer.concat([insert(marker(226, table)), second])
+    return { data, size }
+  }
+
+  it('takes the main picture and the first displayed frame for a still', async () => {
+    const red = await sharp({ create: { width: 8, height: 4, channels: 3, background: 'red' } })
+      .png()
+      .toBuffer()
+    const cyan = await sharp(red).negate().png().toBuffer()
+    const pair = () => sharp([red, cyan], { join: { animated: true } })
+    const small = await sharp(red).jpeg().toBuffer()
+    const gain = xmp('xmlns:g="http://ns.adobe.com/hdr-gain-map/1.0/" g:Version="1.0"')
+    const depth = xmp(
+      `xmlns:g="http://ns.google.com/photos/1.0/depthmap/" g:Mime="image/png" g:Data="${red.toString('base64')}"`,
+    )
+    const corpus = 'benchmark/corpus/files/'
+    const avif = `${corpus}avif/`
+    const phone = `${corpus}iphone12-greyhounds-4032x3024.heic`
+    const thumbnails = await readFile(`${avif}ms-thumbnail-roles.avif`)
+    // List the thumbnail first. The primary item ID and all offsets stay the same.
+    const start = thumbnails.indexOf('infe') - 4
+    const length = thumbnails.readUInt32BE(start)
+    expect(thumbnails.readUInt32BE(start + length)).toBe(length)
+    const first = Buffer.from(thumbnails.subarray(start, start + length))
+    thumbnails.copyWithin(start, start + length, start + 2 * length)
+    thumbnails.set(first, start + length)
+    const pyramid = await sharp(red)
+      .resize(260, 130)
+      .tiff({ tile: true, pyramid: true, compression: 'none' })
+      .toBuffer()
+    const options = { describe: true, codecs: [experimentalHeicCodec] }
+    // Several accepted formats ask for a still. Only PNG can win against GIF.
+    const still = { accept: ['png', 'gif'], region: { x: 0, y: 0, width: 1, height: 1 } } as const
+    const pixel = async (bytes: Uint8Array) => [
+      ...(await sharp(bytes).ensureAlpha().raw().toBuffer()),
+    ]
+    const jpeg = await pixel((await convert(files.jpeg, still)).bytes)
+    const redPixel = [255, 0, 0, 255]
+    for (const [name, input, w, h, frames, companion, expected] of [
+      ['JPEG MPF', mpf(small).data, width, height, 1, 'other', jpeg],
+      [
+        'JPEG gain map',
+        mpf(Buffer.concat([small.subarray(0, 2), gain, small.subarray(2)])).data,
+        width,
+        height,
+        1,
+        'gain-map',
+        jpeg,
+      ],
+      ['JPEG depth', insert(depth), width, height, 1, 'depth', jpeg],
+      [
+        'HEIC grid with thumbnail and primary item 49',
+        phone,
+        3024,
+        4032,
+        1,
+        'preview',
+        [179, 180, 182, 255],
+      ],
+      [
+        'HEIC sequence with white poster',
+        heifSequence({ withPoster: true, thumbnail: true }),
+        32,
+        32,
+        2,
+        undefined,
+        [0, 0, 0, 255],
+      ],
+      [
+        'AVIF with thumbnail listed first',
+        thumbnails,
+        1280,
+        720,
+        1,
+        'preview',
+        [158, 223, 211, 255],
+      ],
+      [
+        'AVIF grid',
+        `${avif}libavif-color-grid-alpha-items-80x80.avif`,
+        80,
+        80,
+        1,
+        'alpha',
+        [0, 0, 0, 0],
+      ],
+      [
+        'AVIF sequence',
+        `${avif}colors-animated-8bpc-alpha-exif-xmp.avif`,
+        150,
+        150,
+        5,
+        'alpha',
+        [0, 0, 0, 128],
+      ],
+      [
+        'TIFF pages',
+        await pair().tiff({ compression: 'none' }).toBuffer(),
+        8,
+        4,
+        1,
+        'other',
+        redPixel,
+      ],
+      ['TIFF pyramid', pyramid, 260, 130, 1, 'preview', redPixel],
+      ['ICO', `${corpus}ico-mixed-16-32-256.ico`, 256, 256, 1, 'preview', [0, 0, 0, 0]],
+      [
+        'PSD',
+        'tests/fixtures/psd/transparentbg-gimp.psd',
+        40,
+        40,
+        1,
+        'layer',
+        [255, 255, 255, 255],
+      ],
+      [
+        'APNG with gray poster',
+        'tests/fixtures/apng/valid/default_separate.png',
+        4,
+        4,
+        2,
+        'preview',
+        redPixel,
+      ],
+      ['GIF', await pair().gif().toBuffer(), 8, 4, 2, undefined, redPixel],
+      ['WebP', await pair().webp({ lossless: true }).toBuffer(), 8, 4, 2, undefined, redPixel],
+      [
+        'JPEG XL',
+        'tests/fixtures/jpegxl/m6-preview/embedded-preview.jxl',
+        43,
+        35,
+        1,
+        'preview',
+        [35, 73, 125, 255],
+      ],
+    ] as const) {
+      const result = await convert(input, still, options)
+      expect(result.source, name).toMatchObject({ width: w, height: h, frames })
+      expect(result.source?.pictures[0]?.role, name).toBe('main')
+      expect(result.source?.pictures[1]?.role, name).toBe(companion)
+      expect(await pixel(result.bytes), name).toEqual(expected)
+      if (frames > 1) expect(result.recipe.frame, name).toBe(0)
+    }
+  })
+
   it('requires evidence for each MPF role and ignores a damaged range', async () => {
     const apple = xmp(
       'xmlns:a="http://ns.apple.com/pixeldatainfo/1.0/" a:AuxiliaryImageType="urn:com:apple:photo:2020:aux:hdrgainmap"',
@@ -350,17 +508,7 @@ describe('describe an upload', () => {
       [files.jpeg, 'other'],
       [insert(apple), 'gain-map'],
     ] as const) {
-      const table = Buffer.alloc(74)
-      table.write('MPF\0MM')
-      table.writeUInt16BE(42, 6)
-      table.writeUInt32BE(8, 8)
-      table.writeUInt16BE(2, 12)
-      table.set([176, 1, 0, 4, 0, 0, 0, 1, 0, 0, 0, 2, 176, 2, 0, 7, 0, 0, 0, 32, 0, 0, 0, 38], 14)
-      const size = files.jpeg.length + table.length + 4
-      table.writeUInt32BE(size, 46)
-      table.writeUInt32BE(second.length, 62)
-      table.writeUInt32BE(size - 10, 66)
-      const data = Buffer.concat([insert(marker(226, table)), second])
+      const { data, size } = mpf(second)
       const r = await explainConvert(data, png, detail)
       expect(r.source?.pictures).toEqual([
         { role: 'main', width, height, range: [0, size] },
