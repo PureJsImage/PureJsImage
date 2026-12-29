@@ -200,6 +200,7 @@ const planVariant = (
   orientation: ExifOrientation,
   request: Request,
   preserveIcc: boolean,
+  localFilters = false,
 ) => {
   const { operations, codec, format, name } = request
   const { stages, decoderRegion, options } = planOutput(
@@ -277,6 +278,8 @@ const planVariant = (
           execution?.sampleBitDepths,
           stage === stages[0] && opaqueRgba8 === true,
           context.resizeAccelerator,
+          // Release the two axes with this transform, including on cancellation.
+          localFilters ? new Map() : undefined,
         )
         blocks = resize.apply(blocks)
         w = resize.width
@@ -717,7 +720,7 @@ const run = async <Input, Output extends Uint8Array>(
     const groups = batches(
       entries
         .filter((entry) => !separateColor || entry.format === 'png')
-        .map((entry) => planVariant(context, decoder, orientation, entry, !!icc)),
+        .map((entry) => planVariant(context, decoder, orientation, entry, !!icc, !!layout)),
       !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive),
       limit,
     )

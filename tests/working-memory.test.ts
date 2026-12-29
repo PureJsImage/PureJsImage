@@ -7,6 +7,7 @@ import * as portable from '../src/convert/index.ts'
 import { convert, explainConvert } from '../src/convert/node.ts'
 import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
+import { explainJpegTrials } from '../src/explain.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { imageLimits, inspectionLimits } from '../src/inspect/limits.ts'
 import { requireMemory } from '../src/pass-memory.ts'
@@ -830,3 +831,49 @@ it.each(['gray', 'palette', 'rgb', 'rgba'])(
     expect(sink.toUint8Array()).toEqual((await convert(input, recipe)).bytes)
   },
 )
+
+it('checks the JPEG trial with the largest pass even when it is smaller than the first', async () => {
+  const input = await sharp({
+    create: { width: 320, height: 160, channels: 3, background: 'blue' },
+  })
+    .jpeg({ progressive: true })
+    .toBuffer()
+  const image = (await images.open(input)).autoOrient()
+  const { largest, trialBytes, requiredBytes, explained } = await explainJpegTrials(
+    image.resize({ width: 241 }).jpeg(),
+    1100,
+  )
+  expect(trialBytes).toBe(2301)
+  expect(largest.pass.requiredBytes).toBeGreaterThan(
+    explained.workingMemory?.requiredBytes ?? Infinity,
+  )
+  const { width, height } = largest
+  const trial = image.resize({ width, height, fit: 'fill' }).jpeg()
+  const sink = new Uint8ArraySink()
+  const write = vi.spyOn(sink, 'write')
+  const run = async (limit: number) => {
+    requireMemory(requiredBytes, limit)
+    await encodeWithBudget(trial, { maxWorkingBytes: limit - trialBytes, sink })
+  }
+  await expect(run(requiredBytes - 1)).rejects.toMatchObject({ details: { bytesWritten: 0 } })
+  expect(write).not.toHaveBeenCalled()
+  await run(requiredBytes)
+  expect(Buffer.from(sink.toUint8Array())).toEqual(await trial.toBuffer())
+})
+
+it('covers height-first JPEG trials and caps the number of sizes checked', async () => {
+  const image = (await images.open(await fixture(true))).autoOrient()
+  const narrow = image.resize({ width: 1, height: 65, fit: 'fill' }).jpeg()
+  const plan = await explainJpegTrials(narrow, 1000000)
+  for (const height of [64, 57, 32]) {
+    const trial = await explainImage(image.resize({ width: 1, height, fit: 'fill' }).jpeg(), {
+      ...budget,
+      destination: 'sink',
+    })
+    expect(trial.workingMemory?.requiredBytes).toBeLessThanOrEqual(plan.largest.pass.requiredBytes)
+  }
+  expect(plan.trialBytes).toBe(101 + 2 * encoderStorage({ width: 1, height: 65, options: {} }).file)
+  await expect(
+    explainJpegTrials(image.resize({ width: 8192, height: 1, fit: 'fill' }).jpeg(), 1000),
+  ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
