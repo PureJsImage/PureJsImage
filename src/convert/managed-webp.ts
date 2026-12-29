@@ -278,7 +278,9 @@ export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
     job,
     budget,
     checked.codec,
-    checked.buffers.filter((b) => b.kind !== 'filters' && b.kind !== 'queued-rows'),
+    checked.buffers.filter(
+      (b) => b.kind !== 'filters' && b.kind !== 'queued-rows' && b.kind !== 'orientation',
+    ),
     hasAlpha ? 4 : colorSpace === 'gray' ? 1 : 3,
   )
 }
@@ -291,17 +293,11 @@ async function raster(
   buffers: WorkingMemoryBuffer[],
   channels: number,
 ): Promise<PhotoBuffers | string> {
-  const { recipe, size, file, limit } = plan
-  const { width, height, orientation } = file.metadata
+  const { recipe, size, limit } = plan
+  const { width, height } = plan.area
   const { width: w, height: h } = size
-  if (
-    (orientation ?? 1) !== 1 ||
-    recipe.fit === 'cover' ||
-    recipe.fit === 'contain' ||
-    w > width ||
-    h > height
-  )
-    return 'Choose an upright image and inside or fill sizing.'
+  if (recipe.fit === 'cover' || recipe.fit === 'contain' || w > width || h > height)
+    return 'Choose inside or fill sizing.'
   const { pngResize, pngWriter, guardPng } = await import('../png-working-memory.ts')
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)
@@ -320,11 +316,10 @@ async function raster(
         if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
         else resize.push({ kind, bytes, outputs })
       })
-    if (x !== width || y !== height)
-      pngResize(width, height, x, y, channels, (kind, bytes) => {
-        if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
-        resize.push({ kind, bytes, outputs })
-      })
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, (kind, bytes) => {
+      if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
+      resize.push({ kind, bytes, outputs })
+    })
     const cost = passBytes(resize)
     if (cost > peak) {
       peak = cost

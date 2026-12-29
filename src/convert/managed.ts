@@ -465,7 +465,7 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
   const input = checked.buffers.filter(
     (b) => b.kind === 'headers' || b.kind === 'decoder' || b.kind === 'decode-bands',
   )
-  const { width, height, hasAlpha } = file.metadata
+  const { hasAlpha } = file.metadata
   const channels = hasAlpha ? 4 : file.metadata.colorSpace === 'gray' ? 1 : 3
   const options = { quality: recipe.quality ?? defaultQuality.jpeg ?? 80 }
   const outputs = ['output']
@@ -474,11 +474,10 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
   let largest: WorkingMemoryBuffer[] = []
   function measure(x: number, y: number) {
     const buffers: WorkingMemoryBuffer[] = []
-    if (x !== width || y !== height)
-      pngResize(width, height, x, y, channels, (kind, bytes) => {
-        if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 512 * 1024))
-        buffers.push({ kind, bytes, outputs })
-      })
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, (kind, bytes) => {
+      if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 512 * 1024))
+      buffers.push({ kind, bytes, outputs })
+    })
     const { scratch } = encoderStorage({ width: x, height: y, options })
     buffers.push({ kind: 'encoder', bytes: scratch, outputs })
     const cost = passBytes(buffers)

@@ -9,6 +9,7 @@ import type { ConvertRecipe } from './convert/recipe.ts'
 import { outputSize } from './convert/size.ts'
 import { referenceJpegCodecs } from './decode-scale.ts'
 import { ImageError, invalidInput } from './errors.ts'
+import { photoGeometry } from './inspect/geometry.ts'
 import { imageLimits } from './inspect/limits.ts'
 import { passBytes } from './pass-memory.ts'
 import { boxShrinkFactor } from './resize.ts'
@@ -96,8 +97,8 @@ export async function pngWorkingMemory(
   )
     return { reason: 'Choose the built-in JPEG writer.' }
   const { metadata } = file
-  if ((metadata.orientation ?? 1) !== 1 || recipe.region || (!webp && !jpeg && recipe.background))
-    return { reason: 'The PNG bound covers a resize without rotation, cropping or a background.' }
+  if (recipe.region || (!webp && !jpeg && recipe.background))
+    return { reason: 'The PNG bound covers a resize without cropping or a background.' }
   if (recipe.maxBytes !== undefined || recipe.maxBase64Bytes !== undefined)
     return { reason: 'A file size limit can require several PNG encodes.' }
   const header = await parsePng(source, imageLimits(file.limits, pngCodec), 'decode')
@@ -113,14 +114,15 @@ export async function pngWorkingMemory(
     hasAlpha !== metadata.hasAlpha
   )
     throw invalidInput('PNG header changed during memory planning')
-  const size = outputSize(metadata, recipe, '#ffffff')
+  const area = photoGeometry(metadata)
+  const size = outputSize(area, recipe, '#ffffff')
   const w = size.width
   const h = size.height
   if (
     (!webp && !size.resize) ||
-    w > width ||
-    h > height ||
-    (!webp && w === width && h === height) ||
+    w > area.width ||
+    h > area.height ||
+    (!webp && w === area.width && h === area.height) ||
     recipe.fit === 'cover' ||
     recipe.fit === 'contain'
   )
@@ -132,7 +134,7 @@ export async function pngWorkingMemory(
   }
   add('headers', headers)
   const { format, channels } = pngReader(header, pages, add)
-  pngResize(width, height, w, h, channels, add)
+  pngResize(area, area.orientation, w, h, channels, add)
   const reader: ImageCodec = {
     ...pngCodec,
     async metadata() {
@@ -275,13 +277,27 @@ export function pngReader(
 }
 
 export function pngResize(
-  width: number,
-  height: number,
+  area: { width: number; height: number },
+  orientation: number,
   w: number,
   h: number,
   channels: number,
   add: Charge,
 ) {
+  let { width, height } = area
+  // The executor moves an inside or fill resize before the turn.
+  // Orientation 2 mirrors one band. Other turns keep a store, a strip
+  // of at most 512 KiB (or one wide row) and two output bands.
+  if (orientation === 2) add('orientation', w * channels * 32)
+  if (orientation > 2) {
+    const row = (orientation >= 5 ? h : w) * channels
+    add('orientation', w * h * channels + Math.max(row, 512 * KiB) + 2 * w * channels * 32)
+    if (orientation >= 5) {
+      ;[width, height] = [height, width]
+      ;[w, h] = [h, w]
+    }
+  }
+  if (width === w && height === h) return
   const gray = channels === 1
   const sw = width / boxShrinkFactor(width, w, 'lanczos3')
   const sh = height / boxShrinkFactor(height, h, 'lanczos3')

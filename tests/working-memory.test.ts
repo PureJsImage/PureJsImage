@@ -1386,3 +1386,14 @@ it('uses the pinned WebP color transform on the bounded decoder', async () => {
     metadata: 'basic',
   })
 })
+
+it.each(['png', 'webp'] as const)(
+  'charges the oriented %s store and transposes the resize',
+  async (format) => {
+    const input = await uploadImage().withMetadata({ orientation: 6 }).toFormat(format).toBuffer()
+    const buffers = await exactUpload(input, { format: 'webp', width: 21, maxBytes: 5000 })
+    expect(buffers?.find((b) => b.kind === 'orientation')?.bytes).toBeGreaterThanOrEqual(
+      21 * 33 * 4,
+    )
+  },
+)

@@ -46,7 +46,9 @@ describe('PNG resize advice', () => {
       .withIccProfile('srgb', { attach: false })
       .png()
       .toBuffer()
-    expect(await advice(rotated, 2)).toContain('upright without the orientation tag')
+    const result = await convert(rotated, { format: 'png', width: 2 }, options)
+    expect(result).toMatchObject({ width: 2, height: 3 })
+    expect(result.bytes).toEqual((await convert(rotated, { format: 'png', width: 2 })).bytes)
     const upright = await sharp(rotated).autoOrient().png().toBuffer()
     await expect(convert(upright, { format: 'png', width: 2 }, options)).resolves.toMatchObject({
       width: 2,
