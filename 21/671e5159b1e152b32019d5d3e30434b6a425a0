@@ -1,0 +1,23 @@
+src/pass-memory.ts
+  s_9d32b31cb4bec7::t_32fdbfacdc012b 33-150
+src/variants.ts
+  s_9d32b31cb4bec7::t_a55ef3e920e49e 41,71,356,360-364,366-379,381-394,396-425,746-754,768
+tests/working-memory.test.ts
+  s_9d32b31cb4bec7::t_bc8649223b50df 13,880-943
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21671e5159b1e152b32019d5d3e30434b6a425a0",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
