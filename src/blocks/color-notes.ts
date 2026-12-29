@@ -1,7 +1,7 @@
 import type { ImageDecoder } from '../codec.ts'
 import { inspectIccProfile } from '../codecs/icc.ts'
 import type { ImageLimits } from '../limits.ts'
-import { storedBits } from '../stored-bits.ts'
+import { storedBits } from '../pixel.ts'
 import { short } from './shared/words.ts'
 import type { usesCodec } from './source.ts'
 

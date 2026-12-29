@@ -8,10 +8,10 @@ import {
   normalizePixelBlocks,
   orderedPixelBlocks,
   pixelStorage,
+  storedBits,
 } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
 import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
-import { storedBits } from '../stored-bits.ts'
 import { photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
 import { RowReader } from './rows.ts'
 import { pixelPlace } from './shared/place.ts'

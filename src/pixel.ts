@@ -1,5 +1,6 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
+import type { ImageMetadata } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { rejectInput } from './errors.ts'
 import { halfFloat } from './float16.ts'
@@ -510,3 +511,11 @@ export async function* filterPixelRows(
     }
   }
 }
+
+/** Bits of the stored samples. BMP, ICO and TGA give the bits of a whole pixel instead. */
+export const storedBits = ({
+  format,
+  bitDepth = 8,
+  channelBitDepths = [],
+}: Pick<ImageMetadata, 'format' | 'bitDepth' | 'channelBitDepths'>) =>
+  ['bmp', 'ico', 'tga'].includes(format) ? 8 : Math.max(bitDepth, ...channelBitDepths)

@@ -59,7 +59,7 @@ for (const tool of ['view', 'compare']) {
     await expect(page.locator('#answer')).toBeHidden()
     const details = page.locator('#technical')
     await details.locator('summary').press('Enter')
-    await expect(details.locator('p')).toContainText('No reader confirmed')
+    await expect(details.locator('p')).toContainText('This looks like text')
     const bad = [
       ['error.json', Buffer.from('{"error":true}'), 'JSON text'],
       ['page.html', Buffer.from('<html></html>'), 'contains a web page'],
