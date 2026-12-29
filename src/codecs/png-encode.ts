@@ -1,6 +1,7 @@
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { asciiBytes } from '../host-globals.ts'
 import { iccColorSpace } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { DeflateEncoder, DeflateInputBatch, DeflateOptions, ImageRuntime } from '../runtime.ts'
@@ -1233,6 +1234,13 @@ export const createPngEncoder = async (
     ancillary.push({ type: 'iCCP', data: payload })
   }
   if (request.metadata?.exif) ancillary.push({ type: 'eXIf', data: request.metadata.exif })
+  if (request.metadata?.xmp) {
+    const header = asciiBytes('XML:com.adobe.xmp\0\0\0\0\0')
+    const data = new Uint8Array(header.length + request.metadata.xmp.length)
+    data.set(header)
+    data.set(request.metadata.xmp, header.length)
+    ancillary.push({ type: 'iTXt', data })
+  }
 
   if (quantize) {
     if (icc && request.pixelFormat === 'gray8')
