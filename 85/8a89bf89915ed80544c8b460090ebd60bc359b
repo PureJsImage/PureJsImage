@@ -1,0 +1,29 @@
+browser-tests/site/runtime-memory.spec.ts
+  s_8ccd3553d86d61::t_310854481e56fe 28,49,56-57,178-179
+docs-astro/src/data/runtime-results.json
+  s_8ccd3553d86d61::t_448091adeb5477 20
+docs-astro/src/data/write-runtime-memory.ts
+  s_8ccd3553d86d61::t_03f6c5e8e9b846 64-65
+docs-astro/src/pages/benchmarks/memory.astro
+  s_8ccd3553d86d61::t_3e4c23240cbbf3 121,138,239
+docs-astro/src/scripts/runtime-memory.ts
+  s_8ccd3553d86d61::t_df03dcbe5e03db 26-27,53-54,295
+tests/runtime-memory-data.test.ts
+  s_8ccd3553d86d61::t_fcfa3373e3c026 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "858a89bf89915ed80544c8b460090ebd60bc359b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
