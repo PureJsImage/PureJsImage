@@ -1,0 +1,40 @@
+CHANGELOG.md
+  s_9d32b31cb4bec7::t_a629c227ca6ed1 93
+src/blocks/shared/paint.ts
+  s_9d32b31cb4bec7::t_a7a700aa96eb10 69
+  s_9d32b31cb4bec7::t_afa10c008bd8ad 153-155,183
+  s_9d32b31cb4bec7::t_20698f71717e88 184
+  s_9d32b31cb4bec7::t_d65d1e371c2b40 180-182,185
+src/blocks/results/picture.ts
+  s_9d32b31cb4bec7::t_a7a700aa96eb10 95
+src/blocks/resize/kernel.ts
+  s_9d32b31cb4bec7::t_20698f71717e88 170,177,183,185,188,198,210,379
+  s_9d32b31cb4bec7::t_6d23fe4bdc6a13 169,171-176,377-378,380-384
+src/blocks/step.ts
+  s_9d32b31cb4bec7::t_20698f71717e88 111-112,452
+tests/convert-data.test.ts
+  s_9d32b31cb4bec7::t_a629c227ca6ed1 254-261,263-274,276,278-280,282-291,297,300-301
+  s_9d32b31cb4bec7::t_218d21d101d931 262,275,277,281,292-296,298-299
+src/blocks/shared/histogram.ts
+  s_9d32b31cb4bec7::t_11bbd0cf0c875d 200-201,203-205
+  s_9d32b31cb4bec7::t_6d23fe4bdc6a13 48-52,209-214
+  s_9d32b31cb4bec7::t_20698f71717e88 131,223,238,254,256
+  s_9d32b31cb4bec7::t_a7a700aa96eb10 202
+  s_9d32b31cb4bec7::t_2d2f1e272bfb39 217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a5932f5c585ff0b4efa46540563350017caa21f",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
