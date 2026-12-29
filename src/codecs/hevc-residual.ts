@@ -343,11 +343,9 @@ export const decodeHevcResidual = (
       throw invalidInput('HEVC significant coefficient positions are invalid')
     }
     const hideSign = !transquantBypass && lastPosition - firstPosition > 3
-    let signs = 0
     const signCount = signDataHiding && hideSign ? significantCount - 1 : significantCount
-    for (let i = 0; i < signCount; i++) {
-      signs |= decoder.decodeBypass() << (significantPositions[i] ?? 0)
-    }
+    // An omitted sign is the low bit. Its value follows from the level sum.
+    const signs = decoder.decodeBypassBits(signCount) << (significantCount - signCount)
     let previousAbsoluteLevel = 0
     let riceParameter = 0
     let sumAbsoluteLevels = 0
@@ -375,7 +373,7 @@ export const decodeHevcResidual = (
       if (!local) throw invalidInput('HEVC coefficient scan position is missing')
       const x = sub.x * 4 + local.x
       const y = sub.y * 4 + local.y
-      let sign = (signs >>> position) & 1
+      let sign = (signs >>> (significantCount - 1 - significantIndex)) & 1
       if (
         signDataHiding &&
         hideSign &&

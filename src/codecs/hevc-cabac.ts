@@ -50,13 +50,18 @@ class CabacBitReader {
     return bit
   }
 
-  readBits(count: number): number {
-    if (!Number.isInteger(count) || count < 0 || count > 32) {
-      throw invalidInput(`Invalid HEVC CABAC bit count: ${count}`)
-    }
-    let value = 0
-    for (let index = 0; index < count; index += 1) value = value * 2 + this.readBit()
-    return value
+  // A run of at most 16 bits can span three bytes at an unaligned start.
+  readShort(count: number): number {
+    const position = this.#position
+    if (position + count > this.#data.length * 8)
+      throw invalidInput('HEVC CABAC payload is truncated')
+    const index = position >>> 3
+    const bits =
+      ((this.#data[index] ?? 0) << 16) |
+      ((this.#data[index + 1] ?? 0) << 8) |
+      (this.#data[index + 2] ?? 0)
+    this.#position += count
+    return (bits >>> (24 - (position & 7) - count)) & ((1 << count) - 1)
   }
 }
 
@@ -130,7 +135,7 @@ export class HevcCabacDecoder {
 
   constructor(data: Uint8Array, bitOffset = 0) {
     this.#reader = new CabacBitReader(data, bitOffset)
-    this.#offset = this.#reader.readBits(9)
+    this.#offset = this.#reader.readShort(9)
     if (this.#offset >= 510) throw invalidInput('HEVC CABAC initial offset is invalid')
   }
 
@@ -184,8 +189,21 @@ export class HevcCabacDecoder {
     if (!Number.isInteger(count) || count < 0 || count > 32) {
       throw invalidInput(`Invalid HEVC CABAC bypass bit count: ${count}`)
     }
+    if (count === 1) return this.decodeBypass()
+    if (!count) return 0
+    this.#requireActive()
+    // Bypass keeps the range fixed. The decoded bins are the quotient,
+    // and the remaining offset is the remainder.
     let value = 0
-    for (let index = 0; index < count; index += 1) value = value * 2 + this.decodeBypass()
+    while (count > 0) {
+      const n = Math.min(count, 16)
+      const offset = (this.#offset << n) + this.#reader.readShort(n)
+      const bins = Math.floor(offset / this.#range)
+      this.#offset = offset - bins * this.#range
+      value = value * (1 << n) + bins
+      count -= n
+    }
+    this.#validateRegisters()
     return value
   }
 
