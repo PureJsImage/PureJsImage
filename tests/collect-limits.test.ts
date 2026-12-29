@@ -798,6 +798,11 @@ it.each<[name: string, words: readonly CellWord[], drawing: string]>([
 it.each<[name: string, words: readonly CellWord[], drawing: string]>([
   ['a stroke in the cell beside it', cellWords, `${cellRules()} 100 84 m 107 84 l S`],
   [
+    'a stroke behind the dashed border next to it',
+    cellWords,
+    `${cellRules('0.6 w [3 2] 0 d', [12, 118, 312, 333])} 320 84 m 327 84 l S`,
+  ],
+  [
     'a stroke in the rows around it',
     cellWords,
     `${cellRules()} 125 114 m 132 114 l 125 54 m 132 54 l S`,

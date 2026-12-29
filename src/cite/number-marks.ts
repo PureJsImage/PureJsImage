@@ -175,8 +175,8 @@ function markOn(
   for (const [step, edge, from] of edges) {
     const room = step < 0 ? x + edge : size.width - x - edge - 1
     const near = Math.min(2 * h, room)
-    // The next border shows how far the cell goes.
-    let border = near + 1
+    // The next border shows how far the cell goes. The edge of a digit is none.
+    let border = 1 + (h >> 3)
     while (border <= room && !isBorder(edge + step * border)) border++
     const reach = border > room ? near : border - 1
     const threshold = 0.37 * strongest
