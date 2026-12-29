@@ -465,6 +465,22 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('keeps a flat color with a changing angular gradient compact', async () => {
+    const width = 151
+    const height = 155
+    const data = new Uint8Array(width * height * 4).fill(90)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const angle = Math.atan2(Math.abs(y - height * 0.55), Math.abs(x - width * 0.43))
+        data[(y * width + x) * 4 + 3] = 120 + 113 * Math.sin(8 * angle)
+      }
+    const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+      .webp({ lossless: true, effort: 4 })
+      .toBuffer()
+    expect(file.length).toBeLessThan(7800)
+    expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+  })
+
   it('follows a soft shadow around corners without changing opacity', async () => {
     const source = writeRgbaPng(300, 200, (x, y) => {
       const d = Math.max(Math.abs(x - 150) - 100, Math.abs(y - 100) - 200 / 3, 0)

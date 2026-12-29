@@ -1790,8 +1790,10 @@ const tiledMask = 6
 const maskFilter = (
   alpha: Uint8Array | Uint32Array,
   width: number,
-  shift = 0,
+  steps?: Uint8Array,
 ): 0 | 1 | 2 | 3 | 4 | 5 | 6 => {
+  const shift = steps ? 24 : 0
+  let distinctSteps = 0
   let horizontal = 0
   let vertical = 0
   let smooth = 0
@@ -1812,6 +1814,10 @@ const maskFilter = (
     const dx = Math.abs(delta)
     const dy = Math.abs(value - ((alpha[i - width] ?? 0) >>> shift))
     if (dx) {
+      if (steps && !steps[delta & 255]) {
+        steps[delta & 255] = 1
+        distinctSteps++
+      }
       if (!repeatedStep) repeatedStep = delta & 255
       else if (repeatedStep !== (delta & 255)) repeatedStep = -1
       topLeft += Number(value !== (alpha[i - width - 1] ?? 0) >>> shift)
@@ -1849,7 +1855,9 @@ const maskFilter = (
     // neighbor along its contour. A uniform ramp packs better vertically.
     return !shift && maxStep - minStep > 1 ? selectMask : 2
   }
-  if (horizontal * 5 < samples && both * 2 > horizontal) return 3
+  // On a curved fade, left prediction alone can leave a large alphabet.
+  // A clamped gradient also accounts for how the step changes between rows.
+  if (steps ? distinctSteps > 64 : horizontal * 5 < samples && both * 2 > horizontal) return 3
   return 1
 }
 
@@ -1876,7 +1884,7 @@ const encodeFlatColor = (
   }
   // Small palettes already pack several pixels into one byte.
   if (levels <= 16) return
-  const filter = maskFilter(pixels, width, 24)
+  const filter = maskFilter(pixels, width, seen.fill(0))
   if (filter === 2) return
   const writer = new BitWriter(capacity)
   if (filter === 0) {
@@ -1895,7 +1903,7 @@ const encodeFlatColor = (
     writeMainImage(writer, pixels, width, false, 4, counts, 0, true)
     return writer.finish()
   }
-  const mode = filter === 4 ? 3 : 1
+  const mode = filter === 4 ? 3 : filter === 3 ? 12 : 1
   writer.writeBits(1, 1)
   writer.writeBits(0, 2)
   writer.writeBits(predictorSizeBits - 2, 3)
@@ -1903,6 +1911,15 @@ const encodeFlatColor = (
   // Work backwards to keep each neighbor available, including the
   // first pixel in the row at the right boundary of mode 3.
   for (let i = pixels.length - 1; i > 0; i--) {
+    if (mode === 12 && i >= width && i % width !== 0) {
+      const predicted = clampByte(
+        ((pixels[i - 1] ?? 0) >>> 24) +
+          ((pixels[i - width] ?? 0) >>> 24) -
+          ((pixels[i - width - 1] ?? 0) >>> 24),
+      )
+      pixels[i] = ((pixels[i] ?? 0) - (predicted << 24)) & 0xff000000
+      continue
+    }
     const distance = i % width === 0 ? width : mode === 3 && i >= width ? width - 1 : 1
     pixels[i] = ((pixels[i] ?? 0) - (pixels[i - distance] ?? 0)) & 0xff000000
   }
