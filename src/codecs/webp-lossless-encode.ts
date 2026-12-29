@@ -1,5 +1,5 @@
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { iccColorSpace } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
@@ -22,8 +22,22 @@ class BitCounter implements BitOutput {
   }
 }
 
+class StreamFull extends ImageError {
+  constructor() {
+    super('LIMIT_EXCEEDED', 'VP8L stream exceeds its reserved capacity', {
+      details: { stage: 'encode', limit: 'maxManagedBytes', unit: 'bytes', bytesWritten: 0 },
+    })
+  }
+}
+
 class BitWriter implements BitOutput {
-  #bytes = new Uint8Array(4096)
+  #bytes: Uint8Array
+  readonly #fixed: boolean
+
+  constructor(capacity = 0) {
+    this.#fixed = capacity > 0
+    this.#bytes = new Uint8Array(capacity || 4096)
+  }
   #length = 0
   #current = 0
   #bitCount = 0
@@ -49,11 +63,12 @@ class BitWriter implements BitOutput {
     if (this.#bitCount > 0) this.#append(this.#current)
     this.#current = 0
     this.#bitCount = 0
-    return this.#bytes.slice(0, this.#length)
+    return this.#fixed ? this.#bytes.subarray(0, this.#length) : this.#bytes.slice(0, this.#length)
   }
 
   #append(value: number): void {
     if (this.#length === this.#bytes.length) {
+      if (this.#fixed) throw new StreamFull()
       const grown = new Uint8Array(this.#bytes.length * 2)
       grown.set(this.#bytes)
       this.#bytes = grown
@@ -1565,8 +1580,9 @@ const encodeImageBits = (
   colorTransform: ColorTransformPlan | undefined,
   deepSearch: boolean,
   effort: number,
+  capacity = 0,
 ): Uint8Array => {
-  const writer = new BitWriter()
+  const writer = new BitWriter(capacity)
   writeImageBits(writer, pixels, width, modes, modeWidth, colorTransform, deepSearch, effort)
   return writer.finish()
 }
@@ -1575,8 +1591,9 @@ const encodePaletteImageBits = (
   encoding: PaletteEncoding,
   deepSearch: boolean,
   effort: number,
+  capacity = 0,
 ): Uint8Array => {
-  const writer = new BitWriter()
+  const writer = new BitWriter(capacity)
   writer.writeBits(1, 1)
   writer.writeBits(3, 2)
   writer.writeBits(encoding.size - 1, 8)
@@ -1634,16 +1651,19 @@ const encodeImageStream = (
   effort: number,
   nearLossless: number,
   kernel: WebpKernel | undefined,
+  capacity = 0,
 ): Uint8Array => {
   applyNearLossless(pixels, nearLossless)
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
-  let alternative = palette ? encodePaletteImageBits(palette, effort >= 3, effort) : undefined
+  let alternative = palette
+    ? encodePaletteImageBits(palette, effort >= 3, effort, capacity)
+    : undefined
   if (palette) restorePaletteEncoding(pixels, palette)
 
   if (!palette && effort >= 4 && nearLossless === 100) {
     const direct = directTransform(pixels, width, effort === 6)
     if (direct) {
-      const writer = new BitWriter()
+      const writer = new BitWriter(capacity)
       if (direct !== 'raw') {
         writer.writeBits(1, 1)
         writer.writeBits(2, 2)
@@ -1693,6 +1713,7 @@ const encodeImageStream = (
     colorTransform,
     deepSearch,
     effort,
+    capacity,
   )
   return alternative && alternative.byteLength < predictiveBits.byteLength
     ? alternative
@@ -1711,6 +1732,24 @@ export const encodeAlphaImageStream = (
   width: number,
   height: number,
   kernel?: WebpKernel,
+  bounded = false,
+): Uint8Array => {
+  try {
+    return encodeAlpha(alpha, width, height, kernel, bounded ? alpha.length : 0)
+  } catch (error) {
+    // Once the trial reaches raw size it cannot win. The caller uses raw
+    // alpha on a tie. Do not treat other failures as a compression decision.
+    if (bounded && error instanceof StreamFull) return alpha
+    throw error
+  }
+}
+
+const encodeAlpha = (
+  alpha: Uint8Array,
+  width: number,
+  height: number,
+  kernel: WebpKernel | undefined,
+  capacity: number,
 ): Uint8Array => {
   const pixels = new Uint32Array(width * height)
   // A smooth alpha ramp benefits from the clamped gradient predictor.
@@ -1722,7 +1761,7 @@ export const encodeAlphaImageStream = (
       const delta = Math.abs((alpha[i] ?? 0) - (alpha[i - 1] ?? 0))
       if (delta > 0 && delta < 32) smooth++
     }
-    const writer = new BitWriter()
+    const writer = new BitWriter(capacity)
     const counts = new Uint32Array(256)
     if (smooth * step * 16 > alpha.length) {
       for (let y = 0; y < height; y++) {
@@ -1780,6 +1819,7 @@ export const encodeAlphaImageStream = (
       undefined,
       false,
       alphaEffort,
+      capacity,
     )
   }
   for (let index = 0; index < pixels.length; index += 1) {
@@ -1826,6 +1866,7 @@ class LosslessWebpEncoder implements ImageEncoder {
   readonly #effort: number
   readonly #nearLossless: number
   readonly #kernel: WebpKernel | undefined
+  readonly #capacity: number
   #pixels: Uint32Array | undefined
   #expectedY = 0
   #finished = false
@@ -1836,7 +1877,9 @@ class LosslessWebpEncoder implements ImageEncoder {
     effort: number,
     nearLossless: number,
     kernel?: WebpKernel,
+    capacity = 0,
   ) {
+    this.#capacity = capacity
     this.#sink = sink
     this.#width = request.width
     this.#height = request.height
@@ -1898,16 +1941,30 @@ class LosslessWebpEncoder implements ImageEncoder {
       this.#effort,
       this.#nearLossless,
       this.#kernel,
+      this.#capacity,
     )
     this.#pixels = undefined
 
-    const payload = new Uint8Array(5 + bits.byteLength)
+    const payload = new Uint8Array(this.#capacity ? 5 : 5 + bits.byteLength)
     payload[0] = 0x2f
     uint32(
       payload,
       1,
       (this.#width - 1) | ((this.#height - 1) << 14) | (this.#format === 'rgba8' ? 1 << 28 : 0),
     )
+    if (this.#capacity) {
+      const length = 5 + bits.byteLength
+      const header = new Uint8Array(20)
+      header.set([82, 73, 70, 70])
+      uint32(header, 4, 12 + length + (length & 1))
+      header.set([87, 69, 66, 80, 86, 80, 56, 76], 8)
+      uint32(header, 16, length)
+      await this.#sink.write(header)
+      await this.#sink.write(payload)
+      await this.#sink.write(bits)
+      if (length & 1) await this.#sink.write(Uint8Array.of(0))
+      return
+    }
     payload.set(bits, 5)
 
     const iccBytes = this.#icc ? 8 + this.#icc.byteLength + (this.#icc.byteLength & 1) : 0
@@ -1986,4 +2043,50 @@ export const createLosslessWebpEncoder = async (
     throw invalidInput('Preserved ICC profile does not match WebP RGB output pixels')
   }
   return new LosslessWebpEncoder(sink, request, effort, nearLossless, kernel)
+}
+
+// The first compressed candidate can stay live during the second pass.
+// Palette indices reuse the ARGB buffer. Match and token storage is local
+// to one pass, with at most one six-byte token per input pixel.
+export function boundedLosslessWebp(
+  width: number,
+  height: number,
+  format: PixelFormat,
+  effort = 4,
+) {
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    width > 16384 ||
+    height > 16384 ||
+    !Number.isInteger(effort) ||
+    effort < 0 ||
+    effort > 6
+  )
+    throw invalidInput('Invalid managed lossless WebP parameters')
+  channels(format)
+  const pixels = width * height
+  const capacity = 4 * pixels + 65536
+  const tiles = Math.ceil(width / 16) * Math.ceil(height / 16)
+  const matches = 65536 * (1 + 4 * (effort >= 2 ? matchCandidateCount(pixels) : 1))
+  // Two transform maps and the spatial map and auxiliary tokens need at most 27 bytes per
+  // tile. Allow 2 MiB for the prefix tables, caches and auxiliary images.
+  const bytes =
+    10 * pixels + 8 * width + 32 * tiles + matches + 2097152 + capacity * (effort ? 2 : 1)
+  return {
+    bytes,
+    maxFileBytes: capacity + 26,
+    create(sink: ImageSink): ImageEncoder {
+      return new LosslessWebpEncoder(
+        sink,
+        { width, height, pixelFormat: format, options: { lossless: true } },
+        effort,
+        100,
+        undefined,
+        capacity,
+      )
+    },
+  }
 }
