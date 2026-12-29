@@ -1,9 +1,12 @@
 import { throwIfAborted } from '../abort.ts'
 import { sourceFacts } from '../codec.ts'
-import { gifFacts, pngFacts, webpFacts } from '../codecs/chunk-metadata.ts'
-import { containerFacts } from '../codecs/container-metadata.ts'
-import { icoFacts, jxlFacts, psdFacts, tiffFacts } from '../codecs/document-metadata.ts'
-import { jpegFacts } from '../codecs/photo-upload-metadata.ts'
+import {
+  formatFacts,
+  formatNames,
+  isSensorData,
+  knownTypes,
+  readerType,
+} from '../codecs/upload-formats.ts'
 import { boundedHeaders, Inventory } from '../codecs/upload-metadata.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -16,21 +19,6 @@ import { dimensions, formatName, listed, plural } from './report.ts'
 import type { ConvertPlan, SourceDescription } from './types.ts'
 import type { Description, Output, Upload, UploadOptions } from './upload.ts'
 
-const aliases: Readonly<Record<string, readonly string[]>> = {
-  jpeg: ['jpg', 'jpe', 'jfif', 'pjpeg'],
-  png: ['x-png', 'apng'],
-  tiff: ['tif', 'x-tiff'],
-  heif: ['heic', 'heic-sequence', 'heif-sequence'],
-  jpegxl: ['jxl'],
-  avif: ['avifs', 'avif-sequence'],
-  psd: ['psb', 'vnd.adobe.photoshop', 'x-photoshop'],
-  ico: ['x-icon', 'vnd.microsoft.icon'],
-  jp2: ['j2k', 'jpx'],
-  dng: ['x-adobe-dng'],
-  bmp: ['x-ms-bmp'],
-  tga: ['x-tga'],
-}
-
 function declaration(
   declared: UploadOptions['declared'],
   format: string,
@@ -38,7 +26,7 @@ function declaration(
 ) {
   const { extension, mimeType } = declared ?? {}
   const type = mimeType?.split(';', 1)[0]?.trim().toLowerCase()
-  const names = [format, ...(aliases[format] ?? [])]
+  const names = formatNames(format)
   const known = type && type !== 'application/octet-stream' && type !== 'image/*'
   if (!extension && !known) return {}
   const matches = type === mime || names.some((name) => `image/${name}` === type)
@@ -50,18 +38,6 @@ function declaration(
     },
   }
 }
-
-const knownTypes = new Set([
-  'application/pdf',
-  'text/plain',
-  'image/svg+xml',
-  ...Object.entries(aliases).flatMap(([format, names]) =>
-    [format, ...names].map((name) => `image/${name}`),
-  ),
-  'image/webp',
-  'image/gif',
-  'image/qoi',
-])
 
 function profileName(text: string | undefined) {
   if (!text) return
@@ -80,7 +56,7 @@ function model({ colorSpace, format, chromaSubsampling }: PhotoMetadata): Invent
     return 'gray'
   if (colorSpace === 'indexed') return 'indexed'
   if (colorSpace === 'cmyk' || colorSpace === 'ycck') return 'cmyk'
-  if (colorSpace === 'cie-lab' || colorSpace === 'multichannel' || format === 'dng') return
+  if (colorSpace === 'cie-lab' || colorSpace === 'multichannel' || isSensorData(format)) return
   return 'rgb'
 }
 
@@ -117,9 +93,7 @@ async function inventory(input: Upload) {
   const display = metadata ? photoGeometry(metadata) : { width, height }
   const frames = metadata?.frames ?? dataset?.frames ?? 1
   const hasAlpha = metadata?.hasAlpha ?? !!dataset?.components?.some((c) => c.kind === 'alpha')
-  facts.mime =
-    metadata?.mimeType ??
-    (format === 'pdf' ? 'application/pdf' : format === 'tiff' ? 'image/tiff' : undefined)
+  facts.mime = metadata?.mimeType ?? readerType(format)
   if (metadata) {
     facts.model = model(metadata)
     if (metadata.bitDepth) facts.bits = storedBits(metadata)
@@ -135,49 +109,15 @@ async function inventory(input: Upload) {
     facts.pages = native?.pdf?.pageCount ?? 0
   }
   try {
-    if (format === 'tiff') await tiffFacts(facts, reader, !file && (native?.datasetCount ?? 0) > 1)
-    else if (file) {
-      const { codec } = file
-      const bounds = 'plan' in input ? input.plan.file.limits : native?.limits
-      if (!bounds) return
-      const limits = imageLimits(bounds, codec)
-      switch (format) {
-        case 'jpeg':
-          await jpegFacts(facts, source)
-          break
-        case 'png':
-          await pngFacts(facts, reader)
-          break
-        case 'webp':
-          await webpFacts(facts, reader)
-          break
-        case 'gif':
-          await gifFacts(facts, reader)
-          break
-        case 'avif':
-        case 'heif':
-          await containerFacts(facts, reader)
-          break
-        case 'psd':
-          await psdFacts(facts, reader, limits, file.metadata)
-          break
-        case 'ico':
-          await icoFacts(facts, reader, limits)
-          break
-        case 'jpegxl':
-          await jxlFacts(facts, reader, limits)
-          break
-        default:
-          facts.unchecked.add('Metadata')
-          if (codec[sourceFacts]?.iccOnly && codec.preservedMetadata) {
-            const { icc } = await codec.preservedMetadata(reader, limits, {
-              exif: false,
-              icc: true,
-            })
-            if (icc) facts.icc(icc)
-          }
+    const several = !file && (native?.datasetCount ?? 0) > 1
+    const bounds = 'plan' in input ? input.plan.file.limits : native?.limits
+    const picture = file &&
+      bounds && {
+        codec: file.codec,
+        limits: imageLimits(bounds, file.codec),
+        metadata: file.metadata,
       }
-    } else facts.unchecked.add('Metadata')
+    await formatFacts(format, facts, source, reader, several, picture)
   } catch {
     throwIfAborted(job.signal)
     facts.unchecked.add('Image tables or metadata')
@@ -339,7 +279,7 @@ function losses(
           message,
           'color',
           Array.isArray(range) ? { low: range[0], high: range[1] } : 'values',
-          requested.palette ?? (source?.format === 'dng' ? 'sRGB' : 'grayscale'),
+          requested.palette ?? (isSensorData(source?.format) ? 'sRGB' : 'grayscale'),
           requested.palette ? 'palette' : requested.range ? 'range' : undefined,
           plan && result.kind === 'values' && !Array.isArray(requested.range),
         )

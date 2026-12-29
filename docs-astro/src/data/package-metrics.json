@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.33.0",
-    "unpackedPackageBytes": 26142261,
+    "unpackedPackageBytes": 26143852,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1515,7 +1515,7 @@
       "id": "core",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 42291,
+        "brotliBytes": 42293,
         "gzipBytes": 47078,
         "minifiedJsBytes": 113380
       },
@@ -1745,14 +1745,14 @@
       "id": "convert",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 22464,
-        "gzipBytes": 25179,
+        "brotliBytes": 22501,
+        "gzipBytes": 25185,
         "minifiedJsBytes": 53874
       },
       "minifiedJsBytes": 2287,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 873
+      "brotliBytes": 877
     },
     {
       "category": "purejsimage-entry",
@@ -1836,18 +1836,18 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 12812,
+      "gzipBytes": 12813,
       "id": "command",
       "implementation": "package-core",
       "initialLoad": {
-        "brotliBytes": 55974,
-        "gzipBytes": 63213,
+        "brotliBytes": 55995,
+        "gzipBytes": 63214,
         "minifiedJsBytes": 145226
       },
       "minifiedJsBytes": 33920,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 11067
+      "brotliBytes": 11080
     },
     {
       "category": "purejsimage-entry",
