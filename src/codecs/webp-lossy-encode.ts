@@ -1833,6 +1833,7 @@ const keyframeParameters = (
   rows: number,
   streaming: boolean,
   bounded: boolean,
+  fullSearch: boolean,
 ) => {
   const q = Math.round(((100 - quality) * 127) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
@@ -1848,6 +1849,7 @@ const keyframeParameters = (
   const fullBlocks = fullColumns * Math.floor(height / 16)
   const samples = Math.min(128, fullBlocks)
   let smoothCount = 0
+  let reversals = 0
   let changingPairs = 0
   let hasSharpEdge = false
   for (let i = 0; i < samples; i++) {
@@ -1861,6 +1863,12 @@ const keyframeParameters = (
       const row = start + y * width
       for (let x = 1; x < 16; x += 4) {
         const delta = Math.abs((ySource[row + x] ?? 0) - (ySource[row + x + 1] ?? 0))
+        if (fullSearch) {
+          const middle = ySource[row + x + 1] ?? 0
+          reversals += Number(
+            ((ySource[row + x] ?? 0) - middle) * ((ySource[row + x + 2] ?? 0) - middle) > 0,
+          )
+        }
         variation += delta
         hasSharpEdge ||= delta >= 8
         changingPairs += Number(delta !== 0)
@@ -1908,6 +1916,12 @@ const keyframeParameters = (
     fineQ,
     segmented,
     segmentProbability,
+    // Directional searches spend bits on tiny changes in smooth ramps
+    // and chance alignments in noise. Retain the ordinary choice there.
+    ordinaryModes:
+      samples >= 16 &&
+      ((!hasSharpEdge && smoothCount === samples && changingPairs > 0 && reversals === 0) ||
+        (smoothCount === 0 && changingPairs > 15 * samples && reversals > 8 * samples)),
     graphic: hasSharpEdge && changingPairs < threshold,
     header,
   }
@@ -1947,16 +1961,18 @@ const createVp8Frame = (
   const columns = Math.ceil(width / 16)
   const rows = Math.ceil(height / 16)
   const chromaWidth = Math.ceil(width / 2)
-  const { q, fineQ, segmented, segmentProbability, graphic, header } = keyframeParameters(
-    width,
-    sampleHeight,
-    ySource,
-    quality,
-    columns,
-    rows,
-    streaming,
-    tokenPages > 0,
-  )
+  const { q, fineQ, segmented, segmentProbability, graphic, header, ordinaryModes } =
+    keyframeParameters(
+      width,
+      sampleHeight,
+      ySource,
+      quality,
+      columns,
+      rows,
+      streaming,
+      tokenPages > 0,
+      fullSearch,
+    )
   const entropy = new FrameEntropy(
     header,
     segmented ? segmentProbability : 0,
@@ -1974,7 +1990,7 @@ const createVp8Frame = (
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
-  scratch.prices = fullSearch ? new ModePrices() : undefined
+  scratch.prices = fullSearch && !ordinaryModes ? new ModePrices() : undefined
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
   const uPlane = createPlane(columns * 8, 8)

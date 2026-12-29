@@ -173,6 +173,23 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(() => photo.webp({ effort: 7 })).toThrow(/effort/)
   })
 
+  it('uses ordinary modes for smooth ramps and uncorrelated noise at effort 6', async () => {
+    const width = 128
+    const height = 128
+    for (const noise of [false, true]) {
+      let seed = 54
+      const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+        const pixel = Math.floor(i / 3)
+        seed = (Math.imul(22695477, seed) + 1) >>> 0
+        return noise ? seed >>> 24 : (pixel % width) + Math.floor(pixel / width)
+      })
+      const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+      const ordinary = await image.webp({ quality: 80, effort: 4 }).toBuffer()
+      const high = await image.webp({ quality: 80, effort: 6 }).toBuffer()
+      expect(Buffer.from(high).equals(ordinary)).toBe(true)
+    }
+  })
+
   it('encodes deterministic lossy and lossless bitstreams for the same pixels', async () => {
     const source = oddRgba()
     const image = await Image.open(source)
