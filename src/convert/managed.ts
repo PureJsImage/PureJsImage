@@ -63,7 +63,8 @@ import type {
 // The outer read cache can survive the codec's own cache. Charge its four slots and
 // a replacement, the signature, FLIR probes, two overlapping marker windows, XMP,
 // a metadata payload, its reader and the RGB sample saved to report blank images.
-export const jpegHeaders = 5 * 262144 + headerBytes + 2 + 8 * 12 + 4 * 65536 + 4096 + 3
+const jpegPages = 5 * 262144
+export const jpegHeaders = jpegPages + headerBytes + 2 + 8 * 12 + 4 * 65536 + 4096 + 3
 
 export interface PhotoBuffers {
   readonly choices?: readonly ImageCodec[]
@@ -101,8 +102,10 @@ export async function preparePhotoMemory(
         headers = bytes
         reserveHeaders(budget, bytes)
       })
-      await budget[resources]?.grow(headers)
       if (reason) refuse(budget, reason, missing ? { missing } : undefined)
+      // The extra CRC read is a view during inspection of a byte array.
+      const lease = budget[resources]
+      await lease?.grow(headers, false, lease.probeBytes ? 65536 : 0)
     }
     return async (plan, job, budget) => {
       const { destination } = budget
@@ -121,6 +124,11 @@ export async function preparePhotoMemory(
   if (codec.format === 'jpeg' && referenceJpegCodecs.get(codec)?.metadata === codec.metadata) {
     if (budget) {
       reserveHeaders(budget, jpegHeaders)
+      if (budget[resources]?.inspecting) {
+        // Every JPEG plan needs at least the reader, even for a single pixel.
+        const { decoderBytes } = await import('../working-memory.ts')
+        reserveHeaders(budget, jpegHeaders + decoderBytes)
+      }
       await budget[resources]?.grow(jpegHeaders)
     }
     return jpegBuffers
@@ -276,7 +284,7 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const { decoderBytes, jpegConversionMemory } = await import('../working-memory.ts')
   if (enforce) {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
-    await budget[resources]?.grow(jpegHeaders + decoderBytes)
+    await budget[resources]?.grow(jpegHeaders + decoderBytes, false, jpegPages)
   }
   if (recipe.accept || recipe.region || recipe.format === 'png')
     return (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
@@ -769,16 +777,15 @@ export async function withResources<T, R>(
     if (stream && inputBytes === undefined) throw invalidInput('Set "inputBytes" for a stream.')
     const streamBytes = adapter ? adapter.streamBytes(inputBytes ?? 0) : 0
     const bytesInput = input instanceof Uint8Array || input instanceof ArrayBuffer
-    // A byte array supplies views for the outer cache. On disk even a
-    // replacement page cannot be longer than the file. Lend only the
-    // outer cache reservation, never rows or storage the sink can retain.
+    // The outer source supplies views for bytes and direct reads for
+    // local paths. Other sources can have a four-page read-ahead cache.
+    const direct = bytesInput || typeof input === 'string'
     let pages = 0
-    let jpeg = false
-    function cache(format: string, size: number) {
-      jpeg = format === 'jpeg'
+    function cache(type: string, size: number) {
       const page = Math.min(size, 262144)
-      if (jpeg) pages = 5 * (262144 - (bytesInput ? 0 : page))
-      else pages = bytesInput ? (format === 'png' ? 5 : 2) * page : 0
+      if (type === 'jpeg') pages = jpegPages - (direct ? 0 : 5 * page)
+      else if (type === 'png' && bytesInput) pages = 6 * Math.min(size, 262144 + 12)
+      else pages = bytesInput ? 3 * page : 0
     }
     const lease = {
       streamBytes,
@@ -794,7 +801,7 @@ export async function withResources<T, R>(
       await ticket.inspect(async (reserve) => {
         // The real planner checks refusals before its final grow. Stop
         // there without opening the caller's sink or retaining a reader.
-        if (!bytesInput) reserve(262144)
+        if (!bytesInput) reserve(direct ? headerBytes : 262144)
         const view = input instanceof ArrayBuffer ? new Uint8Array(input) : input
         const probeBytes =
           view instanceof Uint8Array && view.buffer instanceof ArrayBuffer
@@ -802,12 +809,12 @@ export async function withResources<T, R>(
             : undefined
         const probe = {
           streamBytes: 0,
+          inspecting: true,
           ...(probeBytes && { probeBytes }),
           source: cache,
-          async grow(bytes: number, ready = false) {
+          async grow(bytes: number, ready = false, skipped = 0) {
             reserveHeaders(budget, bytes)
-            const caches = jpeg && bytes > jpegHeaders && (!bytesInput || probeBytes) ? 2 : 1
-            reserve(ready ? 0 : bytes - caches * pages)
+            reserve(ready ? 0 : bytes - pages - skipped)
           },
         }
         const settings = {
@@ -927,7 +934,7 @@ export async function managedMany(
   const planning = explain ? job : bare
   if (!explain && file.codec.format === 'jpeg') {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
-    await budget[resources]?.grow(jpegHeaders + decoderBytes)
+    await budget[resources]?.grow(jpegHeaders + decoderBytes, false, jpegPages)
   }
   const outputs: Record<string, ConvertPlan> = Object.create(null)
   const passes: ConvertStrategy['passes'][number][] = []

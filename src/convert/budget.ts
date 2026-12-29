@@ -6,12 +6,7 @@ import { imageLimits } from '../inspect/limits.ts'
 import { positiveInteger, validateInputSize } from '../limits.ts'
 import { isDrawnPage } from '../picture.ts'
 import type { ImageSink } from '../sink.ts'
-import {
-  type ImageSource,
-  MemorySource,
-  sameSourceBuffers,
-  stableSourceBuffers,
-} from '../source.ts'
+import { type ImageSource, MemorySource, sameSourceBuffers } from '../source.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { isChain, type Job, type Place, photoJob, takesPicture } from './convert.ts'
 import type { PhotoFile, Plan } from './photo.ts'
@@ -36,9 +31,10 @@ export const reservations = new WeakMap<MemoryBudget, number>()
 export const resources = Symbol()
 export interface Resources {
   readonly streamBytes: number
+  readonly inspecting?: boolean
   readonly probeBytes?: Uint8Array<ArrayBuffer>
   source(format: string, size: number): void
-  grow(bytes: number, ready?: boolean): Promise<void>
+  grow(bytes: number, ready?: boolean, skippedDuringInspection?: number): Promise<void>
 }
 
 export function checkBudget(
@@ -285,10 +281,6 @@ export function photoMemory(
         // A budgeted reader can walk chunk headers before opening the picture.
         validateInputSize(source.size, imageLimits(limits, codec))
       }
-      // A queued inspection of caller bytes ends before any pixel read.
-      // Nested caches can retain views of that array throughout inspection.
-      if (budget?.[resources]?.probeBytes)
-        Object.defineProperty(source, stableSourceBuffers, { value: true })
       const planner = await (await import('./managed.ts')).preparePhotoMemory(
         codec,
         source,

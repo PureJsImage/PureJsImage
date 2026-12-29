@@ -19,7 +19,7 @@ import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import { storedBits } from '../stored-bits.ts'
 import type { ImageVariant } from '../variants.ts'
-import { type Budget, photoStrategy } from './budget.ts'
+import { type Budget, photoStrategy, resources } from './budget.ts'
 import {
   backgroundOf,
   type Encoding,
@@ -192,6 +192,8 @@ export async function openPicture(plan: Plan, formats: readonly PictureFormat[],
   const normalize = codec[sourceFacts]?.normalizeDepth
   const deep = formats.every((format) => keepsDepth(plan, format))
   let image: Picture = await library.open(source, {
+    // A queued header inspection does not read entropy or need read-ahead.
+    ...(job.budget?.[resources]?.inspecting && { buffering: 'none' as const }),
     limits: imageLimits(limits, codec),
     colorOutput: plan.upload?.policy?.colorOutput ?? (deep && !normalize ? 'preserve' : 'srgb'),
     ...(normalize && hasAlpha ? { alphaOutput: 'straight' } : {}),

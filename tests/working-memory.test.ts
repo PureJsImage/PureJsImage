@@ -1077,6 +1077,14 @@ it('refuses impossible jobs while the entire shared limit is in use', async () =
     ).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     })
+    // A repeatable source fits the early inspection without filling the
+    // inner read-ahead cache. The ordinary pass still uses the cache.
+    await expect(
+      convert(new MemorySource(input), { ...recipe, width: 211 }, options),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { input: 'source', allowed: cap },
+    })
     const gray = await uploadImage().toColourspace('grey16').png().toBuffer()
     await expect(convert(gray, recipe, options)).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
@@ -1095,7 +1103,7 @@ it('refuses impossible jobs while the entire shared limit is in use', async () =
     })
     expect(memoryBudget.usedBytes).toBe(cap)
     expect(sink.write).not.toHaveBeenCalled()
-    expect(sink.abort).toHaveBeenCalledTimes(4)
+    expect(sink.abort).toHaveBeenCalledTimes(5)
   } finally {
     release.resolve()
     await held
