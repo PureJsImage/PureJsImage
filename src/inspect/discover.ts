@@ -225,7 +225,7 @@ export async function discover(
     state.recognized = recognized
     if (recognized.name === 'SVG')
       state.signatureMessage =
-        'This is SVG. Use rasterizeSvg from purejsimage/svg to render it first.'
+        'This is SVG. Import rasterizeSvg from purejsimage/svg and call await convert(rasterizeSvg(text), { format: "webp", width: 320 }).'
   } else state.stray = (await import('./stray.ts')).strayFile(header)
   const tiff = isTiff(header)
   const cr2 = tiff && header[8] === 67 && header[9] === 82 && header[10] === 2

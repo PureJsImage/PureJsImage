@@ -8,9 +8,20 @@ import type { WorkingMemoryBuffer } from '../working-memory.ts'
 import type { MemoryBudget } from './budget.ts'
 import type { ConvertRecipe } from './recipe.ts'
 
-/** A file, or a chain of blocks. With a chain, the recipe takes the size, show and write fields. */
+/** Borrowed for the duration of a conversion. Stride is in bytes. */
+export interface ConvertPixels {
+  readonly width: number
+  readonly height: number
+  readonly data: Uint8Array | Uint8ClampedArray
+  readonly format?: 'rgba8'
+  readonly stride?: number
+  readonly alpha?: 'straight' | 'premultiplied'
+  readonly colorSpace?: 'srgb' | 'display-p3'
+}
+
+/** A file, RGBA pixels or a chain of blocks. With a chain, the recipe takes the size, show and write fields. */
 export type ConvertInput<Source = ImageInput> =
-  | PictureInput<DrawnPage | Source | URL, ConvertRecipe>
+  | PictureInput<DrawnPage | ConvertPixels | Source | URL, ConvertRecipe>
   | Chain
   | ReadableStream<Uint8Array>
 

@@ -22,6 +22,7 @@ import {
   convert,
   convertMany,
   explainConvert,
+  explainConvertMany,
 } from '../src/convert/node.ts'
 import { checkRecipe } from '../src/convert/recipe.ts'
 import { ImageError } from '../src/errors.ts'
@@ -33,6 +34,7 @@ import { localInput } from '../src/inspect/node-input.ts'
 import { nodeSink } from '../src/node-streams.ts'
 import type { ImageSink } from '../src/sink.ts'
 import { webSink } from '../src/streams.ts'
+import { rasterizeSvg } from '../src/svg/index.ts'
 import { heifSequence } from './fixtures/heif-sequence.ts'
 import { tiff } from './support/programs/files.ts'
 import { readTiff } from './support/programs/read-values.ts'
@@ -2194,4 +2196,68 @@ it('refuses a picture with a very long side before it plans the work', async () 
   )
   // Files that keep the values have no such limit.
   expect((await convertPortable(file, { format: 'npy' })).size).toBe(2_000_128)
+})
+
+describe('convert borrowed pixels', () => {
+  it('uses rasterized SVG pixels for a plan, trials and several outputs', async () => {
+    const logo = rasterizeSvg(
+      '<svg width="16" height="8"><circle cx="8" cy="4" r="4" fill="red"/></svg>',
+    )
+    const original = logo.data.slice()
+    const recipes = { icon: { format: 'webp', width: 8 }, clear: { format: 'png' } } as const
+    const options = { describe: true, verify: true }
+    const { icon, clear } = await convertMany(logo, recipes, options)
+    const plan = await explainConvertMany(logo, recipes, options)
+    expect(plan.outputs.icon).toMatchObject({
+      width: 8,
+      height: 4,
+      source: { format: 'raw', hasAlpha: true, bitDepth: 8 },
+    })
+    expect(plan.managedMemory.status).toBe('unknown')
+    expect(icon.source?.unchecked).toBeUndefined()
+    expect(same(icon.bytes, (await convert(clear.bytes, recipes.icon)).bytes)).toBe(true)
+    expect(icon.checks?.map((item) => item.name)).toContain('decodes')
+    const png = await images.fromRaw(logo.data, logo).png().toBuffer()
+    expect(same(clear.bytes, png)).toBe(true)
+    const recipe = { accept: ['png'], maxBytes: 2000 } as const
+    const made = await convert(logo, recipe, options)
+    expect(made.unchanged).toBe(false)
+    expect(same(made.bytes, png)).toBe(true)
+    expect(await explainConvert(logo, recipe, options)).toMatchObject({
+      unchanged: false,
+      width: 16,
+      height: 8,
+    })
+    await expect(convert(logo, recipes.icon, { maxManagedBytes: 1 << 24 })).rejects.toThrow(
+      /no managed memory bound/u,
+    )
+    expect(logo.data).toEqual(original)
+  })
+
+  it('reads padded pixels from the supplied view and leaves them alone', async () => {
+    const data = new Uint8ClampedArray(30).fill(101).subarray(2, 26)
+    data.set([137, 80, 78, 71, 13, 10, 26, 10])
+    const before = data.slice()
+    const input = { width: 2, height: 2, stride: 12, data }
+    const result = await convert(input, { format: 'png' })
+    expect(await sharp(result.bytes).raw().toBuffer()).toEqual(
+      Buffer.from([...data.slice(0, 8), ...data.slice(12, 20)]),
+    )
+    const flat = await convert(input, { format: 'png', background: '#ffffff' })
+    expect(codes(flat)).toContain('ALPHA_FLATTENED')
+    expect(data).toEqual(before)
+    for (const invalid of [
+      { width: 0 },
+      { stride: 7 },
+      { data: data.slice(0, 19) },
+      { data: data.slice(0, 22) },
+    ]) {
+      await expect(
+        explainConvert({ ...input, ...invalid }, { format: 'png' }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+    await expect(
+      convert({ ...input, colorSpace: 'display-p3' }, { format: 'png', color: 'keep' }),
+    ).rejects.toThrow('sRGB')
+  })
 })

@@ -72,6 +72,7 @@ export type {
   ConvertFacts,
   ConvertInput,
   ConvertOptions,
+  ConvertPixels,
   ConvertPlan,
   ConvertRecipe,
   ConvertResult,

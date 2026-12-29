@@ -67,6 +67,8 @@ export async function formatFacts(
   }
   const { codec, limits, metadata } = picture
   switch (format) {
+    case 'raw':
+      return
     case 'jpeg':
       await jpegFacts(facts, source)
       break
