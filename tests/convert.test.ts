@@ -1307,6 +1307,26 @@ describe('convert outputs', () => {
     )
   })
 
+  it('chooses the camera preview separately for each output', async () => {
+    const file = 'tests/fixtures/dng/preview.dng'
+    const small = { accept: ['jpeg', 'png'], width: 4 } as const
+    const padded = { format: 'png', width: 18, height: 14, fit: 'contain' } as const
+    const fixed = { format: 'png', width: 4 } as const
+    const options = { describe: true, verify: true }
+    const expected = {
+      fixed: await convert(file, fixed, options),
+      small: await convert(file, small, options),
+      padded: await convert(file, padded, options),
+    }
+    expect(expected.small.report).toContain('embedded JPEG')
+    expect(expected.padded.report).toContain('Developed DNG')
+    for (const recipes of [
+      { fixed, small, padded },
+      { padded, small, fixed },
+    ])
+      expect(await convertMany(file, recipes, options)).toEqual(expected)
+  })
+
   it('keeps more than 8 bits in a PNG next to outputs that cannot hold them', async () => {
     const deep = 'benchmark/corpus/files/avif/coded-lossless-12bpc-yuv420-32x24.avif'
     const recipes = {
