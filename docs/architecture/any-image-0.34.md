@@ -105,7 +105,7 @@ Mark a box when its check has passed. Link the test or the measurement.
 - [ ] C03 Lossless WebP size and speed. The total of 15 test files fell by 8.7%, drawings by up to 44%. The quiet measurement is open.
 - [ ] C04 AVIF decoding speed and memory. 10-bit, 12-bit and film grain are faster with the same pixels. Writing is faster with the same bytes. The quiet measurement is open.
 - [ ] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired. Turning, rotation, half size, JPEG XL and lossless WebP are done. The quiet measurement is open.
-- [ ] C06 Optional acceleration is only recommended where a whole job gets faster.
+- [x] C06 Optional acceleration is only recommended where a whole job gets faster. The API page and the memory guide name the jobs.
 
 ### D. The page
 
