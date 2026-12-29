@@ -539,6 +539,73 @@ const selectPredictorModes = (
   return { modes, width: modeWidth }
 }
 
+// Empty borders should not decide how an icon is predicted. These six
+// predictors agree on flat neighborhoods, so only score the other pixels.
+// Estimate the cost of repeated RGBA residuals with a small color histogram.
+const edgeModes = (pixels: Uint32Array, width: number, height: number) => {
+  const size = predictorBlockSize
+  const stride = Math.ceil(width / size)
+  const modes = new Uint32Array(stride * Math.ceil(height / size))
+  const positions = new Uint32Array(size * size)
+  const counts = new Uint16Array(1024)
+  const used = new Uint16Array(positions.length)
+  const savings = new Float32Array(positions.length + 1)
+  for (let i = 2; i < savings.length; i++) savings[i] = i * Math.log2(i)
+  let tile = 0
+  for (let y = 0; y < height; y += size) {
+    for (let x = 0; x < width; x += size) {
+      let n = 0
+      for (let row = Math.max(1, y); row < Math.min(y + size, height); row++) {
+        for (let col = Math.max(1, x); col < Math.min(x + size, width); col++) {
+          const i = row * width + col
+          const v = pixels[i]
+          if (
+            v !== pixels[i - 1] ||
+            v !== pixels[i - width] ||
+            v !== pixels[i - width - 1] ||
+            v !== pixels[i - width + 1]
+          )
+            positions[n++] = i
+        }
+      }
+      let best = 1
+      let least = Infinity
+      for (let mode = 1; n && mode <= 12; mode++) {
+        if (mode > 4 && mode < 11) continue
+        let distinct = 0
+        for (let j = 0; j < n; j++) {
+          const i = positions[j] ?? 0
+          const predicted = predictedColor(
+            mode,
+            pixels[i - 1] ?? 0,
+            pixels[i - width] ?? 0,
+            pixels[i - width - 1] ?? 0,
+            pixels[i - width + 1] ?? 0,
+          )
+          const key = colorCacheIndex(subtractGreen(pixelResidual(pixels[i] ?? 0, predicted)), 10)
+          const count = counts[key] ?? 0
+          if (!count) used[distinct++] = key
+          counts[key] = count + 1
+        }
+        // The n log n term is common to all modes. Charge for new symbols
+        // and favor zeros that can extend a run through a flat region.
+        let cost = distinct * 2 - (counts[0] ?? 0) * 0.5
+        for (let j = 0; j < distinct; j++) {
+          const key = used[j] ?? 0
+          cost -= savings[counts[key] ?? 0] ?? 0
+          counts[key] = 0
+        }
+        if (cost < least) {
+          least = cost
+          best = mode
+        }
+      }
+      modes[tile++] = best << 8
+    }
+  }
+  return { modes, width: stride }
+}
+
 const leftPredictorModes = (
   width: number,
   height: number,
@@ -652,7 +719,7 @@ const applyPredictorTransform = (
   }
 }
 
-// Restore an opaque trial in raster order. At the right edge, the
+// Restore a prediction trial in raster order. At the right edge, the
 // top-right neighbor is the first pixel of the current row.
 const restorePrediction = (
   pixels: Uint32Array,
@@ -683,7 +750,7 @@ const restorePrediction = (
     const p = pixels[i] ?? 0
     const g = channel(p, 8)
     pixels[i] = pack(
-      255,
+      (predicted >>> 24) + (p >>> 24),
       channel(predicted, 16) + channel(p, 16) + g,
       channel(predicted, 8) + g,
       channel(predicted, 0) + channel(p, 0) + g,
@@ -922,7 +989,7 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
-type MatchSearch = 'runs' | 'local' | 'single' | 'full'
+type MatchSearch = 'edges' | 'runs' | 'local' | 'single' | 'full'
 
 const createMatchTable = (
   pixelCount: number,
@@ -1917,7 +1984,16 @@ const writeImageBits = (
     writer.writeBits(2, 2)
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, search === 'full', effort, undefined, 0, search)
+  writeMainImage(
+    writer,
+    pixels,
+    width,
+    search === 'full' || search === 'edges',
+    effort,
+    undefined,
+    search === 'edges' ? 2 : 0,
+    search,
+  )
 }
 
 const encodeImageBits = (
@@ -2035,6 +2111,13 @@ const encodeImageStream = (
   // At these sizes pricing both samples can visit a third of the image.
   // Keep prediction for icons and compare whole streams on the next sizes.
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
+  const edges =
+    effort >= 4 &&
+    nearLossless === 100 &&
+    !opaque &&
+    !palette &&
+    equal >= 0.75 &&
+    pixels.length >= 16384
   if (
     !local &&
     !palette &&
@@ -2050,7 +2133,7 @@ const encodeImageStream = (
       writer.writeBits(2, 2)
       writer.writeBits(0, 1)
       writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', true)
-      if (!compare) return writer.finish()
+      if (!compare && !edges) return writer.finish()
       alternative = smaller(alternative, writer.finish())
     }
     // Restore the original in place for the second pass.
@@ -2069,8 +2152,10 @@ const encodeImageStream = (
   const currentRow = new Uint32Array(width)
   // A page can mix smooth gradients and repeated text. Compare both
   // complete streams, restoring the trial in place for the hash search.
-  if (detailed && !local && equal >= 0.2 && equal < 0.85) {
-    const predictor = selectPredictorModes(pixels, width, height, true)
+  if (edges || (detailed && !local && equal >= 0.2 && equal < 0.85)) {
+    const predictor = edges
+      ? edgeModes(pixels, width, height)
+      : selectPredictorModes(pixels, width, height, true)
     applyPredictorTransform(
       pixels,
       width,
@@ -2089,7 +2174,7 @@ const encodeImageStream = (
         predictor.modes,
         predictor.width,
         undefined,
-        'local',
+        edges ? 'edges' : 'local',
         first,
         capacity,
       ),

@@ -67,6 +67,25 @@ test('lossless WebP restores an odd page after trying local copies', async ({ pa
   expect(equal).toBe(true)
 })
 
+test('lossless WebP preserves alpha when restoring a shaded icon', async ({ page }) => {
+  const equal = await page.evaluate(async () => {
+    const images = webpApi.createImageLibrary([webpApi.webpCodec])
+    const width = 193
+    const height = 127
+    const pixels = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < 40; x++) {
+        pixels.set([x, y, x + y, (x * y) & 255], (y * width + x) * 4)
+      }
+    }
+    const image = images.fromRaw(pixels, { width, height, format: 'rgba8' })
+    const bytes = await image.webp({ lossless: true }).toUint8Array()
+    const raw = await (await images.open(bytes)).toRaw({ format: 'rgba8' })
+    return pixels.every((v, i) => raw.data[i] === v)
+  })
+  expect(equal).toBe(true)
+})
+
 test('the browser can decode a single flat lossy WebP block', async ({ page }) => {
   const size = await page.evaluate(async () => {
     const images = webpApi.createImageLibrary([webpApi.webpCodec])

@@ -58,6 +58,22 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('uses changing pixels to predict a shaded icon with an empty border', async () => {
+    const width = 191
+    const data = new Uint8Array(width * 129 * 4)
+    for (let y = 0; y < 129; y++) {
+      for (let x = 0; x < width; x++) {
+        if ((x - 90) ** 2 + (y - 62) ** 2 > 42 ** 2) continue
+        data.set([x * 2, y * 3, x + y, y * 3], (y * width + x) * 4)
+      }
+    }
+    // Left prediction alone took 1,302 bytes.
+    const normal = await roundTrip(data, width, 4)
+    expect(normal.length).toBeLessThan(950)
+    const small = await roundTrip(data, width, 6)
+    expect(small.length).toBeLessThanOrEqual(normal.length)
+  })
+
   it('keeps the smaller stream for a white page with a noisy gradient', async () => {
     const width = 385
     const height = 321
