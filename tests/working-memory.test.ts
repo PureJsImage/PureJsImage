@@ -1028,7 +1028,12 @@ it('distinguishes unsupported output, verification and insufficient header space
     convert(new Blob([Uint8Array.from(input)]), { format: 'jpeg' }, { maxManagedBytes: 1 }),
   ).rejects.toMatchObject({
     code: 'LIMIT_EXCEEDED',
-    details: { input: 'file', allowed: 1, required: 262144, bytesWritten: 0 },
+    details: {
+      input: 'file',
+      allowed: 1,
+      alternatives: [{ change: 'explainConvert', sameOutput: false }],
+      bytesWritten: 0,
+    },
   })
 })
 

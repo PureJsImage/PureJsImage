@@ -151,7 +151,7 @@ export function reserveHeaders(budget: Budget, bytes: number) {
         buffers: [],
         reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
       },
-      { required: bytes },
+      { alternatives: [{ change: 'explainConvert', sameOutput: false }] },
     )
 }
 
