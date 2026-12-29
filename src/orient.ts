@@ -111,6 +111,22 @@ const copyPixels = (
     copyRgbTile(source, target, first, stepX, stepY, targetStart, stride, width, height)
     return
   }
+  // The target strip is tightly packed. Source rows may have padding or an unaligned view.
+  if (bytes === 4 && ((source.byteOffset | first | stepX | stepY) & 3) === 0) {
+    const pixels = new Uint32Array(
+      source.buffer,
+      source.byteOffset,
+      Math.floor(source.byteLength / 4),
+    )
+    const words = new Uint32Array(target.buffer, target.byteOffset, target.byteLength / 4)
+    const step = stepX / 4
+    for (let y = 0; y < height; y++) {
+      let input = (first + y * stepY) / 4
+      let output = (targetStart + y * stride) / 4
+      for (let x = 0; x < width; x++, input += step) words[output++] = pixels[input] ?? 0
+    }
+    return
+  }
   for (let y = 0; y < height; y += 1) {
     let input = first + y * stepY
     let output = targetStart + y * stride
