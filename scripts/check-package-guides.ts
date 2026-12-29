@@ -89,7 +89,7 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
     await mkdir(directory, { recursive: true })
     await writeFile(join(directory, 'package.json'), '{ "type": "module" }\n')
     for (const [name, source] of Object.entries(samples)) await cp(source, join(directory, name))
-    if (guide === 'docs/image-memory.md')
+    if (guide === 'docs/image-memory.md' || guide === 'docs/uploads.md')
       await cp('benchmark/agent-tasks/inputs/geyser.jpg', join(directory, 'geyser.jpg'))
     await writeFile(join(directory, 'power-report.pdf'), powerReport())
     await mkdir(join(directory, 'labs'))

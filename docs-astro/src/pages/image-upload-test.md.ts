@@ -6,6 +6,7 @@ export const GET = () =>
     [
       '# What happens when someone uploads this?',
       '[Test an upload in your browser](https://purejsimage.com/image-upload-test/). Pictures stay on the device. Choose a local picture or one of 20 examples.',
+      '[Upload guide](https://purejsimage.com/guides/uploads.md) for multiple sizes, privacy and verification.',
       'Read the format from the bytes. Turn the pixels before removing EXIF. A flat copy can lose depth, motion or an HDR gain map. Keep the original for editing.',
       'Use npm install purejsimage. Save the following code as resize.mjs and run node resize.mjs photo.jpg. Check the size and changes for each output.',
       `\`\`\`js\n${exampleCode(defaults, 'Node.js')}\n\`\`\``,

@@ -41,6 +41,7 @@ import {
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
+import { guidePrograms } from './package-guides.ts'
 
 const root = resolve(import.meta.dirname, '..')
 if (!existsSync(join(root, 'dist/index.js'))) throw new Error('Run npm run build first')
@@ -142,6 +143,14 @@ try {
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
     return { cwd, stdout: result.stdout, stderr: result.stderr }
   }
+  const uploads = readFileSync(join(root, 'docs/uploads.md'), 'utf8')
+  const [handler] = guidePrograms('uploads', uploads)
+  if (!handler) throw new Error('Missing upload example')
+  inputs.set('geyser.jpg', readFileSync(join(root, 'benchmark/agent-tasks/inputs/geyser.jpg')))
+  const uploadResult = run(handler.name, handler.code, true)
+  inputs.delete('geyser.jpg')
+  if (uploadResult.stdout.trim() !== 'thumb 320 213 true\ncard 800 533 true\npage 1600 1067 true')
+    throw new Error(`Unexpected upload results: ${uploadResult.stdout}`)
   // The GSF examples, including the unreleased readScientificValue() page, read this scan.
   inputs.set(
     'hela-z.gsf',

@@ -22,6 +22,13 @@ export function GET(): Response {
       keywords: 'CLI JavaScript native sample inventory resume missing companion',
     },
     {
+      title: 'Accept image uploads',
+      href: '/guides/uploads/',
+      markdown: '/guides/uploads.md',
+      keywords:
+        'convertMany WebP thumbnails metadata privacy color describe verify losses changes errors HEIC',
+    },
+    {
       title: 'Brand assets',
       href: '/brand/',
       keywords: 'PureJsImage logo logos icon wordmark PNG SVG download',
