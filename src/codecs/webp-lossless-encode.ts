@@ -1800,6 +1800,7 @@ const maskFilter = (
   let gradient = 0
   let minStep = 255
   let maxStep = 0
+  let repeatedStep = 0
   let both = 0
   let samples = 0
   const step = Math.ceil(alpha.length / 4096)
@@ -1807,9 +1808,12 @@ const maskFilter = (
     if (i % width === 0) continue
     samples++
     const value = (alpha[i] ?? 0) >>> shift
-    const dx = Math.abs(value - ((alpha[i - 1] ?? 0) >>> shift))
+    const delta = value - ((alpha[i - 1] ?? 0) >>> shift)
+    const dx = Math.abs(delta)
     const dy = Math.abs(value - ((alpha[i - width] ?? 0) >>> shift))
     if (dx) {
+      if (!repeatedStep) repeatedStep = delta & 255
+      else if (repeatedStep !== (delta & 255)) repeatedStep = -1
       topLeft += Number(value !== (alpha[i - width - 1] ?? 0) >>> shift)
       minStep = Math.min(minStep, dx)
       maxStep = Math.max(maxStep, dx)
@@ -1828,6 +1832,9 @@ const maskFilter = (
     diagonal += Number(value !== (alpha[i - width + 1] ?? 0) >>> shift)
   }
   if (!horizontal || !vertical) return 1
+  // A ramp can wrap at 256. Left prediction still gives just one
+  // nonzero step within each row, even when it looks like a hard edge.
+  if (alpha.length >= 16384 && repeatedStep > 0 && minStep !== maxStep) return 1
   if (!diagonal && horizontal < samples) return topRightMask
   if (!shift && horizontal < samples && !topLeft) return tiledMask
   if (!shift && horizontal * 5 < samples && both * 2 > horizontal) {

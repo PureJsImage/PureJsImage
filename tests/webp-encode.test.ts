@@ -445,6 +445,26 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       if (decoded[i] !== data[i]) throw Error('alpha mismatch')
   })
 
+  it('packs repeated alpha steps that wrap past 255', async () => {
+    const width = 2048
+    const height = 8
+    const data = new Uint8Array(width * height * 4).fill(90)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        data[(y * width + x) * 4 + 3] = (y % 5) * 19 + Math.floor(x / 3) * 139
+    for (const lossless of [true, false]) {
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ lossless, effort: 4 })
+        .toBuffer()
+      expect(file.length).toBeLessThan(300)
+      const decoded = await sharpRgba(file)
+      if (lossless) expect(Buffer.from(decoded).equals(data)).toBe(true)
+      else
+        for (let i = 3; i < data.length; i += 4)
+          if (decoded[i] !== data[i]) throw Error('alpha mismatch')
+    }
+  })
+
   it('follows a soft shadow around corners without changing opacity', async () => {
     const source = writeRgbaPng(300, 200, (x, y) => {
       const d = Math.max(Math.abs(x - 150) - 100, Math.abs(y - 100) - 200 / 3, 0)
