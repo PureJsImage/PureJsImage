@@ -106,52 +106,9 @@ export async function pngWorkingMemory(
     buffers.push({ kind, bytes, outputs: ['output'] })
   }
   add('headers', headers)
-  // Inner read cache, IDAT snapshot, two compressed inputs and the Paeth table.
-  add('decoder', pages + 2 * sourceReadSize + 256 * KiB)
-  // Packed gray and palette indices expand once, into the decoded band.
-  const gray = colorType === 0 && !hasAlpha
-  const format = hasAlpha ? 'rgba8' : gray ? 'gray8' : 'rgb8'
-  const channels = hasAlpha ? 4 : gray ? 1 : 3
-  const row = width * channels
-  const samples = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1
-  const stored = Math.ceil((width * samples * header.bitDepth) / 8)
-  // PLTE, tRNS and the packed color table have at most 256 entries each.
-  const palette = colorType === 3 ? 256 * (3 + 1 + 4) : 0
-  add('decode-bands', palette + 2 * (stored + 1) + 2 * row * Math.min(height, decodeBlockRows(row)))
-
-  const sw = width / boxShrinkFactor(width, w, 'lanczos3')
-  const sh = height / boxShrinkFactor(height, h, 'lanczos3')
-  const box = sw !== width || sh !== height
-  const block = Math.min(scanlineBlockRows, h)
-  const stride = w * channels
-  // Box sums and two bands, followed by Lanczos3 indices, weights and a ring of float rows.
-  let rows = box ? sw * channels * (8 + 2 * Math.min(sh, scanlineBlockRows)) : 0
-  if (sw !== w || sh !== h) {
-    const x = Math.min(sw, Math.ceil((6 * sw) / w) + 2)
-    const y = Math.min(sh, Math.ceil((6 * sh) / h) + 2)
-    const axes = (w + h + 2) * 4 + (w * x + h * y) * 12
-    // Paired horizontal weights, group bounds and two change markers per 32 columns.
-    const pairs = gray ? 0 : 512 * KiB
-    add('filters', axes + pairs + 16 * Math.ceil(w / 32))
-    rows += sh + y * 4 + (y + 1) * stride * 4 + sw * channels + 2 * stride * block
-  }
-  add('queued-rows', rows)
-
-  // These are enforced reservations. A runtime can emit more bytes or more chunks
-  // than zlib would, even for the same filtered rows. Include each IDAT wrapper.
-  const reserve = (bytes: number) => Math.ceil((bytes * 9) / 8) + 16 * KiB
-  const primary = reserve((stride + 1) * h)
-  const indexed = gray ? 0 : reserve((w + 1) * h)
-  const opaque =
-    hasAlpha && w >= 128 && w <= 2048 && h >= scanlineBlockRows && w * h <= 4 * 1024 * 1024
-  // Previous row, filtered band, overlapping writes and copies, palette tables,
-  // pending and blank index rows, and both candidates until the size comparison.
-  const indices = gray ? 0 : 4 * (w + 1) * scanlineBlockRows
-  const scratch = stride + 3 * (stride + 1) * block + indices + 32 * KiB
-  const trial = opaque ? 3 * (3 * w + 1) * block + 64 * KiB : 0
-  add('encoder', scratch + trial + (gray ? 0 : primary + indexed))
-  // The smaller file wins. The collector holds its chunks while joining them.
-  if (destination === 'collect') add('collection', 2 * (primary + 2048))
+  const { format, channels } = pngReader(header, pages, add)
+  pngResize(width, height, w, h, channels, add)
+  const { primary, indexed } = pngWriter(w, h, channels, destination, add)
   if (!Number.isSafeInteger(buffers.reduce((sum, item) => sum + item.bytes, 0)))
     return { reason: 'The PNG memory bound exceeds the safe integer range.' }
 
@@ -225,4 +182,85 @@ export async function pngWorkingMemory(
     codec,
     reason: 'The PNG bound excludes memory inside runtime compression streams.',
   }
+}
+
+type Charge = (kind: WorkingMemoryBuffer['kind'], bytes: number) => void
+
+export function pngReader(
+  header: Awaited<ReturnType<typeof parsePng>>,
+  pages: number,
+  add: Charge,
+) {
+  // Inner read cache, IDAT snapshot, two compressed inputs and the Paeth table.
+  add('decoder', pages + 2 * sourceReadSize + 256 * KiB)
+  // Packed gray and palette indices expand once, into the decoded band.
+  const { width, height, colorType, hasAlpha } = header
+  const gray = colorType === 0 && !hasAlpha
+  const format = hasAlpha ? 'rgba8' : gray ? 'gray8' : 'rgb8'
+  const channels = hasAlpha ? 4 : gray ? 1 : 3
+  const row = width * channels
+  const samples = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1
+  const stored = Math.ceil((width * samples * header.bitDepth) / 8)
+  // PLTE, tRNS and the packed color table have at most 256 entries each.
+  const palette = colorType === 3 ? 256 * (3 + 1 + 4) : 0
+  add('decode-bands', palette + 2 * (stored + 1) + 2 * row * Math.min(height, decodeBlockRows(row)))
+
+  return { format, channels }
+}
+
+export function pngResize(
+  width: number,
+  height: number,
+  w: number,
+  h: number,
+  channels: number,
+  add: Charge,
+) {
+  const gray = channels === 1
+  const sw = width / boxShrinkFactor(width, w, 'lanczos3')
+  const sh = height / boxShrinkFactor(height, h, 'lanczos3')
+  const box = sw !== width || sh !== height
+  const block = Math.min(scanlineBlockRows, h)
+  const stride = w * channels
+  // Box sums and two bands, followed by Lanczos3 indices, weights and a ring of float rows.
+  let rows = box ? sw * channels * (8 + 2 * Math.min(sh, scanlineBlockRows)) : 0
+  if (sw !== w || sh !== h) {
+    const x = Math.min(sw, Math.ceil((6 * sw) / w) + 2)
+    const y = Math.min(sh, Math.ceil((6 * sh) / h) + 2)
+    const axes = (w + h + 2) * 4 + (w * x + h * y) * 12
+    // Paired horizontal weights, group bounds and two change markers per 32 columns.
+    const pairs = gray ? 0 : 512 * KiB
+    add('filters', axes + pairs + 16 * Math.ceil(w / 32))
+    rows += sh + y * 4 + (y + 1) * stride * 4 + sw * channels + 2 * stride * block
+  }
+  add('queued-rows', rows)
+}
+
+export function pngWriter(
+  w: number,
+  h: number,
+  channels: number,
+  destination: 'sink' | 'collect',
+  add: Charge,
+) {
+  const gray = channels === 1
+  const hasAlpha = channels === 4
+  const block = Math.min(scanlineBlockRows, h)
+  const stride = w * channels
+  // These are enforced reservations. A runtime can emit more bytes or more chunks
+  // than zlib would, even for the same filtered rows. Include each IDAT wrapper.
+  const reserve = (bytes: number) => Math.ceil((bytes * 9) / 8) + 16 * KiB
+  const primary = reserve((stride + 1) * h)
+  const indexed = gray ? 0 : reserve((w + 1) * h)
+  const opaque =
+    hasAlpha && w >= 128 && w <= 2048 && h >= scanlineBlockRows && w * h <= 4 * 1024 * 1024
+  // Previous row, filtered band, overlapping writes and copies, palette tables,
+  // pending and blank index rows, and both candidates until the size comparison.
+  const indices = gray ? 0 : 4 * (w + 1) * scanlineBlockRows
+  const scratch = stride + 3 * (stride + 1) * block + indices + 32 * KiB
+  const trial = opaque ? 3 * (3 * w + 1) * block + 64 * KiB : 0
+  add('encoder', scratch + trial + (gray ? 0 : primary + indexed))
+  // The smaller file wins. The collector holds its chunks while joining them.
+  if (destination === 'collect') add('collection', 2 * (primary + 2048))
+  return { primary, indexed }
 }

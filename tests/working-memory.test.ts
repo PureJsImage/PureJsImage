@@ -34,6 +34,29 @@ const fixture = (progressive = false) =>
     .jpeg({ progressive })
     .toBuffer()
 
+it('keeps the published 0.33.0 charges for each stage', async () => {
+  for (const format of ['jpeg', 'png'] as const) {
+    const input = await sharp({
+      create: { width: 145, height: 103, channels: 3, background: 'blue' },
+    })
+      .toFormat(format)
+      .toBuffer()
+    const { managedMemory } = await explainConvert(
+      input,
+      { width: 51, format },
+      { maxManagedBytes: 1 },
+    )
+    // The PNG header and decoder each reserve six pages capped by file length.
+    const pageBytes = 6 * input.length
+    const bytes =
+      format === 'jpeg'
+        ? [1579109, 2097152, 29230, 21236, 550379, 170816, 33632]
+        : [131072 + pageBytes, 393216 + pageBytes, 28712, 545556, 23262, 95472, 49338]
+    expect(managedMemory?.buffers.map((b) => b.bytes)).toEqual(bytes)
+    expect(managedMemory?.requiredBytes).toBe(bytes.reduce((a, b) => a + b))
+  }
+})
+
 describe('JPEG working memory', () => {
   it('counts the ICC profile under decoder for both images and variants', async () => {
     const input = await sharp(await fixture())

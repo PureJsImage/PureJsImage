@@ -190,27 +190,14 @@ export const encoderStorage = ({
   return { scratch, file }
 }
 
-export const measurePass = (
+type Charge = (kind: VariantBuffer['kind'], bytes: number, outputs?: readonly string[]) => void
+
+export function jpegReader(
   frame: JpegWorkingFrame,
-  orientation: number,
-  items: readonly MemoryOutput[],
-  maxWorkingBytes: number,
+  items: readonly Pick<MemoryOutput, 'name' | 'dcOnly' | 'scaleDenominator'>[],
   coefficientScale: number,
-  previousOutputs = 0,
-  previousFilters = 0,
-) => {
-  const buffers: VariantBuffer[] = []
-  const names = items.map((item) => item.name)
-  let requiredBytes = 0
-  const add = (kind: VariantBuffer['kind'], bytes: number, outputs: readonly string[] = names) => {
-    if (bytes === 0) return
-    requiredBytes += bytes
-    if (!Number.isSafeInteger(requiredBytes) || bytes < 0)
-      throw limitExceeded('Working memory bound exceeds safe integer range')
-    buffers.push(Object.freeze({ kind, bytes, outputs: Object.freeze(outputs) }))
-  }
-  add('previous-outputs', previousOutputs, [])
-  add('previous-filters', previousFilters, [])
+  add: Charge,
+) {
   let profileBytes = 0
   if (frame.iccBytes !== undefined) {
     // Keep the chunks and assembled profile. A byte grid can double in Uint16.
@@ -259,6 +246,14 @@ export const measurePass = (
       group.map((item) => item.name),
     )
   }
+}
+
+export function jpegResize(
+  frame: Pick<JpegWorkingFrame, 'width' | 'height'>,
+  orientation: number,
+  items: readonly Omit<MemoryOutput, 'options' | 'collect'>[],
+  add: Charge,
+) {
   for (const group of Map.groupBy(items, (item) => item.key).values()) {
     const item = group[0]
     if (!item) continue
@@ -297,11 +292,41 @@ export const measurePass = (
       )
     }
   }
-  for (const item of items) {
-    const { scratch, file } = encoderStorage(item)
-    add('encoder', scratch, [item.name])
-    if (item.collect) add('collection', file * 2, [item.name])
+}
+
+export function jpegWriter(
+  item: Pick<MemoryOutput, 'name' | 'width' | 'height' | 'options' | 'collect'>,
+  add: Charge,
+) {
+  const { scratch, file } = encoderStorage(item)
+  add('encoder', scratch, [item.name])
+  if (item.collect) add('collection', file * 2, [item.name])
+}
+
+export const measurePass = (
+  frame: JpegWorkingFrame,
+  orientation: number,
+  items: readonly MemoryOutput[],
+  maxWorkingBytes: number,
+  coefficientScale: number,
+  previousOutputs = 0,
+  previousFilters = 0,
+) => {
+  const buffers: VariantBuffer[] = []
+  const names = items.map((item) => item.name)
+  let requiredBytes = 0
+  const add = (kind: VariantBuffer['kind'], bytes: number, outputs: readonly string[] = names) => {
+    if (bytes === 0) return
+    requiredBytes += bytes
+    if (!Number.isSafeInteger(requiredBytes) || bytes < 0)
+      throw limitExceeded('Working memory bound exceeds safe integer range')
+    buffers.push(Object.freeze({ kind, bytes, outputs: Object.freeze(outputs) }))
   }
+  add('previous-outputs', previousOutputs, [])
+  add('previous-filters', previousFilters, [])
+  jpegReader(frame, items, coefficientScale, add)
+  jpegResize(frame, orientation, items, add)
+  for (const item of items) jpegWriter(item, add)
   return Object.freeze({
     maxWorkingBytes,
     requiredBytes,
