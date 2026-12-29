@@ -1,7 +1,7 @@
 ---
 import { quickAnswer, uploadExamples } from '../data/upload/examples.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
-import { available, defaults, exampleCode, hosts } from '../scripts/upload-worker/settings.ts'
+import { defaults, exampleCode, hosts } from '../scripts/upload-worker/settings.ts'
 import { highlightTypeScript } from '../utils/highlight-typescript.ts'
 import '../styles/upload.css'
 
@@ -10,23 +10,25 @@ const description =
   'Check a photo before upload. See its real format, rotation, color, extra pictures and GPS removal. Make web sizes and check a memory limit in your browser.'
 const canonical = 'https://purejsimage.com/image-upload-test/'
 ---
-<SiteLayout {title} {description} {canonical} current="image-upload-test/" markdownPath="/image-upload-test.md" analytics={false} noReferrer>
+<SiteLayout {title} {description} {canonical} openGraph={{title: "What happens when you upload this?", description, url:canonical, image:"https://purejsimage.com/assets/upload-test.jpg", imageAlt:"A sideways photo of a geyser and its upright web copy", imageWidth:1200, imageHeight:630}} current="image-upload-test/" markdownPath="/image-upload-test.md" analytics={false} noReferrer>
   <main id="main" class="container upload">
     <script type="application/ld+json" is:inline set:html={JSON.stringify({'@context':'https://schema.org','@type':'WebApplication',name:'Image upload test',url:canonical,description,operatingSystem:'Web browser',applicationCategory:'DeveloperApplication',isAccessibleForFree:true})}/>
-    <header id="intro">
+    <div class="start"><header id="intro">
       <p class="section-label">Image upload test</p>
       <h1>What happens when someone uploads this?</h1>
-      <p>See what a web copy keeps and loses, without sending your picture anywhere.</p>
+
     </header>
     <div id="drop" hidden>
       <strong>Drop a picture here</strong><span>or</span>
       <label class="action">Choose a file<input id="pick" type="file"/></label>
       <span>Up to 32 MiB · Stays in your browser</span>
     </div>
+    <section id="quick"><h2>Quick Answer</h2> <p>{quickAnswer}</p></section></div>
     <noscript><p>Enable JavaScript to test your picture. You can still browse the examples and use the code below.</p></noscript>
     <div id="progress" hidden><strong role="status" id="status"></strong><button id="cancel">Cancel</button></div>
     <section id="gate" hidden class="box">
       <h2 tabindex="-1">Open this HEIC picture?</h2>
+      <img hidden id="heicPreview" width="288" height="180" alt="Galaxy in the HEIC example"/>
       <p>HEIC is experimental and read only. HEIC files often carry HEVC data, which patents may cover. The MIT license of this package grants no third-party patent rights. Users and distributors, including commercial products and services, must evaluate their own licensing obligations.</p>
       <button class="action" id="allow">Load the experimental HEIC reader</button> <button id="decline">All examples</button>
     </section>
@@ -55,20 +57,22 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
       <form id="controls">
         <label>Format<select name="format"><option value="webp">WebP</option><option value="jpeg">JPEG</option><option value="avif">AVIF</option></select></label>
         <label for="level">Quality <output id="quality" for="level">{defaults.quality}</output><input id="level" name="quality" type="range" min="1" max="100" value={defaults.quality}/></label>
-        <label>Metadata<select name="metadata" disabled={!available.metadata}><option value="none">{available.metadata ? 'None' : 'Default'}</option>{available.metadata&&<option value="basic">Basic</option>}</select></label>
-        <label>Memory per copy<select name="limit"><option value="0">No set limit</option>{[1,8,32,128,256,512].map(n=><option value={n}>{n} MiB</option>)}</select></label>
+        <label>Metadata<select name="metadata"><option value="none">None</option><option value="basic">Basic: camera, time, credit</option></select></label>
+        <label>Memory for all copies<select name="limit"><option value="0">No set limit</option>{[1,8,32,128,256,512].map(n=><option value={n}>{n} MiB</option>)}</select></label>
         <label id="pages" hidden>Page<select name="page"></select></label>
       </form>
-      <p>Up to 128, 256 and 480 pixels wide. Smaller pictures stay small. Tall pictures stop at 960 pixels high.</p>
+      <p>Up to 320, 800 and 1600 pixels wide. <span id="widthNote"></span></p>
       <div id="outputs" aria-live="polite"></div>
+      <p id="written" hidden></p>
+      <details id="checked" hidden><summary></summary><ul id="checks"></ul></details>
       <h3>Will it fit?</h3><p id="plan"></p><div id="bars"></div>
-      <p id="boundNote">The bars cover the memory the library manages for the largest copy. Allow more for the original, previews, saved copies and the app itself. One MiB is 1,048,576 bytes.</p>
+      <p id="boundNote">The bars cover the memory the library manages for all copies. Allow more for the original, previews, saved copies and the app itself. One MiB is 1,048,576 bytes.</p>
     </section>
     <section id="gallery">
       <h2>Try an example</h2>
       <div class="samples">
         {uploadExamples.map(e => (
-          <button data-id={e.id} data-url={e.url} data-name={e.name} data-type={e.type} data-bytes={e.bytes} disabled>
+          <button data-id={e.id} data-format={e.facts.format} data-url={e.url} data-name={e.name} data-type={e.type} data-bytes={e.bytes} disabled>
             <span class="flip">
               <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}-before.webp`} alt="" />
               <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}.webp`} alt="" />
@@ -89,13 +93,13 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
     </section>
     <section class="box" id="use">
       <h2>Use these settings</h2>
-      <p>Run <code>npm install purejsimage</code>. Choose where to run the JavaScript. The browser example uses a file picker. The Lambda and Worker examples run on a server.</p>
+      <p>This example needs a version after 0.33.0. Run <code>npm install purejsimage</code>. Choose where to run the JavaScript. The browser example uses a file picker. The Lambda and Worker examples run on a server.</p>
+      <p>These recipes always encode a new file. The default removes camera tags. Basic can keep a name or credit. Check the saved fields before sharing.</p>
       <div class="line"><div id="hosts" role="group" aria-label="Runtime">{hosts.map(host=><button aria-pressed={host==='Browser'}>{host}</button>)}</div><button id="copy" aria-live="polite">Copy code</button></div>
       <pre tabindex="0"><code id="snippet" set:html={highlightTypeScript(exampleCode(defaults,'Browser'))}></code></pre>
     </section>
     <section id="more">
-      <h2>Quick Answer</h2>
-      <p>{quickAnswer}</p>
+
       <table>
         <caption>What can an upload change?</caption>
         <thead><tr><th>File</th><th>What goes wrong</th><th>What to do</th></tr></thead>

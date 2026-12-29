@@ -96,8 +96,15 @@ export function startUpload() {
       'kept',
       'lost',
       'exact',
+      'checks',
     ])
       el(id).replaceChildren()
+    el('more').hidden = false
+    el('inside').hidden = false
+    el('finding').removeAttribute('role')
+    el('checked').hidden = true
+    el('written').hidden = true
+    el('written').textContent = ''
     progress.hidden = true
     report.removeAttribute('aria-busy')
     el('failure').textContent = ''
@@ -168,8 +175,16 @@ export function startUpload() {
   }
   function paint(r: Report, file: File, first: boolean) {
     if (!pages) return
+    if (el('inside').hidden) {
+      el('more').hidden = false
+      el('inside').hidden = false
+      el('finding').removeAttribute('role')
+      el('before').replaceChildren()
+      el('after').replaceChildren()
+      for (const address of urls.splice(0)) URL.revokeObjectURL(address)
+      first = false
+    }
     choice.format = r.format
-    choice.tall = r.tall
     const select = controls?.querySelector('select')
     if (select) select.value = choice.format
     code()
@@ -179,7 +194,25 @@ export function startUpload() {
     const label = selected?.querySelector('strong')?.textContent ?? file.name
     const count = r.source.pages ?? 1
     const pageLabel = count > 1 ? ` · Page ${(choice.frame ?? 1) + 1}` : ''
-    const { format, declared, stored, width, height, orientation, bitDepth, frames } = r.source
+    const {
+      declared,
+      stored,
+      width,
+      height,
+      orientation,
+      bitDepth,
+      frames,
+      color,
+      metadata,
+      pictures,
+      unchecked,
+    } = r.source
+    const format =
+      r.source.format === 'webp'
+        ? 'WebP'
+        : r.source.mimeType === 'image/heic'
+          ? 'HEIC'
+          : r.source.format.toUpperCase()
     const name = { webp: 'WebP', jpeg: 'JPEG', avif: 'AVIF' }[choice.format]
     const last = r.outputs.at(-1)
     const turned = orientation && orientation > 1
@@ -257,9 +290,10 @@ export function startUpload() {
         frame.className = 'missing'
       } else add(el('before'), 'p', 'No comparison available.')
     }
-    if (r.mode === 'detail' && r.jpegBytes && last) {
+    const detail = r.outputs[0]
+    if (r.mode === 'detail' && r.jpegBytes && detail) {
       el('method').textContent = `JPEG · ${size(r.jpegBytes)}`
-      el('afterTitle').textContent = `Your ${name} · ${size(last.blob.size)}`
+      el('afterTitle').textContent = `Your ${name} · ${size(detail.blob.size)}`
       add(el('exact'), 'li', `JPEG comparison · ${bytes(r.jpegBytes)}`)
     }
     if (r.tags) {
@@ -273,7 +307,29 @@ export function startUpload() {
         b.onclick = () => reveal(file, b)
       }
       if (dropped) add(el('after'), 'div', 'No camera tags').className = 'badge'
+      else if (r.checks?.some((c) => c.name === 'metadata' && c.actual === 'basic'))
+        add(el('after'), 'div', 'No GPS tags').className = 'badge'
     }
+    el('checked').hidden = !r.checks?.length
+    const summary = el('checked').querySelector('summary')
+    if (r.checks && summary) {
+      const labels = r.checks.map((check) => {
+        const label =
+          check.name === 'decodes'
+            ? 'all rows decode'
+            : check.name === 'metadata' && check.actual === 'none'
+              ? 'no camera tags'
+              : check.name
+        return label
+      })
+      summary.textContent = `Checked: ${labels.join(', ')}`
+    }
+    el('written').hidden = !r.written
+    el('written').textContent = r.written?.length
+      ? `Saved fields · ${r.written.join(' · ')}`
+      : 'No basic fields were saved.'
+    el('widthNote').textContent =
+      width < 1600 ? `The picture is ${width} pixels wide, so there is no larger copy.` : ''
     if (r.precise && last) {
       const recipe = add(el('exact'), 'li', 'Editing copy · ')
       add(
@@ -315,8 +371,17 @@ export function startUpload() {
     add(el('exact'), 'li', `Original · ${bytes(file.size)}`)
     el('facts').textContent = [
       format,
-      declared ? `Declared ${declared.mimeType}` : 'No declared type',
-      stored && `${stored.width} × ${stored.height} stored`,
+      declared?.mimeType ? `Declared ${declared.mimeType}` : 'No declared type',
+      declared?.nameMatches === false && 'The file name does not match the format',
+      declared?.mimeTypeMatches === false && 'The declared type does not match',
+      stored ? `${stored.width} × ${stored.height} stored` : `${width} × ${height}`,
+      color?.model?.toUpperCase(),
+      color?.profile,
+      color?.hdr && `HDR ${color.hdr}`,
+      ...metadata.map((tag) => (tag === 'position' ? 'Position' : tag.toUpperCase())),
+      pictures.length > 1 && `${pictures.length + (r.source.morePictures ?? 0)} pictures`,
+      ...(r.source.parts ?? []),
+      ...(unchecked?.map((label) => `Not checked · ${label}`) ?? []),
       orientation && orientation > 1 && `Orientation ${orientation}`,
       orientation && orientation > 1 && width && height && `${width} × ${height} upright`,
       bitDepth && `${bitDepth} bit${bitDepth === 1 ? '' : 's'} per channel`,
@@ -355,6 +420,12 @@ export function startUpload() {
     }
     const max = Math.max(...r.outputs.map((o) => Math.max(o.width, o.height)))
     for (const out of r.outputs) {
+      for (const check of out.checks)
+        add(
+          el('checks'),
+          'li',
+          `${out.name} · ${check.name} · ${typeof check.actual === 'object' ? JSON.stringify(check.actual) : String(check.actual)}`,
+        )
       const row = add(el('outputs'), 'section')
       const preview = add(row, 'div')
       const image = new Image()
@@ -376,8 +447,8 @@ export function startUpload() {
     el('boundNote').hidden = bound === undefined
     el('plan').textContent =
       bound === undefined
-        ? 'The library has no upper bound for this conversion yet.'
-        : `Upper bound for the largest copy is ${bytes(bound)}. ${choice.limit ? `Limit of ${choice.limit} MiB per copy. ` : ''}${r.path}`
+        ? 'The library has no upper bound for this conversion with output checks.'
+        : `Upper bound for all copies is ${bytes(bound)}. ${choice.limit ? `Limit of ${choice.limit} MiB for all copies. ` : ''}${r.path}`
     if (bound !== undefined) {
       const bar = (label: string, n: number) => {
         const row = add(el('bars'), 'div')
@@ -426,11 +497,35 @@ export function startUpload() {
       const { data } = event
       if (worker !== active) return
       if ('stage' in data) {
-        working(data.stage)
+        if (!el('inside').hidden) working(data.stage)
         return
       }
       progress.hidden = true
+      if ('poster' in data) {
+        el('heading').textContent = selected?.querySelector('strong')?.textContent ?? file.name
+        el('answer').textContent = `PNG, ${size(file.size)}, ${data.frames} frames`
+        el('step').textContent = 'A simple upload handler'
+        el('method').textContent = 'Poster only'
+        el('afterTitle').textContent = 'First frame'
+        el('finding').textContent = 'Making and checking the animated copies…'
+        el('finding').setAttribute('role', 'status')
+        el('inside').hidden = true
+        el('more').hidden = true
+        el('pair').className = 'pair'
+        el('slider').hidden = true
+        show('before', data.poster, 'Still poster')
+        show('after', data.frame, 'First animation frame')
+        report.removeAttribute('aria-busy')
+        report.hidden = false
+        el('heading').focus({ preventScroll: true })
+        return
+      }
       if ('consent' in data) {
+        const photo = document.querySelector<HTMLImageElement>('#heicPreview')
+        if (photo) {
+          photo.hidden = selected?.dataset.id !== 'heic'
+          if (!photo.hidden) photo.src = '/demo-data/upload/thumbs/heic.webp'
+        }
         gate.hidden = false
         gate.querySelector('h2')?.focus()
         return
@@ -459,7 +554,6 @@ export function startUpload() {
       limit: Number(form.get('limit')),
       metadata: form.get('metadata') === 'basic' ? 'basic' : 'none',
       heic: choice.heic,
-      tall: choice.tall ?? false,
       ...(pages.length ? { frame: Number(pages.value) } : {}),
     }
     el('quality').textContent = String(choice.quality)
@@ -470,6 +564,8 @@ export function startUpload() {
   function choose(files: FileList | null) {
     address()
     selected = undefined
+    ready?.terminate()
+    ready = undefined
     reset()
     const file = files?.[0]
     if (!file || files?.length !== 1) return failure('Choose one picture from your device.')
@@ -493,7 +589,14 @@ export function startUpload() {
     drop.classList.remove('over')
     choose(e.dataTransfer?.files ?? null)
   }
+  let ready: Worker | undefined
   for (const button of gallery.querySelectorAll<HTMLButtonElement>('button')) {
+    const warm = () => {
+      if (button.dataset.format === 'heif' || gallery.hidden) return
+      ready ??= new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
+      ready.postMessage({ warm: button.dataset.format })
+    }
+    button.onpointerenter = button.onfocus = warm
     button.disabled = false
     button.onclick = async () => {
       reset()
@@ -504,7 +607,8 @@ export function startUpload() {
       const controller = new AbortController()
       loading = controller
       working('Opening example')
-      active = new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
+      active = ready ?? new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
+      ready = undefined
       use.hidden = true
       window.scrollTo({ top: 0, behavior: 'instant' })
       try {

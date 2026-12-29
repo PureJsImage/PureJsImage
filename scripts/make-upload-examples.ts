@@ -588,7 +588,7 @@ for (const [id, name] of Object.entries({
 }
 
 // A single card for messengers. The URL never carries a visitor's file.
-const photo = readFileSync(output + 'sideways.jpg')
+const photo = readFileSync(`${output}sideways.jpg`)
 const share = await sharp({
   create: { width: 1200, height: 630, channels: 3, background: '#eff2ff' },
 })
@@ -614,4 +614,4 @@ const share = await sharp({
   ])
   .jpeg({ quality: 80 })
   .toBuffer()
-writeFileSync(site + '/assets/upload-test.jpg', share)
+writeFileSync(`${site}/assets/upload-test.jpg`, share)
