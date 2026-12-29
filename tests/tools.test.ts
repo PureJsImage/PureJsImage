@@ -217,6 +217,7 @@ describe('an app in one file', () => {
     const [output] = Object.values(metafile.outputs)
     expect(output?.inputs['src/source-identity.ts']).toBeUndefined()
     expect(output?.inputs['src/inspect/session.ts']).toBeUndefined()
+    expect(metafile.inputs['src/inspect/browser-formats.ts']).toBeUndefined()
     expect(gzipSync(file.contents).length).toBeLessThan(350_000)
     expect(file.text).not.toMatch(/\bimport\(/u)
   })

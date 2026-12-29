@@ -1,5 +1,6 @@
-import { ImageError, invalidInput, truncatedInput } from './errors.ts'
+import { ImageError, truncatedInput } from './errors.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
+import { checkOrderedRows } from './pixel.ts'
 import type { TemporaryStore } from './runtime.ts'
 
 export const tileSize = 32
@@ -48,20 +49,7 @@ export const orderedBlocks = async function* (
   let receivedRows = 0
   for await (const block of blocks) {
     try {
-      if (
-        block.x !== 0 ||
-        block.y !== receivedRows ||
-        block.width !== width ||
-        !Number.isSafeInteger(block.height) ||
-        !Number.isSafeInteger(block.stride) ||
-        block.height < 1 ||
-        block.y + block.height > height ||
-        block.format !== format ||
-        block.stride < stride ||
-        block.data.byteLength < block.stride * (block.height - 1) + stride
-      ) {
-        throw invalidInput(`${label} requires ordered, full-width pixel blocks`)
-      }
+      checkOrderedRows(label, block, width, receivedRows, format, stride, height, true)
       yield block
       receivedRows += block.height
     } finally {

@@ -11,7 +11,14 @@ import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
 import { calculateResizeDimensions, scaledDimension } from './pipeline.ts'
-import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
+import {
+  checkOrderedRows,
+  type PixelBlock,
+  type PixelFormat,
+  pixelBytesPerPixel,
+  pixelStorage,
+  pixelView,
+} from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
 interface AxisCoefficients {
@@ -80,7 +87,6 @@ export interface ResizeTransform {
 const missingRow = () => invalidInput('Resize source row is unavailable')
 const endedEarly = (row: number) => truncatedInput(`Resize input ended before row ${row}`)
 const emptyAxis = () => invalidInput('Resize vertical coefficients are empty')
-const unordered = () => invalidInput('Resize requires ordered, full-width pixel blocks')
 const outputBlockRows = 32
 const coefficientCache = new Map<string, AxisCoefficients>()
 const maximumCachedAxes = 16
@@ -277,72 +283,42 @@ export const resizePlan = (
       : undefined
   const kernel = options.kernel ?? 'lanczos3'
 
+  const { width: canvasWidth, height: canvasHeight } = output
+  let scaledWidth = canvasWidth
+  let scaledHeight = canvasHeight
   if (fit === 'contain') {
-    const requestedWidth = output.width
-    const requestedHeight = output.height
-    const scale = Math.min(requestedWidth / width, requestedHeight / height)
+    const scale = Math.min(canvasWidth / width, canvasHeight / height)
     const boundedScale =
       options.withoutEnlargement ||
       (options.withoutReduction &&
         (Number(options.width) < width || Number(options.height) < height))
         ? Math.min(1, scale)
         : scale
-    const scaledWidth = scaledDimension(width, boundedScale)
-    const scaledHeight = scaledDimension(height, boundedScale)
-    return {
-      canvasWidth: requestedWidth,
-      canvasHeight: requestedHeight,
-      scaledWidth,
-      scaledHeight,
-      cropX: 0,
-      cropY: 0,
-      contentWidth: scaledWidth,
-      contentHeight: scaledHeight,
-      padX: positionOffset(requestedWidth, scaledWidth, options.position, true),
-      padY: positionOffset(requestedHeight, scaledHeight, options.position, false),
-      background: canvasBackground(options.background, color, deep),
-      kernel,
-    }
-  }
-
-  if (fit === 'cover') {
-    const requestedWidth = output.width
-    const requestedHeight = output.height
+    scaledWidth = scaledDimension(width, boundedScale)
+    scaledHeight = scaledDimension(height, boundedScale)
+  } else if (fit === 'cover') {
     const scale = Math.max(
       options.withoutReduction ? 1 : 0,
-      requestedWidth / width,
-      requestedHeight / height,
+      canvasWidth / width,
+      canvasHeight / height,
     )
-    const scaledWidth = Math.max(requestedWidth, scaledDimension(width, scale))
-    const scaledHeight = Math.max(requestedHeight, scaledDimension(height, scale))
-    return {
-      canvasWidth: requestedWidth,
-      canvasHeight: requestedHeight,
-      scaledWidth,
-      scaledHeight,
-      cropX: positionOffset(scaledWidth, requestedWidth, options.position, true),
-      cropY: positionOffset(scaledHeight, requestedHeight, options.position, false),
-      contentWidth: requestedWidth,
-      contentHeight: requestedHeight,
-      padX: 0,
-      padY: 0,
-      background: undefined,
-      kernel,
-    }
+    scaledWidth = Math.max(canvasWidth, scaledDimension(width, scale))
+    scaledHeight = Math.max(canvasHeight, scaledDimension(height, scale))
   }
-
+  const contain = fit === 'contain'
   return {
-    canvasWidth: output.width,
-    canvasHeight: output.height,
-    scaledWidth: output.width,
-    scaledHeight: output.height,
-    cropX: 0,
-    cropY: 0,
-    contentWidth: output.width,
-    contentHeight: output.height,
-    padX: 0,
-    padY: 0,
-    background: undefined,
+    canvasWidth,
+    canvasHeight,
+    scaledWidth,
+    scaledHeight,
+    cropX: fit === 'cover' ? positionOffset(scaledWidth, canvasWidth, options.position, true) : 0,
+    cropY:
+      fit === 'cover' ? positionOffset(scaledHeight, canvasHeight, options.position, false) : 0,
+    contentWidth: contain ? scaledWidth : canvasWidth,
+    contentHeight: contain ? scaledHeight : canvasHeight,
+    padX: contain ? positionOffset(canvasWidth, scaledWidth, options.position, true) : 0,
+    padY: contain ? positionOffset(canvasHeight, scaledHeight, options.position, false) : 0,
+    background: contain ? canvasBackground(options.background, color, deep) : undefined,
     kernel,
   }
 }
@@ -583,7 +559,7 @@ const horizontalRgba16: NativeHorizontalKernel = (source, outputWidth, axis, out
 }
 
 const horizontalGrayF32: NativeHorizontalKernel = (source, outputWidth, axis, output): void => {
-  const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const view = pixelView(source)
   for (let x = 0; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
@@ -596,7 +572,7 @@ const horizontalGrayF32: NativeHorizontalKernel = (source, outputWidth, axis, ou
 }
 
 const horizontalRgbF32: NativeHorizontalKernel = (source, outputWidth, axis, output): void => {
-  const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const view = pixelView(source)
   for (let x = 0; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
@@ -618,7 +594,7 @@ const horizontalRgbF32: NativeHorizontalKernel = (source, outputWidth, axis, out
 }
 
 const horizontalRgbaF32: NativeHorizontalKernel = (source, outputWidth, axis, output): void => {
-  const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const view = pixelView(source)
   for (let x = 0; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
@@ -692,28 +668,6 @@ const resizeSamples = (format: PixelFormat, depths?: readonly number[]): ResizeS
     : 2 ** (depths?.[3] ?? pixelStorage(format).bytesPerSample * 8) - 1,
 })
 
-function checkRows(
-  block: PixelBlock,
-  width: number,
-  height: number,
-  expectedY: number,
-  format: PixelFormat,
-  rowBytes: number,
-) {
-  if (
-    block.x !== 0 ||
-    block.y !== expectedY ||
-    block.width !== width ||
-    block.height < 1 ||
-    block.y + block.height > height ||
-    block.format !== format ||
-    block.stride < rowBytes ||
-    block.data.byteLength < block.stride * (block.height - 1) + rowBytes
-  ) {
-    throw unordered()
-  }
-}
-
 function checkHeight(actual: number, expected: number) {
   if (actual !== expected) throw truncatedInput(`Resize received ${actual} of ${expected} rows`)
 }
@@ -730,7 +684,7 @@ const resizeRows = async function* (
   let expectedY = 0
   for await (const block of blocks) {
     try {
-      checkRows(block, width, height, expectedY, format, rowBytes)
+      checkOrderedRows('Resize', block, width, expectedY, format, rowBytes, height)
       if (samples) {
         samples.displayRanges = block.displayRanges
         samples.colorSemantics = block.colorSemantics
@@ -795,7 +749,7 @@ const writeNativeContent = (
   const sourceDescriptor = pixelStorage(sourceFormat)
   const outputDescriptor = pixelStorage(outputFormat)
   if (sourceFormat === 'rgbaf32') {
-    const view = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    const view = pixelView(output)
     for (let x = 0; x < width; x += 1) {
       const alpha = source[x * 4 + 3] ?? 0
       const factor = alpha > 0 ? 1 / alpha : 0
@@ -806,7 +760,7 @@ const writeNativeContent = (
     return
   }
   if (sourceDescriptor.sampleType === 'floating-point') {
-    const view = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    const view = pixelView(output)
     for (let index = 0; index < width * sourceDescriptor.channels; index += 1) {
       view.setFloat32(outputOffset + index * 4, source[index] ?? Number.NaN, false)
     }
@@ -1113,7 +1067,7 @@ const accumulateBoxRow = (
     }
     return
   }
-  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const pixels = pixelView(source)
   for (let outputOffset = 0; outputOffset < sums.length; outputOffset += 4) {
     const last = i + factorX * 4
     let redAlpha = 0
@@ -1205,7 +1159,7 @@ const boxShrinkBlocks = async function* (
   try {
     for await (const inputBlock of input) {
       try {
-        checkRows(inputBlock, sourceWidth, sourceHeight, sourceY, format, rowBytes)
+        checkOrderedRows('Resize', inputBlock, sourceWidth, sourceY, format, rowBytes, sourceHeight)
         for (let row = 0; row < inputBlock.height; row += 1) {
           if (directPairs && rowsInGroup === 0 && row + 1 < inputBlock.height) {
             directPairs(inputBlock, row, block, blockHeight * outputStride)
@@ -1429,8 +1383,8 @@ const filterRow = (
   }
   const { bounds, changed, source: previous, filtered } = reuse
   if (previous && filtered) {
-    const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
-    const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
+    const view = pixelView(source)
+    const previousView = pixelView(previous)
     const writeColumns = (start: number, stop: number, equal: boolean): void => {
       if (!equal) kernel(source, start, stop, axis, output)
       else if (filtered !== output) {
@@ -1733,7 +1687,7 @@ const filterRgbaRow = (
   }
   setRgbaFilterRange(source, outputWidth, axis, row)
   const pairs = filterPairs()
-  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const pixels = pixelView(source)
   const kernel: HorizontalKernel = (_source, start, stop, _axis, output) => {
     // A vertical group reads the union of its rows, so clear the transparent edges too.
     output.fill(0, start * 4, stop * 4)
