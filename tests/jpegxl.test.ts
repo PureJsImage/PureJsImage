@@ -1471,3 +1471,14 @@ it('keeps odd JPEG XL borders and cross-group crops byte exact', async () => {
     '746f2901d34e3d93389ab1fbd7a06c4d38365fe7590a6b42e1352b110d83bcc7',
   )
 })
+
+it('keeps the 0.33.0 color and alpha bytes across JPEG XL filter rows', async () => {
+  const image = await Image.open(
+    readFileSync('benchmark/fixtures/jpegxl/generated-vardct-v0.12.0/rgba8-distance1-alpha.jxl'),
+  )
+  const { data, format } = await image.toRaw()
+  expect(format).toBe('rgba8')
+  expect(createHash('sha256').update(data).digest('hex')).toBe(
+    '0965131be0656c565633ce6cee3d6b27e0c7be98acf11b82213eeab091517992',
+  )
+})

@@ -3,7 +3,13 @@ import { throwIfAborted } from './abort.ts'
 import { canvasBackground, formatColorSemantics } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
-import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
+import {
+  type PixelBlock,
+  type PixelFormat,
+  pixelStorage,
+  pixelView,
+  shortPixelRows,
+} from './pixel.ts'
 
 export const rawFormats = [
   'gray8',
@@ -169,8 +175,7 @@ export const convertPixelBlocks = async function* (
       if (
         block.format !== inputFormat ||
         block.height < 1 ||
-        block.stride < inputRowBytes ||
-        block.data.byteLength < block.stride * (block.height - 1) + inputRowBytes
+        shortPixelRows(block, inputRowBytes)
       ) {
         throw invalidInput('Pixel conversion received an invalid pixel block')
       }
@@ -214,7 +219,7 @@ export const convertPixelBlocks = async function* (
             }
           }
         } else {
-          const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+          const view = pixelView(block.data)
           for (let row = 0; row < height; row += 1) {
             throwIfAborted(abort.signal)
             for (let x = 0; x < block.width; x += 1) {

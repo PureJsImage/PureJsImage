@@ -1,7 +1,7 @@
 import type { PixelColorSemantics } from './color.ts'
 import type { ImageError } from './errors.ts'
 import { orderedBlocks, temporaryStorageError, transfer } from './geometry-storage.ts'
-import { type PixelBlock, type PixelFormat, pixelBytesPerPixel } from './pixel.ts'
+import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelView } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
 export type ExifOrientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
@@ -69,8 +69,8 @@ const copyRgbTile = (
   width: number,
   height: number,
 ): void => {
-  const input = new DataView(pixels.buffer, pixels.byteOffset, pixels.byteLength)
-  const output = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const input = pixelView(pixels)
+  const output = pixelView(data)
   for (let row = 0; row < height; row += 1) {
     let source = first + row * stepY
     let target = targetStart + row * outputStride

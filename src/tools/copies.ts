@@ -1,4 +1,4 @@
-import { findCopiesWith, type Index, type Options } from '../copies/browser.ts'
+import { findCopiesWith, type Index, type Options } from '../copies/browser-input.ts'
 import type { CopyReport } from '../copies/types.ts'
 import type { ImageInput } from '../source.ts'
 import { copiesParts } from './copies-parts.ts'

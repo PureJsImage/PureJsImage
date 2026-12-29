@@ -54,6 +54,35 @@ export interface PixelBlock {
 export const isByteColorFormat = (format: PixelFormat): format is 'gray8' | 'rgb8' | 'rgba8' =>
   format === 'gray8' || format === 'rgb8' || format === 'rgba8'
 
+export const pixelView = (data: Uint8Array): DataView =>
+  new DataView(data.buffer, data.byteOffset, data.byteLength)
+
+export const shortPixelRows = (block: PixelBlock, rowBytes: number): boolean =>
+  block.stride < rowBytes || block.data.byteLength < block.stride * (block.height - 1) + rowBytes
+
+export function checkOrderedRows(
+  label: string,
+  block: PixelBlock,
+  width: number,
+  expectedY: number,
+  format: PixelFormat,
+  rowBytes: number,
+  height?: number,
+  strict = false,
+): void {
+  if (
+    block.x !== 0 ||
+    block.y !== expectedY ||
+    block.width !== width ||
+    (strict && (!Number.isSafeInteger(block.height) || !Number.isSafeInteger(block.stride))) ||
+    block.height < 1 ||
+    (height !== undefined && block.y + block.height > height) ||
+    block.format !== format ||
+    shortPixelRows(block, rowBytes)
+  )
+    throw invalidInput(`${label} requires ordered, full-width pixel blocks`)
+}
+
 /** A view can end at its last pixel, without the padding between rows. */
 export const hasCompleteRows = (
   block: PixelBlock,
@@ -235,31 +264,45 @@ const xyzDisplayByte = (value: number): number => {
   return Math.floor(256 * Math.sqrt(value))
 }
 
-const normalizeYF32Blocks = async function* (
+const normalizeCieBlocks = async function* (
+  format: 'yf32' | 'xyzf32',
   blocks: AsyncIterable<PixelBlock>,
   options: Readonly<AbortOptions>,
 ): AsyncGenerator<PixelBlock> {
-  const bytesPerPixel = 4
+  const xyz = format === 'xyzf32'
+  const bytesPerPixel = xyz ? 12 : 4
   for await (const block of blocks) {
     throwIfAborted(options.signal)
     const rowBytes = block.width * bytesPerPixel
-    if (!hasCompleteRows(block, 'yf32', rowBytes) || block.displayRanges !== undefined) {
+    if (!hasCompleteRows(block, format, rowBytes) || block.displayRanges !== undefined) {
       block.release?.()
-      throw invalidInput('CIE Y normalization received an invalid pixel block')
+      throw invalidInput(`${xyz ? 'XYZ' : 'CIE Y'} normalization received an invalid pixel block`)
     }
-    const outputStride = block.width
+    const outputStride = xyz ? block.width * 3 : block.width
     const output = new Uint8Array(outputStride * block.height)
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    const view = pixelView(block.data)
     for (let row = 0; row < block.height; row += 1) {
       throwIfAborted(options.signal)
       let source = row * block.stride
       let target = row * outputStride
       const end = source + rowBytes
-      while (source < end) {
-        output[target] = xyzDisplayByte(view.getFloat32(source, false))
-        source += bytesPerPixel
-        target += 1
-      }
+      if (!xyz)
+        while (source < end) {
+          output[target] = xyzDisplayByte(view.getFloat32(source, false))
+          source += bytesPerPixel
+          target += 1
+        }
+      else
+        while (source < end) {
+          const x = view.getFloat32(source, false)
+          const y = view.getFloat32(source + 4, false)
+          const z = view.getFloat32(source + 8, false)
+          output[target] = xyzDisplayByte(2.69 * x - 1.276 * y - 0.414 * z)
+          output[target + 1] = xyzDisplayByte(-1.022 * x + 1.978 * y + 0.044 * z)
+          output[target + 2] = xyzDisplayByte(0.061 * x - 0.224 * y + 1.163 * z)
+          source += bytesPerPixel
+          target += 3
+        }
     }
     block.release?.()
     yield {
@@ -268,51 +311,7 @@ const normalizeYF32Blocks = async function* (
       width: block.width,
       height: block.height,
       stride: outputStride,
-      format: 'gray8',
-      data: output,
-    }
-  }
-}
-
-const normalizeXyzF32Blocks = async function* (
-  blocks: AsyncIterable<PixelBlock>,
-  options: Readonly<AbortOptions>,
-): AsyncGenerator<PixelBlock> {
-  const bytesPerPixel = 12
-  for await (const block of blocks) {
-    throwIfAborted(options.signal)
-    const rowBytes = block.width * bytesPerPixel
-    if (!hasCompleteRows(block, 'xyzf32', rowBytes) || block.displayRanges !== undefined) {
-      block.release?.()
-      throw invalidInput('XYZ normalization received an invalid pixel block')
-    }
-    const outputStride = block.width * 3
-    const output = new Uint8Array(outputStride * block.height)
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    for (let row = 0; row < block.height; row += 1) {
-      throwIfAborted(options.signal)
-      let source = row * block.stride
-      let target = row * outputStride
-      const end = source + rowBytes
-      while (source < end) {
-        const x = view.getFloat32(source, false)
-        const y = view.getFloat32(source + 4, false)
-        const z = view.getFloat32(source + 8, false)
-        output[target] = xyzDisplayByte(2.69 * x - 1.276 * y - 0.414 * z)
-        output[target + 1] = xyzDisplayByte(-1.022 * x + 1.978 * y + 0.044 * z)
-        output[target + 2] = xyzDisplayByte(0.061 * x - 0.224 * y + 1.163 * z)
-        source += bytesPerPixel
-        target += 3
-      }
-    }
-    block.release?.()
-    yield {
-      x: block.x,
-      y: block.y,
-      width: block.width,
-      height: block.height,
-      stride: outputStride,
-      format: 'rgb8',
+      format: xyz ? 'rgb8' : 'gray8',
       data: output,
     }
   }
@@ -343,12 +342,8 @@ export const normalizePixelBlocks = async function* (
     yield* blocks
     return
   }
-  if (format === 'yf32') {
-    yield* normalizeYF32Blocks(blocks, options)
-    return
-  }
-  if (format === 'xyzf32') {
-    yield* normalizeXyzF32Blocks(blocks, options)
+  if (format === 'yf32' || format === 'xyzf32') {
+    yield* normalizeCieBlocks(format, blocks, options)
     return
   }
   const numeric = pixelStorage(format)
@@ -384,7 +379,7 @@ export const normalizePixelBlocks = async function* (
     }
     const outputStride = block.width * numeric.channels
     const output = new Uint8Array(outputStride * block.height)
-    const sourceView = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    const sourceView = pixelView(block.data)
     for (let row = 0; row < block.height; row += 1) {
       throwIfAborted(options.signal)
       let source = row * block.stride

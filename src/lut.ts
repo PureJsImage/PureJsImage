@@ -2,6 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
+import { shortPixelRows } from './pixel.ts'
 
 export type LutPixelFormat = 'gray8' | 'rgb8' | 'rgba8'
 
@@ -39,8 +40,7 @@ export const applyLutPixelBlocks = async function* (
       if (
         block.format !== inputFormat ||
         block.height < 1 ||
-        block.stride < inputRowBytes ||
-        block.data.byteLength < block.stride * (block.height - 1) + inputRowBytes
+        shortPixelRows(block, inputRowBytes)
       ) {
         throw invalidInput(`LUT received an invalid ${inputFormat} pixel block`)
       }
