@@ -1,10 +1,10 @@
 import type { ConvertPixels } from '../convert/types.ts'
 import { invalidInput } from '../errors.ts'
 import { isUrl } from '../host-globals.ts'
+import { limitNames } from '../input-keys.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
-import { limitNames } from '../limit-names.ts'
 import {
   chosenPicture,
   type DrawnPage,

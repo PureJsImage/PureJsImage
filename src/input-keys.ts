@@ -1,4 +1,5 @@
 import { invalidInput } from './errors.ts'
+import type { InspectionLimits } from './inspect/types.ts'
 
 // Matching pairs of letters also find short names like "axes" in "displayAxes".
 export function validNames(key: string, allowed: readonly string[]): string {
@@ -33,3 +34,20 @@ export function checkedTolerance(value: unknown): boolean | 'partial' {
   if (typeof value === 'boolean' || value === 'partial') return value
   throw invalidInput('Set "tolerantDecoding" to true, false or "partial".')
 }
+
+// A record instead of a list, so that the typecheck fails when a limit is missing here.
+const names: Readonly<Record<keyof InspectionLimits, true>> = {
+  maxWorkingBytes: true,
+  maxInputBytes: true,
+  maxPixels: true,
+  maxDecodedBytes: true,
+  maxPageSteps: true,
+  maxMetadataBytes: true,
+  maxMetadataReads: true,
+  maxExecutionBytes: true,
+  maxExecutionReads: true,
+  maxIdentityBytes: true,
+}
+
+/** Every name that "limits" can hold. */
+export const limitNames: readonly string[] = Object.keys(names)
