@@ -72,7 +72,7 @@ console.log(photo.report)
 Working in a memory-constrained environment? To resize a JPEG to JPEG or a PNG to PNG, use `explainConvert` to estimate buffer requirements before decoding and `maxManagedBytes` to enforce a budget.
 [Try an 8 MiB resize](https://purejsimage.com/tools/image-memory-calculator/#live) · [Memory by runtime](https://purejsimage.com/benchmarks/memory/) · [Memory guide](docs/image-memory.md)
 
-[More about `convert`](docs/convert.md) · [In the browser](docs/convert.md#in-a-browser) · [All guides](#guides-and-examples)
+[More about `convert`](docs/convert.md) · [In the browser](docs/convert.md#in-a-browser) · [Every option](docs/index.md)
 
 <a id="usage"></a>
 
@@ -83,40 +83,31 @@ Working in a memory-constrained environment? To resize a JPEG to JPEG or a PNG t
 | Resize, crop or convert | [Convert](docs/convert.md) · [Thumbnails](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
 | Identify a file and read values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
 | Draw PDF pages and read words | [`openPdfPages`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [PDF](https://purejsimage.com/pdf/) |
-| Check an answer against its page in a PDF | [`cite`](docs/cite.md) · [scans](https://purejsimage.com/guides/read-scanned-pdf/) · [many reports](docs/evidence.md) | [Check a citation](https://purejsimage.com/cite/) |
+| Check an answer against its PDF page | [`cite`](docs/cite.md) · [scans](https://purejsimage.com/guides/read-scanned-pdf/) · [many reports](docs/evidence.md) | [Check a citation](https://purejsimage.com/cite/) |
 | Find copies or crops | [`findCopies`](docs/find-copies.md) · [`locate`](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
 | Compare pictures, folders or PDFs | [Compare](docs/compare.md) | [What changed](https://purejsimage.com/compare/) |
 | Show a picture to a model | [`openView`](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |
 | Count and measure objects | [Blocks](docs/blocks.md) | [Playground](https://purejsimage.com/playground/) |
-| Crop, draw or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
+| Crop, draw or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Canvas to PNG](https://purejsimage.com/raw-pixels/) |
 | Zoom into a large file | [Large images](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#viewing-large-images) | [2.12 GB slide](https://purejsimage.com/wsi/) · [OME-Zarr volume](https://purejsimage.com/ome-zarr/) |
 | Read microscopy or astronomy data | [Scientific images](https://purejsimage.com/docs/science/) | [Explorer](https://purejsimage.com/scientific/) · [Hubble in FITS](https://purejsimage.com/astronomy/#galaxy) |
 | Read medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
-`inspect`, `convert`, blocks and `AGENTS.md` need version 0.29.0 or newer. These need version 0.30.0 or newer:
-
-- `findCopies`, `locate` and `openImage(after).compare({ with: before, align: 'auto' })`
-- `openView`, or `npx purejsimage view photo.jpg`
-- `openPdfPages` from `purejsimage/pdf-pages`, for whole PDF pages and their words
-
-`cite` from `purejsimage/cite` needs 0.31.0 or newer. Comparing folders or PDFs needs version 0.32.0 or newer.
-
-[Every option in one page](docs/index.md)
+`inspect`, `convert`, blocks and `AGENTS.md` need 0.29.0 or newer. `findCopies`, `locate`, `openView` and `openPdfPages`
+need 0.30.0. `cite` needs 0.31.0. Comparing folders or PDFs needs 0.32.0.
 
 ## Quickstart with agents
 
-Install the library, or check an existing project with `npm ls purejsimage`. Then copy this line into its `AGENTS.md` or `CLAUDE.md`:
+Copy this line into the `AGENTS.md` or `CLAUDE.md` of your project:
 
 ```text
 For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
 ```
 
-With version 0.31.0 or newer, `npx purejsimage setup` adds it.
+From 0.31.0 on, `npx purejsimage setup` adds it. In our test, agents used PureJsImage in 39 of 40 attempts with this line, and in 12 of 40 when it was only installed.
 
-In our test, agents ran PureJsImage in 39 of 40 attempts with this line, and in 12 of 40 when it was only installed.
-
-Then give your agent a task:
+Then give it a task:
 
 ```text
 Make an upright WebP copy of each photo in photos/, at most 1024 pixels wide and 100,000 bytes.
