@@ -1,0 +1,23 @@
+src/orient.ts
+  s_f9dc552cd6d243::t_1522c92b0272ae 114-115,121-129
+  s_f9dc552cd6d243::t_4e8e9151027478 116-120
+tests/orient-storage.test.ts
+  s_f9dc552cd6d243::t_5f104e8597b06d 113,118,216-225
+  s_f9dc552cd6d243::t_31333401ad7dae 226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1123214d44be0d61d08bfa66645b53cad4608b96",
+  "prompts": {},
+  "sessions": {
+    "s_f9dc552cd6d243": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-485c-7fb3-89b9-0ac021e0d65c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
