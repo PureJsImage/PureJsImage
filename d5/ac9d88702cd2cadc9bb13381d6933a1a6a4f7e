@@ -1,0 +1,101 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_884de0214ba405 7-8,3711-3712
+CITATION.cff
+  s_8ccd3553d86d61::t_f5aa8def02ea7d 10,36
+codemeta.json
+  s_8ccd3553d86d61::t_9d050346b54abb 32-33,38,41
+docs-astro/public/demo-data/app/lamps/full-load.json
+  s_8ccd3553d86d61::t_12af17f7dd0764 75
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/power.json
+  s_8ccd3553d86d61::t_26a7249af9f0b1 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-101.pdf/temperature.json
+  s_8ccd3553d86d61::t_c45e917ca63701 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/power.json
+  s_8ccd3553d86d61::t_a0dfadc632d64b 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-102.pdf/temperature.json
+  s_8ccd3553d86d61::t_17705787daa32c 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/power.json
+  s_8ccd3553d86d61::t_b818ec43422bc1 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-103.pdf/temperature.json
+  s_8ccd3553d86d61::t_797df3bd689d16 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/power.json
+  s_8ccd3553d86d61::t_1b059c91cc2d4c 70
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-104.pdf/temperature.json
+  s_8ccd3553d86d61::t_9efde0e48b735e 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-105.pdf/power.json
+  s_8ccd3553d86d61::t_945bc00868023a 73
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/power.json
+  s_8ccd3553d86d61::t_1f8c0ec7bf0cea 72
+docs-astro/public/demo-data/app/lamps/result/citations/lamp-106.pdf/temperature.json
+  s_8ccd3553d86d61::t_7012d768c25708 73
+docs-astro/public/demo-data/app/lamps/result/report.html
+  s_8ccd3553d86d61::t_54bf119e691543 40
+docs-astro/public/demo-data/app/lamps/result/table.csv
+  s_8ccd3553d86d61::t_bd76fd1f4b19f1 2-10,12-13
+docs-astro/public/docs/v/0.32.0/api.md
+  s_8ccd3553d86d61::t_7db90744fa7865 1-5780
+docs-astro/public/docs/v/0.32.0/index.json
+  s_8ccd3553d86d61::t_dd113e0bb5bd95 1
+docs-astro/src/data/docs/previous-versions.json
+  s_8ccd3553d86d61::t_b94c6e0c2eb18d 45-48
+docs-astro/src/data/docs/production.ts
+  s_8ccd3553d86d61::t_59445c58ed04c5 45
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_8709ef1eaee361 241,251,254
+docs-astro/src/data/lamp-answers.json
+  s_8ccd3553d86d61::t_9945c847585122 2
+docs-astro/src/data/llms.txt
+  s_8ccd3553d86d61::t_10776c3d2e4531 9
+docs-astro/src/pages/blog/purejsimage-0-33.astro
+  s_8ccd3553d86d61::t_dcb27e957a8cfc 105
+docs-astro/src/pages/cite.astro
+  s_8ccd3553d86d61::t_f0eba2700b4a0f 276
+docs-astro/src/pages/guides/isolates.astro
+  s_8ccd3553d86d61::t_e7c9253e8143ab 77
+docs-astro/src/pages/tools/image-memory-calculator.astro
+  s_8ccd3553d86d61::t_916237b613de2e 167
+docs/cite.md
+  s_8ccd3553d86d61::t_b07d00022956df 20
+docs/convert.md
+  s_8ccd3553d86d61::t_84623537b0d96d 103
+docs/image-memory.md
+  s_8ccd3553d86d61::t_a23275ae9cb63b 10
+docs/image-pipeline.md
+  s_8ccd3553d86d61::t_ddfb4a2c652962 126
+docs/isolates.md
+  s_8ccd3553d86d61::t_e9707a2d12b140 45,113,207
+docs/performance-and-size.md
+  s_8ccd3553d86d61::t_8b6b41122e180f 62,85
+examples/jpeg-upload/package.json
+  s_8ccd3553d86d61::t_c9f7fd45d6e305 10
+package-lock.json
+  s_8ccd3553d86d61::t_9011ce4945caae 3,9
+package.json
+  s_8ccd3553d86d61::t_2c07e4260c1ae2 3
+src/analysis/measurements/build-id.generated.ts
+  s_8ccd3553d86d61::t_eaa08aa1023d3c 3
+tests/fixtures/saved-programs/0.33.0.json
+  s_8ccd3553d86d61::t_9aff11f635d53f 1-5372
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_5697a6ba405555 189-190,1518,1525,1744,1748-1749,1755,1768-1769,1784,1788-1789,1795,1810,1819,1823,1830,1839,1843-1844,1850,1874,1878-1879,1885,1900,1915
+docs-astro/src/data/llms-full.txt
+  s_8ccd3553d86d61::t_b403e017d5055f 7
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_6f7948e0421ce9 189-190,1518,1525,1744,1748-1749,1755,1768-1769,1784,1788-1789,1795,1810,1819,1823,1830,1839,1843-1844,1850,1874,1878-1879,1885,1900,1915
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d5ac9d88702cd2cadc9bb13381d6933a1a6a4f7e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
