@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { createMatchBudget } from '../src/codecs/webp-lossless-encode.ts'
+import { boundedLosslessWebp, createMatchBudget } from '../src/codecs/webp-lossless-encode.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { Image } from './image-library.ts'
 
 const randomBytes = (size: number, seed: number): Uint8Array =>
@@ -57,6 +58,33 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('keeps the smaller stream for a white page with a noisy gradient', async () => {
+    const width = 385
+    const height = 321
+    const data = new Uint8Array(width * height * 4).fill(255)
+    let seed = 13
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        if (x < 280) continue
+        const v = (x + y + (seed >>> 24)) & 255
+        data.set([v, v + (seed >>> 29), v + (seed >>> 27), 255], (y * width + x) * 4)
+      }
+    }
+    // The previous search used 66,398 bytes at effort 4.
+    const normal = await roundTrip(data, width, 4)
+    expect(normal.length).toBeLessThan(60000)
+    const small = await roundTrip(data, width, 6)
+    expect(small.length).toBeLessThanOrEqual(normal.length)
+    const plan = boundedLosslessWebp(width, height, 'rgba8')
+    const sink = new Uint8ArraySink()
+    const writer = plan.create(sink)
+    await writer.write({ x: 0, y: 0, width, height, stride: width * 4, format: 'rgba8', data })
+    await writer.finish()
+    assert.ok(normal.equals(sink.toUint8Array()))
+    expect(normal.length).toBeLessThanOrEqual(plan.maxFileBytes)
+  })
+
   it('prices literals and cache hits separately across a photo', async () => {
     const { data, info } = await sharp(
       'benchmark/jpegxl/production-program/visual-contrast-20260929/original-im26-1009-center.png',

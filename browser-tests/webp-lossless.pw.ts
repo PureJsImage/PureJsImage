@@ -47,6 +47,26 @@ test('lossless WebP preserves hidden RGB at default and maximum effort', async (
   expect(results).toEqual([true, true])
 })
 
+test('lossless WebP restores an odd page after trying local copies', async ({ page }) => {
+  const equal = await page.evaluate(async () => {
+    const images = webpApi.createImageLibrary([webpApi.webpCodec])
+    const width = 391
+    const height = 319
+    const pixels = new Uint8Array(width * height * 4).fill(255)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (x > 112 && x < 337) continue
+        pixels.set([x + y, y * 3, x * 7, 255], (y * width + x) * 4)
+      }
+    }
+    const image = images.fromRaw(pixels, { width, height, format: 'rgba8' })
+    const bytes = await image.webp({ lossless: true, effort: 6 }).toUint8Array()
+    const raw = await (await images.open(bytes)).toRaw({ format: 'rgba8' })
+    return pixels.length === raw.data.length && pixels.every((byte, i) => raw.data[i] === byte)
+  })
+  expect(equal).toBe(true)
+})
+
 test('the browser can decode a single flat lossy WebP block', async ({ page }) => {
   const size = await page.evaluate(async () => {
     const images = webpApi.createImageLibrary([webpApi.webpCodec])

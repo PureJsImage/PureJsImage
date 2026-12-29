@@ -645,6 +645,45 @@ const applyPredictorTransform = (
   }
 }
 
+// Restore an opaque trial in raster order. At the right edge, the
+// top-right neighbor is the first pixel of the current row.
+const restorePrediction = (
+  pixels: Uint32Array,
+  width: number,
+  modes: Uint32Array,
+  modeWidth: number,
+): void => {
+  for (let i = 0; i < pixels.length; i++) {
+    const x = i % width
+    const y = Math.floor(i / width)
+    let predicted: number
+    if (!i) predicted = 0xff000000
+    else if (!y) predicted = pixels[i - 1] ?? 0
+    else if (!x) predicted = pixels[i - width] ?? 0
+    else {
+      const mode = channel(
+        modes[(y >>> predictorSizeBits) * modeWidth + (x >>> predictorSizeBits)] ?? 0,
+        8,
+      )
+      predicted = predictedColor(
+        mode,
+        pixels[i - 1] ?? 0,
+        pixels[i - width] ?? 0,
+        pixels[i - width - 1] ?? 0,
+        pixels[i - width + 1] ?? 0,
+      )
+    }
+    const p = pixels[i] ?? 0
+    const g = channel(p, 8)
+    pixels[i] = pack(
+      255,
+      channel(predicted, 16) + channel(p, 16) + g,
+      channel(predicted, 8) + g,
+      channel(predicted, 0) + channel(p, 0) + g,
+    )
+  }
+}
+
 interface PrefixHistograms {
   readonly alpha: Uint32Array
   readonly blue: Uint32Array
@@ -1690,6 +1729,71 @@ const writePrefixTrees = (writer: BitOutput, tables: PrefixTables): void => {
   writeHuffmanTree(writer, tables.distance)
 }
 
+// On pages, long copies make a tile's pixel average misleading.
+// Reassign each tile once using the prices of the symbols it emits.
+// Only the current row of tile costs is live. Local copies have just
+// two distances, and the residual alpha channel is constant.
+const refineResidualMap = (
+  map: EntropyMap,
+  stream: Lz77Stream,
+  width: number,
+  histograms: readonly PrefixHistograms[],
+): EntropyMap | undefined => {
+  const groups = map.count
+  const redStart = 280 + (1 << localCacheBits)
+  const blueStart = redStart + 256
+  const costs = new Float32Array(groups * (blueStart + 256))
+  for (const [group, h] of histograms.entries()) {
+    for (const [start, table] of [
+      [0, h.green],
+      [redStart, h.red],
+      [blueStart, h.blue],
+    ] as const) {
+      const total = table.reduce((x, n) => x + n, 0)
+      // A tile can introduce a symbol the group has never used.
+      for (let i = 0; i < table.length; i++)
+        costs[(start + i) * groups + group] = Math.log2((total + 1) / ((table[i] ?? 0) + 0.5))
+    }
+  }
+  const sums = new Float32Array(map.width * groups)
+  let index = 0
+  let position = 0
+  for (let row = 0; row * map.width < map.groups.length; row++) {
+    sums.fill(0)
+    const end = (row + 1) * (1 << map.bits) * width
+    while (index < stream.count && position < end) {
+      const base = ((position % width) >>> map.bits) * groups
+      const v = stream.values[index] ?? 0
+      const length = stream.lengths[index] ?? 0
+      position += length || 1
+      index++
+      const green =
+        (length === 0
+          ? 280 + v
+          : length > 1
+            ? 256 + prefixCode(length, 23).prefix
+            : channel(v, 8)) * groups
+      const red = (redStart + channel(v, 16)) * groups
+      const blue = (blueStart + channel(v, 0)) * groups
+      for (let j = 0; j < groups; j++)
+        sums[base + j] =
+          (sums[base + j] ?? 0) +
+          (costs[green + j] ?? 0) +
+          (length === 1 ? (costs[red + j] ?? 0) + (costs[blue + j] ?? 0) : 0)
+    }
+    for (let x = 0; x < map.width; x++) {
+      const base = x * groups
+      let best = 0
+      for (let j = 1; j < groups; j++)
+        if ((sums[base + j] ?? 0) < (sums[base + best] ?? 0)) best = j
+      map.groups[row * map.width + x] = best
+    }
+  }
+  return labelTiles(map.groups, groups, map.bits, map.width)
+}
+
+const localCacheBits = 10
+
 const writeMainImage = (
   writer: BitOutput,
   pixels: Uint32Array,
@@ -1703,7 +1807,7 @@ const writeMainImage = (
 ): void => {
   const local = search === 'local' && !alphaCounts
   const spatialBits = local ? 4 : !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
-  const cacheBits = local ? 10 : deepSearch ? chooseColorCacheBits(pixels, direct) : 0
+  const cacheBits = local ? localCacheBits : deepSearch ? chooseColorCacheBits(pixels, direct) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
@@ -1712,13 +1816,17 @@ const writeMainImage = (
   const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts, local)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
-  const map =
+  let map =
     spatialBits === undefined
       ? undefined
       : local
         ? createResidualMap(pixels, width, pixels.length / width, spatialBits)
         : createEntropyMap(pixels, width, pixels.length / width, spatialBits)
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
+  if (local && map && collected.stream.count * 4 < pixels.length * 3) {
+    const initial = collectSpatialHistograms(collected.stream, width, cacheSize, map)
+    map = refineResidualMap(map, collected.stream, width, initial)
+  }
   const spatialHistograms = map
     ? collectSpatialHistograms(collected.stream, width, cacheSize, map)
     : undefined
@@ -1940,6 +2048,37 @@ const encodeImageStream = (
       )
     }
   }
+  const previousRow = new Uint32Array(width)
+  const currentRow = new Uint32Array(width)
+  // A page can mix smooth gradients and repeated text. Compare both
+  // complete streams, restoring the trial in place for the hash search.
+  if (detailed && equal >= 0.2 && equal < 0.85) {
+    const predictor = selectPredictorModes(pixels, width, height, true)
+    applyPredictorTransform(
+      pixels,
+      width,
+      predictor.modes,
+      predictor.width,
+      previousRow,
+      currentRow,
+      kernel,
+    )
+    applySubtractGreen(pixels, kernel)
+    alternative = smaller(
+      alternative,
+      encodeImageBits(
+        pixels,
+        width,
+        predictor.modes,
+        predictor.width,
+        undefined,
+        'local',
+        first,
+        capacity,
+      ),
+    )
+    restorePrediction(pixels, width, predictor.modes, predictor.width)
+  }
   const predictor = simpleEncoding
     ? leftPredictorModes(width, height)
     : selectPredictorModes(pixels, width, height, local)
@@ -1948,8 +2087,8 @@ const encodeImageStream = (
     width,
     predictor.modes,
     predictor.width,
-    new Uint32Array(width),
-    new Uint32Array(width),
+    previousRow,
+    currentRow,
     kernel,
   )
   const colorTransform = effort >= 3 ? selectColorTransform(pixels, width, height) : undefined
