@@ -1075,7 +1075,7 @@ it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing 
   await entered.promise
   for (const i of aborts) controllers[i]?.abort()
   await expect(
-    portable.convert(bytes, { format: 'webp', width: 16 }, { memoryBudget }),
+    portable.convert(bytes, { format: 'avif', width: 16 }, { memoryBudget }),
   ).rejects.toThrow('no bound')
   held.resolve()
   const results = await done
@@ -1169,4 +1169,79 @@ it('checks a screenshot file limit even without a starting width', async () => {
   await expect(
     convert(png, recipe, { maxManagedBytes: maxManagedBytes - 1 }),
   ).rejects.toMatchObject({ details: { required: maxManagedBytes, bytesWritten: 0 } })
+})
+
+describe('managed WebP pictures', () => {
+  const samples = () =>
+    sharp(
+      Uint8Array.from({ length: 67 * 51 * 4 }, (_, i) => (i * 37) ^ (i >>> 4)),
+      { raw: { width: 67, height: 51, channels: 4 } },
+    )
+  it('runs each reader and writer at the exact reservation and refuses one byte less', async () => {
+    const png = await samples().png().toBuffer()
+    const alpha = await samples().webp().toBuffer()
+    const lossless = await samples().webp({ lossless: true }).toBuffer()
+    const opaque = await samples().removeAlpha().webp().toBuffer()
+    for (const [input, recipe] of [
+      [png, { format: 'webp', width: 45, maxBytes: 1500 }],
+      [png, { format: 'webp', width: 45, lossless: true }],
+      [alpha, { format: 'webp', width: 45 }],
+      [lossless, { format: 'png', width: 45 }],
+      [opaque, { format: 'jpeg', width: 45 }],
+      [alpha, { format: 'jpeg', width: 45, maxBytes: 1000, background: '#123456' }],
+      [await fixture(), { format: 'webp', width: 53, maxBytes: 750 }],
+    ] as const) {
+      const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+      const maxManagedBytes = managedMemory?.requiredBytes
+      if (!maxManagedBytes) throw Error(managedMemory?.reason)
+      expect(await convert(input, recipe, { maxManagedBytes })).toEqual(
+        await convert(input, recipe),
+      )
+      await expect(
+        convert(input, recipe, { maxManagedBytes: maxManagedBytes - 1 }),
+      ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+    }
+  })
+  it('reserves each mixed output and the files kept between passes', async () => {
+    const input = await fixture()
+    const recipes = {
+      small: { format: 'webp', width: 32 },
+      medium: { format: 'webp', width: 64, lossless: true },
+      large: { format: 'webp', width: 119, quality: 100 },
+      copy: { format: 'jpeg', width: 75 },
+    } as const
+    const plan = await portable.explainConvertMany(input, recipes)
+    const max = plan.managedMemory.requiredBytes
+    if (!max) throw Error(plan.managedMemory.reason)
+    const memoryBudget = new portable.MemoryBudget(max)
+    expect(await portable.convertMany(input, recipes, { memoryBudget })).toEqual(
+      await portable.convertMany(input, recipes),
+    )
+    expect(memoryBudget.usedBytes).toBe(0)
+    await expect(
+      portable.convertMany(input, recipes, { maxManagedBytes: max - 1 }),
+    ).rejects.toMatchObject({ details: { bytesWritten: 0 } })
+  })
+  it('writes WebP from a baseline JPEG or a still WebP stream', async () => {
+    for (const input of [await fixture(), await samples().webp().toBuffer()]) {
+      const stream = () =>
+        new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(input)
+            c.close()
+          },
+        })
+      const recipe = { format: 'webp', width: 45 } as const
+      const inputBytes = input.length
+      const { managedMemory } = await portable.explainConvert(stream(), recipe, {
+        inputBytes,
+        maxManagedBytes: 1,
+      })
+      const maxManagedBytes = managedMemory?.requiredBytes
+      if (!maxManagedBytes) throw Error(managedMemory?.reason)
+      expect(await portable.convert(stream(), recipe, { inputBytes, maxManagedBytes })).toEqual(
+        await portable.convert(input, recipe),
+      )
+    }
+  })
 })

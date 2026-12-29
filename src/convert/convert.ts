@@ -180,13 +180,14 @@ async function quickPhoto(
   }
   const resolved = imageLimits(limits, codec)
   if (!reject) validateInputSize(source.size, resolved)
+  const pinned = planner?.source ?? source
   const picture = codec[sourceFacts]?.picture
   const metadata = picture
-    ? await picture(source, resolved, signal)
-    : await codec.metadata(source, resolved, signal)
+    ? await picture(pinned, resolved, signal)
+    : await codec.metadata(pinned, resolved, signal)
   if (holdsValues(metadata, codec)) return
   const placed = photoMapImage(name) && (await hasBeside(worldFileNames(name), options, file))
-  return { codec, source, metadata, limits, placed, ...(planner && { planner }) }
+  return { codec, source: pinned, metadata, limits, placed, ...(planner && { planner }) }
 }
 
 /** Translate the errors of `inspect` that ask for a choice. */

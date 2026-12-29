@@ -199,7 +199,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
         // A budgeted reader can walk chunk headers before opening the picture.
         validateInputSize(source.size, imageLimits(limits, codec))
       }
-      return (await import('./managed.ts')).preparePhotoMemory(codec, source, budget)
+      return (await import('./managed.ts')).preparePhotoMemory(codec, source, limits, budget)
     },
     ...(budget && {
       refuse: () => refuse(unknownMemory(budget)),

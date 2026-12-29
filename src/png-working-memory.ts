@@ -28,7 +28,10 @@ export async function pngWorkingMemory(
   const { source } = args[0]
   if (
     args[0].codec !== pngCodec ||
-    (args.length !== 2 && args[1].format !== 'png' && args[1].format !== 'jpeg')
+    (args.length !== 2 &&
+      args[1].format !== 'png' &&
+      args[1].format !== 'jpeg' &&
+      args[1].format !== 'webp')
   )
     return { reason: 'Choose the built-in PNG reader and PNG output.' }
 
@@ -75,6 +78,7 @@ export async function pngWorkingMemory(
     return { reason: undefined }
   }
   const [file, recipe, destination] = args
+  const webp = recipe.format === 'webp'
   const jpeg = recipe.format === 'jpeg'
   const writer = args[3]
   if (
@@ -84,7 +88,7 @@ export async function pngWorkingMemory(
   )
     return { reason: 'Choose the built-in JPEG writer.' }
   const { metadata } = file
-  if ((metadata.orientation ?? 1) !== 1 || recipe.region || (!jpeg && recipe.background))
+  if ((metadata.orientation ?? 1) !== 1 || recipe.region || (!webp && !jpeg && recipe.background))
     return { reason: 'The PNG bound covers a resize without rotation, cropping or a background.' }
   if (recipe.maxBytes !== undefined || recipe.maxBase64Bytes !== undefined)
     return { reason: 'A file size limit can require several PNG encodes.' }
@@ -105,10 +109,10 @@ export async function pngWorkingMemory(
   const w = size.width
   const h = size.height
   if (
-    !size.resize ||
+    (!webp && !size.resize) ||
     w > width ||
     h > height ||
-    (w === width && h === height) ||
+    (!webp && w === width && h === height) ||
     recipe.fit === 'cover' ||
     recipe.fit === 'contain'
   )
@@ -131,6 +135,7 @@ export async function pngWorkingMemory(
       return createPngDecoder(input, limits, options, undefined, undefined, header)
     },
   }
+  if (webp) return { buffers, codec: reader, requiredBytes: passBytes(buffers) }
   if (jpeg) {
     // The JPEG encoder fills transparent samples as it copies a row into its MCU strip.
     const { jpegWriter } = await import('./working-memory.ts')
@@ -158,6 +163,26 @@ export async function pngWorkingMemory(
   if (!Number.isSafeInteger(requiredBytes))
     return { reason: 'The PNG memory bound exceeds the safe integer range.' }
 
+  const codec = guardPng(reader, w, h, format, destination, primary, indexed)
+  return {
+    requiredBytes,
+    buffers,
+    codec,
+    reason: 'The PNG bound excludes memory inside runtime compression streams.',
+  }
+}
+
+type Charge = (kind: WorkingMemoryBuffer['kind'], bytes: number) => void
+
+export function guardPng(
+  reader: ImageCodec,
+  w: number,
+  h: number,
+  format: string,
+  destination: 'sink' | 'collect',
+  primary: number,
+  indexed: number,
+) {
   const codec: ImageCodec = {
     ...reader,
     async createEncoder(sink, request) {
@@ -216,15 +241,8 @@ export async function pngWorkingMemory(
       })
     },
   }
-  return {
-    requiredBytes,
-    buffers,
-    codec,
-    reason: 'The PNG bound excludes memory inside runtime compression streams.',
-  }
+  return codec
 }
-
-type Charge = (kind: WorkingMemoryBuffer['kind'], bytes: number) => void
 
 export function pngReader(
   header: Awaited<ReturnType<typeof parsePng>>,

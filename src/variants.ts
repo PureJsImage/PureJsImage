@@ -1,5 +1,5 @@
 import { type AbortOptions, throwIfAborted } from './abort.ts'
-import type { ImageDecoder, ImageEncoder, PreservedMetadata } from './codec.ts'
+import type { ImageCodec, ImageDecoder, ImageEncoder, PreservedMetadata } from './codec.ts'
 import { encoderOptions as pngOptions, quantizeLayout } from './codecs/png-options.ts'
 import {
   type DecodeScales,
@@ -90,7 +90,12 @@ export type ImageVariant = ResizeOptions & { readonly sink?: ImageSink } & (
   )
 type Requests = Readonly<Record<string, ImageVariant>>
 
+// A conversion can reserve the writer and its destination separately.
+// In that case only the reader and resize belong to the JPEG pass.
+export const managedWriter = Symbol()
 export interface VariantOptions extends AbortOptions {
+  /** @internal */
+  readonly [managedWriter]?: NonNullable<ImageCodec['createEncoder']>
   /** Group by output area at a minimum of four bytes per pixel. Larger outputs run alone. */
   readonly maxBatchBytes?: number
   /** Conservative managed buffer limit for reference JPEG thumbnails. */
@@ -359,6 +364,7 @@ const budgetPasses = (
   limit: number,
   multi: boolean,
   maxBatchBytes: number,
+  separateWriter: boolean,
 ): Batch[] => {
   // The decoder is opened once. Even a split pass uses its original
   // coefficient scale and chroma grid.
@@ -372,12 +378,14 @@ const budgetPasses = (
     coefficientScale,
   )
   const charges = new Map<string, VariantBuffer[]>()
-  for (const buffer of buffers)
+  for (const buffer of buffers) {
+    if (separateWriter && (buffer.kind === 'encoder' || buffer.kind === 'collection')) continue
     for (const name of buffer.outputs) {
       const list = charges.get(name)
       if (list) list.push(buffer)
       else charges.set(name, [buffer])
     }
+  }
   const readers = new Map<number, object>()
   const contracts = items.map((item) => {
     const grid = multi ? 0 : item.scaleDenominator
@@ -388,7 +396,7 @@ const budgetPasses = (
     return {
       name: item.name,
       reader,
-      destination: item.sink ? ('sink' as const) : ('collect' as const),
+      destination: item.sink || separateWriter ? ('sink' as const) : ('collect' as const),
       batchBytes: item.bytes,
       retainedBytes: collection ? collection.bytes / 2 : 0,
       buffers,
@@ -584,7 +592,7 @@ const writeBatch = async <Output extends Uint8Array>(
   batch: Batch,
   results: Record<string, Output | undefined>,
   metadata: PreservedMetadata | undefined,
-  { signal, [observeVariant]: observe }: VariantOptions,
+  { signal, [observeVariant]: observe, [managedWriter]: writer }: VariantOptions,
 ) => {
   const { threads, limits, runtime } = context
   const active = new Map<string, ImageEncoder>()
@@ -601,7 +609,7 @@ const writeBatch = async <Output extends Uint8Array>(
         (b) => b.kind === 'collection' && b.outputs[0] === item.name,
       )
       const sink = reservation ? boundedCollection(output.sink, reservation.bytes / 2) : output.sink
-      const encoder = await item.create(abortableSink(sink, signal), {
+      const encoder = await (writer ?? item.create)(abortableSink(sink, signal), {
         ...item.encoding,
         limits,
         runtime,
@@ -750,7 +758,15 @@ const run = async <Input, Output extends Uint8Array>(
       !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive)
     const groups =
       layout && maxWorkingBytes !== undefined
-        ? budgetPasses(native, layout, orientation, maxWorkingBytes, multi, limit)
+        ? budgetPasses(
+            native,
+            layout,
+            orientation,
+            maxWorkingBytes,
+            multi,
+            limit,
+            !!options[managedWriter],
+          )
         : batches(native, multi, limit)
     const nativePasses = groups.length
     const web = separateColor ? await open(webFormat) : undefined
