@@ -439,6 +439,8 @@ it('identifies rejected uploads from the header across inspection, conversion an
     ['unknown', '\0\xff\x81'],
   ] as const
   const recipe = { format: 'png' } as const
+  const song = Buffer.from('ID3\x03\0\0\0\0\0\0', 'latin1')
+  await expect(convert(song, recipe)).rejects.toMatchObject({ details: { input: 'audio' } })
   for (const [input, header] of samples) {
     const file = Buffer.from(header, 'latin1')
     await writeFile(join(root, `${input}.jpg`), file)

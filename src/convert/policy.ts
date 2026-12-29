@@ -440,7 +440,7 @@ function srgbPrimaries(c: import('../codecs/icc.ts').RgbChromaticities) {
 
 /** P3 uses the same white point, adaptation and transfer curve as sRGB. */
 export async function displayP3Profile() {
-  const { createPureJsImageSrgbIcc } = await import('../hdr/srgb-icc.ts')
+  const { createPureJsImageSrgbIcc } = await import('../srgb-icc.ts')
   const { validatedProfile } = await import('../codecs/icc.ts')
   const profile = createPureJsImageSrgbIcc()
   const view = new DataView(profile.buffer)

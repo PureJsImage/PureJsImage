@@ -31,7 +31,7 @@ import {
 import type { GainMapDimensions, GainMapMetadata } from './model.ts'
 import { normalizeGainMapMetadata } from './model.ts'
 import type { GainMapRenderedBlock } from './open.ts'
-import { createPureJsImageSrgbIcc } from './srgb-icc.ts'
+import { createPureJsImageSrgbIcc } from '../srgb-icc.ts'
 
 export type GainMapTransformOperation =
   | { readonly type: 'auto-orient' }

@@ -20,7 +20,7 @@ import {
 import { pipeDecoderToJpegXlEncoder } from '../src/codecs/jpegxl-jpeg-transcode.ts'
 import { resolveJpegXlLimits } from '../src/codecs/jpegxl-limits.ts'
 import { createEvidenceSession } from '../src/evidence.ts'
-import { createPureJsImageSrgbIcc } from '../src/hdr/srgb-icc.ts'
+import { createPureJsImageSrgbIcc } from '../src/srgb-icc.ts'
 import {
   inspectJpegReconstructionEligibility,
   inspectJpegXl,

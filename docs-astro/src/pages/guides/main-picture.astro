@@ -2,8 +2,10 @@
 import { compiledContent } from '../../../../docs/main-picture.md'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const content = (await compiledContent()).replace(/href="(convert|pdf-pages)\.md/gu,
-  'href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/$1.md')
+const content = (await compiledContent()).replace(
+  /href="(convert|pdf-pages)\.md/gu,
+  'href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/$1.md',
+)
 ---
 <SiteLayout
   title="Which picture does convert use? | PureJsImage"

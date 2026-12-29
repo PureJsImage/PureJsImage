@@ -23,7 +23,8 @@ export function strayFile(header: Uint8Array): {
     if (head.startsWith('AVI ', 8)) return { input: 'video' }
     if (head.startsWith('WAVE', 8)) return { input: 'audio' }
   }
-  if (head.startsWith('fLaC')) return { input: 'audio' }
+  // Songs often begin with an ID3 tag for the title and the cover.
+  if (head.startsWith('fLaC') || head.startsWith('ID3')) return { input: 'audio' }
   if (head.startsWith('OggS') || /^ftyp(?:isom|mp4[12]|M4[AV] |qt {2})/u.test(head.slice(4)))
     return { input: 'media' }
   const text = new TextDecoder().decode(header.subarray(0, 128)).trimStart()
