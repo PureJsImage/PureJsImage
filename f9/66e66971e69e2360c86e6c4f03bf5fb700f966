@@ -1,0 +1,22 @@
+tests/webp-lossless-match.test.ts
+  s_e0afdd05acf6bf::t_4400d4f6adb2b0 60-73
+src/codecs/webp-lossless-encode.ts
+  s_e0afdd05acf6bf::t_ff7b881bfd05d9 1559-1584,1600-1613
+  s_e0afdd05acf6bf::t_5eb05e2f3761d3 1614
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f966e66971e69e2360c86e6c4f03bf5fb700f966",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
