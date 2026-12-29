@@ -1,0 +1,27 @@
+src/pass-memory.ts
+  s_9d32b31cb4bec7::t_dd51dbb67ad2a7 46-47,51-58,63-66,106-107,117-118,126-127,130,143,163
+src/working-memory.ts
+  s_9d32b31cb4bec7::t_9ba7ec730c48c1 12,335-357
+src/png-working-memory.ts
+  s_9d32b31cb4bec7::t_1ec59d8ec2e1a8 7,15,136-137,157-158,220
+tests/working-memory.test.ts
+  s_9d32b31cb4bec7::t_dd51dbb67ad2a7 953-961
+  s_9d32b31cb4bec7::t_00094462b799a1 6,20,83-86,855-857
+  s_9d32b31cb4bec7::t_dabd6796f182cd 799-827,829-841
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f38298634fd63e259407caf2e00851ead09ba406",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}
