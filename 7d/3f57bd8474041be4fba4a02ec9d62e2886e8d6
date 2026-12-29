@@ -1,0 +1,24 @@
+tests/geometry.test.ts
+  s_f9dc552cd6d243::t_9607052da16c39 1,388-398
+  s_f9dc552cd6d243::t_c111b97e81122e 399
+src/rotate.ts
+  s_f9dc552cd6d243::t_afd120a206fa7d 22,147-150,152,180-183,192-193
+  s_f9dc552cd6d243::t_d5419e1fb762f0 115-117
+  s_f9dc552cd6d243::t_e99cdcf70ab85a 124-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d3f57bd8474041be4fba4a02ec9d62e2886e8d6",
+  "prompts": {},
+  "sessions": {
+    "s_f9dc552cd6d243": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-485c-7fb3-89b9-0ac021e0d65c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
