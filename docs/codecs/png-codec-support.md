@@ -132,6 +132,18 @@ have focused fixture or benchmark coverage.
 - [ ] Fully row-bounded Adam7 reconstruction whose retained state does not scale
   with the requested output height
 
+## Uploads
+
+- [x] Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`,
+  including basic tags, header inspection and verification of collected bytes.
+  See [memory limits](../image-memory.md#which-resizes-have-a-bound).
+- [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
+  XMP for available camera, capture time and credit fields. It skips unsafe
+  fields. Use `metadata: 'none'` to strip tags even with `accept`.
+- [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
+  to sRGB. Profile preservation has no managed memory bound.
+- [x] Animated output omits basic tags and uses sRGB.
+
 ## Encode
 
 ### Implemented target
@@ -182,7 +194,7 @@ have focused fixture or benchmark coverage.
   signaling for native 16-bit output
 - [x] Preserve the white point and RGB primaries in `cHRM` when it is the
   only color signal. The output leaves the transfer curve unspecified.
-- [ ] Physical-dimension and text metadata writing
+- [ ] Physical dimensions and general text metadata writing
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 
 ## Correctness and safety contract

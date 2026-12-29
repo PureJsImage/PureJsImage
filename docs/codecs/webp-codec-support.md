@@ -104,6 +104,18 @@ coverage.
   frame
 - [ ] Decoder-driven scaled output for large downscales
 
+## Uploads
+
+- [x] Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`,
+  including basic tags, header inspection and verification of collected bytes.
+  See [memory limits](../image-memory.md#which-resizes-have-a-bound).
+- [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
+  XMP for available camera, capture time and credit fields. It skips unsafe
+  fields. Use `metadata: 'none'` to strip tags even with `accept`.
+- [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
+  to sRGB. Profile preservation has no managed memory bound.
+- [x] Animated output omits basic tags and uses sRGB.
+
 ## Encode
 
 ### Choosing lossless output
@@ -131,6 +143,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Spatially varying Huffman entropy groups
 - [x] Cross-color and packed color-indexing transform selection
 - [x] Compression `effort` control from 0 through 6
+- [x] Lossless effort 6 compares more transforms when the sample is inconclusive.
 - [x] Near-lossless preprocessing through `nearLossless` quality from 0 through 100
 - [x] Output below PureJsImage PNG across the pinned deterministic graphic,
   JPEG-decoded, and production-style transparent logo fixtures
@@ -158,15 +171,15 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Public `image.webp()` and `image.encode('webp')` APIs
 - [x] `encodeToSize` from `purejsimage/encode-to-size` limits the complete still lossy
   WebP file in bytes. It can reuse up to 8 MiB of resized samples by default.
-- [x] Lossy `webp({ effort: 6 })` checks all 16 samples when choosing a 4×4
-  predictor and adjusts quantization and filtering. Effort 0 through 5 and
-  the default keep the faster search. Both work with `lowMemory`.
+- [x] Lossy `webp({ effort: 6 })` tries all ten 4×4 luma predictors on
+  nonflat edges. It uses the same quantizers and filter as efforts 0 to 5.
+  The default search is faster. Both work with `lowMemory`.
 - [x] `webp({ lowMemory: true })` encodes 128 luma rows at a time with 16
   rows of lookahead. Alpha and compressed output can still grow with image size.
 
 ### Lossy planned
 
-- [ ] Bounded alpha encoding and streaming compressed output
+- [ ] Encode alpha and stream compressed output without full-size storage
 - [ ] Multiple token partitions
 - [ ] More than two segments and per-segment filter levels
 - [ ] Loop-filter level search and sharpness tuning
@@ -180,7 +193,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Blended frames with transparent unchanged pixels when every changed pixel is
   opaque, and exact rectangle replacement otherwise
 - [x] ICC and EXIF writing when explicitly preserved
-- [ ] XMP writing or preservation
+- [ ] General XMP packet preservation in the pipeline
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 
 ## Correctness and safety contract

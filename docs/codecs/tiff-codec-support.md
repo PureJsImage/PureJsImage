@@ -120,6 +120,11 @@ CIELab converts L*, a*, and b* samples directly to sRGB with explicit clipping a
 2. Keep implicit display conversion for generic multiband data unsupported; use native `RasterBlock` output or require an explicit channel/range mapping.
 3. Keep ThunderScan unsupported: the current corpus fixture is truncated by three rows and LibTIFF independently rejects it.
 
+## Uploads
+
+- [x] `convert` treats TIFF, COG and OME-TIFF outputs as data. With
+  `metadata: 'basic'`, it omits camera tags and reports `METADATA_DROPPED`.
+
 ## Encode
 
 ### Implemented target
