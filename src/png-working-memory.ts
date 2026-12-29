@@ -1,4 +1,5 @@
 import type { ImageCodec } from './codec.ts'
+import { MAX_ICC_PROFILE_BYTES } from './codecs/icc-limits.ts'
 import { pngCodec } from './codecs/png.ts'
 import { PngChunkBudget, readChunkHeader, sourceReadSize } from './codecs/png-chunks.ts'
 import { decodeBlockRows, scanlineBlockRows } from './codecs/png-common.ts'
@@ -44,11 +45,12 @@ export async function pngWorkingMemory(
   // convert also reads text after IDAT when checking the file for location data.
   // Walk headers only. Do not inflate profiles or read any image data for the estimate.
   let packet = 0
+  let profile = 0
   const chunks = new PngChunkBudget(rowsInFile)
   for (let offset = 33; offset + 12 <= source.size; ) {
     const { type, length, end } = await readChunkHeader(source, offset)
     if (type === 'acTL') return { reason: 'Animated PNG needs frame storage.' }
-    if (type === 'iCCP') return { reason: 'PNG profile conversion needs additional memory.' }
+    if (type === 'iCCP') profile = Math.max(profile, length)
     if (type === 'IDAT') chunks.addData(length)
     else {
       chunks.addOther()
@@ -72,7 +74,13 @@ export async function pngWorkingMemory(
       missing,
       reason: `Provide ${missing}. The PNG bound requires runtime compression streams.`,
     }
-  const headers = probe + 3 * packet + sourceReadSize
+  // A deflate match gives up to 258 bytes for at least two bits. Include
+  // the pinned profile and a second parse during metadata inspection.
+  // Each can retain the inflated bytes and a doubled 16-bit grid. Allow
+  // another copy during assembly, plus transfer curves and the color cache.
+  const inflated = Math.min(MAX_ICC_PROFILE_BYTES, 1032 * profile)
+  const icc = profile ? 4 * profile + 8 * inflated + 512 * KiB : 0
+  const headers = probe + 3 * packet + sourceReadSize + icc
   if (args.length === 2) {
     args[1](headers)
     return { reason: undefined }
@@ -99,7 +107,7 @@ export async function pngWorkingMemory(
     header.bitDepth !== ihdr[24] ||
     colorType !== ihdr[25] ||
     header.animation ||
-    header.iccProfile ||
+    (header.iccProfile && header.iccProfile.length > inflated) ||
     width !== metadata.width ||
     height !== metadata.height ||
     hasAlpha !== metadata.hasAlpha

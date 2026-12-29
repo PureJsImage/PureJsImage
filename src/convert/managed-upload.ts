@@ -28,7 +28,7 @@ function preparation({ file, recipe }: Plan, job: PhotoJob) {
   }
   // JPEG copies ICC segments before assembly and can retain extended XMP.
   // PNG's largest EXIF read is already in its header term. WebP reads
-  // views of its pinned file. Neither reader admits an ICC chunk.
+  // views of its pinned file. Profile storage is in the reader's header charge.
   const describe = !job.describe
     ? 0
     : format === 'jpeg'

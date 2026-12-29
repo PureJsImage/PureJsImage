@@ -5,7 +5,7 @@ import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import * as portable from '../src/convert/index.ts'
 import { jpegHeaders } from '../src/convert/managed.ts'
-import { convert, explainConvert } from '../src/convert/node.ts'
+import { type ConvertRecipe, convert, explainConvert } from '../src/convert/node.ts'
 import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
 import { explainJpegTrials } from '../src/explain.ts'
@@ -1350,4 +1350,31 @@ it('keeps the WebP writer pages until the final copy and reserves the whole file
   } finally {
     writes.mockRestore()
   }
+})
+
+const uploadImage = () =>
+  sharp({ create: { width: 73, height: 47, channels: 4, background: '#a0406077' } })
+
+async function exactUpload(input: Uint8Array, recipe: ConvertRecipe) {
+  const options = { describe: true, verify: true }
+  const plan = await explainConvert(input, recipe, { ...options, maxManagedBytes: 1 })
+  const maxManagedBytes = plan.managedMemory?.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory?.reason)
+  const memoryBudget = new portable.MemoryBudget(maxManagedBytes)
+  expect(await convert(input, recipe, { ...options, memoryBudget })).toEqual(
+    await convert(input, recipe, options),
+  )
+  expect(memoryBudget.usedBytes).toBe(0)
+  await expect(
+    convert(input, recipe, { ...options, maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+  return plan.managedMemory?.buffers
+}
+
+it('reserves the PNG profile before converting to sRGB', async () => {
+  await exactUpload(await uploadImage().withIccProfile('p3').png().toBuffer(), {
+    format: 'jpeg',
+    width: 23,
+    metadata: 'basic',
+  })
 })
