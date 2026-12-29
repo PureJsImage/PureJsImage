@@ -1,0 +1,21 @@
+src/codecs/webp-input.ts
+  s_18625cff6e164a::t_9eeaca327aa36d 398-401,536
+tests/webp.test.ts
+  s_18625cff6e164a::t_3f928589edcaf3 318-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0082393b8429cd80d5747c567c99f3702ee694df",
+  "prompts": {},
+  "sessions": {
+    "s_18625cff6e164a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fe-6ff6-7e42-82df-4099f584781d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
