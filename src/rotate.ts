@@ -19,10 +19,9 @@ export interface RotationTransform {
 }
 
 const outputBlockRows = 32
+const tileIndex = (position: number): number => Math.floor(position / tileSize)
 
 const channels = (format: PixelFormat): number => eightBitChannels(format, 'Rotate')
-
-const byte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)))
 
 const rotatedBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
@@ -113,21 +112,30 @@ const rotatedBlocks = async function* (
             // Fully transparent taps produce transparent black, even with hidden RGB.
             if (window[offset + 3] === 0) continue
             if (outputPixels) outputPixels[row * outputWidth + x] = first
-            else {
-              data[target] = window[offset] ?? 0
-              data[target + 1] = window[offset + 1] ?? 0
-              data[target + 2] = window[offset + 2] ?? 0
-            }
+            else
+              for (let channel = 0; channel < 3; channel++)
+                data[target + channel] = window[offset + channel] ?? 0
             continue
           }
           const fractionX = sourceX - left
           const fractionY = sourceY - top
           const below = offset + windowStride
           // Preserve the original tap order when weighting and rounding each channel.
-          const w00 = ((window[offset + 3] ?? 0) / 255) * ((1 - fractionY) * (1 - fractionX))
-          const w10 = ((window[offset + 7] ?? 0) / 255) * ((1 - fractionY) * fractionX)
-          const w01 = ((window[below + 3] ?? 0) / 255) * (fractionY * (1 - fractionX))
-          const w11 = ((window[below + 7] ?? 0) / 255) * (fractionY * fractionX)
+          let w00 = (1 - fractionY) * (1 - fractionX)
+          let w10 = (1 - fractionY) * fractionX
+          let w01 = fractionY * (1 - fractionX)
+          let w11 = fractionY * fractionX
+          const a = window[offset + 3] ?? 0,
+            b = window[offset + 7] ?? 0,
+            c = window[below + 3] ?? 0,
+            d = window[below + 7] ?? 0
+          if ((a & b & c & d) !== 255) {
+            w00 *= a / 255
+            w10 *= b / 255
+            w01 *= c / 255
+            w11 *= d / 255
+          }
+          // Even for opaque taps the sum can differ from one by a rounding error.
           const alpha = w00 + w10 + w01 + w11
           if (alpha === 0) continue
           for (let c = 0; c < 3; c += 1) {
@@ -136,9 +144,12 @@ const rotatedBlocks = async function* (
               (window[offset + 4 + c] ?? 0) * w10 +
               (window[below + c] ?? 0) * w01 +
               (window[below + 4 + c] ?? 0) * w11
-            data[target + c] = byte(sum / alpha)
+            // The weighted mean is in [0,255]. Guard the half-step where
+            // adding 0.5 could round up before the byte store truncates.
+            const value = sum / alpha
+            data[target + c] = value < 0.5 ? 0 : value + 0.5
           }
-          if (outputPixels) data[target + 3] = byte(alpha * 255)
+          if (outputPixels) data[target + 3] = Math.round(alpha * 255)
         }
       }
     }
@@ -166,10 +177,10 @@ const rotatedBlocks = async function* (
             maximumSourceY = Math.max(maximumSourceY, Math.floor(sourceY) + 1)
           }
         }
-        const firstTileX = Math.floor(Math.max(0, minimumSourceX) / tileSize)
-        const lastTileX = Math.floor(Math.min(sourceWidth - 1, maximumSourceX) / tileSize)
-        const firstTileY = Math.floor(Math.max(0, minimumSourceY) / tileSize)
-        const lastTileY = Math.floor(Math.min(sourceHeight - 1, maximumSourceY) / tileSize)
+        const firstTileX = tileIndex(Math.max(0, minimumSourceX))
+        const lastTileX = tileIndex(Math.min(sourceWidth - 1, maximumSourceX))
+        const firstTileY = tileIndex(Math.max(0, minimumSourceY))
+        const lastTileY = tileIndex(Math.min(sourceHeight - 1, maximumSourceY))
         if (
           background[3] === 0 &&
           (maximumSourceX < visible.left ||
@@ -178,8 +189,8 @@ const rotatedBlocks = async function* (
             minimumSourceY > visible.bottom)
         )
           continue
-        const originX = Math.floor(minimumSourceX / tileSize) * tileSize
-        const originY = Math.floor(minimumSourceY / tileSize) * tileSize
+        const originX = tileIndex(minimumSourceX) * tileSize
+        const originY = tileIndex(minimumSourceY) * tileSize
         if (
           minimumSourceX < 0 ||
           maximumSourceX >= sourceWidth ||
