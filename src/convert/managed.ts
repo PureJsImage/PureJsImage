@@ -451,14 +451,7 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
   const { trialReservation } = await import('../encode-trials.ts')
   const { passBytes } = await import('../pass-memory.ts')
   const { maxBytes, maxBase64Bytes, ...fixed } = recipe
-  // Obtain the pinned reader from the resize path. An original-size
-  // first attempt has no transform. Only the input charges carry over.
-  const checked = await pngWorkingMemory(
-    file,
-    size.resize ? fixed : { format: 'jpeg', width: 1, height: 1, fit: 'fill' },
-    'sink',
-    writer,
-  )
+  const checked = await pngWorkingMemory(file, fixed, 'sink', writer)
   if (!checked.buffers) return checked.reason ?? 'Choose a smaller PNG resize.'
   const input = checked.buffers.filter(
     (b) => b.kind === 'headers' || b.kind === 'decoder' || b.kind === 'decode-bands',

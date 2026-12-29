@@ -118,14 +118,7 @@ export async function pngWorkingMemory(
   const size = outputSize(area, recipe, '#ffffff')
   const w = size.width
   const h = size.height
-  if (
-    (!webp && !size.resize) ||
-    w > area.width ||
-    h > area.height ||
-    (!webp && w === area.width && h === area.height) ||
-    recipe.fit === 'cover' ||
-    recipe.fit === 'contain'
-  )
+  if (w > area.width || h > area.height || recipe.fit === 'cover' || recipe.fit === 'contain')
     return { reason: 'Choose a smaller PNG with inside or fill sizing.' }
 
   const buffers: WorkingMemoryBuffer[] = []

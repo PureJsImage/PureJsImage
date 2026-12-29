@@ -1424,3 +1424,16 @@ it('keeps the original JPEG size for two outputs', async () => {
   await exactUpload(input, { format: 'jpeg' })
   await threeWidths(input, 'jpeg', 'none')
 })
+
+it.each(['png', 'jpeg'] as const)(
+  'bounds original PNG size for %s and shared basic tags',
+  async (format) => {
+    const input = await sharp({
+      create: { width: 500, height: 37, channels: 4, background: '#a0222277' },
+    })
+      .png()
+      .toBuffer()
+    await exactUpload(input, { format, width: 800 })
+    await threeWidths(input, format, 'basic')
+  },
+)
