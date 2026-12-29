@@ -149,8 +149,24 @@ function readFields(
   return credits
 }
 
-export function basicExif(exif: Uint8Array) {
-  return readFields(exif, [0x10f, 0x110, artist, copyright], [0x9003, 0x9011, 0x9291])
+export function basicExif(exif: Uint8Array, damaged: () => void) {
+  const root = [0x10f, 0x110, artist, copyright]
+  const time = [0x9003, 0x9011, 0x9291]
+  try {
+    return readFields(exif, root, time)
+  } catch {
+    damaged()
+    // Each retry still checks all other fields, including the ones being omitted.
+    const safe: Credit[] = []
+    for (const tag of [...root, ...time]) {
+      try {
+        safe.push(...(root.includes(tag) ? readFields(exif, [tag]) : readFields(exif, [], [tag])))
+      } catch {
+        // Omit this field if its directory or its byte range cannot be trusted.
+      }
+    }
+    return safe
+  }
 }
 
 const selectCredits = (exif: Uint8Array, mask: number): Uint8Array | undefined => {
