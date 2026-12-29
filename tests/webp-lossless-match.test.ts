@@ -57,6 +57,30 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('prices literals and cache hits separately across a photo', async () => {
+    const { data, info } = await sharp(
+      'benchmark/jpegxl/production-program/visual-contrast-20260929/original-im26-1009-center.png',
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    // The hash search took 268,126 bytes at default effort on this crop.
+    const normal = await roundTrip(data, info.width, 4)
+    expect(normal.length).toBeLessThan(263000)
+    const small = await roundTrip(data, info.width, 6)
+    expect(small.length).toBeLessThanOrEqual(normal.length)
+  })
+
+  it('keeps distant matches for repeated tiles with few equal neighbors', async () => {
+    const data = new Uint8Array(385 * 321 * 4)
+    const tile = randomBytes(4096, 19)
+    for (let i = 3; i < tile.length; i += 4) tile[i] = 255
+    for (let i = 0; i < data.length; i += tile.length)
+      data.set(tile.subarray(0, data.length - i), i)
+    const file = await roundTrip(data, 385, 4)
+    expect(file.length).toBeLessThan(16000)
+  })
+
   // Byte counts from encoding each page both ways at effort 4.
   it.each([
     { width: 512, height: 384, photo: 24, prediction: 28204, direct: 32704 },

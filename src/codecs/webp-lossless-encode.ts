@@ -478,10 +478,19 @@ const residualCost = (residual: number): number =>
 const predictorSizeBits = 4
 const predictorBlockSize = 1 << predictorSizeBits
 
+// Bit width of each signed magnitude, with zero costing nothing.
+const residualBits = (color: number): number =>
+  128 -
+  Math.clz32(Math.abs((color << 16) >> 24)) -
+  Math.clz32(Math.abs((color << 8) >> 24)) -
+  Math.clz32(Math.abs((color << 24) >> 24)) -
+  Math.clz32(Math.abs(color >> 24))
+
 const selectPredictorModes = (
   pixels: Uint32Array,
   width: number,
   height: number,
+  local = false,
 ): { readonly modes: Uint32Array; readonly width: number } => {
   const modeWidth = Math.ceil(width / predictorBlockSize)
   const modeHeight = Math.ceil(height / predictorBlockSize)
@@ -495,9 +504,16 @@ const selectPredictorModes = (
       let bestMode = 0
       let bestCost = Number.POSITIVE_INFINITY
       for (let mode = 0; mode <= 13 && bestCost > 0; mode += 1) {
+        // On detailed images score alternating pixels in adjacent rows.
+        // Skip the constant and diagonal predictors in this search.
+        if (
+          local &&
+          (mode === 0 || mode === 3 || mode === 4 || mode === 6 || mode === 8 || mode === 9)
+        )
+          continue
         let cost = 0
         for (let y = Math.max(1, startY); y < endY; y += 1) {
-          for (let x = Math.max(1, startX); x < endX; x += 1) {
+          for (let x = Math.max(1, startX) + (local ? y & 1 : 0); x < endX; x += local ? 2 : 1) {
             const position = y * width + x
             const predicted = predictedColor(
               mode,
@@ -506,7 +522,8 @@ const selectPredictorModes = (
               pixels[position - width - 1] ?? 0,
               x === width - 1 ? (pixels[y * width] ?? 0) : (pixels[position - width + 1] ?? 0),
             )
-            cost += residualCost(subtractGreen(pixelResidual(pixels[position] ?? 0, predicted)))
+            const residual = subtractGreen(pixelResidual(pixels[position] ?? 0, predicted))
+            cost += local ? residualBits(residual) : residualCost(residual)
           }
           // Residual costs are nonnegative and ties favor the earlier mode.
           if (cost >= bestCost) break
@@ -532,11 +549,38 @@ const leftPredictorModes = (
   return { modes, width: modeWidth }
 }
 
-const prefersSimpleEncoding = (pixels: Uint32Array, width: number): boolean => {
+// Repeated tiles and gray ramps can also have few equal neighbors.
+// Sample separated strips for both recurring triples and color variety.
+const hasPhotoDetail = (pixels: Uint32Array): boolean => {
+  const triples = new Uint8Array(16384)
+  const chroma = new Uint8Array(1024)
+  let sequences = 0
+  let colors = 0
+  for (let strip = 0; strip < 128; strip++) {
+    const start = Math.floor((strip * (pixels.length - 66)) / 128)
+    for (let i = start; i < start + 64; i++) {
+      const hash = matchHash(pixels, i, triples.length - 1)
+      if (!triples[hash]) {
+        triples[hash] = 1
+        sequences++
+      }
+      const key = colorCacheIndex(subtractGreen(pixels[i] ?? 0) & 0xff00ff, 10)
+      if (!chroma[key]) {
+        chroma[key] = 1
+        colors++
+      }
+    }
+  }
+  return sequences >= 3072 && colors >= 256
+}
+
+const neighborStats = (pixels: Uint32Array, width: number) => {
+  let opaque = true
   let equalNeighbors = 0
   let comparisons = 0
   for (let position = 0; position < pixels.length; position += 1) {
     const color = pixels[position] ?? 0
+    if (color >>> 24 !== 255) opaque = false
     if (position % width !== 0) {
       if ((pixels[position - 1] ?? 1) === color) equalNeighbors += 1
       comparisons += 1
@@ -546,9 +590,7 @@ const prefersSimpleEncoding = (pixels: Uint32Array, width: number): boolean => {
       comparisons += 1
     }
   }
-  // Flat graphics already compress well with the previous single-left path.
-  // Keep that smaller working set when at least three quarters of neighbors match.
-  return equalNeighbors * 4 >= comparisons * 3
+  return { equal: comparisons ? equalNeighbors / comparisons : 1, opaque }
 }
 
 const applyPredictorTransform = (
@@ -612,6 +654,8 @@ interface PrefixHistograms {
 }
 
 interface PrefixTables {
+  // Borrow the transformed pixels for groups that code cache hits literally.
+  readonly literals?: Uint32Array
   readonly alpha: HuffmanTable
   readonly blue: HuffmanTable
   readonly distance: HuffmanTable
@@ -633,6 +677,103 @@ const createPrefixHistograms = (cacheSize: number): PrefixHistograms => ({
   alpha: new Uint32Array(256),
   distance: new Uint32Array(40),
 })
+
+// Group prediction tiles by the mean bit widths of the green and
+// color difference channels. Large errors on a few edges should not
+// make a smooth tile look like noise.
+const createResidualMap = (
+  pixels: Uint32Array,
+  width: number,
+  height: number,
+  bits: number,
+): EntropyMap | undefined => {
+  const blockSize = 1 << bits
+  const mapWidth = Math.ceil(width / blockSize)
+  const mapHeight = Math.ceil(height / blockSize)
+  if (mapWidth * mapHeight < 4) return undefined
+  const green = new Float32Array(mapWidth * mapHeight)
+  const chroma = new Float32Array(green.length)
+  for (let blockY = 0; blockY < mapHeight; blockY++) {
+    const startY = blockY * blockSize
+    const endY = Math.min(height, startY + blockSize)
+    for (let blockX = 0; blockX < mapWidth; blockX++) {
+      const startX = blockX * blockSize
+      const endX = Math.min(width, startX + blockSize)
+      let g = 0
+      let c = 0
+      for (let y = startY; y < endY; y++) {
+        for (let x = startX; x < endX; x++) {
+          const color = pixels[y * width + x] ?? 0
+          g += 32 - Math.clz32(Math.abs((color << 16) >> 24))
+          c +=
+            64 -
+            Math.clz32(Math.abs((color << 8) >> 24)) -
+            Math.clz32(Math.abs((color << 24) >> 24))
+        }
+      }
+      const n = (endX - startX) * (endY - startY)
+      green[blockY * mapWidth + blockX] = g / n
+      chroma[blockY * mapWidth + blockX] = c / n
+    }
+  }
+  const labels = new Uint8Array(green.length)
+  const k = 8
+  // Seed smooth, textured and noisy regions, with and without chroma.
+  const xCenters = Float64Array.of(0, 1, 2, 3, 1, 2, 3, 4)
+  const yCenters = Float64Array.of(0, 0, 0, 1, 2, 3, 5, 8)
+  const sums = new Float64Array(k * 3)
+  for (let pass = 0; pass < 4; pass++) {
+    sums.fill(0)
+    for (let i = 0; i < labels.length; i++) {
+      const x = green[i] ?? 0
+      const y = chroma[i] ?? 0
+      let best = Infinity
+      let label = 0
+      for (let j = 0; j < k; j++) {
+        const dx = x - (xCenters[j] ?? 0)
+        const dy = y - (yCenters[j] ?? 0)
+        const cost = dx * dx + dy * dy
+        if (cost < best) {
+          best = cost
+          label = j
+        }
+      }
+      labels[i] = label
+      sums[label * 3] = (sums[label * 3] ?? 0) + x
+      sums[label * 3 + 1] = (sums[label * 3 + 1] ?? 0) + y
+      sums[label * 3 + 2] = (sums[label * 3 + 2] ?? 0) + 1
+    }
+    for (let j = 0; j < k; j++) {
+      const n = sums[j * 3 + 2] ?? 0
+      if (n) {
+        xCenters[j] = (sums[j * 3] ?? 0) / n
+        yCenters[j] = (sums[j * 3 + 1] ?? 0) / n
+      }
+    }
+  }
+  return labelTiles(labels, k, bits, mapWidth)
+}
+
+const labelTiles = (
+  labels: Uint8Array,
+  limit: number,
+  bits: number,
+  mapWidth: number,
+): EntropyMap | undefined => {
+  const remap = new Int8Array(limit).fill(-1)
+  let count = 0
+  for (let i = 0; i < labels.length; i++) {
+    const label = labels[i] ?? 0
+    if ((remap[label] ?? -1) < 0) remap[label] = count++
+    labels[i] = remap[label] ?? 0
+  }
+  if (count < 2) return undefined
+  const image = new Uint32Array(labels.length)
+  for (let index = 0; index < labels.length; index += 1) {
+    image[index] = pack(255, 0, labels[index] ?? 0, 0)
+  }
+  return { bits, groups: labels, image, count, width: mapWidth }
+}
 
 const createEntropyMap = (
   pixels: Uint32Array,
@@ -665,24 +806,11 @@ const createEntropyMap = (
   const second = sorted[Math.floor(sorted.length / 2)] ?? first
   const third = sorted[Math.floor((sorted.length * 3) / 4)] ?? second
   const labels = new Uint8Array(energies.length)
-  const remap = new Int8Array(4)
-  remap.fill(-1)
-  let count = 0
-  for (let index = 0; index < energies.length; index += 1) {
+  for (let index = 0; index < labels.length; index++) {
     const energy = energies[index] ?? 0
-    const label = energy <= first ? 0 : energy <= second ? 1 : energy <= third ? 2 : 3
-    if ((remap[label] ?? -1) < 0) {
-      remap[label] = count
-      count += 1
-    }
-    labels[index] = remap[label] ?? 0
+    labels[index] = energy <= first ? 0 : energy <= second ? 1 : energy <= third ? 2 : 3
   }
-  if (count < 2) return undefined
-  const image = new Uint32Array(labels.length)
-  for (let index = 0; index < labels.length; index += 1) {
-    image[index] = pack(255, 0, labels[index] ?? 0, 0)
-  }
-  return { bits, groups: labels, image, count, width: mapWidth }
+  return labelTiles(labels, 4, bits, mapWidth)
 }
 
 const entropyGroup = (map: EntropyMap, position: number, imageWidth: number): number => {
@@ -748,13 +876,13 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
-type MaskSearch = 'local' | 'single' | 'full'
+type MatchSearch = 'local' | 'single' | 'full'
 
 const createMatchTable = (
   pixelCount: number,
   deepSearch: boolean,
   rows = 0,
-  search: MaskSearch = 'full',
+  search: MatchSearch = 'full',
 ): MatchTable => {
   // With at most three pixels, a copy of length two can only start
   // at distance one. The run check already covers it.
@@ -1024,7 +1152,7 @@ const addHistogramToken = (
   histograms.alpha[channel(value, 24)] = (histograms.alpha[channel(value, 24)] ?? 0) + 1
 }
 
-const maximumTokenCount = (pixels: Uint32Array): number => {
+const maximumTokenCount = (pixels: Uint32Array, minimum: number): number => {
   let count = 0
   for (let start = 0; start < pixels.length; ) {
     const color = pixels[start]
@@ -1032,7 +1160,9 @@ const maximumTokenCount = (pixels: Uint32Array): number => {
     while (end < pixels.length && pixels[end] === color) end += 1
     // After the first pixel, a distance-one match always covers the rest
     // of the run up to the match length limit. Longer matches only save tokens.
-    count += 1 + Math.ceil((end - start - 1) / maximumMatchLength)
+    // A local search can leave up to three short literals at the tail.
+    const length = end - start
+    count += Math.min(length, minimum - 1 + Math.ceil((length - 1) / maximumMatchLength))
     start = end
   }
   return count
@@ -1045,10 +1175,12 @@ const collectLz77 = (
   matches: MatchTable,
   effort = 0,
   alphaCounts?: Uint32Array,
+  local = false,
 ): { readonly histograms: PrefixHistograms; readonly stream: Lz77Stream } => {
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
   const histograms = createPrefixHistograms(cacheSize)
-  const capacity = maximumTokenCount(pixels)
+  const minimum = local ? 4 : 2
+  const capacity = maximumTokenCount(pixels, minimum)
   const stream = {
     count: 0,
     lengths: new Uint16Array(capacity),
@@ -1061,7 +1193,7 @@ const collectLz77 = (
   // below the color cache threshold.
   const budget = alphaCounts
     ? alphaBudget(pixels, alphaCounts, distanceCodes)
-    : effort >= 4 && pixels.length >= 4096
+    : !local && effort >= 4 && pixels.length >= 4096
       ? createMatchBudget(pixels, cacheBits, distanceCodes)
       : undefined
   let position = 0
@@ -1077,7 +1209,7 @@ const collectLz77 = (
       match.distance !== 1 &&
       pixels[position] !== pixels[position - 1] &&
       bestMatch(pixels, position + 1, width, matches, budget).length > match.length
-    if (match.length >= (matches.rows && match.distance !== 1 ? 3 : 2) && !defer) {
+    if (match.length >= (matches.rows && match.distance !== 1 ? 3 : minimum) && !defer) {
       stream.values[stream.count] = match.distance
       stream.lengths[stream.count++] = match.length
       addHistogramToken(histograms, TOKEN_MATCH, 0, match.length, match.distance, distanceCodes)
@@ -1119,6 +1251,7 @@ const collectSpatialHistograms = (
   width: number,
   cacheSize: number,
   map: EntropyMap,
+  literals?: Uint32Array,
 ): readonly PrefixHistograms[] => {
   const groups = Array.from({ length: map.count }, () => createPrefixHistograms(cacheSize))
   const distanceCodes = createDistanceCodeMap(width)
@@ -1126,12 +1259,17 @@ const collectSpatialHistograms = (
   for (let index = 0; index < stream.count; index += 1) {
     const length = stream.lengths[index] ?? 0
     const histograms = groups[entropyGroup(map, position, width)]
+    const literal = length === 0 ? literals?.[position] : undefined
     position += length || 1
     if (!histograms) throw invalidInput('WebP entropy group is missing')
     addHistogramToken(
       histograms,
-      length > 1 ? TOKEN_MATCH : length === 1 ? TOKEN_LITERAL : TOKEN_CACHE,
-      stream.values[index] ?? 0,
+      length > 1
+        ? TOKEN_MATCH
+        : length === 1 || literal !== undefined
+          ? TOKEN_LITERAL
+          : TOKEN_CACHE,
+      literal ?? stream.values[index] ?? 0,
       length,
       length > 1 ? (stream.values[index] ?? 0) : 0,
       distanceCodes,
@@ -1195,11 +1333,12 @@ const writeStreamTokens = (
       writer.writeBits(distance.extra, distance.extraBits)
       continue
     }
-    if (length === 0) {
+    const literal = length === 0 ? tables.literals?.[position - 1] : undefined
+    if (length === 0 && literal === undefined) {
       writeHuffmanSymbol(writer, tables.green, 280 + (stream.values[index] ?? 0))
       continue
     }
-    const color = stream.values[index] ?? 0
+    const color = literal ?? stream.values[index] ?? 0
     writeHuffmanSymbol(writer, tables.green, channel(color, 8))
     writeHuffmanSymbol(writer, tables.red, channel(color, 16))
     writeHuffmanSymbol(writer, tables.blue, channel(color, 0))
@@ -1559,23 +1698,26 @@ const writeMainImage = (
   effort: number,
   alphaCounts?: Uint32Array,
   rows = 0,
-  search: MaskSearch = 'full',
+  search: MatchSearch = 'full',
   direct = false,
 ): void => {
-  const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
-  const cacheBits = deepSearch ? chooseColorCacheBits(pixels, direct) : 0
+  const local = search === 'local' && !alphaCounts
+  const spatialBits = local ? 4 : !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
+  const cacheBits = local ? 10 : deepSearch ? chooseColorCacheBits(pixels, direct) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
   // gives the distance alphabet a two-symbol tree and needs no hash.
   const matches = createMatchTable(pixels.length, deepSearch, rows, search)
-  const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
+  const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts, local)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
   const map =
     spatialBits === undefined
       ? undefined
-      : createEntropyMap(pixels, width, pixels.length / width, spatialBits)
+      : local
+        ? createResidualMap(pixels, width, pixels.length / width, spatialBits)
+        : createEntropyMap(pixels, width, pixels.length / width, spatialBits)
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
   const spatialHistograms = map
     ? collectSpatialHistograms(collected.stream, width, cacheSize, map)
@@ -1586,12 +1728,27 @@ const writeMainImage = (
     const metadataBits = new BitCounter()
     metadataBits.writeBits(map.bits - 2, 3)
     writeAuxiliaryImage(metadataBits, map.image, map.width)
+    // The cache is updated even when a color is written literally.
+    // Price both choices per group, including the five code trees.
+    const uncached = local
+      ? collectSpatialHistograms(collected.stream, width, cacheSize, map, pixels)
+      : undefined
     let groupedBits = metadataBits.bits
     for (let index = 0; index < spatialTables.length; index += 1) {
       const groupHistograms = spatialHistograms[index]
       const groupTables = spatialTables[index]
       if (groupHistograms && groupTables) {
-        groupedBits += prefixGroupBits(groupHistograms, groupTables)
+        let cost = prefixGroupBits(groupHistograms, groupTables)
+        const alternate = uncached?.[index]
+        if (alternate) {
+          const codes = buildPrefixTables(alternate)
+          const bits = prefixGroupBits(alternate, codes)
+          if (bits < cost) {
+            spatialTables[index] = { ...codes, literals: pixels }
+            cost = bits
+          }
+        }
+        groupedBits += cost
       }
     }
     useSpatial = groupedBits < prefixGroupBits(histograms, tables)
@@ -1620,7 +1777,7 @@ const writeImageBits = (
   modes: Uint32Array,
   modeWidth: number,
   colorTransform: ColorTransformPlan | undefined,
-  deepSearch: boolean,
+  search: MatchSearch,
   effort: number,
 ): void => {
   writer.writeBits(1, 1)
@@ -1637,7 +1794,7 @@ const writeImageBits = (
     writer.writeBits(2, 2)
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, deepSearch, effort)
+  writeMainImage(writer, pixels, width, search === 'full', effort, undefined, 0, search)
 }
 
 const encodeImageBits = (
@@ -1646,12 +1803,12 @@ const encodeImageBits = (
   modes: Uint32Array,
   modeWidth: number,
   colorTransform: ColorTransformPlan | undefined,
-  deepSearch: boolean,
+  search: MatchSearch,
   effort: number,
   capacity = 0,
 ): Uint8Array => {
   const writer = new BitWriter(capacity)
-  writeImageBits(writer, pixels, width, modes, modeWidth, colorTransform, deepSearch, effort)
+  writeImageBits(writer, pixels, width, modes, modeWidth, colorTransform, search, effort)
   return writer.finish()
 }
 
@@ -1743,12 +1900,18 @@ const encodeImageStream = (
       )
     restorePaletteEncoding(pixels, palette)
   }
-  const simpleEncoding =
-    effort < 2 || (nearLossless === 100 && prefersSimpleEncoding(pixels, width))
+  const { equal, opaque } =
+    effort >= 2 && nearLossless === 100 ? neighborStats(pixels, width) : { equal: 0, opaque: false }
+  const simpleEncoding = effort < 2 || equal >= 0.75
+  // Hash chains seldom pay for detailed photos. Use the same parse
+  // at maximum effort instead of trying both direct and lazy copies.
+  const detailed = effort >= 4 && !palette && opaque && pixels.length > 10 * sampleSize
+  const local = detailed && equal < 0.2 && hasPhotoDetail(pixels)
   // At these sizes pricing both samples can visit a third of the image.
   // Keep prediction for icons and compare whole streams on the next sizes.
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
   if (
+    !local &&
     !palette &&
     effort >= 4 &&
     nearLossless === 100 &&
@@ -1779,7 +1942,7 @@ const encodeImageStream = (
   }
   const predictor = simpleEncoding
     ? leftPredictorModes(width, height)
-    : selectPredictorModes(pixels, width, height)
+    : selectPredictorModes(pixels, width, height, local)
   applyPredictorTransform(
     pixels,
     width,
@@ -1800,10 +1963,11 @@ const encodeImageStream = (
       predictor.modes,
       predictor.width,
       colorTransform,
-      deepSearch,
+      local ? 'local' : deepSearch ? 'full' : 'single',
       pass,
       capacity,
     )
+  if (local) return predicted(first)
   alternative = smaller(alternative, predicted(first))
   return effort === 6 ? smaller(alternative, predicted(6)) : alternative
 }
@@ -2199,7 +2363,7 @@ const encodeSmallAlpha = (
       predictor.modes,
       predictor.width,
       undefined,
-      false,
+      'single',
       alphaEffort,
       capacity,
     )
