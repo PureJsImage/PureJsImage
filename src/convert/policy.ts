@@ -656,12 +656,13 @@ export async function preparePolicy(input: Upload): Promise<PhotoPolicy | undefi
         message: `${reason} The output uses sRGB.`,
       }
     : undefined
-  if (converted) {
+  if (converted || (gif && select)) {
     // Keep the requested policy for the source description. Only the checked copy
-    // used by this output's trials and saved recipe gets the effective color.
+    // used by this output's trials and saved recipe gets the effective settings.
     if ('plan' in input && input.job.describe)
       Object.assign(input, { plan: { ...input.plan, recipe: { ...recipe } } })
-    Object.assign(recipe, { color: 'srgb' })
+    if (converted) Object.assign(recipe, { color: 'srgb' })
+    if (gif && select) Object.assign(recipe, { metadata: 'none' })
   }
   if (!('plan' in input)) {
     const changes = [...input.request.changes]

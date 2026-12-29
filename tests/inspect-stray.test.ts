@@ -5,7 +5,7 @@ import { inspect } from '../src/inspect/index.ts'
 const lfs = `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 12\n`
 
 it.each([
-  ['photo.jpg', '', /^The file is empty\.$/u],
+  ['photo.jpg', '', /^The file is empty\. Choose an image or check the download\.$/u],
   ['photo.jpg', lfs, /^This is a Git LFS pointer\. .*"git lfs pull"/u],
   ['photo.png', '\n<!DOCTYPE html>\n<html><body>404</body></html>', /^This is an HTML page/u],
   ['photo.webp', '\ufeff<html lang="en"></html>', /^This is an HTML page/u],

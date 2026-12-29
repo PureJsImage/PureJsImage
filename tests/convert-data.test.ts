@@ -406,6 +406,20 @@ describe('convert for measured values', () => {
     })
   })
 
+  it.each(['png', 'gif'] as const)(
+    'saves a %s recipe that runs again after choosing the format',
+    async (format) => {
+      const recipe = { accept: [format], quality: 70, metadata: 'basic', width: 8 } as const
+      const input = npyFile(4, new Uint8Array(16))
+      const plan = await explainConvert(input, recipe)
+      const result = await convert(input, recipe)
+      for (const saved of [plan.recipe, result.recipe]) {
+        expect(saved.quality).toBeUndefined()
+        expect((await convert(input, saved)).bytes).toEqual(result.bytes)
+      }
+    },
+  )
+
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
     const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
     expect(bytes.length).toBeLessThanOrEqual(600)

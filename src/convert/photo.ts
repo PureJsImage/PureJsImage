@@ -212,6 +212,43 @@ export async function writePhoto(
   job: PhotoJob,
   original?: Uint8Array,
 ): Promise<Written> {
+  const { recipe, file } = plan
+  if (!plan.animated || recipe.background || (recipe.format ?? recipe.accept?.[0]) !== 'gif')
+    return writePrepared(plan, job, original)
+
+  // GIF makes soft edges clear or solid. Look at the resized frames of the last trial.
+  const codec =
+    file.codec.format === 'gif' ? file.codec : await outputCodec('gif', job.codecs, job.platform)
+  const create = codec.createAnimationEncoder
+  if (!create) return writePrepared(plan, job, original)
+  let seen: SeenRows | undefined
+  const gif: ImageCodec = {
+    ...codec,
+    async createAnimationEncoder(sink, request) {
+      const encoder = await create.call(codec, sink, request)
+      const rows = new SeenRows(request, false)
+      seen = rows
+      return {
+        async frame(options) {
+          const frame = await encoder.frame(options)
+          return watched(frame, rows)
+        },
+        finish: () => encoder.finish(),
+        async abort(reason) {
+          await encoder.abort?.(reason)
+        },
+      }
+    },
+  }
+  const written = await writePrepared(
+    file.codec === codec ? { ...plan, file: { ...file, codec: gif } } : plan,
+    { ...job, codecs: [gif, ...job.codecs] },
+    original,
+  )
+  return seen?.partial ? { ...written, seen } : written
+}
+
+async function writePrepared(plan: Plan, job: PhotoJob, original?: Uint8Array): Promise<Written> {
   const { recipe, limit, size } = plan
   const format = pictureFormat(recipe)
   if (!format || limit < Infinity) {
