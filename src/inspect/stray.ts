@@ -1,6 +1,30 @@
+import { ftypProbeLength, pdfStart, recognizeInputFormat } from '../input-format.ts'
+import type { ScientificOpenContext } from '../scientific/reader.ts'
+import type { Discovery } from './discover.ts'
+
 /** SVG has no pixels until the caller draws it. */
 export const svgAdvice =
   'This is SVG. Import rasterizeSvg from purejsimage/svg and call await convert(rasterizeSvg(text), { format: "webp", width: 320 }).'
+
+// A compatible AVIF or HEIC brand can follow the first 2 KiB of a media header.
+export async function checkHeader(
+  context: ScientificOpenContext,
+  header: Uint8Array,
+  state: Discovery,
+  known: Discovery['recognized'],
+) {
+  const { source } = context.primary
+  const length = ftypProbeLength(header, source.size)
+  if (length > header.length) {
+    header = await source.read(0, length, context)
+    known = recognizeInputFormat(header)
+  }
+  if (known) {
+    state.recognized = known
+    if (known.name === 'SVG') state.signatureMessage = svgAdvice
+  } else state.stray = strayFile(header)
+  return header
+}
 
 /**
  * Names a file that is no image, although its name often says so: a download that failed, or a
@@ -27,8 +51,16 @@ export function strayFile(header: Uint8Array): {
     if (head.startsWith('AVI ', 8)) return { input: 'video' }
     if (head.startsWith('WAVE', 8)) return { input: 'audio' }
   }
-  // Songs often begin with an ID3 tag for the title and the cover.
-  if (head.startsWith('fLaC') || head.startsWith('ID3')) return { input: 'audio' }
+  if (head.startsWith('fLaC')) return { input: 'audio' }
+  if (head.startsWith('ID3')) {
+    // Look after the tag, since a song can have a JPEG cover inside it.
+    let size = 0
+    for (const byte of header.subarray(6, 10)) size = size * 128 + byte
+    const end = 10 + size + (header[3] === 4 && (header[5] ?? 0) & 16 ? 10 : 0)
+    if (header[end] === 255 && header[end + 1] === 216 && header[end + 2] === 255)
+      return { input: 'unknown' }
+    return { input: 'audio' }
+  }
   if (head.startsWith('OggS') || /^ftyp(?:isom|mp4[12]|M4[AV] |qt {2})/u.test(head.slice(4)))
     return { input: 'media' }
   const text = new TextDecoder().decode(header.subarray(0, 128)).trimStart()
@@ -50,6 +82,8 @@ export function strayFile(header: Uint8Array): {
       message:
         'This is JSON text, often an error message saved under the name of an image. Read it as text.',
     }
+  // A PDF can start after a print job header and several lines of plain text.
+  if (pdfStart(header) > 0) return { input: 'unknown' }
   if (/\p{L}/u.test(text) && !/[\uFFFD\p{C}]/u.test(text.replace(/[\t\r\n]/gu, '')))
     return {
       input: 'text',

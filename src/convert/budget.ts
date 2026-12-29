@@ -1,7 +1,7 @@
 import type { ImageCodec } from '../codec.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { decoderFor, isUrl } from '../host-globals.ts'
-import { type RecognizedInputFormat, requiresOptIn } from '../input-format.ts'
+import { ftypProbeLength, type RecognizedInputFormat, requiresOptIn } from '../input-format.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { positiveInteger, validateInputSize } from '../limits.ts'
 import { isDrawnPage } from '../picture.ts'
@@ -283,6 +283,7 @@ export function photoMemory(
       async checkHeader(
         header: Uint8Array,
         limits: PhotoFile['limits'],
+        name: string,
         recognized?: RecognizedInputFormat,
         supplied?: ImageCodec,
       ) {
@@ -292,7 +293,7 @@ export function photoMemory(
           const { svgAdvice } = await import('../inspect/stray.ts')
           refuse(budget, `${svgAdvice} ${readerReason('SVG')}`, { input: 'svg' })
         }
-        const input = !recognized && !supplied ? await checkText(header, limits) : undefined
+        const input = !recognized && !supplied ? await checkText(header, limits, name) : undefined
         refuse(budget, readerReason(recognized?.name ?? supplied?.format), input && { input })
       },
       checkInput(input: unknown) {
@@ -333,16 +334,39 @@ export function photoStrategy(plan: Plan, scale = 1, memory?: ManagedMemory): Co
   }
 }
 
-async function checkText(header: Uint8Array, limits: PhotoFile['limits']) {
+// Some readers open a text header or an archive. The name cannot prove the
+// format, but it can rule out advice to discard the file as a failed download.
+async function possibleDataFile(name: string) {
+  if (
+    /(?:^|\/)(?:info|attributes\.json|zarr\.json|\.zgroup|\.zarray)$|\.zarr\.zip$|_MTL\.txt$/iu.test(
+      name,
+    )
+  )
+    return true
+  const suffix = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase()
+  if (!suffix || /^(?:jpg|jpeg|jpe|png|webp|bmp|tif|tiff|zip|gz|txt)$/u.test(suffix)) return false
+  const { geoExtensions } = await import('../inspect/geo-extensions.generated.ts')
+  if (geoExtensions.includes(` ${suffix} `)) return true
+  const { readerExtensions } = await import('../scientific/browser-reader-index.ts')
+  return readerExtensions().has(suffix)
+}
+
+async function checkText(header: Uint8Array, limits: PhotoFile['limits'], name: string) {
+  // A managed probe cannot read beyond the reserved header to check all brands.
+  if (ftypProbeLength(header, Number.MAX_SAFE_INTEGER) > header.length) return
   const { strayFile } = await import('../inspect/stray.ts')
   const stray = strayFile(header)
+  if ((stray.input === 'text' || stray.input === 'archive') && (await possibleDataFile(name)))
+    return
+  if (stray.input === 'text') {
+    const { signatureMatches } = await import('../scientific/reader-signatures.ts')
+    if (signatureMatches(header).length) return
+  }
   if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13))
     return stray.input
   const text = decoderFor().decode(header, { stream: true })
   if (/\uFFFD/u.test(text)) return stray.input
   if (/^\s*ENVI[\r\n]/u.test(text)) return
-  const { signatureMatches } = await import('../scientific/reader-signatures.ts')
-  if (signatureMatches(header).length) return
   const { failure } = await import('../inspect/failure.ts')
   const issue = failure(unsupportedFormat(''), {
     limits,

@@ -90,3 +90,6 @@ export function isDrawnPage(value: unknown): value is DrawnPage {
     'readPlane' in value.dataset
   )
 }
+
+export const isPixels = (input: unknown): input is import('./convert/types.ts').ConvertPixels =>
+  typeof input === 'object' && input !== null && 'data' in input && !('read' in input)

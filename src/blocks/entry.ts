@@ -1,3 +1,4 @@
+import type { ConvertPixels } from '../convert/types.ts'
 import { invalidInput } from '../errors.ts'
 import { isUrl } from '../host-globals.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
@@ -8,6 +9,7 @@ import {
   chosenPicture,
   type DrawnPage,
   isDrawnPage,
+  isPixels,
   type PictureInput,
   splitPicture,
 } from '../picture.ts'
@@ -62,7 +64,7 @@ export function inputOf(options: InspectionOptions & KeepOptions) {
   if (signal !== undefined && !(signal instanceof AbortSignal))
     throw invalidInput('Set "signal" to the signal of an AbortController.')
   if (keep !== undefined && (!Number.isSafeInteger(keep) || keep < 0))
-    throw invalidInput('Set "cacheBytes" to a whole number of bytes, or to 0 to keep nothing.')
+    throw invalidInput('Set "cacheBytes" to a whole number of bytes or 0.')
   if (companions !== undefined && !isObject(companions))
     throw invalidInput('Set "companions" to a list of files, or to { resolve }.')
   if (limits !== undefined) {
@@ -113,23 +115,26 @@ export function createEntry<Source>(
   pathInput?: (path: string) => Source,
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
-  function fileOf(source: DrawnPage | Source | URL | ImageInput, what: string): FileInput {
+  function fileOf(
+    source: DrawnPage | ConvertPixels | Source | URL | ImageInput,
+    what: string,
+  ): FileInput {
     if (isChain(source))
-      throw invalidInput(
-        `This is an image that is open already. Use its methods, or pass the file as ${what}.`,
-      )
+      throw invalidInput(`This is an image that is open already. Pass its file as ${what}.`)
     if (source === undefined || source === null) throw invalidInput(`Pass a file as ${what}.`)
     const input = isUrl(source) ? new URL(source.href) : source
     return {
       resolve: async (options) =>
         isDrawnPage(input)
           ? { input: (await import('../inspect/drawn-page.ts')).pageInput(input), options }
-          : resolve(input, options),
+          : isPixels(input)
+            ? { input: (await import('../convert/pixels.ts')).pixelInput(input), options }
+            : resolve(input, options),
     }
   }
 
   function start(
-    source: DrawnPage | Source | URL,
+    source: DrawnPage | ConvertPixels | Source | URL,
     options: InspectionOptions & KeepOptions,
     open: ReturnType<typeof checkedOpen>,
     program: Pick<Parameters<typeof createOpening>[0], 'steps' | 'blocks' | 'inputs' | 'outputs'>,
@@ -182,17 +187,17 @@ export function createEntry<Source>(
     },
 
     run(
-      input: PictureInput<DrawnPage | Source | URL>,
+      input: PictureInput<DrawnPage | ConvertPixels | Source | URL>,
       program: Program,
       options: RunOptions<Source | URL> = {},
     ): Opening {
-      const { file: source, options: choice } = splitPicture<DrawnPage | Source | URL, OpenOptions>(
-        input,
-        {},
-      )
+      const { file: source, options: choice } = splitPicture<
+        DrawnPage | ConvertPixels | Source | URL,
+        OpenOptions
+      >(input, {})
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       checkKeys(options, [...inputOptions, 'reader', 'inputs', 'blocks'], 'run option')
-      if (!isObject(program)) throw invalidInput('Pass a program object. Parse JSON text first.')
+      if (!isObject(program)) throw invalidInput('Pass a program object.')
       checkKeys(program, ['version', 'library', 'open', 'steps', 'outputs'], 'program field')
       const { version, open = {}, steps, outputs } = program
       if (version !== 1)

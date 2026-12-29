@@ -11,7 +11,7 @@ import type { InspectionError, Session } from '../inspect/inspect.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
-import { type DrawnPage, isDrawnPage, splitPicture } from '../picture.ts'
+import { type DrawnPage, isDrawnPage, isPixels, splitPicture } from '../picture.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import { type ImageSink, sinkSignal } from '../sink.ts'
 import {
@@ -99,9 +99,6 @@ export interface Place {
 
 type OpenInput<Source> = DrawnPage | ConvertPixels | Source | URL | ReadableStream<Uint8Array>
 
-const isPixels = (input: unknown): input is ConvertPixels =>
-  typeof input === 'object' && input !== null && 'data' in input && !('read' in input)
-
 const isStream = (input: unknown): input is ReadableStream<Uint8Array> =>
   typeof ReadableStream === 'function' && input instanceof ReadableStream
 
@@ -175,7 +172,7 @@ async function quickPhoto(
     memory?.optIn(message)
     throw unsupportedFormat(message)
   }
-  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
+  if (memory?.checkHeader) await memory.checkHeader(header, limits, name, recognized, supplied)
   if (!supplied && !format) return
   const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return

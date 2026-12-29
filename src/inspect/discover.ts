@@ -220,11 +220,11 @@ export async function discover(
   const { name } = context.primary
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
-  const recognized = recognizeInputFormat(header)
-  if (recognized) {
-    state.recognized = recognized
-    if (recognized.name === 'SVG') state.signatureMessage = (await import('./stray.ts')).svgAdvice
-  } else state.stray = (await import('./stray.ts')).strayFile(header)
+  const known = recognizeInputFormat(header)
+  if (known && known.name !== 'SVG' && !requiresOptIn(known.registeredFormat))
+    state.recognized = known
+  else header = await (await import('./stray.ts')).checkHeader(context, header, state, known)
+  const { recognized } = state
   const tiff = isTiff(header)
   const cr2 = tiff && header[8] === 67 && header[9] === 82 && header[10] === 2
   const camera =

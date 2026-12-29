@@ -42,3 +42,19 @@ export async function pixelPhoto(
     limits,
   }
 }
+
+/** Give a saved program the same borrowed reader as the conversion. */
+export function pixelInput(input: ConvertPixels): import('../inspect/inspect.ts').SessionInput {
+  return {
+    async openSession(options) {
+      const { inspectionLimits } = await import('../inspect/limits.ts')
+      const { acquire } = await import('../inspect/inspect.ts')
+      const photo = await pixelPhoto(input, inspectionLimits(options.limits))
+      return acquire(photo.source, options, async ({ primary }) => ({
+        kind: 'image',
+        ...photo,
+        source: primary.source,
+      }))
+    },
+  }
+}
