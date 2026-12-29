@@ -1,0 +1,21 @@
+src/codecs/heif.ts
+  s_93c9e64fb07159::t_43eda489a5f8d9 57,2030-2061,2113-2114
+tests/heif.test.ts
+  s_93c9e64fb07159::t_869dcbeaf621a4 2176-2191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "703e875448dac37da756e24e91601f67ba23d1c0",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
