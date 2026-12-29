@@ -140,3 +140,6 @@ export function metadataChanges(
       : []),
   ]
 }
+
+export const turnedChange = (orientation: number) =>
+  change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)

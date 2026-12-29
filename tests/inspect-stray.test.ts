@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { convert } from '../src/convert/index.ts'
+import { convert, explainConvert } from '../src/convert/index.ts'
 import { inspect } from '../src/inspect/index.ts'
 
 const lfs = `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 12\n`
@@ -11,7 +11,8 @@ it.each([
   ['photo.webp', '\ufeff<html lang="en"></html>', /^This is an HTML page/u],
   ['photo.png', '{"error":"not found"}', /^This is JSON text/u],
   ['photo.png', '[]', /^This is JSON text/u],
-  ['photo.jpg', 'plain words', /^No reader confirmed this input/u],
+  ['photo.jpg', 'plain words', /text.*image/iu],
+  ['photo.jpg', 'sample\u0000words', /^No reader confirmed this input/u],
 ] as const)('says what %s is when it holds %j', async (name, text, message) => {
   const result = await inspect(new File([text], name))
   expect(result).toMatchObject({ status: 'unsupported', code: 'UNKNOWN_FORMAT' })
@@ -22,4 +23,12 @@ it.each([
 it('never quotes the file', async () => {
   const { message } = await inspect(new File(['{"token":"secret"}'], 'photo.png'))
   expect(message).not.toContain('secret')
+})
+
+it('points SVG uploads to the rasterizer', async () => {
+  const file = new File(['<svg width="8" height="8"/>'], 'drawing.png')
+  const message = /SVG.*rasterizeSvg.*purejsimage\/svg/u
+  expect(await inspect(file)).toMatchObject({ status: 'recognized', code: 'SIGNATURE_ONLY' })
+  await expect(explainConvert(file, { format: 'png' })).rejects.toThrow(message)
+  await expect(convert(file, { format: 'png' })).rejects.toThrow(message)
 })

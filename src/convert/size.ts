@@ -1,5 +1,5 @@
 import { type Background, calculateResizeDimensions, type ResizeOptions } from '../pipeline.ts'
-import type { ConvertFit, ConvertRecipe } from './recipe.ts'
+import { type ConvertFit, type ConvertRecipe, targetSize } from './recipe.ts'
 
 export interface Box {
   readonly width: number
@@ -29,26 +29,19 @@ export function exactSize({ width, height }: Box): OutputSize {
 
 const same = (a: Box, b: Box) => a.width === b.width && a.height === b.height
 
-function insideSize(source: Box, { width, height, maxPixels = Infinity }: ConvertRecipe) {
-  let box = source
-  let resize: ResizeOptions | undefined
-  if (width !== undefined && height !== undefined) resize = { width, height, fit: 'inside' }
-  else if (width !== undefined) resize = { width }
-  else if (height !== undefined) resize = { height }
-  if (resize) {
-    resize = { ...resize, withoutEnlargement: true }
-    box = calculateResizeDimensions(source.width, source.height, resize)
-  }
+function insideSize(source: Box, recipe: ConvertRecipe) {
+  const { width, height, maxPixels = Infinity } = recipe
+  const target = targetSize(recipe)
+  const resize = target
+    ? { ...target, ...(width && height && { fit: 'inside' as const }), withoutEnlargement: true }
+    : undefined
+  const box = resize ? calculateResizeDimensions(source.width, source.height, resize) : source
   if (box.width * box.height > maxPixels) return exactSize(withinPixels(box, maxPixels))
   return {
     width: box.width,
     height: box.height,
     ...(resize && !same(box, source) ? { resize } : {}),
-    recipe: {
-      ...(width === undefined ? {} : { width }),
-      ...(height === undefined ? {} : { height }),
-      ...(resize ? { fit: 'inside' as const } : {}),
-    },
+    recipe: { ...target, ...(resize && { fit: 'inside' as const }) },
   }
 }
 

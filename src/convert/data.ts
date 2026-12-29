@@ -48,7 +48,9 @@ import {
   fileSink,
   isGray,
   isPictureFormat,
+  openFields,
   outputOf,
+  pick,
   toProgram,
 } from './recipe.ts'
 import {
@@ -61,12 +63,15 @@ import {
   limitChanges,
   metadataChanges,
   outputLine,
+  turnedChange,
 } from './report.ts'
+import { precisionLoss } from './rows.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
+import type { PreparedUpload, UploadOptions } from './upload.ts'
 
 /** Work for the engine: measured values, large slides, chains and formats that keep values. */
-export interface DataRequest extends AbortOptions {
+export interface DataRequest extends AbortOptions, UploadOptions {
   /** An open file, closed again after the call, or a chain that opens its own. */
   readonly from: { readonly session: Session } | { readonly chain: Chain }
   /** Checked, with every choice made: `dataset`, `axes`, `at`, `channel`, `frame`, `component`. */
@@ -155,9 +160,6 @@ function smallestLevel(
   return best
 }
 
-const turnedChange = (orientation: number) =>
-  change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)
-
 const noColors = () =>
   invalidInput(
     'This image has no colors, so leave out "kind". To read an axis as colors, set its position in "at" to "all".',
@@ -165,7 +167,7 @@ const noColors = () =>
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
-  const { dataset, axes, at, kind, stored, channel, frame, component, region } = recipe
+  const { dataset, at, kind, stored, frame, component } = recipe
   const { opened, inspection } = session
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
@@ -176,21 +178,12 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     recipe.format !== undefined &&
     !isPictureFormat(recipe.format)
   const open = {
-    ...(recipe.page === undefined ? {} : { page: recipe.page }),
-    ...(dataset !== undefined
-      ? { dataset }
-      : opened.kind === 'native' && asPicture in opened.document
-        ? { dataset: 0 }
-        : {}),
-    ...(axes ? { axes } : {}),
-    ...(at || two ? { at: at ?? {} } : {}),
-    ...(kind ? { kind } : {}),
-    ...(stored ? { stored } : {}),
-    ...(channel === undefined ? {} : { channel }),
-    ...(frame === undefined ? {} : { frame }),
-    tolerantDecoding: recipe.tolerantDecoding,
-    ...(component === undefined ? {} : { component }),
-    ...(region ? { region } : {}),
+    ...pick(recipe, openFields),
+    ...(dataset === undefined &&
+      opened.kind === 'native' &&
+      asPicture in opened.document && { dataset: 0 }),
+    ...(two && !at && { at: {} }),
+    ...(component !== undefined && { component }),
   }
   const abort = signal ? { signal } : {}
   const { select, all } = planeChoice(open)
@@ -336,6 +329,7 @@ class Fit {
 
 /** One conversion that is ready to run. */
 interface Job {
+  readonly upload?: PreparedUpload | undefined
   readonly request: DataRequest
   readonly place: Place
   readonly fit: Fit
@@ -376,6 +370,7 @@ async function jobOf(request: DataRequest): Promise<Job> {
   const deep = format === 'png' || (accept?.length === 1 && accept[0] === 'png')
   const encoding = format && isPictureFormat(format) ? encodingFor(format, recipe) : {}
   return {
+    ...(request.prepareUpload && { upload: await request.prepareUpload({ request }) }),
     request,
     place,
     fit,
@@ -596,24 +591,25 @@ export async function runAll(requests: readonly DataRequest[]): Promise<Output[]
   for (const request of requests) jobs.push(await jobOf(request))
   const { answers } = await runJobs(jobs)
   const outputs: Output[] = []
-  for (const [i, job] of jobs.entries()) {
-    const answer = answers[i]
-    if (!answer) throw invalidInput('An output is missing')
-    const { value } = answer
-    if (!('output' in value)) {
-      outputs.push(await withinLimit(job, answer))
-      continue
-    }
-    const { size: length, ...rest } = value
-    outputs.push(factsOf(job, answer, { ...rest, length, size: value }))
-  }
+  for (const [i, job] of jobs.entries()) outputs.push(await finishData(job, answers[i]))
   return outputs
 }
 
+async function finishData(job: Job, answer: Answer | undefined): Promise<Output> {
+  if (!answer) throw invalidInput('An output is missing')
+  const { value } = answer
+  let result: Output
+  if ('output' in value) {
+    const { size: length, ...rest } = value
+    result = factsOf(job, answer, { ...rest, length, size: value })
+  } else result = await withinLimit(job, answer)
+  return job.upload ? job.upload.finish(result) : result
+}
+
 export async function runData(request: DataRequest): Promise<Output> {
-  const [output] = await runAll([request])
-  if (!output) throw invalidInput('An output is missing')
-  return output
+  const job = await jobOf(request)
+  const { answers } = await runJobs([job])
+  return finishData(job, answers[0])
 }
 
 /** What a conversion would do. No pixels are read. */
@@ -635,8 +631,13 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
   const region = recipe.region ?? { x: 0, y: 0, width: full.width, height: full.height }
   const pictures = !format || isPictureFormat(format)
   const { channels, type } = input.image
+  const bits = 8 * sampleBytes(input.stored ?? type)
+  const deep =
+    format === 'png' && input.image.kind === 'color' && type === 'uint16' && !recipe.range
+  if (pictures && !deep && input.image.kind !== 'labels' && bits > 8)
+    changes.push(precisionLoss(bits, 8))
   const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
-  return {
+  const result: ConvertPlan = {
     ...(format
       ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : mimeTypeOf(format) }
       : {}),
@@ -663,4 +664,5 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
       wholePicture: job.wanted.want.kind === 'picture',
     },
   }
+  return job.upload ? job.upload.finish(result) : result
 }

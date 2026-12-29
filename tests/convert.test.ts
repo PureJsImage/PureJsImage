@@ -13,6 +13,7 @@ import { allCodecs } from '../src/codec-entries/all.ts'
 import { chooseImage } from '../src/convert/choice.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { convertWith } from '../src/convert/command.ts'
+import * as descriptions from '../src/convert/describe.ts'
 import { convert as convertPortable } from '../src/convert/index.ts'
 import {
   ChoiceError,
@@ -104,13 +105,13 @@ describe('convert recipe', () => {
   it('suggests the closest option before opening the input', async () => {
     const options = { name: 'photo.png', reder: 'png' }
     await expect(convertPortable(new Uint8Array(), { format: 'png' }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs, sink, maxManagedBytes.',
+      'Valid options: reader, name, companions, limits, signal, codecs, describe, verify, inputBytes, memoryBudget, maxManagedBytes, sink.',
     )
     await expect(explainConvert(files.jpeg, { format: 'png' }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs, destination, maxManagedBytes.',
+      'Valid options: reader, name, companions, limits, signal, codecs, describe, verify, inputBytes, memoryBudget, maxManagedBytes, destination.',
     )
     await expect(convertMany(files.jpeg, { one: { format: 'png' } }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs.',
+      'Valid options: reader, name, companions, limits, signal, codecs, describe, verify, inputBytes, memoryBudget, maxManagedBytes.',
     )
   })
 
@@ -119,6 +120,10 @@ describe('convert recipe', () => {
     [{}, /Set "format", or set "accept"/u],
     [{ format: 'webp', maxWidth: 9 }, /"maxWidth"\. Use "width"/u],
     [{ format: 'webp', colormap: 'magma' }, /Use "palette"/u],
+    [{ format: 'png', metadata: 'all' }, /keepExif\(\).*createImageLibrary/u],
+    [{ format: 'png', metadata: 'safe' }, /"none", "basic"/u],
+    [{ format: 'png', color: 'p3' }, /"srgb", "keep"/u],
+    [{ format: 'png', describe: true }, /third argument/u],
     [{ format: 'webp', level: 1 }, /There is no "level"/u],
     [{ format: 'webp', limits: {} }, /Pass it in the third argument/u],
     [{ format: 'webp', wobble: 1 }, /Valid fields: version, dataset/u],
@@ -134,6 +139,37 @@ describe('convert recipe', () => {
     [{ format: 'png', version: 2 }, /Recipe version 2 is not supported/u],
   ])('explains %j', (recipe, message) => {
     expect(() => checkRecipe(recipe)).toThrow(message)
+  })
+
+  it('checks the upload fields and points to the corresponding policy', () => {
+    for (const metadata of ['none', 'basic'])
+      for (const color of ['keep', 'srgb']) {
+        const recipe = { format: 'png', metadata, color }
+        expect(checkRecipe(recipe)).toStrictEqual(recipe)
+      }
+    for (const name of ['exif', 'keepExif', 'strip', 'gps'])
+      expect(() => checkRecipe({ [name]: true })).toThrow('Use "metadata".')
+    for (const name of ['icc', 'profile', 'colorSpace'])
+      expect(() => checkRecipe({ [name]: true })).toThrow('Use "color".')
+  })
+
+  it('checks upload options before opening a file or writing to a sink', async () => {
+    const recipe = { format: 'png' } as const
+    for (const key of ['describe', 'verify']) {
+      const options = { name: 'file', [key]: 'yes' }
+      await expect(convert(new Uint8Array(), recipe, options)).rejects.toThrow(
+        `"${key}" to true or false`,
+      )
+    }
+    const sink = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+    await expect(convert(files.jpeg, recipe, { sink, verify: true })).rejects.toThrow(
+      /collect.*sink/u,
+    )
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledOnce()
+    expect(await convert(files.jpeg, recipe, { describe: false, verify: false })).toEqual(
+      await convert(files.jpeg, recipe),
+    )
   })
 
   it('drops fields set to undefined and copies the rest', () => {
@@ -194,6 +230,46 @@ describe('convert photos', () => {
     await expect(
       convert(files.turned, { format: 'png', region: { ...region, x: 60 } }),
     ).rejects.toThrow('outside the picture of 80 x 120 upright pixels')
+  })
+
+  it('passes a declared Blob type to the reporter without using it to select a reader', async () => {
+    const file = new Blob([Uint8Array.from(files.jpeg)], { type: 'image/png' })
+    const describe = vi
+      .spyOn(descriptions, 'describeSource')
+      .mockImplementation(async () => ({ changes, report }) => ({ changes, report }))
+    try {
+      const recipe = { format: 'png' } as const
+      const options = { describe: true }
+      await convertPortable(file, recipe, options)
+      await explainConvert({ file }, recipe, options)
+      await convertMany({ file }, { small: recipe }, options)
+      expect(describe).toHaveBeenCalledTimes(3)
+      for (const [input] of describe.mock.calls)
+        expect(input).toMatchObject({
+          plan: { file: { metadata: { format: 'jpeg' } } },
+          job: { declared: { mimeType: 'image/png' } },
+        })
+    } finally {
+      describe.mockRestore()
+    }
+  })
+
+  it('plans known precision loss on both photo and data routes', async () => {
+    const color = await raw(3).toColourspace('rgb16').png().toBuffer()
+    const gray = await raw(3).toColourspace('grey16').png().toBuffer()
+    for (const [file, format] of [
+      [color, 'jpeg'],
+      [gray, 'png'],
+    ] as const) {
+      const plan = await explainConvert(file, { format })
+      const made = await convert(file, { format })
+      const loss = made.changes.find(({ code }) => code === 'PRECISION_REDUCED')
+      expect(loss).toBeDefined()
+      expect(plan.changes).toContainEqual(loss)
+      expect(plan.report).toContain(loss?.message)
+    }
+    for (const recipe of [{ format: 'png' }, { accept: ['png'] }] as const)
+      expect(codes(await explainConvert(color, recipe))).not.toContain('PRECISION_REDUCED')
   })
 
   it('says what the output no longer carries', async () => {
@@ -774,6 +850,20 @@ describe('convert outputs', () => {
     }
   })
 
+  it('keeps strict and partial decodes separate in either recipe order', async () => {
+    const cut = files.jpeg.subarray(0, Math.floor(files.jpeg.length * 0.8))
+    const strict = { format: 'jpeg', width: 60 } as const
+    const partial = { format: 'png', tolerantDecoding: 'partial' } as const
+    expect((await convert(cut, partial)).changes).toContainEqual(
+      expect.objectContaining({ code: 'SOURCE_SHORTENED' }),
+    )
+    for (const recipes of [
+      { partial, strict },
+      { strict, partial },
+    ])
+      await expect(convertMany(cut, recipes)).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
   it('reports partial writes on a damaged photo and leaves source errors alone', async () => {
     const recipe = { format: 'jpeg', width: 60 } as const
     const maxManagedBytes = 16 << 20
@@ -1166,7 +1256,7 @@ describe('convert command', () => {
       [join(folder, 'missing.jpg'), 'INVALID_INPUT', 'There is no file'],
       [folder, 'INVALID_INPUT', 'is a folder'],
       [empty, 'UNSUPPORTED_FORMAT', 'The file is empty.'],
-      [text, 'UNSUPPORTED_FORMAT', 'No reader confirmed this input.'],
+      [text, 'UNSUPPORTED_FORMAT', 'This looks like text.'],
       [envi, 'UNSUPPORTED_OPERATION', 'no managed memory bound'],
     ] as const) {
       const args = [input, join(folder, 'unused.jpg'), '--width', '40']

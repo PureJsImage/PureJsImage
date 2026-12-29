@@ -163,6 +163,8 @@ describe('packed guides', () => {
       kind: 1,
       stored: 1,
       tolerantDecoding: 1,
+      metadata: 1,
+      color: 1,
       channel: 1,
       frame: 1,
       component: 1,

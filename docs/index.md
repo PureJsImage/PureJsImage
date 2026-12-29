@@ -86,11 +86,11 @@ From `purejsimage`. See [compare](compare.md), [copies](find-copies.md), [locate
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored tolerantDecoding channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored tolerantDecoding metadata color channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Options include limits signal codecs sink describe verify.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 
-For an app that must be one file, `createTools({ codecs, readers })` from `purejsimage/tools` gives
+For a single-file app, `createTools({ codecs, readers })` from `purejsimage/tools` gives
 `openImage`, `run` and `convert` with only the formats that you pass. `createInspect`, `createConvert`,
 `createLocate`, `createFindCopies` and `createOpenView` make one function each.
 

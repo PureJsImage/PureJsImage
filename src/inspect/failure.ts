@@ -123,7 +123,8 @@ export function failure(error: unknown, state: Discovery) {
       return {
         status: 'recognized',
         code: 'SIGNATURE_ONLY',
-        message: 'The header is recognized. No reader confirmed this profile.',
+        message:
+          state.signatureMessage ?? 'The header is recognized. No reader confirmed this profile.',
       } as const
     if (!recognized)
       return {

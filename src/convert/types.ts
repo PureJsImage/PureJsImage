@@ -5,15 +5,21 @@ import type { DrawnPage, PictureInput } from '../picture.ts'
 import type { FileFacts, Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { WorkingMemoryBuffer } from '../working-memory.ts'
+import type { MemoryBudget } from './budget.ts'
 import type { ConvertRecipe } from './recipe.ts'
 
 /** A file, or a chain of blocks. With a chain, the recipe takes the size, show and write fields. */
 export type ConvertInput<Source = ImageInput> =
   | PictureInput<DrawnPage | Source | URL, ConvertRecipe>
   | Chain
+  | ReadableStream<Uint8Array>
 
 /** What is not part of the recipe, because it cannot be saved as JSON. */
 export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'page'> {
+  readonly describe?: boolean
+  readonly verify?: boolean
+  readonly memoryBudget?: MemoryBudget
+  readonly inputBytes?: number
   /** Refuse a single conversion unless its managed buffers fit this many bytes. */
   readonly maxManagedBytes?: number
   /** Codecs to use before the built-in ones, such as the experimental HEIC codec. */
@@ -37,7 +43,90 @@ export interface ManagedMemory {
   readonly reason: string
 }
 
+export interface SourceDescription {
+  readonly format: string // 'jpeg'
+  readonly mimeType?: string // from the bytes
+  readonly bytes?: number
+  readonly width: number
+  readonly height: number // upright
+  readonly stored?: { readonly width: number; readonly height: number }
+  readonly orientation?: number // the turn that was applied, 1 to 8. Missing when unknown.
+  readonly kind: 'still' | 'animation' | 'pages' | 'sizes' | 'layers'
+  readonly frames: number // frames in time. 1 for pages.
+  readonly pages?: number
+  readonly hasAlpha: boolean // the file has an alpha channel. Not a statement about the pixels.
+  readonly bitDepth?: number // bits for each sample
+  readonly color?: {
+    readonly model?: 'rgb' | 'gray' | 'cmyk' | 'indexed'
+    readonly profile?: string
+    readonly hdr?: 'pq' | 'hlg' | 'gain-map'
+  }
+  readonly pictures: readonly SourcePicture[] // the main one first, at most 64
+  readonly morePictures?: number // how many more were not listed
+  readonly parts?: readonly ('motion' | 'audio' | 'trailing-data')[]
+  readonly metadata: readonly (
+    | 'exif'
+    | 'position'
+    | 'iptc'
+    | 'xmp'
+    | 'icc'
+    | 'comment'
+    | 'thumbnail'
+  )[] // what is there. Never the values.
+  readonly unchecked?: readonly string[] // what this reader cannot tell
+  readonly declared?: {
+    readonly name?: string
+    readonly mimeType?: string
+    readonly nameMatches?: boolean
+    readonly mimeTypeMatches?: boolean
+  }
+}
+export interface SourcePicture {
+  readonly role:
+    | 'main'
+    | 'gain-map'
+    | 'depth'
+    | 'alpha'
+    | 'preview'
+    | 'second-view'
+    | 'layer'
+    | 'other'
+  readonly width?: number
+  readonly height?: number
+  readonly range?: readonly [start: number, end: number] // bytes in the file, when the picture is one piece
+  readonly dataset?: number
+  readonly frame?: number // the recipe field that selects it, when it can be selected
+}
+
+export interface ConversionCheck {
+  readonly name:
+    | 'format'
+    | 'size'
+    | 'bytes'
+    | 'frames'
+    | 'orientation'
+    | 'alpha'
+    | 'metadata'
+    | 'color'
+    | 'decodes'
+  readonly ok: true
+  readonly expected: unknown
+  readonly actual: unknown
+}
+
+export interface ConvertStrategy {
+  readonly passes: readonly {
+    readonly outputs: readonly string[]
+    readonly scaleDenominators: readonly number[]
+    readonly retained: readonly WorkingMemoryBuffer[]
+    readonly purpose: string
+  }[]
+  readonly repeat: 'none' | 'quality' | 'quality-and-size'
+  readonly reason: string
+}
+
 export interface ConvertFacts extends Omit<FileFacts, 'program'> {
+  readonly source?: SourceDescription
   /** Repeats the pixels and frames. When absent, use the recipe instead. */
   readonly program?: Program
   /** `values` when measurements were shown as colors or kept as numbers. */
@@ -49,11 +138,13 @@ export interface ConvertFacts extends Omit<FileFacts, 'program'> {
 }
 
 export interface ConvertResult extends ConvertFacts {
+  readonly checks?: readonly ConversionCheck[]
   readonly bytes: Uint8Array
 }
 
 /** What `convert` would do, from the headers alone. */
 export interface ConvertPlan extends Omit<ConvertFacts, 'size' | 'mimeType'> {
+  readonly strategy?: ConvertStrategy
   readonly managedMemory?: ManagedMemory
   /** Missing when `accept` leaves the choice of format to the pixels. */
   readonly mimeType?: string

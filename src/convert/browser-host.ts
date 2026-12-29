@@ -3,6 +3,16 @@ import { invalidInput } from '../errors.ts'
 import type { ImageInput } from '../source.ts'
 import { type ConvertHost, sourceOf } from './convert.ts'
 
+// Only pass the suffix and the declared type to the reporter. Neither selects a codec.
+export function declaredInput(input: unknown, name?: string) {
+  const blob = typeof Blob === 'function' && input instanceof Blob ? input : undefined
+  const file = blob && 'name' in blob && typeof blob.name === 'string' ? blob.name : undefined
+  const extension = (name ?? file ?? (typeof input === 'string' ? input : ''))
+    .match(/\.([a-z0-9]+)$/iu)?.[1]
+    ?.toLowerCase()
+  return { ...(extension && { extension }), ...(blob?.type && { mimeType: blob.type }) }
+}
+
 /** How `convert` opens the inputs of a browser. */
 export const browserHost: Omit<ConvertHost<ImageInput>, 'platform'> = {
   async file(input, options) {

@@ -13,10 +13,14 @@ export type ImageErrorCode =
   | 'NOT_AN_IMAGE'
   /** A result is not as an `expect` step of the program says. */
   | 'EXPECT_FAILED'
+  | 'VERIFICATION_FAILED'
   /** The function that was passed as `words` failed, or returned something that cannot be used. */
   | 'WORDS_FAILED'
 
 export interface ImageErrorDetails {
+  readonly check?: import('./convert/types.ts').ConversionCheck['name']
+  readonly expected?: unknown
+  readonly actual?: unknown
   readonly stage?: 'open' | 'plan' | 'decode' | 'transform' | 'encode' | 'write'
   /** The name of the option that set the limit, such as `maxManagedBytes`. */
   readonly limit?: string

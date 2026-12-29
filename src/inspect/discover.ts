@@ -94,6 +94,7 @@ export interface Discovery {
   suggest?: (...input: Parameters<typeof suggest>) => Promise<ReturnType<typeof suggest>>
   limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
+  signatureMessage?: string
   candidates: string[]
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
   /** What the caller must know about an input that opened. */
@@ -220,8 +221,12 @@ export async function discover(
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
   const recognized = recognizeInputFormat(header)
-  if (recognized) state.recognized = recognized
-  else state.stray = (await import('./stray.ts')).strayFile(header)
+  if (recognized) {
+    state.recognized = recognized
+    if (recognized.name === 'SVG')
+      state.signatureMessage =
+        'This is SVG. Use rasterizeSvg from purejsimage/svg to render it first.'
+  } else state.stray = (await import('./stray.ts')).strayFile(header)
   const tiff = isTiff(header)
   const cr2 = tiff && header[8] === 67 && header[9] === 82 && header[10] === 2
   const camera =
