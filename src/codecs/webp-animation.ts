@@ -213,7 +213,6 @@ export class WebpAnimationWriter {
   readonly #encoded: Uint8Array[] = []
   #previous: Uint8Array | undefined
   #spare: Uint8Array | undefined
-  #region = new Uint8Array(0)
   #alpha = false
   #frames = 0
 
@@ -306,26 +305,32 @@ export class WebpAnimationWriter {
     const rectHeight = bottom - top + 1
     const blend = before !== undefined && opaque && !this.#settings.opaque
 
-    const area = rectWidth * rectHeight * 4
-    if (this.#region.byteLength < area) this.#region = new Uint8Array(area)
-    const region = this.#region.subarray(0, area)
-    let alpha = false
-    for (let y = 0; y < rectHeight; y += 1) {
-      const sourceRow = ((top + y) * width + left) * 4
-      const targetRow = y * rectWidth * 4
-      region.set(frame.subarray(sourceRow, sourceRow + rectWidth * 4), targetRow)
-      if (!blend || !before) {
-        for (let x = 3; x < rectWidth * 4; x += 4) {
-          if ((region[targetRow + x] ?? 0) !== 255) alpha = true
+    // Reuse the old canvas for the rectangle. Its destination always starts
+    // at or before the pixel being compared, so unread pixels stay intact.
+    const region = previous ?? frame
+    let alpha = !opaque
+    if (before) {
+      for (let y = 0; y < rectHeight; y += 1) {
+        let index = (top + y) * width + left
+        const target = y * rectWidth
+        if (!blend) {
+          before.set(current.subarray(index, index + rectWidth), target)
+          if (!alpha) {
+            for (let x = 0; x < rectWidth; x++) {
+              if (frame[(index + x) * 4 + 3] !== 255) {
+                alpha = true
+                break
+              }
+            }
+          }
+          continue
         }
-        continue
-      }
-      // Unchanged pixels become transparent so the blend keeps the canvas there.
-      let index = (top + y) * width + left
-      for (let x = 0; x < rectWidth; x += 1, index += 1) {
-        if (current[index] === before[index]) {
-          region.fill(0, targetRow + x * 4, targetRow + x * 4 + 4)
-          alpha = true
+        for (let x = 0; x < rectWidth; x++, index++) {
+          const color = current[index] ?? 0
+          if (color === before[index]) {
+            before[target + x] = 0
+            alpha = true
+          } else before[target + x] = color
         }
       }
     }
