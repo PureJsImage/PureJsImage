@@ -31,6 +31,23 @@ const tagged = () =>
 const formats = ['jpeg', 'png', 'webp', 'avif'] as const
 
 describe('metadata on upload', () => {
+  it.each(['tiff', 'cog', 'ome-tiff', 'npy', 'ome-zarr'] as const)(
+    'reports omitted camera tags on %s data output',
+    async (format) => {
+      const input = await tagged()
+      const result = await convert(input, { format, metadata: 'basic' }, { verify: true })
+      expect(result.changes).toContainEqual(
+        expect.objectContaining({ code: 'METADATA_DROPPED', because: 'metadata' }),
+      )
+      expect(result.bytes).toEqual((await convert(input, { format })).bytes)
+      if (format === 'tiff') {
+        const info = await sharp(result.bytes).metadata()
+        expect(info.exif).toBeUndefined()
+        expect(info.xmp).toBeUndefined()
+      }
+    },
+  )
+
   it.each(formats)('rebuilds only camera, time and attribution fields in %s', async (format) => {
     const input = await tagged()
     const result = await convert(input, { format, metadata: 'basic' }, { verify: true })

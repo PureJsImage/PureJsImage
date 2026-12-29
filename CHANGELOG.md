@@ -4,6 +4,86 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Uploads
+
+- [Make upright web copies](docs/uploads.md) with `convert` or `convertMany`.
+  Set `describe: true` to see [which picture was used](docs/main-picture.md),
+  the color profile, metadata kinds, extra pictures, audio and motion clips.
+  Compare the file name and declared type with the bytes.
+- Read `changes` for losses and their causes. Plans mark changes that depend
+  on pixels or encoder trials with `possible: true`.
+- Use `metadata: 'none'` to remove private tags even with `accept`.
+  Use `'basic'` to rebuild readable camera, time and credit fields.
+  Credits can identify people.
+- Use `color: 'keep'` to retain a supported RGB profile in JPEG, PNG, WebP or AVIF.
+  Check the saved recipe and changes for a fallback to sRGB.
+- Use `verify: true` to reopen collected files and decode every frame or sample plane.
+  A failed check gives `VERIFICATION_FAILED` with the expected and actual values.
+- The `convert` command accepts `--describe`, `--metadata`, `--color` and `--verify`.
+
+### Memory
+
+- [Limit managed buffers](docs/image-memory.md) for several outputs together with
+  `maxManagedBytes`. Use `explainConvertMany` to see the passes and peak reservation.
+  Share a `MemoryBudget` across calls. Import both from `purejsimage/convert`.
+- Added bounds for PNG to JPEG, JPEG and PNG to WebP, and still WebP to JPEG,
+  PNG or WebP. Supported file size searches include trial files in the bound.
+- The bound can include `describe`, basic tags and verification of collected bytes.
+  Keeping a color profile still needs a conversion without this limit.
+- Pass the exact `inputBytes` for a baseline JPEG or still WebP stream.
+  JPEG can use one pass. WebP keeps the compressed file for repeated reads.
+
+### WebP
+
+- Lossy effort 6 tries all ten predictors for 4×4 luma blocks on nonflat edges.
+  It takes longer and can change file bytes and decoded pixels.
+- Lossless encoding uses less temporary storage and can shrink drawings and screenshots.
+  The ImageScript benchmark file `graphic.png` went from 506,946 to 282,102 bytes
+  with identical decoded pixels. Effort 6 compares more transforms.
+- Lossless files and the alpha data in lossy files can differ byte for byte from
+  0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
+- Faster lossy encoding and decoding, and faster reading of lossless files without a color cache.
+
+### AVIF and HEIC
+
+- Faster AVIF encoding, high bit depth decoding and film grain rendering.
+- Faster experimental HEIC decoding with fewer temporary buffers for phone photos.
+  Conversion can retain Display P3 from the main picture of a photo with a gain map.
+  Import `purejsimage/codecs/experimental/heic` explicitly. The MIT license grants
+  no third-party patent rights. Users and distributors, including commercial services,
+  must evaluate their own licensing obligations.
+
+### JPEG XL
+
+- Faster decoding with less temporary storage for filtering and color conversion.
+
+### Small operations
+
+- Faster orientation, rotation, half-size and bilinear resizing, and conversion of RGB
+  and gray rows to RGBA. Compatible outputs can share a decode with explicit tag settings.
+- Custom tools can leave out more unused readers.
+
+### Upload test page
+
+- [Try a file in the browser](https://purejsimage.com/image-upload-test/) or pick a sample.
+  Compare previews, inspect extra pictures and saved fields, download checked WebP
+  sizes and copy the JavaScript. Local files stay in the browser.
+
+### Repairs
+
+- In 0.33.0, two same-size `convertMany` outputs with `fit: 'contain'` could both use
+  the first background. The second saved recipe could lose its width. Each output
+  now keeps its own border and size. This affects 16-bit gray PNGs, PDF figures
+  and other data files. Photos were unaffected.
+- A strict recipe no longer reuses a partial decode of a damaged photo.
+- Fixed poor compression of gray runs across rows in lossless WebP.
+- A GIF selected through `accept` now saves the metadata policy it used.
+  Data conversions no longer save an unused `quality` for PNG or GIF.
+- Animated GIF output reports when soft transparency becomes binary.
+- HEIC reports extra pictures without counting grid tiles or the main alpha plane.
+  Conversion plans report known losses of sample precision. Blob inputs keep their declared type.
+- Clearer advice for empty files, text, SVG and JPEGs missing the end marker.
+
 ## [0.33.0] - 2026-12-28
 
 ### Added

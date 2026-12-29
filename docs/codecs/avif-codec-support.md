@@ -333,6 +333,15 @@ byte. The full-size tolerance remains zero.
 - [ ] Nonidentity global motion, multi-tile inter frames, partial repeats
   and canvas composition
 
+## Uploads
+
+- [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
+  XMP for available camera, capture time and credit fields. It skips unsafe
+  fields. Use `metadata: 'none'` to strip tags even with `accept`.
+- [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
+  to sRGB. Profile preservation has no managed memory bound.
+- [x] Animated output omits basic tags and uses sRGB.
+
 ## Encode
 
 ### Initial constrained encoder target

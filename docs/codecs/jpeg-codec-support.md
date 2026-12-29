@@ -96,8 +96,8 @@ supported until its output is independently validated.
   gain-map relationships, including GContainer length cross-checks
 - [ ] General MPO selection for depth maps, stereo pairs, bursts, and other
   auxiliary images
-- [ ] Motion Photo XMP and appended-video discovery, extraction, and
-  preservation
+- [x] Report confirmed motion clips with `describe: true`.
+- [ ] Extract or preserve an appended motion clip
 
 ### Memory and execution
 
@@ -126,6 +126,17 @@ supported until its output is independently validated.
   after earlier transforms. The right and bottom edges may cut through an MCU.
 - [ ] Reduce progressive coefficient memory further where scan dependencies and
   coefficient ranges permit a smaller representation
+
+## Uploads
+
+- [x] Plan supported still resizes to JPEG and WebP with `maxManagedBytes`,
+  including basic tags, header inspection and verification of collected bytes.
+  See [memory limits](../image-memory.md#which-resizes-have-a-bound).
+- [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
+  XMP for available camera, capture time and credit fields. It skips unsafe
+  fields. Use `metadata: 'none'` to strip tags even with `accept`.
+- [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
+  to sRGB. Profile preservation has no managed memory bound.
 
 ## Encode
 
@@ -171,7 +182,7 @@ supported until its output is independently validated.
 - [ ] Faster integer/fixed-point DCT and quantization without changing decoded
   output beyond defined error bounds
 - [x] Compatible ICC and EXIF metadata writing when explicitly preserved
-- [ ] XMP, JFIF density, comment, and application-marker writing or preservation
+- [ ] General application marker and comment preservation
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 - [ ] Custom quantization tables for reproducible advanced workflows
 - [ ] CMYK output if real upload or print workflows justify it

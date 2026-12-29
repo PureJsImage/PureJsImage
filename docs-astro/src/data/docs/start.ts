@@ -24,7 +24,7 @@ const pictureInput: Parameter = {
   name: 'input',
   type: 'ConvertInput',
   description:
-    'A path in Node.js, bytes, File, Blob, URL, ImageSource, chain or baseline JPEG stream. A browser cannot open a local path.',
+    'A path in Node.js, bytes, File, Blob, URL, ImageSource, chain, baseline JPEG stream or WebP stream. A browser cannot open a local path.',
 }
 const memoryOptions: Parameter[] = [
   {
@@ -32,7 +32,7 @@ const memoryOptions: Parameter[] = [
     type: 'number',
     default: 'off',
     description:
-      'Maximum managed bytes for this job. A conversion stops if the bound is unknown or too high. Use a supported resize without describe or verify.',
+      'Maximum managed bytes for this job. An unknown bound gives UNSUPPORTED_OPERATION. An excess gives LIMIT_EXCEEDED. Supported resizes can include describe, verify and basic tags. Keeping a profile has no bound.',
   },
   {
     name: 'options.memoryBudget',
@@ -46,7 +46,7 @@ const streamLength: Parameter = {
   type: 'number',
   default: 'undefined',
   description:
-    'Exact length of a ReadableStream<Uint8Array>. Only for one baseline JPEG pass. Use a fresh stream after planning.',
+    'Exact length of a ReadableStream<Uint8Array>. Use one baseline JPEG pass or a buffered WebP. Use a fresh stream after planning.',
 }
 const uploadOptions: Parameter[] = [
   {
@@ -54,14 +54,14 @@ const uploadOptions: Parameter[] = [
     type: 'boolean',
     default: 'false',
     description:
-      'Describe the upload and list losses with each change. Omit for streams and managed jobs.',
+      'Describe the upload and list losses with each change. A JPEG stream can omit tables outside the header.',
   },
   {
     name: 'options.verify',
     type: 'boolean',
     default: 'false',
     description:
-      'Reopen each collected result and decode it. Cannot use a sink. A failed check throws VERIFICATION_FAILED with details.check.',
+      'Reopen each collected result and decode it. Cannot use a sink. A failed check throws VERIFICATION_FAILED with details.check, details.expected and details.actual.',
   },
   {
     name: 'options.codecs',
@@ -92,19 +92,19 @@ const sourceFields: NonNullable<Method['fields']> = [
     name: 'source',
     type: 'SourceDescription | undefined',
     description:
-      'With describe, read format, mimeType, bytes, upright width and height, stored size, orientation, kind, frames, pages, hasAlpha, bitDepth and color (model, profile, hdr). Check parts, metadata kinds, declared type matches and unchecked facts. A chain may have no single source.',
+      'With describe, read format, mimeType, bytes, upright width and height, stored size, orientation, kind, frames, pages, hasAlpha, bitDepth and color (model, profile, hdr). Check parts, metadata kinds and unchecked facts. Compare declared.nameMatches and declared.mimeTypeMatches with the supplied name and mimeType. A chain may have no single source.',
   },
   {
     name: 'source.pictures',
     type: 'readonly SourcePicture[]',
     description:
-      'Main picture first. Each entry has a role and may have width, height, a byte range with exclusive end, dataset or frame. Read morePictures for the count beyond the first 64.',
+      'Main picture first. Each entry has a role and may have width, height, a byte range with exclusive end, dataset or frame. Read morePictures for the count beyond the first 64. Roles are main, gain-map, depth, alpha, preview, second-view, layer and other.',
   },
   {
     name: 'changes',
     type: 'readonly Change[]',
     description:
-      'Read code (ChangeCode) and message. With describe, loss names the effect. The optional fields from and to hold a ChangeValue (string, number or flat object). Look at because for the requested field. A plan marks pixel-dependent changes with possible: true.',
+      'Read code (ChangeCode) and message. With describe, loss is none, size, pixels, color, alpha, time, pictures or metadata. The optional fields from and to hold a ChangeValue (string, number or flat object with string, number or boolean values). Look at because for the requested field. A plan marks pixel-dependent changes with possible: true.',
   },
   {
     name: 'recipe',
@@ -127,7 +127,7 @@ const planFields: NonNullable<Method['fields']> = [
     name: 'managedMemory',
     type: 'ManagedMemory',
     description:
-      'Compare requiredBytes with maxBytes for fits or over. For unknown, read reason. The partial count is countedBytes. Each ManagedMemoryBuffer in buffers gives kind, bytes and outputs for this destination.',
+      'For status fits or over, compare requiredBytes with maxBytes. For unknown, read reason. The destination is collect or sink. The partial count is countedBytes. Each ManagedMemoryBuffer in buffers gives kind, bytes and outputs for this destination.',
   },
   {
     name: 'strategy',
@@ -273,7 +273,13 @@ import { convert } from 'purejsimage/convert'
 
 const small = await convert('photo.jpg', {
   format: 'webp', width: 480, maxBytes: 20_000, metadata: 'none', color: 'srgb'
-}, { describe: true, verify: true })
+}, { describe: true, verify: true }).catch(error => {
+  if (error.code === 'VERIFICATION_FAILED') {
+    const { check, expected, actual } = error.details
+    console.error(check, expected, actual)
+  }
+  throw error
+})
 console.log(small.source.format, small.checks.every(check => check.ok))
 await writeFile('small.webp', small.bytes)
 console.log(small.mimeType, small.width, small.height, small.size <= 20_000)`,
@@ -352,7 +358,8 @@ const plan = await explainConvert('photo.jpg',
 )
 console.log(plan.source.format, plan.width, plan.height)
 for (const change of plan.changes) {
-  console.log(change.code, change.loss, change.possible ? 'possible' : 'planned')
+  console.log(change.code, change.loss, change.from, change.to, change.because,
+    change.possible ? 'possible' : 'planned')
 }`,
     expected: 'Prints `jpeg 320 197` followed by changes including RESIZED.',
     pitfall:
@@ -386,17 +393,18 @@ for (const change of plan.changes) {
     example: `import { convertMany, explainConvertMany } from 'purejsimage/convert'
 
 const recipes = {
-  thumb: { format: 'jpeg', width: 160 },
+  thumb: { format: 'jpeg', width: 160, metadata: 'basic' },
   page: { format: 'jpeg', width: 640 }
 }
-const options = { maxManagedBytes: 32 * 1024 * 1024 }
+const options = { maxManagedBytes: 32 * 1024 * 1024, describe: true, verify: true }
 const plan = await explainConvertMany('photo.jpg', recipes, options)
 console.log(plan.managedMemory.status, plan.strategy.repeat)
+console.log(plan.managedMemory.requiredBytes, plan.strategy.passes.length)
 if (plan.managedMemory.status === 'fits') {
   const files = await convertMany('photo.jpg', recipes, options)
   console.log(files.thumb.width, files.page.width)
 }`,
-    expected: 'Prints `fits none` and `160 640`.',
+    expected: 'Prints `fits none`, the byte bound and pass count, then `160 640`.',
     pitfall:
       'Separate estimates can miss files still in memory. Pass all recipes together and keep the limit on convertMany.',
     memory: 'The planner can use another pass to fit a smaller budget. Stop on over or unknown.',

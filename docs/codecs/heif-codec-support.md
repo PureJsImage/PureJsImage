@@ -28,6 +28,13 @@ PureJsImage 0.24.0 adds linked previews and timed HEIC
 sequences. The checklists below distinguish tested features from open work
 and deliberate exclusions. HEIF and HEIC encoding are outside the scope.
 
+## Uploads
+
+- [x] With the experimental codec, `convert` uses the primary picture of a
+  still. `describe` lists extra pictures separately from grid tiles.
+- [x] `color: 'keep'` can retain Display P3 from the base picture of a phone
+  photo. The gain map is omitted. This reader has no managed resize bound.
+
 ## Open a phone photo or its embedded preview
 
 Register the experimental codec alongside your usual codecs.

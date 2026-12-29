@@ -129,9 +129,9 @@ ${inspectCalls.join('\n')}
 
 From \`purejsimage\`, for a model that looks at pictures. See [view](view.md).
 
-- openView(file, ${options<OpenViewOptions>('for', 'maxEdge', 'maxTokens', 'range', 'component', 'background', 'store')}): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
+- openView(file, ${options<OpenViewOptions>('for', 'maxEdge', 'maxTokens', 'range', 'component', 'background', 'store')}): A preview sized for the model. Also takes dataset axes at channel frame.
 - overview, hidden: The picture, and what cannot be seen in it.
-- zoom(x y width height): A part at full size. tiles(maxTiles): All parts.
+- zoom(x y width height): Full size. tiles(maxTiles): All parts.
 - toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
 
 ## Find and compare
@@ -151,7 +151,7 @@ From \`purejsimage\`. See [compare](compare.md), [copies](find-copies.md), [loca
 
 ## Convert
 
-See [recipes](convert.md) and [uploads](uploads.md).
+[Recipes](convert.md), [uploads](uploads.md), [picture selection](main-picture.md).
 
 ${convertCalls.join('\n')}
 

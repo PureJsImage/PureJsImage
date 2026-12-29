@@ -22,6 +22,12 @@ export function GET(): Response {
       keywords: 'CLI JavaScript native sample inventory resume missing companion',
     },
     {
+      title: 'Which picture does convert use?',
+      href: '/guides/main-picture/',
+      markdown: '/guides/main-picture.md',
+      keywords: 'frame poster pages dataset composite thumbnail grid HEIC PSD APNG TIFF ICO PDF',
+    },
+    {
       title: 'Accept image uploads',
       href: '/guides/uploads/',
       markdown: '/guides/uploads.md',

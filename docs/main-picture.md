@@ -1,9 +1,25 @@
 # Which picture does convert use?
 
+## Quick Answer
+
 For a still from an animation, set `frame: 0` for the first displayed frame,
 `frame: 1` for the second, and so on. Leave out `frame` to keep the animation
 when the reader can play it and the only requested format is GIF, WebP, PNG
 or AVIF. JPEG and a list of several formats in `accept` take the first frame.
+
+Save [this animation](https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/tests/fixtures/apng/valid/rgba_8bit.png)
+as `logo.png`. Run this in Node.js to save its second frame.
+
+```js
+import { convert } from 'purejsimage/convert'
+import { writeFile } from 'node:fs/promises'
+
+const still = await convert('logo.png', { format: 'png', frame: 1 })
+await writeFile('second.png', still.bytes, { flag: 'wx' })
+console.log(still.width, still.height) // 4 4
+```
+
+## Picture by format
 
 | Input | Picture used by `convert` |
 | --- | --- |
@@ -24,6 +40,6 @@ Pass `describe: true` in the options for a list of pictures the reader found.
 Only entries with a `frame` or `dataset` number can be selected that way.
 See [the recipe fields](convert.md#recipe).
 
-HEIC needs an explicit import from `purejsimage/codecs/experimental/heic`.
+HEIC is experimental and needs an explicit import from `purejsimage/codecs/experimental/heic`.
 The MIT license grants no third-party patent rights. Users and distributors,
 including commercial products and services, must evaluate their own licensing obligations.
