@@ -1,0 +1,14 @@
+docs-astro/src/pages/blog/purejsimage-0-33.astro
+  h_9f4a25732fa0c1 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d3139159bc4c12b20563e9daaa98e56b6206b0c",
+  "prompts": {},
+  "humans": {
+    "h_9f4a25732fa0c1": {
+      "author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
