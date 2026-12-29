@@ -1,0 +1,21 @@
+src/inspect/stray.ts
+  s_f24204c428de5f::t_a0329731ed9081 1-2,55-56
+tests/inspect-stray.test.ts
+  s_f24204c428de5f::t_0761aa45cdbfb5 4-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa0e719c6f86b1b6ef0d59bad1009e891253643f",
+  "prompts": {},
+  "sessions": {
+    "s_f24204c428de5f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c245-cf3d-7712-aa2a-6d6c4a0fab48",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
