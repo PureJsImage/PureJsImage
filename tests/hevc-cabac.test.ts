@@ -69,6 +69,23 @@ describe('HEVC CABAC arithmetic decoding', () => {
     expect(() => terminal.decodeBypass()).toThrow('already terminated')
   })
 
+  it('reads unaligned bypass runs like single bins and stops at the last bit', () => {
+    const data = Uint8Array.of(31, 95, 25, 61, 218, 232)
+    for (let offset = 0; offset < 8; offset++) {
+      for (let count = 0; count <= 32; count++) {
+        const run = new HevcCabacDecoder(data, offset)
+        const single = new HevcCabacDecoder(data, offset)
+        let value = 0
+        for (let i = 0; i < count; i++) value = value * 2 + single.decodeBypass()
+        expect(run.decodeBypassBits(count)).toBe(value)
+        expect(run.currentOffset).toBe(single.currentOffset)
+        expect(run.bitsRead).toBe(single.bitsRead)
+      }
+    }
+    const short = new HevcCabacDecoder(data.subarray(0, 3))
+    expect(() => short.decodeBypassBits(16)).toThrow('truncated')
+  })
+
   it('rejects forbidden initial offsets and truncated renormalization input', () => {
     expect(() => new HevcCabacDecoder(Uint8Array.of(0xff, 0))).toThrow('initial offset')
 

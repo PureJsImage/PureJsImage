@@ -112,6 +112,21 @@ describe('HEVC residual syntax', () => {
     expect(decoder.decisionContexts[4]).toBe(contexts.significantCoefficient[27])
   })
 
+  it('selects the right-neighbour significance pattern for an 8x8 block', () => {
+    const contexts = new HevcIntraCabacContexts(26)
+    // The only coefficient is at (4, 0). The last group to decode is
+    // adjacent to that coefficient and has a separate context for DC.
+    const decoder = new ScriptedCabac(
+      [1, 1, 1, 1, 0, 0, 0, 0, ...new Array<number>(16).fill(0)],
+      [0, 0],
+    )
+    const block = decodeHevcResidual(decoder, contexts, { ...options, log2Size: 3 })
+    expect(block.coefficients[4]).toBe(1)
+    expect(decoder.decisionContexts.at(-3)).toBe(contexts.significantCoefficient[11])
+    expect(decoder.decisionContexts.at(-2)).toBe(contexts.significantCoefficient[10])
+    expect(decoder.decisionContexts.at(-1)).toBe(contexts.significantCoefficient[0])
+  })
+
   it('parses transform skip only for 4x4 transform blocks', () => {
     const four = new ScriptedCabac([0, 0, 0, 0], [0])
     const fourContexts = new HevcIntraCabacContexts(26)

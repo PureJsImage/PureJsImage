@@ -9,6 +9,16 @@ const component = (
 ) => ({ type, offsets, bandPosition, edgeClass })
 
 describe('HEVC sample-adaptive offset filtering', () => {
+  it('keeps the original plane when all its blocks disable filtering', () => {
+    const off = component(0, [0, 0, 0, 0, 0])
+    const input = Uint16Array.of(54, 85)
+    const parameters: HevcSaoCtb[] = [
+      { components: [off, off, off] },
+      { components: [off, off, off] },
+    ]
+    expect(applyHevcSao(input, 2, 1, 8, 2, 1, 1, 0, parameters)).toBe(input)
+  })
+
   it('applies four wrapped band offsets and clips samples', () => {
     const parameters: HevcSaoCtb[] = [
       {
