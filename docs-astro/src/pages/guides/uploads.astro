@@ -1,0 +1,47 @@
+---
+import { compiledContent, getHeadings } from '../../../../docs/uploads.md'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const content = (await compiledContent()).replace('href="image-memory.md"', 'href="/guides/image-memory/"')
+const sections = getHeadings().filter((heading) => heading.depth === 2)
+---
+<SiteLayout
+  title="Accept image uploads | PureJsImage"
+  description="Turn photos upright, remove private tags, create WebP thumbnails and check every output. Read the change codes and handle upload errors."
+  canonical="https://purejsimage.com/guides/uploads/"
+  current="guides/"
+  markdownPath="/guides/uploads.md"
+>
+  <main id="main" class="container docs-layout">
+    <nav class="side-nav" aria-label="Guide sections">
+      <div class="nav-group">
+        <a href="/guides/">Guides</a>
+        <strong>On this page</strong>
+        {sections.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
+        <a href="/guides/uploads.md" type="text/markdown">Markdown</a>
+      </div>
+    </nav>
+    <article class="content">
+      <Fragment set:html={content} />
+      <p><a href="/image-upload-test/">Try a file in the browser</a> or see the <a href="/docs/api/convert-many/">convertMany reference</a>.</p>
+    </article>
+  </main>
+</SiteLayout>
+
+<style>
+  article :global(h1) { font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.1; letter-spacing: -.035em; }
+  article :global(h2) { margin-top: 1.5em; }
+  article :global(pre) { padding: 1rem; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: .88rem; }
+  article :global(p), article :global(li) { overflow-wrap: anywhere; }
+  @media (min-width: 761px) {
+    article :global(td:first-child) { min-width: 14rem; }
+  }
+  @media (max-width: 760px) {
+    article :global(thead) { position: absolute; clip-path: inset(50%); }
+    article :global(tr) { display: block; padding: .75rem 0; border-top: 1px solid var(--line); }
+    article :global(td) { display: block; border: 0; padding: .15rem 0; font-size: .9rem; }
+    article :global(td:first-child) { font-weight: 600; }
+    article :global(td:nth-child(3))::before { content: "Tell the sender · "; }
+    article :global(pre) { font-size: .81rem; }
+  }
+</style>

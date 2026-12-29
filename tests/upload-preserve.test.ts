@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { convert, convertMany, explainConvert } from '../src/convert/node.ts'
 import { readXmp } from '../src/photo-metadata.ts'
+import { npyFile } from './helpers/engine-job.ts'
 
 const source = () =>
   sharp({ create: { width: 12, height: 8, channels: 4, background: '#93623180' } })
@@ -29,7 +30,7 @@ const formats = ['jpeg', 'png', 'webp', 'avif'] as const
 describe('metadata on upload', () => {
   it.each(formats)('rebuilds only camera, time and attribution fields in %s', async (format) => {
     const input = await tagged()
-    const result = await convert(input, { format, metadata: 'basic' })
+    const result = await convert(input, { format, metadata: 'basic' }, { verify: true })
     const { exif, orientation } = await sharp(result.bytes).metadata()
     expect(orientation ?? 1).toBe(1)
     for (const value of ['Camera', 'One', '2024:02:29 11:00:01', '-04:30', '031'])
@@ -114,10 +115,15 @@ describe('metadata on upload', () => {
     expect(Buffer.from(output.bytes).includes('private')).toBe(false)
   })
   it('does not copy a duplicate or malformed XMP field', async () => {
-    const input = await source().withXmp(xmp.replace('p:City', 'p:Credit')).png().toBuffer()
-    await expect(convert(input, { metadata: 'basic', format: 'webp' })).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-    })
+    const input = await source()
+      .withExif({ IFD0: { Make: 'Camera' } })
+      .withXmp(xmp.replace('p:City', 'p:Credit'))
+      .png()
+      .toBuffer()
+    const result = await convert(input, { metadata: 'basic', format: 'webp' }, { verify: true })
+    expect(await readXmp(result.bytes)).toBeUndefined()
+    expect((await sharp(result.bytes).metadata()).exif?.includes('Camera')).toBe(true)
+    expect(result.report).toContain('The camera tags are damaged')
     expect(
       await readXmp((await convert(input, { metadata: 'none', format: 'webp' })).bytes),
     ).toBeUndefined()
@@ -175,11 +181,9 @@ describe('RGB profile on upload', () => {
       expect(Math.abs((rgb[i] ?? 0) - v)).toBeLessThanOrEqual(2)
     expect(result.changes.map((c) => c.code)).toContain('ALPHA_FLATTENED')
   })
-  it('refuses an incompatible output or CMYK and leaves untagged RGB untagged', async () => {
+  it('refuses named GIF and leaves untagged RGB untagged', async () => {
     const input = await source().withIccProfile('p3').jpeg().toBuffer()
     await expect(convert(input, { format: 'gif', color: 'keep' })).rejects.toThrow(/srgb/)
-    const cmyk = await source().toColourspace('cmyk').jpeg().toBuffer()
-    await expect(convert(cmyk, { format: 'png', color: 'keep' })).rejects.toThrow(/CMYK.*srgb/)
     const plain = await convert(await source().png().toBuffer(), { format: 'jpeg', color: 'keep' })
     expect((await sharp(plain.bytes).metadata()).icc).toBeUndefined()
   })
@@ -239,7 +243,14 @@ it('checks the ICC header even when the original JPEG would fit', async () => {
   const index = b.indexOf('acsp')
   expect(index).toBeGreaterThan(0)
   b[index] = 0
-  await expect(convert(b, { accept: ['jpeg'], color: 'keep' })).rejects.toThrow(/srgb/)
+  const result = await convert(
+    b,
+    { accept: ['jpeg'], color: 'keep', tolerantDecoding: 'partial' },
+    { verify: true },
+  )
+  expect(result.unchanged).toBe(false)
+  expect(result.recipe.color).toBe('srgb')
+  expect(result.report).toContain('damaged')
 })
 
 it('charges metadata on cached quality trials and keeps the profile with it', async () => {
@@ -251,4 +262,128 @@ it('charges metadata on cached quality trials and keeps the profile with it', as
   expect(await readXmp(result.bytes)).toContain('Zoë')
   expect((await sharp(result.bytes).metadata()).icc).toEqual((await sharp(input).metadata()).icc)
   expect(Buffer.compare((await convert(input, result.recipe)).bytes, result.bytes)).toBe(0)
+})
+
+describe('one recipe for every upload', () => {
+  const recipe = { format: 'png', metadata: 'basic', color: 'keep' } as const
+  it.each([
+    ['CMYK', () => source().toColourspace('cmyk').jpeg().toBuffer()],
+    [
+      'animation',
+      async () =>
+        sharp([await source().png().toBuffer(), await source().negate().png().toBuffer()], {
+          join: { animated: true },
+        })
+          .gif()
+          .toBuffer(),
+    ],
+    ['values', async () => npyFile(3, Float32Array.of(1, 2, 3, 4, 5, 6))],
+  ] as const)('reports the reason for showing %s in sRGB', async (name, make) => {
+    const bytes = await make()
+    for (const describe of [false, true]) {
+      const result = await convert(bytes, recipe, { describe, verify: true })
+      expect(result.recipe.color).toBe('srgb')
+      expect(result.changes.filter((c) => c.code === 'COLOR_CONVERTED')).toHaveLength(1)
+      expect(result.changes).toContainEqual(
+        expect.objectContaining({
+          code: 'COLOR_CONVERTED',
+          loss: 'color',
+          because: 'color',
+          message: expect.stringContaining(name),
+        }),
+      )
+      if (name !== 'CMYK') expect(result.changes.map((c) => c.code)).toContain('METADATA_DROPPED')
+      expect(Buffer.compare((await convert(bytes, result.recipe)).bytes, result.bytes)).toBe(0)
+      expect(recipe.color).toBe('keep')
+    }
+  })
+  it.each(['tiff', 'avif', 'png'] as const)(
+    'keeps the RGB profile from %s for JPEG',
+    async (format) => {
+      const photo = source().flatten().withIccProfile('p3')
+      const bytes = await (format === 'png'
+        ? photo.toColourspace('rgb16').png()
+        : format === 'tiff'
+          ? photo.tiff({ compression: 'none' })
+          : photo.avif()
+      ).toBuffer()
+      const input = await sharp(bytes).metadata()
+      expect(input.icc).toBeDefined()
+      const result = await convert(bytes, { ...recipe, format: 'jpeg' }, { verify: true })
+      expect(result.recipe.color).toBe('keep')
+      expect((await sharp(result.bytes).metadata()).icc).toEqual(input.icc)
+    },
+  )
+  it('writes a profile for numbered Display P3 AVIF', async () => {
+    const input = Buffer.from(
+      (await convert(await source().flatten().png().toBuffer(), { format: 'avif' })).bytes,
+    )
+    const index = input.indexOf('nclx')
+    expect(index).toBeGreaterThan(0)
+    input.writeUInt16BE(12, index + 4)
+    input.writeUInt16BE(13, index + 6)
+    const result = await convert(input, recipe, { verify: true })
+    expect(result.recipe.color).toBe('keep')
+    expect(
+      (await sharp(result.bytes).metadata()).icc?.includes(
+        Buffer.from('Display P3', 'utf16le').swap16(),
+      ),
+    ).toBe(true)
+  })
+  it('keeps the selected fields of the TIFF picture', async () => {
+    // One little-endian RGB strip, a camera directory and a separate capture time.
+    const input = Buffer.alloc(320)
+    input.write('II')
+    input.writeUInt16LE(42, 2)
+    input.writeUInt32LE(8, 4)
+    const entry = (offset: number, tag: number, type: number, count: number, value: number) => {
+      input.writeUInt16LE(tag, offset)
+      input.writeUInt16LE(type, offset + 2)
+      input.writeUInt32LE(count, offset + 4)
+      input.writeUInt32LE(value, offset + 8)
+    }
+    const fields = [
+      [256, 4, 1, 1],
+      [257, 4, 1, 1],
+      [258, 3, 3, 220],
+      [259, 3, 1, 1],
+      [262, 3, 1, 2],
+      [271, 2, 7, 230],
+      [272, 2, 6, 240],
+      [273, 4, 1, 310],
+      [277, 3, 1, 3],
+      [278, 4, 1, 1],
+      [279, 4, 1, 3],
+      [315, 2, 6, 250],
+      [33432, 2, 6, 260],
+      [34665, 4, 1, 190],
+    ] as const
+    input.writeUInt16LE(fields.length, 8)
+    for (const [i, [tag, type, count, value]] of fields.entries())
+      entry(10 + i * 12, tag, type, count, value)
+    input.writeUInt16LE(1, 190)
+    entry(192, 36867, 2, 20, 270)
+    input.set([8, 0, 8, 0, 8, 0], 220)
+    input.write('Camera', 230)
+    input.write('First', 240)
+    input.write('Maker', 250)
+    input.write('Owner', 260)
+    input.write('2024:02:29 12:11:10', 270)
+    const result = await convert(input, recipe, { verify: true })
+    const { exif } = await sharp(result.bytes).metadata()
+    for (const value of ['Camera', 'First', 'Maker', 'Owner', '2024:02:29 12:11:10'])
+      expect(exif?.includes(value), value).toBe(true)
+  })
+})
+
+it('leaves out damaged EXIF text and keeps independent fields', async () => {
+  const b = await tagged()
+  const at = b.indexOf('Camera\0')
+  expect(at).toBeGreaterThan(0)
+  b[at + 6] = 1
+  const result = await convert(b, { format: 'jpeg', metadata: 'basic' }, { verify: true })
+  const { exif } = await sharp(result.bytes).metadata()
+  expect(exif?.includes('Camera')).toBe(false)
+  expect(exif?.includes('One')).toBe(true)
+  expect(result.report).toContain('The camera tags are damaged')
 })

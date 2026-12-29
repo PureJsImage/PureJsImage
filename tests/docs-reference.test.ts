@@ -13,6 +13,12 @@ import { llms, llmsFull } from '../docs-astro/src/data/llms.ts'
 import { measurementGuideForReader } from '../docs-astro/src/data/measurement-guides.ts'
 import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
 import { compare } from '../src/blocks/compare/block.ts'
+import type {
+  ConversionCheck,
+  ConvertStrategy,
+  SourceDescription,
+  SourcePicture,
+} from '../src/convert/types.ts'
 import type { Options as BrowserCopiesOptions } from '../src/copies/browser.ts'
 import {
   type CopyFile,
@@ -24,6 +30,7 @@ import {
 import type { SelectionOptions } from '../src/inspect/selection.ts'
 import type { LocateOptions } from '../src/locate/input.ts'
 import type { Location } from '../src/locate/match.ts'
+import type { Change } from '../src/programs/types.ts'
 import type { ToolsOptions } from '../src/tools.ts'
 import type { OpenView, OpenViewOptions, TilesOptions, ViewPicture } from '../src/view/open-view.ts'
 
@@ -64,6 +71,62 @@ const link = {
   share: true,
 } as const
 const documented: Record<string, { parameters: string[]; fields?: string[] }> = {
+  convert: {
+    parameters: [
+      'metadata',
+      'color',
+      'describe',
+      'verify',
+      'maxManagedBytes',
+      'memoryBudget',
+      'inputBytes',
+    ],
+    fields: [
+      ...keys<SourceDescription>({
+        format: true,
+        mimeType: true,
+        bytes: true,
+        width: true,
+        height: true,
+        stored: true,
+        orientation: true,
+        kind: true,
+        frames: true,
+        pages: true,
+        hasAlpha: true,
+        bitDepth: true,
+        color: true,
+        pictures: true,
+        morePictures: true,
+        parts: true,
+        metadata: true,
+        unchecked: true,
+        declared: true,
+      }),
+      ...keys<SourcePicture>({
+        role: true,
+        width: true,
+        height: true,
+        range: true,
+        dataset: true,
+        frame: true,
+      }),
+      ...keys<Change>({
+        code: true,
+        message: true,
+        loss: true,
+        from: true,
+        to: true,
+        because: true,
+        possible: true,
+      }),
+      ...keys<ConversionCheck>({ name: true, ok: true, expected: true, actual: true }),
+    ],
+  },
+  'explain-convert-many': {
+    parameters: ['recipes', 'maxManagedBytes', 'memoryBudget'],
+    fields: keys<ConvertStrategy>({ passes: true, repeat: true, reason: true }),
+  },
   locate: {
     parameters: [
       ...keys<LocateOptions<unknown>>({
@@ -216,7 +279,7 @@ describe('documentation index', () => {
         items.map(({ name, type, description }) => `${name} ${type} ${description}`).join('\n')
       expect(missing(parameters, text(method.parameters)), `options of ${id}`).toEqual([])
       expect(missing(fields, text(method.fields)), `result of ${id}`).toEqual([])
-      const page = pages.find(({ data }) => data.id === id)
+      const page = pages.find(({ data }) => data === method)
       if (!page) throw new Error(`Missing ${id} page`)
       for (const { name } of method.fields ?? []) expect(pageMarkdown(page)).toContain(name)
     }

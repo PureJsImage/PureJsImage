@@ -43,12 +43,14 @@ export const applyHevcSao = (
     throw invalidInput('HEVC SAO geometry is invalid')
   }
   const maximum = (1 << bitDepth) - 1
-  const output = input.slice()
+  // A slice can enable SAO without selecting any offsets for this plane.
+  let output: Uint16Array | undefined
   for (let ctbY = 0; ctbY < ctbHeight; ctbY += 1) {
     for (let ctbX = 0; ctbX < ctbWidth; ctbX += 1) {
       const ctb = parameters[ctbY * ctbWidth + ctbX]
       const sao = ctb?.components[component]
       if (!sao || sao.type === 0) continue
+      output ??= input.slice()
       const startX = ctbX * ctbSize
       const startY = ctbY * ctbSize
       const endX = Math.min(width, startX + ctbSize)
@@ -96,5 +98,5 @@ export const applyHevcSao = (
       }
     }
   }
-  return output
+  return output ?? input
 }

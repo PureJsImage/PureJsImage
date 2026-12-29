@@ -14,6 +14,7 @@ export interface Settings {
   metadata: 'none' | 'basic'
   heic: boolean
   frame?: number
+  tall?: boolean
 }
 export const defaults: Settings = {
   format: 'webp',
@@ -27,8 +28,8 @@ export function job(s: Settings) {
   const recipe = (width: number) => ({
     format: s.format,
     width,
-    height: 2 * width,
-    quality: s.quality,
+    ...(s.tall ? { height: 960 } : {}),
+    ...(s.quality === (s.format === 'avif' ? 72 : 80) ? {} : { quality: s.quality }),
     ...(s.frame === undefined ? {} : { frame: s.frame }),
     ...(available.metadata ? { metadata: s.metadata } : {}),
   })
@@ -47,15 +48,18 @@ export function exampleCode(s: Settings, host: Host) {
   const { recipes, options } = job(s)
   const single = s.limit && !available.explainConvertMany
   const run = single ? 'convert' : 'convertMany'
+  const literal = (obj: object, indent?: number) =>
+    JSON.stringify(obj, null, indent)
+      .replace(/"(\w+)":\s*/g, '$1: ')
+      .replace(/"([a-z]+)"/g, "'$1'")
+      .replace(/,(?=\w)/g, ', ')
   const setup = `import { ${run} } from 'purejsimage/convert'
 ${s.heic ? "import { experimentalHeicCodec } from 'purejsimage/codecs/experimental/heic'\n" : ''}
 const recipes = {
 ${Object.entries(recipes)
-  .map(([name, r]) => `  ${name}: ${JSON.stringify(r)},`)
+  .map(([name, r]) => `  ${name}: ${literal(r)},`)
   .join('\n')}
 }
-const options = ${JSON.stringify(options, null, 2)}
-${s.heic ? 'options.codecs = [experimentalHeicCodec]\n' : ''}
 async function copies(input) {
 ${
   single
@@ -67,12 +71,14 @@ ${
     : '  return convertMany(input, recipes, options)'
 }
 }
+const options = ${literal(options, 2)}
+${s.heic ? 'options.codecs = [experimentalHeicCodec]\n' : ''}
 `
   if (host === 'Node.js')
     return `// npm install purejsimage
 // node resize.mjs photo.jpg
-import { writeFile } from 'node:fs/promises'
 ${setup}
+import { writeFile } from 'node:fs/promises'
 const files = await copies(process.argv[2])
 for (const [key, file] of Object.entries(files)) {
   await writeFile(key + '.${s.format}', file.bytes)

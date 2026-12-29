@@ -147,6 +147,7 @@ save(
   await sharp(geyser)
     .extract({ left: 30, top: 0, width: 660, height: 300 })
     .withExif({
+      IFD0: { Model: 'Demo camera', DateTime: '2024:01:01 12:00:00' },
       IFD3: {
         GPSLatitudeRef: 'N',
         GPSLatitude: '0/1 0/1 0/1',
@@ -507,19 +508,76 @@ for (const [id, name] of Object.entries({
   heic: '../../assets/readme/hubble-galaxy.jpg',
 })) {
   const source = readFileSync(output + name)
-  const pixels = ['apng', 'fax', 'psd', 'raw', 'bmp'].includes(id)
-    ? (await convert(source, { format: 'png', width: 300, ...(id === 'apng' ? { frame: 4 } : {}) }))
-        .bytes
+  const pixels = ['apng', 'fax', 'psd', 'raw', 'bmp', 'cut'].includes(id)
+    ? (
+        await convert(source, {
+          format: 'png',
+          width: 300,
+          ...(id === 'apng' ? { frame: 4 } : {}),
+          ...(id === 'cut' ? { tolerantDecoding: 'partial' } : {}),
+        })
+      ).bytes
     : source
-  save(
-    `thumbs/${id}.webp`,
-    await sharp(pixels, { failOn: 'none' })
-      .autoOrient()
-      .resize(288, 180, {
-        fit: id === 'logo' || id === 'fax' ? 'contain' : 'cover',
-        background: '#edf0fa',
-      })
-      .webp({ quality: 63 })
-      .toBuffer(),
-  )
+  const resize = (image: ReturnType<typeof sharp>) =>
+    image.resize(288, 180, {
+      fit: id === 'logo' || id === 'fax' ? 'contain' : 'cover',
+      background: '#edf0fa',
+    })
+  const right = resize(sharp(id === 'cut' ? nebula : pixels).autoOrient())
+  let left = resize(sharp(pixels))
+  switch (id) {
+    case 'adobe':
+    case 'p3':
+      left = resize(sharp(pixels, { ignoreIcc: true }))
+      break
+    case 'print':
+      left = resize(sharp(Buffer.concat([source.subarray(0, 2), source.subarray(18)])))
+      break
+    case 'logo':
+      left.flatten({ background: 'black' })
+      break
+    case 'hdr': {
+      const start = source.indexOf(Buffer.from([255, 216, 255]), 2)
+      left = resize(sharp(source.subarray(start)))
+      break
+    }
+    case 'depth':
+      left = resize(sharp(mask))
+      break
+    case 'apng':
+      left = resize(sharp(harbor))
+      break
+    case 'motion':
+      left = resize(sharp(ferry(1), { raw: { width: 640, height: 400, channels: 3 } }))
+      break
+    case 'screen':
+      left = resize(sharp(await sharp(source).resize(200).jpeg({ quality: 28 }).toBuffer()))
+      break
+    default: {
+      const note: Record<string, string> = {
+        position: 'GPS  0°, 0°',
+        raw: 'DNG',
+        psd: '2 layers',
+        bmp: 'BMP',
+        large: '96 MB',
+        heic: 'HEIC',
+        renamed: '.jpg ?',
+        sunrise: '8 bits',
+      }
+      if (note[id])
+        left.composite([
+          {
+            input: Buffer.from(
+              `<svg width="288" height="180" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="128" width="120" height="40" rx="8" fill="#101529"/><text x="24" y="155" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="white">${note[id]}</text></svg>`,
+            ),
+          },
+        ])
+    }
+  }
+  const corrected =
+    id === 'fax'
+      ? resize(sharp((await convert(source, { format: 'png', frame: 1, width: 300 })).bytes))
+      : right
+  save(`thumbs/${id}.webp`, await corrected.webp({ quality: 57 }).toBuffer())
+  save(`thumbs/${id}-before.webp`, await left.webp({ quality: 50 }).toBuffer())
 }

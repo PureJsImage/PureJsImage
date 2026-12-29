@@ -18,6 +18,131 @@ const heights =
 const packageGuide = (name: string) =>
   `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${name}.md`
 
+const uploadGuide = { href: '/guides/uploads/', label: 'Handle uploads and read the change codes' }
+const memoryGuide = { href: '/guides/image-memory/', label: 'Plan memory for one or more files' }
+const pictureInput: Parameter = {
+  name: 'input',
+  type: 'ConvertInput',
+  description:
+    'A path in Node.js, bytes, File, Blob, URL, ImageSource, chain or baseline JPEG stream. A browser cannot open a local path.',
+}
+const memoryOptions: Parameter[] = [
+  {
+    name: 'options.maxManagedBytes',
+    type: 'number',
+    default: 'off',
+    description:
+      'Maximum managed bytes for this job. A conversion stops if the bound is unknown or too high. Use a supported resize without describe or verify.',
+  },
+  {
+    name: 'options.memoryBudget',
+    type: 'MemoryBudget',
+    default: 'off',
+    description: 'Share reservations across calls. The smaller of the two limits applies.',
+  },
+]
+const streamLength: Parameter = {
+  name: 'options.inputBytes',
+  type: 'number',
+  default: 'undefined',
+  description:
+    'Exact length of a ReadableStream<Uint8Array>. Only for one baseline JPEG pass. Use a fresh stream after planning.',
+}
+const uploadOptions: Parameter[] = [
+  {
+    name: 'options.describe',
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Describe the upload and list losses with each change. Omit for streams and managed jobs.',
+  },
+  {
+    name: 'options.verify',
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Reopen each collected result and decode it. Cannot use a sink. A failed check throws VERIFICATION_FAILED with details.check.',
+  },
+  {
+    name: 'options.codecs',
+    type: 'readonly ImageCodec[]',
+    default: '[]',
+    description:
+      'Try these codecs before the built-in readers. HEIC requires explicit registration.',
+  },
+  {
+    name: 'options.name',
+    type: 'string',
+    default: 'file name if available',
+    description:
+      'Supply the original name for bytes. With describe, compare its extension and the declared Blob type with the header.',
+  },
+  {
+    name: 'options.limits',
+    type: 'InspectionLimits',
+    default: 'library limits',
+    description:
+      'Limit input bytes, pixels and decoded storage with maxInputBytes, maxPixels and maxDecodedBytes.',
+  },
+  ...memoryOptions,
+  signal,
+]
+const sourceFields: NonNullable<Method['fields']> = [
+  {
+    name: 'source',
+    type: 'SourceDescription | undefined',
+    description:
+      'With describe, read format, mimeType, bytes, upright width and height, stored size, orientation, kind, frames, pages, hasAlpha, bitDepth and color (model, profile, hdr). Check parts, metadata kinds, declared type matches and unchecked facts. A chain may have no single source.',
+  },
+  {
+    name: 'source.pictures',
+    type: 'readonly SourcePicture[]',
+    description:
+      'Main picture first. Each entry has a role and may have width, height, a byte range with exclusive end, dataset or frame. Read morePictures for the count beyond the first 64.',
+  },
+  {
+    name: 'changes',
+    type: 'readonly Change[]',
+    description:
+      'Read code (ChangeCode) and message. With describe, loss names the effect. The optional fields from and to hold a ChangeValue (string, number or flat object). Look at because for the requested field. A plan marks pixel-dependent changes with possible: true.',
+  },
+  {
+    name: 'recipe',
+    type: 'ConvertRecipe',
+    description:
+      'The settings used, including the chosen format and actual color policy. Save these to repeat a conversion.',
+  },
+]
+const resultFields: NonNullable<Method['fields']> = [
+  ...sourceFields,
+  {
+    name: 'checks',
+    type: 'readonly ConversionCheck[] | undefined',
+    description:
+      'With verify, each check reports name, expected, actual and ok. Checks cover the decoded file and its settings. They cannot judge visual quality.',
+  },
+]
+const planFields: NonNullable<Method['fields']> = [
+  {
+    name: 'managedMemory',
+    type: 'ManagedMemory',
+    description:
+      'Compare requiredBytes with maxBytes for fits or over. For unknown, read reason. The partial count is countedBytes. Each ManagedMemoryBuffer in buffers gives kind, bytes and outputs for this destination.',
+  },
+  {
+    name: 'strategy',
+    type: 'ConvertStrategy',
+    description:
+      'Read passes for outputs, scaleDenominators, retained buffers and purpose. The repeat field is none, quality or quality-and-size. Read reason for the choice.',
+  },
+]
+const recipes: Parameter = {
+  name: 'recipes',
+  type: 'Record<string, ConvertRecipe>',
+  description:
+    'Name each output. Each recipe takes the same fields as convert, including metadata and color.',
+}
+
 /** The functions that choose the codec or reader by themselves. */
 export const start: readonly Method[] = [
   {
@@ -68,12 +193,12 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
     id: 'convert',
     name: 'convert',
     runtime: 'Node.js',
+    unreleased: true,
     signature:
-      'convert(input: ImageInput | URL, recipe: Recipe, options?: ConvertOptions): Promise<Converted>',
-    summary:
-      'Resize, shrink or change the format of any image in one call. Finds the codec by itself.',
+      'convert(input: ConvertInput, recipe: ConvertRecipe, options?: ConvertOptions): Promise<ConvertResult | ConvertFacts>',
+    summary: 'Resize or change format. The upload options need a version after 0.33.0.',
     parameters: [
-      input,
+      pictureInput,
       {
         name: 'recipe.format',
         type: "'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'tiff' | 'cog' | 'npy' | 'ome-tiff' | 'ome-zarr'",
@@ -84,7 +209,7 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
         type: 'readonly string[]',
         default: 'undefined',
         description:
-          'The formats that the receiver takes. `convert` picks one from the pixels, and returns a file that already fits unchanged.',
+          'The formats the receiver accepts. A fitting file can come back unchanged if the metadata and color policies allow it.',
       },
       {
         name: 'recipe.width, recipe.height',
@@ -118,70 +243,211 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
         description: 'The largest file size. Lowers the quality first, then the size.',
       },
       {
-        name: 'options.limits',
-        type: 'object',
-        default: 'the library limits',
-        description: 'Refuse large files, such as `{ maxPixels: 40_000_000 }`.',
+        name: 'recipe.metadata',
+        type: "'none' | 'basic'",
+        default: 'strip on encode',
+        description:
+          'none removes private tags even with accept. basic writes available capture time, camera make and model, creator, credit and copyright. Credits can identify people. Omit basic for GIF.',
       },
+      {
+        name: 'recipe.color',
+        type: "'srgb' | 'keep'",
+        default: 'sRGB on encode',
+        description:
+          'keep retains a checked RGB profile when possible. Check recipe.color and COLOR_CONVERTED for a fallback. Omit keep for GIF.',
+      },
+      ...uploadOptions,
+      streamLength,
       {
         name: 'options.sink',
         type: 'ImageSink',
         default: 'undefined',
         description: 'Write the file there and return no `bytes`.',
       },
-      signal,
     ],
+    fields: resultFields,
     returns:
-      'A promise for an object with `bytes`, `mimeType`, `width`, `height`, `size`, the full `recipe`, and `changes` that lists what the output no longer holds.',
+      'ConvertResult includes bytes, mimeType, width, height, size, unchanged, exact and report. With a sink you get ConvertFacts without bytes or checks.',
     example: `import { writeFile } from 'node:fs/promises'
-import { convert } from 'purejsimage'
+import { convert } from 'purejsimage/convert'
 
-const small = await convert('photo.jpg', { format: 'webp', width: 480, maxBytes: 20_000 })
+const small = await convert('photo.jpg', {
+  format: 'webp', width: 480, maxBytes: 20_000, metadata: 'none', color: 'srgb'
+}, { describe: true, verify: true })
+console.log(small.source.format, small.checks.every(check => check.ok))
 await writeFile('small.webp', small.bytes)
 console.log(small.mimeType, small.width, small.height, small.size <= 20_000)`,
-    expected: 'Writes small.webp and prints `image/webp 480 296 true`.',
+    expected: 'Writes small.webp and prints `jpeg true` and `image/webp 480 296 true`.',
     pitfall:
-      'EXIF, XMP and the color profile are not copied. To keep them, use `createImageLibrary()` with `keepExif()`.',
+      'When accept returns the original file, it can retain tags. Use metadata: "none" for private uploads.',
     memory:
       'Photos are decoded and resized in rows where the format allows it. The finished file is in memory unless you pass `sink`.',
-    related: ['convert-many', 'inspect', 'resize'],
+    related: ['convert-many', 'explain-convert', 'memory-budget', 'inspect', 'resize'],
     source: 'src/convert/node.ts',
-    guide: { href: packageGuide('convert'), label: 'Every option of a recipe' },
+    guide: uploadGuide,
   },
   {
     id: 'convert-many',
     name: 'convertMany',
     runtime: 'Node.js',
+    unreleased: true,
     signature:
-      'convertMany(input: ImageInput | URL, recipes: Record<string, Recipe>, options?: ConvertOptions): Promise<Record<string, Converted>>',
-    summary: 'Make several files from one image, such as a thumbnail and a large copy.',
-    parameters: [
-      input,
-      {
-        name: 'recipes',
-        type: 'Record<string, Recipe>',
-        description: 'A name for each output and its recipe. See `convert()`.',
-      },
-      signal,
-    ],
-    returns: 'A promise for an object with the same names. Each value is a result of `convert()`.',
+      'convertMany(input: ConvertInput, recipes: Record<string, ConvertRecipe>, options?: ConvertOptions): Promise<Readonly<Record<string, ConvertResult>>>',
+    summary: 'Make named files from one image. The upload options need a version after 0.33.0.',
+    parameters: [pictureInput, recipes, streamLength, ...uploadOptions],
+    fields: resultFields,
+    returns: 'One ConvertResult per name. Read the fields below on each result.',
     example: `import { writeFile } from 'node:fs/promises'
-import { convertMany } from 'purejsimage'
+import { convertMany } from 'purejsimage/convert'
 
 const { large, square } = await convertMany('photo.jpg', {
-  large: { format: 'webp', width: 1024 },
-  square: { format: 'jpeg', width: 200, height: 200, fit: 'cover' },
-})
+  large: { format: 'webp', width: 1024, metadata: 'basic', color: 'keep' },
+  square: { format: 'jpeg', width: 200, height: 200, fit: 'cover', metadata: 'none' },
+}, { describe: true })
 await writeFile('large.webp', large.bytes)
 await writeFile('square.jpg', square.bytes)
 console.log(large.height, square.height)`,
     expected: 'Writes both files and prints `632 200`.',
     pitfall: 'One recipe that cannot be made fails the call, and you get none of the files.',
     memory:
-      'The photo is decoded once, or twice when a PNG keeps more than 8 bits. The finished files are in memory.',
-    related: ['convert', 'encode-to-size'],
+      'Compatible outputs can share a decode. The limit includes files retained from earlier passes.',
+    related: ['convert', 'explain-convert-many', 'encode-to-size'],
     source: 'src/convert/node.ts',
-    guide: { href: packageGuide('convert'), label: 'Every option of a recipe' },
+    guide: uploadGuide,
+  },
+  {
+    id: 'explain-convert',
+    name: 'explainConvert',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature:
+      'explainConvert(input: ConvertInput, recipe: ConvertRecipe, options?: ExplainConvertOptions): Promise<ConvertPlan>',
+    summary:
+      'Plan one conversion from headers. Detailed source and loss reporting needs a version after 0.33.0.',
+    parameters: [
+      pictureInput,
+      {
+        name: 'recipe',
+        type: 'ConvertRecipe',
+        description: 'Use the same recipe as convert, including metadata and color.',
+      },
+      ...uploadOptions,
+      streamLength,
+      {
+        name: 'options.destination',
+        type: "'collect' | 'sink'",
+        default: 'collect',
+        description:
+          'Plan for returned bytes or a sink without opening it. A plan does not run verification.',
+      },
+    ],
+    returns:
+      'Read width, height, kind, exact, unchanged, report, reads and memory. mimeType can depend on the pixels. managedMemory and strategy are optional on a single plan.',
+    fields: [...sourceFields, ...planFields],
+    example: `import { explainConvert } from 'purejsimage/convert'
+
+const plan = await explainConvert('photo.jpg',
+  { format: 'webp', width: 320, metadata: 'none' },
+  { describe: true }
+)
+console.log(plan.source.format, plan.width, plan.height)
+for (const change of plan.changes) {
+  console.log(change.code, change.loss, change.possible ? 'possible' : 'planned')
+}`,
+    expected: 'Prints `jpeg 320 197` followed by changes including RESIZED.',
+    pitfall:
+      'A plan cannot detect every damaged scan or predict every effect of a file size limit.',
+    memory:
+      'The decoder estimate alone omits other buffers. Ask for maxManagedBytes to check the whole job.',
+    related: ['convert', 'explain-convert-many', 'memory-budget'],
+    source: 'src/convert/node.ts',
+    guide: memoryGuide,
+  },
+  {
+    id: 'explain-convert-many',
+    name: 'explainConvertMany',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature:
+      'explainConvertMany(input: ConvertInput, recipes: Record<string, ConvertRecipe>, options?: ConvertOptions): Promise<ConvertManyPlan>',
+    summary:
+      'Plan the passes and peak managed bytes for named outputs. Import from purejsimage/convert. This needs a version after 0.33.0.',
+    parameters: [pictureInput, recipes, streamLength, ...uploadOptions],
+    returns:
+      'One ConvertManyPlan. Read outputs by recipe name and check managedMemory for the whole batch.',
+    fields: [
+      {
+        name: 'outputs',
+        type: 'Readonly<Record<string, ConvertPlan>>',
+        description: 'A plan per output. The peak includes files kept across passes.',
+      },
+      ...planFields,
+    ],
+    example: `import { convertMany, explainConvertMany } from 'purejsimage/convert'
+
+const recipes = {
+  thumb: { format: 'jpeg', width: 160 },
+  page: { format: 'jpeg', width: 640 }
+}
+const options = { maxManagedBytes: 32 * 1024 * 1024 }
+const plan = await explainConvertMany('photo.jpg', recipes, options)
+console.log(plan.managedMemory.status, plan.strategy.repeat)
+if (plan.managedMemory.status === 'fits') {
+  const files = await convertMany('photo.jpg', recipes, options)
+  console.log(files.thumb.width, files.page.width)
+}`,
+    expected: 'Prints `fits none` and `160 640`.',
+    pitfall:
+      'Separate estimates can miss files still in memory. Pass all recipes together and keep the limit on convertMany.',
+    memory: 'The planner can use another pass to fit a smaller budget. Stop on over or unknown.',
+    related: ['convert-many', 'explain-convert', 'memory-budget'],
+    source: 'src/convert/node.ts',
+    guide: memoryGuide,
+  },
+  {
+    id: 'memory-budget',
+    name: 'MemoryBudget',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature: 'new MemoryBudget(bytes: number)',
+    summary:
+      'Share a managed memory limit across concurrent conversions. Import from purejsimage/convert. This needs a version after 0.33.0.',
+    parameters: [
+      {
+        name: 'bytes',
+        type: 'number',
+        description: 'Positive whole number of bytes reserved across calls at one time.',
+      },
+    ],
+    returns: 'Pass the same instance as options.memoryBudget to convert or convertMany.',
+    fields: [
+      { name: 'maxBytes', type: 'number', description: 'Limit shared by the calls.' },
+      {
+        name: 'usedBytes',
+        type: 'number',
+        description: 'Bytes currently reserved, including header inspection.',
+      },
+    ],
+    example: `import { readFile } from 'node:fs/promises'
+import { convert, MemoryBudget } from 'purejsimage/convert'
+
+const memoryBudget = new MemoryBudget(32 * 1024 * 1024)
+const file = new Blob([await readFile('photo.jpg')])
+async function resize(width) {
+  return convert(file.stream(), { format: 'jpeg', width }, {
+    inputBytes: file.size, memoryBudget
+  })
+}
+const [a, b] = await Promise.all([resize(320), resize(640)])
+console.log(a.width, b.width, memoryBudget.usedBytes)`,
+    expected: 'Prints `320 640 0`.',
+    pitfall:
+      'Create the budget outside the handler. For a baseline JPEG stream, pass its exact inputBytes. Discard partial writes after an abort.',
+    memory:
+      'Calls wait in order and release reservations on success, cancellation or failure. Allow separate space for inputs, stream queues and completed files.',
+    related: ['convert', 'explain-convert-many'],
+    source: 'src/convert/budget.ts',
+    guide: memoryGuide,
   },
   {
     id: 'open-image',

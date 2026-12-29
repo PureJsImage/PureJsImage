@@ -1,7 +1,8 @@
 ---
-import { uploadExamples } from '../data/upload/examples.ts'
+import { quickAnswer, uploadExamples } from '../data/upload/examples.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 import { available, defaults, exampleCode, hosts } from '../scripts/upload-worker/settings.ts'
+import { highlightTypeScript } from '../utils/highlight-typescript.ts'
 import '../styles/upload.css'
 
 const title = 'Image upload test for JavaScript | PureJsImage'
@@ -32,16 +33,20 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
     <p id="failure" role="alert"></p>
     <section id="report" hidden>
       <div class="line"><h2 tabindex="-1" id="heading" aria-describedby="finding"></h2><button id="back">All examples</button></div>
-      <p id="finding"></p>
-      <div class="pair">
-        <figure><figcaption>A simple upload handler <span id="method"></span></figcaption><div class="view" id="before"></div></figure>
+      <p id="answer"></p><p id="finding"></p>
+      <div id="pair" class="pair">
+        <figure><figcaption><span id="step"></span> <span id="method"></span></figcaption><div class="view" id="before"></div></figure>
         <figure><figcaption id="afterTitle">Your web copy</figcaption><div class="view" id="after"></div></figure>
+        <input id="slider" type="range" aria-label="Compare pictures" min="0" max="100" value="50" hidden/>
       </div>
       <section class="box" id="inside">
-        <h3>Where the bytes go</h3>
+        <h3>Inside this file</h3>
+        <div id="embedded"></div>
         <div id="strip"></div>
         <div id="legend"></div>
         <p id="facts"></p>
+        <div id="summary"><section><h3>Kept</h3><ul id="kept"></ul></section><section><h3>Left out</h3><ul id="lost"></ul></section></div>
+        <details><summary>Exact sizes and changes</summary><ul id="exact"></ul></details>
         <details id="credit"><summary>Source and licence</summary><p></p></details>
       </section>
     </section>
@@ -54,17 +59,20 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
         <label>Memory per copy<select name="limit"><option value="0">No set limit</option>{[1,8,32,128,256,512].map(n=><option value={n}>{n} MiB</option>)}</select></label>
         <label id="pages" hidden>Page<select name="page"></select></label>
       </form>
-      <p>Up to 128, 256 and 480 pixels wide. Smaller pictures stay small. Height limits are 256, 512 and 960 pixels.</p>
+      <p>Up to 128, 256 and 480 pixels wide. Smaller pictures stay small. Tall pictures stop at 960 pixels high.</p>
       <div id="outputs" aria-live="polite"></div>
       <h3>Will it fit?</h3><p id="plan"></p><div id="bars"></div>
-      <p>The bars cover the memory the library manages for the largest copy. Allow more for the original, previews, saved copies and the app itself. One MiB is 1,048,576 bytes.</p>
+      <p id="boundNote">The bars cover the memory the library manages for the largest copy. Allow more for the original, previews, saved copies and the app itself. One MiB is 1,048,576 bytes.</p>
     </section>
     <section id="gallery">
       <h2>Try an example</h2>
       <div class="samples">
         {uploadExamples.map(e => (
           <button data-id={e.id} data-url={e.url} data-name={e.name} data-type={e.type} data-bytes={e.bytes} disabled>
-            <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}.webp`} alt="" />
+            <span class="flip">
+              <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}-before.webp`} alt="" />
+              <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}.webp`} alt="" />
+            </span>
             <strong>{e.title}</strong>
             <span>{e.special}</span>
           </button>
@@ -83,14 +91,23 @@ const canonical = 'https://purejsimage.com/image-upload-test/'
       <h2>Use these settings</h2>
       <p>Run <code>npm install purejsimage</code>. Choose where to run the JavaScript. The browser example uses a file picker. The Lambda and Worker examples run on a server.</p>
       <div class="line"><div id="hosts" role="group" aria-label="Runtime">{hosts.map(host=><button aria-pressed={host==='Browser'}>{host}</button>)}</div><button id="copy" aria-live="polite">Copy code</button></div>
-      <pre tabindex="0"><code id="snippet">{exampleCode(defaults,'Browser')}</code></pre>
+      <pre tabindex="0"><code id="snippet" set:html={highlightTypeScript(exampleCode(defaults,'Browser'))}></code></pre>
     </section>
     <section id="more">
-      <h2>What can an upload change?</h2>
+      <h2>Quick Answer</h2>
+      <p>{quickAnswer}</p>
+      <table>
+        <caption>What can an upload change?</caption>
+        <thead><tr><th>File</th><th>What goes wrong</th><th>What to do</th></tr></thead>
+        <tbody>{uploadExamples.map(e=><tr>
+          <th scope="row"><a href={`?example=${e.id}`}>{e.title}</a></th>
+          <td>{e.risk}</td><td>{e.remedy}</td>
+        </tr>)}</tbody>
+      </table>
       <p>A camera can store a photo on its side. If you erase the orientation tag first, the photo stays sideways. Turn it upright before removing the tag. An HDR photo adds a second picture that tells a screen where to restore highlights. Saving only the first picture loses that map.</p>
       <h3>How do I check the result?</h3>
       <p>Open a downloaded copy here again. Check the dimensions, picture count and reported metadata. Some readers cannot check every tag. Keep the original if you need to edit it later.</p>
-      <p><a href="/guides/react-image-upload/">React upload guide</a> · <a href="/guides/image-memory/">Memory limits</a> · <a href="/convert/">Image converter</a> · <a href="/image-upload-test.md">Markdown</a></p>
+      <p><a href="/guides/uploads/">Upload guide</a> · <a href="/guides/react-image-upload/">React upload guide</a> · <a href="/guides/image-memory/">Memory limits</a> · <a href="/convert/">Image converter</a> · <a href="/image-upload-test.md">Markdown</a></p>
     </section>
   </main>
   <script>

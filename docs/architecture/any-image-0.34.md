@@ -67,34 +67,34 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 ### A. Uploads
 
-- [ ] A01 `describe` names the main picture, gain map, depth picture, previews, alpha and unknown extras in JPEG, AVIF and HEIC with their sizes.
-- [ ] A02 A film at the end of a phone photo and other bytes after the image are reported.
-- [ ] A03 HEIC reports extra pictures and the same kinds of loss as the same photo in JPEG.
-- [ ] A04 Animation, pages, icon sizes, layers and still pictures have their own `kind`, with counts.
+- [x] A01 `describe` names the main picture, gain map, depth picture, previews, alpha and unknown extras in JPEG, AVIF and HEIC with their sizes. Tests in `tests/convert.test.ts`.
+- [x] A02 A film at the end of a phone photo and other bytes after the image are reported. Tests in `tests/convert.test.ts`.
+- [x] A03 HEIC reports extra pictures and the same kinds of loss as the same photo in JPEG. Tests in `tests/convert.test.ts`.
+- [x] A04 Animation, pages, icon sizes, layers and still pictures have their own `kind`, with counts. Tests in `tests/convert.test.ts`.
 - [ ] A05 The rule for the main picture and frame is documented and tested for each format.
-- [ ] A06 Orientation is right for all eight values in JPEG, PNG, WebP, AVIF, HEIC and TIFF, also when two sources disagree.
+- [x] A06 Orientation is right for all eight values in JPEG, PNG, WebP, AVIF, HEIC and TIFF, also when two sources disagree. The pixels of all 48 test files are equal to the turned original as PNG.
 - [ ] A07 `color: 'keep'` keeps Display P3 and other checked RGB profiles. Every color conversion can be reported.
 - [ ] A08 Transparency is kept, or filled and reported, in every pair of formats.
-- [ ] A09 A wrong extension or MIME type is reported and does not change the result.
+- [x] A09 A wrong extension or MIME type is reported and does not change the result. Tests in `tests/convert.test.ts`.
 - [x] A10 SVG, text, empty and shortened files get a message that says what to do. Tests in `tests/inspect-stray.test.ts`.
 - [ ] A11 `metadata: 'none'` holds for every output, also when `accept` could return the original.
 - [ ] A12 `metadata: 'basic'` writes the listed fields in JPEG, PNG, WebP and AVIF. Another reader confirms them.
-- [ ] A13 Each loss can be read by a program. Plan and result agree, and the plan marks what depends on pixels.
+- [x] A13 Each loss can be read by a program. Plan and result agree, and the plan marks what depends on pixels. All 417 conversions of the test uploads agree with their plan.
 - [x] A14 `verify: true` opens the finished file again and checks it against the recipe. Tests in `tests/convert-verify.test.ts`.
 - [x] A15 `convertMany` gives the same files in any order of recipes. Test in `tests/convert.test.ts`.
 - [ ] A16 The set of 145 uploads runs again on the final build, with an independent reader next to it.
 
 ### B. Memory
 
-- [ ] B01 PNG to JPEG with transparency filled. The bound is proven in `tests/working-memory.test.ts`. `convert` does not use it yet.
-- [ ] B02 JPEG with a file limit and `fit: 'inside'`. As B01.
-- [ ] B03 JPEG to WebP.
-- [ ] B04 PNG to WebP.
-- [ ] B05 WebP to JPEG and WebP to WebP.
-- [ ] B06 `convertMany` with one limit for all outputs, and `explainConvertMany`.
-- [ ] B07 `MemoryBudget` for calls that run at the same time.
-- [ ] B08 `plan.strategy`.
-- [ ] B09 Streaming input for baseline JPEG. The window is in `src/stream-source.ts`, tested in `tests/stream-source.test.ts`. `convert` does not use it yet.
+- [x] B01 PNG to JPEG with transparency filled. Tests in `tests/working-memory.test.ts`.
+- [x] B02 JPEG with a file limit and `fit: 'inside'`. Tests in `tests/working-memory.test.ts`.
+- [ ] B03 JPEG to WebP. The writer and reader have a bound. `convert` does not use it yet.
+- [ ] B04 PNG to WebP. The writer and reader have a bound. `convert` does not use it yet.
+- [ ] B05 WebP to JPEG and WebP to WebP. The writer and reader have a bound. `convert` does not use it yet.
+- [x] B06 `convertMany` with one limit for all outputs, and `explainConvertMany`. Tests in `tests/working-memory.test.ts`.
+- [x] B07 `MemoryBudget` for calls that run at the same time. Tests in `tests/working-memory.test.ts`.
+- [x] B08 `plan.strategy`. Tests in `tests/working-memory.test.ts`.
+- [x] B09 Streaming input for baseline JPEG, with `inputBytes`. Tests in `tests/stream-source.test.ts`.
 - [ ] B10 Each bound works at the exact number and is refused one byte below, with the same output bytes as the ordinary call.
 
 ### C. Speed and size

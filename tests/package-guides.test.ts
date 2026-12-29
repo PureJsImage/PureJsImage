@@ -10,7 +10,10 @@ import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides
 import { packedFiles, packedManifest } from '../scripts/stage-package.ts'
 import { describeBlocks } from '../src/blocks/index.ts'
 import type { ConvertRecipe } from '../src/convert/recipe.ts'
+import type { ConversionCheck } from '../src/convert/types.ts'
+import type { ImageErrorCode } from '../src/errors.ts'
 import { extract, inspect, readPoint } from '../src/inspect/node.ts'
+import type { ChangeCode } from '../src/programs/types.ts'
 
 const text = Object.fromEntries(
   Object.entries(packedFiles).map(([name, source]) => [name, readFileSync(source, 'utf8')]),
@@ -56,6 +59,7 @@ describe('packed guides', () => {
       'docs/locate.md': 8,
       'docs/pdf-pages.md': 6,
       'docs/tables.md': 6,
+      'docs/uploads.md': 9,
       'docs/view.md': 7,
     }
     expect(guides.toSorted()).toEqual(Object.keys(limits))
@@ -144,6 +148,71 @@ describe('packed guides', () => {
     expect(manifest.split('\n').slice(0, 6).join('\n')).toContain('AGENTS.md')
   })
 
+  it('lists each change, verification check and error once in the upload guide', () => {
+    function table(section: string, expected: Record<string, true>) {
+      const body = text['docs/uploads.md']?.split(`## ${section}\n`)[1]?.split('\n## ')[0] ?? ''
+      const codes = Array.from(body.matchAll(/^\| `(\w+)` \|/gmu), ([, code]) => code)
+      expect(codes.sort(), section).toEqual(Object.keys(expected).sort())
+    }
+    table('Changes', {
+      RESIZED: true,
+      LOSSY_ENCODING: true,
+      COLOR_CONVERTED: true,
+      HDR_TO_SDR: true,
+      MOTION_DROPPED: true,
+      AUDIO_DROPPED: true,
+      TIMING_ROUNDED: true,
+      LAYERS_MERGED: true,
+      TYPE_MISMATCH: true,
+      TURNED: true,
+      METADATA_DROPPED: true,
+      METADATA_NOT_CHECKED: true,
+      ALPHA_FLATTENED: true,
+      VALUES_TO_COLORS: true,
+      PRECISION_REDUCED: true,
+      LEVEL_USED: true,
+      FRAMES_DROPPED: true,
+      DATASETS_DROPPED: true,
+      PLANES_DROPPED: true,
+      PICTURES_DROPPED: true,
+      PARTS_NOT_DRAWN: true,
+      UNITS_DROPPED: true,
+      POSITION_DROPPED: true,
+      QUALITY_CHOSEN: true,
+      BLANK_OUTPUT: true,
+      VALUES_SCALED: true,
+      VALUES_CLIPPED: true,
+      MISSING_SAMPLES: true,
+      SOURCE_SHORTENED: true,
+    } satisfies Record<ChangeCode, true>)
+    table('Verify the result', {
+      format: true,
+      size: true,
+      bytes: true,
+      frames: true,
+      orientation: true,
+      alpha: true,
+      metadata: true,
+      color: true,
+      decodes: true,
+    } satisfies Record<ConversionCheck['name'], true>)
+    table('Errors', {
+      INVALID_INPUT: true,
+      TRUNCATED_INPUT: true,
+      LIMIT_EXCEEDED: true,
+      UNSUPPORTED_FORMAT: true,
+      UNSUPPORTED_OPERATION: true,
+      CHOOSE_DATASET: true,
+      CHOOSE_PLANE: true,
+      CHOOSE_COMPONENT: true,
+      CHOOSE_READER: true,
+      NOT_AN_IMAGE: true,
+      EXPECT_FAILED: true,
+      VERIFICATION_FAILED: true,
+      WORDS_FAILED: true,
+    } satisfies Record<ImageErrorCode, true>)
+  })
+
   it('lists every block and recipe field', () => {
     const blocks = text['docs/blocks.md']?.split('## Blocks')[1]?.split('## Results')[0]
     for (const { name } of describeBlocks()) expect.soft(blocks).toContain(`\`${name}\``)
@@ -211,7 +280,7 @@ describe('packed guides', () => {
   })
 
   it('describe HEIC as experimental and separate from the MIT license', () => {
-    for (const guide of ['README.md', 'docs/convert.md'])
+    for (const guide of ['README.md', 'docs/convert.md', 'docs/uploads.md'])
       expect(text[guide]?.replaceAll(/\s+/gu, ' '), guide).toMatch(
         /HEIC is experimental.+MIT license.+patent rights/u,
       )
