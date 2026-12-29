@@ -1779,6 +1779,21 @@ const accumulateVertical = (
   weights: Float64Array,
   first: number,
 ): void => {
+  // A two-tap filter can write both contributions in one pass. Round
+  // the first product exactly as storing it in the Float32 row would.
+  if (rows.length === 2) {
+    const a = rows[0],
+      b = rows[1]
+    if (!a || !b) throw missingRow()
+    if (a.start <= start && b.start <= start && a.end >= end && b.end >= end) {
+      const wa = weights[first] ?? 0,
+        wb = weights[first + 1] ?? 0
+      for (let i = start; i < end; i++) {
+        accumulated[i] = Math.fround((a.data[i] ?? 0) * wa) + (b.data[i] ?? 0) * wb
+      }
+      return
+    }
+  }
   accumulated.fill(0, start, end)
   let tap = 0
   for (; tap + 2 < rows.length; tap += 3) {

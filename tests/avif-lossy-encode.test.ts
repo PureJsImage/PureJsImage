@@ -737,3 +737,15 @@ describe('lossy AVIF encoding', () => {
       ).rejects.toThrow()
   })
 })
+
+it('keeps default AVIF bytes for flat edges next to directional texture', async () => {
+  const data = Uint8Array.from({ length: 65 * 69 * 3 }, (_, i) =>
+    i < 65 * 32 * 3 ? 119 : ((i * 17) ^ (i >>> 3)) & 255,
+  )
+  const bytes = await Image.fromRaw(data, { width: 65, height: 69, format: 'rgb8' })
+    .avif()
+    .toUint8Array()
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+    '8c51092799cfd7e16a63ae79274d4f8cc246bfc48e793994cc99bc686a488895',
+  )
+})
