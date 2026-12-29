@@ -1,14 +1,16 @@
 // The only boundary between the upload tool and the image library.
 import {
+  type ConversionCheck,
   type ConvertResult,
   convert,
   convertMany,
-  explainConvert,
+  explainConvertMany,
+  type SourceDescription,
 } from '../../../../src/convert/index.ts'
-import { inspect } from '../../../../src/inspect/index.ts'
+import { recognizeInputFormat, requiresOptIn } from '../../../../src/input-format.ts'
 import { defaultImageLimits } from '../../../../src/limits.ts'
-import { BlobSource } from '../../../../src/source.ts'
-import { available, defaults, job, type Settings } from './settings.ts'
+import { BlobSource, MemorySource } from '../../../../src/source.ts'
+import { defaults, job, type Settings } from './settings.ts'
 
 export interface RequestData {
   file: File
@@ -25,24 +27,75 @@ interface Output {
   height: number
   blob: Blob
   changes: string[]
+  checks: readonly ConversionCheck[]
 }
-// Only the facts available before convert can supply a source description.
-// File names stay in the document, never in the report.
-interface Description {
-  format: string
-  bytes: number
-  declared?: { mimeType: string }
-  stored?: { width: number; height: number }
-  width?: number
-  height?: number
-  orientation?: number
-  bitDepth?: number
-  hasAlpha?: boolean
-  frames: number
-  pages?: number
+// Prefetch code only. Neither a hint nor a file name selects the decoder.
+export async function warm(format: string) {
+  switch (format) {
+    case 'jpeg':
+      return import('../../../../src/codec-entries/jpeg.ts')
+    case 'png':
+      return import('../../../../src/codec-entries/png.ts')
+    case 'tiff':
+      return import('../../../../src/codec-entries/tiff.ts')
+    case 'psd':
+      return import('../../../../src/codec-entries/psd.ts')
+    case 'bmp':
+      return import('../../../../src/codec-entries/bmp.ts')
+    case 'webp':
+      return import('../../../../src/codec-entries/webp.ts')
+    case 'dng':
+      return import('../../../../src/scientific/formats/dng/header.ts')
+  }
 }
+
+// Read only verified output. Basic can write ASCII fields in EXIF and the rest in XMP.
+async function written(file: ConvertResult) {
+  const codec =
+    file.mimeType === 'image/jpeg'
+      ? (await import('../../../../src/codec-entries/jpeg.ts')).jpegCodec
+      : file.mimeType === 'image/avif'
+        ? (await import('../../../../src/codec-entries/avif.ts')).avifCodec
+        : (await import('../../../../src/codec-entries/webp.ts')).webpCodec
+  const saved = await codec.preservedMetadata?.(new MemorySource(file.bytes), defaultImageLimits, {
+    icc: false,
+    exif: true,
+    xmp: true,
+  })
+  const values: string[] = []
+  if (saved?.exif) {
+    const { basicExif } = await import('../../../../src/codecs/jpeg-credits.ts')
+    const labels = new Map([
+      [271, 'Make'],
+      [272, 'Model'],
+      [315, 'Creator'],
+      [0x8298, 'Copyright'],
+      [0x9003, 'Time'],
+      [0x9011, 'UTC offset'],
+      [0x9291, 'Fraction of a second'],
+    ])
+    for (const { tag, bytes } of basicExif(saved.exif, () => {})) {
+      const label = labels.get(tag)
+      if (label) values.push(`${label} · ${new TextDecoder().decode(bytes.subarray(0, -1))}`)
+    }
+  }
+  const { readXmp } = await import('../../../../src/photo-metadata.ts')
+  const packet = await readXmp(file.bytes)
+  if (packet) {
+    const { parseBoundedXml } = await import('../../../../src/xmp-xml.ts')
+    function read(node: ReturnType<typeof parseBoundedXml>, label = '') {
+      const next =
+        node.localName === 'creator' ? 'Creator' : node.localName === 'rights' ? 'Copyright' : label
+      if (node.text) values.push(`${next || node.localName} · ${node.text}`)
+      for (const child of node.children) read(child, next)
+    }
+    read(parseBoundedXml(new TextEncoder().encode(packet)))
+  }
+  return values
+}
+
 export interface Report {
-  source: Description
+  source: SourceDescription
   facts: string[]
   parts: Part[]
   outputs: Output[]
@@ -56,7 +109,8 @@ export interface Report {
   jpegBytes?: number
   precise?: Blob
   embedded: { label: string; blob: Blob }[]
-  tall: boolean
+  checks?: readonly ConversionCheck[]
+  written?: string[]
   format: Settings['format']
   losses: string[]
   cameraTagsRemoved?: boolean
@@ -68,7 +122,12 @@ export interface Report {
   path: string
   required?: number
 }
-export type Reply = { stage: string } | { error: string } | { consent: true } | { report: Report }
+export type Reply =
+  | { poster: Blob; frame: Blob; frames: number }
+  | { stage: string }
+  | { error: string }
+  | { consent: true }
+  | { report: Report }
 
 function blob(bytes: Uint8Array, type: string) {
   return new Blob([Uint8Array.from(bytes)], { type })
@@ -199,27 +258,23 @@ async function browserView(input: Blob, width: number, height: number) {
 
 async function jpegDetails(file: File, result: Report) {
   const { jpegCodec } = await import('../../../../src/codec-entries/jpeg.ts')
-  const source = new BlobSource(file)
-  const meta = await jpegCodec.metadata(source, defaultImageLimits)
-  const held = await jpegCodec.preservedMetadata?.(source, defaultImageLimits)
-  const gps = held?.exif && locationTags(held.exif)
-  if (held?.exif) result.facts.push(gps ? 'EXIF with position tags' : 'EXIF')
-  if (held?.icc) result.facts.push('ICC color profile')
-  if (meta.colorSpace)
-    result.facts.push(meta.colorSpace === 'ycbcr' ? 'YCbCr' : meta.colorSpace.toUpperCase())
+  const { source } = result
   const bytes = new Uint8Array(await file.arrayBuffer())
   result.parts = jpegParts(bytes)
   const last = result.outputs.at(-1)
   if (!last) return
-  if (gps) {
+  if (source.metadata.includes('position')) {
+    const held = await jpegCodec.preservedMetadata?.(new BlobSource(file), defaultImageLimits)
+    const gps = held?.exif && locationTags(held.exif)
+
     result.mode = 'gps'
-    result.tags = gps.tags
+    result.tags = gps?.tags ?? ['Position']
     result.label = 'Rename only'
     result.comparison = await browserView(file, last.width, last.height)
     result.message = 'Renaming the original leaves the position in the file.'
     return
   }
-  if (meta.colorSpace === 'ycck' || meta.colorSpace === 'cmyk') {
+  if (source.color?.model === 'cmyk') {
     const stripped = without(bytes, 238, 'Adobe')
     if (stripped.size !== file.size) {
       result.label = 'Adobe marker removed'
@@ -234,51 +289,37 @@ async function jpegDetails(file: File, result: Report) {
       return
     }
   }
-  if (meta.orientation && meta.orientation !== 1) {
+  if (source.orientation && source.orientation !== 1) {
     result.comparison = await preview(without(bytes, 225, 'Exif'))
     result.message =
       'The simple handler removes the orientation tag before turning the picture. The web copy turns it upright first.'
     result.label = 'Orientation tag removed'
     return
   }
-  if (meta.auxiliaryImages) {
-    const { inspectGainMapImage } = await import('../../../../src/hdr/index.ts')
-    const hdr = await inspectGainMapImage(bytes)
-    if (hdr.status === 'valid' && hdr.container === 'jpeg') {
-      const { start, end } = hdr.gainMapRange
-      result.mode = 'extra'
-      result.label = 'HDR gain map'
-      result.facts.push(
-        `HDR gain map ${hdr.gainMapDimensions.width} × ${hdr.gainMapDimensions.height}`,
-      )
-      result.message =
-        'Saving only the main photo loses the map that tells an HDR screen how much to brighten each area. These web copies leave it out too.'
-      result.comparison = await preview(file.slice(start, end))
-      result.parts = [
-        { label: 'Photo and headers', bytes: start },
-        { label: 'Gain map', bytes: end - start },
-      ]
-      if (end < file.size) result.parts.push({ label: 'Other bytes', bytes: file.size - end })
-      return
-    }
-    result.facts.push(`${meta.auxiliaryImages} extra pictures`)
+  const gain = source.pictures.find((p) => p.role === 'gain-map')
+  if (gain?.range) {
+    const [start, end] = gain.range
+    result.mode = 'extra'
+    result.label = 'HDR gain map'
+    result.message =
+      'Saving only the main photo loses the map that tells an HDR screen how much to brighten each area. These web copies leave it out too.'
+    result.comparison = await preview(file.slice(start, end))
+    result.parts = [
+      { label: 'Photo and headers', bytes: start },
+      { label: 'Gain map', bytes: end - start },
+    ]
+    if (end < file.size) result.parts.push({ label: 'Other bytes', bytes: file.size - end })
+    return
   }
   const { readXmp } = await import('../../../../src/photo-metadata.ts')
-  const offset = new TextDecoder()
-    .decode(bytes.subarray(0, 65536))
-    .match(/GCamera:MicroVideoOffset="(\d+)"/)?.[1]
-  const start = file.size - Number(offset)
-  if (
-    start > 0 &&
-    start + 12 < file.size &&
-    bytes[start - 2] === 255 &&
-    bytes[start - 1] === 217 &&
-    new TextDecoder().decode(bytes.subarray(start + 4, start + 8)) === 'ftyp'
-  ) {
-    const packet = await readXmp(bytes.subarray(0, start)).catch(() => undefined)
+  if (source.parts?.includes('motion')) {
+    const start = source.pictures[0]?.range?.[1] ?? 0
     if (
-      packet?.includes('GCamera:MotionPhoto="1"') &&
-      packet.includes(`GCamera:MicroVideoOffset="${offset}"`)
+      start > 0 &&
+      start + 12 < file.size &&
+      bytes[start - 2] === 255 &&
+      bytes[start - 1] === 217 &&
+      new TextDecoder().decode(bytes.subarray(start + 4, start + 8)) === 'ftyp'
     ) {
       result.mode = 'extra'
       result.label = 'Film'
@@ -289,12 +330,12 @@ async function jpegDetails(file: File, result: Report) {
         { label: 'Film', bytes: file.size - start },
       ]
       result.comparison = file.slice(start, file.size, 'video/mp4')
-      result.facts.push('Motion photo', 'XMP')
       return
     }
   }
-  const xmp = await readXmp(bytes).catch(() => undefined)
-  if (xmp) result.facts.push('XMP')
+  const xmp = source.pictures.some((p) => p.role === 'depth')
+    ? await readXmp(bytes).catch(() => undefined)
+    : undefined
   const mask = xmp?.match(/GDepth:Data="([A-Za-z0-9+/=]+)"/)?.[1]
   if (mask && mask.length < 4000000 && xmp?.includes('http://ns.google.com/photos/1.0/depthmap/')) {
     result.comparison = await preview(
@@ -305,12 +346,11 @@ async function jpegDetails(file: File, result: Report) {
     )
     result.mode = 'extra'
     result.label = 'Depth picture'
-    result.facts.push('Depth picture')
     result.message =
       'A flat copy loses the distance information used to blur the background. The web copies also leave it out.'
     return
   }
-  if (held?.icc) {
+  if (source.metadata.includes('icc')) {
     // Compare the same JPEG decoder with and without the original profile.
     result.comparison = await preview(without(bytes, 226, 'ICC_PROFILE'))
     result.divider = true
@@ -345,7 +385,7 @@ async function detail(input: Blob) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('Cannot draw a detail')
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(bitmap, 116, 43, 90, 60, 0, 0, 720, 480)
+  ctx.drawImage(bitmap, 77, 29, 90, 60, 0, 0, 720, 480)
   bitmap.close()
   return canvas.convertToBlob()
 }
@@ -353,64 +393,35 @@ async function detail(input: Blob) {
 export async function processFile(
   { file, settings, first }: RequestData,
   stage: (message: string) => void,
+  showFrame: (message: Reply) => void,
 ): Promise<Reply> {
-  const { options } = job(settings)
-  const details = await inspect(file, { limits: options.limits })
-  const heic = details.format?.includes('HEIF') || details.format?.includes('HEIC')
+  const header = new Uint8Array(await file.slice(0, 65536).arrayBuffer())
+  const heic = requiresOptIn(recognizeInputFormat(header)?.registeredFormat)
   if (heic && !settings.heic) return { consent: true }
   const codec = heic
     ? (await import('../../../../src/codec-entries/experimental/heic.ts')).experimentalHeicCodec
     : undefined
+  const { options } = job(settings)
   const args = codec ? { ...options, codecs: [codec] } : options
-  const format = codec ? 'HEIC' : (details.format ?? 'Unknown')
-  const data = details.image
-  const extra =
-    codec ??
-    (format === 'TIFF'
-      ? (await import('../../../../src/codec-entries/tiff.ts')).tiffCodec
-      : format === 'PNG'
-        ? (await import('../../../../src/codec-entries/png.ts')).pngCodec
-        : undefined)
-  const meta = await extra?.metadata(new BlobSource(file), defaultImageLimits)
-  const pages = format === 'TIFF' ? (meta?.frames ?? 1) : 1
-  const width = meta?.width ?? data?.width ?? details.datasets[0]?.width
-  const height = meta?.height ?? data?.height ?? details.datasets[0]?.height
-  const orientation = meta?.orientation ?? data?.orientation
-  const bits = meta?.bitDepth ?? data?.bitDepth
-  const facts: string[] = []
-  if (width && height && width * height > options.limits.maxPixels)
+  stage('Checking memory')
+  let { recipes } = job(settings)
+  let plan = await explainConvertMany(file, recipes, args)
+  const source = plan.outputs.large?.source
+  if (!source) throw Error('Could not read this picture.')
+  const { width, height, bitDepth: bits, frames, pages = 1 } = source
+  const format = source.format
+  if (width * height > options.limits.maxPixels)
     throw Error('This picture exceeds the 32 million pixel limit.')
-  if (meta?.resolutionLevels && meta.resolutionLevels > 1)
-    facts.push(`${meta.resolutionLevels} sizes`)
-  if (details.layers) facts.push(`${details.layers.count} layers`)
-  const frames = meta?.frames ?? details.datasets[0]?.frames ?? 1
-  if (frames > 100 || (width && height && frames > 1 && width * height * frames > 64000000))
+  if (frames > 100 || width * height * frames > 64000000)
     throw Error('Too many pixels across the frames for this preview.')
-  // A JPEG copy of a large JPEG has a known memory bound today.
-  const large = width && height && width * height > 8000000 && format === 'JPEG'
-  if (first && large) settings = { ...settings, format: 'jpeg' }
-  const swap = orientation && orientation >= 5
-  const tall = !!(width && height && (swap ? width > 2 * height : height > 2 * width))
-  settings = { ...settings, tall }
-  const { recipes } = job(pages > 1 ? { ...settings, frame: settings.frame ?? 1 } : settings)
+  if (first && (pages > 1 || (width * height > 8000000 && format === 'jpeg'))) {
+    settings = pages > 1 ? { ...settings, frame: 1 } : { ...settings, format: 'jpeg' }
+    recipes = job(settings).recipes
+    plan = await explainConvertMany(file, recipes, args)
+  }
+  const facts: string[] = []
   const result: Report = {
-    source: {
-      format,
-      bytes: file.size,
-      ...(file.type ? { declared: { mimeType: file.type } } : {}),
-      ...(width && height
-        ? {
-            stored: { width, height },
-            width: swap ? height : width,
-            height: swap ? width : height,
-          }
-        : {}),
-      ...(orientation ? { orientation } : {}),
-      ...(bits ? { bitDepth: bits } : {}),
-      ...(data?.hasAlpha !== undefined ? { hasAlpha: data.hasAlpha } : {}),
-      ...(pages > 1 ? { pages } : {}),
-      frames: pages > 1 ? 1 : frames,
-    },
+    source,
     facts,
     outputs: [],
     parts: [],
@@ -421,55 +432,43 @@ export async function processFile(
     embedded: [],
     losses: [],
     format: settings.format,
-    tall,
   }
-  if (large) {
+  if (width * height > 8000000 && format === 'jpeg') {
     result.mode = 'memory'
     result.label = 'All pixels in memory'
     result.message =
       'A canvas uses four bytes per pixel. Each square shows how much memory that step takes.'
-  } else if (details.layers) {
+  } else if (source.kind === 'layers') {
     result.message = 'A flat preview loses the separate layers. Keep the original for editing.'
-    result.losses.push('Editable layers')
-  } else if (bits && bits > 8) {
-    result.message = 'An eight-bit canvas rounds the original shades.'
   }
-  stage('Checking memory')
-  const plan = await explainConvert(file, recipes.large, {
-    ...args,
-    maxManagedBytes: options.maxManagedBytes ?? 512 * 1024 ** 2,
-  })
   const memory = plan.managedMemory
-  const read = plan.reads.scaleDenominator
-  result.path = [
-    settings.limit ? 'Each size runs separately.' : 'One call makes all three sizes.',
-    plan.memory.wholePicture ? 'A step holds the whole picture.' : '',
-    read > 1 ? `The decoder reads at 1/${read} scale.` : '',
-    `The largest copy needs ${plan.memory.outputPixelBytes.toLocaleString('en-US')} bytes for its output pixels.`,
-  ]
-    .filter(Boolean)
-    .join(' ')
-  if (memory?.requiredBytes !== undefined) result.required = memory.requiredBytes
-  if (settings.limit && memory?.status !== 'fits') {
+  const passes = plan.strategy.passes
+  result.path = [...new Set(passes.map((p) => p.purpose))].join(' ')
+  if (memory.requiredBytes !== undefined) result.required = memory.requiredBytes
+  if (settings.limit && memory.status !== 'fits') {
     result.refused =
-      memory?.status === 'over'
-        ? 'The largest copy exceeds this limit.'
+      memory.status === 'over'
+        ? 'These copies exceed this limit.'
         : 'There is no known bound for this conversion. No copies were made.'
     return { report: result }
   }
-  stage('Making three sizes')
-  const files: Record<string, ConvertResult> = {}
+  stage('Making and checking the copies')
+  // Show the actual first frame while encoding the complete animation.
+  const cover =
+    format === 'png' && frames > 1 ? await poster(file).catch(() => undefined) : undefined
+  if (cover && first) {
+    const frame = await preview(file, 0).catch(() => undefined)
+    if (frame) showFrame({ poster: cover, frame, frames })
+  }
+  let files: Record<string, ConvertResult>
   try {
-    if (settings.limit && !available.explainConvertMany) {
-      for (const [key, recipe] of Object.entries(recipes))
-        files[key] = await convert(file, recipe, args)
-    } else Object.assign(files, await convertMany(file, recipes, args))
+    files = await convertMany(file, recipes, args)
   } catch (error) {
     if (
       error instanceof Error &&
       'code' in error &&
       error.code === 'TRUNCATED_INPUT' &&
-      format === 'JPEG'
+      format === 'jpeg'
     ) {
       result.refused = 'The JPEG ends early. Choose a complete file.'
       result.label = 'Half a file accepted'
@@ -485,34 +484,39 @@ export async function processFile(
     }
     throw error
   }
+  const finished = files.large
+  if (!finished?.source || !finished.checks) throw Error('Missing file checks.')
+  result.source = finished.source
+  result.checks = finished.checks
+  if (settings.metadata === 'basic') result.written = await written(finished)
   for (const [name, f] of Object.entries(files)) {
+    if (name !== 'large' && (name === 'small' ? files.medium : finished)?.width === f.width)
+      continue
     result.outputs.push({
       name,
       width: f.width,
       height: f.height,
       blob: blob(f.bytes, f.mimeType),
+      checks: f.checks ?? [],
       changes: f.changes.map((c) => c.message),
     })
   }
   stage('Comparing the pictures')
   const largest = result.outputs.at(-1)
   // Only the adapter interprets conversion changes. The page renders facts.
-  const changes = files.large?.changes ?? []
-  if (largest && width && height && largest.width * largest.height < width * height)
-    result.losses.push('Full resolution')
-  for (const change of changes) {
-    if (change.code === 'METADATA_DROPPED') {
-      if (change.message.includes('EXIF')) {
-        result.cameraTagsRemoved = true
-        result.losses.push('Camera tags')
-      }
-      if (change.message.includes('ICC')) result.losses.push('Original color profile')
-      if (change.message.includes('XMP')) result.losses.push('XMP tags')
-    }
-    if (change.code === 'PRECISION_REDUCED') result.losses.push('Extra precision')
-    if (change.code === 'ALPHA_FLATTENED') result.losses.push('Transparency')
-    if (change.code === 'FRAMES_DROPPED')
+  const changes = finished.changes
+  result.cameraTagsRemoved =
+    source.metadata.includes('exif') &&
+    finished.checks.some((c) => c.name === 'metadata' && c.actual === 'none')
+  for (const c of changes) {
+    if (c.code === 'RESIZED') result.losses.push('Full resolution')
+    else if (c.code === 'PRECISION_REDUCED') result.losses.push('Extra precision')
+    else if (c.code === 'ALPHA_FLATTENED') result.losses.push('Transparency')
+    else if (c.code === 'LAYERS_MERGED') result.losses.push('Editable layers')
+    else if (c.code === 'FRAMES_DROPPED')
       result.losses.push(pages > 1 ? 'Other pages' : 'Other frames')
+    else if (c.loss === 'metadata' || c.loss === 'pictures' || c.loss === 'time')
+      result.losses.push(c.message)
   }
   if (largest && frames > 1 && pages === 1 && !changes.some((c) => c.code === 'FRAMES_DROPPED')) {
     result.keepsAnimation = true
@@ -523,7 +527,7 @@ export async function processFile(
   }
   if (!largest) throw Error('Missing conversion')
   try {
-    if (codec && (meta?.resolutionLevels ?? 0) > 1) {
+    if (codec && source.pictures.some((p) => p.role === 'preview')) {
       const { createImageLibrary } = await import('../../../../src/browser.ts')
       const { pngCodec } = await import('../../../../src/codec-entries/png.ts')
       const image = await createImageLibrary([codec, pngCodec]).open(file, {
@@ -535,8 +539,11 @@ export async function processFile(
         blob: await image.resize({ width: 160, height: 160, fit: 'inside' }).png().toBlob(),
       })
     }
-    if (details.layers) {
-      for (const layer of details.layers.items.slice(0, 6)) {
+    if (source.kind === 'layers') {
+      for (const [index, layer] of source.pictures
+        .filter((p) => p.role === 'layer')
+        .slice(0, 6)
+        .entries()) {
         if (layer.dataset === undefined) continue
         const out = await convert(
           file,
@@ -544,12 +551,12 @@ export async function processFile(
           { limits: jobLimits },
         )
         result.embedded.push({
-          label: `Layer ${layer.index + 1}`,
+          label: `Layer ${index + 1}`,
           blob: blob(out.bytes, out.mimeType),
         })
       }
     }
-    if (details.dng?.pictures.some((p) => p.role === 'preview' && p.compression === 7)) {
+    if (format === 'dng') {
       const { header, one } = await import('../../../../src/scientific/formats/dng/header.ts')
       const d = await header(new BlobSource(file), {})
       for (const pic of d.info.pictures
@@ -571,9 +578,9 @@ export async function processFile(
             blob: await preview(file.slice(start, start + size)),
           })
       }
-      result.message = 'The camera file contains sensor samples and a JPEG preview.'
+      result.message = changes.find((c) => c.code === 'LEVEL_USED')?.message ?? ''
     }
-    if (format === 'JPEG')
+    if (format === 'jpeg')
       await jpegDetails(file, result).catch(() => facts.push('Extra pictures not fully checked'))
     if (pages > 1) {
       for (let i = 0; i < Math.min(6, pages); i++)
@@ -582,15 +589,14 @@ export async function processFile(
           blob: i === (settings.frame ?? 1) ? largest.blob : await preview(file, i),
         })
       result.message = 'A single copy saves one page. Choose a page below.'
-    } else if (format === 'PNG' && frames > 1) {
-      const cover = await poster(file)
+    } else if (format === 'png' && frames > 1) {
       if (cover) {
         result.label = 'Poster only'
         result.comparison = cover
         facts.push('Separate poster')
         result.message = `Reading the poster misses all ${frames} frames. ${result.keepsAnimation ? 'The web copy keeps the animation.' : 'This copy saves one frame.'}`
       }
-    } else if (format === 'PNG' && bits === 16 && width && height && width * height <= 2000000) {
+    } else if (format === 'png' && bits === 16 && width && height && width * height <= 2000000) {
       const png = await convert(
         file,
         { format: 'png', width: largest.width, height: largest.height },
@@ -606,8 +612,8 @@ export async function processFile(
           'The web copy rounds the shades to 8 bits. A 16-bit PNG keeps finer steps for editing. Your screen may show both alike.'
       }
     } else if (
-      format === 'PNG' &&
-      !data?.hasAlpha &&
+      format === 'png' &&
+      !source.hasAlpha &&
       width &&
       height &&
       width >= 1200 &&
@@ -617,21 +623,23 @@ export async function processFile(
       largest.width >= 206 &&
       largest.height >= 103
     ) {
+      const sample = result.outputs[0]
+      if (!sample) throw Error('No small copy')
       const other = await convert(
         file,
-        { format: 'jpeg', width: largest.width, maxBytes: largest.blob.size },
+        { format: 'jpeg', width: sample.width, maxBytes: sample.blob.size },
         { limits: jobLimits },
       )
-      if (other.width === largest.width && other.height === largest.height) {
+      if (other.width === sample.width && other.height === sample.height) {
         result.mode = 'detail'
         result.jpegBytes = other.bytes.length
         result.comparison = await detail(blob(other.bytes, other.mimeType))
-        result.alternate = await detail(largest.blob)
+        result.alternate = await detail(sample.blob)
         result.label = 'JPEG at the same byte limit'
         result.message =
-          'Both copies have the same byte limit. Compare the same 90 × 60 pixels at 8×.'
+          'The two small copies have the same byte limit. Compare the same 90 × 60 pixels at 8×.'
       }
-    } else if (data?.hasAlpha && settings.format !== 'jpeg') {
+    } else if (source.hasAlpha && settings.format !== 'jpeg') {
       const bitmap = await createImageBitmap(largest.blob)
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
       const ctx = canvas.getContext('2d')
@@ -652,7 +660,11 @@ export async function processFile(
       }
       bitmap.close()
     }
-    if (format === 'WebP' && (file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name))) {
+    if (
+      format === 'webp' &&
+      (source.declared?.mimeTypeMatches === false || source.declared?.nameMatches === false) &&
+      (source.declared.mimeType === 'image/jpeg' || /\.jpe?g$/i.test(file.name))
+    ) {
       result.mode = 'signature'
       result.label = 'Trust the .jpg label'
       result.signature = Array.from(new Uint8Array(await file.slice(0, 12).arrayBuffer()))
@@ -663,12 +675,11 @@ export async function processFile(
   }
   if (result.mode === 'extra' && result.comparison) {
     result.embedded.push({ label: result.label, blob: result.comparison })
-    result.losses.push(result.label)
   }
   if (result.mode === 'memory' && result.required === undefined)
     result.message =
       'A canvas uses four bytes per pixel. There is no known upper bound for this conversion.'
-  if (format === 'BMP') {
+  if (format === 'bmp') {
     result.mode = 'file'
     result.label = 'Keep the original'
     result.message = 'Compare the space taken by the original and the largest web copy.'
