@@ -72,5 +72,5 @@
   "notes": [
     "tesseract 5.5.0 read these words from the picture. Some can be wrong or missing. Compare them with the picture."
   ],
-  "madeBy": "purejsimage 0.32.0"
+  "madeBy": "purejsimage 0.33.0"
 }

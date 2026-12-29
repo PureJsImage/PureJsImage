@@ -102,7 +102,7 @@ if (picture) await writeFile('crop.png', picture.bytes, { flag: 'wx' })`
             <img src={photo} width="6000" height="4000" alt="Old Faithful sending a plume of steam and water into a blue sky" />
             <figcaption><a href={photo} download="geyser.jpg">Download geyser.jpg</a> (6000 × 4000). <a href="https://commons.wikimedia.org/wiki/File:Old_Faithful_(121394).jpg">Old Faithful, USGS</a>, public domain.</figcaption>
           </figure>
-          <p>Try the photo in the <a href="/tools/image-memory-calculator/#live">memory calculator</a> or follow along in Node.js 26. The examples need a version after 0.32.0. Run <code>npm install purejsimage</code> in an empty folder and check <code>npm ls purejsimage</code>. If npm has an older version, <a href="/guides/image-memory/">install a local build</a>.</p>
+          <p>Try the photo in the <a href="/tools/image-memory-calculator/#live">memory calculator</a> or follow along in Node.js 26. The examples need version 0.33.0 or newer. Run <code>npm install purejsimage</code> in an empty folder and check <code>npm ls purejsimage</code>.</p>
           <p>Save the photo in that folder. Put this code in <code>photo.mjs</code> and run <code>node photo.mjs</code>. The call to <code>explainConvert</code> reads the headers and works out an upper bound for each way of returning the JPEG.</p>
           <RecipeCode id="photo-plan" label="photo.mjs" code={plan} />
           <p>The first line reads <code>collect over 8780929</code>. The default is to collect the encoded chunks and copy them into one byte array. The encoder has to allow for a file whose size it won’t know until the last row. A crowd of people can take more bytes to encode than a clear sky of the same dimensions.</p>

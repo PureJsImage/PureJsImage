@@ -123,7 +123,7 @@ The defaults are 268,435,456 pixels, 256 MiB of input and 1 GiB of decoded data.
 
 ### Read the limit and decide whether to retry
 
-This needs a version after 0.32.0. Check `error.code` first. When available, `error.details`
+This needs version 0.33.0 or newer. Check `error.code` first. When available, `error.details`
 gives the `stage`, the name of the `limit`, its `unit`, the amount `allowed` and the amount
 `required`. A missing amount is unknown. For example, a source with 6,000 × 4,000 pixels
 needs `maxPixels` of at least 24,000,000 even if you want a small thumbnail.

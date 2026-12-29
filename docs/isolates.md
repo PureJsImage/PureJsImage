@@ -42,7 +42,7 @@ uses the file once. The host removes it from the map before starting work.
 
 ## Make one file for the isolate
 
-For PDFs only, use `purejsimage/cite/pdf`. This needs a version after 0.32.0.
+For PDFs only, use `purejsimage/cite/pdf`. This needs version 0.33.0 or newer.
 For other files or earlier versions, use `purejsimage/cite` in both imports.
 For the test recorded at `582dd9bdb`, we ran esbuild on Node.js 26.15.1 to bundle the
 [citation job](../examples/cloudflare-dynamic-worker/jobs/cite.ts) for browsers. After
@@ -110,7 +110,7 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-To run the sample PDF and TIFF jobs without browser APIs, use a version after 0.32.0.
+To run the sample PDF and TIFF jobs without browser APIs, use version 0.33.0 or newer.
 Use a browser bundle and give it a Uint8Array made in its own context.
 These results apply to the four sample inputs. Other fonts, metadata or embedded pictures can
 need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane.
@@ -204,7 +204,7 @@ There is no shell, npm or network. Timers cannot stop a loop.
 The citation uses `limits.maxWorkingBytes` and `limits.maxPageSteps`. They cover work inside
 the job. The host must still budget for the module, upload, response and concurrent requests.
 For a photo, [limit one conversion](image-memory.md) with `maxManagedBytes`.
-This needs a version after 0.32.0. If the plan
+This needs version 0.33.0 or newer. If the plan
 refuses before writing, retry once with a sink only when it offers `sameOutput: true`.
 Otherwise stop, report the requirement or reason and ask.
 

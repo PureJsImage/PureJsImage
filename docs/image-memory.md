@@ -7,7 +7,7 @@ If collecting the file costs too much, a sink can write the same bytes as they a
 
 ## Resize an upload
 
-The memory option needs a version after 0.32.0. With Node.js 26, run `npm install purejsimage`
+The memory option needs version 0.33.0 or newer. With Node.js 26, run `npm install purejsimage`
 in a fresh folder and check `npm ls purejsimage`. If npm still has an older version,
 run `npm pack ./.tmp/package` in a built checkout. Copy the archive into your folder
 as `purejsimage.tgz` and run `npm install ./purejsimage.tgz`.
