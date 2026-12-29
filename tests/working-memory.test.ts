@@ -1378,3 +1378,11 @@ it('reserves the PNG profile before converting to sRGB', async () => {
     metadata: 'basic',
   })
 })
+
+it('uses the pinned WebP color transform on the bounded decoder', async () => {
+  await exactUpload(await uploadImage().withIccProfile('p3').webp().toBuffer(), {
+    format: 'png',
+    width: 32,
+    metadata: 'basic',
+  })
+})

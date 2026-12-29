@@ -63,7 +63,7 @@ export async function webpInput(
   const { size } = source
   // Only the signature and the final short read enter the outer cache.
   // Full 256 KiB reads bypass it. Allow the final page during its copy.
-  const headers = 3 * Math.min(262144, size) + 65536
+  let headers = 3 * Math.min(262144, size) + 65536
   if (budget) reserveHeaders(budget, headers + size)
   await budget?.[resources]?.grow(headers + size)
   const data = await snapshot(source, limits)
@@ -71,19 +71,32 @@ export async function webpInput(
   if (size < 12 || view.getUint32(4, true) + 8 !== size)
     throw invalidInput('Pass one complete WebP file.')
   let tagged = false
+  let profile = 0
   for (let i = 12; i < size; ) {
     if (i + 8 > size) throw invalidInput('Truncated WebP chunk.')
     const type = String.fromCharCode(...data.subarray(i, i + 4))
-    if (type === 'EXIF' || type === 'XMP ') tagged = true
+    if (type === 'ICCP') {
+      tagged = true
+      profile = Math.max(profile, view.getUint32(i + 4, true))
+    } else if (type === 'EXIF' || type === 'XMP ') tagged = true
     else if (
       !['VP8 ', 'VP8L', 'VP8X', 'ALPH'].includes(type) ||
-      (type === 'VP8X' && (data[i + 8] ?? 0) & ~28)
+      (type === 'VP8X' && (data[i + 8] ?? 0) & ~60)
     )
-      return reject('Choose a still WebP without profiles or extra chunks.')
+      return reject(
+        'Animated WebP and extra chunks have no bound. Use a still WebP or omit the memory limit.',
+      )
     const length = view.getUint32(i + 4, true)
     i += 8 + length + (length & 1)
   }
-  const { width, height, image, alpha } = await parseWebp(data)
+  // The ICC bytes are views of the snapshot. The pinned transform
+  // and a second metadata pass each need a grid, curves and color cache.
+  if (profile) {
+    headers += 4 * Math.min(profile, size) + 524288
+    if (budget) reserveHeaders(budget, headers + size)
+    await budget?.[resources]?.grow(headers + size)
+  }
+  const { width, height, image, alpha, colorTransform } = await parseWebp(data)
   if (!image) throw invalidInput('WebP image bitstream is missing.')
   const planner: PhotoPlanner = async (plan, job, limit) => {
     const bytes =
@@ -99,7 +112,9 @@ export async function webpInput(
       async createDecoder(_, limits) {
         const input = await boundedWebpInput(tagged ? pixelFile(data) : data, limits)
         if (input.bytes > bytes) throw invalidInput('WebP reader changed after planning.')
-        return input.decoder
+        if (!colorTransform) return input.decoder
+        const { ColorManagedDecoder } = await import('../codecs/webp-icc.ts')
+        return new ColorManagedDecoder(input.decoder, colorTransform)
       },
     }
     return raster(
@@ -386,7 +401,7 @@ async function raster(
 }
 
 // Retain the original RIFF for policy and description. Only the decoder
-// sees a file with the EXIF and XMP chunks removed.
+// sees a file with the ICC, EXIF and XMP chunks removed.
 function pixelFile(data: Uint8Array) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   let offset = 12
@@ -395,7 +410,7 @@ function pixelFile(data: Uint8Array) {
     const length = view.getUint32(i + 4, true)
     const end = i + 8 + length + (length & 1)
     const tag = view.getUint32(i)
-    if (tag === 0x45584946 || tag === 0x584d5020) copy ??= data.slice()
+    if (tag === 0x49434350 || tag === 0x45584946 || tag === 0x584d5020) copy ??= data.slice()
     else {
       if (copy) copy.set(data.subarray(i, end), offset)
       offset += end - i
