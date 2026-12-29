@@ -1,5 +1,6 @@
 declare const library: typeof import('../src/browser.ts')
 
+import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
@@ -355,4 +356,23 @@ test('describes a mislabeled File without exposing its name', async ({ page, bas
   })
   expect(result.codes).toContain('TYPE_MISMATCH')
   expect(JSON.stringify(result)).not.toContain('private')
+})
+
+test('keeps the camera preview beside a padded output', async ({ page, baseURL }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const same = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/convert') = await import(path)
+      const input = Uint8Array.from(data)
+      const recipe = { format: 'png', width: 4 } as const
+      const alone = await api.convert(input, recipe)
+      const { small } = await api.convertMany(input, {
+        small: recipe,
+        padded: { format: 'png', width: 18, height: 14, fit: 'contain' },
+      })
+      return small.bytes.join() === alone.bytes.join()
+    },
+    { path: '/convert/index.js', data: [...readFileSync('tests/fixtures/dng/preview.dng')] },
+  )
+  expect(same).toBe(true)
 })

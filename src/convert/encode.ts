@@ -80,8 +80,8 @@ export const mimeTypes: Readonly<Record<PictureFormat, string>> = {
 /** Above this share of repeated pixels, the image is a screenshot, a drawing or a logo. */
 const flatShare = 0.5
 /** Below this quality, a smaller picture looks better than more loss. */
-const lowestQuality = 50
-const smallestSide = 32
+export const lowestQuality = 50
+export const smallestSide = 32
 const cacheBytes = 8 * 1024 * 1024
 
 export async function outputCodec(

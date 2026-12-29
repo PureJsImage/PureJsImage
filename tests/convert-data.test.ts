@@ -251,8 +251,36 @@ describe('convert for measured values', () => {
     expect(same(picture?.bytes, made.bytes)).toBe(true)
   })
 
+  it('plans lost units and flags missing values before reading the samples', async () => {
+    const input = readFileSync('tests/fixtures/values/packed.nc')
+    for (const format of ['png', 'npy'] as const) {
+      const recipe = {
+        format,
+        width: 14,
+        height: 12,
+        fit: 'contain',
+        background: '#abc123',
+      } as const
+      const wanted = format === 'png' ? recipe : { format }
+      const plan = await explainConvert(input, wanted, { describe: true })
+      const result = await convert(input, wanted, { describe: true })
+      const units = result.changes.find((c) => c.code === 'UNITS_DROPPED')
+      expect(units?.message).toContain('K')
+      expect(plan.changes).toContainEqual(units)
+      const missing = plan.changes.find((c) => c.code === 'MISSING_SAMPLES')
+      if (format === 'png') {
+        expect(missing?.possible).toBe(true)
+        expect(codes(result)).toContain('MISSING_SAMPLES')
+      } else expect(missing).toBeUndefined()
+    }
+  })
+
   it('draws a map north up, and leaves the rows of NPY as they are', async () => {
     const south = southFirst()
+    const plan = await explainConvert(south, { format: 'png', range: [0, 250] }, { describe: true })
+    expect(codes(plan)).toEqual(
+      expect.arrayContaining(['TURNED', 'UNITS_DROPPED', 'POSITION_DROPPED']),
+    )
     const picture = await convert(south, { format: 'png', range: [0, 250] })
     const pixels = await sharp(picture.bytes).extractChannel(0).raw().toBuffer()
     expect([...pixels]).toEqual([204, 204, 102, 102, 0, 0])
@@ -435,12 +463,25 @@ describe('convert for measured values', () => {
       const input = npyFile(4, new Uint8Array(16))
       const plan = await explainConvert(input, recipe)
       const result = await convert(input, recipe)
+      expect(result.report).not.toContain('quality 70')
       for (const saved of [plan.recipe, result.recipe]) {
         expect(saved.quality).toBeUndefined()
         expect((await convert(input, saved)).bytes).toEqual(result.bytes)
       }
     },
   )
+
+  it('drops the requested quality when a lossless WebP fits the limit', async () => {
+    const input = npyFile(24, new Uint8Array(24 * 12))
+    const recipe = { accept: ['webp', 'png'], maxBytes: 64, quality: 73 } as const
+    const result = await convert(input, recipe, { describe: true, verify: true })
+    expect(result.recipe).toMatchObject({ format: 'webp', lossless: true })
+    expect(result.recipe.quality).toBeUndefined()
+    expect(result.report).not.toContain('quality 73')
+    expect((await convert(input, result.recipe)).bytes).toEqual(result.bytes)
+    if (!result.program) throw Error('Missing program')
+    expect(await runSaved(input, result.program)).toEqual(result.bytes)
+  })
 
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
     const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
@@ -520,7 +561,10 @@ it('names what the host lacks for data files and for a memory limit', async () =
   const exif = { IFD0: { Artist: 'A' } }
   const jpeg = await sharp(png).withExif(exif).jpeg().toBuffer()
   try {
+    // An earlier conversion can leave a working decoder in the metadata reader.
+    vi.resetModules()
     vi.stubGlobal('TextDecoder', undefined)
+    const { convert, explainConvert } = await import('../src/convert/node.ts')
     for (const [name, input] of Object.entries(inputs))
       await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
         details: { missing: 'TextDecoder' },
@@ -541,6 +585,7 @@ it('names what the host lacks for data files and for a memory limit', async () =
     expect(JSON.stringify(plan)).toContain('Provide CompressionStream.')
   } finally {
     vi.unstubAllGlobals()
+    vi.resetModules()
   }
 })
 

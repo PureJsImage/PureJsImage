@@ -71,6 +71,8 @@ export interface PhotoFile {
   /** The file has a place on a map, in its own tags or in a file next to it. */
   readonly placed?: boolean
   readonly planner?: PhotoPlanner
+  /** A camera can supply different previews for different output sizes. */
+  readonly previews?: ReadonlyMap<ConvertRecipe, PhotoFile>
   /** The reader that a program names, when it would get samples and no colors otherwise. */
   readonly reader?: string
 }
@@ -442,11 +444,11 @@ export async function convertPhotos(
     format: 'jpeg' | 'png' | 'webp' | 'avif'
   }[] = []
   for (const [name, recipe] of Object.entries(recipes)) {
-    const plan = await planPhoto(file, recipe, job)
-    if (plan.upload) {
+    const plan = await planPhoto(file.previews?.get(recipe) ?? file, recipe, job)
+    if (plan.upload || file.previews) {
       prepared ??= new Map()
       prepared.set(name, plan)
-      if (plan.upload.policy && !plan.upload.policy.shares && !maxWorkingBytes) continue
+      if (plan.upload?.policy && !plan.upload.policy.shares && !maxWorkingBytes) continue
     }
     const { format } = recipe
     if (
@@ -466,7 +468,9 @@ export async function convertPhotos(
   const groups = new Map<string, typeof shared>()
   for (const item of shared) {
     const tags = item.plan.upload?.policy?.shares === 'tags' ? item.format : ''
-    const key = `${keepsDepth(item.plan, item.format)} ${tags}`
+    const { reader, metadata } = item.plan.file
+    const camera = file.previews ? `${reader} ${metadata.width} ${metadata.height}` : ''
+    const key = `${keepsDepth(item.plan, item.format)} ${tags} ${camera}`
     groups.set(key, [...(groups.get(key) ?? []), item])
   }
   for (const group of groups.values()) {
