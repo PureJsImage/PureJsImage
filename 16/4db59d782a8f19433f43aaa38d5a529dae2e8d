@@ -1,0 +1,23 @@
+src/codecs/hevc-cabac.ts
+  s_93c9e64fb07159::t_05c5ef7da937e3 53-64,138,192-196,198-206
+src/codecs/hevc-residual.ts
+  s_93c9e64fb07159::t_4aaf58bdf64e19 347-348,376
+tests/hevc-cabac.test.ts
+  s_93c9e64fb07159::t_23b6bfd2f95a13 72-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "164db59d782a8f19433f43aaa38d5a529dae2e8d",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
