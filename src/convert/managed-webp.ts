@@ -108,10 +108,10 @@ export async function webpInput(
       )
     const reader: ImageCodec = {
       ...codec,
-      async createDecoder(_, limits) {
+      async createDecoder(_, limits, options) {
         const input = await boundedWebpInput(tagged ? pixelFile(data) : data, limits)
         if (input.bytes > bytes) throw invalidInput('WebP reader changed after planning.')
-        if (!colorTransform) return input.decoder
+        if (!colorTransform || options?.preserveIcc) return input.decoder
         const { ColorManagedDecoder } = await import('../codecs/webp-icc.ts')
         return new ColorManagedDecoder(input.decoder, colorTransform)
       },
@@ -207,6 +207,7 @@ async function webpWriter(
       if (width > w || height > h || (!exact && q > quality) || trial.bytes > largest.bytes)
         throw invalidInput('WebP writer changed after planning.')
       let left = largest.maxFileBytes + (recipe.metadata === 'basic' ? 32768 : 0)
+      if (request.metadata?.icc) left += request.metadata.icc.length + 28
       const checked: ImageSink = {
         write(chunk) {
           left -= chunk.length
@@ -216,7 +217,8 @@ async function webpWriter(
         close: () => sink.close(),
         abort: (reason) => sink.abort(reason),
       }
-      if (!request.metadata?.exif && !request.metadata?.xmp) return trial.create(checked, q)
+      if (!request.metadata?.icc && !request.metadata?.exif && !request.metadata?.xmp)
+        return trial.create(checked, q)
       const tagged = withTags(checked, request, !!exact)
       const encoder = trial.create(tagged.sink, q)
       return {
@@ -490,6 +492,9 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
     chunks.push(chunk)
     extra += chunk.length
   }
+  // ICCP precedes the image. EXIF and XMP follow it.
+  append(0x49434350, metadata?.icc)
+  const profile = chunks.pop()
   append(0x45584946, metadata?.exif)
   append(0x584d5020, metadata?.xmp)
   let first = true
@@ -508,6 +513,7 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
         view.setUint32(16, 10, true)
         head[20] =
           (extended || (exact && pixelFormat === 'rgba8') ? 16 : 0) |
+          (profile ? 32 : 0) |
           (metadata?.exif ? 8 : 0) |
           (metadata?.xmp ? 4 : 0)
         for (let i = 0; i < 3; i++) {
@@ -515,6 +521,7 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
           head[27 + i] = (height - 1) >>> (8 * i)
         }
         await sink.write(head)
+        if (profile) await sink.write(profile)
         const rest = bytes.subarray(extended ? 30 : 12)
         if (rest.length) await sink.write(rest)
       },

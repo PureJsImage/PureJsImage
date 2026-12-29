@@ -134,8 +134,6 @@ async function photoBuffers(
   enforce: boolean,
 ): Promise<PhotoBuffers | string> {
   const { file, recipe } = plan
-  if (recipe.color === 'keep')
-    return 'There is no bound for preserving a profile. Use color: "srgb".'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
   if (!file.planner || !['jpeg', 'png', 'webp'].includes(file.codec.format))
     return readerReason(file.codec.format)
@@ -147,15 +145,26 @@ async function photoBuffers(
     !(recipe.fit === 'contain' && recipe.format === 'png' && plan.limit === Infinity)
   )
     return `${file.codec.format.toUpperCase()} to ${recipe.format?.toUpperCase()} has no bound. Choose ${file.codec.format.toUpperCase()} or WebP output.`
-  const base = await file.planner(
+  let base = await file.planner(
     plan.upload ? { ...plan, upload: undefined } : plan,
     job,
     budget,
     enforce,
   )
-  if (typeof base === 'string' || (!job.describe && !job.verify && recipe.metadata !== 'basic'))
-    return base
-  const buffers = await (await import('./managed-upload.ts')).uploadBuffers(plan, job, base.buffers)
+  if (typeof base === 'string') return base
+  const keep = recipe.color === 'keep'
+  if (!keep && !job.describe && !job.verify && recipe.metadata !== 'basic') return base
+  const { uploadBuffers, keptProfile } = await import('./managed-upload.ts')
+  const profile = keep
+    ? await keptProfile(plan, job, base.buffers, enforce ? budget : undefined)
+    : 0
+  // The thumbnail executor always converts to sRGB. The checked frame
+  // reader also accepts the ordinary keepIcc operation.
+  if (profile && file.codec.format === 'jpeg' && !base.codec) {
+    base = await (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
+    if (typeof base === 'string') return base
+  }
+  const buffers = await uploadBuffers(plan, job, base.buffers, profile)
   return typeof buffers === 'string' ? buffers : { ...base, buffers }
 }
 
@@ -322,10 +331,16 @@ async function writeManagedJpeg(
 
 // Use the ordinary quality search. Run each trial through the guarded
 // decoder instead of retaining the rendered frame between attempts.
-async function managedTrials(plan: Plan, job: PhotoJob, maxBytes: number, writer?: ImageCodec) {
+async function managedTrials(
+  plan: Plan,
+  job: PhotoJob,
+  maxBytes: number,
+  writer?: ImageCodec,
+  guarded = false,
+) {
   class TrialRenderer extends Renderer {
     override async write(encoding: Encoding, sink: ImageSink) {
-      if (plan.file.codec.format !== 'jpeg' || plan.recipe.region)
+      if (guarded || plan.file.codec.format !== 'jpeg' || plan.recipe.region)
         return super.write(encoding, sink, false)
       const { width, height, resize } = this.size
       const image = resize ? this.image : this.image.resize({ width, height, fit: 'fill' })
@@ -424,10 +439,11 @@ export async function convertManagedPhoto(
   const encoded =
     strategy.repeat !== 'none' && trials
       ? await managedTrials(
-          file.codec.format === 'jpeg' && !recipe.region ? plan : prepared,
+          file.codec.format === 'jpeg' && !codec ? plan : prepared,
           outputJob,
           jpegLimit - trials.bytes,
           writer,
+          !!codec,
         )
       : jpeg
         ? await writeManagedJpeg(

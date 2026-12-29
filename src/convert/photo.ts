@@ -531,9 +531,7 @@ export async function explanationPlan(file: PhotoFile, recipe: ConvertRecipe, jo
   if (job.budget && job.prepareUpload) {
     const { prepareUpload, ...bare } = job
     const base = await planPhoto(file, recipe, bare)
-    return recipe.color === 'keep'
-      ? base
-      : await (await import('./managed-upload.ts')).prepareChecks(base, job)
+    return (await import('./managed-upload.ts')).prepareChecks(base, job)
   }
   return planPhoto(file, recipe, job)
 }

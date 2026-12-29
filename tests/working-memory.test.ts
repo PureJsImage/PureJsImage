@@ -679,7 +679,7 @@ describe('managed conversion', () => {
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
-      { format: 'jpeg', color: 'keep' },
+      { format: 'avif', width: 16 },
       { format: 'png', width: 12 },
       { accept: ['jpeg'], width: 16 },
     ] as const) {
@@ -1267,7 +1267,9 @@ describe('managed upload checks', () => {
     expect((await convert(file, defaults, options)).bytes).toEqual(
       (await convert(file, recipe)).bytes,
     )
-    await expect(convert(file, { ...recipe, color: 'keep' }, options)).rejects.toThrow('srgb')
+    expect(
+      (await explainConvert(file, { ...recipe, color: 'keep' }, options)).managedMemory,
+    ).toEqual((await explainConvert(file, recipe, options)).managedMemory)
   })
   it('checks the final bytes with the saved camera tags on all three inputs', async () => {
     const jpeg = await make().jpeg().toBuffer()
@@ -1562,5 +1564,15 @@ it('prices the padded canvas and the filled rows for each still writer', async (
     const input = await uploadImage().toFormat(kind).toBuffer()
     for (const format of ['jpeg', 'png', 'webp'] as const)
       await exactUpload(input, { ...recipe, format })
+  }
+})
+
+it('keeps the input RGB profile with each bounded still writer', async () => {
+  for (const kind of ['jpeg', 'png', 'webp'] as const) {
+    const input = await uploadImage().withIccProfile('p3').toFormat(kind).toBuffer()
+    for (const format of ['jpeg', 'png', 'webp'] as const) {
+      if (kind === 'jpeg' && format === 'png') continue
+      await exactUpload(input, { format, width: 31, color: 'keep', metadata: 'basic' })
+    }
   }
 })
