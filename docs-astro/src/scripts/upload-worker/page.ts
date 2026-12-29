@@ -51,7 +51,29 @@ export function startUpload() {
   let timer = 0,
     host: Host = 'Browser',
     choice: Settings = { ...defaults }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const share = el('share')
+  share.hidden = false
+  share.onclick = async () => {
+    const link = new URL('/image-upload-test/', location.origin)
+    if (selected?.dataset.id && gallery.hidden && source)
+      link.searchParams.set('example', selected.dataset.id)
+    try {
+      await navigator.clipboard.writeText(link.href)
+      el('shareNote').textContent = 'Page link copied. Your local picture stays here.'
+    } catch {
+      el('shareNote').textContent = link.href
+    }
+  }
+  let refusal = ''
   function code() {
+    const note = el('targetNote')
+    const tooLarge = host === 'Lambda' && source && source.size > 3000000
+    note.hidden = !tooLarge && !refusal
+    note.textContent = tooLarge
+      ? 'This file exceeds the sample Lambda event limit. Try a smaller file.'
+      : refusal
+
     el('snippet').innerHTML = highlightTypeScript(exampleCode(choice, host))
     el('copy').textContent = 'Copy code'
     for (const button of el('hosts').querySelectorAll('button'))
@@ -80,6 +102,10 @@ export function startUpload() {
   }
   function stop() {
     clearTimeout(timer)
+    refusal = ''
+    el('shareNote').textContent = ''
+    el('resultStatus').textContent = ''
+    reduced.onchange = null
     active?.terminate()
     active = undefined
     loading?.abort()
@@ -101,7 +127,6 @@ export function startUpload() {
       el(id).replaceChildren()
     el('more').hidden = false
     el('inside').hidden = false
-    el('finding').removeAttribute('role')
     el('checked').hidden = true
     el('written').hidden = true
     el('written').textContent = ''
@@ -175,15 +200,18 @@ export function startUpload() {
   }
   function paint(r: Report, file: File, first: boolean) {
     if (!pages) return
-    if (el('inside').hidden) {
+    const announcedPreview = el('inside').hidden
+    if (announcedPreview) {
       el('more').hidden = false
       el('inside').hidden = false
-      el('finding').removeAttribute('role')
       el('before').replaceChildren()
       el('after').replaceChildren()
       for (const address of urls.splice(0)) URL.revokeObjectURL(address)
       first = false
     }
+    refusal = r.refused
+      ? `This program will stop for this file. ${r.refused} ${choice.limit ? r.reason : ''}`
+      : ''
     choice.format = r.format
     const select = controls?.querySelector('select')
     if (select) select.value = choice.format
@@ -249,8 +277,15 @@ export function startUpload() {
     if (slider) {
       slider.hidden = !r.divider
       slider.value = '50'
-      pair.style.setProperty('--divide', '50%')
-      slider.oninput = () => pair.style.setProperty('--divide', `${slider.value}%`)
+      const divide = () => {
+        slider.setAttribute(
+          'aria-valuetext',
+          `${slider.value}% left picture, ${100 - slider.valueAsNumber}% right picture`,
+        )
+        pair.style.setProperty('--divide', `${slider.value}%`)
+      }
+      slider.oninput = divide
+      divide()
     }
     const full = width && height ? width * height * 4 : 0
     const measure =
@@ -262,7 +297,14 @@ export function startUpload() {
       el('afterTitle').textContent =
         r.mode === 'memory' ? 'This conversion, at most' : `Your ${name} file`
     } else {
-      if (last) show('after', r.alternate ?? r.still ?? last.blob, `Converted ${label}`)
+      if (last)
+        show(
+          'after',
+          r.alternate ?? r.still ?? last.blob,
+          r.precise
+            ? '16-bit PNG for editing'
+            : `${label}, ${name} web copy, ${last.width} by ${last.height} pixels`,
+        )
       else add(el('after'), 'p', r.comparison ? r.refused : 'No copy was saved.')
       if (r.comparison) show('before', r.comparison, r.label || 'Browser preview')
       else if (r.signature) {
@@ -429,10 +471,13 @@ export function startUpload() {
       const row = add(el('outputs'), 'section')
       const preview = add(row, 'div')
       const image = new Image()
-      image.alt = `${out.name} ${name}`
+      image.alt = `${label}, ${out.name} ${name} copy, ${out.width} by ${out.height} pixels`
       const download = url(out.blob)
-      image.src =
-        r.still && matchMedia('(prefers-reduced-motion: reduce)').matches ? url(r.still) : download
+      if (r.still) {
+        image.dataset.still = url(r.still)
+        image.dataset.animated = download
+      }
+      image.src = reduced.matches && image.dataset.still ? image.dataset.still : download
       image.style.width = `${(out.width / max) * 100}%`
       preview.append(image)
       add(row, 'strong', `${out.width} × ${out.height} · ${size(out.blob.size)}`)
@@ -443,12 +488,18 @@ export function startUpload() {
       link.textContent = `Download ${out.name}`
       row.append(link)
     }
+    reduced.onchange = () => {
+      for (const img of el('outputs').querySelectorAll<HTMLImageElement>('img[data-still]')) {
+        const address = reduced.matches ? img.dataset.still : img.dataset.animated
+        if (address) img.src = address
+      }
+    }
     const bound = r.required
     el('boundNote').hidden = bound === undefined
     el('plan').textContent =
       bound === undefined
-        ? 'The library has no upper bound for this conversion with output checks.'
-        : `Upper bound for all copies is ${bytes(bound)}. ${choice.limit ? `Limit of ${choice.limit} MiB for all copies. ` : ''}${r.path}`
+        ? `No memory bound. ${r.reason}`
+        : `Upper bound for all copies · ${bytes(bound)}${choice.limit ? ` · ${choice.limit}\u00a0MiB limit` : ''}`
     if (bound !== undefined) {
       const bar = (label: string, n: number) => {
         const row = add(el('bars'), 'div')
@@ -460,16 +511,18 @@ export function startUpload() {
         fill.style.width = `${(100 * n) / Math.max(full, bound)}%`
         add(row, 'strong', size(n))
       }
-      if (full) bar('All pixels of this picture', full)
-      bar('This conversion, at most', bound)
-      add(
-        el('bars'),
-        'p',
-        [128, 256, 512]
-          .map((t) => `${t} MiB · ${bound > t * 1024 ** 2 ? 'Over' : 'Fits'}`)
-          .join('     '),
-      )
+      if (full) bar('All pixels in memory', full)
+      bar('All copies, at most', bound)
+      for (const mb of [128, 256, 512]) {
+        const row = add(el('bars'), 'section')
+        const available = mb * 1000000 - bound
+        add(row, 'strong', `${mb === 128 ? 'Worker' : 'Lambda'} · ${mb} MB`)
+        add(row, 'span', available >= 0 ? `${size(available)} left` : `${size(-available)} over`)
+      }
     }
+    if (first || announcedPreview || r.refused)
+      el('resultStatus').textContent =
+        r.refused ?? `${el('answer').textContent}. ${r.outputs.length} downloads ready.`
     reserveSpace(false)
     if (first) {
       el('heading').focus({ preventScroll: true })
@@ -508,7 +561,7 @@ export function startUpload() {
         el('method').textContent = 'Poster only'
         el('afterTitle').textContent = 'First frame'
         el('finding').textContent = 'Making and checking the animated copies…'
-        el('finding').setAttribute('role', 'status')
+
         el('inside').hidden = true
         el('more').hidden = true
         el('pair').className = 'pair'

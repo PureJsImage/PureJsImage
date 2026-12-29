@@ -119,7 +119,7 @@ export interface Report {
   label: string
   message: string
   refused?: string
-  path: string
+  reason: string
   required?: number
 }
 export type Reply =
@@ -425,7 +425,7 @@ export async function processFile(
     facts,
     outputs: [],
     parts: [],
-    path: '',
+    reason: plan.managedMemory.reason,
     label: '',
     message: '',
     mode: 'handler',
@@ -442,14 +442,12 @@ export async function processFile(
     result.message = 'A flat preview loses the separate layers. Keep the original for editing.'
   }
   const memory = plan.managedMemory
-  const passes = plan.strategy.passes
-  result.path = [...new Set(passes.map((p) => p.purpose))].join(' ')
   if (memory.requiredBytes !== undefined) result.required = memory.requiredBytes
   if (settings.limit && memory.status !== 'fits') {
     result.refused =
       memory.status === 'over'
         ? 'These copies exceed this limit.'
-        : 'There is no known bound for this conversion. No copies were made.'
+        : 'The library cannot confirm this limit. No copies were made.'
     return { report: result }
   }
   stage('Making and checking the copies')
@@ -678,7 +676,7 @@ export async function processFile(
   }
   if (result.mode === 'memory' && result.required === undefined)
     result.message =
-      'A canvas uses four bytes per pixel. There is no known upper bound for this conversion.'
+      'A canvas uses four bytes per pixel. The library cannot estimate a maximum for these copies.'
   if (format === 'bmp') {
     result.mode = 'file'
     result.label = 'Keep the original'

@@ -22,9 +22,8 @@ export function job(s: Settings) {
     width,
     ...(s.quality === (s.format === 'avif' ? 72 : 80) ? {} : { quality: s.quality }),
     ...(s.frame === undefined ? {} : { frame: s.frame }),
-    // Without accept, every output is encoded. The default strips tags and
-    // lets convertMany share the reader. Verify checks each finished copy.
-    ...(s.metadata === 'basic' ? { metadata: s.metadata } : {}),
+    metadata: s.metadata,
+    color: 'srgb' as const,
   })
   return {
     recipes: { small: recipe(320), medium: recipe(800), large: recipe(1600) },
@@ -39,8 +38,8 @@ export function job(s: Settings) {
 
 export function exampleCode(s: Settings, host: Host) {
   const { recipes, options } = job(s)
-  const literal = (obj: object, indent?: number) =>
-    JSON.stringify(obj, null, indent)
+  const literal = (obj: object) =>
+    JSON.stringify(obj)
       .replace(/"(\w+)":\s*/g, '$1: ')
       .replace(/"([a-z]+)"/g, "'$1'")
       .replace(/,(?=\w)/g, ', ')
@@ -51,7 +50,10 @@ ${Object.entries(recipes)
   .map(([name, r]) => `  ${name}: ${literal(r)},`)
   .join('\n')}
 }
-const options = ${literal(options, 2)}
+const options = {
+  describe: true, verify: true,
+${options.maxManagedBytes ? `  maxManagedBytes: ${options.maxManagedBytes},\n` : ''}  limits: ${literal(options.limits)}
+}
 ${s.heic ? 'options.codecs = [experimentalHeicCodec]\n' : ''}async function copies(input) {
   return convertMany(input, recipes, options)
 }
