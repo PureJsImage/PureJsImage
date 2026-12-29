@@ -14,7 +14,7 @@ import {
 import {
   byteLimit,
   type ConvertRecipe,
-  checkRecipe,
+  checkOutputRecipe,
   fileSink,
   isPictureFormat,
 } from '../../convert/recipe.ts'
@@ -127,7 +127,7 @@ const formatsBelow: Readonly<Partial<Record<PictureFormat, string>>> = {
 const fineQuality = 82
 
 function checked(options: OutputOptions): ConvertRecipe {
-  const recipe = checkRecipe(options.accept ? options : { format: 'png', ...options })
+  const recipe = checkOutputRecipe(options.accept ? options : { format: 'png', ...options })
   const { format, quality, lossless } = recipe
   const lossy = (format === 'jpeg' || format === 'webp') && !lossless
   return lossy && quality === undefined ? { ...recipe, quality: fineQuality } : recipe

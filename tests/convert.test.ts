@@ -104,13 +104,13 @@ describe('convert recipe', () => {
   it('suggests the closest option before opening the input', async () => {
     const options = { name: 'photo.png', reder: 'png' }
     await expect(convertPortable(new Uint8Array(), { format: 'png' }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs, sink, maxManagedBytes.',
+      'Valid options: reader, name, companions, limits, signal, codecs, describe, verify, inputBytes, memoryBudget, maxManagedBytes, sink.',
     )
     await expect(explainConvert(files.jpeg, { format: 'png' }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs, destination, maxManagedBytes.',
+      'Valid options: reader, name, companions, limits, signal, codecs, describe, verify, inputBytes, memoryBudget, maxManagedBytes, destination.',
     )
     await expect(convertMany(files.jpeg, { one: { format: 'png' } }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs.',
+      'Valid options: reader, name, companions, limits, signal, codecs, describe, verify, inputBytes, memoryBudget, maxManagedBytes.',
     )
   })
 
@@ -119,6 +119,10 @@ describe('convert recipe', () => {
     [{}, /Set "format", or set "accept"/u],
     [{ format: 'webp', maxWidth: 9 }, /"maxWidth"\. Use "width"/u],
     [{ format: 'webp', colormap: 'magma' }, /Use "palette"/u],
+    [{ format: 'png', metadata: 'all' }, /keepExif\(\).*createImageLibrary/u],
+    [{ format: 'png', metadata: 'safe' }, /"none", "basic"/u],
+    [{ format: 'png', color: 'p3' }, /"srgb", "keep"/u],
+    [{ format: 'png', describe: true }, /third argument/u],
     [{ format: 'webp', level: 1 }, /There is no "level"/u],
     [{ format: 'webp', limits: {} }, /Pass it in the third argument/u],
     [{ format: 'webp', wobble: 1 }, /Valid fields: version, dataset/u],
@@ -134,6 +138,37 @@ describe('convert recipe', () => {
     [{ format: 'png', version: 2 }, /Recipe version 2 is not supported/u],
   ])('explains %j', (recipe, message) => {
     expect(() => checkRecipe(recipe)).toThrow(message)
+  })
+
+  it('checks the upload fields and points to the corresponding policy', () => {
+    for (const metadata of ['none', 'basic'])
+      for (const color of ['keep', 'srgb']) {
+        const recipe = { format: 'png', metadata, color }
+        expect(checkRecipe(recipe)).toStrictEqual(recipe)
+      }
+    for (const name of ['exif', 'keepExif', 'strip', 'gps'])
+      expect(() => checkRecipe({ [name]: true })).toThrow('Use "metadata".')
+    for (const name of ['icc', 'profile', 'colorSpace'])
+      expect(() => checkRecipe({ [name]: true })).toThrow('Use "color".')
+  })
+
+  it('checks upload options before opening a file or writing to a sink', async () => {
+    const recipe = { format: 'png' } as const
+    for (const key of ['describe', 'verify']) {
+      const options = { name: 'file', [key]: 'yes' }
+      await expect(convert(new Uint8Array(), recipe, options)).rejects.toThrow(
+        `"${key}" to true or false`,
+      )
+    }
+    const sink = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+    await expect(convert(files.jpeg, recipe, { sink, verify: true })).rejects.toThrow(
+      /collect.*sink/u,
+    )
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledOnce()
+    expect(await convert(files.jpeg, recipe, { describe: false, verify: false })).toEqual(
+      await convert(files.jpeg, recipe),
+    )
   })
 
   it('drops fields set to undefined and copies the rest', () => {

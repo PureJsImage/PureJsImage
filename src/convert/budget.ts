@@ -1,0 +1,226 @@
+import type { ImageCodec } from '../codec.ts'
+import {
+  ImageError,
+  type ImageErrorDetails,
+  invalidInput,
+  unsupportedFormat,
+  unsupportedOperation,
+} from '../errors.ts'
+import { decoderFor, isUrl } from '../host-globals.ts'
+import { imageLimits } from '../inspect/limits.ts'
+import { positiveInteger, validateInputSize } from '../limits.ts'
+import { isDrawnPage } from '../picture.ts'
+import type { ImageSink } from '../sink.ts'
+import { type ImageSource, sameSourceBuffers } from '../source.ts'
+import type { EntrySink } from '../writers/entries.ts'
+import { isChain, type Job, type Place, photoJob, takesPicture } from './convert.ts'
+import type { PhotoFile } from './photo.ts'
+import type { ConvertRecipe } from './recipe.ts'
+import type { ConvertOptions, ManagedMemory } from './types.ts'
+
+export class MemoryBudget {
+  readonly maxBytes: number
+
+  constructor(bytes: number) {
+    this.maxBytes = positiveInteger('memoryBudget', bytes)
+  }
+}
+
+export function checkBudget(
+  { memoryBudget, maxManagedBytes, inputBytes }: ConvertOptions,
+  destination: Budget['destination'],
+  many: boolean,
+): Budget | undefined {
+  if (inputBytes !== undefined) {
+    positiveInteger('inputBytes', inputBytes)
+    throw unsupportedOperation('Not ready yet.')
+  }
+  if (memoryBudget !== undefined) {
+    if (!(memoryBudget instanceof MemoryBudget))
+      throw invalidInput('Pass a MemoryBudget in "memoryBudget".')
+    throw unsupportedOperation('Not ready yet.')
+  }
+  if (maxManagedBytes === undefined) return
+  const maxBytes = positiveInteger('maxManagedBytes', maxManagedBytes)
+  if (many) throw unsupportedOperation('Not ready yet.')
+  return { maxBytes, destination }
+}
+
+/** Count only output sent to the caller. A trial encode can have its own sink. */
+export class Progress {
+  bytesWritten = 0
+  #callerError?: unknown
+
+  // A caller can throw an ImageError too. Leave that object alone.
+  watch<Args extends unknown[], Result>(call: (...args: Args) => Promise<Result>) {
+    return async (...args: Args) => {
+      try {
+        return await call(...args)
+      } catch (error) {
+        this.#callerError = error
+        throw error
+      }
+    }
+  }
+
+  watchSink(sink: ImageSink | EntrySink): ImageSink | EntrySink {
+    const end = {
+      close: this.watch(() => sink.close()),
+      abort: (reason: unknown) => sink.abort(reason),
+    }
+    if ('put' in sink) return { ...end, put: (name, bytes) => sink.put(name, bytes) }
+    return {
+      ...end,
+      write: this.watch((chunk: Uint8Array) => {
+        this.bytesWritten += chunk.byteLength
+        return sink.write(chunk)
+      }),
+      ...(sink.patch ? { patch: sink.patch.bind(sink) } : {}),
+    }
+  }
+
+  report(error: unknown) {
+    const caller = this.#callerError
+    if (!(error instanceof ImageError) || error === caller) return error
+    if (caller instanceof ImageError && error.cause === caller) return caller
+    if (error.details?.bytesWritten === this.bytesWritten) return error
+    // A JPEG can add a partial decoding hint to a failed read.
+    let cause = error.cause
+    if (caller !== undefined && cause instanceof ImageError && cause.cause === caller)
+      cause = caller
+    return new ImageError(error.code, error.message, {
+      cause,
+      details: { ...error.details, bytesWritten: this.bytesWritten },
+    })
+  }
+}
+
+export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'>
+
+export const readerReason = 'There is no managed memory bound for a reader or a chain.'
+export const urlReason = 'The HTTP cache has no conversion bound. Pass the file bytes instead.'
+
+export function unknownMemory(budget: Budget, reason = readerReason): ManagedMemory {
+  return {
+    ...budget,
+    status: 'unknown',
+    buffers: [],
+    reason,
+  }
+}
+
+export function reserveHeaders(budget: Budget, bytes: number) {
+  if (budget.maxBytes < bytes)
+    refuse({
+      ...budget,
+      status: 'over',
+      buffers: [],
+      reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
+    })
+}
+
+function planDetails(allowed: number): ImageErrorDetails {
+  return { stage: 'plan', limit: 'maxManagedBytes', unit: 'bytes', allowed, bytesWritten: 0 }
+}
+
+export function toolsBudget(bytes: number): never {
+  throw new ImageError(
+    'UNSUPPORTED_OPERATION',
+    'Use purejsimage/convert to limit managed memory.',
+    {
+      details: planDetails(positiveInteger('maxManagedBytes', bytes)),
+    },
+  )
+}
+
+export function refuse(
+  memory: ManagedMemory,
+  more?: Pick<ImageErrorDetails, 'required' | 'alternatives' | 'missing'>,
+): never {
+  const details = { ...planDetails(memory.maxBytes), ...more }
+  const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
+  throw new ImageError(code, memory.reason, { details })
+}
+
+function isSource(file: unknown): file is ImageSource {
+  return (
+    typeof file === 'object' &&
+    file !== null &&
+    'size' in file &&
+    typeof file.size === 'number' &&
+    'read' in file &&
+    typeof file.read === 'function'
+  )
+}
+
+// Only the full entry can explain a budget or enforce it before the first write.
+export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress) {
+  if (budget) {
+    if (isChain(file)) refuse(unknownMemory(budget))
+    // A buffered source can read a full slot for the initial signature.
+    reserveHeaders(budget, 262144)
+  }
+  // Watch the caller before validation adds its own errors and buffering.
+  const caller = progress && isSource(file) ? file : undefined
+  const input: ImageSource | undefined = caller &&
+    progress && {
+      size: caller.size,
+      ...sameSourceBuffers(caller),
+      read: progress.watch(caller.read.bind(caller)),
+    }
+  return {
+    caller,
+    input,
+    // The outer session owns the source through planning and encoding.
+    scope: (source: ImageSource): ImageSource => ({
+      size: source.size,
+      read: source.read.bind(source),
+      ...sameSourceBuffers(source),
+    }),
+    async prepare(
+      codec: ImageCodec,
+      source: ImageSource,
+      format: string | undefined,
+      limits: PhotoFile['limits'],
+    ): Promise<NonNullable<PhotoFile['planner']>> {
+      if (budget) {
+        if (codec.format !== format) refuse(unknownMemory(budget))
+        // A budgeted reader can walk chunk headers before opening the picture.
+        validateInputSize(source.size, imageLimits(limits, codec))
+      }
+      return (await import('./managed.ts')).preparePhotoMemory(codec, source, budget)
+    },
+    ...(budget && {
+      refuse: () => refuse(unknownMemory(budget)),
+      // Use only the header. Running the full reader search has no memory bound.
+      async checkText(header: Uint8Array, limits: PhotoFile['limits']) {
+        if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return
+        const text = decoderFor().decode(header, { stream: true })
+        if (/\uFFFD|^\s*ENVI[\r\n]/u.test(text)) return
+        const { signatureMatches } = await import('../scientific/reader-signatures.ts')
+        if (signatureMatches(header).length) return
+        const { strayFile } = await import('../inspect/stray.ts')
+        const { failure } = await import('../inspect/failure.ts')
+        const issue = failure(unsupportedFormat(''), {
+          limits,
+          candidates: [],
+          stray: strayFile(header),
+        })
+        throw unsupportedFormat(issue.message)
+      },
+      checkInput(input: unknown) {
+        if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
+        if (isDrawnPage(input)) refuse(unknownMemory(budget))
+      },
+      async convert(place: Place, recipe: ConvertRecipe, job: Job) {
+        if (!place.photo || !takesPicture(place.photo, recipe)) refuse(unknownMemory(budget))
+        return (await import('./managed.ts')).convertManagedPhoto(
+          place.photo,
+          recipe,
+          photoJob(job),
+          budget,
+        )
+      },
+    }),
+  }
+}
