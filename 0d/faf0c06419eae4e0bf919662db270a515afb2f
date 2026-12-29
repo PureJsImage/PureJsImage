@@ -1,0 +1,19 @@
+src/codecs/hevc-picture.ts
+  s_93c9e64fb07159::t_640d3731f3a0ac 1171-1174,1179-1182,1195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0dfaf0c06419eae4e0bf919662db270a515afb2f",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
