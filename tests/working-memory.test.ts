@@ -1437,3 +1437,23 @@ it.each(['png', 'jpeg'] as const)(
     await threeWidths(input, format, 'basic')
   },
 )
+
+it.each(['jpeg', 'png', 'webp'] as const)(
+  'bounds a turned %s region and a centered cover crop',
+  async (format) => {
+    const input = await uploadImage().withMetadata({ orientation: 6 }).toFormat(format).toBuffer()
+    const recipe = { format: 'webp', width: 19, height: 19, fit: 'cover' } as const
+    await exactUpload(input, recipe)
+    const region = { x: 1, y: 2, width: 41, height: 59 }
+    await exactUpload(input, { ...recipe, region, metadata: 'basic' })
+    await exactUpload(input, { format: 'jpeg', region, width: 33, maxBytes: 4096 })
+  },
+)
+it('charges all progressive coefficients for an unaligned crop', async () => {
+  const buffers = await exactUpload(await fixture(true), {
+    format: 'jpeg',
+    region: { x: 5, y: 7, width: 201, height: 129 },
+    width: 32,
+  })
+  expect(buffers?.some((b) => b.kind === 'coefficients')).toBe(true)
+})

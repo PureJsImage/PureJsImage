@@ -267,6 +267,48 @@ export async function jpegWebp(
   return { buffers, jpeg, explained, writer }
 }
 
+// A region uses the ordinary executor so it makes exactly the same
+// choices about block alignment, chroma sampling and crop pushdown.
+// Charge full-resolution MCU rows and coefficients even for aligned crops.
+export async function jpegRegion(plan: Plan, job: PhotoJob, budget: Budget) {
+  const { codec, source, limits, metadata } = plan.file
+  const create = codec.createDecoder
+  const reference = referenceJpegCodecs.get(codec)
+  if (
+    !create ||
+    reference?.createDecoder !== create ||
+    reference.createEncoder !== codec.createEncoder
+  )
+    return 'Use the built-in JPEG reader and writer for a region.'
+  const { jpegWorkingFrame } = await import('../decode-scale.ts')
+  const { WorkingFrame, jpegReader } = await import('../working-memory.ts')
+  const layout = new WorkingFrame()
+  const inspection = { ...plan.signal, [jpegWorkingFrame]: layout }
+  await create.call(codec, source, imageLimits(limits, codec), inspection)
+  layout.inspectOnly = false
+  const buffers: WorkingMemoryBuffer[] = [{ kind: 'headers', bytes: jpegHeaders, outputs }]
+  jpegReader(layout.frame, [{ name: 'output', scaleDenominator: 1 }], 1, (kind, bytes) =>
+    buffers.push({ kind, bytes, outputs }),
+  )
+  // The full-size coefficient charge covers both chroma layouts.
+  const guard: import('../decode-scale.ts').JpegFrameCheck = {
+    inspectOnly: false,
+    checkProfile: (bytes) => layout.checkProfile(bytes),
+    check: (frame) => layout.check({ ...frame, matchChroma: false }),
+  }
+  const reader: ImageCodec = {
+    ...codec,
+    async metadata() {
+      return metadata
+    },
+    async createDecoder(input, bounds, options) {
+      const checked = { ...options, [jpegWorkingFrame]: guard }
+      return create.call(codec, input, bounds, checked)
+    },
+  }
+  return raster(plan, job, budget, reader, buffers, 3)
+}
+
 export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
   const { pngWorkingMemory } = await import('../png-working-memory.ts')
   const { maxBytes, maxBase64Bytes, ...fixed } = plan.recipe
@@ -296,8 +338,7 @@ async function raster(
   const { recipe, size, limit } = plan
   const { width, height } = plan.area
   const { width: w, height: h } = size
-  if (recipe.fit === 'cover' || recipe.fit === 'contain' || w > width || h > height)
-    return 'Choose inside or fill sizing.'
+  if (recipe.fit === 'contain' || w > width || h > height) return 'Choose inside or fill sizing.'
   const { pngResize, pngWriter, guardPng } = await import('../png-working-memory.ts')
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)
@@ -316,7 +357,7 @@ async function raster(
         if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
         else resize.push({ kind, bytes, outputs })
       })
-    pngResize(plan.area, plan.geometry.orientation, x, y, channels, (kind, bytes) => {
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, recipe, (kind, bytes) => {
       if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
       resize.push({ kind, bytes, outputs })
     })

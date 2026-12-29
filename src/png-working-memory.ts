@@ -12,7 +12,7 @@ import { ImageError, invalidInput } from './errors.ts'
 import { photoGeometry } from './inspect/geometry.ts'
 import { imageLimits } from './inspect/limits.ts'
 import { passBytes } from './pass-memory.ts'
-import { boxShrinkFactor } from './resize.ts'
+import { boxShrinkFactor, resizePlan } from './resize.ts'
 import { readExactly } from './source.ts'
 import type { WorkingMemoryBuffer } from './working-memory.ts'
 
@@ -97,8 +97,8 @@ export async function pngWorkingMemory(
   )
     return { reason: 'Choose the built-in JPEG writer.' }
   const { metadata } = file
-  if (recipe.region || (!webp && !jpeg && recipe.background))
-    return { reason: 'The PNG bound covers a resize without cropping or a background.' }
+  if (!webp && !jpeg && recipe.background)
+    return { reason: 'Filling a PNG background has no bound. Use PNG output without a background.' }
   if (recipe.maxBytes !== undefined || recipe.maxBase64Bytes !== undefined)
     return { reason: 'A file size limit can require several PNG encodes.' }
   const header = await parsePng(source, imageLimits(file.limits, pngCodec), 'decode')
@@ -114,11 +114,12 @@ export async function pngWorkingMemory(
     hasAlpha !== metadata.hasAlpha
   )
     throw invalidInput('PNG header changed during memory planning')
-  const area = photoGeometry(metadata)
+  const geometry = photoGeometry(metadata)
+  const area = recipe.region ?? geometry
   const size = outputSize(area, recipe, '#ffffff')
   const w = size.width
   const h = size.height
-  if (w > area.width || h > area.height || recipe.fit === 'cover' || recipe.fit === 'contain')
+  if (w > area.width || h > area.height || recipe.fit === 'contain')
     return { reason: 'Choose a smaller PNG with inside or fill sizing.' }
 
   const buffers: WorkingMemoryBuffer[] = []
@@ -127,7 +128,7 @@ export async function pngWorkingMemory(
   }
   add('headers', headers)
   const { format, channels } = pngReader(header, pages, add)
-  pngResize(area, area.orientation, w, h, channels, add)
+  pngResize(area, geometry.orientation, w, h, channels, recipe, add)
   const reader: ImageCodec = {
     ...pngCodec,
     async metadata() {
@@ -275,33 +276,47 @@ export function pngResize(
   w: number,
   h: number,
   channels: number,
+  recipe: ConvertRecipe,
   add: Charge,
 ) {
   let { width, height } = area
+  // A decoder without region support passes a band through cropPixelBlocks.
+  if (recipe.region) add('queued-rows', (orientation >= 5 ? height : width) * channels * 32)
+  const cover = recipe.fit === 'cover' && recipe.width !== undefined && recipe.height !== undefined
+  const turnWidth = cover ? width : w
+  const turnHeight = cover ? height : h
   // The executor moves an inside or fill resize before the turn.
   // Orientation 2 mirrors one band. Other turns keep a store, a strip
   // of at most 512 KiB (or one wide row) and two output bands.
-  if (orientation === 2) add('orientation', w * channels * 32)
+  if (orientation === 2) add('orientation', turnWidth * channels * 32)
   if (orientation > 2) {
-    const row = (orientation >= 5 ? h : w) * channels
-    add('orientation', w * h * channels + Math.max(row, 512 * KiB) + 2 * w * channels * 32)
-    if (orientation >= 5) {
+    const row = (orientation >= 5 ? turnHeight : turnWidth) * channels
+    add(
+      'orientation',
+      turnWidth * turnHeight * channels + Math.max(row, 512 * KiB) + 2 * turnWidth * channels * 32,
+    )
+    if (!cover && orientation >= 5) {
       ;[width, height] = [height, width]
       ;[w, h] = [h, w]
     }
   }
   if (width === w && height === h) return
   const gray = channels === 1
-  const sw = width / boxShrinkFactor(width, w, 'lanczos3')
-  const sh = height / boxShrinkFactor(height, h, 'lanczos3')
+  // Cover samples a window on a larger grid. The box pass and taps
+  // use that grid. Only the visible columns and rows need filters.
+  const { scaledWidth, scaledHeight } = cover
+    ? resizePlan(width, height, { width: w, height: h, fit: 'cover' })
+    : { scaledWidth: w, scaledHeight: h }
+  const sw = width / boxShrinkFactor(width, scaledWidth, 'lanczos3')
+  const sh = height / boxShrinkFactor(height, scaledHeight, 'lanczos3')
   const box = sw !== width || sh !== height
   const block = Math.min(scanlineBlockRows, h)
   const stride = w * channels
   // Box sums and two bands, followed by Lanczos3 indices, weights and a ring of float rows.
   let rows = box ? sw * channels * (8 + 2 * Math.min(sh, scanlineBlockRows)) : 0
   if (sw !== w || sh !== h) {
-    const x = Math.min(sw, Math.ceil((6 * sw) / w) + 2)
-    const y = Math.min(sh, Math.ceil((6 * sh) / h) + 2)
+    const x = Math.min(sw, Math.ceil((6 * sw) / scaledWidth) + 2)
+    const y = Math.min(sh, Math.ceil((6 * sh) / scaledHeight) + 2)
     const axes = (w + h + 2) * 4 + (w * x + h * y) * 12
     // Paired horizontal weights, group bounds and two change markers per 32 columns.
     const pairs = gray ? 0 : 512 * KiB

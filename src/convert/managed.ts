@@ -135,7 +135,6 @@ async function photoBuffers(
   if (recipe.color === 'keep')
     return 'There is no bound for preserving a profile. Use color: "srgb".'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
-  if (recipe.region) return 'There is no managed memory bound for a crop.'
   if (!file.planner) return 'There is no managed memory bound for this reader.'
   if (
     recipe.format !== 'webp' &&
@@ -166,6 +165,7 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
     await budget[resources]?.grow(jpegHeaders + decoderBytes)
   }
+  if (recipe.region) return (await import('./managed-webp.ts')).jpegRegion(plan, job, budget)
   const { explainImage, explainJpegTrials } = await import('../explain.ts')
   const image = await openPicture(plan, ['jpeg'], job)
   const jpeg = encode(
@@ -319,7 +319,8 @@ async function writeManagedJpeg(
 async function managedTrials(plan: Plan, job: PhotoJob, maxBytes: number, writer?: ImageCodec) {
   class TrialRenderer extends Renderer {
     override async write(encoding: Encoding, sink: ImageSink) {
-      if (plan.file.codec.format !== 'jpeg') return super.write(encoding, sink, false)
+      if (plan.file.codec.format !== 'jpeg' || plan.recipe.region)
+        return super.write(encoding, sink, false)
       const { width, height, resize } = this.size
       const image = resize ? this.image : this.image.resize({ width, height, fit: 'fill' })
       const jpeg = encode(image, { ...encoding, format: 'jpeg' }, plan)
@@ -417,7 +418,7 @@ export async function convertManagedPhoto(
   const encoded =
     strategy.repeat !== 'none' && trials
       ? await managedTrials(
-          file.codec.format === 'jpeg' ? plan : prepared,
+          file.codec.format === 'jpeg' && !recipe.region ? plan : prepared,
           outputJob,
           jpegLimit - trials.bytes,
           writer,
@@ -465,7 +466,7 @@ async function pngTrials(plan: Plan, writer: ImageCodec): Promise<PhotoBuffers |
   let largest: WorkingMemoryBuffer[] = []
   function measure(x: number, y: number) {
     const buffers: WorkingMemoryBuffer[] = []
-    pngResize(plan.area, plan.geometry.orientation, x, y, channels, (kind, bytes) => {
+    pngResize(plan.area, plan.geometry.orientation, x, y, channels, recipe, (kind, bytes) => {
       if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 512 * 1024))
       buffers.push({ kind, bytes, outputs })
     })
@@ -576,17 +577,11 @@ export async function withResources<T, R>(
     if (
       budget &&
       recipes.some(
-        (r) =>
-          r?.accept ||
-          r?.region ||
-          (r?.format !== 'jpeg' && r?.format !== 'png' && r?.format !== 'webp'),
+        (r) => r?.accept || (r?.format !== 'jpeg' && r?.format !== 'png' && r?.format !== 'webp'),
       )
     )
       refuse(
-        unknownMemory(
-          budget,
-          'This job has no bound. Choose one JPEG, PNG or WebP output without cropping.',
-        ),
+        unknownMemory(budget, 'This job has no bound. Choose one JPEG, PNG or WebP output format.'),
       )
     if (memoryBudget && !explain) ticket = enqueue(memoryBudget, signal)
     const adapter = stream && (await import('../stream-source.ts'))
@@ -755,7 +750,10 @@ export async function managedMany(
       for (const b of memory.buffers) {
         if (b.kind === 'collection') collected += recipe.format === 'webp' ? b.bytes : b.bytes / 2
         if (b.kind === 'trials') collected += (b.bytes - 101) / 2
-        if (file.codec.format !== 'jpeg' && (b.kind === 'filters' || b.kind === 'previous-filters'))
+        if (
+          (file.codec.format !== 'jpeg' || recipe.region) &&
+          (b.kind === 'filters' || b.kind === 'previous-filters')
+        )
           cached += b.bytes
       }
       if (group.length === 1) {
