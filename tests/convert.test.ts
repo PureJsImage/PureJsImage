@@ -241,6 +241,15 @@ describe('describe an upload', () => {
     expect((await explainConvert(tagged, png, detail)).source?.metadata).toContain('position')
   })
 
+  it('keeps the sRGB chunk when replaying a resized photo as PNG', async () => {
+    const bytes = await raw(3).withIccProfile('p3').png().toBuffer()
+    const out = await convert(bytes, { format: 'png', width: 37 })
+    if (!out.program) throw Error('Missing program')
+    const { picture } = await replay(bytes, out.program).results()
+    expect(Buffer.from(out.bytes).includes('sRGB')).toBe(true)
+    expect(picture?.bytes).toEqual(out.bytes)
+  })
+
   it('reports a change of gamut separately from leaving out the profile', async () => {
     const bytes = await raw(3).withIccProfile('p3').png().toBuffer()
     const r = await convert(bytes, png, detail)

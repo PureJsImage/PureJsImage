@@ -260,6 +260,7 @@ export async function photoSource(
   ].filter((note) => note !== undefined)
   const noted: Step = {
     ...first,
+    ...(first.image.kind === 'color' && made.colorSemantics && { photoColor: made.colorSemantics }),
     ...(codec[sourceFacts]?.normalizeDepth && storedBits(metadata) > 8 && { normalizeDepth: true }),
     notes,
     onceRead: [() => (made.damage ?? found.damage)?.message],

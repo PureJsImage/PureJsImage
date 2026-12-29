@@ -65,7 +65,7 @@ const limits = {
  * The encoders ask for rows, and the engine hands them over when they are ready. Each side waits
  * for the other, so only one row of tiles is in memory.
  */
-function feed({ step, format, hasAlpha }: Drawing) {
+function feed({ step, format, hasAlpha }: Drawing, colorSemantics: Step['photoColor']) {
   const { width, height } = step.image
   let next = Promise.withResolvers<PixelBlock | undefined>()
   let taken = Promise.withResolvers<void>()
@@ -83,6 +83,7 @@ function feed({ step, format, hasAlpha }: Drawing) {
         width,
         height,
         pixelFormat: format,
+        ...(colorSemantics && { colorSemantics }),
         capabilities: {
           sequential: true,
           regionDecode: false,
@@ -216,7 +217,17 @@ export async function fileOf(
     bytes: rows * stride + Math.min(256, height) * stride + Math.ceil((height * stride) / 8),
     begin([range]) {
       const painting = new Painting(drawing, given(range, Float64Array), rows)
-      const input = feed(drawing)
+      // A resize keeps the decoded colors. A palette or a new range does not.
+      const color = step.photoColor
+      const keep =
+        format === 'png' &&
+        !recipe.range &&
+        !recipe.palette &&
+        (context.step === 0 || (context.step === 1 && context.block === 'resize')) &&
+        color?.primaries === 'srgb' &&
+        color.provenance !== 'icc' &&
+        color.transfer.kind === 'srgb'
+      const input = feed(drawing, keep ? color : undefined)
       const done = whole || !codec || !encoding ? undefined : stream(input.codec, codec, encoding)
       done?.catch(() => {})
       return {
