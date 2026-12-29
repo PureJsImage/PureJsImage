@@ -1471,7 +1471,7 @@ const horizontalRgbKernel =
         output[offset + 5] = blueB
       }
     }
-    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output, 3)
+    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output)
   }
 
 const horizontalIndexedRgb = (
@@ -1480,7 +1480,6 @@ const horizontalIndexedRgb = (
   stop: number,
   axis: AxisCoefficients,
   output: Float32Array,
-  stride: 3 | 4,
 ): void => {
   for (let x = start; x < stop; x += 1) {
     const first = axis.offsets[x] ?? 0
@@ -1489,48 +1488,7 @@ const horizontalIndexedRgb = (
     let green = 0
     let blue = 0
     for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * stride
-      const weight = axis.weights[sampleIndex] ?? 0
-      red += (source[sourceOffset] ?? 0) * weight
-      green += (source[sourceOffset + 1] ?? 0) * weight
-      blue += (source[sourceOffset + 2] ?? 0) * weight
-    }
-    const outputOffset = x * stride
-    output[outputOffset] = red
-    output[outputOffset + 1] = green
-    output[outputOffset + 2] = blue
-  }
-}
-
-const hasContiguousSamples = (axis: AxisCoefficients): boolean => {
-  for (let x = 1; x < axis.offsets.length; x += 1) {
-    const end = axis.offsets[x] ?? 0
-    for (let k = (axis.offsets[x - 1] ?? 0) + 1; k < end; k += 1) {
-      if (axis.indices[k] !== (axis.indices[k - 1] ?? 0) + 1) return false
-    }
-  }
-  return true
-}
-
-// The plan has verified that each filter interval addresses adjacent RGBA pixels.
-const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
-  for (let x = start; x < stop; x += 1) {
-    const first = axis.offsets[x] ?? 0
-    const last = axis.offsets[x + 1] ?? first
-    let red = 0
-    let green = 0
-    let blue = 0
-    let sourceOffset = (axis.indices[first] ?? 0) * 4
-    let sampleIndex = first
-    for (; sampleIndex + 1 < last; sampleIndex += 2) {
-      const a = axis.weights[sampleIndex] ?? 0
-      const b = axis.weights[sampleIndex + 1] ?? 0
-      red = red + (source[sourceOffset] ?? 0) * a + (source[sourceOffset + 4] ?? 0) * b
-      green = green + (source[sourceOffset + 1] ?? 0) * a + (source[sourceOffset + 5] ?? 0) * b
-      blue = blue + (source[sourceOffset + 2] ?? 0) * a + (source[sourceOffset + 6] ?? 0) * b
-      sourceOffset += 8
-    }
-    if (sampleIndex < last) {
+      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 3
       const weight = axis.weights[sampleIndex] ?? 0
       red += (source[sourceOffset] ?? 0) * weight
       green += (source[sourceOffset + 1] ?? 0) * weight
@@ -1540,6 +1498,32 @@ const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output
     output[outputOffset] = red
     output[outputOffset + 1] = green
     output[outputOffset + 2] = blue
+  }
+}
+
+// Only read alpha when deciding whether the source row is opaque. Load
+// all three colors together, even when zero weights leave gaps in a window.
+const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
+  const pixels = pixelView(source)
+  const { indices, weights, offsets } = axis
+  const step = output.length / (offsets.length - 1)
+  let target = start * step
+  let tap = offsets[start] ?? 0
+  for (let x = start; x < stop; x++, target += step) {
+    const end = offsets[x + 1] ?? 0
+    let red = 0
+    let green = 0
+    let blue = 0
+    for (; tap < end; tap++) {
+      const pixel = pixels.getUint32((indices[tap] ?? 0) * 4, true)
+      const weight = weights[tap] ?? 0
+      red += (pixel & 255) * weight
+      green += ((pixel >>> 8) & 255) * weight
+      blue += ((pixel >>> 16) & 255) * weight
+    }
+    output[target] = red
+    output[target + 1] = green
+    output[target + 2] = blue
   }
 }
 
@@ -1656,7 +1640,7 @@ const writeRgbaSingles = (
 }
 
 const horizontalOpaqueRgba: HorizontalKernel = (source, start, stop, axis, output): void => {
-  horizontalIndexedRgb(source, start, stop, axis, output, 4)
+  horizontalOpaqueRgb(source, start, stop, axis, output)
   for (let alpha = start * 4 + 3; alpha < stop * 4; alpha += 4) output[alpha] = 255
 }
 
@@ -1989,8 +1973,7 @@ const resizedBlocks = async function* (
     plan.kernel,
     cache,
   )
-  const contiguousOpaque = opaqueRgba8 && hasContiguousSamples(horizontal)
-  const sourceChannels = contiguousOpaque ? 3 : channels(sourceFormat)
+  const sourceChannels = opaqueRgba8 ? 3 : channels(sourceFormat)
   const requiredSourceRows = new Uint8Array(sourceHeight)
   for (const sourceRow of vertical.indices) requiredSourceRows[sourceRow] = 1
   const ringCapacity = verticalRingCapacity(vertical, plan.contentHeight)
@@ -2008,7 +1991,7 @@ const resizedBlocks = async function* (
         sourceWidth,
         format: sourceFormat,
         outputChannels: outputFormat === 'rgba8' ? 4 : 3,
-        opaque: contiguousOpaque,
+        opaque: opaqueRgba8,
         horizontal,
         capacity: ringCapacity,
       })
@@ -2021,7 +2004,7 @@ const resizedBlocks = async function* (
   // Nearest, bilinear and identity axes read too few rows to gain from this.
   const reuse: RowReuse | undefined =
     vertical.weights.length > 2 * plan.contentHeight &&
-    (contiguousOpaque || sourceChannels === outputChannels)
+    (opaqueRgba8 || sourceChannels === outputChannels)
       ? {
           bounds: groupSourceBounds(horizontal, plan.contentWidth),
           changed: new Uint32Array(Math.ceil(plan.contentWidth / groupWidth)).fill(sourceHeight),
@@ -2043,7 +2026,7 @@ const resizedBlocks = async function* (
             ? pairedFilters(horizontal, plan.contentWidth)
             : null,
         )
-      : contiguousOpaque
+      : opaqueRgba8
         ? horizontalOpaqueRgb
         : horizontalGray8
   let rgbaPairs: PairedFilters | null | undefined
@@ -2096,7 +2079,7 @@ const resizedBlocks = async function* (
       vertical.weights,
       first,
     )
-    if (contiguousOpaque)
+    if (opaqueRgba8)
       writeOpaqueContent(accumulated, block, offset, startX, endX, vertical, first, last)
     else writeContent(accumulated, sourceFormat, block, offset, startX, endX, outputFormat)
   }
@@ -2150,7 +2133,7 @@ const resizedBlocks = async function* (
             }
             if (session) {
               // The accelerator filtered this row.
-            } else if (sourceFormat === 'rgba8' && !contiguousOpaque) {
+            } else if (sourceFormat === 'rgba8' && !opaqueRgba8) {
               if (half) halfRgbaRow(next.value, resizedRow.data)
               else
                 filterRgbaRow(

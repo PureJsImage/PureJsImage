@@ -197,8 +197,7 @@ describe('streaming resize', () => {
     expect(releases).toBe(1)
   })
 
-  it('preserves Lanczos rounding and contain padding on decoder-guaranteed opaque RGBA', async () => {
-    const width = 41
+  it.each([41, 54])('preserves opaque Lanczos rounding and padding at width %i', async (width) => {
     const height = 27
     const data = Uint8Array.from({ length: width * height * 4 }, (_, i) =>
       i % 4 === 3 ? 255 : (i * 97 + (i >>> 5) * 113) & 255,
@@ -212,7 +211,7 @@ describe('streaming resize', () => {
         height,
         'rgba8',
         {
-          width: 22,
+          width: width === 54 ? 30 : 22,
           height: 19,
           fit: 'contain',
           background: '#20408070',
