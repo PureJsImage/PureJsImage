@@ -1,0 +1,29 @@
+src/codecs/webp-input.ts
+  s_8ccd3553d86d61::t_4a3c5d7141879e 9-14,523-564
+src/codecs/webp-lossless-encode.ts
+  s_8ccd3553d86d61::t_dea5c118f0de0a 2,25-32,34-40,66,71,1583,1585,1594,1596,1608-1612,1617,1628-1629,1634-1642,1654,1658-1660,1664,1666-1667,1674-1686,1716,1718-1719,1735-1752,1764,1822,1870,1881,1883,1946,1950,1957-1969,2055-2100
+src/codecs/webp-lossy-encode.ts
+  s_8ccd3553d86d61::t_b33c5e3ff659fc 2,76-83,90,145-158,163-176,1601,1611-1618,1704,1750-1752,1815,1830,1836-1837,1843,1846,2038-2044,2241-2301,2324,2339,2341,2589,2600-2606,2619,2637-2638,2660,2664-2680
+tests/webp-encode.test.ts
+  s_8ccd3553d86d61::t_982530ab99b4fd 6-7,452-536
+tests/webp-lossless-match.test.ts
+  s_8ccd3553d86d61::t_7d2d8b8207d766 60-89
+tests/webp.test.ts
+  s_8ccd3553d86d61::t_6d24b1d28dd932 7,123-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5066d73fba141c72f10c5c1bfd893432ad5b70a6",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
