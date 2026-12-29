@@ -1256,7 +1256,7 @@ describe('convert command', () => {
       [join(folder, 'missing.jpg'), 'INVALID_INPUT', 'There is no file'],
       [folder, 'INVALID_INPUT', 'is a folder'],
       [empty, 'UNSUPPORTED_FORMAT', 'The file is empty.'],
-      [text, 'UNSUPPORTED_FORMAT', 'No reader confirmed this input.'],
+      [text, 'UNSUPPORTED_FORMAT', 'This looks like text.'],
       [envi, 'UNSUPPORTED_OPERATION', 'no managed memory bound'],
     ] as const) {
       const args = [input, join(folder, 'unused.jpg'), '--width', '40']

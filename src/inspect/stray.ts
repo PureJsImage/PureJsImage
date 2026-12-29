@@ -11,4 +11,6 @@ export function strayFile(header: Uint8Array): string | undefined {
     return 'This is an HTML page, often an error page saved under the name of an image. Check the address and download the image again.'
   if (/^(?:\{\s*["}]|\[\s*[[{\]"])/u.test(text))
     return 'This is JSON text, often an error message saved under the name of an image. Read it as text.'
+  if (/\p{L}/u.test(text) && !/[\uFFFD\p{C}]/u.test(text.replace(/[\t\r\n]/gu, '')))
+    return 'This looks like text. Choose an image file or check the download.'
 }
