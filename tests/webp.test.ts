@@ -175,6 +175,27 @@ describe('WebP codec', () => {
     expect(rows).toBe(5)
   })
 
+  // Signed color multipliers, changing prefix groups and a one-pixel final tile.
+  it.each([
+    [
+      7,
+      'UklGRmAAAABXRUJQVlA4TFMAAAAvEAABEB10tfld6X8BAj0oQAH6XwDCAQIKUID+F0DVA/xfYP+AKW0uwAH+P6B/wJQ2FwDVGSucC0ZHrWIOUZ2xwrlgdNQq5hDVGSucC0ZHrWIOAQA=',
+    ],
+    [
+      12,
+      'UklGRmAAAABXRUJQVlA4TFMAAAAvEAABEB10tfld6X8BAmUoQAH6XwDCAQIKUID+F0DVA/xfYP+AKW0uwAH+P6B/wJQ2FwDVGSucC0ZHrWIOUZ2xwrlgdNQq5hDVGSucC0ZHrWIOAQA=',
+    ],
+    [
+      13,
+      'UklGRmAAAABXRUJQVlA4TFMAAAAvEAABEB10tfld6X8BAm0oQAH6XwDCAQIKUID+F0DVA/xfYP+AKW0uwAH+P6B/wJQ2FwDVGSucC0ZHrWIOUZ2xwrlgdNQq5hDVGSucC0ZHrWIOAQA=',
+    ],
+  ])('restores packed channels with predictor %i', async (_, encoded) => {
+    const file = Buffer.from(encoded, 'base64')
+    const expected = await sharp(file).ensureAlpha().raw().toBuffer()
+    const actual = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data)).toEqual(expected)
+  })
+
   it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
     const width = 37
     const height = 19

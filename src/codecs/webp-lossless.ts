@@ -803,57 +803,9 @@ const halfGradientPair = (left: number, top: number, diagonal: number): number =
   return clampPair(base + half + 0x00800080)
 }
 
+// Halve only the differing bits, with no carry between channels.
 const average = (first: number, second: number): number =>
-  pack(
-    (channel(first, 24) + channel(second, 24)) >>> 1,
-    (channel(first, 16) + channel(second, 16)) >>> 1,
-    (channel(first, 8) + channel(second, 8)) >>> 1,
-    (channel(first, 0) + channel(second, 0)) >>> 1,
-  )
-
-const select = (left: number, top: number, topLeft: number): number => {
-  let leftDistance = 0
-  let topDistance = 0
-  for (let shift = 24; shift >= 0; shift -= 8) {
-    const estimate = channel(left, shift) + channel(top, shift) - channel(topLeft, shift)
-    leftDistance += Math.abs(estimate - channel(left, shift))
-    topDistance += Math.abs(estimate - channel(top, shift))
-  }
-  return leftDistance < topDistance ? left : top
-}
-
-const predictor = (
-  mode: number,
-  left: number,
-  top: number,
-  topLeft: number,
-  topRight: number,
-): number => {
-  if (mode === 0) return 0xff000000
-  if (mode === 1) return left
-  if (mode === 2) return top
-  if (mode === 3) return topRight
-  if (mode === 4) return topLeft
-  if (mode === 5) return average(average(left, topRight), top)
-  if (mode === 6) return average(left, topLeft)
-  if (mode === 7) return average(left, top)
-  if (mode === 8) return average(topLeft, top)
-  if (mode === 9) return average(top, topRight)
-  if (mode === 10) return average(average(left, topLeft), average(top, topRight))
-  if (mode === 11) return select(left, top, topLeft)
-  if (mode === 12) {
-    return (
-      gradientPair(left, top, topLeft) | (gradientPair(left >>> 8, top >>> 8, topLeft >>> 8) << 8)
-    )
-  }
-  if (mode === 13) {
-    return (
-      halfGradientPair(left, top, topLeft) |
-      (halfGradientPair(left >>> 8, top >>> 8, topLeft >>> 8) << 8)
-    )
-  }
-  throw invalidInput('WebP predictor mode is invalid')
-}
+  (first & second) + (((first ^ second) & 0xfefefefe) >>> 1)
 
 const addPixels = (residual: number, predicted: number): number =>
   pack(
@@ -953,22 +905,47 @@ const inversePredictorRow = (
       }
     } else if (mode === 2) {
       for (; x < end; x += 1) row[x] = addPacked(row[x] ?? 0, previous[x] ?? 0)
+    } else if (mode === 0) {
+      for (; x < end; x++) row[x] = (row[x] ?? 0) + 0xff000000
+    } else if (mode === 4) {
+      for (; x < end; x++) row[x] = addPacked(row[x] ?? 0, previous[x - 1] ?? 0)
+    } else if (mode === 11) {
+      let left = row[x - 1] ?? 0
+      for (; x < end; x++) {
+        left = addPacked(row[x] ?? 0, selectPacked(left, previous[x] ?? 0, previous[x - 1] ?? 0))
+        row[x] = left
+      }
+    } else if (mode === 12 || mode === 13) {
+      let left = row[x - 1] ?? 0
+      let diagonal = previous[x - 1] ?? 0
+      for (; x < end; x++) {
+        const top = previous[x] ?? 0
+        const predicted =
+          mode === 12
+            ? gradientPair(left, top, diagonal) |
+              (gradientPair(left >>> 8, top >>> 8, diagonal >>> 8) << 8)
+            : halfGradientPair(left, top, diagonal) |
+              (halfGradientPair(left >>> 8, top >>> 8, diagonal >>> 8) << 8)
+        left = addPacked(row[x] ?? 0, predicted)
+        row[x] = left
+        diagonal = top
+      }
     } else {
-      for (; x < end; x += 1) {
-        const left = row[x - 1] ?? 0
+      if (mode > 13) throw invalidInput('WebP predictor mode is invalid')
+      let left = row[x - 1] ?? 0
+      for (; x < end; x++) {
         const top = previous[x] ?? 0
         const topLeft = previous[x - 1] ?? 0
-        const predicted =
-          mode === 11
-            ? selectPacked(left, top, topLeft)
-            : predictor(
-                mode,
-                left,
-                top,
-                topLeft,
-                x === last ? (row[0] ?? 0) : (previous[x + 1] ?? 0),
-              )
-        row[x] = addPacked(row[x] ?? 0, predicted)
+        const topRight = x === last ? (row[0] ?? 0) : (previous[x + 1] ?? 0)
+        let predicted = topRight
+        if (mode === 5) predicted = average(average(left, topRight), top)
+        else if (mode === 6) predicted = average(left, topLeft)
+        else if (mode === 7) predicted = average(left, top)
+        else if (mode === 8) predicted = average(topLeft, top)
+        else if (mode === 9) predicted = average(top, topRight)
+        else if (mode === 10) predicted = average(average(left, topLeft), average(top, topRight))
+        left = addPacked(row[x] ?? 0, predicted)
+        row[x] = left
       }
     }
   }
