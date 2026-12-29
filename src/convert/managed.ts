@@ -36,7 +36,7 @@ import type { ManagedMemory } from './types.ts'
 // The outer read cache can survive the codec's own cache. Charge its four slots and
 // a replacement, the signature, FLIR probes, two overlapping marker windows, XMP,
 // a metadata payload, its reader and the RGB sample saved to report blank images.
-const jpegHeaders = 5 * 262144 + headerBytes + 2 + 8 * 12 + 4 * 65536 + 4096 + 3
+export const jpegHeaders = 5 * 262144 + headerBytes + 2 + 8 * 12 + 4 * 65536 + 4096 + 3
 
 interface PhotoBuffers {
   readonly buffers: readonly WorkingMemoryBuffer[]
