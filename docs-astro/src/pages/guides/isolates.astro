@@ -74,7 +74,7 @@ TS`
         <section id="build">
           <h2>Build one module without a checkout</h2>
           <p>Install <code>purejsimage</code> and <code>esbuild</code>. Run one POSIX shell command to replace <code>image.js</code>. Send its UTF-8 text to the host.</p>
-          <p>For PDFs, <code>purejsimage/cite/pdf</code> needs a version after 0.32.0. Otherwise use <code>purejsimage/cite</code> in both imports. At <code>582dd9bdb</code> these minified bundles measured 1,763,843 and 5,558,831 bytes respectively.</p>
+          <p>For PDFs, <code>purejsimage/cite/pdf</code> needs version 0.33.0 or newer. Otherwise use <code>purejsimage/cite</code> in both imports. At <code>582dd9bdb</code> these minified bundles measured 1,763,843 and 5,558,831 bytes respectively.</p>
           {Object.entries(modules).map(([name, source]) => (
             <details open={name === 'cite'}>
               <summary>{name}</summary>

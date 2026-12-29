@@ -17,7 +17,7 @@ It needs version 0.31.0. Save [report.pdf](https://purejsimage.com/demo-data/app
 ## In code
 
 Use `purejsimage/cite` for all inputs. The smaller `purejsimage/cite/pdf` handles PDFs
-and their figures. It needs a version after 0.32.0.
+and their figures. It needs version 0.33.0 or newer.
 Both imports share types, saved citations and calls such as `cite`, `openCitation`,
 `checkCitation` and `readTables`. The PDF entry rejects other files with
 `UNSUPPORTED_OPERATION`. `findTableNames` selects `.pdf` files and `checkSheets` opens only marked files.

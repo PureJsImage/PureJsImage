@@ -100,7 +100,7 @@ details.limit === 'maxBytes'` means even `smallest` exceeded the file limit.
 ## Limit memory for one JPEG or PNG resize
 
 `maxManagedBytes` in `purejsimage/convert` limits [buffers per call](image-memory.md#which-limit-applies).
-This needs a version after 0.32.0.
+This needs version 0.33.0 or newer.
 
 ## Send a picture to a service or a model
 

@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-28
+
 ### Added
 
 - [Limit the buffers for one resize](docs/image-memory.md) with `maxManagedBytes` in `convert`. It covers [JPEG to JPEG and selected PNG to PNG resizes](docs/image-memory.md#which-resizes-have-a-bound).
@@ -3706,4 +3708,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.30.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...v0.30.0
 [0.31.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...v0.31.0
 [0.32.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.31.0...v0.32.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.32.0...HEAD
+[0.33.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.32.0...v0.33.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.33.0...HEAD
