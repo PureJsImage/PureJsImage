@@ -1,0 +1,31 @@
+browser-tests/picture-tools.pw.ts
+  s_8ccd3553d86d61::t_ac21190e5c32e7 62
+src/blocks/color-notes.ts
+  s_8ccd3553d86d61::t_d1d119d9d6d722 4
+src/blocks/gray-photo.ts
+  s_8ccd3553d86d61::t_bdb44621f3006e 12
+src/blocks/photo-source.ts
+  s_8ccd3553d86d61::t_0bc2532b8ce7ef 11
+src/convert/describe.ts
+  s_8ccd3553d86d61::t_4cffd0732766bd 15
+src/convert/photo.ts
+  s_8ccd3553d86d61::t_bf9265ca3c042f 16
+src/pixel.ts
+  s_8ccd3553d86d61::t_6774d108529a67 3,514-521
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "124e8e760b9dd0e0548ea9f189700575c83eed5b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
