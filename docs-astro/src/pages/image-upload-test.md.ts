@@ -1,10 +1,21 @@
 import { markdownResponse } from '../data/docs/markdown.ts'
+import { quickAnswer, uploadExamples } from '../data/upload/examples.ts'
 import { defaults, exampleCode } from '../scripts/upload-worker/settings.ts'
 
 export const GET = () =>
   markdownResponse(
     [
       '# What happens when someone uploads this?',
+      '## Quick Answer',
+      quickAnswer,
+      [
+        '| File | What goes wrong | What to do |',
+        '| --- | --- | --- |',
+        ...uploadExamples.map(
+          (e) =>
+            `| [${e.title}](https://purejsimage.com/image-upload-test/?example=${e.id}) | ${e.risk} | ${e.remedy} |`,
+        ),
+      ].join('\n'),
       '[Test an upload in your browser](https://purejsimage.com/image-upload-test/). Pictures stay on the device. Choose a local picture or one of 20 examples.',
       '[Upload guide](https://purejsimage.com/guides/uploads.md) for multiple sizes, privacy and verification.',
       'Read the format from the bytes. Turn the pixels before removing EXIF. A flat copy can lose depth, motion or an HDR gain map. Keep the original for editing.',

@@ -13,6 +13,7 @@ import { available, defaults, job, type Settings } from './settings.ts'
 export interface RequestData {
   file: File
   settings: Settings
+  first: boolean
 }
 interface Part {
   label: string
@@ -47,7 +48,20 @@ export interface Report {
   outputs: Output[]
   comparison?: Blob
   still?: Blob
-  simple?: string
+  mode: 'browser' | 'handler' | 'extra' | 'file' | 'memory' | 'signature' | 'detail' | 'gps'
+  divider?: boolean
+  transparent?: boolean
+  signature?: number[]
+  alternate?: Blob
+  jpegBytes?: number
+  precise?: Blob
+  embedded: { label: string; blob: Blob }[]
+  tall: boolean
+  format: Settings['format']
+  losses: string[]
+  cameraTagsRemoved?: boolean
+  keepsAnimation?: boolean
+  tags?: string[]
   label: string
   message: string
   refused?: string
@@ -62,7 +76,7 @@ function blob(bytes: Uint8Array, type: string) {
 
 // Remove only a complete JPEG header segment. Stop before compressed pixels.
 function without(bytes: Uint8Array, marker: number, prefix: string) {
-  const parts: Blob[] = []
+  const parts: Uint8Array<ArrayBuffer>[] = []
   let start = 0
   for (let i = 2; i + 4 < bytes.length && bytes[i] === 255; ) {
     const id = bytes[i + 1]
@@ -73,12 +87,12 @@ function without(bytes: Uint8Array, marker: number, prefix: string) {
       id === marker &&
       new TextDecoder().decode(bytes.subarray(i + 4, i + 4 + prefix.length)) === prefix
     ) {
-      parts.push(blob(bytes.subarray(start, i), 'image/jpeg'))
+      parts.push(Uint8Array.from(bytes.subarray(start, i)))
       start = i + size + 2
     }
     i += size + 2
   }
-  return new Blob([...parts, blob(bytes.subarray(start), 'image/jpeg')], { type: 'image/jpeg' })
+  return new Blob([...parts, Uint8Array.from(bytes.subarray(start))], { type: 'image/jpeg' })
 }
 async function preview(input: Blob, frame?: number) {
   const result = await convert(
@@ -90,43 +104,97 @@ async function preview(input: Blob, frame?: number) {
 }
 const jobLimits = job(defaults).options.limits
 
-// A GPS directory can contain a clock alone. Require both sets of three
-// fractions before reporting a position. Never return the coordinates.
-function hasCoordinates(exif: Uint8Array) {
+// A GPS directory can contain a clock alone. Require a pair of coordinates.
+function locationTags(exif: Uint8Array) {
   const view = new DataView(exif.buffer, exif.byteOffset, exif.length)
-  if (exif.length < 8) return false
+  if (exif.length < 8) return
   const little = view.getUint16(0) === 0x4949
   const short = (i: number) => view.getUint16(i, little)
   const long = (i: number) => view.getUint32(i, little)
-  if (short(2) !== 42) return false
+  if (short(2) !== 42) return
   function find(offset: number, id: number) {
     if (offset + 2 > exif.length) return
     const end = offset + 2 + 12 * short(offset)
     if (end > exif.length) return
     for (let i = offset + 2; i < end; i += 12) if (short(i) === id) return i
   }
-  const gps = find(long(4), 0x8825)
-  if (!gps) return false
-  return [2, 4].every((id) => {
-    const p = find(long(gps + 8), id)
-    if (!p || short(p + 2) !== 5 || long(p + 4) !== 3) return false
+  const root = long(4)
+  const gps = find(root, 0x8825)
+  if (!gps) return
+  function degrees(offset: number, id: number, positive: string, negative: string, max: number) {
+    const ref = find(offset, id - 1)
+    const p = find(offset, id)
+    if (!ref || !p || short(p + 2) !== 5 || long(p + 4) !== 3) return
     const start = long(p + 8)
-    return start + 24 <= exif.length && [4, 12, 20].every((i) => long(start + i) > 0)
-  })
+    if (start + 24 > exif.length) return
+    const axis = String.fromCharCode(view.getUint8(ref + 8))
+    if (axis !== positive && axis !== negative) return
+    const part = (i: number) => long(start + i) / long(start + i + 4)
+    const v = part(0) + part(8) / 60 + part(16) / 3600
+    if (v <= max && part(8) < 60 && part(16) < 60) return `${v.toFixed(5)}° ${axis}`
+  }
+  const lat = degrees(long(gps + 8), 2, 'N', 'S', 90)
+  const lon = degrees(long(gps + 8), 4, 'E', 'W', 180)
+  if (!lat || !lon) return
+  const tags = ['Position']
+  const sub = find(root, 34665)
+  if (find(root, 306) || (sub && find(long(sub + 8), 36867))) tags.push('Date')
+  if (find(root, 271) || find(root, 272)) tags.push('Camera')
+  return { tags, point: `${lat}, ${lon}` }
+}
+
+// Only the explicit reveal action returns a value, separate from the report.
+export async function position(file: File) {
+  const { jpegCodec } = await import('../../../../src/codec-entries/jpeg.ts')
+  const held = await jpegCodec.preservedMetadata?.(new BlobSource(file), defaultImageLimits)
+  return held?.exif && locationTags(held.exif)?.point
 }
 
 function jpegParts(bytes: Uint8Array): Part[] {
+  const sizes = new Map<string, number>()
+  let rest = bytes.length
   for (let i = 2; i + 4 <= bytes.length && bytes[i] === 255; ) {
     const end = i + 2 + (bytes[i + 2] ?? 0) * 256 + (bytes[i + 3] ?? 0)
-    if (end > bytes.length || end < i + 4) break
-    if (bytes[i + 1] === 218)
-      return [
-        { label: 'Headers', bytes: end },
-        { label: 'Scan and remaining data', bytes: bytes.length - end },
-      ]
+    if (end > bytes.length || end < i + 4 || bytes[i + 1] === 218) break
+    const prefix = new TextDecoder().decode(bytes.subarray(i + 4, Math.min(end, i + 38)))
+    const label = prefix.startsWith('Exif')
+      ? 'EXIF'
+      : prefix.startsWith('ICC_PROFILE')
+        ? 'Color profile'
+        : prefix.startsWith('http://ns.adobe.com/xap/')
+          ? 'XMP'
+          : prefix.startsWith('Adobe')
+            ? 'Adobe marker'
+            : ''
+    if (label) {
+      sizes.set(label, (sizes.get(label) ?? 0) + end - i)
+      rest -= end - i
+    }
     i = end
   }
-  return []
+  return sizes.size
+    ? [
+        ...Array.from(sizes, ([label, bytes]) => ({ label, bytes })),
+        { label: 'Picture and other data', bytes: rest },
+      ]
+    : []
+}
+
+async function browserView(input: Blob, width: number, height: number) {
+  const bitmap = await createImageBitmap(input, {
+    resizeWidth: width,
+    resizeHeight: height,
+    resizeQuality: 'high',
+  })
+  try {
+    const canvas = new OffscreenCanvas(width, height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw Error('Cannot draw this picture')
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    return await canvas.convertToBlob()
+  } finally {
+    bitmap.close()
+  }
 }
 
 async function jpegDetails(file: File, result: Report) {
@@ -134,32 +202,43 @@ async function jpegDetails(file: File, result: Report) {
   const source = new BlobSource(file)
   const meta = await jpegCodec.metadata(source, defaultImageLimits)
   const held = await jpegCodec.preservedMetadata?.(source, defaultImageLimits)
-  const gps = held?.exif && hasCoordinates(held.exif)
+  const gps = held?.exif && locationTags(held.exif)
   if (held?.exif) result.facts.push(gps ? 'EXIF with position tags' : 'EXIF')
   if (held?.icc) result.facts.push('ICC color profile')
-  if (meta.colorSpace === 'ycbcr')
-    result.facts.push('Color stored as brightness and color differences')
-  else if (meta.colorSpace) result.facts.push(meta.colorSpace.toUpperCase())
+  if (meta.colorSpace)
+    result.facts.push(meta.colorSpace === 'ycbcr' ? 'YCbCr' : meta.colorSpace.toUpperCase())
   const bytes = new Uint8Array(await file.arrayBuffer())
   result.parts = jpegParts(bytes)
-  if (meta.colorSpace === 'ycck' || meta.colorSpace === 'cmyk') {
-    result.message =
-      'Rejecting four-channel JPEG files would turn away this print image. The web copy uses RGB colors.'
-    result.simple = 'Rejected by a three-channel filter'
-    result.label = 'Count color channels'
-  }
+  const last = result.outputs.at(-1)
+  if (!last) return
   if (gps) {
+    result.mode = 'gps'
+    result.tags = gps.tags
     result.label = 'Rename only'
-    result.simple = 'The position is still in the file.'
-    result.message =
-      'Changing the file name keeps the coordinates. The web copies leave out the camera tags, including the position.'
+    result.comparison = await browserView(file, last.width, last.height)
+    result.message = 'Renaming the original leaves the position in the file.'
     return
+  }
+  if (meta.colorSpace === 'ycck' || meta.colorSpace === 'cmyk') {
+    const stripped = without(bytes, 238, 'Adobe')
+    if (stripped.size !== file.size) {
+      result.label = 'Adobe marker removed'
+      result.comparison = await browserView(
+        new File([await stripped.arrayBuffer()], 'proof.jpg', { type: 'image/jpeg' }),
+        last.width,
+        last.height,
+      )
+      result.divider = true
+      result.message =
+        'Without the Adobe marker the browser has to guess how to read the four ink channels.'
+      return
+    }
   }
   if (meta.orientation && meta.orientation !== 1) {
     result.comparison = await preview(without(bytes, 225, 'Exif'))
     result.message =
       'The simple handler removes the orientation tag before turning the picture. The web copy turns it upright first.'
-    result.label = 'Ignore orientation'
+    result.label = 'Orientation tag removed'
     return
   }
   if (meta.auxiliaryImages) {
@@ -167,7 +246,8 @@ async function jpegDetails(file: File, result: Report) {
     const hdr = await inspectGainMapImage(bytes)
     if (hdr.status === 'valid' && hdr.container === 'jpeg') {
       const { start, end } = hdr.gainMapRange
-      result.label = 'Gain map left out'
+      result.mode = 'extra'
+      result.label = 'HDR gain map'
       result.facts.push(
         `HDR gain map ${hdr.gainMapDimensions.width} × ${hdr.gainMapDimensions.height}`,
       )
@@ -200,7 +280,8 @@ async function jpegDetails(file: File, result: Report) {
       packet?.includes('GCamera:MotionPhoto="1"') &&
       packet.includes(`GCamera:MicroVideoOffset="${offset}"`)
     ) {
-      result.label = 'Film left out'
+      result.mode = 'extra'
+      result.label = 'Film'
       result.message =
         'Reading just the JPEG leaves out the film at the end. Play it here. The web copies are stills.'
       result.parts = [
@@ -222,15 +303,18 @@ async function jpegDetails(file: File, result: Report) {
         'application/octet-stream',
       ),
     )
-    result.label = 'Depth picture left out'
+    result.mode = 'extra'
+    result.label = 'Depth picture'
     result.facts.push('Depth picture')
     result.message =
       'A flat copy loses the distance information used to blur the background. The web copies also leave it out.'
     return
   }
   if (held?.icc) {
+    // Compare the same JPEG decoder with and without the original profile.
     result.comparison = await preview(without(bytes, 226, 'ICC_PROFILE'))
-    result.label = 'Ignore color profile'
+    result.divider = true
+    result.label = 'Color profile ignored'
     result.message =
       'A simple upload handler can treat the stored colors as sRGB. The web copy reads the profile before converting to sRGB.'
   }
@@ -255,8 +339,19 @@ async function poster(file: File) {
   }
 }
 
+async function detail(input: Blob) {
+  const bitmap = await createImageBitmap(input)
+  const canvas = new OffscreenCanvas(720, 480)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw Error('Cannot draw a detail')
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(bitmap, 116, 43, 90, 60, 0, 0, 720, 480)
+  bitmap.close()
+  return canvas.convertToBlob()
+}
+
 export async function processFile(
-  { file, settings }: RequestData,
+  { file, settings, first }: RequestData,
   stage: (message: string) => void,
 ): Promise<Reply> {
   const { options } = job(settings)
@@ -278,8 +373,6 @@ export async function processFile(
         : undefined)
   const meta = await extra?.metadata(new BlobSource(file), defaultImageLimits)
   const pages = format === 'TIFF' ? (meta?.frames ?? 1) : 1
-  // Start on the second page so both pages are visible in the comparison.
-  const { recipes } = job(pages > 1 ? { ...settings, frame: settings.frame ?? 1 } : settings)
   const width = meta?.width ?? data?.width ?? details.datasets[0]?.width
   const height = meta?.height ?? data?.height ?? details.datasets[0]?.height
   const orientation = meta?.orientation ?? data?.orientation
@@ -293,7 +386,13 @@ export async function processFile(
   const frames = meta?.frames ?? details.datasets[0]?.frames ?? 1
   if (frames > 100 || (width && height && frames > 1 && width * height * frames > 64000000))
     throw Error('Too many pixels across the frames for this preview.')
+  // A JPEG copy of a large JPEG has a known memory bound today.
+  const large = width && height && width * height > 8000000 && format === 'JPEG'
+  if (first && large) settings = { ...settings, format: 'jpeg' }
   const swap = orientation && orientation >= 5
+  const tall = !!(width && height && (swap ? width > 2 * height : height > 2 * width))
+  settings = { ...settings, tall }
+  const { recipes } = job(pages > 1 ? { ...settings, frame: settings.frame ?? 1 } : settings)
   const result: Report = {
     source: {
       format,
@@ -317,21 +416,23 @@ export async function processFile(
     parts: [],
     path: '',
     label: '',
-    message:
-      'No special handling stood out for this picture. You can check the changes for each size below.',
+    message: '',
+    mode: 'handler',
+    embedded: [],
+    losses: [],
+    format: settings.format,
+    tall,
   }
-  if (width && height && width * height > 8000000) {
-    result.simple = `${(width * height * 4).toLocaleString('en-US')} bytes for one full copy of the pixels`
-    result.label = 'Full size canvas'
+  if (large) {
+    result.mode = 'memory'
+    result.label = 'All pixels in memory'
     result.message =
-      'A small file can fill a large canvas. Reading every pixel as red, green, blue and opacity takes four bytes per pixel.'
+      'A canvas uses four bytes per pixel. Each square shows how much memory that step takes.'
   } else if (details.layers) {
     result.message = 'A flat preview loses the separate layers. Keep the original for editing.'
-    result.simple = `${details.layers.count} layers become one picture`
+    result.losses.push('Editable layers')
   } else if (bits && bits > 8) {
-    result.message =
-      'An eight-bit canvas rounds the original shades. Close colors can become identical.'
-    result.simple = 'Only 256 levels per channel'
+    result.message = 'An eight-bit canvas rounds the original shades.'
   }
   stage('Checking memory')
   const plan = await explainConvert(file, recipes.large, {
@@ -371,7 +472,7 @@ export async function processFile(
       format === 'JPEG'
     ) {
       result.refused = 'The JPEG ends early. Choose a complete file.'
-      result.label = 'Partial decode'
+      result.label = 'Half a file accepted'
       result.message =
         'A simple upload handler can show a gray area where pixels are missing. Strict decoding stops before saving a broken copy.'
       const partial = await convert(
@@ -395,62 +496,188 @@ export async function processFile(
   }
   stage('Comparing the pictures')
   const largest = result.outputs.at(-1)
-  if (largest && frames > 1 && pages === 1 && settings.format !== 'jpeg') {
-    const still = await preview(largest.blob, 0).catch(() => undefined)
+  // Only the adapter interprets conversion changes. The page renders facts.
+  const changes = files.large?.changes ?? []
+  if (largest && width && height && largest.width * largest.height < width * height)
+    result.losses.push('Full resolution')
+  for (const change of changes) {
+    if (change.code === 'METADATA_DROPPED') {
+      if (change.message.includes('EXIF')) {
+        result.cameraTagsRemoved = true
+        result.losses.push('Camera tags')
+      }
+      if (change.message.includes('ICC')) result.losses.push('Original color profile')
+      if (change.message.includes('XMP')) result.losses.push('XMP tags')
+    }
+    if (change.code === 'PRECISION_REDUCED') result.losses.push('Extra precision')
+    if (change.code === 'ALPHA_FLATTENED') result.losses.push('Transparency')
+    if (change.code === 'FRAMES_DROPPED')
+      result.losses.push(pages > 1 ? 'Other pages' : 'Other frames')
+  }
+  if (largest && frames > 1 && pages === 1 && !changes.some((c) => c.code === 'FRAMES_DROPPED')) {
+    result.keepsAnimation = true
+    const still = await browserView(largest.blob, largest.width, largest.height).catch(() =>
+      preview(largest.blob, 0),
+    )
     if (still) result.still = still
   }
-  if (codec && largest && orientation === 6) {
-    const image = await createImageBitmap(largest.blob)
-    const canvas = new OffscreenCanvas(image.height, image.width)
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.translate(0, image.width)
-      ctx.rotate(-Math.PI / 2)
-      ctx.drawImage(image, 0, 0)
-      result.comparison = await canvas.convertToBlob()
-      result.label = 'Ignore rotation'
-      result.message =
-        'Reading the stored pixels alone misses the clockwise turn recorded in this HEIC file.'
+  if (!largest) throw Error('Missing conversion')
+  try {
+    if (codec && (meta?.resolutionLevels ?? 0) > 1) {
+      const { createImageLibrary } = await import('../../../../src/browser.ts')
+      const { pngCodec } = await import('../../../../src/codec-entries/png.ts')
+      const image = await createImageLibrary([codec, pngCodec]).open(file, {
+        resolutionLevel: 1,
+        limits: jobLimits,
+      })
+      result.embedded.push({
+        label: 'Thumbnail',
+        blob: await image.resize({ width: 160, height: 160, fit: 'inside' }).png().toBlob(),
+      })
     }
-    image.close()
-  }
-  if (format === 'JPEG')
-    await jpegDetails(file, result).catch(() => facts.push('Extra pictures not fully checked'))
-  if (pages > 1) {
-    result.label = 'First page only'
-    result.comparison = await preview(file, 0)
-    result.message =
-      'A simple upload handler misses everything after page one. Choose a page below to make copies of it.'
-  } else if (format === 'PNG' && frames > 1) {
-    const cover = await poster(file)
-    if (cover) {
-      result.label = 'Poster only'
-      result.comparison = cover
-      facts.push('Separate poster')
-      result.message = `Reading the poster misses all ${frames} frames. ${settings.format === 'jpeg' ? 'JPEG saves one frame.' : 'The web copy keeps the animation.'}`
-    }
-  } else if (data?.hasAlpha && settings.format !== 'jpeg') {
-    const bitmap = await createImageBitmap(await preview(file, 0))
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.drawImage(bitmap, 0, 0)
-      const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
-      if (pixels.some((v, i) => i % 4 === 3 && v < 255)) {
-        ctx.globalCompositeOperation = 'destination-over'
-        ctx.fillStyle = 'black'
-        ctx.fillRect(0, 0, bitmap.width, bitmap.height)
-        result.comparison = await canvas.convertToBlob()
-        result.label = 'Black background'
-        result.message =
-          'A simple upload handler fills clear pixels with black. The web copy keeps them transparent.'
+    if (details.layers) {
+      for (const layer of details.layers.items.slice(0, 6)) {
+        if (layer.dataset === undefined) continue
+        const out = await convert(
+          file,
+          { format: 'png', dataset: layer.dataset, width: 180, height: 140 },
+          { limits: jobLimits },
+        )
+        result.embedded.push({
+          label: `Layer ${layer.index + 1}`,
+          blob: blob(out.bytes, out.mimeType),
+        })
       }
     }
-    bitmap.close()
+    if (details.dng?.pictures.some((p) => p.role === 'preview' && p.compression === 7)) {
+      const { header, one } = await import('../../../../src/scientific/formats/dng/header.ts')
+      const d = await header(new BlobSource(file), {})
+      for (const pic of d.info.pictures
+        .filter((p) => p.role === 'preview' && p.compression === 7)
+        .slice(0, 4)) {
+        const dir = d.t.getDirectory(pic.index)
+        if (
+          !dir ||
+          dir.tiled ||
+          dir.getTagInfo?.(273)?.count !== 1 ||
+          dir.getTagInfo?.(279)?.count !== 1
+        )
+          continue
+        const start = await one(dir, 273, 0),
+          size = await one(dir, 279, 0)
+        if (start >= 8 && size > 0 && start + size <= file.size)
+          result.embedded.push({
+            label: 'JPEG preview',
+            blob: await preview(file.slice(start, start + size)),
+          })
+      }
+      result.message = 'The camera file contains sensor samples and a JPEG preview.'
+    }
+    if (format === 'JPEG')
+      await jpegDetails(file, result).catch(() => facts.push('Extra pictures not fully checked'))
+    if (pages > 1) {
+      for (let i = 0; i < Math.min(6, pages); i++)
+        result.embedded.push({
+          label: `Page ${i + 1}`,
+          blob: i === (settings.frame ?? 1) ? largest.blob : await preview(file, i),
+        })
+      result.message = 'A single copy saves one page. Choose a page below.'
+    } else if (format === 'PNG' && frames > 1) {
+      const cover = await poster(file)
+      if (cover) {
+        result.label = 'Poster only'
+        result.comparison = cover
+        facts.push('Separate poster')
+        result.message = `Reading the poster misses all ${frames} frames. ${result.keepsAnimation ? 'The web copy keeps the animation.' : 'This copy saves one frame.'}`
+      }
+    } else if (format === 'PNG' && bits === 16 && width && height && width * height <= 2000000) {
+      const png = await convert(
+        file,
+        { format: 'png', width: largest.width, height: largest.height },
+        { limits: jobLimits },
+      )
+      if (png.bytes[24] === 16) {
+        result.precise = blob(png.bytes, 'image/png')
+        result.comparison = largest.blob
+        result.alternate = result.precise
+        result.label = 'Reduced to 8 bits'
+        result.divider = true
+        result.message =
+          'The web copy rounds the shades to 8 bits. A 16-bit PNG keeps finer steps for editing. Your screen may show both alike.'
+      }
+    } else if (
+      format === 'PNG' &&
+      !data?.hasAlpha &&
+      width &&
+      height &&
+      width >= 1200 &&
+      height >= 600 &&
+      width * height <= 5000000 &&
+      settings.format !== 'jpeg' &&
+      largest.width >= 206 &&
+      largest.height >= 103
+    ) {
+      const other = await convert(
+        file,
+        { format: 'jpeg', width: largest.width, maxBytes: largest.blob.size },
+        { limits: jobLimits },
+      )
+      if (other.width === largest.width && other.height === largest.height) {
+        result.mode = 'detail'
+        result.jpegBytes = other.bytes.length
+        result.comparison = await detail(blob(other.bytes, other.mimeType))
+        result.alternate = await detail(largest.blob)
+        result.label = 'JPEG at the same byte limit'
+        result.message =
+          'Both copies have the same byte limit. Compare the same 90 × 60 pixels at 8×.'
+      }
+    } else if (data?.hasAlpha && settings.format !== 'jpeg') {
+      const bitmap = await createImageBitmap(largest.blob)
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(bitmap, 0, 0)
+        const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
+        if (pixels.some((v, i) => i % 4 === 3 && v < 255)) {
+          ctx.globalCompositeOperation = 'destination-over'
+          ctx.fillStyle = 'black'
+          ctx.fillRect(0, 0, bitmap.width, bitmap.height)
+          result.comparison = await canvas.convertToBlob()
+          result.transparent = true
+          result.divider = true
+          result.label = 'Black background'
+          result.message =
+            'A simple upload handler fills clear pixels with black. The web copy keeps them transparent.'
+        }
+      }
+      bitmap.close()
+    }
+    if (format === 'WebP' && (file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name))) {
+      result.mode = 'signature'
+      result.label = 'Trust the .jpg label'
+      result.signature = Array.from(new Uint8Array(await file.slice(0, 12).arrayBuffer()))
+      result.message = 'A JPEG filter would accept this label. The bytes identify a WebP image.'
+    }
+  } catch {
+    result.facts.push('Some previews could not be read')
   }
-  if (format === 'WebP' && (file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name))) {
-    result.simple = 'Expected JPEG, received WebP'
-    result.message = 'A JPEG filter would accept this label. The bytes identify a WebP image.'
+  if (result.mode === 'extra' && result.comparison) {
+    result.embedded.push({ label: result.label, blob: result.comparison })
+    result.losses.push(result.label)
+  }
+  if (result.mode === 'memory' && result.required === undefined)
+    result.message =
+      'A canvas uses four bytes per pixel. There is no known upper bound for this conversion.'
+  if (format === 'BMP') {
+    result.mode = 'file'
+    result.label = 'Keep the original'
+    result.message = 'Compare the space taken by the original and the largest web copy.'
+  }
+  if (!result.comparison && result.mode === 'handler') {
+    result.mode = 'browser'
+    result.label = ''
+    const native = await browserView(file, largest.width, largest.height).catch(() => undefined)
+    if (native) result.comparison = native
   }
   return { report: result }
 }

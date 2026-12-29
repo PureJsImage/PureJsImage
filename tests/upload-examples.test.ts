@@ -30,11 +30,15 @@ function bytesOf(example: UploadExample) {
 
 it('keeps the twenty examples small, credited and in page order', () => {
   expect(uploadExamples).toHaveLength(20)
-  expect(uploadExamples.slice(0, 4).map((e) => e.id)).toEqual([
-    'hdr',
+  expect(uploadExamples.slice(0, 8).map((e) => e.id)).toEqual([
     'sideways',
+    'adobe',
+    'hdr',
+    'logo',
+    'motion',
+    'print',
     'position',
-    'large',
+    'heic',
   ])
   expect(new Set(uploadExamples.map((e) => e.id)).size).toBe(20)
   expect(new Set(uploadExamples.map((e) => e.sha256)).size).toBe(20)
@@ -70,7 +74,7 @@ function tags(b: Buffer, offset: number) {
 function checkGps(data: Uint8Array) {
   const b = Buffer.from(data)
   const root = tags(b, b.readUInt32LE(4))
-  expect([...root.keys()]).toEqual([274, 282, 283, 296, 531, 34665, 34853])
+  expect([...root.keys()]).toEqual([272, 274, 282, 283, 296, 306, 531, 34665, 34853])
   expect([...tags(b, root.get(34665) ?? 0).keys()]).toEqual([
     36864, 37121, 40960, 40961, 40962, 40963,
   ])
@@ -319,12 +323,18 @@ it.each(uploadExamples)('$id matches its bytes, pictures and metadata', async (e
   expect(facts.pictures).toEqual(pictures)
 })
 
-it('keeps all twenty still previews under 150 KB together', async () => {
+it('keeps all twenty pairs of previews under 200 KB together', async () => {
   let total = 0
   for (const { id } of uploadExamples) {
-    const data = readFileSync(`docs-astro/public${folder}thumbs/${id}.webp`)
-    total += data.length
-    expect(await sharp(data).metadata()).toMatchObject({ format: 'webp', width: 288, height: 180 })
+    for (const suffix of ['', '-before']) {
+      const data = readFileSync(`docs-astro/public${folder}thumbs/${id}${suffix}.webp`)
+      total += data.length
+      expect(await sharp(data).metadata()).toMatchObject({
+        format: 'webp',
+        width: 288,
+        height: 180,
+      })
+    }
   }
-  expect(total).toBeLessThan(150000)
+  expect(total).toBeLessThan(200000)
 })
