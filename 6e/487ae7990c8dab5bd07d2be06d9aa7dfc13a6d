@@ -1,0 +1,24 @@
+scripts/make-upload-examples.ts
+  s_6ee9a03dfc575d::t_bd71a041338849 150,525,527-530,532-533,535-536,538-539,542-543,550,555-556,575-576
+  s_6ee9a03dfc575d::t_cdbdfa0f402e97 511-519,521-524,526,531,534,537,540-541,544-549,551-554,557-574,577-582
+tests/upload-examples.test.ts
+  s_6ee9a03dfc575d::t_cdbdfa0f402e97 33,35-39,41,77,326,329-337,339
+docs-astro/src/data/upload/examples.ts
+  s_6ee9a03dfc575d::t_cdbdfa0f402e97 24-25,88-89,106-112,114-122,125-131,133-141,143-144,147-158,160,162-165,169-170,188-189,206-236,238-242,246-247,266-272,274-277,279,281-283,287-288,306-317,319-323,326-337,339,341-362,366-367,382-401,404-405,424-430,432-435,437,440-460,464-465,481-482
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e487ae7990c8dab5bd07d2be06d9aa7dfc13a6d",
+  "prompts": {},
+  "sessions": {
+    "s_6ee9a03dfc575d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-6825-7f22-aa58-b0d6db2d85bd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
