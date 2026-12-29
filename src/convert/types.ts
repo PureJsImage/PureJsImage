@@ -20,7 +20,7 @@ export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'pag
   readonly verify?: boolean
   /** Share one limit across calls. Jobs wait in order and release their space on failure too. */
   readonly memoryBudget?: MemoryBudget
-  /** Exact length of a baseline JPEG stream. In Node use Readable.toWeb(stream).
+  /** Exact length of a baseline JPEG or still WebP stream. WebP retains the compressed file. In Node use Readable.toWeb(stream).
    * A late error can leave a partial file. Discard the destination on abort. */
   readonly inputBytes?: number
   /** Refuse a conversion unless its managed buffers fit this many bytes. */

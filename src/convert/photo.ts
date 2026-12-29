@@ -446,7 +446,7 @@ export async function convertPhotos(
     if (plan.upload) {
       prepared ??= new Map()
       prepared.set(name, plan)
-      if (plan.upload.policy) continue
+      if (plan.upload.policy && !maxWorkingBytes) continue
     }
     const { format } = recipe
     if (
@@ -517,7 +517,15 @@ export async function explainPhoto(
   recipe: ConvertRecipe,
   job: PhotoJob,
 ): Promise<ConvertPlan> {
-  const plan = await planPhoto(file, recipe, job)
+  let plan: Plan
+  if (job.budget && job.prepareUpload) {
+    const { prepareUpload, ...bare } = job
+    const base = await planPhoto(file, recipe, bare)
+    plan =
+      recipe.color === 'keep'
+        ? base
+        : await (await import('./managed-upload.ts')).prepareChecks(base, job)
+  } else plan = await planPhoto(file, recipe, job)
   const details = await explainPlan(plan, job)
   const result = details.strategy
     ? details

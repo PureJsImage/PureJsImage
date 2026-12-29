@@ -1075,7 +1075,7 @@ it('shares a FIFO limit across 50 jobs, including cancelled waiters and failing 
   await entered.promise
   for (const i of aborts) controllers[i]?.abort()
   await expect(
-    portable.convert(bytes, { format: 'webp', width: 16 }, { memoryBudget }),
+    portable.convert(bytes, { format: 'avif', width: 16 }, { memoryBudget }),
   ).rejects.toThrow('no bound')
   held.resolve()
   const results = await done
@@ -1169,4 +1169,185 @@ it('checks a screenshot file limit even without a starting width', async () => {
   await expect(
     convert(png, recipe, { maxManagedBytes: maxManagedBytes - 1 }),
   ).rejects.toMatchObject({ details: { required: maxManagedBytes, bytesWritten: 0 } })
+})
+
+describe('managed WebP pictures', () => {
+  const samples = () =>
+    sharp(
+      Uint8Array.from({ length: 67 * 51 * 4 }, (_, i) => (i * 37) ^ (i >>> 4)),
+      { raw: { width: 67, height: 51, channels: 4 } },
+    )
+  it('runs each reader and writer at the exact reservation and refuses one byte less', async () => {
+    const png = await samples().png().toBuffer()
+    const alpha = await samples().webp().toBuffer()
+    const lossless = await samples().webp({ lossless: true }).toBuffer()
+    const opaque = await samples().removeAlpha().webp().toBuffer()
+    for (const [input, recipe] of [
+      [png, { format: 'webp', width: 45, maxBytes: 1500 }],
+      [png, { format: 'webp', width: 45, lossless: true }],
+      [alpha, { format: 'webp', width: 45 }],
+      [lossless, { format: 'png', width: 45 }],
+      [alpha, { format: 'png', width: 59, maxBytes: 3800 }],
+      [opaque, { format: 'jpeg', width: 45 }],
+      [alpha, { format: 'jpeg', width: 45, maxBytes: 1000, background: '#123456' }],
+      [await fixture(), { format: 'webp', width: 53, maxBytes: 750 }],
+    ] as const) {
+      const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+      const maxManagedBytes = managedMemory?.requiredBytes
+      if (!maxManagedBytes) throw Error(managedMemory?.reason)
+      expect(await convert(input, recipe, { maxManagedBytes })).toEqual(
+        await convert(input, recipe),
+      )
+      await expect(
+        convert(input, recipe, { maxManagedBytes: maxManagedBytes - 1 }),
+      ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+    }
+  })
+  it('reserves each mixed output and the files kept between passes', async () => {
+    const input = await fixture()
+    const recipes = {
+      small: { format: 'webp', width: 32 },
+      medium: { format: 'webp', width: 64, lossless: true },
+      large: { format: 'webp', width: 119, quality: 100 },
+      copy: { format: 'jpeg', width: 75 },
+    } as const
+    const plan = await portable.explainConvertMany(input, recipes)
+    const max = plan.managedMemory.requiredBytes
+    if (!max) throw Error(plan.managedMemory.reason)
+    const memoryBudget = new portable.MemoryBudget(max)
+    expect(await portable.convertMany(input, recipes, { memoryBudget })).toEqual(
+      await portable.convertMany(input, recipes),
+    )
+    expect(memoryBudget.usedBytes).toBe(0)
+    await expect(
+      portable.convertMany(input, recipes, { maxManagedBytes: max - 1 }),
+    ).rejects.toMatchObject({ details: { bytesWritten: 0 } })
+  })
+  it('writes WebP from a baseline JPEG or a still WebP stream', async () => {
+    for (const input of [await fixture(), await samples().webp().toBuffer()]) {
+      const stream = () =>
+        new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(input)
+            c.close()
+          },
+        })
+      const recipe = { format: 'webp', width: 45 } as const
+      const inputBytes = input.length
+      const { managedMemory } = await portable.explainConvert(stream(), recipe, {
+        inputBytes,
+        maxManagedBytes: 1,
+      })
+      const maxManagedBytes = managedMemory?.requiredBytes
+      if (!maxManagedBytes) throw Error(managedMemory?.reason)
+      expect(await portable.convert(stream(), recipe, { inputBytes, maxManagedBytes })).toEqual(
+        await portable.convert(input, recipe),
+      )
+    }
+  })
+})
+
+describe('managed upload checks', () => {
+  const make = () =>
+    sharp({ create: { width: 57, height: 45, channels: 4, background: '#99665577' } })
+      .withExif({
+        IFD0: { Make: 'Camera', Artist: 'Owner' },
+      })
+      .withXmp(
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:p="http://ns.adobe.com/photoshop/1.0/" p:Credit="Studio"/></rdf:RDF></x:xmpmeta>',
+      )
+  it('charges nothing for spelling out the defaults and explains profile preservation', async () => {
+    const file = await fixture()
+    const options = { maxManagedBytes: 1e8 }
+    const recipe = { format: 'webp', width: 117 } as const
+    const defaults = { ...recipe, color: 'srgb', metadata: 'none' } as const
+    expect((await explainConvert(file, defaults, options)).managedMemory).toEqual(
+      (await explainConvert(file, recipe, options)).managedMemory,
+    )
+    expect((await convert(file, defaults, options)).bytes).toEqual(
+      (await convert(file, recipe)).bytes,
+    )
+    await expect(convert(file, { ...recipe, color: 'keep' }, options)).rejects.toThrow('srgb')
+  })
+  it('checks the final bytes with the saved camera tags on all three inputs', async () => {
+    const jpeg = await make().jpeg().toBuffer()
+    const png = await make().png().toBuffer()
+    const webp = await make().webp().toBuffer()
+    const options = { describe: true, verify: true }
+    for (const [input, choice] of [
+      [jpeg, { format: 'jpeg' }],
+      [jpeg, { format: 'webp', maxBytes: 1200 }],
+      [png, { format: 'jpeg', background: '#ff0000' }],
+      [png, { format: 'png' }],
+      [png, { format: 'webp' }],
+      [webp, { format: 'webp', lossless: true }],
+      [webp, { format: 'png' }],
+    ] as const) {
+      const recipe = { ...choice, width: 35, metadata: 'basic', color: 'srgb' } as const
+      const expected = await convert(input, recipe, options)
+      const { managedMemory } = await explainConvert(input, recipe, {
+        ...options,
+        maxManagedBytes: 1,
+      })
+      const max = managedMemory?.requiredBytes
+      if (!max) throw Error(managedMemory?.reason)
+      const memoryBudget = new portable.MemoryBudget(max)
+      const output = await convert(input, recipe, { ...options, memoryBudget })
+      expect(output).toEqual(expected)
+      expect((await sharp(output.bytes).metadata()).exif?.includes('Camera')).toBe(true)
+      expect(Buffer.from(output.bytes).includes('Studio')).toBe(true)
+      expect(memoryBudget.usedBytes).toBe(0)
+      await expect(
+        convert(input, recipe, { ...options, maxManagedBytes: max - 1 }),
+      ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
+    }
+  })
+  it('verifies a mixed batch under one reservation', async () => {
+    const input = await make().jpeg().toBuffer()
+    const recipes = {
+      photo: { format: 'jpeg', width: 33 },
+      small: { format: 'webp', lossless: true, width: 21, metadata: 'basic' },
+    } as const
+    const options = { verify: true, describe: true }
+    const plan = await portable.explainConvertMany(input, recipes, options)
+    const maxManagedBytes = plan.managedMemory.requiredBytes
+    if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+    expect(await portable.convertMany(input, recipes, { ...options, maxManagedBytes })).toEqual(
+      await portable.convertMany(input, recipes, options),
+    )
+  })
+})
+
+it('checks a streamed JPEG before releasing its WebP reservation', async () => {
+  const bytes = await fixture()
+  const stream = () => new Blob([Uint8Array.from(bytes)]).stream()
+  const options = { inputBytes: bytes.length, describe: true, verify: true, maxManagedBytes: 1 }
+  const recipe = { format: 'webp', width: 93, metadata: 'basic', color: 'srgb' } as const
+  const { managedMemory } = await portable.explainConvert(stream(), recipe, options)
+  const maxManagedBytes = managedMemory?.requiredBytes
+  if (!maxManagedBytes) throw Error(managedMemory?.reason)
+  const actual = await portable.convert(stream(), recipe, { ...options, maxManagedBytes })
+  expect(actual.bytes).toEqual((await portable.convert(bytes, recipe)).bytes)
+  expect(actual.checks?.length).toBeGreaterThan(0)
+})
+
+it('keeps the WebP writer pages until the final copy and reserves the whole file in the next pass', async () => {
+  const input = await fixture()
+  const first = { format: 'webp', width: 117, quality: 100 } as const
+  const recipes = { a: first, b: { format: 'jpeg', width: 113 } } as const
+  const plan = await portable.explainConvertMany(input, recipes)
+  const bytes = plan.outputs.a?.managedMemory?.buffers.find((b) => b.kind === 'collection')?.bytes
+  if (!bytes) throw Error('Missing collected file')
+  expect(plan.strategy.passes[1]?.retained.find((b) => b.kind === 'previous-outputs')?.bytes).toBe(
+    bytes,
+  )
+  const writes = vi.spyOn(Uint8ArraySink.prototype, 'write')
+  try {
+    const result = await portable.convert(input, first, { maxManagedBytes: 1e8 })
+    expect(writes).not.toHaveBeenCalled()
+    expect(result.bytes.buffer.byteLength).toBe(result.bytes.length)
+    expect(result.bytes).toEqual((await portable.convert(input, first)).bytes)
+  } finally {
+    writes.mockRestore()
+  }
 })

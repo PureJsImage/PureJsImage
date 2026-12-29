@@ -285,6 +285,7 @@ export async function explainJpegTrials(
   image: ImageExecutionPlanTarget,
   limit: number,
   signal?: AbortSignal,
+  visit?: (pass: WorkingMemoryPlan) => void,
 ) {
   if (!Number.isSafeInteger(limit) || limit < 1) throw invalidInput('Invalid JPEG file limit')
   const input = image[imageExecutionPlanInput]()
@@ -306,6 +307,7 @@ export async function explainJpegTrials(
     ),
   )
   if (!header || !explained.workingMemory) throw unsupportedOperation('Missing JPEG trial bound')
+  visit?.(explained.workingMemory)
   const { frame, orientation } = header
   const { width: w, height: h } = explained.output
   // Bound planning time independently of the input pixel limit.
@@ -355,6 +357,7 @@ export async function explainJpegTrials(
       Number.MAX_SAFE_INTEGER,
       scaleDenominator,
     )
+    visit?.(pass)
     if (pass.requiredBytes > largest.pass.requiredBytes)
       largest = { width, height, scaleDenominator, pass }
   }

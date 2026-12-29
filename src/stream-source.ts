@@ -60,7 +60,7 @@ function scanStart(bytes: Uint8Array) {
   }
 }
 
-/** Read one baseline JPEG. For a Node stream pass Readable.toWeb(stream).
+/** Read one baseline JPEG or a still WebP in order. For a Node stream pass Readable.toWeb(stream).
  * inputBytes is the exact byte count, including metadata and trailing bytes. */
 export function streamSource(
   stream: ReadableStream<Uint8Array>,
@@ -84,6 +84,7 @@ export function streamSource(
   let used = 0
   let position = 0
   let entropy: number | undefined
+  let webp = false
   let afterFF = false
   let ended = false
   let complete = false
@@ -162,7 +163,7 @@ export function streamSource(
       if (n <= 0) throw invalidInput('The input chunk changed during a read.')
       if (n === 1) store[at] = chunk[used] ?? 0
       else store.set(chunk.subarray(used, used + n), at)
-      if (entropy !== undefined) inspect(at, at + n)
+      if (!webp && entropy !== undefined) inspect(at, at + n)
       position += n
       used += n
       if (used === chunk.length) chunk = undefined
@@ -176,6 +177,23 @@ export function streamSource(
       const pinned = Math.min(windowBytes, inputBytes)
       for (let goal = Math.min(4096, pinned); ; goal = Math.min(goal * 2, pinned)) {
         await fill(goal)
+        // The managed WebP reader takes a complete snapshot in order.
+        if (
+          position >= 12 &&
+          store[0] === 82 &&
+          store[1] === 73 &&
+          store[2] === 70 &&
+          store[3] === 70 &&
+          store[8] === 87 &&
+          store[9] === 69 &&
+          store[10] === 66 &&
+          store[11] === 80
+        ) {
+          webp = true
+          ended = true
+          entropy = position
+          break
+        }
         entropy = scanStart(store.subarray(0, position))
         if (entropy !== undefined) break
         if (goal === inputBytes) throw truncatedInput('JPEG header ended before the first scan.')
