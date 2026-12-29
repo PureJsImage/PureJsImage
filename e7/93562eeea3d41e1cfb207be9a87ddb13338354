@@ -1,0 +1,32 @@
+docs-astro/src/styles/upload.css
+  s_6ee9a03dfc575d::t_5f99545153dcb8 782-817
+docs-astro/src/pages/image-upload-test.astro
+  s_6ee9a03dfc575d::t_5f99545153dcb8 4,13,16,19,26,31,60-61,64,66-67,69,75,96,102
+  s_6ee9a03dfc575d::t_7138d62ffe5968 97
+docs-astro/src/pages/image-upload-test.md.ts
+  s_6ee9a03dfc575d::t_5f99545153dcb8 22
+scripts/make-upload-examples.ts
+  s_6ee9a03dfc575d::t_5b6a34d880f1b3 591,617
+docs-astro/src/scripts/upload-worker/page.ts
+  s_6ee9a03dfc575d::t_c8a444fe96e865 102,105-107,179,293-294,296,310-311,450,500,513
+  s_6ee9a03dfc575d::t_c145ef62f678ac 99,197-215,312-324,327-328,330-332,374-379,381-383,423-428,451,524-528,567-568,592,594-599,610-611
+  s_6ee9a03dfc575d::t_cb2a9e6a7ae97e 103-104,178,180-186,325,329,380,384,504-512,514-522
+docs-astro/src/pages/convert.astro
+  s_6ee9a03dfc575d::t_5f99545153dcb8 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e793562eeea3d41e1cfb207be9a87ddb13338354",
+  "prompts": {},
+  "sessions": {
+    "s_6ee9a03dfc575d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-6825-7f22-aa58-b0d6db2d85bd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
