@@ -29,8 +29,16 @@ export function strayFile(header: Uint8Array): {
     if (head.startsWith('AVI ', 8)) return { input: 'video' }
     if (head.startsWith('WAVE', 8)) return { input: 'audio' }
   }
-  // Songs often begin with an ID3 tag for the title and the cover.
-  if (head.startsWith('fLaC') || head.startsWith('ID3')) return { input: 'audio' }
+  if (head.startsWith('fLaC')) return { input: 'audio' }
+  if (head.startsWith('ID3')) {
+    // Look after the tag, since a song can have a JPEG cover inside it.
+    let size = 0
+    for (const byte of header.subarray(6, 10)) size = size * 128 + byte
+    const end = 10 + size + (header[3] === 4 && (header[5] ?? 0) & 16 ? 10 : 0)
+    if (header[end] === 255 && header[end + 1] === 216 && header[end + 2] === 255)
+      return { input: 'unknown' }
+    return { input: 'audio' }
+  }
   if (head.startsWith('OggS') || /^ftyp(?:isom|mp4[12]|M4[AV] |qt {2})/u.test(head.slice(4)))
     return { input: 'media' }
   const text = new TextDecoder().decode(header.subarray(0, 128)).trimStart()

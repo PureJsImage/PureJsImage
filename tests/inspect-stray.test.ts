@@ -12,6 +12,14 @@ it('opens a PDF whose first bytes look like plain text', async () => {
 
 const lfs = `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 12\n`
 
+it('does not call a JPEG after an ID3 tag audio', async () => {
+  const tag = Buffer.from('ID3\x04\0\0\0\0\x01\0', 'latin1')
+  const input = Buffer.concat([tag, Buffer.alloc(128), Buffer.from([255, 216, 255, 224])])
+  await expect(convert(input, { format: 'png' })).rejects.toMatchObject({
+    details: { input: 'unknown' },
+  })
+})
+
 it.each([
   ['photo.jpg', '', /^The file is empty\. Choose an image or check the download\.$/u],
   ['photo.jpg', lfs, /^This is a Git LFS pointer\. .*"git lfs pull"/u],
