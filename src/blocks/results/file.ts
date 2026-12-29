@@ -19,7 +19,7 @@ import {
   isPictureFormat,
 } from '../../convert/recipe.ts'
 import type { EngineValue } from '../../engine/types.ts'
-import { ImageError, limitExceeded } from '../../errors.ts'
+import { limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
 import type { FormatPlatform } from '../../inspect/formats.ts'
 import { resolveLimits } from '../../limits.ts'
@@ -123,16 +123,6 @@ const formatsBelow: Readonly<Partial<Record<PictureFormat, string>>> = {
   jpeg: 'webp',
 }
 
-/** Say what helps when a file does not fit. */
-function tooLarge(error: unknown, format: PictureFormat | undefined) {
-  if (!(error instanceof ImageError) || error.code !== 'LIMIT_EXCEEDED') return error
-  const others = format && formatsBelow[format]
-  const [reason] = error.message.split(' Raise the limit')
-  return limitExceeded(
-    `${reason} Raise maxBytes${others ? `, choose a smaller region or use ${others}` : ' or choose a smaller region'}.`,
-  )
-}
-
 /** Blocks write a JPEG or WebP a little finer than `convert` does. */
 const fineQuality = 82
 
@@ -141,49 +131,6 @@ function checked(options: OutputOptions): ConvertRecipe {
   const { format, quality, lossless } = recipe
   const lossy = (format === 'jpeg' || format === 'webp') && !lossless
   return lossy && quality === undefined ? { ...recipe, quality: fineQuality } : recipe
-}
-
-/** Encode complete rows until the file fits, or until a format is found that the receiver takes. */
-async function fitted(
-  drawing: Drawing,
-  painting: Painting,
-  recipe: ConvertRecipe,
-  sink: ImageSink | undefined,
-  codecs: readonly ImageCodec[],
-  platform: FormatPlatform,
-) {
-  const { step, hasAlpha } = drawing
-  const { width, height } = step.image
-  const size = { width, height, recipe: {} }
-  const settings = {
-    recipe,
-    animated: false,
-    hasAlpha,
-    signal: {},
-  }
-  return writeWithinLimit({
-    ...settings,
-    // The size is part of the program, so only the quality can go down.
-    recipe: { ...recipe, fit: 'fill' },
-    size,
-    limit: byteLimit(recipe),
-    ...(sink ? { sink } : {}),
-    render: (wanted) =>
-      renderPicture(
-        { width, height, drawing, painting },
-        settings,
-        wanted,
-        size.recipe,
-        codecs,
-        platform,
-        limits,
-      ),
-  }).catch((error: unknown) => {
-    throw tooLarge(
-      error,
-      recipe.format && isPictureFormat(recipe.format) ? recipe.format : undefined,
-    )
-  })
 }
 
 /** An encoded picture, or a file that keeps the values. Made while the rows arrive. */
@@ -212,7 +159,8 @@ export async function fileOf(
     )
   const { stride, backwards } = drawing
   // Every quality that is tried needs all rows again, so they are kept.
-  const whole = !format || backwards || byteLimit(recipe) < Number.POSITIVE_INFINITY
+  const limit = byteLimit(recipe)
+  const whole = !format || backwards || limit < Infinity
   const encoding = format && encodingFor(format, recipe)
   const codec = format && (await outputCodec(format, codecs, platform))
   const rows = whole ? height : Math.min(256, height)
@@ -226,6 +174,36 @@ export async function fileOf(
     const options = writeOptions(recipe, encoding)
     const file = await writePicture(platform, open(), (sink) => picture.toSink(sink, options))
     return { encoding, ...file }
+  }
+
+  /** Try the same rows at each quality. */
+  const fitted = (painting: Painting) => {
+    const size = { width, height, recipe: {} }
+    return writeWithinLimit({
+      animated: false,
+      hasAlpha: drawing.hasAlpha,
+      signal: {},
+      // The size is part of the program, so only the quality can go down.
+      recipe: { ...recipe, fit: 'fill' },
+      size,
+      limit,
+      advice(option) {
+        const others = format && formatsBelow[format]
+        return `Raise ${option}${others ? `, choose a smaller region or use ${others}` : ' or choose a smaller region'}.`
+      },
+      sink: open(),
+      render(wanted) {
+        return renderPicture(
+          { width, height, drawing, painting },
+          this,
+          wanted,
+          size.recipe,
+          codecs,
+          platform,
+          limits,
+        )
+      },
+    })
   }
 
   return ownValue(context, {
@@ -248,8 +226,7 @@ export async function fileOf(
         },
         async finish(): Promise<WrittenFile> {
           input.end()
-          const written = await (done ??
-            fitted(drawing, painting, recipe, open(), codecs, platform))
+          const written = await (done ?? fitted(painting))
           const { encoding, length, bytes } = written
           const { accept: _accept, format: _format, ...kept } = recipe
           const output = {

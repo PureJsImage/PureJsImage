@@ -309,17 +309,68 @@ describe('convert size limits', () => {
         { format: 'jpeg', maxBytes: 10 },
         { signal: AbortSignal.timeout(2000) },
       ),
-    ).rejects.toThrow('No file fits in 10 bytes')
+    ).rejects.toThrow('No file fits with "maxBytes" set to 10')
   })
 
   it('says how close it came when no file fits', async () => {
     const error = await failure(convert(files.jpeg, { format: 'jpeg', maxBytes: 100 }))
     expect(error).toMatchObject({ code: 'LIMIT_EXCEEDED' })
     expect(error?.message).toMatch(
-      /^No file fits in 100 bytes\. The smallest was [\d,]+ bytes: JPEG at quality \d+, 32 x 21 pixels\. Raise the limit\.$/u,
+      /^No file fits with "maxBytes" set to 100\. The smallest was [\d,]+ bytes \(JPEG at quality \d+, 32 x 21 pixels\)\. Raise the limit\.$/u,
     )
     const fixed = { format: 'png', width: 40, height: 40, fit: 'cover', maxBytes: 100 } as const
     await expect(convert(files.jpeg, fixed)).rejects.toThrow('set a smaller width and height')
+  })
+
+  it('reports the tightest limit in the units of the caller and gives ties to maxBytes', async () => {
+    const recipe = { format: 'jpeg', width: 40, height: 40, fit: 'fill' } as const
+    const { bytes } = await convert(files.jpeg, { ...recipe, quality: 1 })
+    const encoded = Buffer.from(bytes).toString('base64').length
+    for (const [limits, limit, smallest] of [
+      [{ maxBytes: 100 }, 'maxBytes', bytes.length],
+      [{ maxBase64Bytes: 128 }, 'maxBase64Bytes', encoded],
+      [{ maxBytes: 100, maxBase64Bytes: 131 }, 'maxBase64Bytes', encoded],
+      [{ maxBytes: 96, maxBase64Bytes: 131 }, 'maxBytes', bytes.length],
+      [{ maxBytes: 95, maxBase64Bytes: 131 }, 'maxBytes', bytes.length],
+    ] as const) {
+      const request: ConvertRecipe = { ...recipe, ...limits }
+      const error = await failure(convert(files.jpeg, request))
+      if (!(error instanceof ImageError)) throw error
+      expect(error.code).toBe('LIMIT_EXCEEDED')
+      expect(error.details).toEqual({
+        stage: 'encode',
+        limit,
+        unit: 'bytes',
+        allowed: request[limit],
+        smallest,
+        bytesWritten: 0,
+      })
+      expect(error.message).toContain(`"${limit}" set to ${request[limit]}`)
+      if (limit === 'maxBase64Bytes') expect(error.message).toContain('96 file bytes')
+    }
+  })
+
+  it('reports the same failure for managed trials and writes nothing to a sink', async () => {
+    const recipe = {
+      format: 'jpeg',
+      width: 40,
+      height: 40,
+      fit: 'fill',
+      maxBase64Bytes: 128,
+    } as const
+    const sink = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+    const error = await failure(convert(files.jpeg, recipe))
+    if (!(error instanceof ImageError)) throw error
+    const maxManagedBytes = 8 << 20
+    const expected = { code: 'LIMIT_EXCEEDED', details: error.details }
+    await expect(convert(files.jpeg, recipe, { maxManagedBytes })).rejects.toMatchObject(expected)
+    await expect(convert(files.jpeg, recipe, { sink })).rejects.toMatchObject(expected)
+    await expect(convert(files.jpeg, recipe, { sink, maxManagedBytes })).rejects.toMatchObject(
+      expected,
+    )
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.close).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -1323,6 +1374,39 @@ describe('convert command', () => {
     await expect(run(photo, join(folder, 'a.png'), '--max-pixels', '0')).rejects.toThrow(
       '--max-pixels is 0. Use a whole number of at least 1.',
     )
+  })
+
+  it('reports the Base64 limit in the JSON error on standard error', async () => {
+    const output = join(folder, 'too-large.png')
+    const { bytes } = await convert(files.turned, { format: 'png', width: 20 })
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        'src/analysis/measurements/cli.ts',
+        'convert',
+        join(folder, 'photo.jpg'),
+        output,
+        '--width',
+        '20',
+        '--max-base64-bytes',
+        '128',
+      ],
+      { encoding: 'utf8', timeout: 15_000 },
+    )
+    expect([status, stdout]).toEqual([1, ''])
+    expect(JSON.parse(stderr).error).toEqual({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('--max-base64-bytes set to 128 (96 file bytes)'),
+      details: {
+        stage: 'encode',
+        limit: 'maxBase64Bytes',
+        unit: 'bytes',
+        allowed: 128,
+        smallest: Buffer.from(bytes).toString('base64').length,
+        bytesWritten: 0,
+      },
+    })
+    expect(await readdir(folder)).not.toContain('too-large.png')
   })
 
   it('asks for a choice with exit code 2 and the suggestion on standard output', () => {
