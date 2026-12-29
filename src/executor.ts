@@ -25,10 +25,11 @@ import {
 import { displayByteBlocks } from './display-bytes.ts'
 import {
   ImageError,
-  invalidInput,
   limitExceeded,
   missingEncoder,
   missingGlobal,
+  rejectInput,
+  rejectOperation,
   unsupportedOperation,
 } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
@@ -68,10 +69,10 @@ import {
 } from './pixel.ts'
 import {
   checkTransformPixelFormat,
-  describePrecisionExecution,
   encoderPixelFormatsFor,
   hasFullRangeBytes,
   negotiateEncoderOptions,
+  planPrecision,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizePlan } from './resize.ts'
@@ -220,16 +221,13 @@ export const planOutput = (
     if (type === 'to8Bit' && fullRangeBytes) continue
     if (type === 'convertPixelFormat') fullRangeBytes = false
     if (type === 'window') {
-      if (window) throw unsupportedOperation('Multiple window stages are not supported')
+      if (window) rejectOperation('Multiple window stages are not supported')
       if (stages.length > 0) {
-        throw unsupportedOperation(
-          'Window must precede resize, rotation, flip, flop, and LUT stages',
-        )
+        rejectOperation('Window must precede resize, rotation, flip, flop, and LUT stages')
       }
       window = operation
     } else if (type === 'autoOrient') {
-      if (autoOrientSeen)
-        throw unsupportedOperation('Multiple auto-orient stages are not supported')
+      if (autoOrientSeen) rejectOperation('Multiple auto-orient stages are not supported')
       autoOrientSeen = true
       if (sourceOrientation !== 1) stages.push(operation)
     } else if (type === 'crop' && stages.every((stage) => stage.type === 'to8Bit')) {
@@ -355,7 +353,7 @@ const transposedResize = (resize: ResizeStage): ResizeStage => {
   }
   if (height !== undefined) return Object.freeze({ ...rest, width: height })
   if (width !== undefined) return Object.freeze({ ...rest, height: width })
-  throw invalidInput('Resize requires a width or height')
+  rejectInput('Resize requires a width or height')
 }
 
 // Runs each eligible resize before the mirrors and quarter turns that precede
@@ -687,7 +685,7 @@ const executeAnimatedPipeline = async (
     const encoderPixelFormats = encoderPixelFormatsFor(outputCodec, output.options)
     for (const operation of operations) {
       if (notForAnimation.has(operation.type)) {
-        throw unsupportedOperation(`${operation.type} is not supported for animated images`)
+        rejectOperation(`${operation.type} is not supported for animated images`)
       }
     }
     const encoderSink = abortableSink(sink, signal)
@@ -795,7 +793,7 @@ const executeAnimatedPipeline = async (
       const observed = options[observeVariant]?.('', frameEncoder, { width, height, pixelFormat })
       await writeEncoderBlocks(observed ?? frameEncoder, blocks, signal)
     }
-    if (!encoder) throw invalidInput('Animation contains no frames')
+    if (!encoder) rejectInput('Animation contains no frames')
     await encoder.finish()
     throwIfAborted(signal)
     await sink.close()
@@ -879,7 +877,7 @@ export const executePipeline = async (
     const encoderPixelFormats: ImageCodec['encoderPixelFormats'] = raw
       ? rawFormats
       : encoderPixelFormatsFor(outputCodec, output.options)
-    const precisionPlan = describePrecisionExecution({
+    const precisionPlan = planPrecision({
       width,
       height,
       pixelFormat,
@@ -937,7 +935,7 @@ export const executePipeline = async (
     for (const operation of stages) {
       const { type } = operation
       const step = precisionPlan.stages[index++]
-      if (step?.operation !== type) throw invalidInput('Unexpected transform order')
+      if (step?.operation !== type) rejectInput('Unexpected transform order')
       if (type === 'window') {
         const { center, width: range } = operation.options
         blocks = normalizePixelBlocks(blocks, pixelFormat, {
@@ -1111,8 +1109,7 @@ export const executePipeline = async (
 // copy of a large packet. A UTF-8 character can cross the chunk boundary.
 const validateXmp = (packet: Uint8Array) => {
   if (packet.length > 16 * 1024 * 1024) throw limitExceeded('XMP exceeds 16 MiB')
-  if (!packet.length || packet.includes(0))
-    throw invalidInput('Expected a nonempty UTF-8 XMP packet')
+  if (!packet.length || packet.includes(0)) rejectInput('Expected a nonempty UTF-8 XMP packet')
   const decoder = new (globalThis.TextDecoder ?? missingGlobal('TextDecoder'))('utf-8', {
     fatal: true,
   })
@@ -1122,7 +1119,7 @@ const validateXmp = (packet: Uint8Array) => {
     }
     decoder.decode()
   } catch {
-    throw invalidInput('Invalid XMP encoding')
+    rejectInput('Invalid XMP encoding')
   }
 }
 
@@ -1159,9 +1156,7 @@ export const readPreserved = async (
       !['avif', 'jpegxl', 'heif'].includes(codec.format) ||
       (output !== 'avif' && output !== 'jpegxl')
     )
-      throw unsupportedOperation(
-        `XMP preservation from ${codec.format} to ${output} is not supported`,
-      )
+      rejectOperation(`XMP preservation from ${codec.format} to ${output} is not supported`)
   }
   if (!codec.preservedMetadata) {
     throw unavailableCodecOperation(codec.format, 'metadata preservation')
@@ -1176,7 +1171,7 @@ export const readPreserved = async (
   const icc = keepIcc ? preserved.icc : undefined
   const xmp = keepXmp ? preserved.xmp : undefined
   if (xmp) {
-    if (reoriented) throw unsupportedOperation('Cannot keep XMP when changing image orientation')
+    if (reoriented) rejectOperation('Cannot keep XMP when changing image orientation')
     validateXmp(xmp)
   }
   if (exif && selection) return { exif: selection.read(exif, mask), icc, xmp }
