@@ -4,7 +4,7 @@ import { PngChunkBudget, readChunkHeader, sourceReadSize } from './codecs/png-ch
 import { decodeBlockRows, scanlineBlockRows } from './codecs/png-common.ts'
 import { parsePng } from './codecs/png-metadata.ts'
 import type { PhotoFile } from './convert/photo.ts'
-import { type ConvertRecipe, defaultQuality } from './convert/recipe.ts'
+import type { ConvertRecipe } from './convert/recipe.ts'
 import { outputSize } from './convert/size.ts'
 import { referenceJpegCodecs } from './decode-scale.ts'
 import { ImageError, invalidInput } from './errors.ts'
@@ -12,7 +12,7 @@ import { imageLimits } from './inspect/limits.ts'
 import { passBytes } from './pass-memory.ts'
 import { boxShrinkFactor } from './resize.ts'
 import { readExactly } from './source.ts'
-import { jpegWriter, type WorkingMemoryBuffer } from './working-memory.ts'
+import type { WorkingMemoryBuffer } from './working-memory.ts'
 
 const KiB = 1024
 
@@ -133,6 +133,8 @@ export async function pngWorkingMemory(
   }
   if (jpeg) {
     // The JPEG encoder fills transparent samples as it copies a row into its MCU strip.
+    const { jpegWriter } = await import('./working-memory.ts')
+    const { defaultQuality } = await import('./convert/recipe.ts')
     const quality = recipe.quality ?? defaultQuality.jpeg ?? 80
     jpegWriter(
       {
@@ -152,7 +154,8 @@ export async function pngWorkingMemory(
     }
   }
   const { primary, indexed } = pngWriter(w, h, channels, destination, add)
-  if (!Number.isSafeInteger(buffers.reduce((sum, item) => sum + item.bytes, 0)))
+  const requiredBytes = buffers.reduce((sum, item) => sum + item.bytes, 0)
+  if (!Number.isSafeInteger(requiredBytes))
     return { reason: 'The PNG memory bound exceeds the safe integer range.' }
 
   const codec: ImageCodec = {
@@ -214,6 +217,7 @@ export async function pngWorkingMemory(
     },
   }
   return {
+    requiredBytes,
     buffers,
     codec,
     reason: 'The PNG bound excludes memory inside runtime compression streams.',

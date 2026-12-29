@@ -43,14 +43,26 @@ export interface OutputContract<K extends Kind = Kind> {
   readonly reader: object
   readonly batchBytes: number
   readonly retainedBytes: number
+  /** Earlier axes if the executor uses the process cache instead of local filters. */
+  readonly retainedFilters?: number
   readonly buffers: readonly Charge<K>[]
 }
 
-function measure<K extends Kind>(items: readonly OutputContract<K>[], previous: number) {
-  const buffers: (Charge<K | 'previous-outputs'> & { readonly outputs: readonly string[] })[] = []
+function measure<K extends Kind>(
+  items: readonly OutputContract<K>[],
+  previous: number,
+  filters: number,
+) {
+  const buffers: (Charge<K | 'previous-outputs' | 'previous-filters'> & {
+    readonly outputs: readonly string[]
+  })[] = []
   if (previous)
     buffers.push(
       Object.freeze({ kind: 'previous-outputs', bytes: previous, outputs: Object.freeze([]) }),
+    )
+  if (filters)
+    buffers.push(
+      Object.freeze({ kind: 'previous-filters', bytes: filters, outputs: Object.freeze([]) }),
     )
   const owners = new Map<Charge<K>, string[]>()
   for (const item of items)
@@ -91,6 +103,8 @@ export function planPasses<K extends Kind>(
   )
     throw invalidInput('Invalid pass limit')
   const retained: number[] = []
+  const filters: number[] = []
+  let cached = 0
   let previous = 0
   const names = new Set<string>()
   for (const item of outputs) {
@@ -100,6 +114,8 @@ export function planPasses<K extends Kind>(
       !item.buffers.length ||
       !Number.isSafeInteger(item.batchBytes) ||
       item.batchBytes < 0 ||
+      !Number.isSafeInteger(item.retainedFilters ?? 0) ||
+      (item.retainedFilters ?? 0) < 0 ||
       !Number.isSafeInteger(item.retainedBytes) ||
       item.retainedBytes < 0 ||
       (item.destination === 'sink' && item.retainedBytes !== 0) ||
@@ -107,9 +123,11 @@ export function planPasses<K extends Kind>(
     )
       throw invalidInput('Incomplete output memory contract')
     names.add(item.name)
+    filters.push(cached)
+    cached += item.retainedFilters ?? 0
     retained.push(previous)
     previous += item.retainedBytes
-    if (!Number.isSafeInteger(previous))
+    if (!Number.isSafeInteger(previous + cached))
       throw limitExceeded('Retained outputs exceed safe integer range')
   }
   const best: Choice[] = []
@@ -122,7 +140,7 @@ export function planPasses<K extends Kind>(
       if (!next || !tail || next.reader !== outputs[start]?.reader) break
       batch += next.batchBytes
       if (end > start + 1 && batch > maxBatchBytes) break
-      const pass = measure(outputs.slice(start, end), retained[start] ?? 0)
+      const pass = measure(outputs.slice(start, end), retained[start] ?? 0, filters[start] ?? 0)
       const peak = Math.max(pass.requiredBytes, tail.peak)
       const count = tail.count + 1
       const before = best[start]
@@ -142,7 +160,7 @@ export function planPasses<K extends Kind>(
     if (!choice) throw invalidInput('Missing output pass')
     const { end } = choice
     const items = outputs.slice(start, end)
-    const pass = measure(items, retained[start] ?? 0)
+    const pass = measure(items, retained[start] ?? 0, filters[start] ?? 0)
     passes.push({ ...pass, start, end, outputs: items.map((item) => item.name) })
     start = end
   }

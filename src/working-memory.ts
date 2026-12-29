@@ -9,6 +9,7 @@ import {
 } from './decode-scale.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import type { ExecutionContext } from './executor.ts'
+import { passBytes } from './pass-memory.ts'
 import type { JpegEncodeOptions, PipelineOperation, ResizeOptions } from './pipeline.ts'
 import { boxShrinkFactor, resizePlan } from './resize.ts'
 
@@ -329,6 +330,29 @@ export const measurePass = (
     fits: requiredBytes <= maxWorkingBytes,
     buffers: Object.freeze(buffers),
   })
+}
+
+/** The conversion owns the outer source cache. Trials use a sink pass
+ * and reserve their two files separately from the writer. */
+export function jpegConversionMemory(
+  pass: WorkingMemoryPlan,
+  headers: number,
+  trialBytes?: number,
+) {
+  const outputs = ['output']
+  const buffers: WorkingMemoryBuffer[] = [{ kind: 'headers', bytes: headers, outputs }]
+  for (const buffer of pass.buffers) {
+    if (buffer.kind === 'decoder' && buffer.bytes > decoderBytes) {
+      buffers.push({ ...buffer, bytes: decoderBytes })
+      buffers.push({ kind: 'icc', bytes: buffer.bytes - decoderBytes, outputs: buffer.outputs })
+    } else {
+      if (trialBytes !== undefined && buffer.kind === 'collection')
+        throw invalidInput('JPEG trials require a sink pass')
+      buffers.push(buffer)
+    }
+  }
+  if (trialBytes !== undefined) buffers.push({ kind: 'trials', bytes: trialBytes, outputs })
+  return { buffers, requiredBytes: passBytes(buffers) }
 }
 
 // A coefficient decoder reopens after header inspection. Check the actual
