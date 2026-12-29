@@ -86,8 +86,8 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 ### B. Memory
 
-- [ ] B01 PNG to JPEG with transparency filled.
-- [ ] B02 JPEG with a file limit and `fit: 'inside'`.
+- [ ] B01 PNG to JPEG with transparency filled. The bound is proven in `tests/working-memory.test.ts`. `convert` does not use it yet.
+- [ ] B02 JPEG with a file limit and `fit: 'inside'`. As B01.
 - [ ] B03 JPEG to WebP.
 - [ ] B04 PNG to WebP.
 - [ ] B05 WebP to JPEG and WebP to WebP.
