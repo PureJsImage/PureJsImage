@@ -107,7 +107,7 @@ export async function prepareChecks(plan: Plan, job: PhotoJob): Promise<Plan> {
       formats: {
         ...formats,
         codec: (name, route) =>
-          name === 'webp' ? Promise.resolve(verificationCodec) : formats.codec(name, route),
+          name === 'webp' ? verificationCodec() : formats.codec(name, route),
       },
     }
   }

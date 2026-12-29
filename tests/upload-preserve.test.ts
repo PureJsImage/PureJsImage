@@ -183,13 +183,32 @@ describe('metadata on upload', () => {
 })
 
 describe('RGB profile on upload', () => {
-  it('uses the default accept decision for explicit sRGB', async () => {
+  it('returns an untagged original for explicit sRGB', async () => {
     const input = await source().jpeg().toBuffer()
     const result = await convert(input, { accept: ['jpeg'], color: 'srgb' })
     expect(result.unchanged).toBe(true)
     expect(result.recipe.color).toBe('srgb')
     expect(Buffer.compare(input, result.bytes)).toBe(0)
   })
+  it.each(['jpeg', 'png', 'webp'] as const)(
+    'converts an accepted %s with a P3 profile only for explicit sRGB',
+    async (format) => {
+      const input = await source().withIccProfile('p3').toFormat(format).toBuffer()
+      const kept = await convert(input, { accept: [format] }, { verify: true })
+      expect(kept.unchanged).toBe(true)
+      const recipe = { accept: [format], color: 'srgb' } as const
+      const options = { describe: true, verify: true }
+      const plan = await explainConvert(input, recipe, options)
+      const made = await convert(input, recipe, options)
+      expect(made.unchanged).toBe(false)
+      expect(plan.unchanged).toBe(false)
+      expect((await sharp(made.bytes).metadata()).icc).toBeUndefined()
+      expect(made.changes.map((c) => c.code)).toContain('COLOR_CONVERTED')
+      const again = await convert(made.bytes, recipe, options)
+      expect(again.unchanged).toBe(true)
+      expect(again.checks?.find((c) => c.name === 'color')).toMatchObject({ expected: 'srgb' })
+    },
+  )
   it('isolates policies in either order and replays the requested space', async () => {
     const input = await source().withIccProfile('p3').withXmp(xmp).png().toBuffer()
     const profile = (await sharp(input).metadata()).icc

@@ -1,7 +1,4 @@
 import type { EncodeRequest, ImageCodec } from '../codec.ts'
-import { vp8AcQuantizers, vp8DcQuantizers } from '../codecs/vp8.ts'
-import { webpCodec } from '../codecs/webp.ts'
-import { boundedWebpInput, parseWebp } from '../codecs/webp-input.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
 import { trialReservation } from '../encode-trials.ts'
 import { invalidInput } from '../errors.ts'
@@ -24,6 +21,7 @@ import { jpegHeaders, type PhotoBuffers, type PhotoPlanner } from './managed.ts'
 import type { PhotoJob, Plan } from './photo.ts'
 
 const outputs = ['output']
+const reference = async () => (await import('../codecs/webp.ts')).webpCodec
 type Charge = (kind: WorkingMemoryBuffer['kind'], bytes: number) => void
 
 // Mirror boundedWebpInput without constructing a decoder before admission.
@@ -41,7 +39,7 @@ export function webpReaderBytes(w: number, h: number, entropy: boolean, limits: 
 }
 
 export async function snapshot(source: ImageSource, limits: unknown) {
-  validateInputSize(source.size, imageLimits(inspectionLimits(limits), webpCodec))
+  validateInputSize(source.size, imageLimits(inspectionLimits(limits), await reference()))
   const { size } = source
   const data = new Uint8Array(size)
   for (let at = 0; at < size; at += 262144)
@@ -59,7 +57,7 @@ export async function webpInput(
     if (budget) refuse(unknownMemory(budget, reason))
     return async () => reason
   }
-  if (codec !== webpCodec) return reject('Choose the built-in WebP reader.')
+  if (codec !== (await reference())) return reject('Choose the built-in WebP reader.')
   const { size } = source
   // Only the signature and the final short read enter the outer cache.
   // Full 256 KiB reads bypass it. Allow the final page during its copy.
@@ -96,6 +94,7 @@ export async function webpInput(
     if (budget) reserveHeaders(budget, headers + size)
     await budget?.[resources]?.grow(headers + size)
   }
+  const { boundedWebpInput, parseWebp } = await import('../codecs/webp-input.ts')
   const { width, height, image, alpha, colorTransform } = await parseWebp(data)
   if (!image) throw invalidInput('WebP image bitstream is missing.')
   const planner: PhotoPlanner = async (plan, job, limit) => {
@@ -138,7 +137,8 @@ export async function webpInput(
 // sign and a category suffix. For each suffix probability p the smallest
 // range is min(1+floor(127p/256),127-floor(127p/256)). A high bit known
 // to be zero needs at most one shift. Include the four flush bytes.
-function tokenPages(w: number, h: number, quality: number) {
+async function tokenPages(w: number, h: number, quality: number) {
+  const { vp8AcQuantizers, vp8DcQuantizers } = await import('../codecs/vp8.ts')
   const q = Math.round(((100 - quality) * 127) / 99)
   const fine = Math.max(0, q - Math.max(1, Math.round(q / 3)))
   const step = Math.min(vp8DcQuantizers[fine] ?? 4, vp8AcQuantizers[fine] ?? 4, 132)
@@ -174,10 +174,11 @@ async function webpWriter(
 ) {
   const { size, recipe } = plan
   const { width: w, height: h } = size
+  const webpCodec = await reference()
   if ((await outputCodec('webp', job.codecs, job.platform)) !== webpCodec)
     return 'Choose the built-in WebP writer.'
   const quality = recipe.quality ?? 80
-  const pages = tokenPages(w, h, quality)
+  const pages = await tokenPages(w, h, quality)
   if (w > 16383 || h > 16383 || (!recipe.lossless && pages > 32768))
     return 'Choose a smaller WebP size to fit the token partition.'
   const exact =
@@ -461,12 +462,15 @@ function pixelFile(data: Uint8Array) {
   return copy.subarray(0, offset)
 }
 
-export const verificationCodec: ImageCodec = {
-  ...webpCodec,
-  async createDecoder(source, limits) {
-    const data = await readExactly(source, 0, source.size)
-    return (await boundedWebpInput(pixelFile(data), limits)).decoder
-  },
+export async function verificationCodec(): Promise<ImageCodec> {
+  const { boundedWebpInput } = await import('../codecs/webp-input.ts')
+  return {
+    ...(await reference()),
+    async createDecoder(source, limits) {
+      const data = await readExactly(source, 0, source.size)
+      return (await boundedWebpInput(pixelFile(data), limits)).decoder
+    },
+  }
 }
 
 // The bounded encoders finish their arithmetic coding before writing.

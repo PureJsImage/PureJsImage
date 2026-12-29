@@ -280,8 +280,7 @@ async function policies(
 ) {
   const recipe = 'plan' in input ? input.plan.recipe : input.request.recipe
   const metadata = recipe.metadata ?? (result.unchanged ? 'original' : 'none')
-  const color =
-    result.unchanged && recipe.color !== 'keep' ? 'original' : (result.recipe.color ?? 'srgb')
+  const color = result.unchanged && !recipe.color ? 'original' : (result.recipe.color ?? 'srgb')
   if (result.unchanged && 'plan' in input) {
     const original = input.plan.file.source
     if (original.size !== bytes.length) failed('bytes', original.size, bytes.length)

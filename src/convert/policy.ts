@@ -618,7 +618,9 @@ function withTags(codec: ImageCodec, tags: PreservedMetadata, background?: strin
 export async function preparePolicy(input: Upload): Promise<PhotoPolicy | undefined> {
   const recipe = 'plan' in input ? input.plan.recipe : input.request.recipe
   const keep = recipe.color === 'keep'
-  if (!keep && recipe.metadata === undefined) return
+  // Asking for sRGB also covers an original that would otherwise come back unchanged.
+  const strict = recipe.color === 'srgb' && !!recipe.accept
+  if (!keep && !strict && recipe.metadata === undefined) return
   const select = recipe.metadata === 'basic'
   if (recipe.format === 'gif' && (select || keep))
     throw unsupportedOperation(
@@ -647,6 +649,13 @@ export async function preparePolicy(input: Upload): Promise<PhotoPolicy | undefi
           return undefined
         })
       : undefined
+  const plain =
+    !strict ||
+    (plan &&
+      (await sourceColor(plan).then(
+        (found) => !found,
+        () => throwIfAborted(job?.signal),
+      )))
   if (select && !plan) omission = 'Data outputs do not carry camera tags.'
   if (select && plan?.animated) omission = 'Animated outputs do not carry camera tags.'
   const tags: PreservedMetadata = select && plan ? await basicTags(plan, damaged) : {}
@@ -687,7 +696,7 @@ export async function preparePolicy(input: Upload): Promise<PhotoPolicy | undefi
     ...(color && { colorOutput: 'preserve' as const }),
     ...(!color && { shares: fresh ? ('tags' as const) : ('pixels' as const) }),
     // A header walk cannot rule out comments between scans or data after the last frame.
-    allowOriginal: recipe.metadata === undefined && !reason && !color?.generated,
+    allowOriginal: recipe.metadata === undefined && !reason && !color?.generated && !!plain,
     async apply(image, format) {
       if (!plan || !job || format === 'gif') return image
       if (fresh || color?.generated || (color?.background && plan.hasAlpha)) {
