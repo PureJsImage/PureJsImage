@@ -98,11 +98,33 @@ export class Av1Prediction {
       const dx = directionalDerivatives[mixed ? 180 - angle : angle] ?? 0
       const dy = directionalDerivatives[mixed ? angle - 90 : 270 - angle] ?? 0
       const last = 2 * size - 1
+      // Outside the mixed sector each line has a single interpolation
+      // weight. Walk columns for angles that use the left edge.
+      if (!mixed) {
+        const vertical = angle < 90
+        const edge = vertical ? top : side
+        const step = vertical ? 1 : size
+        const slope = vertical ? dx : dy
+        for (let i = 0; i < size; i++) {
+          const position = (i + 1) * slope
+          const weight = (position >> 1) & 31
+          let j = vertical ? i * size : i
+          let index = Math.min(last, position >> 6)
+          let a = edge[index] ?? this.#midpoint
+          for (let k = 0; k < size; k++, j += step) {
+            index = Math.min(last, index + 1)
+            const b = edge[index] ?? this.#midpoint
+            out[j] = (a * (32 - weight) + b * weight + 16) >> 5
+            a = b
+          }
+        }
+        return
+      }
       for (let y = 0; y < size; y++)
         for (let x = 0; x < size; x++) {
-          const fromTop = (x << 6) + (mixed ? -1 : 1) * (y + 1) * dx
-          const useTop = angle < 90 || (mixed && fromTop >= -64)
-          const position = useTop ? fromTop : (y << 6) + (mixed ? -1 : 1) * (x + 1) * dy
+          const fromTop = (x << 6) - (y + 1) * dx
+          const useTop = fromTop >= -64
+          const position = useTop ? fromTop : (y << 6) - (x + 1) * dy
           const edge = useTop ? top : side
           const index = Math.min(last, position >> 6)
           const weight = (position >> 1) & 31
@@ -145,6 +167,17 @@ export class Av1Prediction {
 
   scoreModes(pixels: Av1SampleArray, stride: number, offset: number, size: Av1SquareSize): void {
     this.costs.fill(Infinity)
+    // Every spatial predictor gives DC when both extended edges and
+    // their corner are constant. This is common on screenshots.
+    if (this.#corner === this.#dc) {
+      let i = 0
+      while (i < 2 * size && this.#above[i] === this.#dc && this.#left[i] === this.#dc) i++
+      if (i === 2 * size) {
+        this.predict(0, size)
+        this.costs.fill(this.score(pixels, stride, offset, size), 0, 13)
+        return
+      }
+    }
     for (const mode of modes) {
       this.predict(mode, size)
       this.costs[mode] = this.score(pixels, stride, offset, size)
