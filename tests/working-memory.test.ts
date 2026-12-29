@@ -1187,6 +1187,7 @@ describe('managed WebP pictures', () => {
       [png, { format: 'webp', width: 45, lossless: true }],
       [alpha, { format: 'webp', width: 45 }],
       [lossless, { format: 'png', width: 45 }],
+      [alpha, { format: 'png', width: 59, maxBytes: 3800 }],
       [opaque, { format: 'jpeg', width: 45 }],
       [alpha, { format: 'jpeg', width: 45, maxBytes: 1000, background: '#123456' }],
       [await fixture(), { format: 'webp', width: 53, maxBytes: 750 }],
@@ -1323,4 +1324,25 @@ it('checks a streamed JPEG before releasing its WebP reservation', async () => {
   const actual = await portable.convert(stream(), recipe, { ...options, maxManagedBytes })
   expect(actual.bytes).toEqual((await portable.convert(bytes, recipe)).bytes)
   expect(actual.checks?.length).toBeGreaterThan(0)
+})
+
+it('keeps the WebP writer pages until the final copy and reserves the whole file in the next pass', async () => {
+  const input = await fixture()
+  const first = { format: 'webp', width: 117, quality: 100 } as const
+  const recipes = { a: first, b: { format: 'jpeg', width: 113 } } as const
+  const plan = await portable.explainConvertMany(input, recipes)
+  const bytes = plan.outputs.a?.managedMemory?.buffers.find((b) => b.kind === 'collection')?.bytes
+  if (!bytes) throw Error('Missing collected file')
+  expect(plan.strategy.passes[1]?.retained.find((b) => b.kind === 'previous-outputs')?.bytes).toBe(
+    bytes,
+  )
+  const writes = vi.spyOn(Uint8ArraySink.prototype, 'write')
+  try {
+    const result = await portable.convert(input, first, { maxManagedBytes: 1e8 })
+    expect(writes).not.toHaveBeenCalled()
+    expect(result.bytes.buffer.byteLength).toBe(result.bytes.length)
+    expect(result.bytes).toEqual((await portable.convert(input, first)).bytes)
+  } finally {
+    writes.mockRestore()
+  }
 })

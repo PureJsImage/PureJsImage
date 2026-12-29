@@ -61,7 +61,9 @@ export async function webpInput(
   }
   if (codec !== webpCodec) return reject('Choose the built-in WebP reader.')
   const { size } = source
-  const headers = 6 * Math.min(262144, size) + 65536
+  // Only the signature and the final short read enter the outer cache.
+  // Full 256 KiB reads bypass it. Allow the final page during its copy.
+  const headers = 3 * Math.min(262144, size) + 65536
   if (budget) reserveHeaders(budget, headers + size)
   await budget?.[resources]?.grow(headers + size)
   const data = await snapshot(source, limits)
@@ -144,7 +146,8 @@ function tokenPages(w: number, h: number, quality: number) {
 
 function destination(plan: Plan, budget: Budget, file: number, add: Charge) {
   if (plan.limit < Infinity) add('trials', trialReservation(plan.limit, file))
-  else if (budget.destination === 'collect') add('collection', 2 * file)
+  else if (budget.destination === 'collect')
+    add('collection', plan.recipe.format === 'webp' ? file : 2 * file)
 }
 
 async function webpWriter(
@@ -291,13 +294,22 @@ async function raster(
   let axes = 0
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
+  const pngTrials = recipe.format === 'png' && limit < Infinity
+  let pngFile = 0
   function measure(x: number, y: number) {
-    if (x === width && y === height) return
     const resize: WorkingMemoryBuffer[] = []
-    pngResize(width, height, x, y, channels, (kind, bytes) => {
-      if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
-      resize.push({ kind, bytes, outputs })
-    })
+    // A smaller PNG can become eligible for an opaque trial even if
+    // the first one was too large. Price each reachable writer.
+    if (pngTrials)
+      pngWriter(x, y, 4, 'collect', (kind, bytes) => {
+        if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
+        else resize.push({ kind, bytes, outputs })
+      })
+    if (x !== width || y !== height)
+      pngResize(width, height, x, y, channels, (kind, bytes) => {
+        if (kind === 'filters') axes = Math.max(axes, bytes - (channels === 1 ? 0 : 524288))
+        resize.push({ kind, bytes, outputs })
+      })
     const cost = passBytes(resize)
     if (cost > peak) {
       peak = cost
@@ -330,8 +342,23 @@ async function raster(
   }
   if (recipe.format === 'png') {
     const { pngCodec } = await import('../codecs/png.ts')
-    if ((await outputCodec('png', job.codecs, job.platform)) !== pngCodec || limit < Infinity)
-      return 'Choose the built-in PNG writer without a file limit.'
+    if ((await outputCodec('png', job.codecs, job.platform)) !== pngCodec)
+      return 'Choose the built-in PNG writer.'
+    if (pngTrials) {
+      destination(plan, budget, pngFile, add)
+      const writer: ImageCodec = {
+        ...pngCodec,
+        async createEncoder(sink, request) {
+          const { width: x, height: y } = request
+          if (x > w || y > h) throw invalidInput('PNG trial exceeds the planned size.')
+          const { primary, indexed } = pngWriter(x, y, 4, 'sink', () => {})
+          const guarded = guardPng(pngCodec, x, y, 'rgba8', 'sink', primary, indexed)
+          if (!guarded.createEncoder) throw invalidInput('Missing PNG writer')
+          return guarded.createEncoder(sink, request)
+        },
+      }
+      return { buffers, codec, writer }
+    }
     const { primary, indexed } = pngWriter(w, h, 4, budget.destination, add)
     return {
       buffers,
@@ -436,6 +463,34 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
     },
     async finish() {
       for (const chunk of chunks) await sink.write(chunk)
+    },
+  }
+}
+
+// The bounded encoders never reuse a written page. Keep those views
+// until the file is complete. Only the final contiguous copy is extra.
+export function webpCollection() {
+  const pages: Uint8Array[] = []
+  const sink: ImageSink = {
+    async write(chunk) {
+      pages.push(chunk)
+    },
+    async close() {},
+    async abort() {
+      pages.length = 0
+    },
+  }
+  return {
+    sink,
+    finish(length: number) {
+      const bytes = new Uint8Array(length)
+      let at = 0
+      for (const page of pages) {
+        bytes.set(page, at)
+        at += page.length
+      }
+      pages.length = 0
+      return bytes
     },
   }
 }

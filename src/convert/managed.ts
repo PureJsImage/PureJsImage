@@ -395,7 +395,12 @@ export async function convertManagedPhoto(
   if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(memory)
   const working = memory.requiredBytes - (budget[resources]?.streamBytes ?? 0)
   await budget[resources]?.grow(working, true)
-  const outputJob = bounded ? { ...job, codecs: [bounded, ...job.codecs] } : job
+  const collect =
+    recipe.format === 'webp' && !job.sink && plan.limit === Infinity
+      ? (await import('./managed-webp.ts')).webpCollection()
+      : undefined
+  const destination = collect ? { ...job, sink: collect.sink } : job
+  const outputJob = bounded ? { ...destination, codecs: [bounded, ...job.codecs] } : destination
   const guarded = codec ? { ...plan, file: { ...file, codec } } : plan
   const { prepared, writer } = prepareUpload
     ? await (await import('./managed-upload.ts')).attachUpload(guarded, outputJob, bounded)
@@ -411,7 +416,7 @@ export async function convertManagedPhoto(
           working,
         )
       : working
-  const written =
+  const encoded =
     strategy.repeat !== 'none' && trials
       ? await managedTrials(
           file.codec.format === 'jpeg' ? plan : prepared,
@@ -422,13 +427,14 @@ export async function convertManagedPhoto(
       : jpeg
         ? await writeManagedJpeg(
             plan,
-            job,
+            destination,
             jpeg,
             jpegLimit,
             writer,
             encodingFor(recipe.format === 'webp' ? 'webp' : 'jpeg', recipe),
           )
         : await writePhoto(prepared, outputJob)
+  const written = collect ? { ...encoded, bytes: collect.finish(encoded.length) } : encoded
   const result = facts(prepared, written, metadata)
   const output = written.bytes ? { ...result, bytes: written.bytes } : result
   return prepared.upload ? prepared.upload.finish(output, written) : output
@@ -757,7 +763,7 @@ export async function managedMany(
       if (output.strategy?.repeat === 'quality-and-size') repeat = 'quality-and-size'
       else if (output.strategy?.repeat === 'quality' && repeat === 'none') repeat = 'quality'
       for (const b of memory.buffers) {
-        if (b.kind === 'collection') collected += b.bytes / 2
+        if (b.kind === 'collection') collected += recipe.format === 'webp' ? b.bytes : b.bytes / 2
         if (b.kind === 'trials') collected += (b.bytes - 101) / 2
         if (file.codec.format !== 'jpeg' && (b.kind === 'filters' || b.kind === 'previous-filters'))
           cached += b.bytes

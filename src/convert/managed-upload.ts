@@ -41,10 +41,11 @@ export async function uploadBuffers(
 ) {
   const { recipe, size, file } = plan
   const basic = recipe.metadata === 'basic'
+  const copies = recipe.format === 'webp' ? 1 : 2
   const buffers = pass.map((b) => {
     if (!basic) return b
-    if (b.kind === 'collection' || b.kind === 'trials')
-      return { ...b, bytes: b.bytes + 2 * recordBytes }
+    if (b.kind === 'collection') return { ...b, bytes: b.bytes + copies * recordBytes }
+    if (b.kind === 'trials') return { ...b, bytes: b.bytes + 2 * recordBytes }
     if (b.kind === 'encoder') return { ...b, bytes: b.bytes + 4 * recordBytes }
     return b
   })
@@ -61,7 +62,7 @@ export async function uploadBuffers(
     const { width, height } = size
     const collected = buffers.find((b) => b.kind === 'collection')
     const trial = buffers.find((b) => b.kind === 'trials')
-    const saved = collected ? collected.bytes / 2 : trial ? (trial.bytes - 101) / 2 : 0
+    const saved = collected ? collected.bytes / copies : trial ? (trial.bytes - 101) / 2 : 0
     const reader =
       format === 'webp'
         ? (await import('./managed-webp.ts')).webpReaderBytes(
