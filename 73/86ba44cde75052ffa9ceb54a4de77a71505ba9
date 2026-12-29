@@ -1,0 +1,32 @@
+tests/webp-intra-modes.test.ts
+  s_e0afdd05acf6bf::t_b54fca84b1d355 162-180
+  s_18625cff6e164a::t_e0d520f79cea30 211
+src/codecs/webp-lossy-encode.ts
+  s_e0afdd05acf6bf::t_81979eb4617836 621-646,648-650,656-669,672,1968-1969,2391-2393,2404-2406,2408-2410,2412,2420-2423,2425-2432,2524,2532-2534,2547-2549,2555-2558,2658,2706,2814-2815,2841-2843,2852-2860,2875
+tests/webp-encode.test.ts
+  s_e0afdd05acf6bf::t_ff40a05571c9ed 143,151-152,156-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7386ba44cde75052ffa9ceb54a4de77a71505ba9",
+  "prompts": {},
+  "sessions": {
+    "s_18625cff6e164a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fe-6ff6-7e42-82df-4099f584781d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
