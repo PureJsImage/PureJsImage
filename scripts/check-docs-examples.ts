@@ -162,6 +162,23 @@ for (const file of Object.values(retry)) {
 }`,
     true,
   )
+  const [ordinary, stream, fast] = guidePrograms(
+    'image-memory',
+    readFileSync(join(root, 'docs/image-memory.md'), 'utf8'),
+  )
+  if (!ordinary || !stream || !fast) throw new Error('Missing memory guide example')
+  const streamed = run(stream.name, stream.code, true)
+  if (streamed.stdout.trim() !== '800 533') throw new Error(streamed.stdout)
+  const baseline = run(ordinary.name, ordinary.code, true)
+  const accelerated = run(fast.name, fast.code, true)
+  const jpeg = readFileSync(join(baseline.cwd, 'ordinary.jpg'))
+  if (!jpeg.equals(readFileSync(join(accelerated.cwd, 'fast.jpg'))))
+    throw new Error('Unexpected accelerated JPEG bytes')
+  const svg = guidePrograms('convert', readFileSync(join(root, 'docs/convert.md'), 'utf8')).find(
+    (program) => program.code.includes('rasterizeSvg'),
+  )
+  if (!svg || run(svg.name, svg.code, true).stdout.trim() !== '8')
+    throw new Error('Expected an 8 pixel wide rasterized SVG')
   inputs.delete('geyser.jpg')
   inputs.delete('retry.gif')
   const [picture] = guidePrograms(

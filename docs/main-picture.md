@@ -36,6 +36,9 @@ console.log(still.width, still.height) // 4 4
 | PDF | Use `dataset` for a figure from 0 or `page` for a scan from 1. See [PDF pages](pdf-pages.md). |
 | Measured files, including TIFF with several image series | Use the [dataset and axis choices](convert.md#measured-values) from `inspect` when the file needs a choice. |
 
+HEIC uses the container's rotation and mirror first. With no container transform,
+it uses EXIF orientation. It never applies both turns to the same picture.
+
 Pass `describe: true` in the options for a list of pictures the reader found.
 Only entries with a `frame` or `dataset` number can be selected that way.
 See [the recipe fields](convert.md#recipe).
