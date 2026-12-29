@@ -62,7 +62,6 @@ export async function pngWorkingMemory(
     offset = end
   }
 
-  if (ihdr[28]) return { reason: 'Interlaced PNG retains rows between passes.' }
   if (ihdr[24] === 16 && (ihdr[25] === 0 || ihdr[25] === 4))
     return {
       reason:
@@ -108,7 +107,7 @@ export async function pngWorkingMemory(
   const header = await parsePng(source, imageLimits(file.limits, pngCodec), 'decode')
   const { width, height, hasAlpha, colorType } = header
   if (
-    header.interlace ||
+    header.interlace !== ihdr[28] ||
     header.bitDepth !== ihdr[24] ||
     colorType !== ihdr[25] ||
     header.animation ||
@@ -274,7 +273,11 @@ export function pngReader(
   const stored = Math.ceil((width * samples * header.bitDepth) / 8)
   // PLTE, tRNS and the packed color table have at most 256 entries each.
   const palette = colorType === 3 ? 256 * (3 + 1 + 4) : 0
-  add('decode-bands', palette + 2 * (stored + 1) + 2 * row * Math.min(height, decodeBlockRows(row)))
+  // Adam7 keeps the even rows packed until the last pass supplies the
+  // odd rows. Its output bands always use up to 32 rows, even for wide images.
+  const retained = header.interlace ? stored * Math.ceil(height / 2) + 2 * (stored + 1) : 0
+  const rows = header.interlace ? scanlineBlockRows : decodeBlockRows(row)
+  add('decode-bands', retained + palette + 2 * (stored + 1) + 2 * row * Math.min(height, rows))
 
   return { format, channels }
 }

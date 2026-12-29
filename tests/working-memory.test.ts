@@ -1466,3 +1466,13 @@ it.each(['jpeg', 'webp', 'png'] as const)(
     await exactUpload(input, { format, width: 27, height: 29, fit: 'cover' })
   },
 )
+
+it('counts the packed even rows of an odd Adam7 PNG', async () => {
+  const input = await uploadImage().toColourspace('rgb16').png({ progressive: true }).toBuffer()
+  expect(input[28]).toBe(1)
+  const buffers = await exactUpload(input, { format: 'png', width: 27 })
+  const row = 73 * 8
+  expect(buffers?.find((b) => b.kind === 'decode-bands')?.bytes).toBe(
+    row * 24 + 4 * (row + 1) + 2 * row * 32,
+  )
+})

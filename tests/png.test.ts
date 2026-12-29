@@ -1793,14 +1793,10 @@ describe('PNG resize memory', () => {
 
   it('refuses a bound for other PNG layouts and repeated encodes', async () => {
     const png = rgbaPng(4, 4)
-    const interlaced = Buffer.from(png)
-    interlaced[28] = 1
-    interlaced.writeUInt32BE(crc32(interlaced.subarray(12, 29)), 29)
     const animated = await readFile(
       new URL('./fixtures/apng/valid/2frame_simple.png', import.meta.url),
     )
     const cases = [
-      [interlaced, 'Interlaced'],
       [animated, 'Animated'],
       [specializedPng(2, 1, 16, 0, new Uint8Array(5)), '16-bit'],
     ] as const
