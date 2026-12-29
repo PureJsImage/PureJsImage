@@ -1168,11 +1168,18 @@ class RestrictedHevcPictureDecoder {
     if (intra) markReconstructed(plane, x, y, size)
   }
 
+  // The picture uses one pair of parameter sets. Each matrix expands
+  // to the same factors for every block that selects it.
+  readonly #expandedLists: Int16Array[] = []
+
   #scalingFactors(log2Size: number, component: 0 | 1 | 2): Int16Array | undefined {
     const lists = this.#pps.scalingLists ?? this.#sps.scalingLists
     if (!lists) return undefined
     const sizeId = log2Size - 2
-    const list = lists.get(sizeId * 6 + component + (this.#interMode === 'intra' ? 0 : 3))
+    const key = sizeId * 6 + component + (this.#interMode === 'intra' ? 0 : 3)
+    const cached = this.#expandedLists[key]
+    if (cached) return cached
+    const list = lists.get(key)
     if (!list) throw invalidInput('HEVC scaling list is missing for a transform block')
     const size = 1 << log2Size
     const sourceSize = sizeId === 0 ? 4 : 8
@@ -1185,6 +1192,7 @@ class RestrictedHevcPictureDecoder {
       }
     }
     if (ratio > 1) output[0] = list.dc
+    this.#expandedLists[key] = output
     return output
   }
 }
