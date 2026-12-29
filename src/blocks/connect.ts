@@ -199,14 +199,11 @@ export function connector(
 
     for (const [index, item] of steps.entries()) {
       const { block, values, name } = item
-      const resizeFor =
-        block === 'resize' &&
-        index === steps.length - 1 &&
-        current.smaller &&
-        current.normalizeDepth &&
-        output === 'deep'
-          ? output
-          : undefined
+      let resizeFor: Context['resizeFor']
+      if (block === 'resize' && index === steps.length - 1) {
+        if (output === 'deep' && current.smaller && current.normalizeDepth) resizeFor = output
+        if (output === 'palette' && values.fit === 'contain') resizeFor = output
+      }
       key += JSON.stringify([block, values, name])
       if (resizeFor) key += resizeFor
       if (index < skip && !inside) {

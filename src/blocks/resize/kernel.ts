@@ -331,8 +331,8 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
   const frame = sides(image, size.resize)
   const [across, down] = frame
   const { kind, place } = image
-  const deep = context.resizeFor === 'deep'
-  const key = stepKey(input, context, deep ? { ...values, deep } : values)
+  const { resizeFor } = context
+  const key = stepKey(input, context, resizeFor ? { ...values, resizeFor } : values)
   const drawn = kind === 'color'
   const newLayout: Layout = {
     ...layout,
@@ -361,7 +361,12 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     notes: [...input.notes, ...digitsNote(image, context, false)],
   }
 
-  const photo = smaller?.({ ...size, resize: size.resize, deep }, wholeArea(image))
+  // A photo border turns gray into RGB too early for a palette. Keep the values
+  // and let the painter give the missing border samples their background color.
+  const photo =
+    resizeFor === 'palette' && kind === 'values'
+      ? undefined
+      : smaller?.({ ...size, resize: size.resize, deep: resizeFor === 'deep' }, wholeArea(image))
   if (photo) {
     const { components, ranges, ...pixels } = photo
     const { width, height } = size

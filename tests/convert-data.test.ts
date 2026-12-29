@@ -251,6 +251,38 @@ describe('convert for measured values', () => {
     expect(same(picture?.bytes, made.bytes)).toBe(true)
   })
 
+  it('colors gray16 values before adding the border of a padded picture', async () => {
+    const input = await sharp(Uint16Array.of(1, 4096, 60000, 65535), {
+      raw: { width: 4, height: 1, channels: 1 },
+    })
+      .toColourspace('grey16')
+      .png()
+      .toBuffer()
+    const plain = { format: 'png', palette: 'viridis', range: [0, 65535] } as const
+    const box = {
+      format: 'png',
+      width: 4,
+      height: 3,
+      fit: 'contain',
+      background: '#abc123',
+    } as const
+    const color = { ...plain, ...box }
+    const out = await convert(input, color)
+    const rgb = (bytes: Uint8Array) => sharp(bytes).removeAlpha().raw().toBuffer()
+    const border = Buffer.from('abc123'.repeat(4), 'hex')
+    expect(await rgb(out.bytes)).toEqual(
+      Buffer.concat([border, await rgb((await convert(input, plain)).bytes), border]),
+    )
+    if (!out.program) throw Error('Missing program')
+    expect(await runSaved(input, out.program)).toEqual(out.bytes)
+    const normal = await convert(input, box)
+    for (const pair of [
+      { color, box },
+      { box, color },
+    ])
+      expect(await convertMany(input, pair)).toEqual({ color: out, box: normal })
+  })
+
   it('plans lost units and flags missing values before reading the samples', async () => {
     const input = readFileSync('tests/fixtures/values/packed.nc')
     for (const format of ['png', 'npy'] as const) {

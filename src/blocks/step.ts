@@ -203,8 +203,8 @@ export interface Context {
   readonly precision?: { check: boolean; rounded: boolean; readonly inputs: readonly Step[] }
   /** Full size output pixels per preview pixel. */
   readonly viewScale?: number
-  /** The final resize can keep more precision for PNG. */
-  readonly resizeFor?: 'deep'
+  /** The final resize can keep deep colors or a single value for a palette. */
+  readonly resizeFor?: 'deep' | 'palette'
   /** Counts from 1. */
   readonly step: number
   readonly block: string
