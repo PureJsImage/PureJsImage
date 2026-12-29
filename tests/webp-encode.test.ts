@@ -372,6 +372,35 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('keeps repeated screen colors in the wide cache with a bounded writer', async () => {
+    const width = 320
+    const height = 240
+    const data = new Uint8Array(width * height * 3)
+    let seed = 1
+    for (let y = 0; y < height; y += 4) {
+      for (let x = 0; x < width; x += 4) {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+        const color = seed >>> 23
+        for (let j = y; j < y + 4; j++)
+          for (let i = x; i < x + 4; i++)
+            data.set([color, color >>> 1, color * 37], (j * width + i) * 3)
+      }
+    }
+    const sink = new Uint8ArraySink()
+    const plan = boundedLosslessWebp(width, height, 'rgb8')
+    const writer = plan.create(sink)
+    await writer.write({ x: 0, y: 0, width, height, format: 'rgb8', stride: width * 3, data })
+    await writer.finish()
+    const file = sink.toUint8Array()
+    expect(file.length).toBeLessThan(10500)
+    expect(file.length).toBeLessThanOrEqual(plan.maxFileBytes)
+    const ordinary = await Image.fromRaw(data, { width, height, format: 'rgb8' })
+      .webp({ lossless: true })
+      .toBuffer()
+    expect(Buffer.from(file).equals(ordinary)).toBe(true)
+    expect((await sharp(file).removeAlpha().raw().toBuffer()).equals(data)).toBe(true)
+  })
+
   it('predicts changing rows in a translucent icon with long horizontal runs', async () => {
     const source = writeRgbaPng(128, 128, (x, y) => [
       y + (x < 3 ? 30 : x < 64 ? 60 : 0),
