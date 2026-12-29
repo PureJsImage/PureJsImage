@@ -143,9 +143,10 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(psnr(photoRgb(), await sharp(optimized).removeAlpha().raw().toBuffer())).toBeGreaterThan(
       27,
     )
-    // Quality 78 at effort 6 shares the base quantizer with ordinary quality 80.
-    await photo.webp({ quality: 78, effort: 6 }).toBuffer()
-    expect(await photo.webp({ quality: 80, effort: 5 }).toBuffer()).toEqual(ordinary)
+    // All efforts share the quantizer cache at the same quality.
+    for (let effort = 0; effort < 6; effort++)
+      expect(await photo.webp({ quality: 80, effort }).toBuffer()).toEqual(ordinary)
+    expect(await photo.webp({ quality: 80, effort: 6 }).toBuffer()).toEqual(optimized)
     expect(await photo.webp({ quality: 80 }).toBuffer()).toEqual(ordinary)
     const source = oddRgba()
     const input = await Image.open(source)

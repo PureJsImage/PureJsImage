@@ -285,7 +285,7 @@ const categories = [
 ]
 
 const writeMagnitude = (
-  encoder: BooleanEncoder,
+  encoder: Pick<BooleanEncoder, 'bit'>,
   probabilities: Uint8Array,
   offset: number,
   magnitude: number,
@@ -547,14 +547,10 @@ const forwardDct = (residual: Int16Array, temporary: Int32Array, output: Int32Ar
   }
 }
 
-// AC tokens cost a sign and a magnitude, and can extend the coded run.
-// At effort 6 round at two thirds of a step. Keep DC at half a step so the mean
-// brightness of the block remains the closest representable value.
 const quantize = (
   input: Int32Array,
   inverseDc: number,
   inverseAc: number,
-  acRoundingBias: number,
   output: Int32Array,
   outputOffset: number,
 ): number => {
@@ -563,8 +559,7 @@ const quantize = (
     const index = zigzag[position] ?? 0
     const value = input[index] ?? 0
     const inverse = position === 0 ? inverseDc : inverseAc
-    const level =
-      (value * inverse + ((value >> 31) | 1) * (position === 0 ? 0.5 : acRoundingBias)) | 0
+    const level = (value * inverse + ((value >> 31) | 1) * 0.5) | 0
     output[outputOffset + index] = level
     if (level !== 0) end = position + 1
   }
@@ -1045,7 +1040,7 @@ const scoreQuantized = (
     const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
     const step = i === 0 ? scratch.quantizers.yDc : scratch.quantizers.yAc
     const inverse = i === 0 ? scratch.quantizers.inverseYDc : scratch.quantizers.inverseYAc
-    const m = Math.floor(value * inverse + (i === 0 ? 0.5 : scratch.acRoundingBias))
+    const m = Math.floor(value * inverse + 0.5)
     const error = value - m * step
     distortion += error * error
     const key = i * 3 + context
@@ -1062,6 +1057,92 @@ const scoreQuantized = (
   // A trailing zero run is represented by a single EOB.
   if (last < 16) bits += endCosts[last * 3 + lastContext] ?? 0
   return distortion + lambda * bits
+}
+
+// At effort 6 price all ten predictions with the current coefficient
+// probabilities. The frame updates them once, after the training prefix.
+class ModePrices {
+  readonly prediction = new Uint8Array(16)
+  readonly #end = new Float64Array(24)
+  readonly #more = new Float64Array(24)
+  readonly #levels = new Float64Array(24 * 64)
+  #model: Uint8Array | undefined
+  #left: Int8Array | undefined
+  #above: Int8Array | undefined
+  #context = 0
+  #bits = 0
+
+  bit(value: number, probability = 128) {
+    this.#bits += bitCost(value, Math.max(1, probability))
+  }
+
+  #level(p: Uint8Array, key: number, m: number) {
+    // Type 3 follows three sets of eight bands with three contexts each.
+    const offset = (72 + key) * 11
+    this.#bits = 0
+    this.bit(Number(m !== 0), p[offset + 1])
+    if (m) {
+      writeMagnitude(this, p, offset, m)
+      this.#bits++
+    }
+    return this.#bits
+  }
+
+  prepare(p: Uint8Array, left: Int8Array, above: Int8Array) {
+    this.#left = left
+    this.#above = above
+    if (this.#model === p) return
+    this.#model = p
+    for (let key = 0; key < 24; key++) {
+      const prob = Math.max(1, p[(72 + key) * 11] ?? 128)
+      this.#end[key] = bitCost(0, prob)
+      this.#more[key] = bitCost(1, prob)
+      for (let m = 0; m < 64; m++) this.#levels[key * 64 + m] = this.#level(p, key, m)
+    }
+  }
+
+  context(block: number, ends: Uint8Array) {
+    const x = block & 3,
+      y = block >> 2
+    const left = x ? Number(!!ends[block - 1]) : (this.#left?.[y] ?? 0)
+    const above = y ? Number(!!ends[block - 4]) : (this.#above?.[x] ?? 0)
+    this.#context = left + above
+  }
+
+  score(
+    dct: Int32Array,
+    q: ReturnType<typeof macroblockQuantizers>,
+    lambda: number,
+    modeCost: number,
+  ) {
+    let context = this.#context
+    let distortion = 0,
+      bits = modeCost,
+      pending = 0
+    let end = 0,
+      lastContext = context
+    for (let i = 0; i < 16; i++) {
+      const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
+      const m = Math.floor(value * (i === 0 ? q.inverseYDc : q.inverseYAc) + 0.5)
+      const error = value - m * (i === 0 ? q.yDc : q.yAc)
+      distortion += error * error
+      const key = (bands[i] ?? 0) * 3 + context
+      if (i === end) pending += this.#more[key] ?? 0
+      pending +=
+        m < 64
+          ? (this.#levels[key * 64 + m] ?? 0)
+          : this.#level(this.#model ?? defaultCoefficientProbabilities, key, m)
+      context = Math.min(m, 2)
+      if (m) {
+        bits += pending
+        pending = 0
+        end = i + 1
+        lastContext = context
+      }
+    }
+    if (end < 16) bits += this.#end[(bands[end] ?? 0) * 3 + lastContext] ?? 0
+    return distortion + lambda * bits
+  }
 }
 
 const flatSubModes = Uint8Array.from({ length: 100 }, (_, context) => {
@@ -1196,10 +1277,43 @@ const chooseSubMode = (
       averages[13 + i] = (b + c + 1) >> 1
     }
     averages[26] = edges[0] ?? 0
-    mode =
-      scratch.graphic || scratch.fullSearch
-        ? nominateGraphicMode(src, start, width, dc, context, scratch)
-        : nominateSubMode(src, start, width, dc, context, scratch)
+    if (scratch.prices) {
+      const prices = scratch.prices
+      let best = Infinity
+      const lambda = yAc * yAc * 0.12
+      for (let m = 0; m < 10; m++) {
+        for (let k = 0; k < 16; k++) {
+          const x = k & 3,
+            y = k >> 2
+          const p =
+            m === 0
+              ? dc
+              : m === 1
+                ? clampByte((edges[3 - y] ?? 0) + (edges[5 + x] ?? 0) - (edges[4] ?? 0))
+                : (averages[directionalSamples[(m - 2) * 16 + k] ?? 0] ?? 0)
+          prices.prediction[k] = p
+          residual[k] = (src[start + y * width + x] ?? 0) - p
+        }
+        forwardDct(residual, dctTemporary, transformed)
+        const cost = prices.score(
+          transformed,
+          scratch.quantizers,
+          lambda,
+          subCosts[context * 10 + m] ?? 0,
+        )
+        if (cost < best) {
+          best = cost
+          mode = m
+          bestDct.set(transformed)
+          for (let k = 0; k < 16; k++)
+            data[out + (k >> 2) * stride + (k & 3)] = prices.prediction[k] ?? 0
+        }
+      }
+      return mode
+    }
+    mode = scratch.graphic
+      ? nominateGraphicMode(src, start, width, dc, context, scratch)
+      : nominateSubMode(src, start, width, dc, context, scratch)
   }
   // The DC alternative never reads the predicted plane. Only overwrite the
   // directional predictor if the coded DC residual actually wins.
@@ -1272,11 +1386,13 @@ const macroblockQuantizers = (q: number) => {
   }
 }
 
-const createMacroblockScratch = (quantizers: ReturnType<typeof macroblockQuantizers>) => ({
+const createMacroblockScratch = (
+  quantizers: ReturnType<typeof macroblockQuantizers>,
+  prices?: ModePrices,
+) => ({
   quantizers,
   graphic: false,
-  fullSearch: false,
-  acRoundingBias: 0.5,
+  prices,
   sourceBlock: new Uint8Array(16),
   coefficients: new Int32Array(25 * 16),
   residual: new Int16Array(16),
@@ -1354,7 +1470,6 @@ const encodeLuma16 = (
       transformed,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
-      scratch.acRoundingBias,
       coefficients,
       block * 16,
     )
@@ -1364,7 +1479,6 @@ const encodeLuma16 = (
     transformed,
     scratch.quantizers.inverseY2Dc,
     scratch.quantizers.inverseY2Ac,
-    scratch.acRoundingBias,
     coefficients,
     384,
   )
@@ -1425,6 +1539,7 @@ const encodeLuma4 = (
     const ai = column * 4 + (block & 3)
     const li = block >> 2
     const context = (aboveModes[ai] ?? 0) * 10 + (leftModes[li] ?? 0)
+    if (scratch.prices) scratch.prices.context(block, scratch.ends)
     const mode = chooseSubMode(yPlane, output, yPadded, sampleRow, paddedYWidth, context, scratch)
     scratch.subModes[block] = (context << 4) | mode
     aboveModes[ai] = mode
@@ -1435,7 +1550,6 @@ const encodeLuma4 = (
       bestDct,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
-      scratch.acRoundingBias,
       coefficients,
       coefficientOffset,
     )
@@ -1502,7 +1616,6 @@ const encodeChroma = (
       transformed,
       scratch.quantizers.inverseUvDc,
       scratch.quantizers.inverseYAc,
-      scratch.acRoundingBias,
       coefficients,
       coefficientOffset,
     )
@@ -1700,11 +1813,9 @@ const keyframeParameters = (
   columns: number,
   rows: number,
   streaming: boolean,
-  fullSearch: boolean,
   bounded: boolean,
 ) => {
-  // Use a slightly finer step to offset the wider AC dead zone at effort 6.
-  const q = Math.round(((100 - quality) * (fullSearch ? 115 : 127)) / 99)
+  const q = Math.round(((100 - quality) * 127) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
   const fineQ = Math.max(0, q - Math.max(1, Math.round(q / 3)))
   const segmented =
@@ -1744,8 +1855,7 @@ const keyframeParameters = (
   const segmentProbability = streaming
     ? 128
     : Math.max(16, Math.min(240, Math.round((256 * (samples - smoothCount + 1)) / (samples + 2))))
-  // A lighter filter keeps texture after marginal AC tokens are removed.
-  const filterLevel = changingPairs > threshold ? Math.round(q / (fullSearch ? 8 : 4)) : 0
+  const filterLevel = changingPairs > threshold ? Math.round(q / 4) : 0
 
   const header = bounded
     ? new BooleanEncoder(maxPredictionPartitionLength, 1)
@@ -1826,7 +1936,6 @@ const createVp8Frame = (
     columns,
     rows,
     streaming,
-    fullSearch,
     tokenPages > 0,
   )
   const entropy = new FrameEntropy(
@@ -1846,8 +1955,7 @@ const createVp8Frame = (
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
-  scratch.fullSearch = fullSearch
-  scratch.acRoundingBias = fullSearch ? 1 / 3 : 0.5
+  scratch.prices = fullSearch ? new ModePrices() : undefined
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
   const uPlane = createPlane(columns * 8, 8)
@@ -1952,6 +2060,7 @@ const createVp8Frame = (
           aboveModes.fill(mapped, column * 4, column * 4 + 4)
           leftModes.fill(mapped)
         } else {
+          if (scratch.prices) scratch.prices.prepare(entropy.probabilities, left, aboveContext)
           encodeLuma4(
             yPadded,
             yStart,
