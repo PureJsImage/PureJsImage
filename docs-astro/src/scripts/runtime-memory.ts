@@ -148,7 +148,7 @@ function readLocal(raw: unknown) {
     throw Error(
       incomplete +
         (unrelated
-          ? 'No supported tasks in this run. Try npm run bench:isolates -- --jobs thumbnail --out run.json'
+          ? 'No supported tasks in this run. Try npm run bench:isolates -- --jobs thumbnail'
           : 'No valid rows. Check the file and its units.'),
     )
   return { rows, skipped: raw.rows.length - rows.length, incomplete }

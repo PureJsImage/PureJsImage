@@ -69,7 +69,7 @@ await writeFile('photo.webp', photo.bytes)
 console.log(photo.report)
 ```
 
-Working in a memory-constrained environment? Use `explainConvert` to estimate buffer requirements before decoding and `maxManagedBytes` to enforce a budget.
+Working in a memory-constrained environment? To resize a JPEG to JPEG or a PNG to PNG, use `explainConvert` to estimate buffer requirements before decoding and `maxManagedBytes` to enforce a budget.
 [Try an 8 MiB resize](https://purejsimage.com/tools/image-memory-calculator/#live) · [Memory by runtime](https://purejsimage.com/benchmarks/memory/) · [Memory guide](docs/image-memory.md)
 
 [More about `convert`](docs/convert.md) · [In the browser](docs/convert.md#in-a-browser) · [All guides](#guides-and-examples)

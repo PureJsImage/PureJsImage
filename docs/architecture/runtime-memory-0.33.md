@@ -401,7 +401,7 @@ encoded results for 104 files. Both builds returned the same errors on the other
 On Node, `convert` loaded faster in 28 of 30 pairs across six conversions. Median load time for
 the thumbnail fell from 136.4 to 130.3 ms. The narrow JPEG job went from 11.4 to 11.9 ms.
 
-The new public import `purejsimage/cite/pdf` awaits maintainer approval. At `582dd9bdb`
+The maintainer approved the new public import `purejsimage/cite/pdf` on 28 December 2026. At `582dd9bdb`
 the same [citation job](../../examples/cloudflare-dynamic-worker/module.ts) used
 1,763,843 minified bytes for PDFs and 5,558,831 for general citation.
 The [browser declaration check](../../scripts/check-package-types.ts) passes a
@@ -443,6 +443,11 @@ to the borders of the cell. It ran on 1,282 numbers in 120 more random tables wi
 | `readTables` | 53 | 33 | 20 | 0 | 919 | 892 |
 
 The rest are in tables without lines between the columns, and two numbers behind dashed lines.
+
+Another review of that change found a sign lost beside a label that touches the border, beside a colored box
+and after a separate `%`. It also found that type under 9 pixels in the page drawing was not checked. All are
+fixed, and the limit is 6 pixels now. In 100 random tables with 5.5 to 7.5 point type on a large page, silent
+errors in tables with column lines went from 144 to 9 for a named row and column. No number without a sign lost its value there.
 
 See [known limits](#known-limits) for the values that now come with a warning.
 
@@ -1046,6 +1051,9 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
   keeps more color detail. The progressive Worker example went from quality 55 to 53.
 - In a PDF table without lines between its columns, the reader can miss a minus far from its number:
   a typed one more than six text heights before or two after, a drawn one more than two away.
+- Drawn signs are not checked beside type under 6 pixels in the page drawing. That is less than 5 points
+  on an A3 page and about 10 points on an A1 page.
+- A short line in the cell that touches its border can look like a minus. The reader then withholds the value.
 - The PDF reader withholds some correct values when a separate sign stands beside them. In
   [1,008 random tables](#reading-tables) a question that names a row and a column gave 528 fewer
   sure answers than 0.32.0. Most of these numbers stood beside a separate plus.

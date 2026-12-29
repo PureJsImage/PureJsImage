@@ -22,8 +22,9 @@ prints the result path. By default it makes a new folder in the system temporary
 npm run bench:isolates -- --smoke
 npm run bench:isolates -- --jobs thumbnail --modes node --calls 1 --no-instrument
 npm run bench:isolates -- --jobs page --modes all --trials 3 --calls 3
-npm run bench:isolates -- --full --out "$TMPDIR/local.json"
-npm run bench:isolates -- --report "$TMPDIR/local.json" --csv "$TMPDIR/local.csv" --site "$TMPDIR/site.json"
+run=$(mktemp -d)
+npm run bench:isolates -- --full --out "$run/local.json"
+npm run bench:isolates -- --report "$run/local.json" --csv "$run/local.csv" --site "$run/site.json"
 npm run bench:isolates -- --stress
 npm run bench:isolates -- --stress --modes agent
 ```
