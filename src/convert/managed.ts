@@ -132,8 +132,8 @@ async function photoBuffers(
   enforce: boolean,
 ): Promise<PhotoBuffers | string> {
   const { file, recipe } = plan
-  if (plan.upload)
-    return 'Extra upload work has no memory bound. Use the default color and metadata without describe or verify.'
+  if (recipe.color === 'keep')
+    return 'There is no bound for preserving a profile. Use color: "srgb".'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
   if (recipe.region) return 'There is no managed memory bound for a crop.'
   if (!file.planner) return 'There is no managed memory bound for this reader.'
@@ -144,7 +144,16 @@ async function photoBuffers(
     !(file.codec.format === 'png' && recipe.format === 'jpeg')
   )
     return 'Choose the same input and output format for a managed resize.'
-  return file.planner(plan, job, budget, enforce)
+  const base = await file.planner(
+    plan.upload ? { ...plan, upload: undefined } : plan,
+    job,
+    budget,
+    enforce,
+  )
+  if (typeof base === 'string' || (!job.describe && !job.verify && recipe.metadata !== 'basic'))
+    return base
+  const buffers = await (await import('./managed-upload.ts')).uploadBuffers(plan, job, base.buffers)
+  return typeof buffers === 'string' ? buffers : { ...base, buffers }
 }
 
 const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
@@ -365,18 +374,32 @@ export async function convertManagedPhoto(
   job: PhotoJob,
   budget: Budget,
 ) {
-  if (job.prepareUpload)
+  const { prepareUpload, ...ordinary } = job
+  const plan = await planPhoto(file, recipe, ordinary)
+  const {
+    memory,
+    strategy,
+    jpeg,
+    codec,
+    writer: bounded,
+  } = await managedPhoto(plan, job, budget, true)
+  if (
+    (job.verify || job.describe || recipe.metadata === 'basic') &&
+    memory.status === 'over' &&
+    memory.requiredBytes !== undefined
+  )
     refuse(
-      unknownMemory(
-        budget,
-        'Extra upload checks have no bound. Use the default color and metadata without describe or verify.',
-      ),
+      { ...memory, reason: `${memory.reason} Raise the limit or choose a smaller width.` },
+      { required: memory.requiredBytes },
     )
-  const plan = await planPhoto(file, recipe, job)
-  const { memory, strategy, jpeg, codec, writer } = await managedPhoto(plan, job, budget, true)
   if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(memory)
   const working = memory.requiredBytes - (budget[resources]?.streamBytes ?? 0)
   await budget[resources]?.grow(working, true)
+  const outputJob = bounded ? { ...job, codecs: [bounded, ...job.codecs] } : job
+  const guarded = codec ? { ...plan, file: { ...file, codec } } : plan
+  const { prepared, writer } = prepareUpload
+    ? await (await import('./managed-upload.ts')).attachUpload(guarded, outputJob, bounded)
+    : { prepared: guarded, writer: bounded }
   const metadata = await held(plan)
   const trials = memory.buffers.find((buffer) => buffer.kind === 'trials')
   // The JPEG pass checks its own decoder and resize again on open.
@@ -388,11 +411,10 @@ export async function convertManagedPhoto(
           working,
         )
       : working
-  const outputJob = writer ? { ...job, codecs: [writer, ...job.codecs] } : job
   const written =
     strategy.repeat !== 'none' && trials
       ? await managedTrials(
-          codec ? { ...plan, file: { ...plan.file, codec } } : plan,
+          file.codec.format === 'jpeg' ? plan : prepared,
           outputJob,
           jpegLimit - trials.bytes,
           writer,
@@ -406,10 +428,10 @@ export async function convertManagedPhoto(
             writer,
             encodingFor(recipe.format === 'webp' ? 'webp' : 'jpeg', recipe),
           )
-        : await writePhoto(codec ? { ...plan, file: { ...plan.file, codec } } : plan, outputJob)
-  const result = facts(plan, written, metadata)
+        : await writePhoto(prepared, outputJob)
+  const result = facts(prepared, written, metadata)
   const output = written.bytes ? { ...result, bytes: written.bytes } : result
-  return plan.upload ? plan.upload.finish(output, written) : output
+  return prepared.upload ? prepared.upload.finish(output, written) : output
 }
 
 // PNG trials reuse the checked reader. The ordinary renderer can discard
@@ -557,21 +579,17 @@ export async function withResources<T, R>(
     )
     if (
       budget &&
-      (options.describe ||
-        options.verify ||
-        recipes.some(
-          (r) =>
-            r?.metadata ||
-            r?.color ||
-            r?.accept ||
-            r?.region ||
-            (r?.format !== 'jpeg' && r?.format !== 'png' && r?.format !== 'webp'),
-        ))
+      recipes.some(
+        (r) =>
+          r?.accept ||
+          r?.region ||
+          (r?.format !== 'jpeg' && r?.format !== 'png' && r?.format !== 'webp'),
+      )
     )
       refuse(
         unknownMemory(
           budget,
-          'This job has no bound. Choose a JPEG or PNG resize with the default color and metadata.',
+          'This job has no bound. Choose one JPEG, PNG or WebP output without cropping.',
         ),
       )
     if (memoryBudget && !explain) ticket = enqueue(memoryBudget, signal)
@@ -599,10 +617,8 @@ export async function withResources<T, R>(
       recipes[0]?.maxBytes !== undefined ||
       recipes[0]?.maxBase64Bytes !== undefined ||
       options.reader ||
-      options.describe ||
-      options.verify ||
-      recipes[0]?.color ||
-      recipes[0]?.metadata
+      (!budget && options.describe) ||
+      recipes[0]?.color === 'keep'
 
     if (source && (replay || !budget)) {
       const header = await source.read(0, Math.min(source.size, 12))
@@ -646,7 +662,7 @@ type Output = ConvertFacts & { readonly bytes?: Uint8Array }
 
 // Groups are local to one open file. Only the fixed 8-bit sRGB JPEG
 // path can share a reader. Searches and PNG readers need separate passes.
-function readerGroups(file: PhotoFile, recipes: Named) {
+function readerGroups(file: PhotoFile, recipes: Named, job: PhotoJob) {
   const groups: [string, ConvertRecipe][][] = []
   let previous: ConvertRecipe | undefined
   for (const entry of Object.entries(recipes)) {
@@ -654,8 +670,10 @@ function readerGroups(file: PhotoFile, recipes: Named) {
     const share =
       file.codec.format === 'jpeg' &&
       recipe.format === 'jpeg' &&
-      !recipe.color &&
-      !recipe.metadata &&
+      !job.verify &&
+      !job.describe &&
+      recipe.color !== 'keep' &&
+      recipe.metadata !== 'basic' &&
       !recipe.region &&
       recipe.maxBytes === undefined &&
       recipe.maxBase64Bytes === undefined
@@ -685,13 +703,8 @@ export async function managedMany(
 ) {
   const { decoderBytes, jpegConversionMemory } = await import('../working-memory.ts')
   const { passBytes } = await import('../pass-memory.ts')
-  if (!explain && job.prepareUpload)
-    refuse(
-      unknownMemory(
-        budget,
-        'Extra upload checks have no bound. Use the default color and metadata without describe or verify.',
-      ),
-    )
+  const { prepareUpload, ...bare } = job
+  const planning = explain ? job : bare
   if (!explain && file.codec.format === 'jpeg') {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
     await budget[resources]?.grow(jpegHeaders + decoderBytes)
@@ -728,13 +741,13 @@ export async function managedMany(
     )
     passes.push({ outputs: names, scaleDenominators: scales, retained, purpose })
   }
-  for (const group of readerGroups(file, recipes)) {
+  for (const group of readerGroups(file, recipes, job)) {
     const first = group[0]
     if (!first) continue
     let collected = 0
     let cached = 0
     for (const [name, recipe] of group) {
-      const output = await explainPhoto(file, recipe, { ...job, budget })
+      const output = await explainPhoto(file, recipe, { ...planning, budget })
       outputs[name] = output
       const memory = output.managedMemory
       if (!memory?.requiredBytes) {

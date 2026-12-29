@@ -1,4 +1,4 @@
-import type { ImageCodec } from '../codec.ts'
+import type { EncodeRequest, ImageCodec } from '../codec.ts'
 import { vp8AcQuantizers, vp8DcQuantizers } from '../codecs/vp8.ts'
 import { webpCodec } from '../codecs/webp.ts'
 import { boundedWebpInput, parseWebp } from '../codecs/webp-input.ts'
@@ -10,6 +10,7 @@ import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import { type ImageLimits, resolveImageLimit, validateInputSize } from '../limits.ts'
 import { passBytes } from '../pass-memory.ts'
 import type { PixelFormat } from '../pixel.ts'
+import type { ImageSink } from '../sink.ts'
 import { type ImageSource, MemorySource, readExactly } from '../source.ts'
 import {
   encoderStorage,
@@ -67,12 +68,14 @@ export async function webpInput(
   const view = new DataView(data.buffer)
   if (size < 12 || view.getUint32(4, true) + 8 !== size)
     throw invalidInput('Pass one complete WebP file.')
+  let tagged = false
   for (let i = 12; i < size; ) {
     if (i + 8 > size) throw invalidInput('Truncated WebP chunk.')
     const type = String.fromCharCode(...data.subarray(i, i + 4))
-    if (
+    if (type === 'EXIF' || type === 'XMP ') tagged = true
+    else if (
       !['VP8 ', 'VP8L', 'VP8X', 'ALPH'].includes(type) ||
-      (type === 'VP8X' && (data[i + 8] ?? 0) & ~16)
+      (type === 'VP8X' && (data[i + 8] ?? 0) & ~28)
     )
       return reject('Choose a still WebP without profiles or extra chunks.')
     const length = view.getUint32(i + 4, true)
@@ -92,8 +95,8 @@ export async function webpInput(
     const reader: ImageCodec = {
       ...codec,
       async createDecoder(_, limits) {
-        const input = await boundedWebpInput(data, limits)
-        if (input.bytes !== bytes) throw invalidInput('WebP reader changed after planning.')
+        const input = await boundedWebpInput(tagged ? pixelFile(data) : data, limits)
+        if (input.bytes > bytes) throw invalidInput('WebP reader changed after planning.')
         return input.decoder
       },
     }
@@ -104,7 +107,7 @@ export async function webpInput(
       reader,
       [
         { kind: 'headers', bytes: headers, outputs },
-        { kind: 'decoder', bytes, outputs },
+        { kind: 'decoder', bytes: bytes + (tagged ? size : 0), outputs },
       ],
       4,
     )
@@ -184,19 +187,27 @@ async function webpWriter(
       const trial = layout(width, height, pixelFormat)
       if (width > w || height > h || (!exact && q > quality) || trial.bytes > largest.bytes)
         throw invalidInput('WebP writer changed after planning.')
-      let left = largest.maxFileBytes
-      return trial.create(
-        {
-          write(chunk) {
-            left -= chunk.length
-            if (left < 0) throw invalidInput('WebP file exceeds its reservation.')
-            return sink.write(chunk)
-          },
-          close: () => sink.close(),
-          abort: (reason) => sink.abort(reason),
+      let left = largest.maxFileBytes + (recipe.metadata === 'basic' ? 32768 : 0)
+      const checked: ImageSink = {
+        write(chunk) {
+          left -= chunk.length
+          if (left < 0) throw invalidInput('WebP file exceeds its reservation.')
+          return sink.write(chunk)
         },
-        q,
-      )
+        close: () => sink.close(),
+        abort: (reason) => sink.abort(reason),
+      }
+      if (!request.metadata?.exif && !request.metadata?.xmp) return trial.create(checked, q)
+      const tagged = withTags(checked, request, !!exact)
+      const encoder = trial.create(tagged.sink, q)
+      return {
+        write: (block) => encoder.write(block),
+        async finish() {
+          await encoder.finish()
+          await tagged.finish()
+        },
+        abort: async (reason) => encoder.abort?.(reason),
+      }
     },
   }
   return writer
@@ -344,5 +355,87 @@ async function raster(
         ? { ...writer, createDecoder: codec.createDecoder }
         : codec,
     writer,
+  }
+}
+
+// Retain the original RIFF for policy and description. Only the decoder
+// sees a file with the EXIF and XMP chunks removed.
+function pixelFile(data: Uint8Array) {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  let offset = 12
+  let copy: Uint8Array | undefined
+  for (let i = 12; i < data.length; ) {
+    const length = view.getUint32(i + 4, true)
+    const end = i + 8 + length + (length & 1)
+    const tag = view.getUint32(i)
+    if (tag === 0x45584946 || tag === 0x584d5020) copy ??= data.slice()
+    else {
+      if (copy) copy.set(data.subarray(i, end), offset)
+      offset += end - i
+    }
+    i = end
+  }
+  if (!copy) return data
+  if (view.getUint32(12) === 0x56503858) copy[20] = (data[20] ?? 0) & 16
+  new DataView(copy.buffer).setUint32(4, offset - 8, true)
+  return copy.subarray(0, offset)
+}
+
+export const verificationCodec: ImageCodec = {
+  ...webpCodec,
+  async createDecoder(source, limits) {
+    const data = await readExactly(source, 0, source.size)
+    return (await boundedWebpInput(pixelFile(data), limits)).decoder
+  },
+}
+
+// The bounded encoders finish their arithmetic coding before writing.
+// Add VP8X once and append the two small tags after the final pixel chunk.
+function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
+  const { metadata, width, height, pixelFormat } = request
+  const chunks: Uint8Array[] = []
+  let extra = 0
+  function append(type: number, data?: Uint8Array) {
+    if (!data) return
+    const chunk = new Uint8Array(8 + data.length + (data.length & 1))
+    const view = new DataView(chunk.buffer)
+    view.setUint32(0, type)
+    view.setUint32(4, data.length, true)
+    chunk.set(data, 8)
+    chunks.push(chunk)
+    extra += chunk.length
+  }
+  append(0x45584946, metadata?.exif)
+  append(0x584d5020, metadata?.xmp)
+  let first = true
+  return {
+    sink: {
+      ...sink,
+      async write(bytes: Uint8Array) {
+        if (!first) return sink.write(bytes)
+        first = false
+        const extended = bytes[12] === 86 && bytes[15] === 88
+        const head = new Uint8Array(30)
+        head.set(bytes.subarray(0, extended ? 30 : 12))
+        const view = new DataView(head.buffer)
+        view.setUint32(4, view.getUint32(4, true) + extra + (extended ? 0 : 18), true)
+        view.setUint32(12, 0x56503858)
+        view.setUint32(16, 10, true)
+        head[20] =
+          (extended || (exact && pixelFormat === 'rgba8') ? 16 : 0) |
+          (metadata?.exif ? 8 : 0) |
+          (metadata?.xmp ? 4 : 0)
+        for (let i = 0; i < 3; i++) {
+          head[24 + i] = (width - 1) >>> (8 * i)
+          head[27 + i] = (height - 1) >>> (8 * i)
+        }
+        await sink.write(head)
+        const rest = bytes.subarray(extended ? 30 : 12)
+        if (rest.length) await sink.write(rest)
+      },
+    },
+    async finish() {
+      for (const chunk of chunks) await sink.write(chunk)
+    },
   }
 }
