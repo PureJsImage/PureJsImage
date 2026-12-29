@@ -533,7 +533,10 @@ it('names what the host lacks for data files and for a memory limit', async () =
   const exif = { IFD0: { Artist: 'A' } }
   const jpeg = await sharp(png).withExif(exif).jpeg().toBuffer()
   try {
+    // An earlier conversion can leave a working decoder in the metadata reader.
+    vi.resetModules()
     vi.stubGlobal('TextDecoder', undefined)
+    const { convert, explainConvert } = await import('../src/convert/node.ts')
     for (const [name, input] of Object.entries(inputs))
       await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
         details: { missing: 'TextDecoder' },
@@ -554,6 +557,7 @@ it('names what the host lacks for data files and for a memory limit', async () =
     expect(JSON.stringify(plan)).toContain('Provide CompressionStream.')
   } finally {
     vi.unstubAllGlobals()
+    vi.resetModules()
   }
 })
 
