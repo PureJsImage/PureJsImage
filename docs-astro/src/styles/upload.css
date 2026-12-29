@@ -779,3 +779,39 @@
     font-size: 14px;
   }
 }
+
+.upload .start {
+  display: flex;
+  flex-direction: column;
+}
+.upload #quick {
+  margin-block: 4px 16px;
+}
+.upload #quick :is(h2, p) {
+  display: inline;
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+.upload #intro[hidden] ~ #quick {
+  display: none;
+}
+@media (min-width: 701px) {
+  .upload #drop {
+    order: 1;
+  }
+}
+#more tbody th {
+  text-transform: none;
+  font-variant: normal;
+  letter-spacing: normal;
+  font-size: inherit;
+}
+#checked {
+  margin-block: 16px;
+}
+#heicPreview {
+  margin-top: 1rem;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}

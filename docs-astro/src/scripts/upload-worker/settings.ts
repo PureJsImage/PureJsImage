@@ -1,10 +1,3 @@
-// Switch these on together with support in library.ts and the public package.
-export const available = {
-  metadata: false,
-  describe: false,
-  verify: false,
-  explainConvertMany: false,
-}
 export const hosts = ['Browser', 'Node.js', 'Lambda', 'Worker'] as const
 export type Host = (typeof hosts)[number]
 export interface Settings {
@@ -14,7 +7,6 @@ export interface Settings {
   metadata: 'none' | 'basic'
   heic: boolean
   frame?: number
-  tall?: boolean
 }
 export const defaults: Settings = {
   format: 'webp',
@@ -28,17 +20,18 @@ export function job(s: Settings) {
   const recipe = (width: number) => ({
     format: s.format,
     width,
-    ...(s.tall ? { height: 960 } : {}),
     ...(s.quality === (s.format === 'avif' ? 72 : 80) ? {} : { quality: s.quality }),
     ...(s.frame === undefined ? {} : { frame: s.frame }),
-    ...(available.metadata ? { metadata: s.metadata } : {}),
+    // Without accept, every output is encoded. The default strips tags and
+    // lets convertMany share the reader. Verify checks each finished copy.
+    ...(s.metadata === 'basic' ? { metadata: s.metadata } : {}),
   })
   return {
-    recipes: { small: recipe(128), medium: recipe(256), large: recipe(480) },
+    recipes: { small: recipe(320), medium: recipe(800), large: recipe(1600) },
     options: {
       limits: { maxInputBytes: maxFile, maxPixels: 32000000, maxDecodedBytes: 160000000 },
-      ...(available.describe ? { describe: true } : {}),
-      ...(available.verify ? { verify: true } : {}),
+      describe: true,
+      verify: true,
       ...(s.limit ? { maxManagedBytes: s.limit * 1024 ** 2 } : {}),
     },
   }
@@ -46,38 +39,27 @@ export function job(s: Settings) {
 
 export function exampleCode(s: Settings, host: Host) {
   const { recipes, options } = job(s)
-  const single = s.limit && !available.explainConvertMany
-  const run = single ? 'convert' : 'convertMany'
   const literal = (obj: object, indent?: number) =>
     JSON.stringify(obj, null, indent)
       .replace(/"(\w+)":\s*/g, '$1: ')
       .replace(/"([a-z]+)"/g, "'$1'")
       .replace(/,(?=\w)/g, ', ')
-  const setup = `import { ${run} } from 'purejsimage/convert'
+  const setup = `import { convertMany } from 'purejsimage/convert'
 ${s.heic ? "import { experimentalHeicCodec } from 'purejsimage/codecs/experimental/heic'\n" : ''}
 const recipes = {
 ${Object.entries(recipes)
   .map(([name, r]) => `  ${name}: ${literal(r)},`)
   .join('\n')}
 }
-async function copies(input) {
-${
-  single
-    ? `  const files = {}
-  for (const [key, recipe] of Object.entries(recipes)) {
-    files[key] = await convert(input, recipe, options)
-  }
-  return files`
-    : '  return convertMany(input, recipes, options)'
-}
-}
 const options = ${literal(options, 2)}
-${s.heic ? 'options.codecs = [experimentalHeicCodec]\n' : ''}
+${s.heic ? 'options.codecs = [experimentalHeicCodec]\n' : ''}async function copies(input) {
+  return convertMany(input, recipes, options)
+}
 `
   if (host === 'Node.js')
-    return `// npm install purejsimage
+    return `${setup}
+// npm install purejsimage
 // node resize.mjs photo.jpg
-${setup}
 import { writeFile } from 'node:fs/promises'
 const files = await copies(process.argv[2])
 for (const [key, file] of Object.entries(files)) {
@@ -85,8 +67,8 @@ for (const [key, file] of Object.entries(files)) {
   console.log(key, file.width, file.height, file.changes)
 }`
   if (host === 'Lambda')
-    return `// Node.js module. Pass { image: base64 } for a small file.
-${setup}
+    return `${setup}
+// Node.js module. Pass { image: base64 } for a small file.
 export async function handler({ image }) {
   if (typeof image !== 'string' || image.length > 4000000) {
     throw Error('Send up to 4 MB of base64')
@@ -103,8 +85,8 @@ export async function handler({ image }) {
   return result
 }`
   if (host === 'Worker')
-    return `// POST one picture. Read the reply with response.formData().
-${setup}
+    return `${setup}
+// POST one picture. Read the reply with response.formData().
 export default {
   async fetch(request) {
     if (request.method !== 'POST' || !request.body) {
@@ -135,8 +117,8 @@ export default {
     }
   }
 }`
-  return `// Use a browser bundler. Add <input type="file"> and <output></output>.
-${setup}
+  return `${setup}
+// Use a browser bundler. Add <input type="file"> and <output></output>.
 const picker = document.querySelector('input[type=file]')
 const output = document.querySelector('output')
 const urls = []

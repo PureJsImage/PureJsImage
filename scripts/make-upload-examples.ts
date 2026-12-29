@@ -475,7 +475,7 @@ const clip = execFileSync(
   { input: Buffer.concat(Array.from({ length: 30 }, (_, i) => ferry(i))) },
 )
 const video = packet(
-  `xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MicroVideoOffset="${clip.length}"`,
+  `xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MicroVideo="1" GCamera:MicroVideoOffset="${clip.length}"`,
 )
 const still = await sharp(ferry(15), { raw: { width: 640, height: 400, channels: 3 } })
   .withXmp(video)
@@ -564,14 +564,19 @@ for (const [id, name] of Object.entries({
         renamed: '.jpg ?',
         sunrise: '8 bits',
       }
-      if (note[id])
+      const label = note[id]
+      if (label) {
+        const { width } = await sharp({
+          text: { text: label, font: 'DejaVu Sans Bold 19' },
+        }).metadata()
         left.composite([
           {
             input: Buffer.from(
-              `<svg width="288" height="180" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="128" width="120" height="40" rx="8" fill="#101529"/><text x="24" y="155" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="white">${note[id]}</text></svg>`,
+              `<svg width="288" height="180" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="128" width="${width + 26}" height="40" rx="8" fill="#101529"/><text x="24" y="155" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="white">${label}</text></svg>`,
             ),
           },
         ])
+      }
     }
   }
   const corrected =
@@ -581,3 +586,32 @@ for (const [id, name] of Object.entries({
   save(`thumbs/${id}.webp`, await corrected.webp({ quality: 57 }).toBuffer())
   save(`thumbs/${id}-before.webp`, await left.webp({ quality: 50 }).toBuffer())
 }
+
+// A single card for messengers. The URL never carries a visitor's file.
+const photo = readFileSync(`${output}sideways.jpg`)
+const share = await sharp({
+  create: { width: 1200, height: 630, channels: 3, background: '#eff2ff' },
+})
+  .composite([
+    {
+      input: Buffer.from(
+        `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><g font-family="DejaVu Sans" font-weight="bold" fill="#191e38"><text x="44" y="83" font-size="52">What happens when you upload this?</text><text x="44" y="578" font-size="36">Stored pixels</text><text x="616" y="578" font-size="36" fill="#503ad4">Upright web copy</text></g></svg>`,
+      ),
+    },
+    {
+      input: await sharp(photo)
+        .resize(540, 380, { fit: 'contain', background: '#dce1f6' })
+        .png()
+        .toBuffer(),
+      left: 44,
+      top: 135,
+    },
+    {
+      input: await sharp(photo).autoOrient().resize(540, 380).png().toBuffer(),
+      left: 616,
+      top: 135,
+    },
+  ])
+  .jpeg({ quality: 80 })
+  .toBuffer()
+writeFileSync(`${site}/assets/upload-test.jpg`, share)
