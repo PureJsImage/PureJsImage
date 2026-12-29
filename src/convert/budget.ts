@@ -344,7 +344,10 @@ async function possibleDataFile(name: string) {
   )
     return true
   const suffix = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase()
-  if (!suffix || /^(?:jpg|jpeg|jpe|png|webp|bmp|tif|tiff|zip|gz|txt)$/u.test(suffix)) return false
+  if (!suffix || /^(?:zip|gz|txt)$/u.test(suffix)) return false
+  // Text under the name of a picture is a failed download, although some readers share the ending.
+  const { knownTypes } = await import('../codecs/upload-formats.ts')
+  if (knownTypes.has(`image/${suffix}`)) return false
   const { geoExtensions } = await import('../inspect/geo-extensions.generated.ts')
   if (geoExtensions.includes(` ${suffix} `)) return true
   const { readerExtensions } = await import('../scientific/browser-reader-index.ts')
