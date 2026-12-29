@@ -2087,6 +2087,18 @@ describe('HEIF HEVC bitstream inspection', () => {
     expect(plan.changes.find((c) => c.code === 'PICTURES_DROPPED')?.message).toContain(
       '2 more pictures',
     )
+    const detailed = await explainConvert(
+      bytes,
+      { format: 'png' },
+      { codecs: [heifCodec], describe: true, name: 'private.heif' },
+    )
+    expect(detailed.source?.declared).toEqual({ nameMatches: true })
+    expect(detailed.source?.pictures.map((p) => p.role)).toEqual([
+      'main',
+      'alpha',
+      'depth',
+      'gain-map',
+    ])
   })
 
   it('reconstructs linked auxiliary alpha from the HEVC luma plane', async () => {

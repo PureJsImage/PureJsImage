@@ -53,6 +53,11 @@ describe('JPEG XL ISO 21496-1 gain maps', () => {
     expect(await file.jpegxl().metadata()).not.toHaveProperty('auxiliaryImages')
     expect(await file.jpegxl({ gainMap: true }).metadata()).toMatchObject({ auxiliaryImages: 1 })
     const { changes } = await convert(input, { format: 'jpeg' })
+    const described = await convert(input, { format: 'jpeg' }, { describe: true })
+    expect(described.source?.pictures[1]).toMatchObject({ role: 'gain-map', width: 2, height: 1 })
+    expect(described.changes).toContainEqual(
+      expect.objectContaining({ code: 'HDR_TO_SDR', from: 'gain-map' }),
+    )
     expect(changes.map(({ code }) => code)).toContain('PICTURES_DROPPED')
     const rendered = await renderJpegXlGainMap(input, { displayBoost: 8 })
     expect(rendered.metadata.container).toBe('jpegxl')
