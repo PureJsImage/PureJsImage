@@ -116,6 +116,18 @@ const sample = (
 }
 
 describe('WebP encode baselines', { timeout: 30_000 }, () => {
+  it('keeps the ordinary lossy bytes across flat and noisy blocks on odd RGB rows', async () => {
+    const width = 97
+    const height = 65
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) =>
+      i % (width * 3) < 48 * 3 ? 128 : ((i * 19) ^ (i >> 5)) & 255,
+    )
+    const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+    expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
+      '09d277d446d145ea096a1a7d9fe378be4c2dc75c25645bbbd47f7b625cb14997',
+    )
+  })
+
   it('keeps the lossy photo and graphic bitstreams at two quantizer settings', async () => {
     for (const [source, low, high] of [
       [
