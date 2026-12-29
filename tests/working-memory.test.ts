@@ -680,7 +680,7 @@ describe('managed conversion', () => {
     const input = await fixture()
     for (const request of [
       { format: 'avif', width: 16 },
-      { format: 'png', width: 12 },
+      { format: 'gif', width: 12 },
       { accept: ['webp', 'avif'], width: 16 },
     ] as const) {
       const { managedMemory: plan } = await explainConvert(input, request, { maxManagedBytes })
@@ -1571,7 +1571,6 @@ it('keeps the input RGB profile with each bounded still writer', async () => {
   for (const kind of ['jpeg', 'png', 'webp'] as const) {
     const input = await uploadImage().withIccProfile('p3').toFormat(kind).toBuffer()
     for (const format of ['jpeg', 'png', 'webp'] as const) {
-      if (kind === 'jpeg' && format === 'png') continue
       await exactUpload(input, { format, width: 31, color: 'keep', metadata: 'basic' })
     }
   }
@@ -1591,4 +1590,14 @@ it('uses the ordinary format search and original file under one limit', async ()
     await exactUpload(input, { accept: ['webp', 'jpeg'], width: 43, maxBytes: 1400 })
   const plan = await explainConvert(jpg, { accept: ['webp', 'avif'] }, { maxManagedBytes: 1 })
   expect(plan.managedMemory?.reason).toContain('AVIF')
+})
+
+it('bounds PNG trials from JPEG and deep PNG through the final size', async () => {
+  const photo = await fixture()
+  const png = await sharp(photo).toColourspace('rgb16').png().toBuffer()
+  for (const input of [photo, png]) {
+    await exactUpload(input, { format: 'png', width: 57, maxBytes: 5800 })
+    await exactUpload(input, { accept: ['png', 'webp', 'jpeg'], width: 39, maxBytes: 3000 })
+  }
+  await exactUpload(photo, { format: 'png', width: 33 })
 })

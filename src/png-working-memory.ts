@@ -25,7 +25,12 @@ const KiB = 1024
 export async function pngWorkingMemory(
   ...args:
     | [input: Pick<PhotoFile, 'source' | 'codec'>, reserveHeaders: (bytes: number) => void]
-    | [file: PhotoFile, recipe: ConvertRecipe, destination: 'sink' | 'collect', writer?: ImageCodec]
+    | [
+        file: PhotoFile,
+        recipe: ConvertRecipe,
+        destination: 'sink' | 'collect' | 'reader',
+        writer?: ImageCodec,
+      ]
 ) {
   const { source } = args[0]
   if (
@@ -134,7 +139,6 @@ export async function pngWorkingMemory(
   }
   add('headers', headers)
   const { format, channels } = pngReader(header, pages, add)
-  pngResize(area, geometry.orientation, w, h, channels, header.bitDepth === 16, recipe, add)
   const reader: ImageCodec = {
     ...pngCodec,
     async metadata() {
@@ -145,6 +149,8 @@ export async function pngWorkingMemory(
       return createPngDecoder(input, limits, options, undefined, undefined, header)
     },
   }
+  if (destination === 'reader') return { buffers, codec: reader, requiredBytes: passBytes(buffers) }
+  pngResize(area, geometry.orientation, w, h, channels, header.bitDepth === 16, recipe, add)
   if (webp) return { buffers, codec: reader, requiredBytes: passBytes(buffers) }
   if (jpeg) {
     // The JPEG encoder fills transparent samples as it copies a row into its MCU strip.

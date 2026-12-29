@@ -105,8 +105,8 @@ export async function preparePhotoMemory(
     }
     return async (plan, job, budget) => {
       const { destination } = budget
-      if (plan.recipe.format === 'webp')
-        return (await import('./managed-webp.ts')).pngWebp(plan, job, budget)
+      if (plan.recipe.format === 'webp' || (plan.recipe.format === 'png' && plan.limit < Infinity))
+        return (await import('./managed-webp.ts')).pngRaster(plan, job, budget)
       const { file, recipe, limit } = plan
       const writer =
         recipe.format === 'jpeg' ? await outputCodec('jpeg', job.codecs, job.platform) : undefined
@@ -238,14 +238,6 @@ async function photoBuffers(
   if (reason) return reason
   if (!file.planner || !['jpeg', 'png', 'webp'].includes(file.codec.format))
     return readerReason(file.codec.format)
-  if (
-    recipe.format !== 'webp' &&
-    file.codec.format !== 'webp' &&
-    recipe.format !== file.codec.format &&
-    !(file.codec.format === 'png' && recipe.format === 'jpeg') &&
-    !(recipe.fit === 'contain' && recipe.format === 'png' && plan.limit === Infinity)
-  )
-    return `${file.codec.format.toUpperCase()} to ${recipe.format?.toUpperCase()} has no bound. Choose ${file.codec.format.toUpperCase()} or WebP output.`
   let base = await file.planner(
     plan.upload ? { ...plan, upload: undefined } : plan,
     job,

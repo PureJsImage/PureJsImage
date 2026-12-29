@@ -312,10 +312,11 @@ export async function jpegRegion(plan: Plan, job: PhotoJob, budget: Budget) {
   return raster(plan, job, budget, reader, buffers, 3)
 }
 
-export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
+export async function pngRaster(plan: Plan, job: PhotoJob, budget: Budget) {
   const { pngWorkingMemory } = await import('../png-working-memory.ts')
   const { maxBytes, maxBase64Bytes, ...fixed } = plan.recipe
-  const checked = await pngWorkingMemory(plan.file, fixed, 'sink')
+  // Ask for the reader only. The writer can change at every size.
+  const checked = await pngWorkingMemory(plan.file, fixed, 'reader')
   if (!checked.buffers || !checked.codec) return checked.reason ?? 'Choose a smaller PNG.'
   const { hasAlpha, colorSpace } = plan.file.metadata
   return raster(
@@ -323,9 +324,7 @@ export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
     job,
     budget,
     checked.codec,
-    checked.buffers.filter(
-      (b) => b.kind !== 'filters' && b.kind !== 'queued-rows' && b.kind !== 'orientation',
-    ),
+    checked.buffers,
     hasAlpha ? 4 : colorSpace === 'gray' ? 1 : 3,
   )
 }
@@ -351,7 +350,9 @@ async function raster(
   let axes = 0
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
-  const pngFormat = channels === 3 || recipe.background ? 'rgb8' : 'rgba8'
+  const gray = channels === 1 && size.resize?.fit !== 'contain'
+  const pngChannels = gray ? 1 : channels === 4 && !recipe.background ? 4 : 3
+  const pngFormat = `${gray ? 'gray' : pngChannels === 4 ? 'rgba' : 'rgb'}${deep ? 16 : 8}`
   const pngTrials = recipe.format === 'png' && limit < Infinity
   let pngFile = 0
   function measure(x: number, y: number) {
@@ -359,10 +360,17 @@ async function raster(
     // A smaller PNG can become eligible for an opaque trial even if
     // the first one was too large. Price each reachable writer.
     if (pngTrials)
-      pngWriter(x, y, 4, 'collect', (kind, bytes) => {
-        if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
-        else resize.push({ kind, bytes, outputs })
-      })
+      pngWriter(
+        x,
+        y,
+        pngChannels,
+        'collect',
+        (kind, bytes) => {
+          if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
+          else resize.push({ kind, bytes, outputs })
+        },
+        deep,
+      )
     pngResize(plan.area, plan.geometry.orientation, x, y, channels, deep, recipe, (kind, bytes) => {
       if (kind === 'filters') axes = Math.max(axes, bytes - (deep || channels === 1 ? 0 : 524288))
       resize.push({ kind, bytes, outputs })
@@ -408,15 +416,22 @@ async function raster(
         async createEncoder(sink, request) {
           const { width: x, height: y } = request
           if (x > w || y > h) throw invalidInput('PNG trial exceeds the planned size.')
-          const { primary, indexed } = pngWriter(x, y, 4, 'sink', () => {})
+          const { primary, indexed } = pngWriter(x, y, pngChannels, 'sink', () => {}, deep)
           const guarded = guardPng(pngCodec, x, y, pngFormat, 'sink', primary, indexed)
           if (!guarded.createEncoder) throw invalidInput('Missing PNG writer')
           return guarded.createEncoder(sink, request)
         },
       }
-      return { buffers, codec, writer }
+      return {
+        buffers,
+        codec:
+          codec.format === 'png' && writer.createEncoder
+            ? { ...codec, createEncoder: writer.createEncoder }
+            : codec,
+        writer,
+      }
     }
-    const { primary, indexed } = pngWriter(w, h, 4, budget.destination, add)
+    const { primary, indexed } = pngWriter(w, h, pngChannels, budget.destination, add, deep)
     return {
       buffers,
       codec,
