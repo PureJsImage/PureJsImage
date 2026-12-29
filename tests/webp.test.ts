@@ -196,6 +196,16 @@ describe('WebP codec', () => {
     expect(Buffer.from(actual.data)).toEqual(expected)
   })
 
+  it('uses restored signed red before adding green to both channels', async () => {
+    // Color multipliers 43, -85 and -7, followed by inverse subtract green.
+    const file = Buffer.from(
+      'UklGRlgAAABXRUJQVlA4TEsAAAAvEAABEB10tfld6X8BCAcIKEAB+l8AVQ/wf4H9A6a0uQAH+P+A/gFT2lwAVGescC4YHbWKOUR1xgrngtFRq5hDVGescC4YHbWKOQQA',
+      'base64',
+    )
+    const actual = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
+  })
+
   it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
     const width = 37
     const height = 19

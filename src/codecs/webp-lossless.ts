@@ -956,40 +956,31 @@ const inverseColorRow = (
   width: number,
   y: number,
   transform: Extract<Transform, { type: 'color' }>,
+  subtractGreen: boolean,
 ): void => {
   const rowOffset = (y >>> transform.sizeBits) * transform.width
-  let lastColor = -1
-  let lastElement = -1
-  let restored = 0
-  for (let x = 0; x < width; x += 1) {
+  const tileWidth = 1 << transform.sizeBits
+  for (let x = 0; x < width; ) {
     const element = transform.data[rowOffset + (x >>> transform.sizeBits)] ?? 0
-    const color = row[x] ?? 0
-    if (color !== lastColor || element !== lastElement) {
-      // VP8L treats the three multipliers and the input channels as signed bytes.
+    const end = Math.min(x + tileWidth, width)
+    // VP8L treats the three multipliers and the input channels as signed bytes.
+    const greenToRed = (element << 24) >> 24
+    const greenToBlue = (element << 16) >> 24
+    const redToBlue = (element << 8) >> 24
+    for (; x < end; x++) {
+      const color = row[x] ?? 0
       const green = (color << 16) >> 24
-      const greenToRed = (element << 24) >> 24
-      const greenToBlue = (element << 16) >> 24
-      const redToBlue = (element << 8) >> 24
       const red = ((color >>> 16) + ((greenToRed * green) >> 5)) & 255
       const blue = color + ((greenToBlue * green) >> 5) + ((redToBlue * ((red << 24) >> 24)) >> 5)
-      restored = (color & 0xff00ff00) | (red << 16) | (blue & 255)
-      lastColor = color
-      lastElement = element
+      const restored = (color & 0xff00ff00) | (red << 16) | (blue & 255)
+      row[x] = subtractGreen ? addGreen(restored) : restored
     }
-    row[x] = restored
   }
 }
 
 const inverseSubtractGreen = (pixels: Uint32Array): void => {
   for (let index = 0; index < pixels.length; index += 1) {
-    const color = pixels[index] ?? 0
-    const green = channel(color, 8)
-    pixels[index] = pack(
-      channel(color, 24),
-      channel(color, 16) + green,
-      green,
-      channel(color, 0) + green,
-    )
+    pixels[index] = addGreen(pixels[index] ?? 0)
   }
 }
 
@@ -1130,7 +1121,9 @@ function* decodeLosslessImageRows(
             transform.sizeBits,
           )
         ) {
-          inverseColorRow(row, currentWidth, y, transform)
+          const subtractGreen = !kernel && transforms[index - 1]?.type === 'subtract-green'
+          inverseColorRow(row, currentWidth, y, transform, subtractGreen)
+          if (subtractGreen) index -= 1
         }
       } else {
         const modeOffset = (y >>> transform.sizeBits) * transform.width
