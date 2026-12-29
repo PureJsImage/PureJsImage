@@ -1,0 +1,22 @@
+docs/image-memory.md
+  s_9d32b31cb4bec7::t_678f49578c2b95 88-153,223
+docs/convert.md
+  s_9d32b31cb4bec7::t_678f49578c2b95 100-102,105-124,175-178,222
+  s_9d32b31cb4bec7::t_2165dc4ef9e3eb 223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82b00fc11f4e5fc5d9e6768864504095a9f5adf9",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
