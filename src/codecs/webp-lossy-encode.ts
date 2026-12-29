@@ -1037,6 +1037,18 @@ for (let i = 0; i < 16; i++)
     }
   }
 
+// For a nonzero at scan position i, include the continuation and any
+// preceding run of zeros. A trailing run costs only the end marker.
+const runCosts = new Float64Array(16 * 3 * 16)
+for (let key = 0; key < continueCosts.length; key++) {
+  const start = Math.floor(key / 3)
+  let cost = continueCosts[key] ?? 0
+  for (let i = start; i < 16; i++) {
+    runCosts[key * 16 + i] = cost
+    cost += tokenCosts[(i === start ? key : i * 3) * 32] ?? 0
+  }
+}
+
 const scoreQuantized = (
   dct: Int32Array,
   scratch: MacroblockScratch,
@@ -1045,37 +1057,23 @@ const scoreQuantized = (
 ): number => {
   let distortion = 0
   let bits = modeCost
-  let context = 0
-  let last = 0
-  let pending = 0
-  let lastContext = 0
-  const { yDc, yAc, inverseYDc, inverseYAc } = scratch.quantizers
+  let key = 0
+  const { yDc, yAc, inverseYDc, inverseYAc, cutoff } = scratch.quantizers
   for (let i = 0; i < 16; i++) {
     const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
-    const step = i ? yAc : yDc
-    // Charge for a zero run only if another nonzero level follows it.
-    if (i ? value < scratch.quantizers.cutoff : value * 2 < step) {
+    if (i ? value < cutoff : value * 2 < yDc) {
       distortion += value * value
-      if (context !== 0 || i === 0) {
-        const key = i * 3 + context
-        pending = (continueCosts[key] ?? 0) + (tokenCosts[key * 32] ?? 0)
-      } else pending += tokenCosts[i * 96] ?? 0
-      context = 0
       continue
     }
     const m = (value * (i ? inverseYAc : inverseYDc) + 0.5) | 0
-    const error = value - m * step
+    const error = value - m * (i ? yAc : yDc)
     distortion += error * error
-    const key = i * 3 + context
-    if (i === last) pending += continueCosts[key] ?? 0
-    pending += tokenCosts[key * 32 + Math.min(31, m)] ?? 0
-    bits += pending
-    pending = 0
-    last = i + 1
-    context = lastContext = m === 1 ? 1 : 2
+    // After a run of zeros the token uses context zero.
+    const index = Math.max(i * 3, key) * 32
+    bits += (runCosts[key * 16 + i] ?? 0) + (tokenCosts[index + Math.min(31, m)] ?? 0)
+    key = (i + 1) * 3 + (m === 1 ? 1 : 2)
   }
-  // A trailing zero run is represented by a single EOB.
-  if (last < 16) bits += endCosts[last * 3 + lastContext] ?? 0
+  bits += endCosts[key] ?? 0
   return distortion + lambda * bits
 }
 
