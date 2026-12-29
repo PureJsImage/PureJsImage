@@ -18,7 +18,7 @@ All notable changes to PureJsImage are documented in this file.
 ### Changed
 
 - Check rows marked `look` for a separate sign beside a PDF number. When the reading is uncertain, `value` and `within` are missing. In 0.32.0 the number could lose its minus sign without a warning.
-  In a table with ruled columns, the sign can be anywhere in the cell. Drawn signs beside [very small type](docs/architecture/runtime-memory-0.33.md#known-limits) are not checked.
+  In a table with ruled columns, the sign can be anywhere in the cell. The check can miss drawn signs beside [very small type and in tight rows](docs/architecture/runtime-memory-0.33.md#known-limits).
 - Limit errors have shorter texts and the same codes. Read `code` and `details` in your program, not the text.
   A class of yours that extends `ImageError` with its own `details` must fit the new type.
 - When no file fits, the error of `convert` names `maxBytes` or `maxBase64Bytes`. `details` has the smallest size that was tried in `smallest`.

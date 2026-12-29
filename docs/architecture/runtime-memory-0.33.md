@@ -449,6 +449,9 @@ and after a separate `%`. It also found that type under 9 pixels in the page dra
 fixed, and the limit is 6 pixels now. In 100 random tables with 5.5 to 7.5 point type on a large page, silent
 errors in tables with column lines went from 144 to 9 for a named row and column. No number without a sign lost its value there.
 
+The last review of this search found that `readTables` was up to 4.5 times slower on tables with a typed
+dash in each cell. After the fix, a table with 80 rows and 12 columns takes 1.5 seconds again, as in 0.32.0.
+
 See [known limits](#known-limits) for the values that now come with a warning.
 
 - A [separate sign](../../tests/collect-limits.test.ts) can leave text and a warning
@@ -1054,6 +1057,10 @@ Local runs cannot establish hosted limits or prices. The last column lists what 
   a typed one more than six text heights before or two after, a drawn one more than two away.
 - Drawn signs are not checked beside type under 6 pixels in the page drawing. That is less than 5 points
   on an A3 page and about 10 points on an A1 page.
+- A drawn sign can be missed when table lines are very close to the text, for example 10 point type in rows
+  of 11.5 points, or 5.6 point type in rows of 8.4 points on an A3 page.
+- A drawn line in the next cell can count as a sign when the border between the cells is pale and wide.
+  The reader then withholds the value.
 - A short line in the cell that touches its border can look like a minus. The reader then withholds the value.
 - The PDF reader withholds some correct values when a separate sign stands beside them. In
   [1,008 random tables](#reading-tables) a question that names a row and a column gave 528 fewer
