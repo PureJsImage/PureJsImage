@@ -375,6 +375,22 @@ describe('convert for measured values', () => {
     })
   })
 
+  it('counts the smallest PNG of a data plane in Base64 characters', async () => {
+    const input = npyFile(3, Float32Array.of(1, 2, 3, 4, 5, 6))
+    const { bytes } = await convert(input, { format: 'png' })
+    await expect(convert(input, { format: 'png', maxBase64Bytes: 5 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'encode',
+        limit: 'maxBase64Bytes',
+        unit: 'bytes',
+        allowed: 5,
+        smallest: Buffer.from(bytes).toString('base64').length,
+        bytesWritten: 0,
+      },
+    })
+  })
+
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
     const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
     expect(bytes.length).toBeLessThanOrEqual(600)

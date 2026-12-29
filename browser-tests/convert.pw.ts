@@ -57,6 +57,12 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
       const png = await api.convert(small.bytes, { accept })
       const jpeg = await api.convert(square.bytes, { accept })
       const plan = await api.explainConvert(file, { format: 'webp', width: 50 })
+      let refusal: unknown
+      try {
+        await api.convert(file, { format: 'png', width: 20, maxBase64Bytes: 5 })
+      } catch (error) {
+        if (error instanceof Error && 'details' in error) refusal = error.details
+      }
       const bitmap = await createImageBitmap(new Blob([Uint8Array.from(one.bytes)]))
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
       const context = canvas.getContext('2d')
@@ -82,6 +88,8 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
         size: [bitmap.width, bitmap.height],
         colors: [color(10), color(70)],
         within: one.bytes.length <= 2000,
+        refusal,
+        encoded: btoa(String.fromCharCode(...small.bytes)).length,
         changes: one.changes.map(({ code }) => code),
         same: one.bytes.join() === again.bytes.join(),
         many: [small.width, small.height, square.width, square.height],
@@ -101,6 +109,14 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
     plan: [50, 80],
   })
   expect(result.changes).toContain('TURNED')
+  expect(result.refusal).toEqual({
+    stage: 'encode',
+    limit: 'maxBase64Bytes',
+    unit: 'bytes',
+    allowed: 5,
+    smallest: result.encoded,
+    bytesWritten: 0,
+  })
   expect(result.wrong).toContain('Use "width"')
   // A photo does not load the readers of scientific files.
   const photoOnly = loaded()

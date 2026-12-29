@@ -9,7 +9,7 @@ import {
   findQuality,
   TrialSink,
 } from '../encode-trials.ts'
-import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from '../errors.ts'
+import { ImageError, invalidInput, missingEncoder, unsupportedOperation } from '../errors.ts'
 import { fillAlpha, imageExecutionPlanInput } from '../execution-plan-contract.ts'
 import type { PipelineExecutionOptions } from '../executor.ts'
 import { createImageLibraryForPlatform, type Image } from '../image-core.ts'
@@ -49,7 +49,9 @@ export interface Fitting extends EncodeSettings {
   readonly original?: Uint8Array | undefined
   readonly size: OutputSize
   readonly limit: number
-  readonly sink?: ImageSink
+  readonly sink?: ImageSink | undefined
+  /** A program can change its region instead of its output dimensions. */
+  advice?(limit: string): string
   /** The picture at a size, ready for the encoder of a format. */
   render(format: PictureFormat, size: OutputSize): Promise<Renderer>
 }
@@ -316,11 +318,15 @@ export function encodings({ recipe }: Pick<Fitting, 'recipe'>, seen?: SeenRows):
 }
 
 interface Attempt {
+  /** Start again at the requested quality when the picture gets smaller. */
   readonly encoding: Encoding
+  readonly quality: number | undefined
   readonly bytes: number
   readonly width: number
   readonly height: number
 }
+
+const smaller = (best: Attempt, item: Attempt) => (item.bytes < best.bytes ? item : best)
 
 /** Take the first format that fits, at the best quality that fits. Then make the picture smaller. */
 export async function writeWithinLimit(plan: Fitting): Promise<Written> {
@@ -347,7 +353,7 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
         file.bytes = original.length
         file.chunks.push(original)
       }
-      attempts.push({ encoding: used, bytes: file.bytes, width, height })
+      attempts.push({ encoding, quality: used.quality, bytes: file.bytes, width, height })
       return { file, quality, width, height }
     }
     const { quality } = encoding
@@ -390,14 +396,11 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
   measured = undefined
 
   // Quality could not go lower. Make the picture smaller, but only when the size is a maximum.
-  const smallest = () => attempts.reduce((best, item) => (item.bytes < best.bytes ? item : best))
+  let smallest = attempts.reduce(smaller)
   if (fit === 'inside') {
-    const { encoding } = smallest()
-    const wanted = list.find(
-      (item) => item.format === encoding.format && item.lossless === encoding.lossless,
-    )
-    let last = smallest()
-    while (wanted && Math.max(last.width, last.height) > smallestSide) {
+    const wanted = smallest.encoding
+    let last = smallest
+    while (Math.max(last.width, last.height) > smallestSide) {
       const factor = Math.max(
         smallestSide / Math.max(last.width, last.height),
         Math.min(0.9, 0.97 * Math.sqrt(limit / last.bytes)),
@@ -409,18 +412,36 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
         height = Math.round(last.height * factor)
         width = Math.max(1, Math.round((height * size.width) / size.height))
       }
-      const from = attempts.length
+      attempts.length = 0
       const target = exactSize({ width, height })
       const written = await fitQuality(wanted, await plan.render(wanted.format, target))
       if (written) return written
-      last = attempts.slice(from).reduce((best, item) => (item.bytes < best.bytes ? item : best))
+      last = attempts.reduce(smaller)
+      smallest = smaller(smallest, last)
     }
   }
-  const { encoding, bytes, ...reached } = smallest()
-  const quality = encoding.quality === undefined ? '' : ` at quality ${encoding.quality}`
-  throw limitExceeded(
-    `No file fits in ${count(limit)} bytes. The smallest was ${count(bytes)} bytes: ${formatName(encoding.format)}${quality}, ${dimensions(reached)} pixels. ${
-      fit === 'inside' ? 'Raise the limit.' : 'Raise the limit, or set a smaller width and height.'
-    }`,
+  const { encoding, bytes } = smallest
+  const quality = smallest.quality === undefined ? '' : ` at quality ${smallest.quality}`
+  // The limit is already in file bytes. A tie belongs to maxBytes.
+  const base64 = recipe.maxBytes !== limit
+  const option = base64 ? 'maxBase64Bytes' : 'maxBytes'
+  const allowed = recipe[option] ?? limit
+  const fileLimit = base64 ? ` (${count(limit)} file bytes)` : ''
+  const advice =
+    plan.advice?.(option) ??
+    (fit === 'inside' ? 'Raise the limit.' : 'Raise the limit, or set a smaller width and height.')
+  throw new ImageError(
+    'LIMIT_EXCEEDED',
+    `No file fits with "${option}" set to ${allowed}${fileLimit}. The smallest was ${count(bytes)} bytes (${formatName(encoding.format)}${quality}, ${dimensions(smallest)} pixels). ${advice}`,
+    {
+      details: {
+        stage: 'encode',
+        limit: option,
+        unit: 'bytes',
+        allowed,
+        smallest: base64 ? 4 * Math.ceil(bytes / 3) : bytes,
+        bytesWritten: 0,
+      },
+    },
   )
 }

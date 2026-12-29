@@ -22,8 +22,8 @@ Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks]
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The CLI uses the output extension. |
-| `accept` | List accepted formats in place of `format`. |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. CLI default is the extension. |
+| `accept` | List of formats instead of `format`. |
 | `width`, `height` | Largest size, same shape. |
 | `fit` | With both sides set, `inside` (default) fits the box, `cover` crops, `contain` pads and `fill` stretches. |
 | `maxPixels` | Pixel limit. |
@@ -34,7 +34,7 @@ Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks]
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
-| `maxBytes`, `maxBase64Bytes` | Cap file or Base64 bytes. |
+| `maxBytes`, `maxBase64Bytes` | File bytes or Base64 characters. |
 | `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
 
 GIF, WebP and PNG keep animation when saved as GIF, WebP, PNG or AVIF.
@@ -75,9 +75,9 @@ const { report } = await convert('raman.wdf', { format: 'ome-zarr' }, { sink })
 console.log(report.includes('4 planes')) // true
 ```
 
-OME-Zarr 0.5 also holds smaller levels. Without `sink` you get one ZIP file. In a browser, give
-`folderSink` an empty folder from `showDirectoryPicker()`. The command writes a folder for
-`out.ome.zarr`, a ZIP for `out.zarr.zip` and OME-TIFF for `out.ome.tif`.
+OME-Zarr 0.5 includes smaller levels. Without `sink` you get a ZIP. In browsers pass
+an empty folder from `showDirectoryPicker()` to `folderSink`. CLI endings are `.ome.zarr`
+for a folder, `.zarr.zip` for ZIP and `.ome.tif` for OME-TIFF.
 
 ## Stay under a size limit
 
@@ -88,16 +88,19 @@ const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes
 console.log(small.size <= 8_000, small.recipe.quality) // true 63
 ```
 
-Quality drops to 50 before shrinking. `cover`, `contain` and `fill` keep the size, and quality can
-drop to 1. If nothing fits, the error gives the smallest size.
+Quality drops to 50 before shrinking. With `cover`, `contain` or `fill` it can drop to 1.
+
+On `LIMIT_EXCEEDED`, check `error.details`. For example, `details.stage === 'encode' &&
+details.limit === 'maxBytes'` means even `smallest` exceeded the file limit.
+`details.stage === 'plan' && details.limit === 'maxManagedBytes'` means too little memory.
 
 <a id="limit-memory-for-one-jpeg-resize"></a>
 <a id="which-limit-applies"></a>
 
 ## Limit memory for one JPEG or PNG resize
 
-Pass `maxManagedBytes` to `convert` from `purejsimage/convert` to limit buffers per call.
-This needs a version after 0.32.0. See [which limit applies](image-memory.md#which-limit-applies).
+`maxManagedBytes` in `purejsimage/convert` limits [buffers per call](image-memory.md#which-limit-applies).
+This needs a version after 0.32.0.
 
 ## Send a picture to a service or a model
 
@@ -113,14 +116,13 @@ const { mimeType, unchanged } = await convert('galaxy.jpg', {
 console.log(mimeType, unchanged) // image/jpeg true
 ```
 
-A file that fits comes back unchanged if its format is accepted, it has one upright frame,
-no GPS position and nothing to fill.
-Screenshots (most pixels match their left neighbour) become PNG or lossless WebP. Photos use
-the first listed JPEG, WebP or AVIF. Multiple accepted formats keep only the first frame.
+An accepted file that fits stays unchanged with one upright frame, no GPS and nothing to fill.
+Screenshots (most pixels match their left neighbour) use PNG or lossless WebP.
+Photos use the first listed JPEG, WebP or AVIF. Multiple formats keep only the first frame.
 
 ## See what was lost
 
-Each entry in `changes` has a `code` and a `message`. Read `report` for plain text.
+`changes` lists each `code` and `message`. `report` is plain text.
 
 | Code | Meaning |
 | --- | --- |
@@ -195,7 +197,7 @@ The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimag
 | `maxManagedBytes` | [Bytes per call](image-memory.md). |
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
 | `signal` | Your source and sink must obey this `AbortSignal`. |
-| `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. With `accept` or size limits it buffers in memory. |
+| `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. `accept` and size limits buffer output. |
 | `codecs` | Extra codecs, such as HEIC. |
 
 If `close` fails, the sink still gets `abort`. `variants` leaves unopened sinks alone.
@@ -240,8 +242,7 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 
 - `jpegCodec` comes from `purejsimage/codecs/jpeg`. See `purejsimage/codecs/all`.
 - Steps run in order. Try `crop()`, `rotate(90)` and `blur()`.
-- `resize({ width, height })` fills the box, cuts off the rest and enlarges small images, unlike
-  `convert`. `withoutEnlargement: true` stops that.
+- `resize({ width, height })` crops to fill. Use `withoutEnlargement: true` to avoid enlarging.
 - Use `toFile()`, `toUint8Array()` or `toBlob()`.
 
 [Steps](index.md#convert) and [examples](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md).

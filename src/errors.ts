@@ -24,6 +24,8 @@ export interface ImageErrorDetails {
   readonly allowed?: number
   /** Missing when it is not known. */
   readonly required?: number
+  /** Smallest trial in `allowed` units, since a smaller picture or lower quality may fit. */
+  readonly smallest?: number
   /** A global that this host lacks, such as `TextDecoder`. */
   readonly missing?: string
   /** Bytes that were already given to the sink of the caller. 0 for a refusal. */
