@@ -30,6 +30,11 @@ export interface ImageErrorDetails {
     | 'video'
     | 'media'
     | 'unknown'
+  /** A recipe change that lets the reader show a damaged picture. */
+  readonly suggested?: { readonly tolerantDecoding: 'partial' }
+  /** Readable rows and total height of a damaged picture. */
+  readonly rows?: number
+  readonly height?: number
   readonly check?: import('./convert/types.ts').ConversionCheck['name']
   readonly expected?: unknown
   readonly actual?: unknown
