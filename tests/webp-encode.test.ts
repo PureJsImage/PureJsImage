@@ -372,6 +372,22 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('predicts changing rows in a translucent icon with long horizontal runs', async () => {
+    const source = writeRgbaPng(128, 128, (x, y) => [
+      y + (x < 3 ? 30 : x < 64 ? 60 : 0),
+      y + 30,
+      220 - y,
+      160,
+    ])
+    const input = await Image.open(source)
+    const expected = PNG.sync.read(Buffer.from(source)).data
+    for (const effort of [4, 6]) {
+      const file = await input.webp({ lossless: true, effort }).toBuffer()
+      expect(file.length).toBeLessThan(128)
+      expect(Buffer.from(await sharpRgba(file)).equals(expected)).toBe(true)
+    }
+  })
+
   it('keeps prediction when rare colors exceed a gray palette', async () => {
     const width = 257
     const height = 127

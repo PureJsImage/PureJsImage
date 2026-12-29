@@ -1693,6 +1693,9 @@ const directTransform = (
       if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
     }
   }
+  // A gradient across rows can have long horizontal runs. Preserve
+  // prediction when most of those runs change color in the next row.
+  if (equal >= 3072 && vertical * 2 < equal) return
   const mostlyGray = gray >= 3840
   // A few off-gray colors can push an otherwise regular gray pattern
   // past the palette limit. Prediction still captures its repeated rows.
