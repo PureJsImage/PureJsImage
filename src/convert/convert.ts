@@ -321,16 +321,7 @@ export function createSingleConvert<Source>(
     memory?.checkInput?.(input)
     if (isPixels(input)) {
       const { pixelPhoto } = await import('./pixels.ts')
-      const photo = await pixelPhoto(input, inspectionLimits(options.limits))
-      // The TIFF sample writer consumes a session. Reuse the raw reader.
-      if (recipes.some((r) => r.format === 'tiff' && r.background === 'transparent'))
-        return (await loadInspection()).withInput(
-          photo.source,
-          options,
-          (session) => use({ session, photo, stored: true }),
-          async () => ({ kind: 'image', ...photo }),
-        )
-      return use({ photo, stored: true })
+      return use({ photo: await pixelPhoto(input, inspectionLimits(options.limits)), stored: true })
     }
     if (isDrawnPage(input)) {
       const { withInput } = await loadInspection()

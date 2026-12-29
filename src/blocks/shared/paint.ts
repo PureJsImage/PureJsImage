@@ -148,11 +148,18 @@ export function painter(step: Step, look: Look = {}, contentOf?: Step['grayConte
 
   /** Give each gray its color, and each missing sample the background. */
   function color(gray: Uint8Array, samples: Float64Array | undefined, output: Uint8Array) {
+    const [red, green, blue] = behind
     for (let i = 0, to = 0; i < gray.length; i++, to += channels) {
       const value = gray[i] ?? 0
-      const empty = samples && Number.isNaN(samples[i])
-      for (let c = 0; c < 3; c++)
-        output[to + c] = empty ? (behind[c] ?? 0) : palette ? (palette[3 * value + c] ?? 0) : value
+      if (samples && Number.isNaN(samples[i])) {
+        output[to] = red
+        output[to + 1] = green
+        output[to + 2] = blue
+        continue
+      }
+      output[to] = palette ? (palette[3 * value] ?? 0) : value
+      output[to + 1] = palette ? (palette[3 * value + 1] ?? 0) : value
+      output[to + 2] = palette ? (palette[3 * value + 2] ?? 0) : value
     }
   }
 

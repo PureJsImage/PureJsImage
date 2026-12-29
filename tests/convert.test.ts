@@ -1267,7 +1267,7 @@ describe('a background in every picture format', () => {
     expect(same(white.bytes, (await convert(input, recipes.white)).bytes)).toBe(true)
   })
 
-  it.each(['webp', 'avif', 'tiff', 'gif'] as const)(
+  it.each(['webp', 'avif', 'gif'] as const)(
     'keeps a red edge next to clear padding in %s',
     async (format) => {
       const input = await sharp({
@@ -1328,12 +1328,10 @@ describe('a background in every picture format', () => {
     expect(() => checkRecipe({ format: 'png', background: '#00000000' })).toThrow('transparent')
   })
 
-  it('uses the raw SVG reader to write a padded TIFF', async () => {
-    const logo = rasterizeSvg(
-      '<svg width="4" height="2"><rect width="4" height="2" fill="red"/></svg>',
+  it('refuses a clear border for a format that keeps the values of the file', async () => {
+    await expect(convert(new Uint8Array(), { ...canvas, format: 'tiff' })).rejects.toThrow(
+      '"background" has no effect',
     )
-    const result = await convert(logo, { ...canvas, format: 'tiff' }, { verify: true })
-    expect((await pixels(result.bytes))[3]).toBe(0)
   })
 
   it('keeps a transparent copy next to a filled copy and replays contain with no fill', async () => {

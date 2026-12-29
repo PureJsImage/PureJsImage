@@ -368,7 +368,7 @@ function checkCombination(recipe: ConvertRecipe) {
     throw invalidInput(`"${format}" has no "quality" setting. Use "jpeg", "webp" or "avif".`)
   if (isPictureFormat(format)) return
   for (const field of ['range', 'palette', 'background', 'maxBytes', 'maxBase64Bytes'] as const)
-    if (recipe[field] !== undefined && !(format === 'tiff' && recipe[field] === 'transparent'))
+    if (recipe[field] !== undefined)
       throw invalidInput(
         `"${format}" keeps the values of the file, so "${field}" has no effect. Use a picture format such as "png".`,
       )
