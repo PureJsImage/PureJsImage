@@ -324,6 +324,8 @@ class BitReader {
     history: Uint32Array,
     rowStart: number,
     historyMask: number,
+    cache: Uint32Array | undefined,
+    hashShift: number,
   ): number {
     const { green, red, blue, alpha } = group
     if (
@@ -342,17 +344,28 @@ class BitReader {
     for (; x < end && offset + 4 <= this.#end; x++) {
       const bits = this.#view.getUint32(offset, true) >>> shift
       const g = green.lookup[bits & gMask] ?? 0
-      if (g >= 4096 || !(g & 15)) break
-      const r = red.lookup[(bits >>> (g & 15)) & rMask] ?? 0
-      const used = (g & 15) + (r & 15)
-      const b = blue.lookup[(bits >>> used) & bMask] ?? 0
-      if (!(r & 15) || !(b & 15)) break
-      shift += used + (b & 15)
+      if (!(g & 15)) break
+      const symbol = g >>> 4
+      let pixel: number
+      let used = g & 15
+      if (symbol < 256) {
+        const r = red.lookup[(bits >>> used) & rMask] ?? 0
+        used += r & 15
+        const b = blue.lookup[(bits >>> used) & bMask] ?? 0
+        if (!(r & 15) || !(b & 15)) break
+        used += b & 15
+        pixel = a | ((r >>> 4) << 16) | (symbol << 8) | (b >>> 4)
+      } else {
+        const index = symbol - 280
+        if (!cache || index < 0 || index >= cache.length) break
+        pixel = cache[index] ?? 0
+      }
+      shift += used
       offset += shift >>> 3
       shift &= 7
-      const pixel = a | ((r >>> 4) << 16) | ((g >>> 4) << 8) | (b >>> 4)
       history[(rowStart + x) & historyMask] = pixel
       row[x] = pixel
+      if (cache) cache[Math.imul(0x1e35a7bd, pixel) >>> hashShift] = pixel
     }
     this.#offset = offset
     this.#bitOffset = shift
@@ -723,11 +736,9 @@ function* decodeImageRows(
       const groupIndex = metaCodes ? ((metaCodes[metaIndex] ?? 0) >>> 8) & 0xffff : 0
       const group = groups[groupIndex]
       if (!group) throw invalidInput('WebP meta prefix code is invalid')
-      if (!cache) {
-        const end = metaCodes ? Math.min(width, ((x >>> prefixBits) + 1) << prefixBits) : width
-        x = reader.readRgbRun(group, row, x, end, history, rowStart, historyMask)
-        if (x === end) continue
-      }
+      const end = metaCodes ? Math.min(width, ((x >>> prefixBits) + 1) << prefixBits) : width
+      x = reader.readRgbRun(group, row, x, end, history, rowStart, historyMask, cache, hashShift)
+      if (x === end) continue
       const symbol = readHuffmanSymbol(reader, group.green)
       const position = rowStart + x
       let color: number

@@ -206,6 +206,16 @@ describe('WebP codec', () => {
     expect(Buffer.from(actual.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
   })
 
+  it('updates the two-entry WebP cache between short RGB codes', async () => {
+    // Codes 0, 1, 280 and 281 are all two bits long. Include an empty cache hit.
+    const file = Buffer.from(
+      'UklGRjwAAABXRUJQVlA4TC8AAAAvEMAAEAaBAMF/ewAP0L9Afv8LAEKn7E2G5yCNyidkzQ5nqA1Cp+xNhucgjconZAA=',
+      'base64',
+    )
+    const actual = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
+  })
+
   it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
     const width = 37
     const height = 19
