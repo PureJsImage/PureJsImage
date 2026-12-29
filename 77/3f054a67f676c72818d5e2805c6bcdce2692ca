@@ -1,0 +1,21 @@
+src/codecs/vp8.ts
+  s_e0afdd05acf6bf::t_eddfb270c76d0a 613-628,988,994-995,997-998,1016,1095-1108,1114-1116
+tests/webp.test.ts
+  s_e0afdd05acf6bf::t_b8f70ea189cc9a 123-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "773f054a67f676c72818d5e2805c6bcdce2692ca",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
